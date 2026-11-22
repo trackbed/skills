@@ -1997,6 +1997,9 @@
     ],
     "allowlist": []
   },
+  "shell_block_baseline": {
+    "baseline": "trackbed/config/shell-block-baseline.json"
+  },
   "mechanical": {
     "require_skill_contract_coverage": true,
     "skill_glob": "trackbed/skills/*/SKILL.md",

@@ -35,4 +35,5 @@ class Registry(TypedDict, total=False):
     component_catalog: Any
     routing_distinctness: Any
     invocation_graph: Any
+    shell_block_baseline: Any
     mechanical: Any

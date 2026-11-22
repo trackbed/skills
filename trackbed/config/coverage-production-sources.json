@@ -157,6 +157,7 @@
       "trackbed/scripts/lint_skill_contracts/checks/readme_sync.py",
       "trackbed/scripts/lint_skill_contracts/checks/registry.py",
       "trackbed/scripts/lint_skill_contracts/checks/routing_distinctness.py",
+      "trackbed/scripts/lint_skill_contracts/checks/shell_blocks.py",
       "trackbed/scripts/lint_skill_contracts/checks/source_provenance.py",
       "trackbed/scripts/lint_skill_contracts/checks/ui_relevance.py",
       "trackbed/scripts/lint_skill_contracts/cli.py",
