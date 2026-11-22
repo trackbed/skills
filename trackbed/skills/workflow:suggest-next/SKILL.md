@@ -30,7 +30,7 @@ Read the question from `$ARGUMENTS`, or from the user's message when the host in
 
 ## Step 2: Run the Inventory
 
-Run the read-only helper once from the workspace. It reads the frontmatter of `${CLAUDE_PLUGIN_ROOT}/skills/*/SKILL.md`, so skills added after this one appear without editing it, and it checks the workspace for the artifacts in `${CLAUDE_PLUGIN_ROOT}/skills/workflow:suggest-next/references/artifact-stages.json` by name only.
+Run the read-only helper once from the workspace. It reads the frontmatter of `${CLAUDE_PLUGIN_ROOT}/skills/*/SKILL.md`, so skills added after this one appear without editing it, and it checks the workspace for the artifacts in `${CLAUDE_PLUGIN_ROOT}/skills/workflow:suggest-next/references/artifact-stages.json` by name only, including the reports a Conductor workspace keeps in `.context/`.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/workflow:suggest-next/scripts/inventory.py" \

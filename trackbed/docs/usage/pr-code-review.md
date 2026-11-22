@@ -16,7 +16,7 @@ Review your branch before opening a Pull Request or after a round of fixes. The 
 | `--base <branch>` | Compare against `<branch>` instead of the detected base branch. |
 | `--emphasize <dim>...` | Give these aspects more weight: a matching suggestion can be raised to Important. Takes the same aspect names, except `all`. |
 | `--no-cleanup` | Skip the advisory cleanup aspects `lean`, `refactor`, and `simplify`. Useful for a second pass over a small fix. |
-| `--previous-review <path>` | Read an earlier review from this file instead of the `REVIEW_OVERVIEW.md` in the repository. |
+| `--previous-review <path>` | Read an earlier review from this file instead of the `REVIEW_OVERVIEW.md` this command last wrote. |
 | `--inline` | Reply with the findings in the conversation and write no file. Cannot be combined with `--visual`. |
 | `--visual` | Also write `REVIEW_OVERVIEW.html`, an interactive page of the same findings. See [Visual Reports](../visual-reports.md). |
 | `--loop` | After the review, apply fixes and review again until the findings are resolved. This edits files. |
@@ -43,7 +43,7 @@ Review your branch before opening a Pull Request or after a round of fixes. The 
 
 ## What you get
 
-- `REVIEW_OVERVIEW.md` in the repository root: Critical issues, Important issues, and Suggestions, each finding with an ID, a location, a confidence score, and its evidence, followed by a recommended action. With `--inline` the same content arrives as a reply and no file is written.
+- `REVIEW_OVERVIEW.md` in the repository root, or in `.context/` in a Conductor workspace: Critical issues, Important issues, and Suggestions, each finding with an ID, a location, a confidence score, and its evidence, followed by a recommended action. With `--inline` the same content arrives as a reply and no file is written.
 - A closing line with the number of review agents that ran.
 - With `--loop`, the fixes in your working tree.
 

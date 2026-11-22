@@ -214,6 +214,34 @@ class ArtifactDetectionTests(InventoryTestCase):
         )
         self.assertFalse(artifact["next"][1]["installed"])
 
+    def test_code_review_report_under_context_is_found(self) -> None:
+        context = self.workdir / ".context"
+        context.mkdir()
+        (context / "REVIEW_OVERVIEW.md").write_text("", encoding="utf-8")
+        (context / "STRATEGIC_INQUIRY.md").write_text("", encoding="utf-8")
+
+        code, payload = run_inventory(self.claude_plugin(), self.workdir)
+
+        self.assertEqual(code, 0)
+        [artifact] = payload["artifacts"]
+        self.assertEqual(artifact["id"], "code-review-report")
+        self.assertEqual([path["path"] for path in artifact["paths"]], [".context/REVIEW_OVERVIEW.md"])
+
+    def test_report_in_both_locations_lists_both_newest_first(self) -> None:
+        context = self.workdir / ".context"
+        context.mkdir()
+        (self.workdir / "REVIEW_OVERVIEW.md").write_text("", encoding="utf-8")
+        (context / "REVIEW_OVERVIEW.md").write_text("", encoding="utf-8")
+        os.utime(self.workdir / "REVIEW_OVERVIEW.md", (1_000_000_000, 1_000_000_000))
+
+        code, payload = run_inventory(self.claude_plugin(), self.workdir)
+
+        self.assertEqual(code, 0)
+        [artifact] = payload["artifacts"]
+        self.assertEqual(
+            [path["path"] for path in artifact["paths"]], [".context/REVIEW_OVERVIEW.md", "REVIEW_OVERVIEW.md"]
+        )
+
     def test_matches_by_name_without_reading_contents(self) -> None:
         report = self.workdir / "QA_REPORT.md"
         report.write_text("private", encoding="utf-8")
@@ -370,6 +398,18 @@ class RepositoryStageTableTests(unittest.TestCase):
                     self.assertTrue(
                         any(fnmatch.fnmatchcase("PR_PLAN_W01A_X.md", pattern) for pattern in entry["paths"])
                     )
+
+    def test_report_dir_marks_exactly_the_entries_with_protected_root_reports(self) -> None:
+        patterns = (PLUGIN_SOURCE / "hooks" / "confirm-review-artifacts.txt").read_text(encoding="utf-8")
+        protected = [line.split("#", 1)[0].strip() for line in patterns.splitlines()]
+        protected = [pattern for pattern in protected if pattern]
+        for entry in self.table["artifacts"]:
+            with self.subTest(entry=entry["id"]):
+                expected = any(
+                    "/" not in path and any(fnmatch.fnmatchcase(path, pattern) for pattern in protected)
+                    for path in entry["paths"]
+                )
+                self.assertIs(entry.get("report_dir", False), expected)
 
     def test_stage_table_producers_match_the_cleanup_registry(self) -> None:
         registry_path = PLUGIN_SOURCE / "skills" / "workflow:cleanup-artifacts" / "references"

@@ -35,6 +35,7 @@ Each registry entry declares:
 - `condition` / `expected_contents` — optional gates for conditional directories (see Step 1).
 - `scopes` — the modes that select the entry: `default` (direct and `--auto` cleanup) and `siw` (`--siw` cleanup). An entry without `scopes` is `default` only.
 - `match_any` / `exclude` — optional basename filters for a `glob` entry's expansions; used by the SIW specification detector.
+- `report_dir` — `true` for a project-root report that a Conductor workspace keeps in its Git-ignored `.context/` directory instead. Check both `<path>` and `.context/<path>`; each copy found is its own candidate.
 
 Default and `--auto` cleanup use only entries whose scopes include `default`; `--siw` uses only entries whose scopes include `siw`. Group the selected entries into the two workflow groups:
 
@@ -49,7 +50,7 @@ When `SIW_MODE=true`, apply the pre-scan warning and the Step 1 through Step 5 o
 
 ### Step 1: Scan
 
-Read `references/disposable-artifacts.yaml` and record which registered targets in the active mode's scope exist, as three separate lists keyed by `category`: working-directory artifacts (`working-dir`, including the `.context/` evidence directories), shared diagram files (`shared-diagram`, under `~/.trackbed/diagrams/`), and permanent specs (`permanent-spec`). Expand `glob` entries so unmatched patterns contribute nothing. **Only items discovered here are deleted or reported in later steps**, and any entry's `condition` marker (such as `siw/OPEN_ISSUES_OVERVIEW.md`) is read here, before anything is deleted.
+Read `references/disposable-artifacts.yaml` and record which registered targets in the active mode's scope exist, as three separate lists keyed by `category`: working-directory artifacts (`working-dir`, including the `.context/` evidence directories), shared diagram files (`shared-diagram`, under `~/.trackbed/diagrams/`), and permanent specs (`permanent-spec`). Expand `glob` entries so unmatched patterns contribute nothing. Check a `report_dir` entry at both `<path>` and `.context/<path>`, with the same expansion and safety checks at each. **Only items discovered here are deleted or reported in later steps**, and any entry's `condition` marker (such as `siw/OPEN_ISSUES_OVERVIEW.md`) is read here, before anything is deleted.
 
 Before accepting a project-local match, resolve the canonical containment root (the git top-level when inside a repository, otherwise the current working directory) and walk every existing component from that root to the match without following symlinks. Require every parent to be a real non-symlink directory, require the final file or directory itself not to be a symlink, and require the canonical match to remain strictly below the containment root. Apply the same check to each expanded glob result. Drop an unsafe match from the candidate set and report its first symlink, non-directory parent, or containment failure as skipped; `--auto` must fail closed when any otherwise-matching project-local target is unsafe.
 

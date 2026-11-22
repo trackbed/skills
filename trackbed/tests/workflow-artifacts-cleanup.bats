@@ -41,6 +41,14 @@ def resolve(entry, workroot, homeroot):
     return os.path.join(workroot, path)
 
 
+def locations(entry, workroot, homeroot):
+    # A report_dir entry may sit at the project root or, in a Conductor workspace, under .context/.
+    targets = [resolve(entry, workroot, homeroot)]
+    if entry.get("report_dir"):
+        targets.append(os.path.join(workroot, ".context", entry["path"]))
+    return targets
+
+
 def _concrete(pattern):
     return pattern.replace("*", "SAMPLE")
 
@@ -54,18 +62,25 @@ def _filtered(entry, name):
 
 
 def expand(entry, workroot, homeroot):
-    target = resolve(entry, workroot, homeroot)
-    if entry["type"] == "dir":
-        return [target] if os.path.isdir(target) else []
-    if entry["type"] == "glob":
-        return sorted(
-            match for match in glob.glob(target) if _filtered(entry, os.path.basename(match))
-        )
-    return [target] if os.path.exists(target) else []
+    matches = []
+    for target in locations(entry, workroot, homeroot):
+        if entry["type"] == "dir":
+            matches += [target] if os.path.isdir(target) else []
+        elif entry["type"] == "glob":
+            matches += sorted(
+                match for match in glob.glob(target) if _filtered(entry, os.path.basename(match))
+            )
+        else:
+            matches += [target] if os.path.exists(target) else []
+    return matches
 
 
 def materialize(entry, workroot, homeroot):
-    target = resolve(entry, workroot, homeroot)
+    for target in locations(entry, workroot, homeroot):
+        _materialize_at(entry, target)
+
+
+def _materialize_at(entry, target):
     if entry["type"] == "dir":
         os.makedirs(target, exist_ok=True)
         child = entry.get("expected_contents", "artifact.txt").replace("*", "SAMPLE")
@@ -734,6 +749,70 @@ for pattern in patterns:
 if len(patterns) < 40:
     missing.append(f"only {len(patterns)} protected patterns read; the helper is not returning the list")
 raise SystemExit("\n".join(f"not in the cleanup registry: {name}" for name in missing) if missing else 0)
+PY
+	[ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+@test "report_dir marks exactly the project-root reports the commit hook protects" {
+	run python3 - "$PLUGIN_ROOT" <<'PY'
+import fnmatch
+import json
+import pathlib
+import subprocess
+import sys
+
+root = pathlib.Path(sys.argv[1])
+registry = json.loads(
+    (root / "skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml").read_text()
+)["artifacts"]
+patterns = subprocess.run(
+    [root / "scripts/review-artifact-patterns.sh"], check=True, capture_output=True, text=True
+).stdout.split()
+errors = []
+for entry in registry:
+    path = entry["path"]
+    protected = "/" not in path and any(
+        fnmatch.fnmatchcase(path.replace("*", "SAMPLE"), pattern) for pattern in patterns
+    )
+    if entry.get("report_dir", False) is not protected:
+        errors.append(f"{entry['id']}: report_dir must be {protected} for {path!r}")
+    if "report_dir" in entry and entry["report_dir"] is not True:
+        errors.append(f"{entry['id']}: report_dir is either true or absent")
+if not any(entry.get("report_dir") for entry in registry if entry["path"] == "REVIEW_OVERVIEW.md"):
+    errors.append("REVIEW_OVERVIEW.md must be found in either location")
+raise SystemExit("\n".join(errors) if errors else 0)
+PY
+	[ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+@test "a report_dir report kept only under .context is found and removed" {
+	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" <<'PY'
+import importlib.util
+import os
+import sys
+
+registry, tmp, helper = sys.argv[1], sys.argv[2], sys.argv[3]
+spec = importlib.util.spec_from_file_location("cleanup_registry", helper)
+c = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(c)
+
+errors = []
+entries = [a for a in c.load(registry) if a.get("report_dir")]
+for entry in entries:
+    work = os.path.join(tmp, "context-only", entry["id"])
+    home = os.path.join(work, "home")
+    os.makedirs(home, exist_ok=True)
+    root_copy, context_copy = c.locations(entry, work, home)
+    c._materialize_at(entry, context_copy)
+    if c.candidates([entry], work, home) != [entry]:
+        errors.append(f"not selected from .context alone: {entry['id']}")
+        continue
+    if any(not match.startswith(os.path.join(work, ".context") + os.sep) for match in c.expand(entry, work, home)):
+        errors.append(f"matched outside .context: {entry['id']}")
+    c.delete(entry, work, home)
+    if c.remaining(entry, work, home):
+        errors.append(f".context copy survived cleanup: {entry['id']}")
+raise SystemExit("\n".join(errors) if errors else 0)
 PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
 }
