@@ -1922,7 +1922,6 @@
     "mechanical_only": [
       "trackbed/skills/browse/SKILL.md",
       "trackbed/skills/docs:ubiquitous-language/SKILL.md",
-      "trackbed/skills/hooks:toggle/SKILL.md",
       "trackbed/skills/product:design-critic/SKILL.md",
       "trackbed/skills/product:strategy/SKILL.md",
       "trackbed/skills/product:validate-demand/SKILL.md",

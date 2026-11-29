@@ -55,7 +55,7 @@ settings_block_is_closed() {
 }
 
 @test "every eval case is tagged with its suite, named after its folder, and checks that the skill fired" {
-  local suite case_dir name grader graders found=0
+  local suite case_dir name grader graders skill_grader found=0
   while IFS= read -r suite; do
     while IFS= read -r case_dir; do
       found=$((found + 1))
@@ -101,10 +101,17 @@ settings_block_is_closed() {
         echo "$name: needs a result check besides the skill-fired check"
         return 1
       }
-      grep -Fxq 'tool: Skill' "$case_dir/graders/skill-fired.md" || {
-        echo "$name: graders/skill-fired.md must check the Skill tool"
+      skill_grader="$case_dir/graders/skill-fired.md"
+      if grep -Fxq 'target: trace' "$skill_grader"; then
+        awk '/^---$/ { n++; next } n == 2 && NF { command = ($1 ~ /^\//); exit } END { exit !command }' \
+          "$case_dir/prompt.md" || {
+          echo "$name: a trace-based skill grader requires a direct slash command"
+          return 1
+        }
+      elif ! grep -Fxq 'tool: Skill' "$skill_grader"; then
+        echo "$name: graders/skill-fired.md must check the Skill tool or slash command availability"
         return 1
-      }
+      fi
     done < <(case_dirs "$suite")
   done < <(suite_dirs)
   [ "$found" -gt 0 ]

@@ -455,6 +455,7 @@ A suite is a folder under `evals/` holding a `suite.json` and one folder per cas
 
 - Write it for a failure you have seen, a fix that just merged, or a contract another skill relies on, and say which in `expected_outcome`. A case the skill passes every time can only show a regression; showing an improvement takes a check the current skill sometimes fails.
 - Tag it with the suite name, give it a `graders/skill-fired.md` check, and prefer `regex` and `tool_used` checks. Keep `llm` checks for meaning, written as `PASS if` and `FAIL if` conditions.
+- For a user-only skill, start the prompt with its slash command. Claude Code expands it directly. Check the command's registration in the startup trace with a `regex` grader targeting `trace`.
 - Check the part of the reply you mean. A skill's reply often holds its result and then notes about the run, and a pattern over the whole reply matches both. The `pr-generate-description` checks about the description only look between the two `---` lines around it.
 - Never write `---` inside a grader's or prompt's settings block: the runner ends the block there and the case fails to load. Write `-{3}` in a pattern.
 - Build fixtures from invented code. This repository is public, and the eval directory ships with the plugin. Name a fixture's `package.json` `package.fixture.json`; the fixture helper restores the name, and dependency scanners do not read the invented project as this repository's own.
