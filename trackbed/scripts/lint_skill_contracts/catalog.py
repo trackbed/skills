@@ -5,7 +5,14 @@ from pathlib import Path
 from typing import Any
 
 from .io import read_text, resolve
-from .readme import load_agent_references, load_hook_references, load_skill_references
+from .readme import (
+    load_agent_references,
+    load_hook_references,
+    load_skill_references,
+    skill_source_directory,
+    skill_sync_config,
+    sync_relative_path,
+)
 from .registry_types import Registry
 from .schema import load_contract_schema
 
@@ -35,8 +42,8 @@ def skill_catalog_entries(
     schema: dict[str, Any] | None,
     failures: list[str],
 ) -> list[dict[str, str]]:
-    config = registry["readme_skill_sync"]
-    skills_relative = config.get("skills_dir", "trackbed/skills")
+    config = skill_sync_config(registry["readme_skill_sync"])
+    skills_relative = sync_relative_path(skill_source_directory(config))
     references = load_skill_references(root, skills_relative, failures, schema)
     return [
         {

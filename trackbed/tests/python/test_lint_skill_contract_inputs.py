@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,7 +13,9 @@ from unittest.mock import patch
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+from lint_skill_contracts import main as lint_main  # noqa: E402
 from lint_skill_contracts import schema as schema_module  # noqa: E402
+from lint_skill_contracts.catalog import render_component_catalog  # noqa: E402
 from lint_skill_contracts.checks import basic  # noqa: E402
 from lint_skill_contracts.checks.basic import (  # noqa: E402
     check_ordered_heading_contracts,
@@ -19,7 +23,101 @@ from lint_skill_contracts.checks.basic import (  # noqa: E402
     check_text_contracts,
 )
 from lint_skill_contracts.checks.types import LintContext, TextContract, TextContractInventory  # noqa: E402
-from lint_skill_contracts.io import load_json_object  # noqa: E402
+from lint_skill_contracts.io import load_json_object, load_registry  # noqa: E402
+from lint_skill_contracts.readme import check_readme_skill_sync, render_readme_component_sync  # noqa: E402
+
+
+class ReadmeSkillSyncInputsTest(unittest.TestCase):
+    def test_skill_defaults_and_numeric_column_strings_from_loaded_registry(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            skill = root / "trackbed/skills/sample/SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text(
+                "---\nname: sample\ndescription: Sample skill\n"
+                "user-invocable: true\ndisable-model-invocation: true\n---\n",
+                encoding="utf-8",
+            )
+            readme = "## Skills\n| `/trackbed:sample` | User | — | Sample skill |\n## Agents\n"
+            with_extra_column = readme.replace("| Sample skill |", "| Extra column | Sample skill |")
+            (root / "README.md").write_text(with_extra_column, encoding="utf-8")
+            path = root / "registry.yaml"
+            path.write_text(json.dumps({"readme_skill_sync": {"description_column": "4"}}), encoding="utf-8")
+            registry = load_registry(path)
+
+            failures: list[str] = []
+            check_readme_skill_sync(root, registry, {}, failures)
+            self.assertEqual(failures, [])
+            self.assertEqual(render_readme_component_sync(root, registry), (readme, []))
+
+    def test_null_readme_keeps_the_generator_diagnostic(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            path = root / "registry.yaml"
+            path.write_text(json.dumps({"readme_skill_sync": {"readme": None}}), encoding="utf-8")
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPTS_DIR / "generate-component-reference.py"),
+                    "--repo-root",
+                    str(root),
+                    "--registry",
+                    str(path),
+                    "--check",
+                ],
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(
+            result.stdout.splitlines(),
+            [
+                "component reference sync failed:",
+                "::error::component reference sync did not produce rendered content",
+            ],
+        )
+
+    def test_readme_keeps_marker_and_summary_diagnostics_in_order(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            (root / "trackbed/skills").mkdir(parents=True)
+            (root / "README.md").write_text("## Skills\n## Agents\n", encoding="utf-8")
+            rendered, failures = render_readme_component_sync(
+                root, {"readme_skill_sync": {"start_marker": "start", "end_marker": 1, "summaries": None}}
+            )
+
+        self.assertIsNone(rendered)
+        self.assertEqual(
+            failures,
+            [
+                "readme skill sync: summaries must be an object keyed by skill name",
+                "readme skill sync: start_marker and end_marker must both be strings",
+            ],
+        )
+
+    def test_catalog_keeps_missing_skill_config_diagnostic(self) -> None:
+        path, rendered, failures = render_component_catalog(
+            Path("/unused"),
+            {
+                "component_catalog": {"path": "catalog.json"},
+                "readme_skill_sync": [],
+                "readme_agent_sync": {},
+                "readme_hook_sync": {},
+            },
+            {},
+        )
+
+        self.assertEqual(path, "catalog.json")
+        self.assertIsNone(rendered)
+        self.assertEqual(
+            failures,
+            [
+                "component catalog: catalog.json is generated from README sync metadata; "
+                "registry is missing readme_skill_sync"
+            ],
+        )
 
 
 class ValidatedTextContractTest(unittest.TestCase):
@@ -354,6 +452,16 @@ class MalformedRegistryShapeTest(unittest.TestCase):
 
 
 class JsonObjectLoaderTest(unittest.TestCase):
+    def test_linter_entry_point_rejects_a_non_object_registry(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = Path(tmp_dir) / "registry.yaml"
+            path.write_text("[]", encoding="utf-8")
+            with (
+                patch.object(sys, "argv", ["lint-skill-contracts.py", "--registry", str(path)]),
+                self.assertRaisesRegex(SystemExit, r"registry must be a JSON object; received array\."),
+            ):
+                lint_main()
+
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "cannot deny read access while running as root")
     def test_unreadable_file_raises_systemexit_with_path_context(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

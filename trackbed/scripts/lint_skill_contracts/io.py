@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from pathlib import Path, PurePath
+from typing import cast
+
+from .registry_types import Registry
 
 JsonObject = dict[str, object]
 
@@ -13,7 +16,7 @@ def rel(path: Path, root: Path) -> str:
         return path.as_posix()
 
 
-def resolve(root: Path, path: str) -> Path:
+def resolve(root: Path, path: str | PurePath) -> Path:
     return (root / path).resolve()
 
 
@@ -39,6 +42,11 @@ def load_json_object(path: Path, label: str) -> JsonObject:
     if not isinstance(value, dict):
         raise SystemExit(f"{path}: {label} must be a JSON object; received {json_value_kind(value)}.")
     return value
+
+
+def load_registry(path: Path) -> Registry:
+    """Load the registry object, leaving section validation to its readers."""
+    return cast(Registry, load_json_object(path, "registry"))
 
 
 def json_value_kind(value: object) -> str:

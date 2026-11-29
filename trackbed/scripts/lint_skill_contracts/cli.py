@@ -2,11 +2,9 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import cast
 
 from .checks import run, run_single_skill
-from .io import load_json_object
-from .registry_types import Registry
+from .io import load_registry
 
 
 def add_arguments(parser: argparse.ArgumentParser, defaults: argparse.Namespace) -> argparse.ArgumentParser:
@@ -41,12 +39,6 @@ def parse_cli() -> argparse.Namespace:
     )
     parser = argparse.ArgumentParser(description="Lint copied skill contracts")
     return add_arguments(parser, defaults).parse_args()
-
-
-def load_registry(path: Path) -> Registry:
-    # Every Registry field accepts any decoded JSON value, so the cast claims
-    # nothing beyond the JSON object that load_json_object already checked.
-    return cast(Registry, load_json_object(path, "registry"))
 
 
 def main() -> int:

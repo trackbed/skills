@@ -16,7 +16,7 @@ package works without the scripts folder on the import path.
 | Area | Owning modules | Start here when |
 | --- | --- | --- |
 | Compatibility entry point | `../lint-skill-contracts.py`, `__init__.py` | The legacy script cannot load the package or reach `main`. |
-| CLI and reporting | `cli.py` | Arguments, registry loading, exit status, warning output, or failure output is wrong. |
+| CLI and reporting | `cli.py` | Arguments, exit status, warning output, or failure output is wrong. |
 | Shared parsing and paths | `frontmatter.py`, `markdown.py`, `strings.py`, `io.py` | Frontmatter values, Markdown table cells, normalized strings, resolved paths, skill discovery, or registry JSON loading are wrong. |
 | Invocable names | `naming.py` | The `trackbed` plugin namespace or a qualified `trackbed:<name>` skill or agent name is wrong. |
 | Contract schema | `schema.py` | Schema loading, fallback behavior, required frontmatter fields, or source-manifest fields are wrong. |
@@ -38,17 +38,17 @@ generic parsing in the shared helpers, and keep CLI presentation in `cli.py`.
 
 `LintContext.registry` is the `Registry` TypedDict from `registry_types.py`.
 Functions that take the registry directly annotate it, and check modules get it
-typed through `LintContext`. Its values are decoded JSON that the loader does not
-validate, so `text_contracts` is typed `object` and each read narrows it; the
-other sections are still `Any`, and `.schema` remains a raw dictionary. In `checks/basic.py`, text-contract normalization yields
+typed through `LintContext`. Both commands use `io.load_registry`, which checks
+the outer JSON object. The `text_contracts` and `readme_skill_sync` sections are
+typed as `object`. Their readers narrow the fields they use. Other sections
+are still `Any`, and `.schema` remains a raw dictionary.
+In `checks/basic.py`, text-contract normalization yields
 immutable `TextContract` and `TextContractInventory` records from `checks/types.py`.
 Execution consumes their typed fields and tuple paths. Normalization retains
 valid members of malformed path lists and yields one group at a time to preserve
 validation and execution diagnostic order. Non-string normalizers retain the
 default whitespace behavior. Inventory discovery and text reads share one
 invocation-local cache; standalone inventory calls still accept raw objects.
-Other registry checks, schema loading, and README renderer typing remain separate
-increments.
 
 ## Investigation Paths
 
@@ -63,9 +63,10 @@ increments.
   before rewriting skill rows in place. The write-capable consumer is
   [`../generate-component-reference.py`](../generate-component-reference.py).
 - A component catalog mismatch starts in `checks/component_catalog.py`, then
-  follows rendering into `catalog.py`. The catalog reads its source directories
-  from the README sync configs, so a component source problem is reported by the
-  README sync checks and the catalog check only reports that it is blocked.
+  follows rendering into `catalog.py`. The README and catalog readers share
+  the skill source directory lookup and default in `readme.py`. The README
+  checks report component source problems, and the catalog check reports that
+  generation is blocked.
 - Missing, duplicated, or reordered diagnostics start in `checks/registry.py`
   and `checks/types.py`; only final terminal formatting belongs in `cli.py`.
 

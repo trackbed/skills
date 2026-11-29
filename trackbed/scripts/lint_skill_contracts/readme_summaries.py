@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
 from .strings import is_empty_value
 
 
-def readme_summaries_configured(config: dict[str, Any]) -> bool:
+def readme_summaries_configured(config: Mapping[str, object]) -> bool:
     return "summaries" in config
 
 
@@ -14,7 +15,7 @@ def apply_readme_summaries(
     label: str,
     component_type: str,
     references: dict[str, Any],
-    config: dict[str, Any],
+    config: Mapping[str, object],
     failures: list[str],
 ) -> dict[str, Any]:
     """Swap each component's README description for its configured summary.
