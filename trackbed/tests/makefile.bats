@@ -523,15 +523,6 @@ SH
 }
 
 @test "pr-verify runs the documented local Pull Request gates including coverage" {
-  awk '
-    $1 == "pr-verify:" {
-      for (position = 2; position <= NF; position++) {
-        if ($position == "test") found = 1
-      }
-    }
-    END { exit !found }
-  ' "$BATS_TEST_DIRNAME/../Makefile"
-
   run make -C "$BATS_TEST_DIRNAME/.." --no-print-directory --dry-run pr-verify
 
   [ "$status" -eq 0 ]
@@ -543,6 +534,9 @@ SH
   [[ "$output" == *"coverage-gate.py"*"node-lcov"* ]] || false
   [[ "$output" == *"coverage-gate.py"*"python-trace"* ]] || false
   [[ "$output" == *"coverage-gate.py"*"bats-contracts"* ]] || false
+  [[ "$output" == *"./tests/run-tests.sh"* ]] || false
+  [[ "$output" != *"node --test tests/node/"* ]] || false
+  [[ "$output" != *"python3 -m unittest discover"* ]] || false
 }
 
 @test "verify adds the standalone skill-review eval to the pr-verify gates" {
@@ -860,29 +854,65 @@ JS
   [[ "$output" == *"Node coverage below baseline"* ]] || false
 }
 
-@test "coverage-python reads trace output from the Makefile runners" {
+@test "coverage-python combines both discovery roots and fails on tests or coverage" {
   mkdir -p "$BATS_TEST_DIRNAME/../../.context"
   MAKEFILE_RUNTIME_ROOT=$(mktemp -d "$BATS_TEST_DIRNAME/../../.context/makefile-coverage-runtime.XXXXXX")
   setup_makefile_contract_repo "makefile-contract" "$MAKEFILE_RUNTIME_ROOT"
-  mkdir -p "$MAKEFILE_CONTRACT_REPO/plugin/maintenance"
-  cat >"$MAKEFILE_CONTRACT_REPO/plugin/tests/test_example.py" <<'PYTHON'
+  local plugin="$MAKEFILE_CONTRACT_REPO/plugin"
+  mkdir -p "$plugin/maintenance" "$plugin/tests/test_helper"
+  cp "$BATS_TEST_DIRNAME/__init__.py" "$plugin/tests/"
+  cp "$BATS_TEST_DIRNAME/test_helper/traced_unittest.py" "$plugin/tests/test_helper/"
+  cat >"$plugin/hooks/example.py" <<'PYTHON'
+def first():
+    return 1
+
+
+def second():
+    return 2
+PYTHON
+  cat >"$plugin/tests/test_example.py" <<'PYTHON'
+import os
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from hooks import example
 
 
 class ExampleTest(unittest.TestCase):
     def test_value(self):
-        self.assertEqual(example.VALUE, 1)
+        if os.environ.get("FAIL_PYTHON_ROOT") == Path(__file__).parent.name:
+            self.fail("deliberate test failure")
+        with ThreadPoolExecutor() as workers:
+            self.assertEqual(workers.submit(example.first).result(), 1)
 PYTHON
-  cp "$MAKEFILE_CONTRACT_REPO/plugin/tests/test_example.py" \
-    "$MAKEFILE_CONTRACT_REPO/plugin/maintenance/test_maintenance.py"
+  # Both roots can contain a module with the same name.
+  sed 's/example.first).result(), 1/example.second).result(), 2/' "$plugin/tests/test_example.py" >"$plugin/maintenance/test_example.py"
+  local -a coverage_command=(make -C "$plugin" --no-print-directory coverage-python
+    PYTHON_TEST_DIR=tests PYTHON_MAINTENANCE_TEST_DIR=maintenance)
 
-  run make -C "$MAKEFILE_CONTRACT_REPO/plugin" --no-print-directory coverage-python \
-    PYTHON_TEST_DIR=tests PYTHON_MAINTENANCE_TEST_DIR=maintenance
+  run "${coverage_command[@]}"
 
   [ "$status" -eq 0 ]
+  [ "$(printf '%s\n' "$output" | awk '/^Ran 1 test / { count++ } END { print count+0 }')" -eq 2 ]
   [[ "$output" == *"Python production aggregate: 100.00%"* ]] || false
+
+  # An uncovered line should fail only the coverage floor.
+  printf '\ndef uncovered():\n    return 3\n' >>"$plugin/hooks/example.py"
+  run "${coverage_command[@]}" PYTHON_COVERAGE_MIN=100
+
+  [ "$status" -ne 0 ]
+  [ "$(printf '%s\n' "$output" | awk '/^OK$/ { count++ } END { print count+0 }')" -eq 2 ]
+  [[ "$output" == *"Python coverage below baseline"* ]] || false
+
+  local root
+  for root in tests maintenance; do
+    run env FAIL_PYTHON_ROOT="$root" "${coverage_command[@]}"
+
+    [ "$status" -ne 0 ] || return 1
+    [[ "$output" == *"AssertionError: deliberate test failure"* ]] || return 1
+    [[ "$output" != *"Python production aggregate"* ]] || return 1
+  done
 }
 
 @test "coverage-bats-contract accepts a complete shell source mapping" {

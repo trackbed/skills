@@ -57,7 +57,7 @@ make -C trackbed test-python
 # Run one Python unit test file
 make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_git_command_parser.py
 
-# Enforce conservative Node/Python coverage baselines
+# Run the full Node and Python unit suites with coverage floors
 make -C trackbed unit-coverage
 
 # Run all coverage gates and validate the production-source inventory
@@ -138,6 +138,8 @@ make -C trackbed test-python38-compatibility PYTHON38=python3.8
 
 The `Run hook tests` aggregate requires successful hook-matrix, browser-smoke, static-check, and Python 3.8 compatibility jobs. Failure, cancellation, or skipping any of them fails the aggregate. Other workflows, including the documentation site and isolated installer checks, retain their separate CI jobs.
 
+The Linux and macOS system Bash jobs use `coverage` as their full Node and Python unit test run. It checks Node LCOV, combines Python traces from both discovery roots, and validates the Bats contract inventory. The jobs also run the measured smoke subset, and every hook-matrix job runs the Bats suite.
+
 ### Pre-PR Verification
 
 Run `npm run format` (or `make -C trackbed format` from the repository root) to format changed files. It uses the same file selection and configuration as `npm run format:check`, which checks without writing. Both include committed changes against `origin/main` (override with `FORMAT_BASE`), working-tree changes, and untracked files; deleted files are skipped.
@@ -148,7 +150,7 @@ Run the closest focused target first when iterating on a change. `make -C trackb
 make -C trackbed pr-verify
 ```
 
-The `pr-verify` target runs the repository's local pre-PR gates: the read-only dependency check, shell/Python/JS linting, format checks, skill-contract linting, changed-skill SkillSpector scanning with `--fail-on high`, the test suite, and the coverage gates. CI additionally runs environment-specific compatibility and isolated installer jobs that are not part of this local target. `pr-verify` does not add a separate `skill-eval-skill-review` pass beyond the skill-review eval coverage already exercised by the Bats suite.
+The `pr-verify` target runs the read-only dependency check, shell/Python/JS linting, format checks, skill-contract linting, changed-skill SkillSpector scanning with `--fail-on high`, the Bats suite, and `coverage`. The coverage-backed Node and Python runs supply both the unit test results and coverage gates. CI additionally runs environment-specific compatibility and isolated installer jobs. The Bats suite covers the skill-review eval, and `make verify` adds the standalone eval pass.
 
 To verify prerequisites without running any gate, use `make -C trackbed check-deps` (or `npm run check:deps`). It is read-only: it reports missing tools and installs nothing.
 
@@ -158,10 +160,10 @@ Historical runtimes measured locally on an Apple silicon laptop, for choosing th
 | --- | --- | --- |
 | `check-deps` | 0.4s | Read-only tool check |
 | `test-smoke` | 8.9s | Representative cross-language loop |
-| `coverage` | 51s | Includes its own `test-python` run |
-| `pr-verify` | 28m | Dominated by `test-bats`; coverage adds roughly 36s on top of `test` |
+| `coverage` | 51s | Measured when the target also ran Python without tracing |
+| `pr-verify` | 28m | Dominated by `test-bats` |
 
-In that historical sample, the coverage gates were cheap relative to the suite they joined: `coverage-python` reuses the `test-python` run that `pr-verify` already performs, so adding `coverage` was estimated to cost about 36 seconds in that sample. The Bats suite was re-measured on 2026-11-21; see [the parallel measurement](#measured-on-2026-11-21). Run `make -C trackbed coverage` on its own when only the inventory or floors are in question.
+See the [2026-11-21 Bats measurements](#measured-on-2026-11-21) for a more recent comparison of serial and parallel runs. Run `make -C trackbed coverage` on its own when only the unit suites, inventory, or floors are in question.
 
 #### Running Bats suites in parallel
 
