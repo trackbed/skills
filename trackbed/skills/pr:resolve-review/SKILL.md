@@ -52,6 +52,7 @@ Parse `$ARGUMENTS` for flags. After extracting all flags, the remainder is the *
 **Payload classification:**
 
 - URL → external review source. If `REVIEW_SOURCE=local` or `REVIEW_SOURCE=conductor`, ask the user to drop the URL or switch to `--source online`, then stop. Otherwise set `REVIEW_SOURCE=online` and fetch from the URL.
+- Exactly `REVIEW_OVERVIEW.md` or `.context/REVIEW_OVERVIEW.md` → use that project-relative report as the sole local input and update it in place. Accept this form only in auto or local source mode, without `--implement-only`. From the project root require a regular file, an empty successful `git ls-files -- <selected-path>` result, and no symlink at the file or its `.context` parent. Stop if the selected report is missing or unsafe.
 - Review-like prose (file references, code excerpts, structured findings) → the **review to resolve**. If `REVIEW_SOURCE=conductor`, ask the user to drop the pasted review or choose a different source, then stop; explicit Conductor mode accepts only host diff comments.
 - Plain direction (e.g. "focus on security issues", "only high priority") → **additional instructions**. Apply throughout when prioritizing findings, judging validity, and choosing how to implement fixes.
 
@@ -73,7 +74,7 @@ Treat the supplied findings as the complete review set. Do not run Step 1 discov
 
 ### Step 1: Find the review
 
-Unless `IMPLEMENT_ONLY=true`, first resolve where the code review report lives, from the repository root. The shared helper returns the Conductor workspace's Git-ignored `.context/` when it confirms one, and the project root otherwise. `REVIEW_OVERVIEW.md` in this skill and its references always means that file in `REPORT_DIR`, for reading and for writing; the other review reports stay in the project root.
+Unless `IMPLEMENT_ONLY=true` or Step 0 selected an explicit report, resolve where the code review report lives from the repository root. The shared helper returns the Conductor workspace's Git-ignored `.context/` when it confirms one and the project root otherwise. Use `REVIEW_OVERVIEW.md` in `REPORT_DIR` for automatic discovery and new reports. Update an explicitly selected report at its original path.
 
 ```bash
 REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1

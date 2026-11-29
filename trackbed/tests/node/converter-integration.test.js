@@ -220,6 +220,12 @@ test("canonical plugin build preserves runtime path dependency closure", async (
       0o111,
       "the stack worktree preflight helper stays executable",
     );
+    assert.equal(
+      (await stat(path.join(built.pluginRoot, "scripts", "report-dir.sh")))
+        .mode & 0o111,
+      0o111,
+      "the shared report-directory helper stays executable",
+    );
 
     const policy = await readText(
       path.join(

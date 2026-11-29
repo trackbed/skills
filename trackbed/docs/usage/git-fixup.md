@@ -44,7 +44,7 @@ Use it when you have uncommitted changes that belong in commits already on your 
 
 - A fixup plan first: each changed file under the commit it goes into, and the files that match no commit on the branch. New files never match; you choose to commit them separately, leave them, or stop.
 - The branch's commits rewritten with your changes folded in, and the resulting commit log.
-- If `REVIEW_OVERVIEW.md` exists in the project root, or in `.context/` in a Conductor workspace, its `**Commit:**` fields updated. The file is not committed.
+- If `REVIEW_OVERVIEW.md` exists in the project root, or in Git-ignored `.context/` in a Conductor workspace, its `**Commit:**` fields updated. The file is not committed.
 - In a gh-stack stack, the branches above this one rebased locally onto the new history.
 - If the squash hits a conflict, the rebase is undone and the fixup commits stay on the branch.
 

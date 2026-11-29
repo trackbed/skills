@@ -60,6 +60,7 @@ The fields you use:
 
 - Suggest only commands that appear in `skills[].command` or in an installed `artifacts[].next[].command`. Never invent a skill, flag, or argument; take flags only from that skill's `argument_hint` or the stage table.
 - Show each command exactly in the form the helper returned, except that a `<...>` placeholder becomes one of that artifact's `paths[].path`. Do not convert it to another host's form.
+- For a report found under `.context/`, suggest a continuation only when it accepts that report path as an argument or discovers that location on its own. List the artifact even when none of its commands can open that copy.
 - Suggest at most three commands, best first. Mention a user-only skill (`invocation: user`) like any other: the user runs every suggestion themselves.
 
 ## Step 4: Reply

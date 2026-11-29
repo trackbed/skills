@@ -22,7 +22,15 @@ if [ -n "$workspace" ] \
   && [ "$(cd "$workspace" 2> /dev/null && pwd -P)" = "$root" ] \
   && [ ! -L "$context" ] \
   && { [ -d "$context" ] || [ ! -e "$context" ]; } \
-  && git -C "$root" check-ignore -q -- .context/ 2> /dev/null; then
+  && git -C "$root" check-ignore --no-index -q -- .context/ 2> /dev/null; then
+  for name in REVIEW_OVERVIEW.md REVIEW_OVERVIEW.html; do
+    report="$context/$name"
+    if [ -L "$report" ] || { [ -e "$report" ] && [ ! -f "$report" ]; } \
+      || ! git -C "$root" check-ignore -q -- ".context/$name"; then
+      printf 'Unsafe review report path: %s\n' "$report" >&2
+      exit 1
+    fi
+  done
   mkdir -p "$context"
   printf '%s\n' "$context"
 else

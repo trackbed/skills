@@ -68,6 +68,25 @@ setup() {
 	[ "$output" = "$REPO" ]
 }
 
+@test "a symlinked report inside ignored .context blocks automatic use" {
+	mkdir "$REPO/.context"
+	ln -s "$REPO/.gitignore" "$REPO/.context/REVIEW_OVERVIEW.md"
+	cd "$REPO"
+	CONDUCTOR_WORKSPACE_PATH="$REPO" run "$HELPER" </dev/null
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Unsafe review report path:"* ]] || false
+}
+
+@test "a tracked report inside ignored .context blocks automatic use" {
+	mkdir "$REPO/.context"
+	printf '# Review\n' >"$REPO/.context/REVIEW_OVERVIEW.html"
+	git -C "$REPO" add -f -- .context/REVIEW_OVERVIEW.html
+	cd "$REPO"
+	CONDUCTOR_WORKSPACE_PATH="$REPO" run "$HELPER" </dev/null
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Unsafe review report path:"* ]] || false
+}
+
 @test "outside a Git repository returns the current directory" {
 	PLAIN="$BATS_TEST_TMPDIR/plain"
 	mkdir -p "$PLAIN"

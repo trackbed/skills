@@ -4,14 +4,14 @@ Use it after a review, audit, or QA run to turn validated findings into implemen
 
 ## Before you run it
 
-- You have validated findings: a report in the project root such as `REVIEW_OVERVIEW.md`, files you pass, text you paste, or a findings set in the conversation. Raw bug lists and single issues are not suitable.
+- You have validated findings: a local report such as `REVIEW_OVERVIEW.md`, files you pass, text you paste, or a findings set in the conversation. Raw bug lists and single issues are not suitable.
 - The project root holds no `PR_PLAN_*.md` files from an earlier run, unless you pass `--resume` or `--reconcile`. Otherwise the skill stops and lists them.
 
 ## Arguments
 
 | Argument | Meaning |
 | --- | --- |
-| `[source ...]` | Report files to read, or findings pasted as text. Without any, it uses the reports it recognizes in the project root and offers reports from other worktrees of the repository; if it finds none, it looks for findings in the conversation. |
+| `[source ...]` | Report files to read, or findings pasted as text. Without any, it uses the reports it recognizes in the project root and `.context/`, and offers reports from other worktrees of the repository; if it finds none, it looks for findings in the conversation. |
 | `[plan-file ...]` | With `--reconcile`, the plan files to update, such as `PR_PLAN_W01A_AUTH_CLEANUP.md`. Without any, every plan in the index is in scope. |
 | `[--]` | Ends the options. Put it before pasted findings that begin with a hyphen. |
 
@@ -32,7 +32,7 @@ Use it after a review, audit, or QA run to turn validated findings into implemen
 ## Examples
 
 ```text
-# Plan the findings from the reports in the project root
+# Plan the findings from the reports in the project root and .context/
 /trackbed:code:breakdown-findings
 
 # Plan the findings from one report and skip the theme confirmation

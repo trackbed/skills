@@ -13,6 +13,9 @@
   resolver_output_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/resolution-output.md")"
   dependency_adr_text="$(cat "$BATS_TEST_DIRNAME/../docs/decisions/2026-09-07-conditional-review-cleanup-dependencies.md")"
 
+  [[ "$resolver_text" == *'empty successful `git ls-files -- <selected-path>` result'* ]] || false
+  [[ "$resolver_text" == *'Update an explicitly selected report at its original path.'* ]] || false
+  [[ "$resolver_team_text" == *'update an explicitly selected local report at its original path'* ]] || false
   [[ "$resolver_text" == *"\`Manual blocker\`, and \`Next human decision\`"* ]] || false
   [[ "$resolver_text" == *'`Resolution status`, `Depends on`, `Evidence`'* ]] || false
   [[ "$resolver_text" == *'build and validate one dependency graph'* ]] || false

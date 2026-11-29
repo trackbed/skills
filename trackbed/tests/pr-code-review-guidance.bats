@@ -49,6 +49,9 @@
 
   [[ "$team_text" == *'do not reconstruct or abbreviate them here'* ]] || false
   [[ "$team_text" == *'exact shared `collect-review-diff.sh` collection flow'* ]] || false
+  [[ "$skill_text" == *'REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")"'* ]] || false
+  [[ "$skill_text" == *'Write the aggregated review summary from Step 11 to `REVIEW_OVERVIEW.md` in `REPORT_DIR`'* ]] || false
+  [[ "$team_text" == *'separate `report-dir.sh` command'* ]] || false
   [[ "$team_text" != *'`collect-review-diff.sh` JSON flow'* ]] || false
   [[ "$team_text" == *'Apply the `Confidence and merge rules` section'* ]] || false
   [[ "$team_text" == *'Apply the `Correctness and security precedence` section'* ]] || false

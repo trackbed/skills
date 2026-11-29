@@ -4,14 +4,14 @@ Use it after a review to fix what the review found. It reads the findings, sets 
 
 ## Before you run it
 
-- There is a review to resolve: a report from a review skill in the project root, such as `REVIEW_OVERVIEW.md` or `PRODUCT_REVIEW_OVERVIEW.md`, Conductor diff comments, a review in the conversation, or review comments on the branch's Pull Request.
+- There is a review to resolve: a local report from a review skill, Conductor diff comments, a review in the conversation, or review comments on the branch's Pull Request.
 - `gh` is authenticated when the review comes from GitHub.
 
 ## Arguments
 
 | Argument | Meaning |
 | --- | --- |
-| `[review\|url\|instructions]` | A pasted review to resolve, a Pull Request URL whose review comments are fetched from GitHub, or plain instructions such as "only security issues" that steer which findings are fixed and how. Without it, the skill looks for a local report, then Conductor diff comments, then a review in the conversation, then GitHub. |
+| `[review\|url\|instructions]` | A pasted review, `REVIEW_OVERVIEW.md` or `.context/REVIEW_OVERVIEW.md` to select that local file, a Pull Request URL whose review comments are fetched from GitHub, or plain instructions such as "only security issues" that steer which findings are fixed and how. Without it, the skill looks for a local report first. It checks the ignored `.context/` directory for `REVIEW_OVERVIEW.md` in a Conductor workspace and the project root otherwise. It then checks Conductor diff comments, the conversation, and GitHub in that order. |
 
 ## Options
 
@@ -42,7 +42,7 @@ Use it after a review to fix what the review found. It reads the findings, sets 
 ## What you get
 
 - The fixes committed on your branch as one `review:` commit, or one per finding with `--granular`. If a check that the fixes broke still fails after one repair attempt, nothing is committed and you are offered a rollback.
-- The review report updated in place with a resolution status and the action taken for each finding. A review from GitHub or Conductor is recorded in `REVIEW_OVERVIEW.md`, with a draft reply for each comment.
+- The review report updated in place with a resolution status and the action taken for each finding. A review from GitHub or Conductor is recorded in `REVIEW_OVERVIEW.md` at the same default location, with a draft reply for each comment.
 - The description of your own Pull Request updated when a finding asks for it, with the change named in the summary. A finding about someone else's Pull Request gets a proposed description instead.
 - A recommended resolution for each finding that needs your decision. Reply with the finding and the option you choose, then run the skill again.
 - A summary of the changes with their commits, each check and its result, and counts of findings addressed, deferred, and waiting on a decision.

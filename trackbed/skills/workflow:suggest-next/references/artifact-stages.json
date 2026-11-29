@@ -18,10 +18,12 @@
       "next": [
         {
           "skill": "pr:resolve-review",
+          "args": "<report-path>",
           "when": "fix the report's findings as commits"
         },
         {
           "skill": "code:breakdown-findings",
+          "args": "<report-path>",
           "when": "the findings are too many for one PR and need PR-sized plans"
         }
       ]

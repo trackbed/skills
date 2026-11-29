@@ -210,7 +210,7 @@ class ArtifactDetectionTests(InventoryTestCase):
         first = artifact["next"][0]
         self.assertEqual(
             (first["skill"], first["command"], first["installed"]),
-            ("trackbed:pr:resolve-review", "/trackbed:pr:resolve-review", True),
+            ("trackbed:pr:resolve-review", "/trackbed:pr:resolve-review <report-path>", True),
         )
         self.assertFalse(artifact["next"][1]["installed"])
 
@@ -226,6 +226,7 @@ class ArtifactDetectionTests(InventoryTestCase):
         [artifact] = payload["artifacts"]
         self.assertEqual(artifact["id"], "code-review-report")
         self.assertEqual([path["path"] for path in artifact["paths"]], [".context/REVIEW_OVERVIEW.md"])
+        self.assertEqual(artifact["next"][0]["command"], "/trackbed:pr:resolve-review <report-path>")
 
     def test_report_in_both_locations_lists_both_newest_first(self) -> None:
         context = self.workdir / ".context"
