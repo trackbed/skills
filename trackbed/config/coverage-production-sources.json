@@ -266,6 +266,16 @@
   "skill_contracts": [
     {
       "kind": "guidance",
+      "suite": "trackbed/tests/hooks-toggle-guidance.bats",
+      "skills": ["trackbed/skills/hooks:toggle/SKILL.md"]
+    },
+    {
+      "kind": "evaluation",
+      "suite": "trackbed/tests/skill-eval-suites.bats",
+      "skills": ["trackbed/skills/hooks:toggle/SKILL.md"]
+    },
+    {
+      "kind": "guidance",
       "suite": "trackbed/tests/review-model-selection-guidance.bats",
       "skills": [
         "trackbed/skills/pr:code-review/SKILL.md",
@@ -1326,7 +1336,8 @@
         "trackbed/tests/confirm-review-responses.bats"
       ],
       "trackbed/hooks/lib/check-enabled.sh": [
-        "trackbed/tests/check-enabled.bats"
+        "trackbed/tests/check-enabled.bats",
+        "trackbed/tests/hooks-toggle-guidance.bats"
       ],
       "trackbed/hooks/lib/safety-hook-parser.sh": [
         "trackbed/tests/block-rm-rf.bats",
@@ -1382,6 +1393,7 @@
       "trackbed/scripts/lib/trackbed-paths.sh": [
         "trackbed/tests/check-enabled.bats",
         "trackbed/tests/check-environment.bats",
+        "trackbed/tests/hooks-toggle-guidance.bats",
         "trackbed/tests/update-check.bats"
       ],
       "trackbed/scripts/lib/branch-roles.sh": [
@@ -1475,6 +1487,12 @@
       "trackbed/skills/workflow:wizard/assets/template.sh": [
         "trackbed/tests/skill-resource-references.bats",
         "trackbed/tests/workflow-wizard-template.bats"
+      ],
+      "trackbed/evals/hooks-toggle/hooks-toggle-malformed-state/scaffold.sh": [
+        "trackbed/tests/skill-eval-suites.bats"
+      ],
+      "trackbed/evals/hooks-toggle/hooks-toggle-unconfirmed-disable/scaffold.sh": [
+        "trackbed/tests/skill-eval-suites.bats"
       ],
       "trackbed/evals/refactor-opportunities/refactor-adr-drift/scaffold.sh": [
         "trackbed/tests/skill-eval-suites.bats"
