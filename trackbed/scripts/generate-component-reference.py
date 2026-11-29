@@ -13,7 +13,7 @@ import argparse
 from pathlib import Path
 
 from lint_skill_contracts.catalog import render_component_catalog
-from lint_skill_contracts.cli import load_registry
+from lint_skill_contracts.io import load_registry
 from lint_skill_contracts.readme import readme_relative_for_component_sync, render_readme_component_sync
 
 
@@ -114,7 +114,7 @@ def main() -> int:
 
     stale: list[str] = []
     if current != rendered:
-        stale.append(readme_relative)
+        stale.append(str(readme_relative))
     if catalog_relative is not None and catalog_path is not None and catalog_current != catalog_rendered:
         stale.append(catalog_relative)
     if stale:

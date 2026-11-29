@@ -12,10 +12,9 @@ from typing import Any, TypedDict
 class Registry(TypedDict, total=False):
     """Top-level synced-contracts.yaml sections that the linter reads.
 
-    ``cli.load_registry`` casts decoded JSON to this type without validating
-    it, so every field must stay ``object`` or ``Any``. A typed section is
-    ``object``, and its check narrows it before use: ``text_contracts`` becomes
-    ``TextContract`` records in ``checks.basic``.
+    ``io.load_registry`` checks the outer object only. Sections stay
+    ``object`` or ``Any`` here. Readers narrow ``object`` sections before
+    consuming them.
     """
 
     text_contracts: object
@@ -29,7 +28,7 @@ class Registry(TypedDict, total=False):
     epilogue_forbidden: Any
     hooks_json: Any
     readme_prose: Any
-    readme_skill_sync: Any
+    readme_skill_sync: object
     readme_agent_sync: Any
     readme_hook_sync: Any
     skill_contract_coverage: Any

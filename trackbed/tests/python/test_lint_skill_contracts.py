@@ -30,7 +30,6 @@ from lint_skill_contracts.checks.registry import CHECKS, run_checks  # noqa: E40
 from lint_skill_contracts.checks.source_provenance import check_source_provenance  # noqa: E402
 from lint_skill_contracts.checks.types import CheckResult, LintContext  # noqa: E402
 from lint_skill_contracts.checks.ui_relevance import check_ui_relevance_contracts, is_ui_relevant_path  # noqa: E402
-from lint_skill_contracts.cli import load_registry  # noqa: E402
 from lint_skill_contracts.frontmatter import (  # noqa: E402
     expected_arguments,
     expected_invocation,
@@ -38,6 +37,7 @@ from lint_skill_contracts.frontmatter import (  # noqa: E402
     frontmatter_type_errors,
     parse_frontmatter,
 )
+from lint_skill_contracts.io import load_registry  # noqa: E402
 from lint_skill_contracts.markdown import normalize_markdown_cell, split_markdown_table_row  # noqa: E402
 from lint_skill_contracts.readme import (  # noqa: E402
     AgentReference,

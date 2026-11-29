@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
-from typing import Any
+from pathlib import Path, PurePath
+from typing import Any, cast
 
 from .frontmatter import (
     expected_arguments,
@@ -87,7 +87,7 @@ def render_skill_reference_row(reference: SkillReference) -> str:
 
 def generated_readme_block_bounds(
     readme: str,
-    config: dict[str, Any],
+    config: Mapping[str, object],
     failures: list[str],
     label: str = "readme skill sync",
 ) -> tuple[int, int] | None:
@@ -121,11 +121,11 @@ def generated_readme_block_bounds(
     start = 0
     for index, line in enumerate(lines):
         stripped = line.strip()
-        if stripped == start_heading:
+        if isinstance(start_heading, str) and stripped == start_heading:
             in_section = True
             start = index + 1
             continue
-        if in_section and stripped == end_heading:
+        if in_section and isinstance(end_heading, str) and stripped == end_heading:
             return start, index
 
     failures.append(f"{label}: could not find section from {start_heading!r} to {end_heading!r}")
@@ -153,7 +153,7 @@ def hook_name_from_readme_cell(cell: str) -> str | None:
 
 def readme_component_rows(
     readme: str,
-    config: dict[str, Any],
+    config: Mapping[str, object],
     failures: list[str],
     label: str,
     name_from_cell,
@@ -183,7 +183,7 @@ def readme_component_rows(
 
 def load_skill_references(
     root: Path,
-    skills_relative: str,
+    skills_relative: str | PurePath,
     failures: list[str],
     schema: dict[str, Any] | None = None,
 ) -> dict[str, SkillReference]:
@@ -387,10 +387,10 @@ class ComponentSync:
     """
 
     label: str
-    config: dict[str, Any]
+    config: Mapping[str, object]
     root: Path
-    readme_relative: str
-    source_relative: str
+    readme_relative: object
+    source_relative: object
     kind: str
     loader: Callable[[list[str]], dict[str, Any]]
     name_from_cell: Callable[[str], str | None]
@@ -399,10 +399,10 @@ class ComponentSync:
     table_header: tuple[str, ...] = ()
     source_label: str = "source metadata"
     source_file: str | None = None
-    allow_readme_only: frozenset[str] = frozenset()
+    allow_readme_only: frozenset[object] = frozenset()
 
     def check(self, failures: list[str]) -> None:
-        readme_path = resolve(self.root, self.readme_relative)
+        readme_path = resolve(self.root, sync_relative_path(self.readme_relative))
         if not readme_path.exists():
             failures.append(f"{self.label}: registered path is missing: {self.readme_relative}")
             return
@@ -498,19 +498,37 @@ class ComponentSync:
                     )
 
 
-def resolved_columns(config: dict[str, Any], columns: dict[str, tuple[str, int]]) -> dict[str, tuple[str, int]]:
+def resolved_columns(config: Mapping[str, object], columns: dict[str, tuple[str, int]]) -> dict[str, tuple[str, int]]:
+    # int() checks and converts each value, preserving its native diagnostics.
     return {
-        field: (attribute, int(config.get(f"{field}_column", default)))
+        field: (attribute, int(cast("str | int | float", config.get(f"{field}_column", default))))
         for field, (attribute, default) in columns.items()
     }
 
 
-def skill_component_sync(root: Path, config: dict[str, Any], schema: dict[str, Any] | None) -> ComponentSync:
+def sync_relative_path(value: object) -> str | PurePath:
+    if not isinstance(value, (str, PurePath)):
+        path_type = type(Path()).__name__
+        raise TypeError(f"unsupported operand type(s) for /: '{path_type}' and '{type(value).__name__}'")
+    return value
+
+
+def skill_sync_config(value: object) -> Mapping[str, object]:
+    if not isinstance(value, dict):
+        raise AttributeError(f"'{type(value).__name__}' object has no attribute 'get'")
+    return value
+
+
+def skill_source_directory(config: Mapping[str, object]) -> object:
+    return config.get("skills_dir", "trackbed/skills")
+
+
+def skill_component_sync(root: Path, config: Mapping[str, object], schema: dict[str, Any] | None) -> ComponentSync:
     label = "readme skill sync"
-    skills_relative = config.get("skills_dir", "trackbed/skills")
+    skills_relative = skill_source_directory(config)
 
     def load(failures: list[str]) -> dict[str, Any]:
-        references = load_skill_references(root, skills_relative, failures, schema)
+        references = load_skill_references(root, sync_relative_path(skills_relative), failures, schema)
         return apply_readme_summaries(label, "skill", references, config, failures)
 
     return ComponentSync(
@@ -534,7 +552,7 @@ def skill_component_sync(root: Path, config: dict[str, Any], schema: dict[str, A
         row_renderer=render_skill_reference_row,
         source_label="source metadata" if readme_summaries_configured(config) else "SKILL.md frontmatter",
         source_file="SKILL.md",
-        allow_readme_only=frozenset(config.get("allow_readme_only_skills", [])),
+        allow_readme_only=frozenset(cast("Iterable[object]", config.get("allow_readme_only_skills", []))),
     )
 
 
@@ -584,7 +602,7 @@ def component_syncs(root: Path, registry: Registry, schema: dict[str, Any] | Non
     syncs: list[ComponentSync] = []
     skill_config = registry.get("readme_skill_sync")
     if skill_config:
-        syncs.append(skill_component_sync(root, skill_config, schema))
+        syncs.append(skill_component_sync(root, skill_sync_config(skill_config), schema))
     agent_config = registry.get("readme_agent_sync")
     if agent_config:
         syncs.append(agent_component_sync(root, agent_config))
@@ -618,7 +636,7 @@ def render_hook_reference_row(reference: HookReference) -> str:
 
 def replace_generated_readme_block(
     readme: str,
-    config: dict[str, Any],
+    config: Mapping[str, object],
     failures: list[str],
     label: str,
     lines: list[str],
@@ -638,20 +656,21 @@ def replace_generated_readme_block(
 def readme_relative_for_component_sync(
     registry: Registry,
     failures: list[str],
-) -> str | None:
-    configs = [
+) -> str | PurePath | None:
+    configs: list[object] = [
         registry.get("readme_skill_sync"),
         registry.get("readme_agent_sync"),
         registry.get("readme_hook_sync"),
     ]
-    readme_values = {config.get("readme", "README.md") for config in configs if isinstance(config, dict)}
+    readme_values: set[object] = {config.get("readme", "README.md") for config in configs if isinstance(config, dict)}
     if not readme_values:
         failures.append("component reference sync: registry has no README sync config")
         return None
     if len(readme_values) > 1:
         failures.append("component reference sync: README sync configs must target the same README file")
         return None
-    return next(iter(readme_values))
+    relative = next(iter(readme_values))
+    return None if relative is None else sync_relative_path(relative)
 
 
 def render_readme_component_sync(
