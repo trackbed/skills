@@ -12,12 +12,9 @@ setup() {
   SIGNAL_BLOCK="$BATS_TEST_TMPDIR/collect-signals.sh"
 }
 
-# Execute the shipped block, preserving its output for the caller's assertions.
-# Each invocation checks both dirty-file state and all refs, including on the
-# real repository. The block itself stays outside the inspected repository.
+# Save the shipped block outside the inspected repository and capture its output.
 collect_signals() {
   local repository="$1" history_ref="$2" conductor_base="${3:-}"
-  local status_before refs_before config_before
   python3 - "$REFERENCE" "$SIGNAL_BLOCK" "$history_ref" <<'PY'
 import pathlib
 import re
@@ -29,17 +26,25 @@ section = pathlib.Path(source).read_text().split("### Collect Signals", 1)[1]
 block = section.split("```bash\n", 1)[1].split("```", 1)[0]
 pathlib.Path(destination).write_text(block.replace("{history-ref}", history_ref))
 PY
-  status_before=$(git -C "$repository" status --porcelain=v1 --untracked-files=all)
-  refs_before=$(git -C "$repository" for-each-ref)
-  config_before=$(git -C "$repository" config --local --list)
-
   run env CONDUCTOR_DEFAULT_BRANCH="$conductor_base" bash -c \
     'cd "$1" && bash "$2"' _ "$repository" "$SIGNAL_BLOCK"
 
   [ "$status" -eq 0 ]
-  [ "$(git -C "$repository" status --porcelain=v1 --untracked-files=all)" = "$status_before" ]
-  [ "$(git -C "$repository" for-each-ref)" = "$refs_before" ]
-  [ "$(git -C "$repository" config --local --list)" = "$config_before" ]
+}
+
+# The real checkout can share refs and local config with sibling worktrees.
+# Compare before and after snapshots only in the private fixture.
+collect_fixture_signals() {
+  local status_before refs_before config_before
+  status_before=$(git -C "$FIXTURE" status --porcelain=v1 --untracked-files=all)
+  refs_before=$(git -C "$FIXTURE" for-each-ref)
+  config_before=$(git -C "$FIXTURE" config --local --list)
+
+  collect_signals "$@"
+
+  [ "$(git -C "$FIXTURE" status --porcelain=v1 --untracked-files=all)" = "$status_before" ]
+  [ "$(git -C "$FIXTURE" for-each-ref)" = "$refs_before" ]
+  [ "$(git -C "$FIXTURE" config --local --list)" = "$config_before" ]
 }
 
 write_ticket_history() {
@@ -241,7 +246,7 @@ PY
   git -C "$FIXTURE" update-ref refs/remotes/origin/main HEAD
   git -C "$FIXTURE" checkout -b user/cp-1054-fix-x >/dev/null
 
-  collect_signals "$FIXTURE" refs/remotes/origin/main
+  collect_fixture_signals "$FIXTURE" refs/remotes/origin/main
 
   [[ "$output" == *'BRANCH=user/cp-1054-fix-x'* ]] || false
   [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 12 ]
@@ -256,7 +261,7 @@ PY
   git -C "$FIXTURE" checkout main >/dev/null
   git -C "$FIXTURE" merge --no-ff side -m 'Merge fixture branch' >/dev/null
 
-  collect_signals "$FIXTURE" main
+  collect_fixture_signals "$FIXTURE" main
 
   [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 30 ]
   [[ "$output" == *'SUBJECT=feat(api): CP-40 Add thing (#40)'* ]] || false
@@ -276,7 +281,7 @@ SH
   chmod +x "$FIXTURE/.husky/commit-msg"
   git -C "$FIXTURE" config core.hooksPath .husky
 
-  collect_signals "$FIXTURE" main
+  collect_fixture_signals "$FIXTURE" main
 
   [[ "$output" == *'CONFIG=commitlint.config.js'* ]] || false
   [[ "$output" == *'CONFIG=.husky/commit-msg'* ]] || false
@@ -292,7 +297,7 @@ SH
   printf 'commit-msg:\n' >"$FIXTURE/lefthook.yml"
   printf 'default_install_hook_types: [commit-msg]\n' >"$FIXTURE/.pre-commit-config.yaml"
 
-  collect_signals "$FIXTURE" main
+  collect_fixture_signals "$FIXTURE" main
 
   for file in package.json pyproject.toml lefthook.yml .pre-commit-config.yaml; do
     [[ "$output" == *"CONFIG=$file"* ]] || return 1
@@ -310,7 +315,7 @@ MD
     done
   done
 
-  collect_signals "$FIXTURE" main
+  collect_fixture_signals "$FIXTURE" main
 
   [[ "$output" == *'INSTRUCTION=AGENTS.md:2:Use plain-English branch commit messages'* ]] || false
   [ "$(grep -c '^INSTRUCTION=' <<<"$output")" -eq 9 ]
@@ -324,7 +329,7 @@ MD
   mkdir "$FIXTURE/nested"
   printf untracked >"$FIXTURE/nested/notes.txt"
 
-  collect_signals "$FIXTURE/nested" main
+  collect_fixture_signals "$FIXTURE/nested" main
 
   [[ "$output" == *'BRANCH=main'* ]] || false
   [[ "$output" == *'SUBJECT=initial'* ]] || false
@@ -333,7 +338,7 @@ MD
 @test "a missing ref reports unavailable history instead of using feature commits" {
   init_test_git_repo "$FIXTURE"
 
-  collect_signals "$FIXTURE" refs/remotes/origin/missing
+  collect_fixture_signals "$FIXTURE" refs/remotes/origin/missing
 
   [[ "$output" == *'HISTORY=unavailable'* ]] || false
   [[ "$output" != *'SUBJECT='* ]] || false
@@ -349,15 +354,15 @@ MD
   git -C "$FIXTURE" checkout -b user/cp-1054-fix-x >/dev/null
   git -C "$FIXTURE" commit --allow-empty -m 'Feature-only work' >/dev/null
 
-  collect_signals "$FIXTURE" auto main
+  collect_fixture_signals "$FIXTURE" auto main
   [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 12 ]
   [[ "$output" != *'SUBJECT=Feature-only work'* ]] || false
 
   git -C "$FIXTURE" config --unset trackbed.baseBranch
-  collect_signals "$FIXTURE" auto development
+  collect_fixture_signals "$FIXTURE" auto development
   [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 12 ]
 
-  collect_signals "$FIXTURE" auto
+  collect_fixture_signals "$FIXTURE" auto
   [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 1 ]
   [[ "$output" == *'SUBJECT=feat(api): CP-1 Add thing (#1)'* ]] || false
 }
@@ -365,7 +370,7 @@ MD
 @test "auto with no base signal reports unavailable history" {
   init_test_git_repo "$FIXTURE"
 
-  collect_signals "$FIXTURE" auto
+  collect_fixture_signals "$FIXTURE" auto
 
   [[ "$output" == *'HISTORY=unavailable'* ]] || false
   [[ "$output" != *'SUBJECT='* ]] || false
@@ -378,7 +383,7 @@ MD
   git -C "$FIXTURE" checkout -b feature >/dev/null
   git -C "$FIXTURE" commit --allow-empty -m 'Feature-only work' >/dev/null
 
-  collect_signals "$FIXTURE" "$base_commit"
+  collect_fixture_signals "$FIXTURE" "$base_commit"
 
   [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 12 ]
   [[ "$output" != *'SUBJECT=Feature-only work'* ]] || false
