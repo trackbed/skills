@@ -6,11 +6,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import pickle
 import re
 import subprocess
 import sys
-import sysconfig
 import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -384,27 +382,21 @@ def collect_node_report(directory: Path, test_files: list[str]) -> str:
 
 
 def collect_python_report(directory: Path, test_dir: str, maintenance_dir: str, pattern: str) -> str:
-    counts = directory / "counts"
-    counts.write_bytes(pickle.dumps(({}, {}, {}), protocol=1))
-    stdlib = {sysconfig.get_path(name) for name in ("stdlib", "platstdlib")}
-    # Homebrew can report symlinked stdlib paths in sysconfig and resolved paths in trace.
-    ignore = os.pathsep.join(sorted(stdlib | {os.path.realpath(path) for path in stdlib}))
     command = [
         sys.executable,
         "-m",
-        "trace",
-        "--count",
-        "--file",
-        str(counts),
+        "tests.test_helper.traced_unittest",
+        "--counts",
+        str(directory / "counts"),
         "--coverdir",
         str(directory / "report-files"),
-        "--ignore-dir",
-        ignore,
+        "--pattern",
+        pattern,
     ]
-    discovery = ["--module", "unittest", "discover", "-p", pattern, "-s"]
-    subprocess.run([*command, *discovery, test_dir], check=True)
+    # Separate processes give each discovery root its own import state.
+    subprocess.run([*command, test_dir], check=True)
     result = subprocess.run(
-        [*command, "--missing", "--summary", *discovery, maintenance_dir],
+        [*command, "--summary", maintenance_dir],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         encoding="utf-8",

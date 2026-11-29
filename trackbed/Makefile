@@ -139,7 +139,7 @@ installed-resources: check-node-deps
 # SkillSpector checks. CI also owns runtime-compatibility and installer jobs.
 pr-verify: SKILLSPECTOR_FORMAT=json
 pr-verify: SKILLSPECTOR_FAIL_ON=high
-pr-verify: check-deps lint format-check skill-contracts skill-security-changed test coverage
+pr-verify: check-deps lint format-check skill-contracts skill-security-changed coverage test-bats
 
 # Full local/release gate: PR checks plus the standalone skill-review eval split.
 verify: pr-verify skill-eval-skill-review
@@ -285,8 +285,7 @@ skillopt-candidate-check:
 
 coverage: unit-coverage coverage-bats-contract
 
-# Node/Python line coverage gates, including the per-file Python floor; Bats
-# integration behavior uses an inventory proxy.
+# The full Node and Python unit suites also supply their coverage reports.
 unit-coverage: coverage-node coverage-python
 
 # Native coverage thresholds were added after the Node 20 version used in CI,
@@ -294,7 +293,7 @@ unit-coverage: coverage-node coverage-python
 coverage-node: check-node-deps check-coverage-inventory-deps
 	@$(COVERAGE_GATE) node-lcov --minimums $(NODE_COVERAGE_LINES) $(NODE_COVERAGE_BRANCHES) $(NODE_COVERAGE_FUNCTIONS) $(NODE_TEST_FILES)
 
-coverage-python: check-coverage-inventory-deps test-python
+coverage-python: check-coverage-inventory-deps
 	@$(COVERAGE_GATE) python-trace --minimum "$(PYTHON_COVERAGE_MIN)" --test-dir "$(PYTHON_TEST_DIR)" --maintenance-dir "$(PYTHON_MAINTENANCE_TEST_DIR)" --test-pattern '$(PYTHON_TEST_PATTERN)'
 
 coverage-bats-contract: check-coverage-inventory-deps

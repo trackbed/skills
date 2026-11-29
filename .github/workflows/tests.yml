@@ -65,17 +65,12 @@ jobs:
         if: matrix.bash != 'modern'
         run: time make -C trackbed test-smoke
 
-      - name: Run tests
-        if: matrix.bash != 'modern'
-        run: make -C trackbed test
-
-      - name: Run Bats compatibility suite
-        if: matrix.bash == 'modern'
-        run: make -C trackbed test-bats
-
-      - name: Run coverage gates
+      - name: Run unit tests with coverage and check Bats contracts
         if: matrix.bash != 'modern'
         run: make -C trackbed coverage
+
+      - name: Run Bats suite
+        run: make -C trackbed test-bats
 
   walkthrough-browser-smoke:
     name: Run walkthrough browser smoke

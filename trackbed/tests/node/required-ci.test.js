@@ -72,3 +72,21 @@ test("CI reuses local browser and compatibility entry points", () => {
     ),
   );
 });
+
+test("hook CI runs the full unit suites through coverage only", () => {
+  assert.deepEqual(
+    workflow.jobs.hooks.steps
+      .filter((/** @type {{run?: string}} */ step) =>
+        /\bmake -C trackbed\b/.test(step.run ?? ""),
+      )
+      .map((/** @type {{run: string, if?: string}} */ step) => [
+        step.run,
+        step.if,
+      ]),
+    [
+      ["time make -C trackbed test-smoke", "matrix.bash != 'modern'"],
+      ["make -C trackbed coverage", "matrix.bash != 'modern'"],
+      ["make -C trackbed test-bats", undefined],
+    ],
+  );
+});
