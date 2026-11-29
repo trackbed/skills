@@ -132,3 +132,36 @@
   [[ "$resolver_team_text" == *"Do not prompt for a parallel plan or spawn resolver agents for a manual-only or dependency-only review."* ]] || false
   [[ "$resolver_text" != *"Findings outside the filter are skipped with **Resolution status: skipped**"* ]] || false
 }
+
+@test "pr resolve review updates only the description of your own pull request without asking" {
+  local resolver_text
+  local resolver_team_text
+  local resolver_output_text
+  local usage_text
+  local adr_text
+
+  resolver_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/SKILL.md")"
+  resolver_team_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/team-mode.md")"
+  resolver_output_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/resolution-output.md")"
+  usage_text="$(cat "$BATS_TEST_DIRNAME/../docs/usage/pr-resolve-review.md")"
+  adr_text="$(cat "$BATS_TEST_DIRNAME/../docs/decisions/2026-11-26-resolve-review-own-pr-description.md")"
+
+  [[ "$resolver_text" == *'**Own-PR description updates** — Outside `--implement-only`'* ]] || false
+  [[ "$resolver_text" == *'It is your own when it is open and its `author.login` equals the authenticated `gh` login (`viewer.login` from GraphQL).'* ]] || false
+  [[ "$resolver_text" == *'A title change, a branch split, or any other process action keeps the proposal flow.'* ]] || false
+  [[ "$resolver_text" == *'Under `--implement-only`, return `deferred` as before, because the parent owns GitHub writes.'* ]] || false
+  [[ "$resolver_text" == *'Step 4 still applies any own-PR description update Step 2d selected.'* ]] || false
+  [[ "$resolver_text" == *"**Update your own Pull Request's description** — Skip this bullet when \`IMPLEMENT_ONLY=true\`"* ]] || false
+  [[ "$resolver_text" == *'never paste wording from the review'* ]] || false
+  [[ "$resolver_text" == *'When a fix file changed and the validation outcome above is neither `passed` nor `pre-existing-failure`, make no edit'* ]] || false
+  [[ "$resolver_text" == *'If either lookup fails, or the Pull Request is no longer open or no longer yours, make no edit.'* ]] || false
+  [[ "$resolver_text" == *'PR_BODY_FILE=".context/resolve-review/pr-body-${PR_REF}.md"'* ]] || false
+  [[ "$resolver_text" == *'gh pr edit "$PR_REF" --body-file "$PR_BODY_FILE"'* ]] || false
+  [[ "$resolver_text" == *'when `headRefOid` differs from `git rev-parse HEAD`'* ]] || false
+  [[ "$resolver_team_text" == *'applies any own-PR description update that standard Step 2d selected through the standard Step 4 bullet, then stops before Step 3.'* ]] || false
+  [[ "$resolver_text" == *'If the edit fails, keep each finding `deferred`.'* ]] || false
+  [[ "$resolver_output_text" == *'- Each Pull Request description update: the Pull Request URL and one line on what changed'* ]] || false
+  [[ "$resolver_team_text" == *'Resolver agents never edit the Pull Request.'* ]] || false
+  [[ "$usage_text" == *'Its only GitHub write is to the description of your own open Pull Request'* ]] || false
+  [[ "$adr_text" == *'- Status: ACCEPTED'* ]] || false
+}

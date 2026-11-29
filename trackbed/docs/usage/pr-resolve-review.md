@@ -1,6 +1,6 @@
 # pr:resolve-review
 
-Use it after a review to fix what the review found. It reads the findings, sets aside the ones outside the Pull Request's scope, implements the rest, runs the project's fast checks, and commits. It edits files and commits on the current branch; it never pushes, posts to GitHub, or resolves threads. To answer reviewers on GitHub, use `trackbed:pr:github-review-reply`.
+Use it after a review to fix what the review found. It reads the findings, sets aside the ones outside the Pull Request's scope, implements the rest, runs the project's fast checks, and commits. It edits files and commits on the current branch; it never pushes, replies on GitHub, or resolves threads. Its only GitHub write is to the description of your own open Pull Request: when a finding asks for a description change, it makes the change without asking you first. To answer reviewers on GitHub, use `trackbed:pr:github-review-reply`.
 
 ## Before you run it
 
@@ -43,6 +43,7 @@ Use it after a review to fix what the review found. It reads the findings, sets 
 
 - The fixes committed on your branch as one `review:` commit, or one per finding with `--granular`. If a check that the fixes broke still fails after one repair attempt, nothing is committed and you are offered a rollback.
 - The review report updated in place with a resolution status and the action taken for each finding. A review from GitHub or Conductor is recorded in `REVIEW_OVERVIEW.md`, with a draft reply for each comment.
+- The description of your own Pull Request updated when a finding asks for it, with the change named in the summary. A finding about someone else's Pull Request gets a proposed description instead.
 - A recommended resolution for each finding that needs your decision. Reply with the finding and the option you choose, then run the skill again.
 - A summary of the changes with their commits, each check and its result, and counts of findings addressed, deferred, and waiting on a decision.
 
