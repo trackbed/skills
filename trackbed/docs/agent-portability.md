@@ -39,6 +39,8 @@ Packaged shell excerpts use `${1}` for literal positional parameters and awk `$(
 
 ## Converter Contract
 
+The loader reads each skill's, agent's, and legacy command's frontmatter from the plugin's generated `docs/frontmatter-manifest.json`, which `scripts/generate-frontmatter-manifest.py` writes with the contract linter's parser; the converter parses no source frontmatter itself. Each entry records the SHA-256 of its frontmatter text. When the manifest is missing or an entry no longer matches its file, the loader regenerates every entry through `python3`, so a clean `trackbed` checkout or `npx` install needs no Python.
+
 `convertClaudeToCodex` produces one `CodexBundle` with these generated surfaces:
 
 - `skillDirs`: converted canonical skill directories.

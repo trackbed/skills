@@ -106,7 +106,7 @@ The enabled safety hooks block Bash tool calls when Python is unavailable. Witho
 | Linear workflows | Authenticated Linear MCP server |
 | Browser QA and live product review | Claude in Chrome, Chrome DevTools, or Playwright MCP |
 | Recoverable cleanup in autonomous workflows, and the `trash` alternative that `block-rm-rf` recommends | `brew install trash` (macOS) / `apt install trash-cli` (Linux) |
-| Codex checkout installs | Node.js 18+, npm, and the Codex CLI (`npm install -g @openai/codex`) |
+| Codex checkout installs | Node.js 18+, npm, and the Codex CLI (`npm install -g @openai/codex`). Python 3.10+ only when the plugin's committed frontmatter manifest is missing or out of date, such as after editing skill or agent frontmatter in a checkout |
 | Project verification and formatting | The target project's own build, test, type-check, and formatter tools, such as `nx`, `dotnet`, `prettier`, `eslint`, or `tsc` |
 | Nx workspace tools in `/trackbed:verify:run` | Nx MCP |
 | Up-to-date library documentation | Context7 MCP |
@@ -906,7 +906,8 @@ The shared plugin source lives in `trackbed/`; this root README is the canonical
 │   ├── hooks/               # Event handlers
 │   │   └── hooks.json
 │   ├── docs/                # Usage guides and reference docs
-│   │   └── component-catalog.json  # Generated compact component index
+│   │   ├── component-catalog.json  # Generated compact component index
+│   │   └── frontmatter-manifest.json  # Generated frontmatter the Codex converter reads
 │   └── README.md            # Pointer to this root README
 ├── .agents/skills/          # Local repository-maintenance skills
 ├── site/                    # Documentation site rendered from this README, the guides, and components
@@ -926,6 +927,8 @@ See [AGENTS.md](AGENTS.md) for detailed conventions. Quick reference:
 - **External sources**: Record every adapted source in the skill's `references/sources.yaml` as `usage: inspiration` or `usage: copied`, following [External Sources and Rights](CONTRIBUTING.md#external-sources-and-rights). Use `/trackbed:skill:create` and `/trackbed:skill:review` for the detailed checks.
 
 The skill, agent, and hook table rows in this README and the compact [component catalog](trackbed/docs/component-catalog.json) are generated from component source metadata and the README summaries. Run `python3 trackbed/scripts/generate-component-reference.py --write` to refresh both, or `python3 trackbed/scripts/generate-component-reference.py --check` to validate without writing. `make -C trackbed skill-contracts` fails on drift and warns on README paragraphs of 500 characters or more.
+
+The Codex converter reads skill and agent frontmatter from the generated [frontmatter manifest](trackbed/docs/frontmatter-manifest.json). After changing frontmatter, run `python3 trackbed/scripts/generate-frontmatter-manifest.py --write`; `make -C trackbed skill-contracts` fails while the manifest is out of date.
 
 ## Local Repository Maintenance
 

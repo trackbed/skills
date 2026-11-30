@@ -70,6 +70,10 @@ invocation-local cache; standalone inventory calls still accept raw objects.
   generation is blocked.
 - Missing, duplicated, or reordered diagnostics start in `checks/registry.py`
   and `checks/types.py`; only final terminal formatting belongs in `cli.py`.
+- A wrong value in the frontmatter manifest the Codex converter reads starts in
+  `frontmatter_values` in `frontmatter.py`, which decodes the raw values this
+  parser reads. The write-capable consumer is
+  [`../generate-frontmatter-manifest.py`](../generate-frontmatter-manifest.py).
 
 ## Tests and Commands
 

@@ -1,0 +1,1225 @@
+{
+  "generated_by": "trackbed/scripts/generate-frontmatter-manifest.py",
+  "components": {
+    "agents/a11y-auditor.md": {
+      "frontmatter_sha256": "acacf5746fa812c288f0bf50f157123319955dcb758bce92d31bae988071c4b6",
+      "frontmatter": {
+        "name": "a11y-auditor",
+        "description": "Use this agent to audit UI code for WCAG 2.1 AA accessibility issues, including semantics, ARIA, keyboard navigation, focus handling, screen reader support, and contrast. Use it when accessibility is an explicit requirement or when reviewing forms, dialogs, and other interactive flows; not for general UX or visual consistency review.",
+        "model": "inherit",
+        "color": "green",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/architecture-strategist.md": {
+      "frontmatter_sha256": "c427010810cf62ff01b9f9ad462fe0b10cf3cdbbee3b4c6cf540dbc2f099fd41",
+      "frontmatter": {
+        "name": "architecture-strategist",
+        "description": "Use this agent to review code changes for module design: whether modules stay deep (a small interface over substantial behavior), whether callers go through public interfaces instead of internal imports, whether one change stays in one place, and whether new seams have real variation. Best for diffs that add or remove a module, change a module's public interface, or add dependencies between modules; not for line-level style, naming, or general code quality.",
+        "model": "inherit",
+        "color": "purple",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/cleanup-reviewer.md": {
+      "frontmatter_sha256": "e3d2c6e59d2c5384420653c615765c4bd1cf35ab922f84dd19b9d2f94bfff4cf",
+      "frontmatter": {
+        "name": "cleanup-reviewer",
+        "description": "Use this agent to review recent or PR-scoped changes for code the change does not need to own or could express more simply, across four dimensions - lean (delete, replace with the standard library, native platform features, installed dependencies, or existing helpers, and drop YAGNI abstractions), removal (verify that deleted, deprecated, or consolidated code is safe to remove by tracing every reference), refactor (reuse, composition, and codebase fit), and simplify (clarity and maintainability while preserving exact behavior). Read-only; reports every change as a recommendation and never edits files. Not for correctness, security, error-handling, test-coverage, or style-only review.",
+        "model": "inherit",
+        "color": "cyan",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/code-reviewer.md": {
+      "frontmatter_sha256": "9cc21578a9473413dba46eb90042e8bc8c4358cb63e5158cd514ee979d874fee",
+      "frontmatter": {
+        "name": "code-reviewer",
+        "description": "Use this agent to review recent code against project guidelines, CLAUDE.md conventions, and established patterns. It is best used after writing or modifying code, especially before commits or PRs, and should be pointed at the relevant files or diff scope; not for deep product, accessibility, or performance-specific review.",
+        "model": "inherit",
+        "color": "green",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/codebase-pattern-reviewer.md": {
+      "frontmatter_sha256": "1a9d85ab3d53c61d0a93ea6673d1ad51eda7f13aef6b7facde2790e7f34b715f",
+      "frontmatter": {
+        "name": "codebase-pattern-reviewer",
+        "description": "Use this agent during spec or design review to detect whether a proposed implementation introduces new codebase patterns, conventions, dependencies, file structures, or abstractions without rationale, and whether what the spec says about today's code is true. Best for pre-implementation SIW spec audits; not for line-level code review or implementation conformance checks.",
+        "model": "inherit",
+        "color": "blue",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/cold-reader.md": {
+      "frontmatter_sha256": "a638bc53968245c97febd11e5499538e4eecf3427944abb626c90c0edd27db5f",
+      "frontmatter": {
+        "name": "cold-reader",
+        "description": "Use this agent when a workflow needs a first reader who knows neither the conversation nor the project's instruction files, such as the cold read of a PR description, the comprehension read of a spec or document, or an unprimed outside-view rating. It answers only the prompt it receives and returns exactly the format that prompt asks for. Not for reviews that should apply project conventions; launch the matching reviewer for those.",
+        "model": "inherit",
+        "color": "blue",
+        "tools": "Read, Grep, Glob",
+        "disallowedTools": "Write, Edit, NotebookEdit",
+        "omitClaudeMd": true
+      }
+    },
+    "agents/comment-analyzer.md": {
+      "frontmatter_sha256": "42dbf7b0b290279afd5d89fccd4897533f512e1a9f72efeb8b75a751bde1915c",
+      "frontmatter": {
+        "name": "comment-analyzer",
+        "description": "Use this agent to review code comments for accuracy, necessity, completeness, and long-term maintainability. Use it after adding or editing docstrings, inline comments, or PR documentation changes; not for reviewing code behavior unrelated to comments.",
+        "model": "inherit",
+        "color": "green",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/convention-drift-reviewer.md": {
+      "frontmatter_sha256": "9244db927da33f079c91e5c03b17c78574f34afdbd7a0a4552274890ac22c02e",
+      "frontmatter": {
+        "name": "convention-drift-reviewer",
+        "description": "Use this agent to review implemented branch changes for drift from the codebase's own established practice - new patterns, conventions, dependencies, or abstractions introduced without rationale, and code more defensive or complicated than comparable existing sites - citing peer-file or documented-rule evidence for every finding. Its refute mode re-checks findings. Not for spec-level pattern review (use trackbed:codebase-pattern-reviewer) or absolute AI-slop pattern detection (use trackbed:deslop-reviewer).",
+        "model": "inherit",
+        "color": "cyan",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/copy-reviewer.md": {
+      "frontmatter_sha256": "b97216c208a2be54a9e839e2782e64771dc68e72d2372ca7c76c3744e93f0acc",
+      "frontmatter": {
+        "name": "copy-reviewer",
+        "description": "Use this agent to review UI text for redundancy and flag labels, helper copy, tooltips, and instructions that merely restate what the interface already communicates. Use it for PRs or audits where copy minimalism matters; not for grammar, tone, brand voice, or broader UX review.",
+        "model": "inherit",
+        "color": "yellow",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/design-iterator.md": {
+      "frontmatter_sha256": "30504c59d9d5a532347d7f723df3a48b557092a1cb206807e6011fc6ab5493b7",
+      "frontmatter": {
+        "name": "design-iterator",
+        "description": "Use this agent when a design still feels off after an initial pass or two and needs iterative refinement. It reviews screenshots, applies improvements, and repeats for multiple rounds to improve hierarchy, spacing, color balance, and overall polish; not for one-off code changes that are already visually solid.",
+        "color": "violet",
+        "model": "inherit"
+      }
+    },
+    "agents/deslop-reviewer.md": {
+      "frontmatter_sha256": "c39b1c2ac3e616d8cc05354a5d79c53a07f832adb6b49961f9246f6b76a5a934",
+      "frontmatter": {
+        "name": "deslop-reviewer",
+        "description": "Use this agent to detect AI-generated code slop in code changes or in review findings. Use it when reviewing a diff, where it flags unnecessary comments, defensive noise, weak typing, and style inconsistencies, or when vetting other reviewers' suggestions, where it flags suggestions that would introduce the same patterns; not for correctness or security review, or for drift measured against peer-file baselines (use trackbed:convention-drift-reviewer).",
+        "model": "inherit",
+        "color": "purple",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/overengineering-reviewer.md": {
+      "frontmatter_sha256": "a5523e15fac22c34cf5fdeed26645b2c9f39b35145da1223d0b144160216874e",
+      "frontmatter": {
+        "name": "overengineering-reviewer",
+        "description": "Use this agent after implementation to judge whether branch changes overdo things - needless complication or hedges against very unlikely edge cases - measured against what the task requires rather than codebase practice. Its justify mode adversarially re-checks candidate findings. Not for relative baseline measurement (use trackbed:convention-drift-reviewer), AI-slop pattern detection (use trackbed:deslop-reviewer), or reuse/deletion review (use trackbed:cleanup-reviewer).",
+        "model": "inherit",
+        "color": "orange",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/performance-oracle.md": {
+      "frontmatter_sha256": "fb974a66939de33e465e30f3dfc7287386f83305c85b6c0b4d0c897bd5b49029",
+      "frontmatter": {
+        "name": "performance-oracle",
+        "description": "Use this agent to review code for performance and scalability risks, including algorithmic complexity, query efficiency, memory use, caching, contention, and bottlenecks. Use it after implementing data-heavy features or when investigating slow paths; not for general code quality review.",
+        "model": "inherit",
+        "color": "orange",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/pr-relevance-validator.md": {
+      "frontmatter_sha256": "8689679a3673b9d3728715a0f2c7fbaeb4610e47ca7f032bd38b686a5d2712f8",
+      "frontmatter": {
+        "name": "pr-relevance-validator",
+        "description": "Validates that review findings are actually caused by the current review scope (committed PR diff + staged/unstaged/untracked local changes, plus PR description findings when PR metadata is provided). Use this agent after collecting findings from other review agents to filter out pre-existing issues and problems outside the in-scope changes. This prevents scope creep in code reviews by ensuring reviewers only see issues they should address.",
+        "model": "inherit",
+        "color": "orange",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/pr-test-analyzer.md": {
+      "frontmatter_sha256": "8f0e55a316cc82de197b6c9ebe1492aa4c133e10444dc94346164956cc1a980d",
+      "frontmatter": {
+        "name": "pr-test-analyzer",
+        "description": "Use this agent to review a pull request for test coverage quality and important gaps. It checks whether new behavior, edge cases, and regressions are exercised before a PR is marked ready; not for writing tests or doing general code review.",
+        "model": "inherit",
+        "color": "cyan",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/product-reviewer.md": {
+      "frontmatter_sha256": "3c4df872ae7d29364af6445c469e6df5614a86d1cbdcc1042b66bb833c3a3495",
+      "frontmatter": {
+        "name": "product-reviewer",
+        "description": "Use this agent to review PRs, specs, or live-product flows from a product perspective before release. It checks discoverability, flow completeness, edge cases, information architecture, copy, target user clarity, problem-solution fit, prioritization, trust and safety, and post-action experience, and makes autonomous product calls when context is incomplete. Not for usability-heuristic, accessibility, or visual-consistency review (use trackbed:ux-reviewer, trackbed:a11y-auditor, or trackbed:visual-reviewer).",
+        "model": "inherit",
+        "color": "magenta",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/security-reviewer.md": {
+      "frontmatter_sha256": "9c9313605327c52e4a182c51d4a03b40970260b122cd549e1bcda1820ade680a",
+      "frontmatter": {
+        "name": "security-reviewer",
+        "description": "Use this agent to review code changes for exploitable security flaws in one pass with four lenses - injection and XSS (user input reaching SQL, command, template, header, or eval sinks), authentication, authorization, IDOR, CSRF, and session handling, secrets, cryptographic misuse, information disclosure, and denial-of-service bounds, and business-logic flaws such as invalid state transitions, TOCTOU races, and numeric edge cases. Use it when a diff touches API routes, auth logic, access checks, DB queries, external calls, user input, crypto, secrets, session state, or business-rule enforcement; not for general code quality, performance, or style review.",
+        "model": "inherit",
+        "color": "red",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/silent-failure-hunter.md": {
+      "frontmatter_sha256": "ae86a606b6766e5117ca4e47514f43d3a30ae54a203f0f154586c1c545bad81a",
+      "frontmatter": {
+        "name": "silent-failure-hunter",
+        "description": "Use this agent to review recent code for silent failures, swallowed errors, weak error propagation, and misleading fallback behavior. Use it for PRs or recent changes involving try-catch blocks, retries, fallbacks, or error-handling refactors; not for general logic review.",
+        "model": "inherit",
+        "color": "yellow",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/type-design-analyzer.md": {
+      "frontmatter_sha256": "f4d0a82ed2baa208a9cb02f517624580474f5040c0ed844740b5228e697be0ff",
+      "frontmatter": {
+        "name": "type-design-analyzer",
+        "description": "Use this agent to review new or changed types for encapsulation, invariant expression, usefulness, and enforcement. Best for PRs that add data models, domain types, or type-heavy refactors; not for general code review when type design is not the main concern.",
+        "model": "inherit",
+        "color": "pink",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/ux-reviewer.md": {
+      "frontmatter_sha256": "19addf86c0a96616368b7e0aa5d2a0a18d6e125bff65eb335d4139747be42a04",
+      "frontmatter": {
+        "name": "ux-reviewer",
+        "description": "Use this agent to review code changes for usability issues using Nielsen's heuristics and interaction design best practices. It looks for missing states, confusing flows, poor feedback, preventable errors, and weak recovery paths; not for accessibility compliance or visual consistency checks.",
+        "model": "inherit",
+        "color": "cyan",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "agents/visual-reviewer.md": {
+      "frontmatter_sha256": "59299dc195d19976a6084279b9eec8bd37b61b448932a05c8f90c4361d3389ff",
+      "frontmatter": {
+        "name": "visual-reviewer",
+        "description": "Use this agent to review code changes for visual consistency and responsive behavior, including design token usage, spacing, typography, color, component-library conformance, layout reflow, and breakpoint behavior. Use it for UI PRs with custom styling or layout changes; not for accessibility or product strategy review.",
+        "model": "inherit",
+        "color": "violet",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
+    "skills/browse/SKILL.md": {
+      "frontmatter_sha256": "7e6ea647e06240be4c5cd500a9fce060af765a991a3b1f0261693f7eb19cbb58",
+      "frontmatter": {
+        "name": "browse",
+        "description": "(experimental) Browser operator for live product inspection. Detects available browser MCP tooling (claude-in-chrome, chrome-devtools, playwright) and provides consistent navigation, screenshots, interaction, and evidence capture. Not for code-only analysis.",
+        "argument-hint": "<url|auto> [--screenshot] [--console] [--network]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/code:agent-readiness/SKILL.md": {
+      "frontmatter_sha256": "91022206fce7631055c3e295cac00135363362890325d8c2318d9ff6ce0953c3",
+      "frontmatter": {
+        "name": "code:agent-readiness",
+        "description": "Audit a codebase for agent-nativeness \u2014 score how well-optimized it is for AI coding agents across 5 dimensions and generate a prioritized refactoring plan.",
+        "argument-hint": "[--subagent-model <model>] [--auto] [--visual]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ]
+      }
+    },
+    "skills/code:api-design/SKILL.md": {
+      "frontmatter_sha256": "c9a619aa5092d81a74614b56a3a2dcdc942a098b08dd1006f02a9b06d180e638",
+      "frontmatter": {
+        "name": "code:api-design",
+        "description": "(experimental) Design stable APIs and module boundaries. Covers contract-first approach, Hyrum's Law, retry safety and idempotency keys, validation at boundaries, consistent error shapes with HTTP status mapping, naming conventions, and TypeScript patterns for interface stability. Use when adding HTTP endpoints, public modules, SDK surfaces, or any interface with external or cross-team callers. Includes a Design It Twice mode (opt-in via --design-twice or the phrase 'design it twice') that drafts radically different shapes, in fresh-context sub-agents where the host allows, and verifies the pick before recommending it.",
+        "argument-hint": "[--design-twice]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/code:audit-agent-config/SKILL.md": {
+      "frontmatter_sha256": "5e9a9f2c50018dc2e36094e8a8194827045bd222d439239c48b09cf927c0c6dd",
+      "frontmatter": {
+        "name": "code:audit-agent-config",
+        "description": "Audit repository-persisted agent instructions, skills, subagents, hooks, MCP servers, permissions, and memory for redundant, outdated, conflicting, or irrelevant entries and for rules written for earlier models; return read-only KEEP / IMPROVE / REMOVE verdicts. Never edits files or inspects global config. Not for codebase agent-readiness (trackbed:code:agent-readiness) or general code-quality audits (trackbed:code:refactor-opportunities).",
+        "argument-hint": "[scope-path]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/code:audit-practice/SKILL.md": {
+      "frontmatter_sha256": "6274e4489b0afc8b0b558064242b7533d6a16836cfe7aa767ade61af4b60df16",
+      "frontmatter": {
+        "name": "code:audit-practice",
+        "description": "Audits agentic coding practice against eighteen common mistakes, from effort level, skill length, and alignment to review balance, self-verification, babysitting, global steering files, codebase navigation, and strategic thinking. Gathers repository, agent-config, and recent-session evidence and replies inline with the fixes to make first. Read-only. Not for per-entry config audits (trackbed:code:audit-agent-config) or agent-readiness scores (trackbed:code:agent-readiness).",
+        "argument-hint": "[--recent N] [--no-sessions]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "permissions": [
+          "shell",
+          "file_read",
+          "env"
+        ]
+      }
+    },
+    "skills/code:audit-security/SKILL.md": {
+      "frontmatter_sha256": "8689a328bd375f82122315a623d1ff346c012d0839b5ea3ac5020ab4fb249554",
+      "frontmatter": {
+        "name": "code:audit-security",
+        "description": "Audit a repository's security posture before remediation by inventorying attack surfaces and trust boundaries across code, identity, data, CI/CD, infrastructure, integrations, dependencies, secrets, and agent or LLM tooling. Produces a secret-safe, evidence-ranked report with coverage gaps and remediation routes. Use for whole-repository posture or threat-surface audits. Not for fixes, dependency-only audits, author-time hardening, penetration tests, compliance claims, or PR-diff review.",
+        "argument-hint": "[--output <repo-relative-path> [--visual]]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/code:breakdown-findings/SKILL.md": {
+      "frontmatter_sha256": "5a6af085194d5f74631d95d05d896389d6f1f1d9cc53bf9d851e33c13aaace79",
+      "frontmatter": {
+        "name": "code:breakdown-findings",
+        "description": "Cluster validated review/audit/QA findings into PR-sized implementation plans with index, rejection record, repo recon, sequencing, and reconcile/resume support. --split plans mergeable PR slices from the current branch diff. Reconcile generic or split/worktree plan sets against working-tree or named-ref evidence. Accepts structured findings, report files, current-dialogue findings, or marked/inferred pre-clustered handoffs. Not for raw bug lists, single issues, or unvalidated triage.",
+        "argument-hint": "[--auto] [--resume|--reconcile|--split] [--visual] [--all | plan-file ...] [--worktree <path>] [--source <ref>] [--base <ref>] [--] [source ...]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/code:copy-review/SKILL.md": {
+      "frontmatter_sha256": "50e7e99b962727a7e79ed99be799dd2667192c5657dbbacc62d864ffe6739a6a",
+      "frontmatter": {
+        "name": "code:copy-review",
+        "description": "Review unnecessary, redundant, or duplicative UI text across a codebase or the current branch diff. Defaults to a full-codebase audit on the base branch and automatically uses PR/local diff review on non-base branches; use --pr to force diff review. Supports scoped audits, confidence thresholds, and inline output. User-only --apply fixes the findings in the working tree; with --visual it adds a before and after walkthrough with screenshots from the running app.",
+        "argument-hint": "[--pr] [--base <branch>] [--threshold 0-100] [--inline] [--visual] [--apply] [--url <url>] [--all | <scope-path>] | --revert <finding-ids>",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/code:deprecate/SKILL.md": {
+      "frontmatter_sha256": "268c4f944618c09ad9b7179efc805ff91fe2c1a5455ed94ef47f2669cd3232cd",
+      "frontmatter": {
+        "name": "code:deprecate",
+        "description": "Plan and execute deprecation of code, features, APIs, modules, or persistent data shapes, treating code as a liability. Covers the decision to deprecate (5-question checklist), Hyrum's Law risk assessment, Advisory vs Compulsory paths, Strangler / Adapter / Feature-Flag / Database Expand-Migrate-Contract patterns, and a four-step workflow: build replacement \u2192 announce \u2192 migrate incrementally \u2192 remove old. Emits SIMPLICITY CHECK, NOTICED BUT NOT TOUCHING, UNVERIFIED, and ASK FIRST markers. Use when removing legacy systems, evolving database schemas, sunsetting features, retiring API versions, or cleaning up zombie code with unknown owners.",
+        "argument-hint": "[deprecation target] [--visual]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/code:encode-constraint/SKILL.md": {
+      "frontmatter_sha256": "b6ae51777125f6f5e832dd97b5cad434730e0880cc005cc30160ca76fcdb61df",
+      "frontmatter": {
+        "name": "code:encode-constraint",
+        "description": "Turn one observed agent mistake, review nit, or recurring bad pattern into a constraint the repository enforces: a type or API change that makes it unrepresentable, a compiler or lint rule, or a test or check script, with a diagnostic that tells the next agent the fix. Proves the check rejects the mistake and passes on the repository. Not for finding sibling bugs, auditing agent instructions, or broad refactors.",
+        "argument-hint": "[mistake description | path:line example | review comment]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/code:harden-security/SKILL.md": {
+      "frontmatter_sha256": "f555bfa5a0fc16dd9564c6cbce0e5ba09b9a896c6d20132f2ef477bccb390e32",
+      "frontmatter": {
+        "name": "code:harden-security",
+        "description": "Apply security-by-default to code handling user input, authentication, dependency or lockfile changes, installer/build inputs, personal-data lifecycles, external integrations, or personal-data sharing with LLM providers. Use when accepting untrusted data, managing sessions, adding, upgrading, or remediating packages, or designing sensitive-data collection, retention, deletion, or third-party sharing. Complements the review-time trackbed:security-reviewer agent.",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/code:learn-from-fixes/SKILL.md": {
+      "frontmatter_sha256": "7e463e1d7093f2f67d1dcc641496c30da248b141e352f15b25ef1edaff229102",
+      "frontmatter": {
+        "name": "code:learn-from-fixes",
+        "description": "Runs a bug-fix retrospective: reads the fixes merged in a recent window, groups them by the design property that allowed them, and names the architecture decisions or feature adjustments that would have made each group impossible had the project started with them, with their cost and whether to adopt them now. Use to learn from last week's or last release's bug fixes. Read-only; replies inline. Not for one unfixed bug or for other occurrences of one fix (trackbed:debug:find-sibling-bugs).",
+        "argument-hint": "[--since <duration|date|ref>] [--path <dir>]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/code:migrate/SKILL.md": {
+      "frontmatter_sha256": "a235624198d0f3851d24470b60e1a862ce16b0fbba054e6e1500ff0b61b15264",
+      "frontmatter": {
+        "name": "code:migrate",
+        "description": "(experimental) Plan and execute framework or library version migrations with phased upgrades and verification gates. Use when upgrading major framework versions (Angular, React, Node) or migrating between libraries.",
+        "argument-hint": "<target e.g. 'Angular 19', 'React 19', 'Node 22'> [--auto]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/code:optimize/SKILL.md": {
+      "frontmatter_sha256": "18740a53baa4b50e6e97dab5ad44b7d65df7d7718ffacc7ae859971a707b8656",
+      "frontmatter": {
+        "name": "code:optimize",
+        "description": "(experimental) Run metric-driven optimization experiments. Use when search relevance, clustering quality, prompt quality, build latency, ranking behavior, bundle size, or another measurable outcome needs repeatable variants instead of sequential guess-and-check. Requires a measurement command or judge rubric, persists baselines and experiment logs under `.context/code-optimize/`, and can use serial or worktree-isolated experiments. Not for ordinary one-shot performance fixes, implementation without a harness, or speculative optimization with no metric.",
+        "argument-hint": "[spec.yaml | optimization goal] [--auto]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "permissions": [
+          "shell"
+        ]
+      }
+    },
+    "skills/code:outside-view/SKILL.md": {
+      "frontmatter_sha256": "6a356d659292e991a20bdbbff7013a5c3240eebbb6edef665de186c89c510457",
+      "frontmatter": {
+        "name": "code:outside-view",
+        "description": "Rate a codebase with unprimed raters; cluster complaints, compare with CODEBASE_WEAKNESS_REPORT.md, and track gestalt in OUTSIDE_VIEW_REPORT.md. Cross-model is opt-in and isolated. Use for unknown-unknown quality issues, especially in AI-engineered code. Not for evidence-ranked findings (trackbed:code:refactor-opportunities --ranked), PR review, or implementation.",
+        "argument-hint": "[--subagent-model <model>] [--raters N] [--output <path>] [--visual] [--compare <report-path>] [--cross-model]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ]
+      }
+    },
+    "skills/code:plan-to-pr/SKILL.md": {
+      "frontmatter_sha256": "c987f4774bfe8976fc1f60a707e4dadb025aabfc3ff263880491e4ad66a288b3",
+      "frontmatter": {
+        "name": "code:plan-to-pr",
+        "description": "Implements one self-contained `PR_PLAN_*.md` from an indexed breakdown set or `.context/attachments/` on a deterministic unpublished branch. Detached `W##L` plans prove prerequisites from embedded evidence. `--continue` resumes validated dirty work only from an archived `IN_PROGRESS` plan. Enforces drift, scope, and publication checks, delegates review and verification, and can ship the PR. Not for inline plans, Linear/SIW issues, split worktrees, stacked or existing PRs, or batches.",
+        "argument-hint": "<attached plan | PR_PLAN_W##L_*.md> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced|full>] [--ship]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "permissions": [
+          "shell",
+          "file_read"
+        ]
+      }
+    },
+    "skills/code:refactor-opportunities/SKILL.md": {
+      "frontmatter_sha256": "66e8f352c752c3161828f0085cfc7f1f5eff24ca701ffa8a1f17995802259d61",
+      "frontmatter": {
+        "name": "code:refactor-opportunities",
+        "description": "Scan the full codebase, current PR, a path, or a feature for refactoring candidates and implicit state machines. Use when the user asks to find refactor opportunities, audit code quality, identify tech debt, wants a codebase health check, or asks what to refactor before a planned change (--for). Flags themes whose fix edits over 500 lines as automation candidates. User-only --ranked ranks the biggest maintainability, readability, and correctness weaknesses into CODEBASE_WEAKNESS_REPORT.md.",
+        "disable-model-invocation": false,
+        "user-invocable": true,
+        "argument-hint": "[--subagent-model <model>] [full | pr | path <file-or-folder> | feature <name>] [--for <spec-file | description>] [--ranked [--solo] [--output <path>] [--max-findings N] [--base <ref>]] [--visual]",
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ]
+      }
+    },
+    "skills/code:refactor-pass/SKILL.md": {
+      "frontmatter_sha256": "f965e0b500a141f9fc94babfdde46259d835d662a2ddf7b6d7e3c98f716fc943",
+      "frontmatter": {
+        "name": "code:refactor-pass",
+        "description": "Perform a refactor pass focused on simplicity after recent changes, including AI-slop cleanup for unnecessary comments, defensive noise, weak typing, over-engineering, and style drift. Use for a narrow cleanup, simplification, dead-code removal, suspected AI-generated code, or an explicit request to redo mediocre recent work properly with --rewrite. Applies Chesterton's Fence, rejects changes that require modifying tests, and keeps the default mode slice-by-slice.",
+        "argument-hint": "[scope ... | --rewrite]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/code:work-from-plan/SKILL.md": {
+      "frontmatter_sha256": "312cac57ce469cf0daab4d4fce4bb49cc1bc6ef670ae41324ecf9359a3ae6251",
+      "frontmatter": {
+        "name": "code:work-from-plan",
+        "description": "Route and execute one standalone implementation plan, such as a PR_PLAN_*.md file or pasted checklist, as bounded current-branch work. Use when asked or delegated by trackbed:code:plan-to-pr.",
+        "argument-hint": "[plan path | inline plan]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/conductor:showtime/SKILL.md": {
+      "frontmatter_sha256": "67e99900d134821769f39e38ac5567d44dd2037b2836801828e5c2858653add1",
+      "frontmatter": {
+        "name": "conductor:showtime",
+        "description": "Move every Conductor workspace of the current repository one step toward a merged PR: place each on a stage, send its chat the PR-creation or shape-up command it needs, merge the PRs that pass the merge gate, archive merged workspaces, and sort the sidebar. Asks before merging and archiving; `--auto` does both unasked, answers decision requests with the recommended option, and holds risky PRs. Requires a local Conductor workspace. Not for starting new work or reviewing code.",
+        "argument-hint": "[--auto] [--dry-run] [--idle-minutes <n>]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "permissions": [
+          "shell",
+          "network",
+          "env",
+          "file_read",
+          "file_write"
+        ]
+      }
+    },
+    "skills/debug:find-sibling-bugs/SKILL.md": {
+      "frontmatter_sha256": "8b0363b5a53ecebcf97458e8cdd06e4616524b914ddeebceb67b0fd1a85e1fc9",
+      "frontmatter": {
+        "name": "debug:find-sibling-bugs",
+        "description": "Finds sibling bugs by treating the current bug-fix branch as a worked example: infers the problem, isolates the code, UX, or UI pattern that caused it, and audits the codebase for other occurrences with evidence and confidence. Use after a branch contains a fix or mitigation and recurrence analysis is needed. Not for diagnosing an unfixed bug, reviewing general branch quality, or changing code.",
+        "argument-hint": "[--base <branch>] [--intent <text>]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/debug:investigate/SKILL.md": {
+      "frontmatter_sha256": "82bbc270331c9eb5f05354f8060473fe51b5272f6e582edeecc70e13bc25f594",
+      "frontmatter": {
+        "name": "debug:investigate",
+        "description": "Structured bug investigation workflow: reproduce, isolate, trace root cause, and fix. Use when debugging a bug, investigating an error, or tracking down a regression.",
+        "argument-hint": "[bug description, error message, or issue reference] [--auto]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/debug:triage-to-issue/SKILL.md": {
+      "frontmatter_sha256": "6168642a637491c2ba3b2691bf68e7148c1fb58612914cb215965746cab01aa6",
+      "frontmatter": {
+        "name": "debug:triage-to-issue",
+        "description": "(experimental) Turn a bug into an implementation-ready Linear or local SIW issue with root-cause evidence and a RED-GREEN TDD fix plan. Not for full interactive investigation with multiple confidence gates (trackbed:debug:investigate), multi-bug QA intake (trackbed:qa:intake), or fix implementation (use trackbed:linear:issue-implement after transferring local SIW tickets).",
+        "argument-hint": "[bug description, error message, or Linear/SIW issue ref] [--yes | --auto]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/deps:audit/SKILL.md": {
+      "frontmatter_sha256": "90cb4862ef4411d719f1ace7e6322255b530f29f00e7269e66a0e629e35632bb",
+      "frontmatter": {
+        "name": "deps:audit",
+        "description": "(experimental) Audit project dependencies for outdated packages, security vulnerabilities, and staleness. Generates a prioritized upgrade plan with risk assessment.",
+        "argument-hint": "[--auto] [--visual]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/discovery:interview/SKILL.md": {
+      "frontmatter_sha256": "eb3bc8eac5bfb727e45573a3a6ba0c1b64285f51d3a4b6720606773c6434033b",
+      "frontmatter": {
+        "name": "discovery:interview",
+        "description": "Conduct an in-depth interview about a topic, proposal, or spec to uncover requirements, priorities, and non-goals, then write a plan. Pass --ideate for divergent framing, --decision-tree or depth-first language for coupled decisions, --research for pre-interview research, or --siw (or siw/ spec paths) to interview to 90% confidence and write siw/DISCOVERY_BRIEF.md or siw/SPEC_STRENGTHENING_PLAN.md. --apply edits SIW specs only on direct user request.",
+        "argument-hint": "[topic | file-path(s) | siw] [--siw] [--apply] [--visual] [--ui] [--ideate] [--decision-tree] [--research]",
+        "disable-model-invocation": false,
+        "user-invocable": true,
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ],
+        "permissions": [
+          "file_read",
+          "file_write",
+          "shell",
+          "network"
+        ]
+      }
+    },
+    "skills/discovery:strategic-inquiry/SKILL.md": {
+      "frontmatter_sha256": "90d66254ec1cb0d0b7d3e32e674528325b4ae0684d50ba08a3ba1fa769a59c87",
+      "frontmatter": {
+        "name": "discovery:strategic-inquiry",
+        "description": "Generate ranked strategic questions and evidence-backed briefs on hidden assumptions, contradictions, absences, and load-bearing decisions. Writes STRATEGIC_INQUIRY.md or returns inline. Use to surface blind spots. Not for defect or quality audits; use trackbed:code:refactor-opportunities --ranked, trackbed:pr:code-review, or trackbed:product:review.",
+        "argument-hint": "[focus, e.g. 'onboarding', src/auth, or omit for whole repo] [--max-questions N] [--output <path>] [--inline] [--visual]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/discovery:wayfinder/SKILL.md": {
+      "frontmatter_sha256": "c9a540600e6f529457814a694ed44a0e7d633c673737da57cc7947b8789c339a",
+      "frontmatter": {
+        "name": "discovery:wayfinder",
+        "description": "Charts huge or foggy initiatives into a local `.context` decision map and resolves one typed frontier ticket per session until the work is ready for SIW or another execution workflow. Use when the route to a destination cannot fit in one agent session or parallel workspaces need coordinated planning state. Not for clear specs, ordinary issue decomposition, implementation, or Linear-native tracking.",
+        "argument-hint": "[initiative description | map-path [ticket-id]]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/docs:adr/SKILL.md": {
+      "frontmatter_sha256": "7a6744856d5c71b2ea00fabd89fc02100e09435e1360237398e633eed7a0e423",
+      "frontmatter": {
+        "name": "docs:adr",
+        "description": "Author Architecture Decision Records for significant, long-lived decisions, with lifecycle states (PROPOSED / ACCEPTED / SUPERSEDED / DEPRECATED). Finds the project's existing ADR log and matches its format and numbered or dated filenames; falls back to docs/decisions/ and a Nygard-style template otherwise. Use when adopting a new pattern, committing to a dependency, changing a public interface, changing the data model, or rejecting an alternative a future maintainer might reasonably re-propose. Initiative-local SIW decisions stay in the spec and LOG for transfer to Linear.",
+        "argument-hint": "[decision title]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/docs:feature-spec/SKILL.md": {
+      "frontmatter_sha256": "f20623840cf46ddeaf75c108fcafe7625a8863ffbe8f50cf4fe900390861589e",
+      "frontmatter": {
+        "name": "docs:feature-spec",
+        "description": "Author a lightweight PRD-style feature spec before implementation. Produces a single reviewable markdown artifact covering objective, scope, boundaries, assumptions, non-goals, and testing strategy. Use when starting a feature that needs written alignment before coding but does NOT warrant the full siw/ tracked workflow. Pass --synthesize, --auto, or say \"draft straight from context\" to skip the assumptions block when the current conversation already grounds enough of the spec. For tracked initiatives (phased issues, LOG, audit) use trackbed:siw:init instead.",
+        "argument-hint": "[feature name, brief description, or origin plan path] [--synthesize|--auto]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/docs:review/SKILL.md": {
+      "frontmatter_sha256": "f503da99063cb501a84f20b48d120339ce8ef8f0d7f8c63698b79988acb6b459",
+      "frontmatter": {
+        "name": "docs:review",
+        "description": "Review one Markdown document outside tracked SIW workflows: requirements, implementation plans, strategy drafts, README/docs drafts, proposals, and decision drafts. Classifies the document, tests it with a fresh reader, selects focused review lenses, and returns a verdict with severity-ordered findings inline by default or in a requested report file. Not for source-code review, PR diffs, live-product review, or documents under siw/; use SIW audit skills for tracked SIW artifacts.",
+        "argument-hint": "[markdown-path] [--trade-offs] [--inline|--file|--output <path>] [--visual]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/docs:solution-note/SKILL.md": {
+      "frontmatter_sha256": "263795520c43056a3d7083e5146605d2300f598a22123203c2ce012e14e87ad0",
+      "frontmatter": {
+        "name": "docs:solution-note",
+        "description": "Create a reusable solved-problem note in docs/solutions/ after a bug fix, migration, repeated workflow, tricky refactor, or implementation lesson: failed approaches, final approach, code references, verification, and reuse cautions. With --refresh, audit existing notes against the code as keep, update, consolidate, or delete, confirming deletions and consolidations. Not for ADRs (trackbed:docs:adr), domain vocabulary (trackbed:docs:ubiquitous-language), feature specs, or rejected enhancements.",
+        "argument-hint": "[problem, lesson, or context] | --refresh [solution-note-path|--all] [--apply]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/docs:track-rejected-enhancements/SKILL.md": {
+      "frontmatter_sha256": "a5acee9545d6e983dfa4347d040a1f1a585fff2ac98078bc5c7cc53e9b5bdc38",
+      "frontmatter": {
+        "name": "docs:track-rejected-enhancements",
+        "description": "(experimental) Record, check, append, or reconsider rejected enhancement concepts in the project's `.out-of-scope/` directory. Use when the team rejects an enhancement and wants to remember why, or when checking whether a new request matches a prior rejection. Not for bug rejections (close as wontfix with a comment), not for deferrals (use issue priority/status instead), not for features that already exist, not for cross-repo aggregation.",
+        "argument-hint": "<record|check|append|reconsider> <concept>",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/docs:ubiquitous-language/SKILL.md": {
+      "frontmatter_sha256": "c948d742014a028aa6ffd31d9d4cb2927b702ec8b2152c97920e5b7c48e38d4e",
+      "frontmatter": {
+        "name": "docs:ubiquitous-language",
+        "description": "Extract a DDD-style ubiquitous language glossary from the current conversation, flagging ambiguities and proposing canonical terms. Saves to UBIQUITOUS_LANGUAGE.md at the repo root. Use when the user wants to define domain terms, build a glossary, harden terminology, or mentions 'ubiquitous language' or 'DDD'. Not for general programming concepts (array, function, endpoint), code-level type/class glossaries, or per-feature naming inside a single module.",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/git:commit-message/SKILL.md": {
+      "frontmatter_sha256": "137ea2d3dd9234072ef530a6e9f515cac17c013556119661eaac2405a3185eb1",
+      "frontmatter": {
+        "name": "git:commit-message",
+        "description": "Create commit messages for branch commits. Use when committing code changes, writing commit messages, or drafting a message for a pasted diff or change summary. Follows the repository's commit-subject convention (plain English when none is found), with a pre-commit checklist, a names-only secret scan, a stray-file check, and AI-attribution rules. Not for PR titles or merge commits.",
+        "user-invocable": false,
+        "disable-model-invocation": false
+      }
+    },
+    "skills/git:fixup/SKILL.md": {
+      "frontmatter_sha256": "6cdd6423f195f262dd1fbfb29b3e1fc71e24547ddaff0f586b44815e450d57de",
+      "frontmatter": {
+        "name": "git:fixup",
+        "description": "Intelligently fixup unstaged changes into existing commits on the current branch. Maps each changed file to its most recent commit, validates (build/test/lint), creates fixup commits, and autosquashes.",
+        "argument-hint": "[--skip-tests|--skip-build|--skip-lint|--skip-all] [--no-confirm] [--base=<branch>] [instructions]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/git:recreate-commits/SKILL.md": {
+      "frontmatter_sha256": "610aa918a25646c613d213edb2154d69f36b651c7ab2d9115a4b04b379bf0455",
+      "frontmatter": {
+        "name": "git:recreate-commits",
+        "description": "Rewrite unpublished history into narrative commits behind a backup ref. Use when asked or when trackbed:pr:create delegates its guarded rewrite. Not for merged or shared branches.",
+        "argument-hint": "[--manual] [--coarse|--granular] [--base <branch>] [--base-commit <oid>] [--backup-ref <branch>] [--after <commit>] [--force-backup] [--require-unstacked] [--no-push] [--authorize-history-rewrite]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/hooks:toggle/SKILL.md": {
+      "frontmatter_sha256": "fdf7a5cc15d7d88ee6799b0b4229e66c0a7ed0b174e30d764bc7b4b3e110707c",
+      "frontmatter": {
+        "name": "hooks:toggle",
+        "description": "Enable, disable, list, or reset hook toggles for the trackbed plugin. Use when a hook is firing unwantedly, when a new hook needs to be switched on, or when the user asks about current hook state.",
+        "argument-hint": "<status|reset|hook-name> [enable|disable]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ]
+      }
+    },
+    "skills/learn:verify-understanding/SKILL.md": {
+      "frontmatter_sha256": "30c5e7355514badfcc7f37151378897a7e23b00acfa64cf65af214f82ec0655e",
+      "frontmatter": {
+        "name": "learn:verify-understanding",
+        "description": "Guides topic-level understanding verification for a PR, branch, feature, document, spec, design decision, bug fix, or other concrete subject. Use when the user asks to confirm, quiz, drill, teach-and-check, or verify that they understand a topic. Supports optional answer choices for quiz prompts. Maintains a topic-specific checklist artifact and requires demonstrated understanding before marking the topic complete. Not for ordinary explanations without verification, end-of-session summaries, or code/test correctness checks.",
+        "argument-hint": "[topic: PR, branch, feature, document, spec, etc.] [--answer-options|--choices]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/linear:backlog-refine/SKILL.md": {
+      "frontmatter_sha256": "eab01d8f2011b22251c3bef4167406024d82b48b178f918eea19b925fac0f1e8",
+      "frontmatter": {
+        "name": "linear:backlog-refine",
+        "description": "Requires Linear MCP. Grades a Linear team's open backlog for clarity, scope, agent-readiness, freshness, and resolution evidence; clusters related work and flags conflicting issues; and proposes complete, cancel, merge, split, rewrite, ask, or keep. Read-only unless --apply is passed and each write batch is approved. Use for backlog grooming or pre-planning cleanup. Not for selecting, defining, or implementing an issue; use trackbed:linear:next or trackbed:linear:issue-define instead.",
+        "argument-hint": "[team] [--project <name>] [--label <name>] [--stale-days <n>] [--limit <n>|--all] [--apply]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/linear:breakdown-findings/SKILL.md": {
+      "frontmatter_sha256": "4c59e13e039493d745ca63a3d4c606a325a27ca567ef7bb9ec4cee8a6b94bff2",
+      "frontmatter": {
+        "name": "linear:breakdown-findings",
+        "description": "Requires Linear MCP and trackbed:linear:issue-define. Turns reviewed audit, review, scan, or QA findings into coordinated PR-sized Linear issues with repository grounding, clustering, sequencing, exclusions, and deterministic partial-report resume. Delegates each ticket's duplicate check, refinement, and creation; --review-each approves each draft, --ask asks every question. Accepts reports, inline or dialogue input, and pre-grouped handoffs. Not for local PR_PLAN files, one rough issue, SIW migration, raw lists, or implementation.",
+        "argument-hint": "[--auto] [--ask] [--review-each] [--dry-run] [--resume <partial-report-path>] [--team <team>] [--project <project>] [--label <label>] [--] [source ...]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/linear:issue-define/SKILL.md": {
+      "frontmatter_sha256": "48be8da5f719ecf6978146f6405d71f156963be8ebe6d2d76f7a11b09edd8c6b",
+      "frontmatter": {
+        "name": "linear:issue-define",
+        "description": "Requires the Linear MCP server. Create or improve a well-structured Linear issue through guided refinement. Every issue must fit one PR; larger work becomes a parent with one sub-issue per PR. Use with --auto to create a new Linear issue from rough input with light clarification and approval instead of the full interview; add --ask to ask every relevant interview question before drafting. Not for implementing Linear issues (use trackbed:linear:issue-implement), multi-bug QA intake (use trackbed:qa:intake), or root-cause bug triage (use trackbed:debug:triage-to-issue).",
+        "argument-hint": "[--auto [--ask] [--no-draft-approval]] [--] [issue-id or description and/or file paths for context]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/linear:issue-implement/SKILL.md": {
+      "frontmatter_sha256": "6ef509cf0c3ed6fca0cb2c4357c3d140c01425360d72c8af769c5abcb4550796",
+      "frontmatter": {
+        "name": "linear:issue-implement",
+        "description": "Requires Linear MCP. Implement one Linear issue: branch setup, reference mapping, planning, coding, fast verification. Use when asked or when trackbed:linear:issue-to-pr delegates its guarded --auto phase.",
+        "argument-hint": "<ISSUE-ID> [--auto] [--set-in-progress]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/linear:issue-to-pr/SKILL.md": {
+      "frontmatter_sha256": "e646dcf94b973c11f3eb91d4c87f34c0eae13227fcece14d5060f858da9a8dae",
+      "frontmatter": {
+        "name": "linear:issue-to-pr",
+        "description": "Requires Linear MCP and the GitHub gh CLI. Takes one Linear issue, including one transferred from SIW, through implementation, frozen requirements, review convergence, verification, and optional PR/CI stabilization. `--continue` resumes validated dirty work only on the exact unpublished Linear branch for an already-started issue. Fresh runs may rename the Conductor workspace. Not for implementation/review only, untransferred local SIW issues, stacked or existing PRs, or post-merge rollout.",
+        "argument-hint": "<ISSUE-ID> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced|full>] [--adversarial-review] [--launch-confirmed] [--ship] [--rebase|--no-rebase] [--implementation-model <model>] [--implementation-effort <level>] [--review-model <model>] [--review-effort <level>]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "permissions": [
+          "shell",
+          "env",
+          "file_write"
+        ]
+      }
+    },
+    "skills/linear:next/SKILL.md": {
+      "frontmatter_sha256": "812f4710ee92a98d4b37878c783ad4d860a677449890a472c3c85f5da138f164",
+      "frontmatter": {
+        "name": "linear:next",
+        "description": "Requires Linear MCP. Finds up to 10 valuable, unstarted, ready-to-start issues from a Linear team by default, using structured flags or a free-form query, including explicit states and autonomous agent-readiness. Actively finds a strong parallel set and gives every reported issue a plain-language summary. In a Conductor workspace, offers to start confirmed issues in new cloud or local workspaces. Use when deciding what to pick up next. Not for creating, editing, or closing Linear issues.",
+        "argument-hint": "[team or selection query] [--state <name>] [--agent-ready] [--interest <preference>] [--mine|--unassigned|--both] [--project <name>] [--label <name>] [--count <n>] [--limit <n>|--all]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "permissions": [
+          "shell",
+          "env"
+        ]
+      }
+    },
+    "skills/linear:review-pr/SKILL.md": {
+      "frontmatter_sha256": "de8ba9d321a3d1c673e9361996c0936420b64a97691b5649e4cd1d96ce2698e4",
+      "frontmatter": {
+        "name": "linear:review-pr",
+        "description": "Requires Linear MCP and gh. Audit an existing PR against its Linear issue, tracing each requirement to diff, code, and test evidence. Use when asked or delegated by trackbed:pr:github-review.",
+        "argument-hint": "[PR-number|PR-url] [ISSUE-ID]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:adversarial-review/SKILL.md": {
+      "frontmatter_sha256": "9ac3aaf8701fafacc002fba8ccb334a15c627e43049a9d62354247d1e251bbab",
+      "frontmatter": {
+        "name": "pr:adversarial-review",
+        "description": "Run one read-only PR review through a different model provider and validate its findings against the committed diff. Use only when explicitly requested or as the opt-in --adversarial-review gate.",
+        "argument-hint": "[--provider claude|codex] [--model <id>] [--base <branch>] [--requirements <authoritative requirements>]",
+        "disable-model-invocation": false,
+        "user-invocable": true,
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ],
+        "permissions": [
+          "shell",
+          "file_read"
+        ]
+      }
+    },
+    "skills/pr:code-review/SKILL.md": {
+      "frontmatter_sha256": "f7104d6813288f9344eda9a358ba3d7fdacd5b39aaaff7ea061f156b0f2a7880",
+      "frontmatter": {
+        "name": "pr:code-review",
+        "description": "Review branch changes for tests, errors, types, module architecture, security, performance, slop, lean deletion, refactor fit, and simplification. Outputs REVIEW_OVERVIEW.md with actionable findings, or replies inline with --inline. --team cross-validates; --loop applies fixes and verifies convergence. Not for UX, visual, or accessibility; use trackbed:pr:product-review.",
+        "argument-hint": "[--subagent-model <model>] [aspects] [--emphasize <dim>...] [--base <branch>] [--previous-review <path>] [--no-cleanup] [--parallel] [parallel] [--team] [--inline] [--visual] [--loop] [--no-diff-comments]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:convention-review/SKILL.md": {
+      "frontmatter_sha256": "a6b9d48fcfa606c28b36a4344176bcd11361f668fb4cc0230325d1c2358a66c6",
+      "frontmatter": {
+        "name": "pr:convention-review",
+        "description": "Flag drift from documented rules and mined peer-file practice, plus overcaution, citing evidence for every finding. Use when asked or delegated by trackbed:pr:review-convergence. Never edits source.",
+        "argument-hint": "[--subagent-model <model>] [--base <branch>] [--threshold 0-100] [--baseline <path>] [--inline] [--visual] [--no-diff-comments]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:create/SKILL.md": {
+      "frontmatter_sha256": "cc81072a20504513f6b488c58960766e9c9174c1286e215b7cbf4b306d1cc3b4",
+      "frontmatter": {
+        "name": "pr:create",
+        "description": "Publish a new PR: narrative commits, generated title and body, self-assignment, lease-protected first push. Use when asked or delegated by trackbed:linear:issue-to-pr or trackbed:code:plan-to-pr --ship.",
+        "argument-hint": "[--manual] [--draft] [--rebase] [--base <branch>] [--linear-issue <ISSUE-ID>] [--attach <file[#alt]>]... [--no-capture] [--artifact <file[#name]>]... [--no-artifacts] [--independent-review-line <line>] [--require-generated-description] [--authorize-history-rewrite]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:fix-ci/SKILL.md": {
+      "frontmatter_sha256": "b8795df5102c98c97f5afc63c5d21fa871452ee72fb1212771b8f9be6cf32650",
+      "frontmatter": {
+        "name": "pr:fix-ci",
+        "description": "Repair failing checks and reviewer feedback on an open PR with targeted pushes and retry limits. Use when asked or delegated by trackbed:linear:issue-to-pr, trackbed:code:plan-to-pr, trackbed:pr:rebase, or trackbed:pr:shape-up.",
+        "argument-hint": "[--fixup] [--manual] [--no-consolidate] [--rebase|--no-rebase] [--shape-up] [--scope-plan <archived-plan>]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:generate-description/SKILL.md": {
+      "frontmatter_sha256": "11aaa43a06d99ac57eeda211b0fbeb4ae8a467051a3f847052a5dcd0e17324f0",
+      "frontmatter": {
+        "name": "pr:generate-description",
+        "description": "Draft or --check a PR title and body against the diff, commit log, and Linear context. Use when asked or delegated by a PR workflow; model callers pass --no-update and never edit a PR.",
+        "argument-hint": "[--manual] [--no-update] [--check [--strict]] [--no-capture] [--base <ref>] [--base-commit <oid>] [--linear-issue <ISSUE-ID>] [--evidence-manifest <path>] [--independent-review-line <line>]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:github-review-reply/SKILL.md": {
+      "frontmatter_sha256": "d3781faa7f984e6c3d9913aa2185ebdc294af6fa7677a976238b95f05b1c3f36",
+      "frontmatter": {
+        "name": "pr:github-review-reply",
+        "description": "Triage GitHub review threads, summaries, and comments on your own PR: make needed changes, draft replies, and optionally post them and resolve threads. Use when asked or when trackbed:pr:shape-up delegates its bot-only reply pass. Not for fixing CI, reviewing code, or resolving local review reports.",
+        "argument-hint": "[--auto] [--implement|--no-implement] [--post] [--resolve] [--inline] [--visual] [--humanize] [--human-only|--bot-only|--include-bots] [--all] [--only <login>] [pr-url|instructions]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:github-review/SKILL.md": {
+      "frontmatter_sha256": "5339e2f0dd0c9f236352f563de946a211a9f9c1bcddec99b45d38301e41c865b",
+      "frontmatter": {
+        "name": "pr:github-review",
+        "description": "Review a GitHub PR as the assigned reviewer, including linked Linear issues; --stack reviews its whole PR stack. Report-only by default: writes a local report and drafts inline comments, replies, and a verdict. With confirmation or --draft-review, creates one unsubmitted pending review containing only eligible inline comments. Not for your own branch (trackbed:pr:code-review), replying on your PR (trackbed:pr:github-review-reply), or resolving findings (trackbed:pr:resolve-review).",
+        "argument-hint": "[--subagent-model <model>] [pr-number|pr-url] [--stack] [--draft-review] [--no-clarity-check] [--base <ref>] [--categories a11y,ux,product,visual] [--code-only] [--sequential] [--fresh] [--full] [--include-bots] [--all-threads] [--inline] [--visual] [--keep-worktree]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "permissions": [
+          "shell",
+          "network",
+          "env",
+          "file_read"
+        ]
+      }
+    },
+    "skills/pr:gut-check/SKILL.md": {
+      "frontmatter_sha256": "f617aba06067900e702a138cbba30ca073c1dfb3c5d68c74180b582af381c29c",
+      "frontmatter": {
+        "name": "pr:gut-check",
+        "description": "Fast first-reader reaction: does anything here look strange, unusual, or unnecessary? No rubric, scores, or report file. Use when asked, before deeper review, or as review convergence Gate 0.",
+        "argument-hint": "[--base <branch>] [--intent <text>]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:overengineering-review/SKILL.md": {
+      "frontmatter_sha256": "3df6e2a129d225bdf3a11f6360d200fc98d0d0ccdcecb187499e1012140b0c0f",
+      "frontmatter": {
+        "name": "pr:overengineering-review",
+        "description": "Flag speculative generality and unlikely edge-case handling the requirements do not need, after an adversarial justification pass. Use when asked or delegated by trackbed:pr:review-convergence.",
+        "argument-hint": "[--subagent-model <model>] [--base <branch>] [--inline] [--visual] [--no-diff-comments] [--requirements <text>]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:product-review/SKILL.md": {
+      "frontmatter_sha256": "a496c0b69408ddc0dfe1ccb4e0656c958eb894bcc0c9bde1bcc5bc124e8cb6e2",
+      "frontmatter": {
+        "name": "pr:product-review",
+        "description": "Assess product value, UX heuristics, visual consistency, and accessibility of local changes with specialist agents. Use when asked or delegated by trackbed:pr:github-review with --inline.",
+        "argument-hint": "[--subagent-model <model>] [app-url|auto] [--categories a11y,ux,product,visual] [--threshold 0-100] [--base <branch>] [--parallel] [--team] [--inline] [--visual] [--no-diff-comments]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:rebase/SKILL.md": {
+      "frontmatter_sha256": "78cbdb4373d94a010c90944c9a50e24c38042728b8b3189f4262e31b27fa0977",
+      "frontmatter": {
+        "name": "pr:rebase",
+        "description": "Rebase onto the PR target and force-push with a pinned lease; regenerates conflicted generated files and cascades gh-stack stacks. Use when asked or when trackbed:pr:fix-ci delegates with --force-push or --shape-up.",
+        "argument-hint": "[--manual] [--force-push] [--shape-up] [--fix-ci] [--base <branch>] [--all-open]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:resolve-review/SKILL.md": {
+      "frontmatter_sha256": "a52c985dd076aaa442de1ef675979e115ba2e16b4325fad0779104e64b01a916",
+      "frontmatter": {
+        "name": "pr:resolve-review",
+        "description": "Implement fixes for code-review or Conductor diff-comment findings as commits. Use when asked, or as the --implement-only engine of trackbed:pr:github-review-reply or review-convergence remediation.",
+        "argument-hint": "[--team] [--implement-only] [--granular] [--severity ...] [--source local|online|conductor] [review|url|instructions]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:review-convergence/SKILL.md": {
+      "frontmatter_sha256": "5e3fe86a42d3f6b0f16d360c588f04360038812fe66925367532c84d17f55eed",
+      "frontmatter": {
+        "name": "pr:review-convergence",
+        "description": "Converge a clean committed branch: ordered quality gates, bounded remediation, final verification against frozen requirements. Use when asked or delegated by trackbed:linear:issue-to-pr or trackbed:code:plan-to-pr.",
+        "argument-hint": "[--subagent-model <model>] [--strict] [--rounds <1-5>] [--depth <balanced|full>] [--adversarial-review [--adversarial-provider claude|codex] [--adversarial-model <id>]] [--derive | LINEAR-ISSUE | --requirements <authoritative requirements>]",
+        "disable-model-invocation": false,
+        "user-invocable": true,
+        "permissions": [
+          "shell",
+          "file_read",
+          "file_write"
+        ]
+      }
+    },
+    "skills/pr:review-queue/SKILL.md": {
+      "frontmatter_sha256": "9d60e37cff00f53b20bc7f0e8bd8eb3a649c193f5d02c9632313200c1a96de22",
+      "frontmatter": {
+        "name": "pr:review-queue",
+        "description": "Report which PRs wait on your review: wait time, readiness, your part, CI, and linked issue; on a recheck, what changed. In Conductor, shows each PR's review workspace and offers to start reviews. --mine instead gives each of your own open PRs one state and one next action. Use when asked for your review queue or where your open PRs stand. Read-only on GitHub: never reviews, comments, re-runs jobs or merges. Not for reviewing one PR (trackbed:pr:github-review).",
+        "argument-hint": "[--mine] [--repo OWNER/NAME | --all-repos] [--since ISO-8601] [OWNER/NAME#N ...]",
+        "disable-model-invocation": false,
+        "user-invocable": true,
+        "permissions": [
+          "file_read",
+          "file_write",
+          "network"
+        ]
+      }
+    },
+    "skills/pr:shape-up/SKILL.md": {
+      "frontmatter_sha256": "4d6afb6cabe11c2e3906f88b3545b2b35de39def0b5fb71e4394754251aad718",
+      "frontmatter": {
+        "name": "pr:shape-up",
+        "description": "Get the current branch's open PR ready to merge in one run, doing only what it needs: rebase when it is behind its target, fix failing CI and watch until checks are green, and fix and answer comments from AI reviewers such as CodeRabbit or Copilot. Not for human review comments, opening a PR, or reviewing code.",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "permissions": [
+          "shell",
+          "env"
+        ]
+      }
+    },
+    "skills/pr:stack/SKILL.md": {
+      "frontmatter_sha256": "a84f65017914b6a7412bce7ba51588d44a0ef243d2467913c295bf6949fe4712",
+      "frontmatter": {
+        "name": "pr:stack",
+        "description": "Create and manage GitHub stacked PRs with gh-stack v0.3.0 or newer. Build an ordered chain of dependent branches, submit chained draft PRs, make mid-stack edits safely, merge or sync stacks, and adopt existing branch chains. Use when a change should land as a sequence of small dependent PRs instead of one large PR. Requires stacked PRs to be enabled for the repository; degrades to a manual chain otherwise.",
+        "argument-hint": "[init [--base <trunk>] <branches...> | submit | sync | merge <pr-number> | adopt [--base <trunk>] <branches...> | status]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:triage-risk/SKILL.md": {
+      "frontmatter_sha256": "4bd41ef70d5b64fd34250d429206fdb18ae952cdf6adf30be15d5adaef087196",
+      "frontmatter": {
+        "name": "pr:triage-risk",
+        "description": "Decide how much review the current branch needs: a low, medium, or high tier from deterministic risk signals plus a diff read, and the review commands to run. Read-only; use when asked.",
+        "argument-hint": "[--base <branch>]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/pr:walkthrough/SKILL.md": {
+      "frontmatter_sha256": "000c5d6727fecea336aa7a7b21d406cdf623732140b8ef062e05800581d253ed",
+      "frontmatter": {
+        "name": "pr:walkthrough",
+        "description": "Generate a local visual walkthrough as a self-contained HTML artifact. Use the default guided D3 style for current-branch or open-PR orientation through system, data-flow, code-dependency, and user-action views; use --report with an optional branch, commit, PR, or range for a shareable before/after architecture comparison, KPI dashboard, Mermaid graphs, explanatory review notes, and decision log. Not for actionable code review findings, PR descriptions, publishing, or live UX audits.",
+        "argument-hint": "[--report [branch|commit|PR#|range] | --report --base <ref> | --base <ref>] [--output <path>]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ]
+      }
+    },
+    "skills/product:describe-behavior/SKILL.md": {
+      "frontmatter_sha256": "06be74a6d8d3c0b6eee68dc1a6c9380153dd608fe886eca6a3eac3a76690e7ed",
+      "frontmatter": {
+        "name": "product:describe-behavior",
+        "description": "Creates or resumes a repository-scoped product behavior corpus that describes an existing software surface from the user's perspective, grounds claims in source code and tests, verifies observable behavior against the running product, and triages discrepancies. Use when asked to document how a product, app, CLI, or workflow behaves feature by feature or to continue an existing behavior corpus. Not for preimplementation feature specs, one-off live-product reviews, API reference docs, or implementation.",
+        "argument-hint": "[product or surface] [--source <path>] [--output <path>] [--resume]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/product:design-critic/SKILL.md": {
+      "frontmatter_sha256": "660568379f05b6c46a17f100933d2e579bf4abcea7df0621fead68fb1ba6f410",
+      "frontmatter": {
+        "name": "product:design-critic",
+        "description": "(experimental) Sharpen product design judgment for software UI/UX, interaction flows, jobs-to-be-done, hierarchy, trust, governance surfacing, and competitor-informed critique. Use when critiquing or shaping a product surface, card, panel, workflow, chat experience, or design strategy instead of merely suggesting visual polish.",
+        "argument-hint": "[file-path, screenshot, URL, or product question]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/product:prd/SKILL.md": {
+      "frontmatter_sha256": "909978368ba8c702eba8d0716e9a3a46c0195bc2be2343435ad28f2dc66013bd",
+      "frontmatter": {
+        "name": "product:prd",
+        "description": "Write or update a PRD as a decision record after prototyping: which built candidate ships and why, problem evidence, a prototype link, a behavior contract and golden-set evals for AI features, a graduation metric, scope, rollout with a kill switch, and a change log. Use when a prototype was chosen and the ship decision needs recording, or to log post-launch results. Not for pre-build specs (trackbed:docs:feature-spec) or tracked initiatives (trackbed:siw:init).",
+        "argument-hint": "[feature name or path to an existing PRD]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/product:review/SKILL.md": {
+      "frontmatter_sha256": "3cff6510de881e85782b152871117f1f02a35496a7383deac785419f0667a488",
+      "frontmatter": {
+        "name": "product:review",
+        "description": "(experimental) Whole-product review across flows and surfaces. Requires a live app URL or auto-detected local dev server. Evaluates navigation coherence, feature discoverability, onboarding, cross-flow consistency, dead ends, friction, and trust/safety. Produces PRODUCT_AUDIT_OVERVIEW.md, or replies inline with --inline. Not for branch-scoped PR review (use pr:product-review) or pre-implementation spec audit (use siw:spec-audit --product).",
+        "argument-hint": "<url|auto> [--flows <flow1,flow2,...>] [--focus <dimension>] [--inline] [--visual]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ]
+      }
+    },
+    "skills/product:strategy/SKILL.md": {
+      "frontmatter_sha256": "0ff166328dab3b7921333facdd948a4de4082cc9ad2e28b5299a92a5dd4a9645",
+      "frontmatter": {
+        "name": "product:strategy",
+        "description": "Create or update repo-root STRATEGY.md as a concise product anchor covering target problem, approach, users, metrics, active tracks, milestones, and non-goals. Use when starting a product, revisiting direction, grounding discovery/spec/SIW work, or resolving product-context drift. Not for one-off feature specs, roadmaps, or implementation plans.",
+        "argument-hint": "[optional: section or notes to revisit, e.g. 'metrics', 'active tracks']",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/product:validate-demand/SKILL.md": {
+      "frontmatter_sha256": "8121f28ec5141d326da56a1282fa69c9ee1ddbcc9767adb931b352899b451e62",
+      "frontmatter": {
+        "name": "product:validate-demand",
+        "description": "Evaluate whether one concrete product idea has enough demand evidence to justify more work. Use when testing willingness to pay, the urgent first user, the status quo to displace, or the smallest paid wedge. Produces an evidence-labeled GO, PIVOT, KILL, or INSUFFICIENT EVIDENCE verdict and one falsifiable action. Inline by default; writes a repository-scoped report only on request. Not for strategic inquiry, strategy, spec audits, design, promotion, or implementation.",
+        "argument-hint": "[idea or evidence] [--output <repo-relative-path>]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/qa/SKILL.md": {
+      "frontmatter_sha256": "da4362689dae940ad14699042b2b739229bbbd10d9c269aac729114b13aa9617",
+      "frontmatter": {
+        "name": "qa",
+        "description": "Structured QA testing with evidence capture. Runs smoke checks, diff-aware validation, or targeted route testing against a live app. Produces QA_REPORT.md with screenshots, repro steps, severity, and recommended fixes, or replies inline with --inline. Uses browser MCP when available and falls back to code-only analysis otherwise. Not for logging multiple bugs from a manual pass (use trackbed:qa:intake) or tracing one bug's root cause (use trackbed:debug:investigate).",
+        "argument-hint": "<url|auto> [quick|diff-aware|targeted <route>] [--base <branch>] [--regression] [--inline] [--visual] [--legacy-console]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/qa:intake/SKILL.md": {
+      "frontmatter_sha256": "fa0bee1cb428ce3b9058eacc7acbd8f8e2294467c8c7da09f488948ab7cc5452",
+      "frontmatter": {
+        "name": "qa:intake",
+        "description": "Conversational QA intake session - user describes bugs they encountered, the agent lightly clarifies, explores the codebase in the background for domain language, and files durable Linear or SIW tickets one issue at a time. Use when the user has multiple bugs from a manual QA pass and wants to log them rapidly without per-issue deep interviews. Not for live-app browser testing (use trackbed:qa), not for tracing the root cause of a single bug or applying a fix (use trackbed:debug:investigate), not for one well-refined ticket with a 5-round interview (use trackbed:linear:issue-define).",
+        "argument-hint": "[optional starting context]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/research/SKILL.md": {
+      "frontmatter_sha256": "88dab8e856dfced5c9f0b3f745ed5dce89ba6362a50aaf3c57f035cefd4b0c6f",
+      "frontmatter": {
+        "name": "research",
+        "description": "Investigates a question against primary sources and saves one cited Markdown artifact. Use for reading legwork: official docs/API facts, source-code or spec checks, standards, and first-party service behavior before planning or implementation. Not for making product or architecture decisions, implementing code, broad web search, secondary blog summaries, or uncited answers.",
+        "argument-hint": "[research question or topic] [--output <path>]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/session:automate-repeats/SKILL.md": {
+      "frontmatter_sha256": "3d4a9fa8c4fa2d818cbaf74d7975ae02a7fffdabbeb859d6c9c11ad806e0c269",
+      "frontmatter": {
+        "name": "session:automate-repeats",
+        "description": "Reviews recent agent sessions for repeated work, recurring friction, and evidence-backed skill effectiveness, then reports improvements to the existing owner before proposing or scaffolding new automation. Use when asked to inspect recent sessions, find automation opportunities, improve a skill from its runs, determine which skills are working, or turn repeated work into reusable workflows. Not for summarizing one session, general retrospectives, or codebase refactoring.",
+        "argument-hint": "[session-paths or --recent N] [--effectiveness] [--create|--auto]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/setup/SKILL.md": {
+      "frontmatter_sha256": "99f53c6211a289c92a6817067354c71565bd482c74fc7190c949b13a799d15a2",
+      "frontmatter": {
+        "name": "setup",
+        "description": "Run a read-only environment health check for this plugin's local workflow tools, repo context, optional CLIs, plugin update status, and detectable Conductor/worktree state. Use after installing the plugin, when a skill fails because a dependency may be missing, or before running a workflow in a new workspace. Not for installing tools, changing config, or repairing broken environments automatically.",
+        "argument-hint": "[--json|--help]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/siw:generate-phases/SKILL.md": {
+      "frontmatter_sha256": "45ad0a01ca3ac9e8b5acc28443efd6eac74ed0269dbfaef55abef3a40e81f093",
+      "frontmatter": {
+        "name": "siw:generate-phases",
+        "description": "Break spec into atomic, phase-based issues with tests and validation",
+        "argument-hint": "[spec-file-path] [--auto]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ]
+      }
+    },
+    "skills/siw:init/SKILL.md": {
+      "frontmatter_sha256": "12db9b288096417a198386d69db04c3fc99c095b755ea2009811b407b256e872",
+      "frontmatter": {
+        "name": "siw:init",
+        "description": "Initialize structured implementation workflow documents in siw/ (spec, LOG.md, issues)",
+        "argument-hint": "[spec-file(s) | folder | discover] [--auto]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/siw:resolve-audit/SKILL.md": {
+      "frontmatter_sha256": "0d588bf75092904d638fa02fc575f5bb85790d8f1159b362c0fef38842087652",
+      "frontmatter": {
+        "name": "siw:resolve-audit",
+        "description": "Resolve audit findings one-by-one with executive summaries, alternatives, recommendation, and SIW issue creation",
+        "argument-hint": "[audit-report-path] [finding-id(s)] [--auto]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/siw:spec-audit/SKILL.md": {
+      "frontmatter_sha256": "560b6b06350eadff5dd19d0f17aeaea667de213e8cd7a14a8705734a7958e3b2",
+      "frontmatter": {
+        "name": "siw:spec-audit",
+        "description": "Audit specifications for implementation readiness \u2014 coherence, completeness, clarity, scope consistency, actionability, testability, rationale documentation, and technical design. Add --product to also judge product correctness \u2014 target user, problem/solution fit, user states, critical moments, scope, success criteria, prioritization, and strategy fit. --apply auto-fixes mechanical findings, also in an existing report. Supports --inline and --team cross-validation with codebase pattern review.",
+        "argument-hint": "[spec-file-path(s) | 'siw' | audit-report-path] [--product] [--auto] [--apply [--dry-run] [--threshold 60-100] [--allow-dirty]] [--model opus|sonnet|haiku] [--inline] [--visual] [--team]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/siw:transfer-to-linear/SKILL.md": {
+      "frontmatter_sha256": "0ba8022c51fe846c16bbee4c3915da13906487f9e4b44b124fe01b33ee0f907a",
+      "frontmatter": {
+        "name": "siw:transfer-to-linear",
+        "description": "One-way migration of a local SIW project into Linear. Creates one Linear project, migrates the main spec, supporting specs, selected contract specs, and decision log as Linear Documents, rewrites SIW-local markdown references to Linear Documents where possible, creates milestones from SIW phases and issues from SIW issues (with native relations when supported), writes minimal Linear transfer markers back to migrated source issues for retry safety, then prompts to retire the local siw/ files via /trackbed:workflow:cleanup-artifacts --siw. Linear becomes the source of truth; this is not a two-way sync. Use when moving a planned SIW initiative into Linear for good. Not for implementing issues, defining new SIW issues, or generating an issue breakdown.",
+        "argument-hint": "[siw-dir] [--project <name-or-id>] [--team <team>] [--dry-run] [--skip-done] [--skip-existing|--retry]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/skill:create/SKILL.md": {
+      "frontmatter_sha256": "71fe1010c52b351cb53005d61cbd4fdc01255e4b1d621938aae450d2cbb9838a",
+      "frontmatter": {
+        "name": "skill:create",
+        "description": "Guide the creation of a new Claude Code plugin skill with best-practice structure, optimized frontmatter, and progressive disclosure. Use when creating a new skill from scratch or scaffolding a skill directory. Not for editing or refactoring existing skills.",
+        "argument-hint": "[skill-name or description]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/skill:review/SKILL.md": {
+      "frontmatter_sha256": "e9a79ea53645a69e1cb5575762b7b0c662ad3f45ff3884f67f7317d022ff1382",
+      "frontmatter": {
+        "name": "skill:review",
+        "description": "Reviews plugin skills for focused scope, progressive disclosure, portability, safety, retry behavior, and documentation quality. Use when auditing a SKILL.md, skill directory, or proposed skill text against skill-authoring standards. Not for creating new skills, editing skills, or reviewing ordinary application code.",
+        "argument-hint": "[skill-path | skill-name | proposed skill text]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/test:audit/SKILL.md": {
+      "frontmatter_sha256": "b2b6e46d85310aefe99b68c61a65de32bbca48aa44f25f513dac701fa798126b",
+      "frontmatter": {
+        "name": "test:audit",
+        "description": "Audits an existing test suite for low-value, brittle, obsolete, duplicated, provider-shape-coupled, or weak tests. Produces a read-only, evidence-backed REMOVE / REPAIR / CONSOLIDATE / INVESTIGATE report. Use to find poor-quality tests across a repository or path. Not for generating or ordinarily running tests, PR coverage review, or editing or pruning tests.",
+        "argument-hint": "[full | path <file-or-folder> | changed [--base <ref>]] [--max-findings N]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/text:clarify/SKILL.md": {
+      "frontmatter_sha256": "987fc3638773db44cdd491cdeddaf8b8c33778bc52fd6e953eb0a47aec980229",
+      "frontmatter": {
+        "name": "text:clarify",
+        "description": "Rewrites prose so readers can understand and act on it quickly by front-loading the outcome, improving structure, and using concrete active language while preserving technical meaning. Use for reports, guidance, documentation, research notes, and summaries that need plain-language editing. With --humanize, it instead removes AI-writing patterns while keeping the author's voice. Not for marketing voice, code, quoted or legal text, or content that must remain verbatim.",
+        "argument-hint": "[--humanize] [file-path or text]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/verify:run/SKILL.md": {
+      "frontmatter_sha256": "b7a570a5b7734422381ac9a4c7ecd0b74761f5f91fc13c03a9ba82a69c06d232",
+      "frontmatter": {
+        "name": "verify:run",
+        "description": "Run tests, lint, formatting, builds, and type checks configured by the project; --fast picks the iteration tier. Use when asked, before claiming completion, or when a workflow delegates.",
+        "argument-hint": "[--fast | --full] [--force] [--base <branch> [--base-commit <oid>]]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/visual:decisions/SKILL.md": {
+      "frontmatter_sha256": "33c783f87d86c66f968941423b1e5621b8f8c56fb9432e883c0a98ff8d3d4db5",
+      "frontmatter": {
+        "name": "visual:decisions",
+        "description": "Build a self-contained HTML decision document: evidence, options, a recommendation, and a place to record a choice, status, and notes per item. Use when asked for a decision document, a visual walkthrough with options and recommendations, a way to record choices in a report, or what still needs the user's decision, or when a review or planning skill hands off. Works from a report or plan, or finds the open decisions itself; never repeats the audit or acts on a choice.",
+        "argument-hint": "[report, plan, or topic] [--output <path>] [--choices <file>]",
+        "disable-model-invocation": false,
+        "user-invocable": true,
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ],
+        "permissions": [
+          "file_read",
+          "file_write",
+          "shell"
+        ]
+      }
+    },
+    "skills/visual:explain/SKILL.md": {
+      "frontmatter_sha256": "1e5744bbf1184ed0da764c305b4290ad4b3e2306fb5eccaeeb743dd210a8f314",
+      "frontmatter": {
+        "name": "visual:explain",
+        "description": "Generate beautiful, self-contained HTML pages that visually explain systems, code changes, plans, and data. Use when the user asks for a diagram, architecture overview, flowchart, schema, or any visual explanation of technical concepts. Use --onboarding for an interactive onboarding guide that introduces a codebase to newcomers. Also use proactively when about to render a large ASCII table (4+ rows and 3+ columns) \u2014 present it as a styled HTML page instead.",
+        "argument-hint": "[topic or description | --onboarding [focus-area or audience]]",
+        "disable-model-invocation": false,
+        "user-invocable": true,
+        "trackbed-platforms": [
+          "claude-code",
+          "codex"
+        ]
+      }
+    },
+    "skills/workflow:cleanup-artifacts/SKILL.md": {
+      "frontmatter_sha256": "50ce94ae7b1b1b75ddc4a2ad7210cbd36d475fd17f85038bf6c2160c4540c52e",
+      "frontmatter": {
+        "name": "workflow:cleanup-artifacts",
+        "description": "Delete disposable workflow artifacts: review, audit, and QA reports, generated plans, diagrams, context evidence. Use when asked or delegated by trackbed:linear:issue-to-pr --ship with --auto; --siw is user-only.",
+        "argument-hint": "[--auto | --siw]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/workflow:suggest-next/SKILL.md": {
+      "frontmatter_sha256": "efa681cdb49cf965d47b4e47a7ea51853dd40caac3d3967c17803661ba19e3ae",
+      "frontmatter": {
+        "name": "workflow:suggest-next",
+        "description": "Suggest which trackbed skill or command fits the user's situation, with at most three commands to run. Use when the user asks which skill or command to use for a task, or what to run next given review reports, PR plans, SIW files, or other trackbed artifacts in the workspace. Read-only: runs nothing, writes nothing. Not for doing the task, picking Linear work, or general programming questions.",
+        "argument-hint": "[question]",
+        "disable-model-invocation": false,
+        "user-invocable": true,
+        "permissions": [
+          "file_read"
+        ]
+      }
+    },
+    "skills/workflow:wizard/SKILL.md": {
+      "frontmatter_sha256": "eff7bbb340709e8b4dc1815267e570f270e74ed5c7ec72092fcbfa023066d2ac",
+      "frontmatter": {
+        "name": "workflow:wizard",
+        "description": "Generates an interactive Bash wizard that walks a human through steps only they can perform: third-party dashboards, credentials and CI secrets, infrastructure provisioning, one-off migrations, and cutovers. Use when a task reaches such a step or the user wants a guided setup script. Not for steps the agent can complete itself, ordinary shell automation, or long-lived application code.",
+        "argument-hint": "[procedure description or target script path]",
+        "disable-model-invocation": false,
+        "user-invocable": true,
+        "permissions": [
+          "env"
+        ]
+      }
+    }
+  }
+}

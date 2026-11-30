@@ -31,5 +31,5 @@ Edit shipped components in the canonical plugin source under `trackbed/`. Instal
 
 - **ALWAYS** update the [public README and linked guides](trackbed/docs/decisions/2026-10-28-readme-entry-point.md) at their sources. For site placement and shipped user-invocable skills' usage guides, follow the [site guide](site/README.md).
 - **ALWAYS** follow the [source and licensing rules](CONTRIBUTING.md#external-sources-and-rights) when using third-party material.
-- **ALWAYS** regenerate the component reference after changing a skill, agent, or hook with `python3 trackbed/scripts/generate-component-reference.py --write`.
+- **ALWAYS** regenerate the component reference after changing a skill, agent, or hook with `python3 trackbed/scripts/generate-component-reference.py --write`, and the frontmatter manifest after changing skill or agent frontmatter with `python3 trackbed/scripts/generate-frontmatter-manifest.py --write`.
 - **ALWAYS** run `make -C trackbed skill-security-changed` for new or materially changed shipped skills and shared resources. Follow the [scan guide](trackbed/docs/development.md#skill-security-scans) for release checks, third-party intake, and finding triage.

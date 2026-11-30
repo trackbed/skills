@@ -6,26 +6,42 @@ const test = require("node:test");
 const {
   codexName,
   formatFrontmatter,
-  parseFrontmatter,
   sanitizeDescription,
+  splitFrontmatter,
 } = require("../../scripts/convert-plugin/frontmatter");
+const { decodeFrontmatter } = require("./converter-test-helpers");
 
-test("parseFrontmatter preserves YAML collections while quoting legacy string fields", () => {
-  const parsed = parseFrontmatter(`---
+test("manifest frontmatter keeps YAML collections while quoting legacy string fields", async () => {
+  const [data] = await decodeFrontmatter([
+    `---
 name: Example Skill
 description: [draft]
 allowed-tools: [Read, Bash]
 user-invocable: true
 ---
-Body text`);
+Body text`,
+  ]);
 
-  assert.deepEqual(parsed.data, {
+  assert.deepEqual(data, {
     name: "Example Skill",
     description: "[draft]",
     "allowed-tools": ["Read", "Bash"],
     "user-invocable": true,
   });
-  assert.equal(parsed.body, "Body text");
+});
+
+test("splitFrontmatter separates the frontmatter text from the body", () => {
+  assert.deepEqual(splitFrontmatter("---\nname: demo\n---\nBody\n---\nMore"), {
+    frontmatter: "name: demo",
+    body: "Body\n---\nMore",
+  });
+  assert.deepEqual(splitFrontmatter("---\r\nname: demo\r\n---\r\nBody"), {
+    frontmatter: "name: demo",
+    body: "Body",
+  });
+  for (const raw of ["Body only", "---\nname: unterminated"]) {
+    assert.deepEqual(splitFrontmatter(raw), { frontmatter: null, body: raw });
+  }
 });
 
 test("formatFrontmatter omits undefined fields without dropping false values", () => {
@@ -60,7 +76,7 @@ test("codexName and sanitizeDescription normalize generated metadata", () => {
   assert.equal(sanitizeDescription("abcdef", 5), "ab...");
 });
 
-test("component scalar fixtures agree with Python and site consumers", () => {
+test("component scalar fixtures decode through the manifest as Python and site consumers read them", async () => {
   const cases = JSON.parse(
     require("node:fs").readFileSync(
       require("node:path").join(
@@ -70,10 +86,13 @@ test("component scalar fixtures agree with Python and site consumers", () => {
       "utf8",
     ),
   );
-  for (const fixture of cases) {
-    const { data } = parseFrontmatter(
-      `---\ndescription: ${fixture.source}\n---\n`,
-    );
-    assert.equal(data.description, fixture.expected, fixture.name);
+  const decoded = await decodeFrontmatter(
+    cases.map(
+      (/** @type {{ source: string }} */ fixture) =>
+        `---\ndescription: ${fixture.source}\n---\n`,
+    ),
+  );
+  for (const [index, fixture] of cases.entries()) {
+    assert.equal(decoded[index].description, fixture.expected, fixture.name);
   }
 });
