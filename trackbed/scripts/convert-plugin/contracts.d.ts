@@ -146,8 +146,3 @@ export interface CodexTransformOptions {
   /** Source skill folder name to Codex skill folder name. */
   skillDirectoryNames?: Map<string, string>;
 }
-
-export interface ConfirmOptions {
-  yes?: boolean;
-  nonInteractive?: boolean;
-}

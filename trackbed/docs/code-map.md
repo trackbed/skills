@@ -11,7 +11,7 @@ Source paths in this map are relative to the repository root unless the entry na
 | Node | `make -C trackbed test-node` | `make -C trackbed test-node-file NODE_TEST_FILE=tests/node/<file>.test.js` |
 | Python | `make -C trackbed test-python` | `make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_<name>.py` |
 | Bats | `make -C trackbed test-bats` | `make -C trackbed test-bats-file BATS_TEST_FILE=tests/<name>.bats` |
-| Converter | `make -C trackbed test-convert` (Node converter contracts plus Bats CLI smoke) | `make -C trackbed test-node-file NODE_TEST_FILE=tests/node/converter-core.test.js` (also `converter-build.test.js`, `converter-integration.test.js`, `codex-cli.test.js`, `codex-hook-compat.test.js`, or `legacy-install-cleanup.test.js`) or `make -C trackbed test-bats-file BATS_TEST_FILE=tests/convert-plugin.bats` |
+| Converter | `make -C trackbed test-convert` (Node converter contracts plus Bats CLI smoke) | `make -C trackbed test-node-file NODE_TEST_FILE=tests/node/converter-core.test.js` (also `converter-build.test.js`, `converter-integration.test.js`, `codex-cli.test.js`, or `codex-hook-compat.test.js`) or `make -C trackbed test-bats-file BATS_TEST_FILE=tests/convert-plugin.bats` |
 
 To run every suite mapped to the files changed on your branch or in your working tree, use `make -C trackbed test-changed`. It applies the [skill contract lookup](#skill-contract-lookup), the `contract_only` maps, and name matching for unit tests, then lists the changed files it could not map; the rules are in [development.md](development.md#running-tests).
 
@@ -128,6 +128,6 @@ When a hook blocks or misses a command, inspect the hook script, then the shared
 
 For skill usage report and scan output, degraded-input diagnostics, and strict mode, see [hooks.md](hooks.md#skill-usage-stats).
 
-When Codex output is wrong, read `trackbed/scripts/convert-plugin.js` first, then follow the boundary in `trackbed/scripts/convert-plugin/README.md`: loader, transformer, plugin builder, Codex CLI registration, and legacy cleanup.
+When Codex output is wrong, read `trackbed/scripts/convert-plugin.js` first, then follow the boundary in `trackbed/scripts/convert-plugin/README.md`: loader, transformer, plugin builder, and Codex CLI registration.
 
 When browser or visual skills cannot find an app, read `trackbed/scripts/dev-server/README.md`, the relevant shell detector, and the skill-local reference that calls it.

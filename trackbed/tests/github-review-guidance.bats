@@ -1013,7 +1013,7 @@ import sys
 body = pathlib.Path(sys.argv[1]).read_text().split("---", 2)[2]
 step0 = body[body.index("## Step 0: Parse Arguments"):body.index("```bash")]
 for phrase in [
-    "If `$ARGUMENTS` contains `--subagent-model`, or `printenv TRACKBED_REVIEW_SUBAGENT_LEVEL` or `printenv KRAMME_REVIEW_SUBAGENT_LEVEL` prints a non-empty value, first read and apply",
+    "If `$ARGUMENTS` contains `--subagent-model`, or `printenv TRACKBED_REVIEW_SUBAGENT_LEVEL` prints a non-empty value, first read and apply",
     "Otherwise do not read it:",
     "Keep `SUBAGENT_MODEL_OVERRIDE`, empty when the file was not read,",
 ]:

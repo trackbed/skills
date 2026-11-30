@@ -325,7 +325,6 @@ test("strict reports preserve empty first-run defaults", async (t) => {
   const result = runUsage(["report", "--json", "--strict"], {
     XDG_STATE_HOME: root,
     TRACKBED_SKILL_USAGE_FILE: "",
-    KRAMME_SKILL_USAGE_FILE: "",
   });
 
   assert.equal(result.status, 0);
@@ -333,74 +332,37 @@ test("strict reports preserve empty first-run defaults", async (t) => {
   assert.equal(result.stderr, "");
 });
 
-test("record and report keep using a pre-1.0.0 usage file until a trackbed one exists", async (t) => {
-  const stateHome = path.join(await tempDir(t), "state");
+test("record and report use Trackbed's default usage file", async (t) => {
+  const stateHome = await tempDir(t);
   const previousFile = path.join(
     stateHome,
     "kramme-cc-workflow",
     "skill-usage.jsonl",
   );
   const currentFile = path.join(stateHome, "trackbed", "skill-usage.jsonl");
-  await fs.mkdir(path.dirname(previousFile), { recursive: true });
+  await fs.mkdir(path.dirname(previousFile));
   await writeUsageLines(previousFile, [
-    {
-      recordedAt: "2026-07-01T10:00:00.000Z",
-      sessionId: "s1",
-      skill: "kramme:qa",
-      kind: "explicit",
-    },
+    { skill: "kramme:setup", kind: "explicit" },
   ]);
-  const env = {
-    XDG_STATE_HOME: stateHome,
-    TRACKBED_SKILL_USAGE_FILE: "",
-    KRAMME_SKILL_USAGE_FILE: "",
-  };
+  const previousContents = await fs.readFile(previousFile, "utf8");
+  const env = { XDG_STATE_HOME: stateHome, TRACKBED_SKILL_USAGE_FILE: "" };
 
   const recorded = runUsageWithInput(
     ["record"],
-    JSON.stringify({ prompt: "/trackbed:qa smoke", session_id: "s2" }),
+    JSON.stringify({ prompt: "/trackbed:qa smoke", session_id: "s1" }),
     env,
   );
   assert.deepEqual([recorded.status, recorded.stderr], [0, ""]);
+  assert.equal(await fs.readFile(previousFile, "utf8"), previousContents);
+  assert.equal((await readUsageLines(currentFile))[0].skill, "trackbed:qa");
+
+  const report = runUsage(["report", "--json", "--strict"], env);
+  assert.deepEqual([report.status, report.stderr], [0, ""]);
+  /** @type {{ skill: string, total: number }[]} */
+  const summary = JSON.parse(report.stdout);
   assert.deepEqual(
-    (await readUsageLines(previousFile)).map((record) => record.skill),
-    ["kramme:qa", "trackbed:qa"],
-  );
-  await assert.rejects(fs.access(currentFile));
-
-  const report = runUsage(["report", "--json"], env);
-  assert.equal(report.status, 0);
-  assert.equal(JSON.parse(report.stdout)[0].total, 2);
-
-  await fs.mkdir(path.dirname(currentFile), { recursive: true });
-  await writeUsageLines(currentFile, [
-    {
-      recordedAt: "2026-11-06T10:00:00.000Z",
-      sessionId: "s3",
-      skill: "trackbed:qa",
-      kind: "tool",
-    },
-  ]);
-  const current = runUsage(["report", "--json"], env);
-  assert.equal(JSON.parse(current.stdout)[0].total, 1);
-});
-
-test("KRAMME_SKILL_USAGE_FILE still overrides the usage file while TRACKBED_SKILL_USAGE_FILE is unset", async (t) => {
-  const root = await tempDir(t);
-  const legacyFile = path.join(root, "legacy.jsonl");
-  const result = runUsageWithInput(
-    ["record"],
-    JSON.stringify({ prompt: "/trackbed:qa smoke", session_id: "s1" }),
-    {
-      XDG_STATE_HOME: path.join(root, "state"),
-      TRACKBED_SKILL_USAGE_FILE: "",
-      KRAMME_SKILL_USAGE_FILE: legacyFile,
-    },
-  );
-  assert.deepEqual([result.status, result.stderr], [0, ""]);
-  assert.deepEqual(
-    (await readUsageLines(legacyFile)).map((record) => record.skill),
-    ["trackbed:qa"],
+    summary.map((row) => [row.skill, row.total]),
+    [["trackbed:qa", 1]],
   );
 });
 
@@ -425,7 +387,6 @@ test("strict reports diagnose inaccessible implicit state", async (t) => {
     result = runUsage(["report", "--json", "--strict"], {
       XDG_STATE_HOME: stateHome,
       TRACKBED_SKILL_USAGE_FILE: "",
-      KRAMME_SKILL_USAGE_FILE: "",
     });
   } finally {
     await fs.chmod(stateHome, 0o700);
@@ -469,7 +430,6 @@ test("record reports a sanitized cause when the usage directory is unwritable", 
       {
         XDG_STATE_HOME: stateHome,
         TRACKBED_SKILL_USAGE_FILE: "",
-        KRAMME_SKILL_USAGE_FILE: "",
       },
     );
   } finally {

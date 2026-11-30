@@ -29,12 +29,8 @@ def plugin_root() -> str:
 
 
 def setting(name: str, default: str = "") -> str:
-    """Read a `TRACKBED_*` setting, then its pre-1.0.0 `KRAMME_*` name.
-
-    Empty values count as unset, as in `trackbed_setting`.
-    """
-    legacy_name = "KRAMME_" + name[len("TRACKBED_") :]
-    return os.environ.get(name) or os.environ.get(legacy_name) or default
+    """Read a `TRACKBED_*` setting, treating an empty value as unset."""
+    return os.environ.get(name) or default
 
 
 def resolve_path(
@@ -48,10 +44,9 @@ def resolve_path(
 
     Precedence: the override setting, then `<XDG base>/trackbed/<filename>`,
     where the XDG base falls back to `$HOME/<xdg_default_subdir>`. While that
-    file does not exist, an existing pre-1.0.0 `kramme-cc-workflow/` file and
-    then an existing `legacy_path` win. Returns None when neither the XDG base
-    nor `HOME` is set and no override or legacy file applies, so callers never
-    write to a path relative to the current directory.
+    file does not exist, an existing `legacy_path` wins. Returns None when
+    neither the XDG base nor `HOME` is set and no override or legacy file
+    applies, so callers never write relative to the current directory.
     """
     override = setting(override_var)
     if override:
@@ -67,11 +62,8 @@ def resolve_path(
         xdg_base = f"{home}/{xdg_default_subdir}"
 
     default_path = f"{xdg_base}/trackbed/{filename}"
-    previous_path = f"{xdg_base}/kramme-cc-workflow/{filename}"
     if os.path.isfile(default_path):
         return default_path
-    if os.path.isfile(previous_path):
-        return previous_path
     if legacy_path and os.path.isfile(legacy_path):
         return legacy_path
     return default_path

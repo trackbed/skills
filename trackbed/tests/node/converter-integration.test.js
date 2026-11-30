@@ -481,7 +481,6 @@ for (const failure of ["invalid-json", "missing", "access"]) {
           marketplace,
           "--codex-home",
           path.join(root, "codex"),
-          "--yes",
         ],
         { encoding: "utf8", env: { ...process.env, PATH: root } },
       );

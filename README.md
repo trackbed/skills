@@ -228,7 +228,7 @@ npx --yes github:trackbed/skills install trackbed
 ./trackbed/scripts/install-codex.sh
 ```
 
-Checkout installs build the marketplace under the Codex home (`$CODEX_HOME` or `~/.codex`; override it with `--codex-home`) and offer to remove output left by earlier converter releases. The [Agent Portability Matrix](trackbed/docs/agent-portability.md#installing-from-a-checkout) covers installer options, build output, and publishing.
+Checkout installs build the marketplace under the Codex home (`$CODEX_HOME` or `~/.codex`; override it with `--codex-home`). The [Agent Portability Matrix](trackbed/docs/agent-portability.md#installing-from-a-checkout) covers installer options, build output, and publishing.
 
 To uninstall:
 
@@ -237,7 +237,7 @@ To uninstall:
 codex plugin remove trackbed@trackbed
 codex plugin marketplace remove trackbed
 
-# Checkout install, including the marketplace and any legacy output
+# Checkout install, including the generated marketplace
 node trackbed/scripts/convert-plugin.js uninstall trackbed
 ```
 
@@ -264,7 +264,7 @@ Claude Code auto-update needs v2.0.70 or later. When a release lands, Claude Cod
 - **Codex:** run `codex plugin list`; the plugin appears as `trackbed@trackbed` with its status, version, and marketplace source.
 - **Either host:** run `/trackbed:setup` for a read-only report of missing tools, cached plugin versions, and update status. It never installs plugins or changes host configuration.
 
-With a non-default Codex home, keep `CODEX_HOME` exported in shells Codex runs, because converted skills locate their files through it. If skills from an earlier converter release appear twice, run the checkout install again with `--yes` to remove the legacy copy.
+With a non-default Codex home, keep `CODEX_HOME` exported in shells Codex runs, because converted skills locate their files through it.
 
 ## Workflows
 
@@ -726,35 +726,11 @@ Event handlers defined once in the plugin source and packaged for both hosts. Ea
 
 Update saved prompts and automation before upgrading; the old names no longer resolve. [CHANGELOG.md](trackbed/CHANGELOG.md) has the release-by-release detail.
 
-### From `kramme-cc-workflow` to `trackbed`
-
-Release 1.0.0 renamed the plugin and its marketplace from `kramme-cc-workflow` to `trackbed`, and the repository moved to `trackbed/skills`. Every skill and agent kept its name but moved from the `kramme:` prefix to the plugin namespace: `/kramme-cc-workflow:kramme:pr:code-review` in Claude Code and `$kramme:pr:code-review` in Codex both become `trackbed:pr:code-review`. The [decision record](trackbed/docs/decisions/2026-11-05-trackbed-plugin-namespace.md) explains why.
-
-Existing installs do not move on their own. Remove the old plugin and marketplace, then install `trackbed` as in [Installation & Updating](#installation--updating):
-
-```bash
-# Claude Code, inside a session
-/plugin uninstall kramme-cc-workflow@kramme-cc-workflow
-/plugin marketplace remove kramme-cc-workflow
-
-# Codex, from your terminal
-codex plugin remove kramme-cc-workflow@kramme-cc-workflow
-codex plugin marketplace remove kramme-cc-workflow
-```
-
-Usage records from before the rename count toward the new names. Your settings carry over:
-
-- `TRACKBED_*` environment variables replace the `KRAMME_*` ones. The old names still work while the new ones are unset.
-- `git config trackbed.baseBranch` replaces `kramme.baseBranch`, which is still read when the new key is unset.
-- Hook toggles, usage records, and update-check state now live in `trackbed/` state and config folders. Files already in the `kramme-cc-workflow/` folders keep being used until a `trackbed/` file exists.
-- Diagrams and walkthrough reports now go to `~/.trackbed/diagrams/`, and saved Pull Request descriptions to `.trackbed/` in the repository. Older files stay where they are, and `/trackbed:workflow:cleanup-artifacts` still cleans old diagrams.
-- Checkout installs of the Codex plugin build their marketplace under `<codex-home>/.trackbed-plugin-marketplaces/`.
-- The plugin source moved from `kramme-cc-workflow/` to `trackbed/` in the repository, so local paths into a checkout change, for example `claude /plugin install /path/to/skills/trackbed`.
-
 ### Renamed
 
 | Old → new | What to change |
 | --- | --- |
+| `kramme-cc-workflow` and `kramme:` → `trackbed` and `trackbed:` | Remove the old plugin and marketplace, then [install Trackbed](#installation--updating). Rename `KRAMME_*` settings to `TRACKBED_*` and `kramme.baseBranch` to `trackbed.baseBranch`. Move the contents of the old `kramme-cc-workflow/` state and config folders to `trackbed/` under `${XDG_STATE_HOME:-$HOME/.local/state}` and `${XDG_CONFIG_HOME:-$HOME/.config}`. Update saved commands and checkout paths to the Trackbed names. |
 | `/kramme:siw:spec-audit:auto-fix` and `/kramme:siw:apply-spec-audit-fixes` → `/trackbed:siw:spec-audit --apply <report>` | Pass the report path after `--apply`; `--auto`, `--dry-run`, `--threshold 60-100`, and `--allow-dirty` still work. `--apply` without a path audits first, then fixes the new report. `--dry-run` needs an existing report (`--apply <report> --dry-run`); audit-first dry runs are rejected before auditing or writing files. For a read-only audit, use `--inline` without `--apply`. |
 | `/kramme:docs:out-of-scope` → `/trackbed:docs:track-rejected-enhancements` | Nothing; arguments and behavior are unchanged. |
 | `/kramme:code:cleanup-ai` → `/trackbed:code:refactor-pass` | The replacement does not preserve the old arguments or side effects. Remove `--auto`; omit arguments to use the canonical branch review scope, or pass file and directory scope tokens instead of a base branch. When cleanup candidates exist, it verifies and checkpoints scoped uncommitted input, then verifies and commits each simplification separately. |
@@ -763,7 +739,7 @@ Usage records from before the rename count toward the new names. Your settings c
 | `/kramme:siw:remove` → `/trackbed:workflow:cleanup-artifacts --siw` | Keeps the SIW-only scope, the transfer-to-Linear-first warning, and the temporary-only, all-SIW, or abort confirmation. It cannot be combined with `--auto`, skips directories instead of force-deleting them when `trash` is missing, and skips `siw/issues/` or `siw/qa-intake/` when they hold unexpected files. |
 | `/kramme:pr:verify-description` → `/trackbed:pr:generate-description --check` | Keeps `--base`, `--strict`, the drift rubric, and the report shape; the report heading is now `PR Description Check`. `--strict` also reports two clarity Suggestions: an opening that doesn't say what changes, and an untestable behavior change or risk without a Test plan scenario. Remove `--fix`: after Important or Critical drift, `--check` asks once (y/N) before regenerating and updating the PR; add `--no-update` for a report with no prompt. |
 | `/kramme:siw:product-audit` → `/trackbed:siw:spec-audit --product` | Keeps `--auto` and `--inline` and adds the readiness dimensions. Product findings keep `PROD-NNN` IDs but are written to `AUDIT_SPEC_REPORT.md` alongside `SPEC-NNN` findings, are never auto-fixed by `--apply`, and resolve through `/trackbed:siw:resolve-audit`. No skill reads or commit-guards `PRODUCT_AUDIT.md` anymore; SIW spec detection still ignores it, and `/trackbed:workflow:cleanup-artifacts` removes leftover copies. |
-| `/kramme:visual:diagram` → `/trackbed:visual:explain` | Nothing; the topic argument, behavior, and `~/.kramme-cc-workflow/diagrams/` output directory are unchanged. |
+| `/kramme:visual:diagram` → `/trackbed:visual:explain` | Keep the topic argument. Find generated diagrams under `~/.trackbed/diagrams/`. |
 | `/kramme:visual:onboarding` → `/trackbed:visual:explain --onboarding` | Nothing; the focus-area or audience argument, behavior, and `onboarding-{project-name}.html` output are unchanged. |
 | `/kramme:docs:solution-refresh` → `/trackbed:docs:solution-note --refresh` | The note-path and `--all` targets and `--apply` now follow `--refresh`; deletion and consolidation still ask first. |
 | `/kramme:code:weakness-audit` → `/trackbed:code:refactor-opportunities --ranked` | Add `--ranked` and drop `--team`. The `full`, `path`, and `feature` scopes, `--output`, `--max-findings`, `--solo`, and `--base` are kept, and it still writes `CODEBASE_WEAKNESS_REPORT.md` with `WA-NNN` IDs. Ranked mode is user-only, so a model or another skill never starts it; automation must ask the user to run it. |

@@ -54,7 +54,7 @@ where a hook first needs them, because two of these hooks run on every prompt.
 | Module | Responsibility |
 | --- | --- |
 | `__init__.py` | Package marker. Imports and re-exports nothing, because every hook executes it. |
-| `core.py` | `setting()` and `resolve_path()`, which match `trackbed_setting` and `resolve_trackbed_path` in [`scripts/lib/trackbed-paths.sh`](../../scripts/lib/trackbed-paths.sh) including the `KRAMME_*` and `kramme-cc-workflow/` fallbacks; `is_hook_enabled()`, which matches `check-enabled.sh`; payload reading and UTF-8 response output. Returns no path when neither the XDG base nor `HOME` is set, so no hook writes relative to the current directory. |
+| `core.py` | `setting()` and `resolve_path()` match the Bash helpers in [`scripts/lib/trackbed-paths.sh`](../../scripts/lib/trackbed-paths.sh). Also handles payload input and UTF-8 response output. |
 | `cli.py` | `main()`: maps toggle names to hook modules, answers `{}` for a disabled or unknown hook after draining stdin, and turns any hook error into `{}`. |
 | `update_check.py` | The `update-check` hook: daily manifest fetch through `curl`, the installed-version notice, and the `fcntl` lock around the state read, check, and write. |
 | `skill_usage_stats.py` | The `skill-usage-stats` hook: passes the payload to [`scripts/skill-usage.js`](../../scripts/skill-usage.js) `record` and keeps a bounded diagnostic log when the recorder cannot run. |

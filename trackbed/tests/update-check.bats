@@ -190,20 +190,6 @@ EOF
 	[ ! -e "$BATS_TEST_TMPDIR/codex-called" ]
 }
 
-@test "keeps updating the pre-1.0.0 state file until a trackbed one exists" {
-	local previous="$BATS_TEST_TMPDIR/xdg-state/kramme-cc-workflow/update-check.json"
-	write_remote_version "0.90.0"
-	mkdir -p "$(dirname "$previous")"
-	printf '%s\n' "{\"checkedAt\":$(stale_check),\"latestVersion\":\"0.89.0\",\"seenVersion\":\"0.89.0\"}" >"$previous"
-
-	run run_hook
-
-	[ "$status" -eq 0 ]
-	[ "$(curl_calls)" = "1" ]
-	[ "$(jq -r '.latestVersion' "$previous")" = "0.90.0" ]
-	[ ! -e "$STATE_FILE" ]
-}
-
 @test "checks GitHub at most once a day" {
 	write_remote_version "0.90.0"
 	write_state "{\"checkedAt\":$(recent_check),\"latestVersion\":\"0.90.0\",\"seenVersion\":\"0.89.0\"}"
@@ -473,7 +459,7 @@ wait_for_fetch() {
 
 @test "missing home and state directory skips update checks without writing a relative lock" {
 	cd "$BATS_TEST_TMPDIR"
-	run env -u HOME -u XDG_STATE_HOME -u TRACKBED_UPDATE_CHECK_FILE -u KRAMME_UPDATE_CHECK_FILE bash "$HOOK"
+	run env -u HOME -u XDG_STATE_HOME -u TRACKBED_UPDATE_CHECK_FILE bash "$HOOK"
 	[ "$status" -eq 0 ]
 	[ "$output" = '{}' ]
 	[ ! -e .lock ]

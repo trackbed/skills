@@ -48,7 +48,7 @@ Packaged shell excerpts use `${1}` for literal positional parameters and awk `$(
 - `mcpServers`: managed MCP server config, emitted as the `mcpServers` object of the plugin manifest.
 - `codexPlugin`: the native plugin package: `name`, `marketplaceName`, `version`, the `.codex-plugin/plugin.json` `manifest`, `hooks` plus `hookSourceDir` when hook packaging is eligible, the `cacheRelativePath` Codex installs into, and the `rootExpression` converted Markdown uses to reach it.
 
-`buildCodexMarketplace` writes that bundle as `<out>/.agents/plugins/marketplace.json` plus `<out>/plugins/<name>/` with `.codex-plugin/plugin.json`, `skills/`, `scripts/`, and optionally `hooks/`. Entries in `skillDirs` and `generatedSkills` whose source sets `disable-model-invocation: true` carry `allowImplicitInvocation: false`, and the builder writes `skills/<skill>/agents/openai.yaml` with `policy.allow_implicit_invocation: false` for each of them. `install` removes output recorded by earlier converter releases (`legacy-install-cleanup.js`), builds the marketplace under the Codex home, registers it with `codex plugin marketplace add`, installs with `codex plugin add`, and fails if Codex reports an install path other than `cacheRelativePath`. The release workflow publishes the same build to the `codex-plugin` branch so `codex plugin marketplace add trackbed/skills --ref codex-plugin` installs without a checkout.
+`buildCodexMarketplace` writes that bundle as `<out>/.agents/plugins/marketplace.json` plus `<out>/plugins/<name>/` with `.codex-plugin/plugin.json`, `skills/`, `scripts/`, and optionally `hooks/`. Entries in `skillDirs` and `generatedSkills` whose source sets `disable-model-invocation: true` carry `allowImplicitInvocation: false`, and the builder writes `skills/<skill>/agents/openai.yaml` with `policy.allow_implicit_invocation: false` for each of them. `install` builds the marketplace under the Codex home, registers it with `codex plugin marketplace add`, installs with `codex plugin add`, and fails if Codex reports an install path other than `cacheRelativePath`. The release workflow publishes the same build to the `codex-plugin` branch so `codex plugin marketplace add trackbed/skills --ref codex-plugin` installs without a checkout.
 
 Installed output under the Codex plugin cache, the generated marketplace, or the published branch is not source behavior. Repository-local `./.agents/skills/` remains the local-only source for maintenance skills. Change canonical source or converter modules, then rebuild.
 
@@ -64,13 +64,13 @@ The converter's `install` command:
 
 `scripts/install-codex.sh` installs missing converter runtime dependencies and forwards additional arguments to the converter.
 
-Installs from an earlier converter release (skills copied into `~/.codex/skills`, agent skills in `~/.agents/skills`, shared helpers under `~/.codex/scripts`, and the managed `AGENTS.md` tool map) are detected through `.kramme-install-state.json` and removed after confirmation. Pass `--yes` to confirm automatically or `--non-interactive` to keep them; `--agents-home` selects the agents home that held the legacy agent skills.
+If files from pre-plugin Codex installs remain, remove the copied skills, shared helpers, and managed tool-map block in `AGENTS.md` by hand. To reuse an older marketplace location, remove its Codex registration and move the generated directory aside first.
 
 ### Installed State
 
 `codex plugin list` shows the plugin as `trackbed@trackbed` with its status, version, and marketplace source. The registration lives in the Codex `config.toml` as `[marketplaces.trackbed]` and `[plugins."trackbed@trackbed"]`, and the installed files live under `plugins/cache/trackbed/trackbed/<version>` in the Codex home.
 
-Converted skills reference that directory through `${CODEX_HOME:-$HOME/.codex}`, so keep `CODEX_HOME` exported in shells Codex runs when you use a non-default Codex home. If skills from an earlier converter release still appear twice, a legacy copy remains under `~/.codex/skills` or `~/.agents/skills`; run the install command again with `--yes` to remove it.
+Converted skills reference that directory through `${CODEX_HOME:-$HOME/.codex}`, so keep `CODEX_HOME` exported in shells Codex runs when you use a non-default Codex home.
 
 ### Building and Inspecting
 
@@ -104,6 +104,6 @@ As of 2026-07-06, keep Codex output first-class. Local Codex evidence showed rec
 - Codex logs contained 312 pre-audit reads of installed `~/.codex/skills/kramme:*` files from 2026-06-27 through 2026-07-06; 262 of those reads were tied to 74 distinct Codex thread IDs.
 - Shell history contained 169 `codex` CLI invocations since 2026-05-24, with the latest on 2026-07-06 at 12:48:34 +0200.
 
-As of 2026-09-12, Codex output ships as one native Codex plugin instead of files copied into `~/.codex/skills` and `~/.agents/skills`; the next `install` removes the recorded legacy output. See [2026-09-12-native-codex-plugin-install.md](decisions/2026-09-12-native-codex-plugin-install.md).
+As of 2026-09-12, Codex output ships as one native Codex plugin instead of files copied into `~/.codex/skills` and `~/.agents/skills`. See [2026-09-12-native-codex-plugin-install.md](decisions/2026-09-12-native-codex-plugin-install.md).
 
 Maintain a quarterly end-to-end Codex dogfood check: install into the Codex home, confirm `codex plugin list` shows the plugin as installed and enabled, start a Codex session, invoke at least one `trackbed:*` skill, verify the usage JSONL record and Codex log hit, and keep installer CI in the required path while that check keeps passing.

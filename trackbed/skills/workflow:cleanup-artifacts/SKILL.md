@@ -8,7 +8,7 @@ user-invocable: true
 
 # Clean Up Artifacts
 
-Delete workflow artifacts from the current working directory, local context evidence under `.context/`, and generated diagram files under `~/.trackbed/diagrams/` (and `~/.kramme-cc-workflow/diagrams/` from releases before 1.0.0). This is a destructive command: deletion is recoverable from the system Trash only when `trash` is installed (see Step 4), so it always confirms first.
+Delete workflow artifacts from the current working directory, local context evidence under `.context/`, and generated diagram files under `~/.trackbed/diagrams/`. This is a destructive command: deletion is recoverable from the system Trash only when `trash` is installed (see Step 4), so it always confirms first.
 
 ### Model Invocation Contract
 
@@ -72,7 +72,7 @@ If `AUTO_MODE=true` and any tracked found working-directory path has uncommitted
 Ask the user to confirm before deleting anything. Build the options from the Step 1 lists only — never list files that were not found. Present:
 
 - the always-candidate artifacts found in the working directory,
-- the shared diagram files found under `~/.trackbed/diagrams/` or the pre-1.0.0 `~/.kramme-cc-workflow/diagrams/`, noting they are shared across sessions and projects,
+- the shared diagram files found under `~/.trackbed/diagrams/`, noting they are shared across sessions and projects,
 - the permanent SIW specs found (default kept; delete only if the user explicitly includes them).
 
 Offer at least: delete artifacts only (keep specs), delete everything found (artifacts + specs), or cancel. Omit the "everything" option when no permanent specs were found. If the user cancels, stop without deleting.

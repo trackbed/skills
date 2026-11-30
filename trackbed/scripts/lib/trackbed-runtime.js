@@ -199,9 +199,7 @@ function readSkillFolderResolver(skillsRoot) {
  * @param {string} [defaultValue]
  */
 function trackbedSetting(env, name, defaultValue = "") {
-  return (
-    env[name] || env[`KRAMME_${name.slice("TRACKBED_".length)}`] || defaultValue
-  );
+  return env[name] || defaultValue;
 }
 
 /**
@@ -213,21 +211,7 @@ function trackbedSetting(env, name, defaultValue = "") {
 function trackbedStatePath(file, env = process.env) {
   const base =
     env.XDG_STATE_HOME || (env.HOME && path.join(env.HOME, ".local", "state"));
-  if (!base) return null;
-
-  const current = path.join(base, "trackbed", file);
-  const previous = path.join(base, "kramme-cc-workflow", file);
-  if (isFile(current)) return current;
-  return isFile(previous) ? previous : current;
-}
-
-/** @param {string} file */
-function isFile(file) {
-  try {
-    return fs.statSync(file).isFile();
-  } catch {
-    return false;
-  }
+  return base ? path.join(base, "trackbed", file) : null;
 }
 
 module.exports = {

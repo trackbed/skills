@@ -924,36 +924,6 @@ assert_context_value() {
 	assert_context_value pluginUpdate "not checked (HOME, XDG_STATE_HOME, and TRACKBED_UPDATE_CHECK_FILE unset)"
 }
 
-@test "reads update-check state from the pre-1.0.0 names until trackbed ones exist" {
-	setup_all_tools_path
-	ln -sf "$REAL_JQ" "$FAKE_BIN/jq"
-	local plugin_root="$BATS_TEST_TMPDIR/plugin copy"
-	local copied_script="$plugin_root/skills/setup/scripts/check-environment.sh"
-	local override="$BATS_TEST_TMPDIR/legacy/update-check.json"
-	local previous_state="$BATS_TEST_TMPDIR/home/.local/state/kramme-cc-workflow/update-check.json"
-	local current_state="$BATS_TEST_TMPDIR/home/.local/state/trackbed/update-check.json"
-	mkdir -p "${copied_script%/*}" "${override%/*}" "${previous_state%/*}"
-	cp "$SCRIPT" "$copied_script"
-	mkdir -p "$plugin_root/scripts/lib"
-	cp "$BATS_TEST_DIRNAME/../scripts/lib/trackbed-paths.sh" "$plugin_root/scripts/lib/"
-	printf '{"latestVersion":"0.92.0"}\n' >"$override"
-	printf '{"latestVersion":"0.93.0"}\n' >"$previous_state"
-
-	run env -u TRACKBED_UPDATE_CHECK_FILE PATH="$FAKE_BIN" KRAMME_UPDATE_CHECK_FILE="$override" "$BASH_PATH" "$copied_script" --json
-	[ "$status" -eq 0 ]
-	assert_context_value pluginUpdate "latest release 0.92.0"
-
-	run env -u XDG_STATE_HOME -u TRACKBED_UPDATE_CHECK_FILE -u KRAMME_UPDATE_CHECK_FILE PATH="$FAKE_BIN" HOME="$BATS_TEST_TMPDIR/home" "$BASH_PATH" "$copied_script" --json
-	[ "$status" -eq 0 ]
-	assert_context_value pluginUpdate "latest release 0.93.0"
-
-	mkdir -p "${current_state%/*}"
-	printf '{"latestVersion":"0.94.0"}\n' >"$current_state"
-	run env -u XDG_STATE_HOME -u TRACKBED_UPDATE_CHECK_FILE -u KRAMME_UPDATE_CHECK_FILE PATH="$FAKE_BIN" HOME="$BATS_TEST_TMPDIR/home" "$BASH_PATH" "$copied_script" --json
-	[ "$status" -eq 0 ]
-	assert_context_value pluginUpdate "latest release 0.94.0"
-}
-
 @test "reports auto-update and update state as unknown without jq" {
 	setup_core_path
 	local plugins_root="$BATS_TEST_TMPDIR/plugins"
@@ -966,89 +936,6 @@ assert_context_value() {
 	[ "$status" -eq 0 ]
 	assert_context_value claudeAutoUpdate "unknown (jq unavailable)"
 	assert_context_value pluginUpdate "unknown (jq unavailable)"
-}
-
-@test "reports legacy codex install records and tool map block without changing them" {
-	setup_all_tools_path
-	codex_home="$BATS_TEST_TMPDIR/codex home"
-	mkdir -p "$codex_home/.kramme-install-manifests"
-	printf '{}\n' >"$codex_home/.kramme-install-state.json"
-	printf '# Mine\n\n<!-- BEGIN KRAMME CODEX TOOL MAP -->\nold map\n<!-- END KRAMME CODEX TOOL MAP -->\n' >"$codex_home/AGENTS.md"
-	before="$(cat "$codex_home/AGENTS.md")"
-
-	run env PATH="$FAKE_BIN" CODEX_HOME="$codex_home" "$BASH_PATH" "$SCRIPT" --json
-
-	[ "$status" -eq 0 ]
-	assert_context_value codexLegacyRecords "present (.kramme-install-state.json, .kramme-install-manifests/ in $codex_home)"
-	assert_context_value codexToolMapBlock "present ($codex_home/AGENTS.md)"
-	[ "$(cat "$codex_home/AGENTS.md")" = "$before" ]
-	[ -f "$codex_home/.kramme-install-state.json" ]
-	[ -d "$codex_home/.kramme-install-manifests" ]
-}
-
-@test "reports no codex leftovers for a clean codex home" {
-	setup_all_tools_path
-	codex_home="$BATS_TEST_TMPDIR/codex"
-	mkdir -p "$codex_home"
-	printf '# My instructions\n' >"$codex_home/AGENTS.md"
-
-	run env PATH="$FAKE_BIN" CODEX_HOME="$codex_home" "$BASH_PATH" "$SCRIPT" --json
-
-	[ "$status" -eq 0 ]
-	assert_context_value codexLegacyRecords "none"
-	assert_context_value codexToolMapBlock "absent"
-}
-
-@test "reports a tool map start marker without its end marker" {
-	setup_all_tools_path
-	codex_home="$BATS_TEST_TMPDIR/codex"
-	mkdir -p "$codex_home"
-	printf 'intro\n<!-- BEGIN KRAMME CODEX TOOL MAP -->\nleftover\n' >"$codex_home/AGENTS.md"
-
-	run env PATH="$FAKE_BIN" CODEX_HOME="$codex_home" "$BASH_PATH" "$SCRIPT"
-
-	[ "$status" -eq 0 ]
-	assert_text_row "Codex tool map block" "incomplete: start marker without end ($codex_home/AGENTS.md)"
-	assert_text_row "Codex legacy records" "none"
-}
-
-@test "falls back to HOME/.codex when CODEX_HOME is unset" {
-	setup_all_tools_path
-	home="$BATS_TEST_TMPDIR/home"
-	mkdir -p "$home/.codex"
-	printf '{}\n' >"$home/.codex/.kramme-install-state.json"
-
-	run env -u CODEX_HOME HOME="$home" PATH="$FAKE_BIN" "$BASH_PATH" "$SCRIPT" --json
-
-	[ "$status" -eq 0 ]
-	assert_context_value codexLegacyRecords "present (.kramme-install-state.json in $home/.codex)"
-	assert_context_value codexToolMapBlock "absent"
-}
-
-@test "skips the codex probes when HOME and CODEX_HOME are both unset" {
-	setup_all_tools_path
-
-	run env -u CODEX_HOME -u HOME PATH="$FAKE_BIN" "$BASH_PATH" "$SCRIPT"
-
-	[ "$status" -eq 0 ]
-	assert_text_row "Codex legacy records" "not checked (HOME and CODEX_HOME unset)"
-	assert_text_row "Codex tool map block" "not checked (HOME and CODEX_HOME unset)"
-}
-
-@test "matches tool map markers by order, including both on one line" {
-	setup_all_tools_path
-	codex_home="$BATS_TEST_TMPDIR/codex"
-	mkdir -p "$codex_home"
-
-	printf '<!-- BEGIN KRAMME CODEX TOOL MAP --> map <!-- END KRAMME CODEX TOOL MAP -->\n' >"$codex_home/AGENTS.md"
-	run env PATH="$FAKE_BIN" CODEX_HOME="$codex_home" "$BASH_PATH" "$SCRIPT" --json
-	[ "$status" -eq 0 ]
-	assert_context_value codexToolMapBlock "present ($codex_home/AGENTS.md)"
-
-	printf '<!-- END KRAMME CODEX TOOL MAP -->\nlater\n<!-- BEGIN KRAMME CODEX TOOL MAP -->\n' >"$codex_home/AGENTS.md"
-	run env PATH="$FAKE_BIN" CODEX_HOME="$codex_home" "$BASH_PATH" "$SCRIPT" --json
-	[ "$status" -eq 0 ]
-	assert_context_value codexToolMapBlock "incomplete: start marker without end ($codex_home/AGENTS.md)"
 }
 
 @test "reports whether .context is ignored and which rule ignores it" {
@@ -1136,7 +1023,7 @@ assert_context_value() {
 	assert_context_value claudeAutoUpdate "unknown (managed settings fragments unreadable; check /plugin)"
 }
 
-@test "legacy caches are discovered without HOME and populated current caches take precedence" {
+@test "only Trackbed plugin caches are discovered" {
 	setup_all_tools_path
 	ln -sf "$REAL_JQ" "$FAKE_BIN/jq"
 	local codex_root="$BATS_TEST_TMPDIR/codex"
@@ -1150,8 +1037,8 @@ assert_context_value() {
 
 	run env -u HOME PATH="$FAKE_BIN" CODEX_HOME="$codex_root" CLAUDE_CONFIG_DIR="$claude_root" "$BASH_PATH" "$SCRIPT" --json
 	[ "$status" -eq 0 ]
-	assert_context_value codexPlugin "installed (cached 0.99.0)"
-	assert_context_value claudePluginCache "0.99.0 (registered 0.99.0)"
+	assert_context_value codexPlugin "not installed"
+	assert_context_value claudePluginCache "none"
 
 	mkdir -p "$codex_root/plugins/cache/trackbed/trackbed/1.0.0" "$claude_root/plugins/cache/trackbed/trackbed/1.0.0"
 	run env -u HOME PATH="$FAKE_BIN" CODEX_HOME="$codex_root" CLAUDE_CONFIG_DIR="$claude_root" "$BASH_PATH" "$SCRIPT" --json
