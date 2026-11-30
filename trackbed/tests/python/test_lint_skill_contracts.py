@@ -1591,95 +1591,64 @@ class CompatibilityEntryPointTest(unittest.TestCase):
         self.assertTrue(callable(compat.main))
 
 
+SKILL = "trackbed/skills/test:example/SKILL.md"
+SUITE = "trackbed/tests/example.bats"
+
+
 class SuiteReferenceCoverageTest(unittest.TestCase):
-    def check_inventory(self, text, contracts=None, exceptions=None):
+    def check(self, text, exceptions=None):
         from lint_skill_contracts.checks.suite_references import check_suite_references
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            suite = root / "trackbed/tests/example.bats"
+            suite = root / SUITE
             suite.parent.mkdir(parents=True)
             suite.write_text(text)
-            inventory = {"skill_contracts": contracts or [], "skill_contract_exceptions": exceptions or []}
-            return check_suite_references(root, inventory, {"trackbed/skills/test:example/SKILL.md"})
+            inventory = {"skill_contract_exceptions": exceptions or []}
+            return check_suite_references(root, inventory, {SKILL})
 
-    def test_missing_mapping_names_suite_and_skill(self):
-        result = self.check_inventory('cat "$ROOT/skills/test:example/references/contract.md"')
+    def exception(self, kind, **fields):
+        return {"suite": SUITE, "skills": [SKILL], "kind": kind, "reason": "Checked by hand.", **fields}
+
+    def test_a_read_of_any_file_in_the_skill_directory_is_coverage(self):
+        result, coverage = self.check('cat "$ROOT/skills/test:example/references/contract.md"')
+        self.assertEqual(result.failures, [])
+        self.assertEqual(coverage, {SUITE: {SKILL}})
+        self.assertEqual(self.check("assert True")[1], {SUITE: set()})
+
+    def test_incidental_exception_drops_a_named_path_and_fails_once_stale(self):
+        result, coverage = self.check("skills/test:example/SKILL.md", [self.exception("incidental")])
+        self.assertEqual((result.failures, coverage), ([], {SUITE: set()}))
+        result, _ = self.check("assert True", [self.exception("incidental")])
         self.assertEqual(
             result.failures,
             [
-                "mechanical: missing skill contract mapping: trackbed/tests/example.bats -> "
-                "trackbed/skills/test:example/SKILL.md"
+                f"mechanical: stale incidental skill contract exception: {SUITE} -> {SKILL}; "
+                "the suite no longer names the skill, so remove the exception"
             ],
         )
 
-    def test_stale_guidance_and_executable_mappings_fail(self):
-        for kind in ["guidance", "executable"]:
-            with self.subTest(kind=kind):
-                result = self.check_inventory(
-                    "assert True",
-                    [
-                        {
-                            "kind": kind,
-                            "suite": "trackbed/tests/example.bats",
-                            "skills": ["trackbed/skills/test:example/SKILL.md"],
-                        }
-                    ],
-                )
-                self.assertIn("stale skill contract mapping", result.failures[0])
-                self.assertIn(
-                    "trackbed/tests/example.bats -> trackbed/skills/test:example/SKILL.md", result.failures[0]
-                )
+    def test_indirect_exception_adds_coverage_and_fails_once_redundant(self):
+        result, coverage = self.check("dynamic_path.read_text()", [self.exception("indirect")])
+        self.assertEqual((result.failures, coverage), ([], {SUITE: {SKILL}}))
+        result, _ = self.check("skills/test:example/SKILL.md", [self.exception("indirect")])
+        self.assertIn("redundant indirect skill contract exception", result.failures[0])
 
-    def test_reasoned_exception_accepts_incidental_and_indirect_references(self):
-        exception = {
-            "suite": "trackbed/tests/example.bats",
-            "skill": "trackbed/skills/test:example/SKILL.md",
-            "kind": "incidental",
-        }
-        self.assertIn("non-empty reason", self.check_inventory("", exceptions=[exception]).failures[0])
-        for reason in ["", "   ", None, 42]:
-            self.assertTrue(self.check_inventory("", exceptions=[dict(exception, reason=reason)]).failures)
-        exception["reason"] = "Only checks an emitted path; does not read the skill."
-        self.assertFalse(self.check_inventory("skills/test:example/SKILL.md", exceptions=[exception]).failures)
-        exception["kind"] = "indirect"
-        mapping = dict(kind="guidance", suite=exception["suite"], skills=[exception["skill"]])
-        self.assertFalse(self.check_inventory("dynamic_path.read_text()", [mapping], [exception]).failures)
-        missing = self.check_inventory("dynamic_path.read_text()", exceptions=[exception]).failures
-        self.assertTrue(any("missing skill contract mapping" in failure for failure in missing))
-
-    def test_python_path_joins_singletons_and_directory_boundaries(self):
-        from lint_skill_contracts.checks.suite_references import referenced_skills
-
-        discovered = {"trackbed/skills/setup/SKILL.md", "trackbed/skills/test:example/SKILL.md"}
-        text = "\n".join(
-            [
-                'root / "skills" / "test:example" / "SKILL.md"',
-                "skills/setup/scripts/check.sh",
-                "skills/test:example-extra/SKILL.md",
-            ]
-        )
-        self.assertEqual(referenced_skills(text, discovered), discovered)
-        self.assertFalse(referenced_skills("skills/test:example-extra/SKILL.md", discovered))
-
-    def test_registry_and_evaluation_are_not_checked_for_staleness(self):
-        for kind in ["registry", "evaluation"]:
-            self.assertFalse(
-                self.check_inventory(
-                    "",
-                    [
-                        {
-                            "kind": kind,
-                            "suite": "trackbed/tests/example.bats",
-                            "skills": ["trackbed/skills/test:example/SKILL.md"],
-                        }
-                    ],
-                ).failures
-            )
+    def test_malformed_unknown_and_duplicate_exceptions_fail(self):
+        for reason in [None, "", "   ", 42]:
+            with self.subTest(reason=reason):
+                result, _ = self.check("", [self.exception("indirect", reason=reason)])
+                self.assertIn("non-empty reason", result.failures[0])
+        result, _ = self.check("", [self.exception("guidance")])
+        self.assertIn("kind must be incidental or indirect", result.failures[0])
+        result, _ = self.check("", [self.exception("indirect", skills=["trackbed/skills/missing/SKILL.md"])])
+        self.assertIn("unknown suite or skill in contract exception", result.failures[0])
+        result, _ = self.check("", [self.exception("indirect"), self.exception("indirect")])
+        self.assertIn(f"mechanical: duplicate skill contract exception: {SUITE} -> {SKILL}", result.failures)
 
 
 class SuiteReferenceLinterIntegrationTest(unittest.TestCase):
-    def run_linter(self, *, suite="trackbed/tests/fixture.bats", text="", mapped=False, exception=None):
+    def run_linter(self, *, suite="trackbed/tests/fixture.bats", text="", inventory=None):
         import subprocess
 
         with tempfile.TemporaryDirectory() as directory:
@@ -1694,19 +1663,9 @@ class SuiteReferenceLinterIntegrationTest(unittest.TestCase):
             path = root / suite
             path.parent.mkdir(parents=True)
             path.write_text(text)
-            inventory = {"skill_contracts": [{"kind": "guidance", "suite": suite, "skills": [skill]}] if mapped else []}
-            if exception is not None:
-                inventory["skill_contract_exceptions"] = [dict(suite=suite, skill=skill, **exception)]
-            (root / "inventory.json").write_text(json.dumps(inventory))
+            (root / "inventory.json").write_text(json.dumps(inventory or {}))
             (root / "registry.json").write_text(
-                json.dumps(
-                    {
-                        "skill_contract_coverage": {
-                            "inventory": "inventory.json",
-                            "mechanical_only": [] if mapped else [skill],
-                        }
-                    }
-                )
+                json.dumps({"skill_contract_coverage": {"inventory": "inventory.json", "mechanical_only": []}})
             )
             return subprocess.run(
                 [sys.executable, str(SCRIPT_PATH), "--repo-root", str(root), "--registry", str(root / "registry.json")],
@@ -1714,43 +1673,22 @@ class SuiteReferenceLinterIntegrationTest(unittest.TestCase):
                 text=True,
             )
 
-    def test_missing_reference_fails_configured_linter_for_bats_and_python(self):
+    def test_a_bats_or_python_suite_read_classifies_the_skill(self):
         for suite in ["trackbed/tests/fixture.bats", "trackbed/tests/python/test_fixture.py"]:
             with self.subTest(suite=suite):
                 result = self.run_linter(suite=suite, text='cat "skills/test:coverage/references/check.md"')
-                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-                self.assertIn(
-                    f"missing skill contract mapping: {suite} -> trackbed/skills/test:coverage/SKILL.md", result.stdout
-                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_stale_mapping_fails_configured_linter(self):
-        result = self.run_linter(mapped=True)
+    def test_removing_the_only_suite_read_unclassifies_the_skill(self):
+        result = self.run_linter(text="assert True")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn(
-            "stale skill contract mapping: trackbed/tests/fixture.bats -> trackbed/skills/test:coverage/SKILL.md",
-            result.stdout,
-        )
+        self.assertIn("skill contract coverage is unclassified: trackbed/skills/test:coverage/SKILL.md", result.stdout)
 
-    def test_exception_reason_is_required_by_configured_linter(self):
-        for reason in [None, " ", "Only asserts an emitted path"]:
-            with self.subTest(reason=reason):
-                exception = {"kind": "incidental"}
-                if reason is not None:
-                    exception["reason"] = reason
-                result = self.run_linter(text="skills/test:coverage/SKILL.md", exception=exception)
-                self.assertEqual(
-                    result.returncode, 0 if reason and reason.strip() else 1, result.stdout + result.stderr
-                )
-                if result.returncode:
-                    self.assertIn("non-empty reason", result.stdout)
-
-    def test_indirect_exception_requires_actual_lookup_entry(self):
-        exception = {"kind": "indirect", "reason": "Reads an enumerated dynamically built skill path"}
-        missing = self.run_linter(exception=exception)
-        self.assertEqual(missing.returncode, 1, missing.stdout + missing.stderr)
-        self.assertIn("missing skill contract mapping", missing.stdout)
-        present = self.run_linter(mapped=True, exception=exception)
-        self.assertEqual(present.returncode, 0, present.stdout + present.stderr)
+    def test_a_hand_kept_skill_contracts_list_fails(self):
+        inventory = {"skill_contracts": []}
+        result = self.run_linter(text="skills/test:coverage/SKILL.md", inventory=inventory)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("inventory.json.skill_contracts is no longer read", result.stdout)
 
 
 if __name__ == "__main__":

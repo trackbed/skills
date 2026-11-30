@@ -1280,7 +1280,6 @@ EOF
   [[ "$output" == *"differs"* ]] || false
 }
 
-
 @test "siw issue creation keeps one reservation protocol after the single-issue skill removal" {
   local generate_phases_text publication_recovery_text generate_phases_contract_text tracker_schema_text triage_text
   generate_phases_text="$(cat "$BATS_TEST_DIRNAME/../skills/siw:generate-phases/SKILL.md")"
@@ -2718,7 +2717,7 @@ EOF
   [[ "$output" == *"frontmatter name 'sample-agent' does not match agent filename 'other-agent'"* ]] || false
 }
 
-@test "skill contract coverage accepts one suite protecting multiple skills" {
+@test "skill contract coverage derives one suite protecting multiple skills" {
   write_minimal_skill "$TMP_ROOT/trackbed/skills/a/SKILL.md" "# A"
   write_minimal_skill "$TMP_ROOT/trackbed/skills/b/SKILL.md" "# B"
   write_file "$TMP_ROOT/trackbed/tests/shared-guidance.bats" <<'EOF'
@@ -2726,18 +2725,7 @@ EOF
 cat "$ROOT/skills/a/SKILL.md" "$ROOT/skills/b/SKILL.md"
 EOF
   write_file "$TMP_ROOT/config/coverage.json" <<'EOF'
-{
-  "skill_contracts": [
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/shared-guidance.bats",
-      "skills": [
-        "trackbed/skills/a/SKILL.md",
-        "trackbed/skills/b/SKILL.md"
-      ]
-    }
-  ]
-}
+{}
 EOF
   write_file "$TMP_ROOT/registry.yaml" <<'EOF'
 {
@@ -2769,45 +2757,26 @@ EOF
   [[ "$output" == *"mechanical: skill_contract_coverage is required"* ]] || false
 }
 
-@test "skill contract coverage rejects mappings to missing skills" {
+@test "skill contract coverage rejects exceptions for missing skills or suites" {
+  write_minimal_skill "$TMP_ROOT/trackbed/skills/a/SKILL.md" "# A"
   write_file "$TMP_ROOT/trackbed/tests/guidance.bats" <<'EOF'
 #!/usr/bin/env bats
+cat "$ROOT/skills/a/SKILL.md"
 EOF
   write_file "$TMP_ROOT/config/coverage.json" <<'EOF'
 {
-  "skill_contracts": [
+  "skill_contract_exceptions": [
     {
-      "kind": "guidance",
       "suite": "trackbed/tests/guidance.bats",
-      "skills": ["trackbed/skills/missing/SKILL.md"]
-    }
-  ]
-}
-EOF
-  write_file "$TMP_ROOT/registry.yaml" <<'EOF'
-{
-  "skill_contract_coverage": {
-    "inventory": "config/coverage.json",
-    "mechanical_only": []
-  }
-}
-EOF
-
-  run python3 "$SCRIPT" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml"
-
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"skill does not exist: trackbed/skills/missing/SKILL.md"* ]] || false
-}
-
-@test "skill contract coverage rejects mappings to missing suites" {
-  write_minimal_skill "$TMP_ROOT/trackbed/skills/a/SKILL.md" "# A"
-  write_file "$TMP_ROOT/config/coverage.json" <<'EOF'
-{
-  "skill_contracts": [
+      "skills": ["trackbed/skills/missing/SKILL.md"],
+      "kind": "indirect",
+      "reason": "Builds the path at run time."
+    },
     {
-      "kind": "guidance",
       "suite": "trackbed/tests/missing.bats",
-      "skills": ["trackbed/skills/a/SKILL.md"]
+      "skills": ["trackbed/skills/a/SKILL.md"],
+      "kind": "indirect",
+      "reason": "Builds the path at run time."
     }
   ]
 }
@@ -2824,13 +2793,15 @@ EOF
   run python3 "$SCRIPT" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml"
 
   [ "$status" -eq 1 ]
-  [[ "$output" == *"suite does not exist: trackbed/tests/missing.bats"* ]] || false
+  [[ "$output" == *"unknown suite or skill in contract exception: trackbed/tests/guidance.bats -> trackbed/skills/missing/SKILL.md"* ]] || false
+  [[ "$output" == *"unknown suite or skill in contract exception: trackbed/tests/missing.bats -> trackbed/skills/a/SKILL.md"* ]] || false
 }
 
-@test "skill contract coverage rejects non-string contract kinds" {
+@test "skill contract coverage rejects non-string exception kinds" {
   write_minimal_skill "$TMP_ROOT/trackbed/skills/a/SKILL.md" "# A"
   write_file "$TMP_ROOT/trackbed/tests/guidance.bats" <<'EOF'
 #!/usr/bin/env bats
+cat "$ROOT/skills/a/SKILL.md"
 EOF
   write_file "$TMP_ROOT/registry.yaml" <<'EOF'
 {
@@ -2844,11 +2815,12 @@ EOF
   for kind in '[]' '{}'; do
     write_file "$TMP_ROOT/config/coverage.json" <<EOF
 {
-  "skill_contracts": [
+  "skill_contract_exceptions": [
     {
-      "kind": $kind,
       "suite": "trackbed/tests/guidance.bats",
-      "skills": ["trackbed/skills/a/SKILL.md"]
+      "skills": ["trackbed/skills/a/SKILL.md"],
+      "kind": $kind,
+      "reason": "Builds the path at run time."
     }
   ]
 }
@@ -2857,26 +2829,27 @@ EOF
     run python3 "$SCRIPT" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml"
 
     [ "$status" -eq 1 ]
-    [[ "$output" == *"kind must be one of evaluation, executable, guidance, registry"* ]] || false
+    [[ "$output" == *"kind must be incidental or indirect"* ]] || false
     [[ "$output" != *"Traceback"* ]] || false
   done
 }
 
-@test "skill contract coverage rejects duplicate relationships" {
+@test "skill contract coverage rejects duplicate exceptions" {
   write_minimal_skill "$TMP_ROOT/trackbed/skills/a/SKILL.md" "# A"
   write_file "$TMP_ROOT/trackbed/tests/guidance.bats" <<'EOF'
 #!/usr/bin/env bats
 EOF
   write_file "$TMP_ROOT/config/coverage.json" <<'EOF'
 {
-  "skill_contracts": [
+  "skill_contract_exceptions": [
     {
-      "kind": "guidance",
       "suite": "trackbed/tests/guidance.bats",
       "skills": [
         "trackbed/skills/a/SKILL.md",
         "trackbed/skills/a/SKILL.md"
-      ]
+      ],
+      "kind": "indirect",
+      "reason": "Builds the path at run time."
     }
   ]
 }
@@ -2893,13 +2866,13 @@ EOF
   run python3 "$SCRIPT" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml"
 
   [ "$status" -eq 1 ]
-  [[ "$output" == *"duplicate skill contract mapping: trackbed/skills/a/SKILL.md -> trackbed/tests/guidance.bats"* ]] || false
+  [[ "$output" == *"duplicate skill contract exception: trackbed/tests/guidance.bats -> trackbed/skills/a/SKILL.md"* ]] || false
 }
 
 @test "skill contract coverage requires new skills to be classified" {
   write_minimal_skill "$TMP_ROOT/trackbed/skills/new/SKILL.md" "# New"
   write_file "$TMP_ROOT/config/coverage.json" <<'EOF'
-{"skill_contracts": []}
+{}
 EOF
   write_file "$TMP_ROOT/registry.yaml" <<'EOF'
 {
@@ -2919,7 +2892,7 @@ EOF
 @test "skill contract coverage warns for explicit mechanical-only debt" {
   write_minimal_skill "$TMP_ROOT/trackbed/skills/uncovered/SKILL.md" "# Uncovered"
   write_file "$TMP_ROOT/config/coverage.json" <<'EOF'
-{"skill_contracts": []}
+{}
 EOF
   write_file "$TMP_ROOT/registry.yaml" <<'EOF'
 {

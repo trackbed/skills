@@ -205,7 +205,8 @@
       "trackbed/skills/discovery:interview/scripts/interview_ui_page.py",
       "trackbed/skills/discovery:interview/scripts/interview_ui_round.py",
       "trackbed/skills/discovery:interview/scripts/interview_ui_server.py",
-      "trackbed/scripts/lint_skill_contracts/checks/suite_references.py"
+      "trackbed/scripts/lint_skill_contracts/checks/suite_references.py",
+      "trackbed/scripts/lint_skill_contracts/skill_suites.py"
     ],
     "contract_only": {
       "trackbed/skills/pr:generate-description/scripts/risk-line.py": [
@@ -263,1020 +264,6 @@
       "trackbed/scripts/lint_skill_contracts/checks/hooks_json.py": 5
     }
   },
-  "skill_contracts": [
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/hooks-toggle-guidance.bats",
-      "skills": ["trackbed/skills/hooks:toggle/SKILL.md"]
-    },
-    {
-      "kind": "evaluation",
-      "suite": "trackbed/tests/skill-eval-suites.bats",
-      "skills": ["trackbed/skills/hooks:toggle/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/review-model-selection-guidance.bats",
-      "skills": [
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:convention-review/SKILL.md",
-        "trackbed/skills/pr:overengineering-review/SKILL.md",
-        "trackbed/skills/pr:product-review/SKILL.md",
-        "trackbed/skills/pr:github-review/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/review-execution-guidance.bats",
-      "skills": [
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md"
-      ]
-    },
-    {
-      "kind": "registry",
-      "suite": "trackbed/tests/lint-skill-contracts.bats",
-      "skills": [
-        "trackbed/skills/code:breakdown-findings/SKILL.md",
-        "trackbed/skills/code:copy-review/SKILL.md",
-        "trackbed/skills/code:optimize/SKILL.md",
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/code:refactor-pass/SKILL.md",
-        "trackbed/skills/code:work-from-plan/SKILL.md",
-        "trackbed/skills/debug:triage-to-issue/SKILL.md",
-        "trackbed/skills/git:fixup/SKILL.md",
-        "trackbed/skills/git:recreate-commits/SKILL.md",
-        "trackbed/skills/linear:issue-implement/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/linear:review-pr/SKILL.md",
-        "trackbed/skills/pr:adversarial-review/SKILL.md",
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:convention-review/SKILL.md",
-        "trackbed/skills/pr:create/SKILL.md",
-        "trackbed/skills/pr:fix-ci/SKILL.md",
-        "trackbed/skills/pr:generate-description/SKILL.md",
-        "trackbed/skills/pr:github-review/SKILL.md",
-        "trackbed/skills/pr:overengineering-review/SKILL.md",
-        "trackbed/skills/pr:product-review/SKILL.md",
-        "trackbed/skills/pr:resolve-review/SKILL.md",
-        "trackbed/skills/pr:walkthrough/SKILL.md",
-        "trackbed/skills/qa/SKILL.md",
-        "trackbed/skills/qa:intake/SKILL.md",
-        "trackbed/skills/siw:generate-phases/SKILL.md",
-        "trackbed/skills/siw:init/SKILL.md",
-        "trackbed/skills/siw:resolve-audit/SKILL.md",
-        "trackbed/skills/siw:spec-audit/SKILL.md",
-        "trackbed/skills/siw:transfer-to-linear/SKILL.md",
-        "trackbed/skills/verify:run/SKILL.md",
-        "trackbed/skills/visual:explain/SKILL.md",
-        "trackbed/skills/workflow:cleanup-artifacts/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/adversarial-review-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/pr:adversarial-review/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/forward-progress-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/code:work-from-plan/SKILL.md",
-        "trackbed/skills/linear:issue-implement/SKILL.md"
-      ]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/adversarial-review-runner.bats",
-      "skills": ["trackbed/skills/pr:adversarial-review/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/feature-spec-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:work-from-plan/SKILL.md",
-        "trackbed/skills/docs:adr/SKILL.md",
-        "trackbed/skills/docs:feature-spec/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/experience-quality-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:agent-readiness/SKILL.md",
-        "trackbed/skills/code:api-design/SKILL.md",
-        "trackbed/skills/docs:feature-spec/SKILL.md",
-        "trackbed/skills/linear:issue-implement/SKILL.md",
-        "trackbed/skills/pr:resolve-review/SKILL.md",
-        "trackbed/skills/skill:create/SKILL.md",
-        "trackbed/skills/skill:review/SKILL.md",
-        "trackbed/skills/verify:run/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/audit-agent-config-guidance.bats",
-      "skills": ["trackbed/skills/code:audit-agent-config/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/code-deprecate-guidance.bats",
-      "skills": ["trackbed/skills/code:deprecate/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/code-migrate-guidance.bats",
-      "skills": ["trackbed/skills/code:migrate/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/code-encode-constraint-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:audit-agent-config/SKILL.md",
-        "trackbed/skills/code:encode-constraint/SKILL.md",
-        "trackbed/skills/debug:find-sibling-bugs/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/workflow-suggest-next-guidance.bats",
-      "skills": ["trackbed/skills/workflow:suggest-next/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/pr-shape-up-guidance.bats",
-      "skills": [
-        "trackbed/skills/pr:shape-up/SKILL.md",
-        "trackbed/skills/pr:fix-ci/SKILL.md",
-        "trackbed/skills/pr:github-review-reply/SKILL.md",
-        "trackbed/skills/pr:rebase/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/api-design-guidance.bats",
-      "skills": ["trackbed/skills/code:api-design/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/debug-root-cause-guidance.bats",
-      "skills": [
-        "trackbed/skills/debug:investigate/SKILL.md",
-        "trackbed/skills/debug:triage-to-issue/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/test-audit-guidance.bats",
-      "skills": ["trackbed/skills/test:audit/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/check-environment.bats",
-      "skills": ["trackbed/skills/setup/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/docs-adr-guidance.bats",
-      "skills": [
-        "trackbed/skills/discovery:interview/SKILL.md",
-        "trackbed/skills/docs:adr/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/docs-track-rejected-enhancements-guidance.bats",
-      "skills": ["trackbed/skills/docs:track-rejected-enhancements/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/interview-ui-guidance.bats",
-      "skills": [
-        "trackbed/skills/discovery:interview/SKILL.md",
-        "trackbed/skills/siw:init/SKILL.md"
-      ]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_interview_ui.py",
-      "skills": ["trackbed/skills/discovery:interview/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/discovery-delegation-guidance.bats",
-      "skills": [
-        "trackbed/skills/discovery:interview/SKILL.md",
-        "trackbed/skills/siw:init/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/solution-note-guidance.bats",
-      "skills": ["trackbed/skills/docs:solution-note/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/find-sibling-bugs-guidance.bats",
-      "skills": ["trackbed/skills/debug:find-sibling-bugs/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/learn-from-fixes-guidance.bats",
-      "skills": ["trackbed/skills/code:learn-from-fixes/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/github-review-guidance.bats",
-      "skills": [
-        "trackbed/skills/linear:review-pr/SKILL.md",
-        "trackbed/skills/pr:github-review-reply/SKILL.md",
-        "trackbed/skills/pr:github-review/SKILL.md",
-        "trackbed/skills/pr:product-review/SKILL.md",
-        "trackbed/skills/pr:resolve-review/SKILL.md",
-        "trackbed/skills/workflow:cleanup-artifacts/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/text-clarify-guidance.bats",
-      "skills": [
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/pr:github-review-reply/SKILL.md",
-        "trackbed/skills/pr:github-review/SKILL.md",
-        "trackbed/skills/text:clarify/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/gut-check-guidance.bats",
-      "skills": ["trackbed/skills/pr:gut-check/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/stacked-pr-review-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:copy-review/SKILL.md",
-        "trackbed/skills/debug:find-sibling-bugs/SKILL.md",
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:convention-review/SKILL.md",
-        "trackbed/skills/pr:github-review/SKILL.md",
-        "trackbed/skills/pr:gut-check/SKILL.md",
-        "trackbed/skills/pr:overengineering-review/SKILL.md",
-        "trackbed/skills/pr:product-review/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md",
-        "trackbed/skills/pr:triage-risk/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/pr-triage-risk-guidance.bats",
-      "skills": [
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:triage-risk/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/harden-security-guidance.bats",
-      "skills": ["trackbed/skills/code:harden-security/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/final-report-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/decision-request-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/code:work-from-plan/SKILL.md",
-        "trackbed/skills/linear:issue-implement/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/issue-and-plan-to-pr-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:breakdown-findings/SKILL.md",
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/code:work-from-plan/SKILL.md",
-        "trackbed/skills/debug:triage-to-issue/SKILL.md",
-        "trackbed/skills/linear:breakdown-findings/SKILL.md",
-        "trackbed/skills/pr:fix-ci/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md",
-        "trackbed/skills/siw:init/SKILL.md",
-        "trackbed/skills/siw:resolve-audit/SKILL.md",
-        "trackbed/skills/workflow:cleanup-artifacts/SKILL.md"
-      ]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/plan-to-pr-validation.bats",
-      "skills": [
-        "trackbed/skills/code:breakdown-findings/SKILL.md",
-        "trackbed/skills/code:plan-to-pr/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/product-describe-behavior-guidance.bats",
-      "skills": ["trackbed/skills/product:describe-behavior/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/product-prd-guidance.bats",
-      "skills": [
-        "trackbed/skills/docs:feature-spec/SKILL.md",
-        "trackbed/skills/product:prd/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/linear-breakdown-findings-guidance.bats",
-      "skills": [
-        "trackbed/skills/linear:breakdown-findings/SKILL.md",
-        "trackbed/skills/linear:issue-define/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/linear-issue-define-guidance.bats",
-      "skills": ["trackbed/skills/linear:issue-define/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/linear-issue-implement-guidance.bats",
-      "skills": [
-        "trackbed/skills/linear:issue-implement/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/linear-backlog-refine-guidance.bats",
-      "skills": ["trackbed/skills/linear:backlog-refine/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/linear-next-guidance.bats",
-      "skills": ["trackbed/skills/linear:next/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/wayfinder-handoff-guidance.bats",
-      "skills": ["trackbed/skills/discovery:wayfinder/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_linear_next_cloud_launch.py",
-      "skills": [
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/linear:next/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/linear-issue-to-pr-guidance.bats",
-      "skills": [
-        "trackbed/skills/linear:issue-implement/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/pr:create/SKILL.md",
-        "trackbed/skills/pr:fix-ci/SKILL.md",
-        "trackbed/skills/pr:generate-description/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md",
-        "trackbed/skills/workflow:cleanup-artifacts/SKILL.md"
-      ]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_issue_to_pr_preflight.py",
-      "skills": ["trackbed/skills/linear:issue-to-pr/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_suggest_next_inventory.py",
-      "skills": [
-        "trackbed/skills/workflow:cleanup-artifacts/SKILL.md",
-        "trackbed/skills/workflow:suggest-next/SKILL.md"
-      ]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_shape_snapshot.py",
-      "skills": ["trackbed/skills/pr:shape-up/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_author_queue.py",
-      "skills": ["trackbed/skills/pr:review-queue/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_showtime.py",
-      "skills": ["trackbed/skills/conductor:showtime/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_showtime_rules.py",
-      "skills": ["trackbed/skills/conductor:showtime/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/conductor-showtime-guidance.bats",
-      "skills": [
-        "trackbed/skills/conductor:showtime/SKILL.md",
-        "trackbed/skills/pr:create/SKILL.md",
-        "trackbed/skills/pr:shape-up/SKILL.md"
-      ]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_pr_create_preflight.py",
-      "skills": ["trackbed/skills/pr:create/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_pr_create_attach_block.py",
-      "skills": ["trackbed/skills/pr:create/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/linear-review-pr-guidance.bats",
-      "skills": ["trackbed/skills/linear:review-pr/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/lint-skill-contracts.bats",
-      "skills": [
-        "trackbed/skills/debug:find-sibling-bugs/SKILL.md",
-        "trackbed/skills/deps:audit/SKILL.md",
-        "trackbed/skills/discovery:interview/SKILL.md",
-        "trackbed/skills/learn:verify-understanding/SKILL.md",
-        "trackbed/skills/pr:gut-check/SKILL.md",
-        "trackbed/skills/pr:triage-risk/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/optimize-skill.bats",
-      "skills": ["trackbed/skills/code:optimize/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/outside-view-guidance.bats",
-      "skills": ["trackbed/skills/code:outside-view/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/codebase-audit-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:agent-readiness/SKILL.md",
-        "trackbed/skills/code:outside-view/SKILL.md",
-        "trackbed/skills/code:refactor-opportunities/SKILL.md",
-        "trackbed/skills/discovery:strategic-inquiry/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md",
-        "trackbed/skills/workflow:cleanup-artifacts/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/commit-conventions-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/git:commit-message/SKILL.md",
-        "trackbed/skills/git:recreate-commits/SKILL.md",
-        "trackbed/skills/linear:issue-implement/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/pr:create/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/commit-message-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:harden-security/SKILL.md",
-        "trackbed/skills/git:commit-message/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/pr-code-review-guidance.bats",
-      "skills": ["trackbed/skills/pr:code-review/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/pr-create-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/git:recreate-commits/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/pr:create/SKILL.md",
-        "trackbed/skills/pr:generate-description/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/pr-fix-ci-guidance.bats",
-      "skills": ["trackbed/skills/pr:fix-ci/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/pr-generate-description-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:breakdown-findings/SKILL.md",
-        "trackbed/skills/pr:create/SKILL.md",
-        "trackbed/skills/pr:generate-description/SKILL.md",
-        "trackbed/skills/pr:stack/SKILL.md",
-        "trackbed/skills/text:clarify/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/pr-overengineering-review-guidance.bats",
-      "skills": ["trackbed/skills/pr:overengineering-review/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/pr-product-review-guidance.bats",
-      "skills": ["trackbed/skills/pr:product-review/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/pr-rebase-batch.bats",
-      "skills": ["trackbed/skills/pr:rebase/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/pr-resolve-review-guidance.bats",
-      "skills": ["trackbed/skills/pr:resolve-review/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/pr-review-queue.bats",
-      "skills": [
-        "trackbed/skills/pr:github-review/SKILL.md",
-        "trackbed/skills/pr:review-queue/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/pr-walkthrough.bats",
-      "skills": [
-        "trackbed/skills/git:recreate-commits/SKILL.md",
-        "trackbed/skills/pr:walkthrough/SKILL.md",
-        "trackbed/skills/qa/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/qa-intake-guidance.bats",
-      "skills": ["trackbed/skills/qa:intake/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/recreate-commits-guidance.bats",
-      "skills": ["trackbed/skills/git:recreate-commits/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/recreate-commits-push-target.bats",
-      "skills": ["trackbed/skills/git:recreate-commits/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/refactor-pass-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:refactor-pass/SKILL.md",
-        "trackbed/skills/workflow:cleanup-artifacts/SKILL.md"
-      ]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/resolve-stack-membership.bats",
-      "skills": [
-        "trackbed/skills/code:breakdown-findings/SKILL.md",
-        "trackbed/skills/git:fixup/SKILL.md",
-        "trackbed/skills/git:recreate-commits/SKILL.md",
-        "trackbed/skills/pr:fix-ci/SKILL.md",
-        "trackbed/skills/pr:rebase/SKILL.md",
-        "trackbed/skills/pr:stack/SKILL.md"
-      ]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/list-stack-worktrees.bats",
-      "skills": [
-        "trackbed/skills/pr:rebase/SKILL.md",
-        "trackbed/skills/pr:stack/SKILL.md"
-      ]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/stack-outcomes.bats",
-      "skills": [
-        "trackbed/skills/pr:rebase/SKILL.md",
-        "trackbed/skills/pr:stack/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/session-automate-repeats-guidance.bats",
-      "skills": ["trackbed/skills/session:automate-repeats/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/session-search-scripts.bats",
-      "skills": ["trackbed/skills/session:automate-repeats/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/siw-generate-phases-guidance.bats",
-      "skills": ["trackbed/skills/siw:generate-phases/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/siw-init-guidance.bats",
-      "skills": [
-        "trackbed/skills/siw:init/SKILL.md",
-        "trackbed/skills/siw:generate-phases/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/siw-transfer-to-linear-guidance.bats",
-      "skills": ["trackbed/skills/siw:transfer-to-linear/SKILL.md"]
-    },
-    {
-      "kind": "evaluation",
-      "suite": "trackbed/tests/skillopt-candidate-review.bats",
-      "skills": ["trackbed/skills/skill:review/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/skill-create-guidance.bats",
-      "skills": ["trackbed/skills/skill:create/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/skill-resource-references.bats",
-      "skills": [
-        "trackbed/skills/siw:init/SKILL.md",
-        "trackbed/skills/siw:spec-audit/SKILL.md",
-        "trackbed/skills/workflow:cleanup-artifacts/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/visual-explain-guidance.bats",
-      "skills": ["trackbed/skills/visual:explain/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/visual-decisions-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:audit-security/SKILL.md",
-        "trackbed/skills/code:breakdown-findings/SKILL.md",
-        "trackbed/skills/code:refactor-opportunities/SKILL.md",
-        "trackbed/skills/discovery:interview/SKILL.md",
-        "trackbed/skills/discovery:strategic-inquiry/SKILL.md",
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:product-review/SKILL.md",
-        "trackbed/skills/product:review/SKILL.md",
-        "trackbed/skills/qa/SKILL.md",
-        "trackbed/skills/visual:decisions/SKILL.md",
-        "trackbed/skills/visual:explain/SKILL.md"
-      ]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_visual_decisions_build.py",
-      "skills": ["trackbed/skills/visual:decisions/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:agent-readiness/SKILL.md",
-        "trackbed/skills/code:audit-security/SKILL.md",
-        "trackbed/skills/code:breakdown-findings/SKILL.md",
-        "trackbed/skills/code:copy-review/SKILL.md",
-        "trackbed/skills/code:deprecate/SKILL.md",
-        "trackbed/skills/code:outside-view/SKILL.md",
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/code:refactor-opportunities/SKILL.md",
-        "trackbed/skills/deps:audit/SKILL.md",
-        "trackbed/skills/discovery:interview/SKILL.md",
-        "trackbed/skills/discovery:strategic-inquiry/SKILL.md",
-        "trackbed/skills/docs:review/SKILL.md",
-        "trackbed/skills/linear:breakdown-findings/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:convention-review/SKILL.md",
-        "trackbed/skills/pr:github-review-reply/SKILL.md",
-        "trackbed/skills/pr:github-review/SKILL.md",
-        "trackbed/skills/pr:overengineering-review/SKILL.md",
-        "trackbed/skills/pr:product-review/SKILL.md",
-        "trackbed/skills/pr:resolve-review/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md",
-        "trackbed/skills/pr:shape-up/SKILL.md",
-        "trackbed/skills/product:review/SKILL.md",
-        "trackbed/skills/qa/SKILL.md",
-        "trackbed/skills/siw:resolve-audit/SKILL.md",
-        "trackbed/skills/siw:spec-audit/SKILL.md"
-      ]
-    },
-    {
-      "kind": "registry",
-      "suite": "trackbed/tests/workflow-artifacts-cleanup.bats",
-      "skills": [
-        "trackbed/skills/code:breakdown-findings/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/workflow:cleanup-artifacts/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/audit-practice-guidance.bats",
-      "skills": ["trackbed/skills/code:audit-practice/SKILL.md"]
-    },
-    {
-      "kind": "executable",
-      "suite": "trackbed/tests/python/test_audit_practice_session_signals.py",
-      "skills": ["trackbed/skills/code:audit-practice/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/module-design-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:agent-readiness/SKILL.md",
-        "trackbed/skills/code:api-design/SKILL.md",
-        "trackbed/skills/code:audit-agent-config/SKILL.md",
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/code:refactor-opportunities/SKILL.md",
-        "trackbed/skills/code:work-from-plan/SKILL.md",
-        "trackbed/skills/debug:find-sibling-bugs/SKILL.md",
-        "trackbed/skills/discovery:interview/SKILL.md",
-        "trackbed/skills/docs:feature-spec/SKILL.md",
-        "trackbed/skills/linear:issue-define/SKILL.md",
-        "trackbed/skills/linear:issue-implement/SKILL.md",
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/siw:generate-phases/SKILL.md",
-        "trackbed/skills/siw:init/SKILL.md",
-        "trackbed/skills/test:audit/SKILL.md",
-        "trackbed/skills/visual:explain/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/cold-reader-guidance.bats",
-      "skills": [
-        "trackbed/skills/code:outside-view/SKILL.md",
-        "trackbed/skills/docs:review/SKILL.md",
-        "trackbed/skills/pr:generate-description/SKILL.md",
-        "trackbed/skills/pr:github-review/SKILL.md",
-        "trackbed/skills/siw:spec-audit/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/comprehension-read-guidance.bats",
-      "skills": [
-        "trackbed/skills/docs:review/SKILL.md",
-        "trackbed/skills/siw:spec-audit/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/docs-review-guidance.bats",
-      "skills": ["trackbed/skills/docs:review/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/spec-audit-guidance.bats",
-      "skills": ["trackbed/skills/siw:spec-audit/SKILL.md"]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/strategy-reader-guidance.bats",
-      "skills": [
-        "trackbed/skills/siw:init/SKILL.md",
-        "trackbed/skills/siw:spec-audit/SKILL.md"
-      ]
-    },
-    {
-      "kind": "guidance",
-      "suite": "trackbed/tests/finding-disputes-guidance.bats",
-      "skills": [
-        "trackbed/skills/discovery:interview/SKILL.md",
-        "trackbed/skills/pr:github-review-reply/SKILL.md",
-        "trackbed/skills/pr:resolve-review/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md",
-        "trackbed/skills/siw:resolve-audit/SKILL.md",
-        "trackbed/skills/siw:spec-audit/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/convention-review-markers-guidance.bats",
-      "kind": "guidance",
-      "skills": ["trackbed/skills/pr:convention-review/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/finding-lifecycle-guidance.bats",
-      "kind": "guidance",
-      "skills": [
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:convention-review/SKILL.md",
-        "trackbed/skills/pr:overengineering-review/SKILL.md",
-        "trackbed/skills/pr:resolve-review/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/product-review-visual-mode-guidance.bats",
-      "kind": "guidance",
-      "skills": ["trackbed/skills/pr:product-review/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/copy-review-guidance.bats",
-      "kind": "guidance",
-      "skills": [
-        "trackbed/skills/code:copy-review/SKILL.md",
-        "trackbed/skills/workflow:cleanup-artifacts/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/python/test_convergence_state.py",
-      "kind": "executable",
-      "skills": ["trackbed/skills/pr:review-convergence/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/python/test_lint_skill_contracts.py",
-      "kind": "executable",
-      "skills": ["trackbed/skills/verify:run/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/python/test_packaged_shell_execution.py",
-      "kind": "executable",
-      "skills": [
-        "trackbed/skills/code:refactor-opportunities/SKILL.md",
-        "trackbed/skills/git:recreate-commits/SKILL.md",
-        "trackbed/skills/linear:review-pr/SKILL.md",
-        "trackbed/skills/pr:convention-review/SKILL.md",
-        "trackbed/skills/pr:rebase/SKILL.md",
-        "trackbed/skills/pr:resolve-review/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/python/test_review_delta.py",
-      "kind": "executable",
-      "skills": ["trackbed/skills/pr:github-review/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/python/test_review_rewrite_safety.py",
-      "kind": "executable",
-      "skills": [
-        "trackbed/skills/pr:fix-ci/SKILL.md",
-        "trackbed/skills/pr:resolve-review/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/python/test_risk_signals.py",
-      "kind": "executable",
-      "skills": ["trackbed/skills/pr:triage-risk/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/python/test_session_search_extractors.py",
-      "kind": "executable",
-      "skills": ["trackbed/skills/session:automate-repeats/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/python/test_session_search_python38.py",
-      "kind": "executable",
-      "skills": ["trackbed/skills/session:automate-repeats/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/python/test_session_search_skill_usage.py",
-      "kind": "executable",
-      "skills": ["trackbed/skills/session:automate-repeats/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/python/test_stack_overview.py",
-      "kind": "executable",
-      "skills": ["trackbed/skills/pr:github-review/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/python/test_stack_publication.py",
-      "kind": "executable",
-      "skills": ["trackbed/skills/pr:stack/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/review-closeout-loop-guidance.bats",
-      "kind": "guidance",
-      "skills": ["trackbed/skills/pr:code-review/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/review-convergence-cost-guidance.bats",
-      "kind": "guidance",
-      "skills": [
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/code:refactor-opportunities/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:convention-review/SKILL.md",
-        "trackbed/skills/pr:overengineering-review/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md",
-        "trackbed/skills/pr:triage-risk/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/review-diff-comments-guidance.bats",
-      "kind": "guidance",
-      "skills": [
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:convention-review/SKILL.md",
-        "trackbed/skills/pr:overengineering-review/SKILL.md",
-        "trackbed/skills/pr:product-review/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/review-diff-scripts.bats",
-      "kind": "executable",
-      "skills": ["trackbed/skills/code:breakdown-findings/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/review-evidence-guidance.bats",
-      "kind": "guidance",
-      "skills": ["trackbed/skills/pr:code-review/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/review-shared-tree.bats",
-      "kind": "guidance",
-      "skills": [
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:product-review/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/review-standards-guides-guidance.bats",
-      "kind": "guidance",
-      "skills": [
-        "trackbed/skills/pr:code-review/SKILL.md",
-        "trackbed/skills/pr:convention-review/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/skillopt-adapter.bats",
-      "kind": "guidance",
-      "skills": ["trackbed/skills/skill:review/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/unattended-default-guidance.bats",
-      "kind": "guidance",
-      "skills": [
-        "trackbed/skills/code:plan-to-pr/SKILL.md",
-        "trackbed/skills/git:recreate-commits/SKILL.md",
-        "trackbed/skills/linear:issue-to-pr/SKILL.md",
-        "trackbed/skills/pr:create/SKILL.md",
-        "trackbed/skills/pr:fix-ci/SKILL.md",
-        "trackbed/skills/pr:generate-description/SKILL.md",
-        "trackbed/skills/pr:rebase/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/verification-cadence-guidance.bats",
-      "kind": "guidance",
-      "skills": [
-        "trackbed/skills/code:work-from-plan/SKILL.md",
-        "trackbed/skills/linear:issue-implement/SKILL.md",
-        "trackbed/skills/pr:resolve-review/SKILL.md",
-        "trackbed/skills/pr:review-convergence/SKILL.md",
-        "trackbed/skills/verify:run/SKILL.md"
-      ]
-    },
-    {
-      "suite": "trackbed/tests/verify-run-discovery-cache.bats",
-      "kind": "executable",
-      "skills": ["trackbed/skills/verify:run/SKILL.md"]
-    },
-    {
-      "suite": "trackbed/tests/workflow-wizard-template.bats",
-      "kind": "executable",
-      "skills": ["trackbed/skills/workflow:wizard/SKILL.md"]
-    }
-  ],
   "shell": {
     "contract_only": {
       "trackbed/evals/_lib/git-fixture.sh": [
@@ -1510,268 +497,132 @@
   },
   "skill_contract_exceptions": [
     {
+      "suite": "trackbed/tests/skill-eval-suites.bats",
+      "skills": ["trackbed/skills/hooks:toggle/SKILL.md"],
+      "kind": "indirect",
+      "reason": "Validates the hooks-toggle eval case definitions and fixtures through generic eval-suite discovery."
+    },
+    {
       "suite": "trackbed/tests/conductor-slash-command.bats",
-      "skill": "trackbed/skills/pr:github-review/SKILL.md",
-      "reason": "Asserts the hook output contains the skill path; does not read or execute the skill.",
-      "kind": "incidental"
+      "skills": ["trackbed/skills/pr:github-review/SKILL.md"],
+      "kind": "incidental",
+      "reason": "Asserts the hook output contains the skill path; does not read or execute the skill."
     },
     {
       "suite": "trackbed/tests/review-model-selection-guidance.bats",
-      "skill": "trackbed/skills/pr:convention-review/SKILL.md",
-      "reason": "The producer loop constructs skills/pr:$skill and skills/pr:{name} paths from the enumerated review names, then asserts on each skill.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/review-model-selection-guidance.bats",
-      "skill": "trackbed/skills/pr:overengineering-review/SKILL.md",
-      "reason": "The producer loop constructs skills/pr:$skill and skills/pr:{name} paths from the enumerated review names, then asserts on each skill.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/review-model-selection-guidance.bats",
-      "skill": "trackbed/skills/pr:product-review/SKILL.md",
-      "reason": "The producer loop constructs skills/pr:$skill and skills/pr:{name} paths from the enumerated review names, then asserts on each skill.",
-      "kind": "indirect"
+      "skills": [
+        "trackbed/skills/pr:convention-review/SKILL.md",
+        "trackbed/skills/pr:overengineering-review/SKILL.md",
+        "trackbed/skills/pr:product-review/SKILL.md"
+      ],
+      "kind": "indirect",
+      "reason": "The producer loop constructs skills/pr:$skill and skills/pr:{name} paths from the enumerated review names, then asserts on each skill."
     },
     {
       "suite": "trackbed/tests/python/test_linear_next_cloud_launch.py",
-      "skill": "trackbed/skills/linear:issue-to-pr/SKILL.md",
-      "reason": "Loads the sibling issue-to-pr preflight via SKILL_DIR.parent / linear:issue-to-pr and tests its argument parsing.",
-      "kind": "indirect"
+      "skills": ["trackbed/skills/linear:issue-to-pr/SKILL.md"],
+      "kind": "indirect",
+      "reason": "Loads the sibling issue-to-pr preflight via SKILL_DIR.parent / linear:issue-to-pr and tests its argument parsing."
     },
     {
       "suite": "trackbed/tests/pr-generate-description-guidance.bats",
-      "skill": "trackbed/skills/code:breakdown-findings/SKILL.md",
-      "reason": "The consumer loop constructs the code:breakdown-findings references/split-strategies.md path and asserts its REST metadata-update guidance.",
-      "kind": "indirect"
+      "skills": ["trackbed/skills/code:breakdown-findings/SKILL.md"],
+      "kind": "indirect",
+      "reason": "The consumer loop constructs the code:breakdown-findings references/split-strategies.md path and asserts its REST metadata-update guidance."
     },
     {
       "suite": "trackbed/tests/visual-decisions-guidance.bats",
-      "skill": "trackbed/skills/code:audit-security/SKILL.md",
-      "reason": "The consumers loop constructs skills/{skill}/SKILL.md from its explicit list and asserts decision-document handoff wording.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-decisions-guidance.bats",
-      "skill": "trackbed/skills/code:breakdown-findings/SKILL.md",
-      "reason": "The consumers loop constructs skills/{skill}/SKILL.md from its explicit list and asserts decision-document handoff wording.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-decisions-guidance.bats",
-      "skill": "trackbed/skills/code:refactor-opportunities/SKILL.md",
-      "reason": "The consumers loop constructs skills/{skill}/SKILL.md from its explicit list and asserts decision-document handoff wording.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-decisions-guidance.bats",
-      "skill": "trackbed/skills/discovery:interview/SKILL.md",
-      "reason": "The consumers loop constructs skills/{skill}/SKILL.md from its explicit list and asserts decision-document handoff wording.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-decisions-guidance.bats",
-      "skill": "trackbed/skills/discovery:strategic-inquiry/SKILL.md",
-      "reason": "The consumers loop constructs skills/{skill}/SKILL.md from its explicit list and asserts decision-document handoff wording.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-decisions-guidance.bats",
-      "skill": "trackbed/skills/pr:code-review/SKILL.md",
-      "reason": "The consumers loop constructs skills/{skill}/SKILL.md from its explicit list and asserts decision-document handoff wording.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-decisions-guidance.bats",
-      "skill": "trackbed/skills/pr:product-review/SKILL.md",
-      "reason": "The consumers loop constructs skills/{skill}/SKILL.md from its explicit list and asserts decision-document handoff wording.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-decisions-guidance.bats",
-      "skill": "trackbed/skills/product:review/SKILL.md",
-      "reason": "The consumers loop constructs skills/{skill}/SKILL.md from its explicit list and asserts decision-document handoff wording.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-decisions-guidance.bats",
-      "skill": "trackbed/skills/qa/SKILL.md",
-      "reason": "The consumers loop constructs skills/{skill}/SKILL.md from its explicit list and asserts decision-document handoff wording.",
-      "kind": "indirect"
+      "skills": [
+        "trackbed/skills/code:audit-security/SKILL.md",
+        "trackbed/skills/code:breakdown-findings/SKILL.md",
+        "trackbed/skills/code:refactor-opportunities/SKILL.md",
+        "trackbed/skills/discovery:interview/SKILL.md",
+        "trackbed/skills/discovery:strategic-inquiry/SKILL.md",
+        "trackbed/skills/pr:code-review/SKILL.md",
+        "trackbed/skills/pr:product-review/SKILL.md",
+        "trackbed/skills/product:review/SKILL.md",
+        "trackbed/skills/qa/SKILL.md"
+      ],
+      "kind": "indirect",
+      "reason": "The consumers loop constructs skills/{skill}/SKILL.md from its explicit list and asserts decision-document handoff wording."
     },
     {
       "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/code:agent-readiness/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/code:audit-security/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/code:breakdown-findings/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/code:copy-review/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/code:deprecate/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/code:outside-view/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/code:plan-to-pr/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/code:refactor-opportunities/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/deps:audit/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/discovery:interview/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/discovery:strategic-inquiry/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/docs:review/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/linear:breakdown-findings/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/linear:issue-to-pr/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/pr:convention-review/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/pr:github-review-reply/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/pr:github-review/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/pr:overengineering-review/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/pr:resolve-review/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/pr:review-convergence/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/pr:shape-up/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/product:review/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/qa/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/siw:resolve-audit/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/visual-report-guidance.bats",
-      "skill": "trackbed/skills/siw:spec-audit/SKILL.md",
-      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts.",
-      "kind": "indirect"
+      "skills": [
+        "trackbed/skills/code:agent-readiness/SKILL.md",
+        "trackbed/skills/code:audit-security/SKILL.md",
+        "trackbed/skills/code:breakdown-findings/SKILL.md",
+        "trackbed/skills/code:copy-review/SKILL.md",
+        "trackbed/skills/code:deprecate/SKILL.md",
+        "trackbed/skills/code:outside-view/SKILL.md",
+        "trackbed/skills/code:plan-to-pr/SKILL.md",
+        "trackbed/skills/code:refactor-opportunities/SKILL.md",
+        "trackbed/skills/deps:audit/SKILL.md",
+        "trackbed/skills/discovery:interview/SKILL.md",
+        "trackbed/skills/discovery:strategic-inquiry/SKILL.md",
+        "trackbed/skills/docs:review/SKILL.md",
+        "trackbed/skills/linear:breakdown-findings/SKILL.md",
+        "trackbed/skills/linear:issue-to-pr/SKILL.md",
+        "trackbed/skills/pr:convention-review/SKILL.md",
+        "trackbed/skills/pr:github-review-reply/SKILL.md",
+        "trackbed/skills/pr:github-review/SKILL.md",
+        "trackbed/skills/pr:overengineering-review/SKILL.md",
+        "trackbed/skills/pr:resolve-review/SKILL.md",
+        "trackbed/skills/pr:review-convergence/SKILL.md",
+        "trackbed/skills/pr:shape-up/SKILL.md",
+        "trackbed/skills/product:review/SKILL.md",
+        "trackbed/skills/qa/SKILL.md",
+        "trackbed/skills/siw:resolve-audit/SKILL.md",
+        "trackbed/skills/siw:spec-audit/SKILL.md"
+      ],
+      "kind": "indirect",
+      "reason": "The PRODUCERS, SHAPES, and orchestrators loops construct skills/{skill}/SKILL.md from explicit lists and assert report-style contracts."
     },
     {
       "suite": "trackbed/tests/module-design-guidance.bats",
-      "skill": "trackbed/skills/code:plan-to-pr/SKILL.md",
-      "reason": "The plan/work loops construct skills/$skill/SKILL.md from explicit lists and assert module-design planning instructions.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/module-design-guidance.bats",
-      "skill": "trackbed/skills/code:work-from-plan/SKILL.md",
-      "reason": "The plan/work loops construct skills/$skill/SKILL.md from explicit lists and assert module-design planning instructions.",
-      "kind": "indirect"
-    },
-    {
-      "suite": "trackbed/tests/python/test_lint_skill_contracts.py",
-      "skill": "trackbed/skills/setup/SKILL.md",
-      "reason": "Uses a setup path string as a synthetic reference-parser fixture; does not read the real skill.",
-      "kind": "incidental"
+      "skills": [
+        "trackbed/skills/code:plan-to-pr/SKILL.md",
+        "trackbed/skills/code:work-from-plan/SKILL.md"
+      ],
+      "kind": "indirect",
+      "reason": "The plan/work loops construct skills/$skill/SKILL.md from explicit lists and assert module-design planning instructions."
     },
     {
       "suite": "trackbed/tests/python/test_changed_tests.py",
-      "skill": "trackbed/skills/pr:create/SKILL.md",
-      "reason": "Passes the skill path as a changed-file input to the suite selector against the real inventory; does not read or execute the skill.",
-      "kind": "incidental"
+      "skills": ["trackbed/skills/pr:create/SKILL.md"],
+      "kind": "incidental",
+      "reason": "Passes the skill path as a changed-file input to the suite selector against the real inventory; does not read or execute the skill."
+    },
+    {
+      "suite": "trackbed/tests/lint-skill-contracts.bats",
+      "skills": [
+        "trackbed/skills/code:optimize/SKILL.md",
+        "trackbed/skills/code:plan-to-pr/SKILL.md",
+        "trackbed/skills/code:refactor-pass/SKILL.md",
+        "trackbed/skills/code:work-from-plan/SKILL.md",
+        "trackbed/skills/git:fixup/SKILL.md",
+        "trackbed/skills/git:recreate-commits/SKILL.md",
+        "trackbed/skills/linear:issue-implement/SKILL.md",
+        "trackbed/skills/linear:issue-to-pr/SKILL.md",
+        "trackbed/skills/linear:review-pr/SKILL.md",
+        "trackbed/skills/pr:adversarial-review/SKILL.md",
+        "trackbed/skills/pr:create/SKILL.md",
+        "trackbed/skills/pr:fix-ci/SKILL.md",
+        "trackbed/skills/pr:generate-description/SKILL.md",
+        "trackbed/skills/pr:github-review/SKILL.md",
+        "trackbed/skills/pr:resolve-review/SKILL.md",
+        "trackbed/skills/pr:walkthrough/SKILL.md",
+        "trackbed/skills/verify:run/SKILL.md",
+        "trackbed/skills/visual:explain/SKILL.md"
+      ],
+      "kind": "indirect",
+      "reason": "The real-registry test runs the linter, whose synced-contracts.yaml text, file, or README-summary contracts read each skill."
+    },
+    {
+      "suite": "trackbed/tests/workflow-artifacts-cleanup.bats",
+      "skills": ["trackbed/skills/code:breakdown-findings/SKILL.md"],
+      "kind": "indirect",
+      "reason": "Checks the cleanup registry entries for the artifacts this skill produces; the suite reads the registry, not the skill directory."
     }
   ]
 }

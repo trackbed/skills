@@ -15,8 +15,6 @@ from ..schema import DEFAULT_CONTRACT_SCHEMA, skill_frontmatter_required_fields
 from .suite_references import check_suite_references
 from .types import CheckResult, LintContext
 
-SKILL_CONTRACT_KINDS = {"executable", "evaluation", "guidance", "registry"}
-
 
 def mechanical_config(context: LintContext, result: CheckResult) -> dict[str, Any] | None:
     config: Any = context.registry.get("mechanical", {})
@@ -220,57 +218,20 @@ def check_skill_contract_coverage(context: LintContext, *, required: bool = Fals
         result.failures.append(f"mechanical: skill contract inventory {inventory_relative} must be a JSON object")
         return result
 
-    contracts = inventory.get("skill_contracts")
-    if not isinstance(contracts, list):
-        result.failures.append(f"mechanical: {inventory_relative}.skill_contracts must be an array")
-        return result
+    if "skill_contracts" in inventory:
+        result.failures.append(
+            f"mechanical: {inventory_relative}.skill_contracts is no longer read; suite coverage is derived "
+            "from suite file reads, so record only skill_contract_exceptions"
+        )
 
     validated_config = mechanical_config(context, result)
     if validated_config is None:
         return result
     pattern = validated_config.get("skill_glob", "trackbed/skills/*/SKILL.md")
     discovered = {rel(path, context.root) for path in skill_paths(context.root, pattern)}
-    mapped: set[str] = set()
-    relationships: set[tuple[str, str]] = set()
-
-    for index, contract in enumerate(contracts):
-        label = f"mechanical: skill contract mapping {index + 1}"
-        if not isinstance(contract, dict):
-            result.failures.append(f"{label} must be an object")
-            continue
-        suite = contract.get("suite")
-        kind = contract.get("kind")
-        skills = contract.get("skills")
-        if not isinstance(suite, str) or not suite:
-            result.failures.append(f"{label} requires a non-empty suite path")
-            continue
-        if not isinstance(kind, str) or kind not in SKILL_CONTRACT_KINDS:
-            result.failures.append(f"{label} kind must be one of {', '.join(sorted(SKILL_CONTRACT_KINDS))}")
-            continue
-        if not isinstance(skills, list) or not skills or not all(isinstance(path, str) and path for path in skills):
-            result.failures.append(f"{label} requires a non-empty array of skill paths")
-            continue
-
-        suite_path = (context.root / suite).resolve()
-        try:
-            suite_path.relative_to(context.root)
-        except ValueError:
-            result.failures.append(f"{label} suite escapes repository root: {suite}")
-        else:
-            if not suite_path.is_file():
-                result.failures.append(f"{label} suite does not exist: {suite}")
-
-        for skill in skills:
-            relationship = (skill, suite)
-            if relationship in relationships:
-                result.failures.append(f"mechanical: duplicate skill contract mapping: {skill} -> {suite}")
-            relationships.add(relationship)
-            mapped.add(skill)
-            if skill not in discovered:
-                result.failures.append(f"{label} skill does not exist: {skill}")
-
-    reference_result = check_suite_references(context.root, inventory, discovered)
+    reference_result, coverage = check_suite_references(context.root, inventory, discovered)
     result.failures.extend(reference_result.failures)
+    mapped = {skill for skills in coverage.values() for skill in skills}
 
     baseline = set(mechanical_only)
     if len(baseline) != len(mechanical_only):
@@ -282,12 +243,11 @@ def check_skill_contract_coverage(context: LintContext, *, required: bool = Fals
     for skill in sorted(discovered - mapped - baseline):
         result.failures.append(
             f"mechanical: skill contract coverage is unclassified: {skill}; "
-            "map a behavioral suite or add an explicit mechanical-only burndown entry"
+            "add a suite that reads the skill or an explicit mechanical-only burndown entry"
         )
     for skill in sorted(baseline & discovered):
         result.warnings.append(
-            f"mechanical: skill-contract burndown: {skill} has mechanical checks only; "
-            "add a behavioral contract mapping"
+            f"mechanical: skill-contract burndown: {skill} has mechanical checks only; add a suite that reads the skill"
         )
 
     return result

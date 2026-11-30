@@ -30,7 +30,7 @@ To run every suite mapped to the files changed on your branch or in your working
 | Contract configuration and schemas | `trackbed/scripts/synced-contracts.yaml`, `trackbed/scripts/schemas/skill-contracts.json`, `trackbed/scripts/schemas/skill-contracts.js`, `trackbed/config/coverage-production-sources.json` | `make -C trackbed test-skill-contracts`, `make -C trackbed test-node-file NODE_TEST_FILE=tests/node/converter-core.test.js`, `make -C trackbed coverage` |
 | Project skill-edit hook | `.claude/settings.json`, `trackbed/scripts/check-skill-edit.sh`, `check_single_skill` in `trackbed/scripts/lint_skill_contracts/checks/mechanical.py` (the `--skill` mode) | `make -C trackbed test-bats-file BATS_TEST_FILE=tests/check-skill-edit.bats`, `make -C trackbed test-skill-contracts`, `make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_lint_skill_contracts.py` |
 | Local maintenance skills | `.agents/skills/`, `.claude/skills/` discovery symlinks | `make -C trackbed test-python` (includes maintenance tests), `make -C trackbed test-bats-file BATS_TEST_FILE=tests/makefile.bats` |
-| Skills | `trackbed/skills/*/SKILL.md` and each skill directory’s `references/`, `assets/`, and `scripts/` | Look up behavioral suites in `trackbed/config/coverage-production-sources.json` as shown below; also run `make -C trackbed test-skill-contracts` and `make -C trackbed skill-security-changed` |
+| Skills | `trackbed/skills/*/SKILL.md`, skill `references/`, `assets/`, `scripts/` | Look up the suites that read the skill as shown [below](#skill-contract-lookup); also run `make -C trackbed test-skill-contracts` and `make -C trackbed skill-security-changed` |
 | Agents | `trackbed/agents/*.md` | `python3 trackbed/scripts/lint-skill-contracts.py`, `make -C trackbed test-convert`, `bats trackbed/tests/review-shared-tree.bats` |
 | Hook manifest and hooks | `trackbed/hooks/hooks.json`, `trackbed/hooks/*.sh` | `bats trackbed/tests/{auto-format,block-rm-rf,check-enabled,conductor-slash-command,confirm-review-responses,skill-usage-stats,update-check}.bats`, plus the hook-specific tests below |
 | Hook enablement and state paths | `trackbed/hooks/lib/check-enabled.sh`, `trackbed/scripts/lib/trackbed-paths.sh`, hook scripts that source them | `bats trackbed/tests/check-enabled.bats`; for path resolution changes also `bats trackbed/tests/{check-environment,update-check}.bats` |
@@ -40,7 +40,7 @@ To run every suite mapped to the files changed on your branch or in your working
 | Review convergence run state | `trackbed/skills/pr:review-convergence/scripts/convergence-state.py` | `make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_convergence_state.py` |
 | Final reports (success reports that lead with what needs the user) | `trackbed/shared/implementation/references/final-report.md`, Step 5 of `trackbed/skills/linear:issue-to-pr/SKILL.md`, Step 7 of `trackbed/skills/code:plan-to-pr/SKILL.md` | `make -C trackbed test-bats-file BATS_TEST_FILE=tests/final-report-guidance.bats` |
 | Decision requests (stops that wait on the user) | `trackbed/shared/implementation/references/decision-request.md`, the decision-request rules in `trackbed/skills/linear:issue-to-pr/SKILL.md` and `trackbed/skills/code:plan-to-pr/SKILL.md`, the `Decision request` handoff field in `trackbed/skills/pr:review-convergence/SKILL.md` Step 6 and the `## Decision Request` section of `trackbed/skills/pr:review-convergence/references/review-convergence.md`, implementation questions in `trackbed/skills/linear:issue-implement/` (Step 5.2 and that skill’s `references/question-examples.md`) and the `QUESTION` contract in `trackbed/skills/code:work-from-plan/SKILL.md` | `make -C trackbed test-bats-file BATS_TEST_FILE=tests/decision-request-guidance.bats` |
-| Changed-file test selection | `trackbed/scripts/changed-tests.py`, the `test-changed` target in `trackbed/Makefile`, `trackbed/config/coverage-production-sources.json` | `make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_changed_tests.py`, `make -C trackbed test-bats-file BATS_TEST_FILE=tests/makefile.bats` |
+| Changed-file test selection | `trackbed/scripts/changed-tests.py`, `trackbed/scripts/lint_skill_contracts/skill_suites.py`, the `test-changed` target in `trackbed/Makefile`, `trackbed/config/coverage-production-sources.json` | `make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_changed_tests.py`, `make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_skill_suites.py`, `make -C trackbed test-bats-file BATS_TEST_FILE=tests/makefile.bats` |
 | Linear issue-to-PR preflight | `trackbed/skills/linear:issue-to-pr/scripts/preflight.py`, `trackbed/skills/linear:issue-to-pr/SKILL.md` Steps 1–2 | `make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_issue_to_pr_preflight.py`, `make -C trackbed test-bats-file BATS_TEST_FILE=tests/linear-issue-to-pr-guidance.bats` |
 | Base drift after a PR opens (`fix-ci` Step 2, `issue-to-pr --rebase`/`--no-rebase`) | `trackbed/skills/pr:fix-ci/SKILL.md` Step 2, `trackbed/skills/linear:issue-to-pr/references/shipping-contract.md`, `trackbed/shared/implementation/references/pr-shipping-contract.md` | `make -C trackbed test-bats-file BATS_TEST_FILE=tests/pr-fix-ci-guidance.bats`, `make -C trackbed test-bats-file BATS_TEST_FILE=tests/linear-issue-to-pr-guidance.bats`, `make -C trackbed test-bats-file BATS_TEST_FILE=tests/unattended-default-guidance.bats` |
 | PR create preflight | `trackbed/skills/pr:create/scripts/pr-create-preflight.py`, `trackbed/skills/pr:create/SKILL.md` Steps 1–4.5 | `make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_pr_create_preflight.py`, `make -C trackbed test-bats-file BATS_TEST_FILE=tests/pr-create-guidance.bats` |
@@ -99,16 +99,13 @@ To run every suite mapped to the files changed on your branch or in your working
 
 ## Skill Contract Lookup
 
-From the repository root, look up every registered suite and contract kind for an exact `SKILL.md` path:
+From the repository root, list the suites that cover a skill by passing its `SKILL.md`, or any other file in its directory:
 
 ```bash
-skill_path="trackbed/skills/pr:create/SKILL.md"
-jq -r --arg skill "$skill_path" \
-  '.skill_contracts[] | select(.skills | index($skill)) | [.kind, .suite] | @tsv' \
-  trackbed/config/coverage-production-sources.json
+python3 trackbed/scripts/lint_skill_contracts/skill_suites.py trackbed/skills/pr:create/SKILL.md
 ```
 
-Run each returned suite through the focused Bats entry point, removing the leading `trackbed/` from the stored suite path:
+Run each returned suite through the focused Bats entry point, removing the leading `trackbed/` from the printed suite path:
 
 ```bash
 make -C trackbed test-bats-file BATS_TEST_FILE=tests/pr-create-guidance.bats
@@ -116,11 +113,11 @@ make -C trackbed test-bats-file BATS_TEST_FILE=tests/pr-create-guidance.bats
 
 Run a returned `tests/python/` suite through the focused Python entry point instead, for example `make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_issue_to_pr_preflight.py`.
 
-The linter compares Bats and Python suite path references against this lookup. A reference to any file inside a skill directory is a coverage candidate; read the suite to confirm that it asserts on the skill before adding a mapping. Missing mappings and stale `guidance` or `executable` entries fail lint. `registry`, `evaluation`, Node suites, and paths outside skill directories are excluded from stale checks.
+The lookup scans Bats and Python suites for skill directory references. It recognizes literal `skills/<name>/` paths and Python quoted path joins such as `root / "skills" / "<name>"`. Adding or removing a direct read updates the lookup automatically. Broad wildcard checks across every skill do not count.
 
-The static scan recognizes literal `skills/<name>` paths and Python quoted path joins. For incidental path mentions or coverage through constructed paths that the scan cannot resolve, record `{suite, skill, kind, reason}` in `skill_contract_exceptions` beside `skill_contracts` in the same JSON file. Keep real coverage mapped even when it needs an exception; incidental mentions belong only in the exception list. Use `kind: incidental` for a path mention and `kind: indirect` for a constructed file read. Indirect exceptions suppress stale-reference diagnostics but still require the mapping; incidental exceptions suppress missing-reference diagnostics. Every exception requires a non-empty reason. Broad wildcard inventory checks do not imply a per-skill mapping.
+Record what the scan gets wrong in `skill_contract_exceptions` in `trackbed/config/coverage-production-sources.json`, as `{suite, skills, kind, reason}` with a non-empty reason. Use `kind: incidental` when the suite names a skill path without covering the skill, such as an asserted hook output; the lookup drops it. Use `kind: indirect` for coverage the scan cannot see, such as a path the suite builds at run time or a registry the suite checks for the skill; the lookup adds it. The linter fails an incidental exception whose suite no longer names the skill and an indirect exception the scan already finds. It cannot tell when an indirect suite stops reading the skill, so update those entries with the suite.
 
-No lookup result means the skill is still listed under `skill_contract_coverage.mechanical_only` in `trackbed/scripts/synced-contracts.yaml`. The linter warns for that reviewed debt and fails when a skill is in neither the behavioral registry nor the explicit burndown.
+No lookup result means the skill is still listed under `skill_contract_coverage.mechanical_only` in `trackbed/scripts/synced-contracts.yaml`. The linter warns for that reviewed debt and fails when a skill has neither a covering suite nor a burndown entry.
 
 ## Common Investigation Paths
 

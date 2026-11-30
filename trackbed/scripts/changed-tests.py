@@ -26,6 +26,8 @@ from collections.abc import Callable, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from lint_skill_contracts.skill_suites import skill_of, skill_suites
+
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 REPO_ROOT = PLUGIN_ROOT.parent
 INVENTORY = Path("config") / "coverage-production-sources.json"
@@ -79,21 +81,12 @@ def name_matches(path: str, plugin: str) -> list[str]:
     return []
 
 
-def skill_of(path: str, plugin: str) -> str | None:
-    parts = PurePosixPath(path).parts
-    if len(parts) >= 4 and parts[0] == plugin and parts[1] == "skills":
-        return f"{plugin}/skills/{parts[2]}/SKILL.md"
-    return None
-
-
 def select_suites(
     paths: Sequence[str], inventory: dict[str, Any], repo_root: Path, plugin: str
 ) -> tuple[dict[str, list[str]], list[str]]:
     """Map changed paths to existing suites with their reasons, plus the paths nothing maps."""
-    skill_suites: dict[str, list[str]] = {}
-    for entry in inventory["skill_contracts"]:
-        for skill in entry["skills"]:
-            skill_suites.setdefault(skill, []).append(entry["suite"])
+    changed_skills = {skill for path in paths if (skill := skill_of(path, plugin)) is not None}
+    covering = skill_suites(repo_root, inventory, plugin, changed_skills)
     source_suites: dict[str, list[str]] = {}
     for language in ("javascript", "python", "shell"):
         for source, suites in inventory[language]["contract_only"].items():
@@ -107,7 +100,7 @@ def select_suites(
             candidates = [(path, "changed test")]
         else:
             skill = skill_of(path, plugin)
-            candidates = [(suite, "skill contract") for suite in skill_suites.get(skill or "", [])]
+            candidates = [(suite, "skill contract") for suite in covering.get(skill or "", [])]
             candidates += [(suite, "contract_only") for suite in source_suites.get(path, [])]
             candidates += [(suite, "name match") for suite in name_matches(path, plugin)]
         found = [
