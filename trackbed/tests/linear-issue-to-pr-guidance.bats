@@ -38,6 +38,36 @@
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
 }
 
+@test "issue-to-pr binds model and effort overrides to the phase launches and post-CI review" {
+	load 'test_helper/common'
+	local skill="$BATS_TEST_DIRNAME/../skills/linear:issue-to-pr"
+	local delegated="$skill/references/delegated-skills.md"
+	assert_required_text "$skill/SKILL.md" 'with the implementation model and effort resolved in Step 1'
+	assert_required_text "$skill/SKILL.md" 'Run convergence with the review model and effort resolved in Step 1'
+	assert_required_text "$delegated" 'including when only the effort differs'
+	assert_required_text "$delegated" 'pass `effort` to the Agent tool'
+	assert_required_text "$delegated" 'Never map an exact model ID to an alias'
+	assert_required_text "$delegated" 'pass `reasoning_effort` to `spawn_agent`'
+	assert_required_text "$delegated" 'stop at preflight and name the unsupported phase'
+	assert_required_text "$delegated" 'returns the complete decision request as its final message'
+	assert_required_text "$delegated" "give the agent only Step 3's bounded input"
+	assert_required_text "$skill/references/shipping-contract.md" \
+		'validation-only convergence pass with the same review model, reasoning effort'
+	assert_required_text "$BATS_TEST_DIRNAME/../docs/usage/linear-issue-to-pr.md" \
+		"an exact model ID works only when it is the session's model"
+}
+
+@test "issue-to-pr lists the phase model and effort flags in its hint, usage block, and README row" {
+	load 'test_helper/common'
+	local skill="$BATS_TEST_DIRNAME/../skills/linear:issue-to-pr/SKILL.md"
+	local flags='[--implementation-model <model>] [--implementation-effort <level>] [--review-model <model>] [--review-effort <level>]'
+	local common='[--continue] [--strict] [--cycles <1-5>] [--depth <balanced|full>] [--adversarial-review] [--launch-confirmed] [--ship] [--rebase|--no-rebase]'
+	assert_required_text "$skill" "argument-hint: \"<ISSUE-ID> $common $flags\""
+	assert_required_text "$skill" "Usage: \$trackbed:linear:issue-to-pr <ISSUE-ID> $common $flags"
+	assert_required_text "$BATS_TEST_DIRNAME/../../README.md" \
+		"| \`/trackbed:linear:issue-to-pr\` | User | \`<ISSUE-ID> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced\\|full>] [--adversarial-review] [--launch-confirmed] [--ship] [--rebase\\|--no-rebase] $flags\`"
+}
+
 @test "Linear issue to PR defaults remediation to two cycles and honors --cycles" {
 	run bash -c '
     set -e
@@ -188,7 +218,7 @@
     child="skills/linear:issue-implement/SKILL.md"
     branch_setup="skills/linear:issue-implement/references/branch-setup.md"
 
-    grep -qF "argument-hint: \"<ISSUE-ID> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced|full>] [--adversarial-review] [--launch-confirmed] [--ship] [--rebase|--no-rebase]\"" "$parent"
+    grep -qF "argument-hint: \"<ISSUE-ID> [--continue]" "$parent"
     grep -qF "Stop on any unrelated or ambiguous path" "$parent"
     grep -qF "require \`{confirmed-state-id}\` to equal \`{target-status-id}\`" "$parent"
     grep -qF "issue no Linear write" "$parent"

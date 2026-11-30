@@ -26,6 +26,8 @@ Two things hold across these skills. When a run cannot decide something safely, 
 
 You get a branch with the implementation committed, a [final report](#final-reports) that starts with what you need to check or decide, and with `--ship` an open Pull Request whose checks pass.
 
+Choose a model and reasoning effort independently for each phase. Use `--implementation-model` and `--implementation-effort` for implementation, and `--review-model` and `--review-effort` for review convergence, including its fixes and post-CI validation. CI and Pull Request feedback fixes keep the session's model and effort. You can set effort alone to run both phases on the session model at different levels. [Options and examples](usage/linear-issue-to-pr.md#options).
+
 ### Before Implementation
 
 Before implementation, `issue-to-pr` validates Linear's target branch and verifies that it has no existing Pull Request or remote branch on `origin`. A normal invocation requires a clean tree.

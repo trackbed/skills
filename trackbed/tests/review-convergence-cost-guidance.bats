@@ -202,8 +202,8 @@ PY
 		"Both are review-convergence controls: never pass them to the validator."
 	require_phrases "$LINEAR_SKILL" \
 		"[--depth {depth}] [--adversarial-review] [--isolated] --requirements {issue-requirements}" \
-		"run the invocation inside one delegated agent on this session's model and add \`--isolated\`" \
-		'On Codex, or when nesting is unavailable, invoke the skill directly without `--isolated`.'
+		'When the phase settings require a separate agent, launch it with those settings and add `--isolated`' \
+		'direct invocation without `--isolated` on Codex or when nesting is unavailable'
 	require_phrases "$SHARED_SHIPPING" 'Also pass `--depth {prior-depth}`' 'Never forward `--rounds` or `--cycles` here'
 	require_phrases "$POLICY" 'When `ISOLATED=true`, the caller already runs this whole invocation inside one delegated agent'
 }
