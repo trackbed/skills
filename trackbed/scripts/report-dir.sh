@@ -54,21 +54,25 @@ if [ "$mode" = find ]; then
 fi
 
 # A nested checkout, such as an agent worktree, inherits the variable but is not the workspace.
+report_dir="$root"
 if [ -n "$workspace" ] \
   && [ "$(cd "$workspace" 2> /dev/null && pwd -P)" = "$root" ] \
   && [ ! -L "$context" ] \
   && { [ -d "$context" ] || [ ! -e "$context" ]; } \
   && git -C "$root" check-ignore --no-index -q -- .context/ 2> /dev/null; then
-  for name in "$@"; do
-    report="$context/$name"
-    if [ -L "$report" ] || { [ -e "$report" ] && [ ! -f "$report" ]; } \
-      || ! git -C "$root" check-ignore -q -- ".context/$name"; then
-      printf 'Unsafe report path: %s\n' "$report" >&2
-      exit 1
-    fi
-  done
-  mkdir -p "$context"
-  printf '%s\n' "$context"
-else
-  printf '%s\n' "$root"
+  report_dir="$context"
 fi
+
+for name in "$@"; do
+  report="$report_dir/$name"
+  if [ -L "$report" ] || { [ -e "$report" ] && [ ! -f "$report" ]; } \
+    || { [ "$report_dir" = "$context" ] && ! git -C "$root" check-ignore -q -- ".context/$name"; }; then
+    printf 'Unsafe report path: %s\n' "$report" >&2
+    exit 1
+  fi
+done
+
+if [ "$report_dir" = "$context" ]; then
+  mkdir -p "$context"
+fi
+printf '%s\n' "$report_dir"

@@ -648,7 +648,7 @@
       "contains": [
         "Honor explicit `REVIEW_SOURCE=local` or `REVIEW_SOURCE=online` selection before considering chat context",
         "In auto mode, prefer a structured review in the immediately preceding assistant message when the current request refers to it",
-        "if chat or payload content carries `Review producer: trackbed:pr:overengineering-review`, write to `OVERENGINEERING_REVIEW_OVERVIEW.md`"
+        "if chat or payload content carries `Review producer: trackbed:pr:overengineering-review`, use the overengineering output path from `resolution-output.md`"
       ]
     },
     {

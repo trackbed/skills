@@ -51,7 +51,7 @@ git check-ignore -q -- "$SHOT_DIR/" || exit 1
 mkdir -p "$SHOT_DIR" || exit 1
 ```
 
-The directory sits under the project root so the page can load the images by relative path. If setup fails or Git reports the directory is eligible for staging, skip screenshots and record why. Directories from earlier runs stay until `/trackbed:workflow:cleanup-artifacts` removes them.
+The directory sits under the project root. If setup fails or Git reports the directory is eligible for staging, skip screenshots and record why. Directories from earlier runs stay until `/trackbed:workflow:cleanup-artifacts` removes them.
 
 ## 4. Capture
 
@@ -74,6 +74,6 @@ Run `"{tree-fingerprint}"` immediately before and after each capture pass, inclu
 
 ## 5. Record
 
-For each change, fill the `Shown at` and `Screenshots` fields from `assets/applied-changes-format.md`: the relative paths of both images, or `none` followed by the reason. Fill the `Screenshots` line of `## Changes Applied` with the app URL, the viewport, and how many changes have a pair.
+For each change, fill the `Shown at` and `Screenshots` fields from `assets/applied-changes-format.md`: the repository-relative paths of both images, or `none` followed by the reason. Fill the `Screenshots` line of `## Changes Applied` with the app URL, the viewport, and how many changes have a pair.
 
-On the walkthrough page, a change with a pair shows both images in its comparison, and a change without one shows its `Before` and `After` text there instead, with the reason in the caption. Never draw, retouch, or mock up a side.
+In the walkthrough HTML, set each image’s `href` and `src` relative to the page directory. Prefix repository-relative screenshot paths with `../` when the page is in `.context/`. A change with a pair shows both images in its comparison, and a change without one shows its `Before` and `After` text there instead, with the reason in the caption. Never draw, retouch, or mock up a side.

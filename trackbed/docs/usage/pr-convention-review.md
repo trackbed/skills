@@ -29,7 +29,7 @@ Use it to check whether your branch and uncommitted work depart from how the cod
 
 ## What you get
 
-- `CONVENTION_REVIEW_OVERVIEW.md` in the project root. Findings are grouped as critical, important, and suggestions, each with its location, confidence, the rule or example files it departs from, and a minimal fix.
+- `CONVENTION_REVIEW_OVERVIEW.md` in the workspace’s Git-ignored `.context/` in Conductor or in the project root otherwise. Findings are grouped as critical, important, and suggestions, each with its location, confidence, the rule or example files it departs from, and a minimal fix.
 - The same report lists areas where the codebase itself has no single convention, older drift it noticed but left alone, findings it filtered out, and what the change gets right.
 - A closing summary with the counts. In a Conductor workspace, findings that have a file and line are also posted as comments on the diff: critical and important ones always, and suggestions when fewer than 10 such findings exist.
 - When a report from an earlier run exists, findings you already addressed are not raised again, and the others are carried forward while they still apply.

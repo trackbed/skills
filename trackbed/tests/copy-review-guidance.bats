@@ -55,6 +55,9 @@ write_screenshot_preparation() {
 }
 
 @test "applying commits nothing and touches only the finding's text" {
+  assert_required_text "$SKILL" \
+    'Look for the previous report in `REPORT_DIR` first.' \
+    'If absent, check the other location, the project root or its Git-ignored `.context/`.'
   local phrase
   for phrase in \
     '**Nothing is committed.** Do not stage, commit, stash, reset, check out, or push.' \
@@ -82,10 +85,10 @@ write_screenshot_preparation() {
   done
   # A rerun must not undo the user's revert. The decision is read in Step 2, which both modes run before the
   # report is replaced, and is carried into every new report under one unchanged marker.
-  grep -qF '5. When `COPY_REVIEW_OVERVIEW.md` exists, read its `## Reverted by Request` section' "$SKILL"
+  grep -qF '5. From the previous report selected under Report Location, when present, read its `## Reverted by Request` section' "$SKILL"
   grep -qF 'Preserve every decision from Step 2 in `## Reverted by Request`, using `assets/applied-changes-format.md`, even when the new scope or threshold omits the finding.' "$SKILL"
   grep -qF 'match decisions by file, enclosing component, and original text' "$SKILL"
-  [ "$(grep -n '^5. When `COPY_REVIEW_OVERVIEW.md` exists' "$SKILL" | cut -d: -f1)" -lt "$(grep -n '^### Step 3:' "$SKILL" | cut -d: -f1)" ]
+  [ "$(grep -n '^5. From the previous report selected under Report Location' "$SKILL" | cut -d: -f1)" -lt "$(grep -n '^### Step 3:' "$SKILL" | cut -d: -f1)" ]
   grep -qF 'A finding Step 2 carried forward as reverted by the user keeps its `acknowledged` status and is never edited again.' "$APPLY"
   grep -qF '| Carried forward as reverted by the user | `acknowledged` | unchanged: `Acknowledged — change reverted at the user'"'"'s request` |' "$APPLY"
 }
@@ -206,6 +209,9 @@ write_screenshot_preparation() {
 }
 
 @test "screenshots stay out of commits and are registered for cleanup" {
+  assert_required_text "$CAPTURE" \
+    '`href` and `src` relative to the page directory.' \
+    'Prefix repository-relative screenshot paths with `../` when the page is in `.context/`.'
   run python3 - "$REPO_DIR/skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml" <<'PY'
 import json
 import pathlib

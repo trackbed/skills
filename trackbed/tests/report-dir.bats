@@ -36,6 +36,42 @@ setup() {
 	[ ! -e "$REPO/.context" ]
 }
 
+@test "all PR review report stems keep Markdown and HTML out of Conductor git status" {
+	cd "$REPO"
+	git add .gitignore
+	git -c user.name=Test -c user.email=test@example.com commit -qm "Ignore workspace artifacts"
+
+	for stem in PRODUCT_REVIEW_OVERVIEW GITHUB_PR_REVIEW_OVERVIEW GITHUB_STACK_REVIEW_OVERVIEW \
+		GITHUB_REVIEW_REPLY_PLAN CONVENTION_REVIEW_OVERVIEW OVERENGINEERING_REVIEW_OVERVIEW COPY_REVIEW_OVERVIEW; do
+		run "$HELPER" --files "$stem.md" "$stem.html"
+		[ "$status" -eq 0 ]
+		[ "$output" = "$REPO" ]
+
+		CONDUCTOR_WORKSPACE_PATH="$REPO" run "$HELPER" --files "$stem.md" "$stem.html"
+		[ "$status" -eq 0 ]
+		[ "$output" = "$REPO/.context" ]
+		touch "$output/$stem.md" "$output/$stem.html"
+	done
+
+	run git status --porcelain --untracked-files=all
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+}
+
+@test "validates the requested report paths independently of the code review report" {
+	mkdir "$REPO/.context"
+	ln -s "$REPO/.gitignore" "$REPO/.context/REVIEW_OVERVIEW.md"
+	cd "$REPO"
+	export CONDUCTOR_WORKSPACE_PATH="$REPO"
+	run "$HELPER" --files GITHUB_REVIEW_REPLY_PLAN.md GITHUB_REVIEW_REPLY_PLAN.html
+	[ "$status" -eq 0 ]
+
+	ln -s "$REPO/.gitignore" "$REPO/.context/GITHUB_REVIEW_REPLY_PLAN.html"
+	run "$HELPER" --files GITHUB_REVIEW_REPLY_PLAN.md GITHUB_REVIEW_REPLY_PLAN.html
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Unsafe report path:"*"GITHUB_REVIEW_REPLY_PLAN.html"* ]] || false
+}
+
 @test "an empty workspace variable returns the project root" {
 	cd "$REPO"
 	CONDUCTOR_WORKSPACE_PATH="" run "$HELPER" </dev/null
@@ -50,6 +86,15 @@ setup() {
 	[ "$status" -eq 0 ]
 	[ "$output" = "$REPO" ]
 	[ ! -e "$REPO/.context" ]
+}
+
+@test "rejects an unsafe report path when Conductor falls back to the project root" {
+	: >"$REPO/.gitignore"
+	ln -s "$REPO/.gitignore" "$REPO/GITHUB_REVIEW_REPLY_PLAN.md"
+	cd "$REPO"
+	CONDUCTOR_WORKSPACE_PATH="$REPO" run "$HELPER" --files GITHUB_REVIEW_REPLY_PLAN.md GITHUB_REVIEW_REPLY_PLAN.html
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Unsafe report path:"*"GITHUB_REVIEW_REPLY_PLAN.md"* ]] || false
 }
 
 @test "a checkout other than the workspace returns its own project root" {
@@ -176,8 +221,8 @@ setup() {
 	[ "$output" = "$PLAIN" ]
 }
 
-@test "rejects arguments" {
-	run "$HELPER" extra </dev/null
+@test "rejects filenames with a directory component" {
+	run "$HELPER" --files ../REVIEW_OVERVIEW.md </dev/null
 	[ "$status" -eq 2 ]
 	[[ "$output" == *"Usage: report-dir.sh"* ]] || false
 }

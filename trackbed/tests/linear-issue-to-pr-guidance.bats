@@ -547,6 +547,16 @@ PYTEST
 }
 
 @test "overengineering report lifecycle remains run-scoped and fails closed after extraction" {
+	load 'test_helper/common'
+	assert_required_text "$BATS_TEST_DIRNAME/../skills/pr:review-convergence/references/review-convergence.md" \
+		'report-dir.sh" --files OVERENGINEERING_REVIEW_OVERVIEW.md OVERENGINEERING_REVIEW_OVERVIEW.html' \
+		'Before each normal invocation, require the destination to be absent, including on the first round.' \
+		'Tell the gate to skip standalone previous-report discovery.' \
+		'tell the gate to skip previous-report discovery so no lifecycle file is read or created.'
+	assert_required_text "$BATS_TEST_DIRNAME/../skills/pr:overengineering-review/SKILL.md" \
+		'For validation-only convergence, skip report-directory resolution and previous-report lookup.'
+	assert_required_text "$BATS_TEST_DIRNAME/../skills/pr:convention-review/SKILL.md" \
+		'skip this step and use an empty previous-finding set.'
 	run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
@@ -559,8 +569,7 @@ PYTEST
     grep -qF "must never be inherited" "$policy"
     grep -qF "OVERENGINEERING_LIFECYCLE_ESTABLISHED=false" "$policy"
     grep -qF "Stop instead of deleting when that archived path is not a regular, non-symlink file." "$policy"
-    grep -qF "root path is absent and the archived path is a regular, non-symlink file" "$policy"
-    grep -qF "stop rather than overwriting either location or copying ambiguous state" "$policy"
+    grep -qF "destination is absent and the archived path is a regular, non-symlink file" "$policy"
     grep -qF "Set \`OVERENGINEERING_LIFECYCLE_ESTABLISHED=true\` as soon as the gate'"'"'s first report is archived." "$policy"
     grep -qF "Start the gate without a report only while that flag is still \`false\`" "$policy"
     grep -qF "if the archived report is missing while the flag is \`true\`, stop" "$policy"

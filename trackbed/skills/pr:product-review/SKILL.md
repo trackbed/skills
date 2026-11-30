@@ -26,6 +26,10 @@ If `$ARGUMENTS` contains `--visual`, set `VISUAL_REPORT=true` and remove that fl
 
 Before aggregation, when `DIFF_COMMENTS=true`, `CONDUCTOR_WORKSPACE_ID` is set, and `mcp__conductor__DiffComment` is already present in the current tool set, read and follow `references/conductor-diff-comments.md` while building the canonical finding set. Preserve its projection identities through ordinal ID assignment for the post-audit projection, including in Team Mode. Detect tools by presence; never call one merely to probe availability.
 
+## Report Location
+
+Run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files PRODUCT_REVIEW_OVERVIEW.md PRODUCT_REVIEW_OVERVIEW.html)" || exit 1` from the project checkout. The helper selects the workspace’s Git-ignored `.context/` in Conductor and the project root otherwise. Write `PRODUCT_REVIEW_OVERVIEW.md` and its optional HTML page in `REPORT_DIR`. Look for the previous report in `REPORT_DIR` first. If absent, check the other location, the project root or its Git-ignored `.context/`. Use a `.context/` copy only when it is a regular, Git-ignored file and neither it nor its parent directory is a symlink. Use these paths in standard and Team Mode.
+
 ## Team Mode
 
 If `$ARGUMENTS` contains `--team`, remove that flag, read `references/team-mode.md`, and follow that workflow instead of the standard workflow below. Pass the remaining arguments through as the team-mode arguments. After its final aggregated audit succeeds, run `Post Conductor Diff Comments` below and then stop. When `VISUAL_REPORT=true`, also run `Write the Visual Report` below before stopping.
@@ -116,7 +120,7 @@ No UI/UX changes detected to audit.
 
 ### Step 4: Check for Previous Audit
 
-If `PRODUCT_REVIEW_OVERVIEW.md` exists in the project root:
+If a previous `PRODUCT_REVIEW_OVERVIEW.md` was found:
 
 - Parse previously addressed findings (file path, line number, issue description, action taken)
 - Store for filtering in Step 9
@@ -307,7 +311,7 @@ If `INLINE_MODE=true`:
 - Reply with the full audit inline using the report format from `assets/product-review-report-format.md`
 - Do **not** create or update `PRODUCT_REVIEW_OVERVIEW.md`
 
-Otherwise, write to `PRODUCT_REVIEW_OVERVIEW.md` in the project root using the report format from `assets/product-review-report-format.md`. Include every section even if empty (with count of 0), except those the format marks as omittable.
+Otherwise, write to `PRODUCT_REVIEW_OVERVIEW.md` in `REPORT_DIR` using the report format from `assets/product-review-report-format.md`. Include every section even if empty (with count of 0), except those the format marks as omittable.
 
 In both modes, add the stacked Pull Request reference's `Stack:` line under the report title when the stack context is `stacked` or `unknown`.
 

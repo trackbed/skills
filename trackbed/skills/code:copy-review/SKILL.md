@@ -14,6 +14,10 @@ Audit the full codebase for unnecessary UI text when invoked on the resolved bas
 
 **Shared rubric:** Read `references/copy-review-rubric.md` before filtering files or launching reviewers. It defines UI-relevant file rules, redundancy categories, confidence/severity rules, finding format, and exclusions.
 
+## Report Location
+
+Run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files COPY_REVIEW_OVERVIEW.md COPY_REVIEW_OVERVIEW.html)" || exit 1` from the project checkout. The helper selects the workspace’s Git-ignored `.context/` in Conductor and the project root otherwise. Write `COPY_REVIEW_OVERVIEW.md` and its optional HTML page in `REPORT_DIR`. Look for the previous report in `REPORT_DIR` first. If absent, check the other location, the project root or its Git-ignored `.context/`. Use a `.context/` copy only when it is a regular, Git-ignored file and neither it nor its parent directory is a symlink. Use the selected previous path for `--revert` and the output path for `--apply`.
+
 ## Review Workflow
 
 ### Step 1: Parse Arguments
@@ -64,7 +68,7 @@ Before parsing the review arguments, take the flags that belong to fixing:
 2. Read any repo-root project instruction files if present (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, markdown instruction files in repo-root `.claude/`, or equivalents).
 3. Extract initial UI stack, component library, design system, target audience, and content strategy conventions from those repo-root instruction files and the surrounding UI code.
 4. Pass the rubric and merged conventions to the reviewer agent, and instruct it to prioritize documented conventions over generic best practices.
-5. When `COPY_REVIEW_OVERVIEW.md` exists, read its `## Reverted by Request` section and any earlier finding marked `Action taken: Acknowledged — change reverted at the user's request`. In either mode, match decisions by file, enclosing component, and original text. Carry the `acknowledged` status and action into matching findings so Step 10 leaves them alone.
+5. From the previous report selected under Report Location, when present, read its `## Reverted by Request` section and any earlier finding marked `Action taken: Acknowledged — change reverted at the user's request`. In either mode, match decisions by file, enclosing component, and original text. Carry the `acknowledged` status and action into matching findings so Step 10 leaves them alone.
 
 ### Step 3: PR/Local Diff Mode — Resolve Base Branch and Identify UI-Relevant Changed Files
 
@@ -98,7 +102,7 @@ No UI copy to review.
 
 ### Step 4: Check for Previous Review
 
-In diff review mode, if `COPY_REVIEW_OVERVIEW.md` exists in the project root:
+In diff review mode, if a previous `COPY_REVIEW_OVERVIEW.md` was found:
 
 - Parse previously addressed findings (file path, line number, issue description, action taken)
 - Store for filtering in Step 8
@@ -164,7 +168,7 @@ When `SCAN_MODE=false`:
 
 ### Step 8: Filter Previously Addressed Findings
 
-In diff review mode, if `COPY_REVIEW_OVERVIEW.md` was found in Step 4:
+In diff review mode, if Step 4 found a previous `COPY_REVIEW_OVERVIEW.md`:
 
 - Cross-reference validated findings against previously addressed findings
 - **Only filter** if the finding is essentially the same issue:
@@ -203,7 +207,7 @@ If `INLINE_MODE=true`:
 
 Otherwise:
 
-- Write to `COPY_REVIEW_OVERVIEW.md` in the project root using the report format from `assets/copy-review-report-format.md`.
+- Write to `COPY_REVIEW_OVERVIEW.md` in `REPORT_DIR` using the report format from `assets/copy-review-report-format.md`.
 - In codebase scan mode, replace the report's base-branch metadata with the requested scope and file count, include a "Patterns & Themes" section, and overwrite any prior overview because the file represents the latest scan.
 - Include all sections even if empty (with count of 0)
 - Treat the file as a working artifact that should **not** be committed and can be cleaned up by `/trackbed:workflow:cleanup-artifacts`
@@ -253,7 +257,7 @@ Organize findings summary in the terminal output:
 - Verification: {result}
 - Screenshots: {X of X changes | skipped (reason) | not requested}
 
-Report output: {inline reply | COPY_REVIEW_OVERVIEW.md}
+Report output: {inline reply | absolute report path}
 
 To resolve findings: `/trackbed:pr:resolve-review`
 To undo a change (only with --apply): `/trackbed:code:copy-review --revert <finding-ids>`

@@ -1702,7 +1702,7 @@ for phrase in [
     "**Each layer stands on its own.**",
     "**Foundations first:**",
     "Never post it.",
-    "`GITHUB_STACK_REVIEW_OVERVIEW.md` at `ORIG_ROOT`",
+    "`REPORT_PATH` resolved from `ORIG_ROOT` in Step 1",
 ]:
     assert phrase in mode, phrase
 assert "- GitHub writes: none" in template
@@ -2027,8 +2027,8 @@ import sys
 skill = open(sys.argv[1], encoding="utf-8").read()
 registry = json.load(open(sys.argv[2], encoding="utf-8"))
 step0 = skill[skill.index("## Step 0:"):skill.index("## Step 1:")]
-assert "Set `PLAN_FILE` to `.context/GITHUB_REVIEW_REPLY_PLAN.md` when `CONDUCTOR_WORKSPACE_PATH` is set" in step0
-assert "and to `GITHUB_REVIEW_REPLY_PLAN.md` otherwise" in step0
+assert 'scripts/report-dir.sh" --files GITHUB_REVIEW_REPLY_PLAN.md GITHUB_REVIEW_REPLY_PLAN.html' in step0
+assert "Set `PLAN_FILE` to `$REPORT_DIR/GITHUB_REVIEW_REPLY_PLAN.md`" in step0
 step7 = skill[skill.index("## Step 7:"):skill.index("## Step 8:")]
 assert "create or update `PLAN_FILE` with this structure:" in step7
 assert "in the project root with this structure" not in skill

@@ -135,7 +135,11 @@ After identifying the changed files, build the documented-rule baseline:
 
 ### Step 4: Check for Previous Review
 
-If `CONVENTION_REVIEW_OVERVIEW.md` exists in the project root:
+When delegated by `trackbed:pr:review-convergence` with `--inline`, skip this step and use an empty previous-finding set.
+
+Run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files CONVENTION_REVIEW_OVERVIEW.md CONVENTION_REVIEW_OVERVIEW.html)" || exit 1` from the project checkout. The helper selects the workspace’s Git-ignored `.context/` in Conductor and the project root otherwise. Write `CONVENTION_REVIEW_OVERVIEW.md` and its optional HTML page in `REPORT_DIR`. Look for the previous report in `REPORT_DIR` first. If absent, check the other location, the project root or its Git-ignored `.context/`. Use a `.context/` copy only when it is a regular, Git-ignored file and neither it nor its parent directory is a symlink.
+
+If a previous `CONVENTION_REVIEW_OVERVIEW.md` was found:
 
 - Read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md`, the shared finding fields, statuses, and previous-review rules.
 - Parse all findings, including finding ID, location, issue description, `Resolution status`, action taken, and evidence when available. Normalize and infer statuses as the shared Statuses section says.
@@ -193,7 +197,7 @@ If no separate agent runtime is available, perform the convention review, refuta
 
 ### Step 8: Filter Previously Addressed Findings
 
-If `CONVENTION_REVIEW_OVERVIEW.md` was found in Step 4:
+If Step 4 found a previous `CONVENTION_REVIEW_OVERVIEW.md`:
 
 - Cross-reference validated findings against every parseable previous finding, and apply the Previous-review rules in `finding-lifecycle.md`. Match "the same issue" by the same file, the same enclosing function, component, or block (not raw line distance; refactors and formatters shift line numbers), and the same root cause.
 - **Filter as previously addressed only** when the previous finding has `Resolution status: addressed` and is the same issue.
@@ -231,7 +235,7 @@ If `INLINE_MODE=true`:
 
 Otherwise:
 
-- Write the report to `CONVENTION_REVIEW_OVERVIEW.md` in the project root
+- Write the report to `CONVENTION_REVIEW_OVERVIEW.md` in `REPORT_DIR`
 - Include all sections even if empty (with count of 0)
 - Treat the file as a working artifact that should **not** be committed and can be cleaned up by `/trackbed:workflow:cleanup-artifacts`
 
@@ -274,7 +278,7 @@ Organize the findings summary in the terminal output:
 - Split practice observations: X
 - Noticed but not touching: X
 
-Report output: {inline reply | CONVENTION_REVIEW_OVERVIEW.md}
+Report output: {inline reply | absolute report path}
 Reviewers launched: {N}
 
 To resolve findings: `/trackbed:pr:resolve-review`
