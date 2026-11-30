@@ -137,3 +137,12 @@
   [[ "$scoped_plan_text" == *'In initial lifecycle mode, immediately after every proven push use the atomic archive update contract above to replace only the archived workflow-state checkpoint head/tree'* ]] || false
   [[ "$scoped_plan_text" == *'never adding an execution result'* ]] || false
 }
+
+@test "fixup and consolidation call the packaged rewrite helper" {
+  for flow in fixup-flow consolidation-flow; do
+    local reference="$BATS_TEST_DIRNAME/../skills/pr:fix-ci/references/$flow.md"
+    grep -F 'rewrite.py" prepare --mode' "$reference"
+    grep -F 'rewrite.py" publish --state "$REWRITE_STATE"' "$reference"
+    ! grep -E '^```(bash|sh|shell|zsh)' "$reference" || false
+  done
+}

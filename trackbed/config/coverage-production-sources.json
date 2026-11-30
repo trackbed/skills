@@ -175,6 +175,7 @@
       "trackbed/skills/linear:issue-to-pr/scripts/preflight.py",
       "trackbed/skills/linear:next/scripts/cloud-launch.py",
       "trackbed/skills/pr:create/scripts/pr-create-preflight.py",
+      "trackbed/skills/pr:fix-ci/scripts/rewrite.py",
       "trackbed/skills/workflow:suggest-next/scripts/inventory.py",
       "trackbed/skills/pr:shape-up/scripts/shape-snapshot.py",
       "trackbed/skills/pr:review-queue/scripts/author-queue.py",

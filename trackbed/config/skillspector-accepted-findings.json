@@ -35,26 +35,18 @@
     {
       "path": "trackbed/skills/pr:fix-ci/SKILL.md",
       "rule_id": "TM1",
-      "reason": "Re-reviewed false-positive TM1 findings: every flagged --no-verify occurrence explicitly forbids bypassing hooks or gates, requires root-cause fixes, and stops for user approval before any justified disablement. Re-reviewed on 2026-10-28 after later edits: the flagged --no-verify occurrence is still in the list of prohibited silent gate bypasses.",
+      "reason": "Re-reviewed TM1 false positive after extracting the rewrite helper. The sole match explicitly prohibits bypassing hooks and requires fixing the underlying failure.",
       "owner": "kramme",
       "accepted_at": "2026-10-28",
-      "review_after": "2026-11-27"
+      "review_after": "2026-12-30"
     },
     {
-      "path": "trackbed/skills/pr:fix-ci/references/consolidation-flow.md",
-      "rule_id": "TM1",
-      "reason": "Re-reviewed intentional TM1 finding for post-consolidation publication: history rewriting requires an unshared branch or explicit collaborator coordination, and the push uses force-with-lease for ordinary branches or a restack followed by atomic gh stack push for stacked branches. Re-reviewed on 2026-10-28: content unchanged since the 2026-09-27 renewal, and the CI-pinned SkillSpector scan still reports only the matches described above.",
+      "path": "trackbed/skills/pr:fix-ci/scripts/rewrite.py",
+      "rule_id": "OH1",
+      "reason": "The flagged subprocess call receives an explicit argument vector with shell execution disabled. PR base names and remote lease observations are checked before reuse, paths are passed as literal Git pathspecs, and the sequence editor quotes only a helper-created temporary path. Diagnostics are serialized to JSON and treated as data.",
       "owner": "kramme",
-      "accepted_at": "2026-10-28",
-      "review_after": "2026-11-27"
-    },
-    {
-      "path": "trackbed/skills/pr:fix-ci/references/fixup-flow.md",
-      "rule_id": "TM1",
-      "reason": "Re-reviewed intentional TM1 finding for autosquash publication: history rewriting requires an unshared branch or explicit collaborator coordination, and the push uses force-with-lease for ordinary branches or a restack followed by atomic gh stack push for stacked branches. Re-reviewed on 2026-10-28 after later edits: the push still runs only when the branch is unshared or the user confirmed collaborator coordination, and it still uses --force-with-lease or a restack followed by gh stack push.",
-      "owner": "kramme",
-      "accepted_at": "2026-10-28",
-      "review_after": "2026-11-27"
+      "accepted_at": "2026-11-30",
+      "review_after": "2026-12-30"
     },
     {
       "path": "trackbed/skills/git:recreate-commits/SKILL.md",

@@ -707,20 +707,15 @@ run_documented_stack_checkout() {
 	! grep -F 'run `trackbed:pr:generate-description` per PR' "$stack_skill" || false
 }
 
-@test "history rewrite flows restack before their stack-wide push" {
-	local flow
-	for flow in \
-		"$REPO_ROOT/skills/pr:fix-ci/SKILL.md" \
-		"$REPO_ROOT/skills/pr:fix-ci/references/fixup-flow.md" \
-		"$REPO_ROOT/skills/pr:fix-ci/references/consolidation-flow.md"; do
-		local rebase_line
-		local push_line
-		rebase_line=$(grep -n 'gh stack rebase --upstack --no-trunk' "$flow" | tail -1 | cut -d: -f1)
-		push_line=$(grep -n '^[[:space:]]*python3 .*stack-publication.py.* publish' "$flow" | tail -1 | cut -d: -f1)
-		[ -n "$rebase_line" ]
-		[ -n "$push_line" ]
-		[ "$rebase_line" -lt "$push_line" ]
-	done
+@test "regular CI fixes restack before their stack-wide push" {
+	local flow="$REPO_ROOT/skills/pr:fix-ci/SKILL.md"
+	local rebase_line
+	local push_line
+	rebase_line=$(grep -n 'gh stack rebase --upstack --no-trunk' "$flow" | tail -1 | cut -d: -f1)
+	push_line=$(grep -n '^[[:space:]]*python3 .*stack-publication.py.* publish' "$flow" | tail -1 | cut -d: -f1)
+	[ -n "$rebase_line" ]
+	[ -n "$push_line" ]
+	[ "$rebase_line" -lt "$push_line" ]
 }
 
 @test "fixup restacks locally without publishing the stack" {
