@@ -258,6 +258,28 @@
       ]
     },
     {
+      "id": "rebuild-assessment",
+      "paths": ["REBUILD_ASSESSMENT.md"],
+      "report_dir": true,
+      "produced_by": "code:rebuild-assessment",
+      "stage": "A rebuild assessment recommends a course or identifies the evidence needed to decide.",
+      "next": [
+        {
+          "skill": "visual:decisions",
+          "args": "<report-path>",
+          "when": "walk through the verdicts and record a choice for each"
+        },
+        {
+          "skill": "docs:adr",
+          "when": "record the course that was chosen"
+        },
+        {
+          "skill": "discovery:interview",
+          "when": "plan a redesign or rebuild the report recommends"
+        }
+      ]
+    },
+    {
       "id": "wayfinder-map",
       "paths": [".context/wayfinder/*/MAP.md"],
       "produced_by": "discovery:wayfinder",

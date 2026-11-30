@@ -168,6 +168,16 @@
       "producer": "trackbed:code:outside-view"
     },
     {
+      "id": "rebuild-assessment",
+      "path": "REBUILD_ASSESSMENT.md",
+      "type": "file",
+      "report_dir": true,
+      "category": "working-dir",
+      "retention": "disposable",
+      "report_marker": "<!-- trackbed:code:rebuild-assessment -->",
+      "producer": "trackbed:code:rebuild-assessment"
+    },
+    {
       "id": "refactor-opportunities-overview",
       "path": "REFACTOR_OPPORTUNITIES_OVERVIEW.md",
       "type": "file",

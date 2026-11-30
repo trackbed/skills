@@ -449,6 +449,38 @@ PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
 }
 
+@test "cleanup preserves a same-named file without the rebuild report marker" {
+	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" "$PLUGIN_ROOT" <<'PY'
+import importlib.util
+import pathlib
+import sys
+
+registry, work, helper, plugin_root = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("cleanup_registry", helper)
+c = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(c)
+
+entry = next(a for a in c.load(registry) if a["id"] == "rebuild-assessment")
+report = pathlib.Path(work, entry["path"])
+template = pathlib.Path(
+    plugin_root, "skills/code:rebuild-assessment/assets/report-template.md"
+).read_text()
+
+for content in ("# My assessment\n\nManual notes.\n", f"# My notes\n\nA quotation:\n{entry['report_marker']}\n"):
+    report.write_text(content)
+    assert not c.candidates([entry], work, work), "selected a file without a valid marker"
+
+report.write_text(template)
+selected = c.candidates([entry], work, work)
+assert selected == [entry], "the producer's report was not selected"
+
+report.write_text("# My assessment\n\nManual notes.\n")
+c.delete(selected[0], work, work)
+assert report.exists(), "a selected file lost its marker but was still deleted"
+PY
+	[ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
 @test "auto mode selects only working-dir disposables" {
 	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" <<'PY'
 import importlib.util

@@ -5,6 +5,7 @@ Use it to delete the working files that trackbed skills leave behind: review, au
 ## Before you run it
 
 - Install `trash` so deleted files can be restored from the system Trash. Without it, files are deleted permanently after a second confirmation and directories are skipped.
+- Cleanup selects `REBUILD_ASSESSMENT.md` only when it carries the rebuild-assessment report marker below its title. This check also applies in `--auto` mode.
 
 ## Options
 

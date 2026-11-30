@@ -134,15 +134,15 @@ build_example() {
 
 @test "review and planning skills hand off with one synced sentence, and only when asked" {
 	local skill count=0
-	for skill in pr:code-review pr:product-review product:review qa code:refactor-opportunities code:audit-security discovery:strategic-inquiry code:breakdown-findings discovery:interview; do
+	for skill in pr:code-review pr:product-review product:review qa code:refactor-opportunities code:audit-security discovery:strategic-inquiry code:breakdown-findings discovery:interview code:rebuild-assessment; do
 		grep -qF 'Synced decision document handoff (keep aligned across report producers): when the user asks for a decision document, a walkthrough with options and recommendations, or a place to record their choices, finish this skill'"'"'s own output first and then invoke `trackbed:visual:decisions` with that output'"'"'s path; never invoke it unasked, never write that page yourself, and never act on a recorded choice without a new request.' "skills/$skill/SKILL.md" || {
 			echo "missing handoff: $skill"
 			return 1
 		}
 		count=$((count + 1))
 	done
-	[ "$count" -eq 9 ]
-	[ "$(grep -lF 'Synced decision document handoff' skills/*/SKILL.md | wc -l | tr -d ' ')" -eq 9 ]
+	[ "$count" -eq 10 ]
+	[ "$(grep -lF 'Synced decision document handoff' skills/*/SKILL.md | wc -l | tr -d ' ')" -eq 10 ]
 	grep -qF '"name": "decision-document-handoff"' scripts/synced-contracts.yaml
 	grep -qF 'use `trackbed:visual:decisions`; this skill explains and never records' skills/visual:explain/SKILL.md
 }
