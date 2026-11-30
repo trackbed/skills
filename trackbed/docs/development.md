@@ -136,7 +136,7 @@ make -C trackbed test-walkthrough-browser
 make -C trackbed test-python38-compatibility PYTHON38=python3.8
 ```
 
-The `Run hook tests` aggregate requires successful hook-matrix, browser-smoke, static-check, and Python 3.8 compatibility jobs. Failure, cancellation, or skipping any of them fails the aggregate. Other workflows, including the documentation site and isolated installer checks, retain their separate CI jobs.
+The `Run hook tests` aggregate requires successful hook-matrix, browser-smoke, static-check, and Python 3.8 compatibility jobs. It checks every job in its `needs` list with one generic check, so a job added to that list is required without another edit. Failure, cancellation, or skipping any of them fails the aggregate. Other workflows, including the documentation site and isolated installer checks, retain their separate CI jobs.
 
 The Linux and macOS system Bash jobs use `coverage` as their full Node and Python unit test run. It checks Node LCOV, combines Python traces from both discovery roots, and validates the Bats contract inventory. The jobs also run the measured smoke subset, and every hook-matrix job runs the Bats suite.
 

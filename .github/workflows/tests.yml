@@ -107,24 +107,18 @@ jobs:
     needs: [hooks, walkthrough-browser-smoke, lint, python38-compatibility]
     if: ${{ always() }}
     steps:
+      # Checks every job in `needs`, so a job added there is covered without another edit.
       - name: Check required test and static jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          if [ "${{ needs.lint.result }}" != "success" ]; then
-            echo "Static checks did not pass: ${{ needs.lint.result }}"
+          not_passed="$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")"
+          if [ -n "$not_passed" ]; then
+            echo "Required jobs did not pass:"
+            echo "$not_passed"
             exit 1
           fi
-          if [ "${{ needs.python38-compatibility.result }}" != "success" ]; then
-            echo "Python 3.8 compatibility did not pass: ${{ needs.python38-compatibility.result }}"
-            exit 1
-          fi
-          if [ "${{ needs.hooks.result }}" != "success" ]; then
-            echo "Hook test matrix did not pass: ${{ needs.hooks.result }}"
-            exit 1
-          fi
-          if [ "${{ needs.walkthrough-browser-smoke.result }}" != "success" ]; then
-            echo "Walkthrough browser smoke did not pass: ${{ needs.walkthrough-browser-smoke.result }}"
-            exit 1
-          fi
+          echo "All required jobs passed: $(jq -r 'keys | join(", ")' <<<"$NEEDS")"
 
   python38-compatibility:
     name: Run Python 3.8 compatibility smoke tests

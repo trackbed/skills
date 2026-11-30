@@ -13,7 +13,7 @@ const workflow = YAML.parse(
     "utf8",
   ),
 );
-/** @type {{needs: string[], if: string, steps: {run: string}[]}} */
+/** @type {{needs: string[], if: string, steps: {env?: Record<string, string>, run: string}[]}} */
 const aggregate = workflow.jobs["hooks-required"];
 const required = [
   "hooks",
@@ -21,41 +21,84 @@ const required = [
   "lint",
   "python38-compatibility",
 ];
+const statuses = ["failure", "cancelled", "skipped"];
 
-/** @param {Record<string, string>} results */
+/**
+ * Runs the aggregate's shell with fake dependency results, passed the way
+ * GitHub Actions passes `toJSON(needs)`.
+ * @param {Record<string, string>} results
+ */
 function runAggregate(results) {
-  const script = aggregate.steps
-    .map((step) => step.run)
-    .join("\n")
-    .replace(/\$\{\{ needs\.([\w-]+)\.result \}\}/g, (_, job) => results[job]);
+  const needs = Object.fromEntries(
+    Object.entries(results).map(([job, result]) => [
+      job,
+      { result, outputs: {} },
+    ]),
+  );
+  const env = { ...process.env };
+  for (const step of aggregate.steps) {
+    for (const [name, value] of Object.entries(step.env ?? {})) {
+      assert.equal(value, "${{ toJSON(needs) }}");
+      env[name] = JSON.stringify(needs, null, 2);
+    }
+  }
+  const script = aggregate.steps.map((step) => step.run).join("\n");
   assert.ok(
     !script.includes("${{"),
-    "all workflow expressions must be resolved",
+    "dependency results must reach the shell through toJSON(needs)",
   );
-  return spawnSync("bash", ["-e", "-c", script], { encoding: "utf8" });
+  return spawnSync("bash", ["-e", "-c", script], { encoding: "utf8", env });
 }
 
-test("required CI aggregate accepts successful jobs", () => {
-  assert.deepEqual([...aggregate.needs].sort(), [...required].sort());
+/**
+ * @param {string[]} jobs
+ * @param {Record<string, string>} [overrides]
+ */
+function resultsFor(jobs, overrides = {}) {
+  return {
+    ...Object.fromEntries(jobs.map((job) => [job, "success"])),
+    ...overrides,
+  };
+}
+
+test("required CI aggregate depends on the required jobs", () => {
+  for (const job of required) {
+    assert.ok(aggregate.needs.includes(job), `${job} must be in needs`);
+  }
   assert.equal(aggregate.if, "${{ always() }}");
-  const result = runAggregate(
-    Object.fromEntries(required.map((job) => [job, "success"])),
-  );
-  assert.equal(result.status, 0, result.stderr);
+});
+
+test("required CI aggregate accepts successful jobs", () => {
+  const result = runAggregate(resultsFor(aggregate.needs));
+  assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
 for (const job of required) {
-  for (const status of ["failure", "cancelled", "skipped"]) {
+  for (const status of statuses) {
     test(`required CI aggregate rejects ${job} ${status}`, () => {
-      const results = Object.fromEntries(
-        required.map((name) => [name, "success"]),
+      const result = runAggregate(
+        resultsFor(aggregate.needs, { [job]: status }),
       );
-      results[job] = status;
-      const result = runAggregate(results);
       assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(result.stdout, new RegExp(`^${job}: ${status}$`, "m"));
     });
   }
 }
+
+test("required CI aggregate checks a job added only to needs", () => {
+  const jobs = [...aggregate.needs, "newly-added-job"];
+  assert.equal(runAggregate(resultsFor(jobs)).status, 0);
+  for (const status of statuses) {
+    const result = runAggregate(
+      resultsFor(jobs, { "newly-added-job": status }),
+    );
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(
+      result.stdout,
+      new RegExp(`^newly-added-job: ${status}$`, "m"),
+    );
+  }
+});
 
 test("CI reuses local browser and compatibility entry points", () => {
   assert.ok(
