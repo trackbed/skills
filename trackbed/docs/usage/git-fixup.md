@@ -4,6 +4,7 @@ Use it when you have uncommitted changes that belong in commits already on your 
 
 ## Before you run it
 
+- Bash and Python 3 are available for the packaged helpers.
 - You are on a feature branch with commits ahead of its base, not on the base branch or a detached HEAD.
 - Nobody else has built on the branch's current commits.
 

@@ -18,6 +18,7 @@ quote_assignment() {
 
 emit_target() {
   quote_assignment PUSH_SOURCE_BRANCH "${PUSH_SOURCE_BRANCH-}"
+  quote_assignment PUSH_REMOTE "${PUSH_REMOTE-}"
   quote_assignment PUSH_REMOTE_URL "${PUSH_REMOTE_URL-}"
   quote_assignment PUSH_REMOTE_REF "${PUSH_REMOTE_REF-}"
   quote_assignment PUSH_LEASE_OID "${PUSH_LEASE_OID-}"

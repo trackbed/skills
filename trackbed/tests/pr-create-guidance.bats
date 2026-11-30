@@ -2,6 +2,8 @@
 
 load 'test_helper/common'
 
+bats_require_minimum_version 1.5.0
+
 extract_commit_and_include_block() {
 	python3 - "$1" "$2" <<'PY'
 import pathlib
@@ -14,24 +16,10 @@ pathlib.Path(sys.argv[2]).write_text(f"{block}\n")
 PY
 }
 
-extract_single_commit_fast_path_block() {
-	python3 - "$1" "$2" <<'PY'
-import pathlib
-import sys
-
-source = pathlib.Path(sys.argv[1]).read_text()
-section = source.split("\n## Single-Commit Fast Path\n", 1)[1].split("\n## ", 1)[0]
-block = section.split("```bash", 1)[1].split("```", 1)[0].strip()
-pathlib.Path(sys.argv[2]).write_text(f"{block}\n")
-PY
-}
-
 init_single_commit_fixture() {
 	repo="$BATS_TEST_TMPDIR/repo"
-	block="$BATS_TEST_TMPDIR/fast-path.sh"
-	MESSAGE_FILE="$BATS_TEST_TMPDIR/message.txt"
-	extract_single_commit_fast_path_block \
-		"$BATS_TEST_DIRNAME/../skills/git:recreate-commits/SKILL.md" "$block"
+	recreate_helper="$BATS_TEST_DIRNAME/../skills/git:recreate-commits/scripts/recreate.sh"
+	MESSAGE_FILE="$BATS_TEST_TMPDIR/message with spaces.txt"
 	init_test_git_repo "$repo"
 	cd "$repo"
 	RESET_POINT=$(git rev-parse HEAD)
@@ -131,38 +119,38 @@ file_mode() {
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     recreate="skills/git:recreate-commits/SKILL.md"
+    helper="skills/git:recreate-commits/scripts/recreate.sh"
 
     grep -qF "If \`IN_STACK=true\` and neither \`--manual\` nor \`--authorize-history-rewrite\` was passed, stop before the reset" "$recreate"
     grep -qF "When \`REQUIRE_UNSTACKED=true\` and \`--no-push\` was passed (the \`trackbed:pr:create\` delegation), skip this initial resolution and set \`IN_STACK=false\`" "$recreate"
     grep -qF "Under \`REQUIRE_UNSTACKED=true\`, any local or server-side membership is state drift" "$recreate"
     grep -qF "stop before the reset, even in auto mode or when \`--authorize-history-rewrite\` was passed" "$recreate"
     grep -qF "Do not reinterpret an unstacked-only parent authorization as approval to rewrite or restack multiple branches" "$recreate"
-    grep -qF "The branch joined a local or server-side stack after initial validation; stop before rewriting history." "$recreate"
-    grep -qF "Run the stack-revalidation block above only when the parsed agent state has \`REQUIRE_UNSTACKED=true\`" "$recreate"
-    grep -qF "Do not wrap it in a shell-local \`REQUIRE_UNSTACKED\` conditional" "$recreate"
+    grep -qF "The branch joined a local or server-side stack after initial validation; stop before rewriting history." "$helper"
+    grep -qF "Insert \`--require-unstacked\` immediately after \`verify-rewrite\` only when the parsed agent state has \`REQUIRE_UNSTACKED=true\`" "$recreate"
     ! grep -qF "\${REQUIRE_UNSTACKED:-false}" "$recreate" || false
-    latest_stack_line=$(grep -nF "LATEST_STACK_RESOLVED=" "$recreate" | tail -1 | cut -d: -f1)
+    latest_stack_line=$(grep -nF "recreate.sh\" verify-rewrite " "$recreate" | head -1 | cut -d: -f1)
     reset_line=$(grep -nF "git reset --hard \"\$RESET_POINT\"" "$recreate" | head -1 | cut -d: -f1)
     [ "$latest_stack_line" -lt "$reset_line" ]
-    grep -qF '/skills/git:recreate-commits/scripts/stack-branch-names.sh' "$recreate"
-    grep -qF "require its output to equal \`STACK_BRANCH_NAMES\` byte-for-byte" "$recreate"
+    grep -qF "stack-branch-names.sh" "$helper"
+    grep -qF "require the same number, order, and exact spelling of branches as in \`STACK_BRANCHES\`" "$recreate"
     grep -qF "enumerate every branch in \`STACK_BRANCHES\`" "$recreate"
     grep -qF "explicit confirmation authorizing both the reset and that restack" "$recreate"
     grep -qF "explicit confirmation authorizing that whole-stack push" "$recreate"
     grep -qF "A reset/restack confirmation does not also authorize publication" "$recreate"
-    grep -qF -- "--base-branch \"\$BASE_BRANCH\"" "$recreate"
-    grep -qF "[ \"\$(git symbolic-ref --quiet --short HEAD)\" = \"\$ORIGINAL_BRANCH\" ]" "$recreate"
-    grep -qF "verify-rewrite-state.sh" "$recreate"
+    grep -qF -- "--base-branch \"\$2\"" "$helper"
+    grep -qF "The current branch changed after base resolution; stop before rewriting history." "$helper"
+    grep -qF "verify-rewrite-state.sh" "$helper"
     publication="skills/pr:create/references/confirmation-and-creation.md"
     grep -qF "Do not publish or create a default-base Pull Request from stale unstacked authorization." "$publication"
     authorization_line=$(grep -nF "Do not publish or create a default-base Pull Request from stale unstacked authorization." "$publication" | cut -d: -f1)
     first_guard_line=$(grep -nF "FINAL_STACK_RESOLVED=" "$publication" | head -1 | cut -d: -f1)
     [ "$authorization_line" -lt "$first_guard_line" ]
-    grep -qF "The current branch changed after push-target resolution; stop before pushing." "$recreate"
+    grep -qF "The current branch changed after push-target resolution; stop before pushing." "$helper"
     grep -qF "without the captured ref-specific \`--force-with-lease\`" "$recreate"
-    grep -qF -- "--no-follow-tags" "$recreate"
-    grep -qF -- "--force-with-lease=\"\${PUSH_REMOTE_REF}:\${PUSH_LEASE_OID}\"" "$recreate"
-    grep -qF -- "-- \"\$PUSH_REMOTE_URL\" \"HEAD:\${PUSH_REMOTE_REF}\"" "$recreate"
+    grep -qF -- "--no-follow-tags" "$helper"
+    grep -qF -- "--force-with-lease=\"\$remote_ref:\$lease_oid\"" "$helper"
+    grep -qF -- "-- \"\$remote_url\" \"HEAD:\$remote_ref\"" "$helper"
     ! grep -qF "push with \`git push --force-with-lease\`" "$recreate" || false
     ! grep -qF "\`--auto\` alone is not authorization" "$recreate" || false
 	'
@@ -197,25 +185,23 @@ file_mode() {
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     recreate="skills/git:recreate-commits/SKILL.md"
+    helper="skills/git:recreate-commits/scripts/recreate.sh"
 
     [ "$(grep -c "^## Single-Commit Fast Path$" "$recreate")" -eq 1 ]
     grep -qF "If the Step 4 storyline is exactly one commit and no \`{branch_name}-clean\` branch is in use, follow \`## Single-Commit Fast Path\` instead of the reset and rebuild bullets below, then continue with Step 6." "$recreate"
     heading_line=$(grep -n "^## Single-Commit Fast Path$" "$recreate" | cut -d: -f1)
     routing_line=$(grep -nF "follow \`## Single-Commit Fast Path\`" "$recreate" | cut -d: -f1)
-    latest_stack_line=$(grep -nF "LATEST_STACK_RESOLVED=" "$recreate" | tail -1 | cut -d: -f1)
-    verify_line=$(grep -nF "scripts/verify-rewrite-state.sh\" \\" "$recreate" | tail -1 | cut -d: -f1)
+    latest_stack_line=$(grep -nF "recreate.sh\" verify-rewrite " "$recreate" | head -1 | cut -d: -f1)
     reset_line=$(grep -nF "git reset --hard \"\$RESET_POINT\"" "$recreate" | head -1 | cut -d: -f1)
     [ "$latest_stack_line" -lt "$routing_line" ]
-    [ "$verify_line" -lt "$routing_line" ]
     [ "$routing_line" -lt "$reset_line" ]
     [ "$latest_stack_line" -lt "$heading_line" ]
-    [ "$verify_line" -lt "$heading_line" ]
 
     section=$(awk "/^## Single-Commit Fast Path\$/{found=1; next} found && /^## /{exit} found" "$recreate")
-    grep -qF "git commit --amend --file=\"\$MESSAGE_FILE\"" <<<"$section"
-    grep -qF "git reset --soft \"\$RESET_POINT\"" <<<"$section"
-    grep -qF "git rev-list --no-merges --count" <<<"$section"
-    grep -qF "HEAD moved after revalidation; stop before rewording." <<<"$section"
+    grep -qF "recreate.sh\" single-commit " <<<"$section"
+    grep -qF "git reset --soft \"\$reset_point\"" "$helper"
+    grep -qF "git rev-list --no-merges --count" "$helper"
+    grep -qF "HEAD moved after revalidation; stop before rewording." "$helper"
     grep -qF "git diff \"\$ORIGINAL_TIP\" HEAD" <<<"$section"
     grep -qF "git reset --hard \"\$BACKUP_REF\"" <<<"$section"
     grep -qF "Never move or delete \`BACKUP_REF\`" <<<"$section"
@@ -237,9 +223,9 @@ file_mode() {
 	ORIGINAL_TIP=$(git rev-parse HEAD)
 	git branch feature-recreate-backup "$ORIGINAL_TIP"
 
-	ORIGINAL_TIP="$ORIGINAL_TIP" RESET_POINT="$RESET_POINT" MESSAGE_FILE="$MESSAGE_FILE" \
-		run bash "$block"
+	run bash "$recreate_helper" single-commit "$ORIGINAL_TIP" "$RESET_POINT" "$MESSAGE_FILE"
 	[ "$status" -eq 0 ]
+	[ "$(jq -r .mode <<<"$output")" = reworded ]
 
 	[ "$(git rev-parse HEAD^)" = "$RESET_POINT" ]
 	[ "$(git rev-list --count "$RESET_POINT..HEAD")" -eq 1 ]
@@ -265,9 +251,10 @@ file_mode() {
 	git branch feature-recreate-backup "$ORIGINAL_TIP"
 	[ "$(git rev-list --count "$RESET_POINT..HEAD")" -eq 3 ]
 
-	ORIGINAL_TIP="$ORIGINAL_TIP" RESET_POINT="$RESET_POINT" MESSAGE_FILE="$MESSAGE_FILE" \
-		run bash "$block"
+	run bash "$recreate_helper" single-commit "$ORIGINAL_TIP" "$RESET_POINT" "$MESSAGE_FILE"
 	[ "$status" -eq 0 ]
+	[ "$(jq -r .mode <<<"$output")" = squashed ]
+	[ "$(jq -r .count <<<"$output")" -eq 3 ]
 
 	[ "$(git rev-list --count "$RESET_POINT..HEAD")" -eq 1 ]
 	[ "$(git rev-list --parents -n 1 HEAD | wc -w | tr -d ' ')" -eq 2 ]
@@ -289,8 +276,7 @@ file_mode() {
 	git commit -q -m "Concurrent work"
 	moved_head=$(git rev-parse HEAD)
 
-	ORIGINAL_TIP="$ORIGINAL_TIP" RESET_POINT="$RESET_POINT" MESSAGE_FILE="$MESSAGE_FILE" \
-		run bash "$block"
+	run bash "$recreate_helper" single-commit "$ORIGINAL_TIP" "$RESET_POINT" "$MESSAGE_FILE"
 	[ "$status" -ne 0 ]
 	[[ "$output" == *"HEAD moved after revalidation; stop before rewording."* ]] || false
 	[ "$(git rev-parse HEAD)" = "$moved_head" ]
@@ -1168,9 +1154,9 @@ file_mode() {
     ! grep -qF "STACK_RESOLVED=\$(" "$create" || exit 1
     grep -qF "The helper resolves stack membership for the current feature branch" "$create"
 
-    skip_line=$(grep -nF "skip this initial resolution and set \`IN_STACK=false\`" "$recreate" | cut -d: -f1)
-    initial_line=$(grep -nF "STACK_RESOLVED=\$(" "$recreate" | grep -vF "LATEST_STACK_RESOLVED" | head -1 | cut -d: -f1)
-    latest_line=$(grep -nF "LATEST_STACK_RESOLVED=" "$recreate" | head -1 | cut -d: -f1)
+    skip_line=$(grep -nF "skip this initial resolution" "$recreate" | cut -d: -f1)
+    initial_line=$(grep -nF "recreate.sh\" stack" "$recreate" | head -1 | cut -d: -f1)
+    latest_line=$(grep -nF "recreate.sh\" verify-rewrite " "$recreate" | head -1 | cut -d: -f1)
     drift_line=$(grep -nF "Under \`REQUIRE_UNSTACKED=true\`, any local or server-side membership is state drift" "$recreate" | cut -d: -f1)
     reset_line=$(grep -nF "git reset --hard \"\$RESET_POINT\"" "$recreate" | head -1 | cut -d: -f1)
     [ "$skip_line" -lt "$initial_line" ]
@@ -1381,4 +1367,83 @@ assert "continue to Step 8.6 even if evidence cleanup failed" in create_pr
 assert publish.index("### 8.5 Handle PR Creation Failure") < publish.index("### 8.6 Upload Artifacts") < publish.index("## Step 9: Success Output")
 PYTEST
     [ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+assert_same_in_bash_and_zsh() {
+	local expected_status="$1"
+	shift
+	run bash -c 'bash "$@"' helper "$@"
+	[ "$status" -eq "$expected_status" ]
+	local bash_output="$output"
+	run zsh -c 'bash "$@"' helper "$@"
+	[ "$status" -eq "$expected_status" ]
+	[ "$output" = "$bash_output" ]
+}
+
+@test "history helpers return identical JSON from Bash and zsh" {
+	init_single_commit_fixture
+	fixup_helper="$BATS_TEST_DIRNAME/../skills/git:fixup/scripts/fixup.sh"
+	printf 'feature\n' > 'tracked file.txt'
+	git add -- 'tracked file.txt'
+	git commit -q -m 'Add tracked file'
+	ORIGINAL_TIP=$(git rev-parse HEAD)
+
+	assert_same_in_bash_and_zsh 0 "$fixup_helper" target "$RESET_POINT" 'tracked file.txt'
+	[[ "$(jq -r .output <<<"$output")" == *'Add tracked file'* ]] || false
+
+	assert_same_in_bash_and_zsh 0 "$recreate_helper" verify-rewrite feature "$ORIGINAL_TIP" "$RESET_POINT"
+	[ "$(jq -r .status <<<"$output")" = ok ]
+
+	assert_same_in_bash_and_zsh 1 "$fixup_helper" branch feature
+	[ "$(jq -r .message <<<"$output")" = "Current branch is the base branch 'feature'; fixup rewrites feature-branch history only." ]
+}
+
+@test "fixup keeps Git trace diagnostics out of the fixup list" {
+	init_single_commit_fixture
+	fixup_helper="$BATS_TEST_DIRNAME/../skills/git:fixup/scripts/fixup.sh"
+	run --separate-stderr env GIT_TRACE=1 bash "$fixup_helper" fixups "$RESET_POINT"
+	[ "$status" -eq 0 ]
+	[ -n "$stderr" ]
+	[ "$(jq -r .output <<<"$output")" = "" ]
+}
+
+@test "fixup serializes a log above the platform argument limit" {
+	fixup_helper="$BATS_TEST_DIRNAME/../skills/git:fixup/scripts/fixup.sh"
+	mkdir "$BATS_TEST_TMPDIR/bin"
+	cat > "$BATS_TEST_TMPDIR/bin/git" <<'MOCK'
+#!/usr/bin/env bash
+printf '%01100000d\n' 0
+MOCK
+	chmod +x "$BATS_TEST_TMPDIR/bin/git"
+	run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" bash "$fixup_helper" log main
+	[ "$status" -eq 0 ]
+	[ "$(jq '.output | length' <<<"$output")" -eq 1100000 ]
+}
+
+@test "fixup reports an actual autosquash conflict and preserves the fixup for abort" {
+	init_single_commit_fixture
+	fixup_helper="$BATS_TEST_DIRNAME/../skills/git:fixup/scripts/fixup.sh"
+	printf 'first\n' > feature.txt
+	git add -- feature.txt
+	git commit -q -m 'Add feature'
+	target="$(git rev-parse HEAD)"
+	printf 'second\n' > feature.txt
+	git commit -qam 'Adjust feature'
+	printf 'third\n' > feature.txt
+	run bash "$fixup_helper" commit "$target" feature.txt
+	[ "$status" -eq 0 ]
+	tip="$(git rev-parse HEAD)"
+
+	run --separate-stderr bash "$fixup_helper" autosquash "$RESET_POINT"
+	[ "$status" -eq 1 ]
+	[ "$(jq -r .message <<<"$output")" = 'Rebase failed due to conflicts between fixup changes and target commit.' ] || { printf '%s\n' "$stderr"; false; }
+	git rebase --abort
+	[ "$(git rev-parse HEAD)" = "$tip" ]
+}
+
+@test "argv-only JSON serialization works with closed stdin" {
+	library="$BATS_TEST_DIRNAME/../scripts/lib/shell-helpers.sh"
+	run bash -c 'source "$1"; emit_json_object missing str:status ok <&-' shell "$library"
+	[ "$status" -eq 0 ]
+	[ "$(jq -r .status <<<"$output")" = ok ]
 }

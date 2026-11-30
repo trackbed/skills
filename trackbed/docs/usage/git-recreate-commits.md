@@ -4,6 +4,7 @@ Use it to turn a branch's working commits into a clean sequence that reads like 
 
 ## Before you run it
 
+- Bash and Python 3 are available for the packaged helpers.
 - The working tree is clean, including untracked files.
 - You are on a feature branch, not the base branch or a detached HEAD.
 - A branch in a gh-stack stack needs `--manual` or `--authorize-history-rewrite`.

@@ -2,6 +2,8 @@
 
 load 'test_helper/common'
 
+bats_require_minimum_version 1.5.0
+
 setup() {
 	REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 	SCRIPT="$REPO_ROOT/skills/git:recreate-commits/scripts/resolve-push-target.sh"
@@ -252,4 +254,55 @@ GIT
 
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"current tip changed after backup creation"* ]] || false
+}
+
+@test "publication helper preserves the captured endpoint and rejects a stale lease" {
+	local helper="$REPO_ROOT/skills/git:recreate-commits/scripts/recreate.sh"
+	local tip state newer_tip
+	add_fork_remote
+	tip="$(git rev-parse HEAD)"
+	run env TMPDIR="$TMP_DIR" bash "$helper" push-target "$tip" main ""
+	[ "$status" -eq 0 ]
+	state="$(jq -er .push_state <<<"$output")"
+	[ -f "$state" ]
+	[[ "$output" != *"$REMOTE"* ]] || false
+
+	git commit -q --allow-empty -m "Concurrent commit"
+	newer_tip="$(git rev-parse HEAD)"
+	git push origin feature >/dev/null 2>&1
+
+	git commit --amend --allow-empty -q -m "Recreated commit"
+	git remote set-url --push origin "$FORK"
+	run --separate-stderr bash "$helper" push "$state"
+	[ "$status" -eq 1 ]
+	[ "$(jq -r .message <<<"$output")" = "Git rejected the push to the captured destination." ]
+	[[ "$stderr" == *"stale info"* ]] || false
+	[ "$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)" = "$newer_tip" ]
+	[ "$(git --git-dir="$FORK" rev-parse refs/heads/feature)" = "$tip" ]
+}
+
+@test "publication helper withholds a credential-like URL in shell-quoted diagnostics" {
+	local helper="$REPO_ROOT/skills/git:recreate-commits/scripts/recreate.sh"
+	local wire_url="https://tester:synthetic'fixture@example.invalid/test.git"
+	local state="$TMP_DIR/private-state"
+	local tip
+	tip="$(git rev-parse HEAD)"
+	printf '%s\0' feature "$wire_url" refs/heads/feature "$tip" >"$state"
+	mkdir "$TMP_DIR/bin"
+	cat > "$TMP_DIR/bin/git" <<'MOCK'
+#!/usr/bin/env bash
+if [ "$1" = symbolic-ref ]; then
+  printf '%s\n' feature
+else
+  printf 'trace: %q\n' "$@" >&2
+  exit 1
+fi
+MOCK
+	chmod +x "$TMP_DIR/bin/git"
+
+	run --separate-stderr env PATH="$TMP_DIR/bin:$PATH" bash "$helper" push "$state"
+	[ "$status" -eq 1 ]
+	[ "$(jq -r .message <<<"$output")" = "Git rejected the push to the captured destination." ]
+	[ -z "$stderr" ]
+	[[ "$output" != *synthetic* ]] || false
 }

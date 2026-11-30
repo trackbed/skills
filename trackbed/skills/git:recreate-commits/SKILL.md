@@ -70,28 +70,13 @@ Before any stack rewrite or restack, read `${CLAUDE_PLUGIN_ROOT}/shared/git/refe
 
 ## Steps
 
-1. **Validate and resolve the base** — run the shared resolution script from the user's current repository. Do not `cd` into the plugin directory; the script intentionally inspects and mutates the current git repository in `--backup` mode. Pass through the skill's `--base`/`--base-commit`/`--backup-ref`/`--after`/`--force-backup` values as `BASE_FLAG`/`BASE_COMMIT_FLAG`/`BACKUP_REF_FLAG`/`AFTER_ARG`/`FORCE_BACKUP`. It determines the base ref, validates every precondition, fast-forwards a matching local base branch to its remote when the base is not pinned, and creates a recovery backup of the current tip **before anything destructive happens**:
+Run each packaged command from the current repository. Pass arguments as individual shell-quoted values, and substitute recorded values in each fresh invocation. Parse the recreation helpers' results as JSON and never source them as shell code. Stop on a missing or malformed result or `status: error`, surface `message` and any command diagnostics, and follow the applicable recovery below. The shared shell library lives at `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh`.
 
-   ```bash
-   ARGS=()
-   ARGS+=(--backup)
-   [ -n "${BASE_FLAG:-}" ] && ARGS+=(--base "$BASE_FLAG")
-   [ -n "${BASE_COMMIT_FLAG:-}" ] && ARGS+=(--base-commit "$BASE_COMMIT_FLAG")
-   [ -n "${BACKUP_REF_FLAG:-}" ] && ARGS+=(--backup-ref "$BACKUP_REF_FLAG")
-   [ -n "${AFTER_ARG:-}" ] && ARGS+=(--after "$AFTER_ARG")
-   [ "${FORCE_BACKUP:-0}" = "1" ] && ARGS+=(--force-backup)
-   RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh" "${ARGS[@]}") || {
-     echo "Base resolution failed; see the message above and stop." >&2
-     exit 1
-   }
-   eval "$RESOLVED"
-   [ "$(git symbolic-ref --quiet --short HEAD)" = "$ORIGINAL_BRANCH" ] || {
-     echo "The current branch changed after base resolution; stop before rewriting history." >&2
-     exit 1
-   }
-   ```
+1. **Validate and resolve the base** — run the shared resolution script from the user's current repository. Do not `cd` into the plugin directory; the script intentionally inspects and mutates the current git repository in `--backup` mode. Append the supplied `--base`, `--base-commit`, `--backup-ref`, and `--after` flags and their values, and `--force-backup` only when supplied. It determines the base ref, validates every precondition, fast-forwards a matching local base branch to its remote when the base is not pinned, and creates a recovery backup of the current tip **before anything destructive happens**:
 
-   On success the script prints shell-quoted assignments that `eval` loads into the environment: `BASE_REF`, `BASE_BRANCH`, `MERGE_BASE`, `AFTER_COMMIT`, `RESET_POINT`, `ORIGINAL_BRANCH`, `ORIGINAL_TIP`, and `BACKUP_REF`. On any failure it writes the reason to stderr and exits non-zero — stop and surface that message; do not continue.
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/recreate.sh" base`
+
+   Record the fields from the `base` object as agent state: `BASE_REF` from `base_ref`, `BASE_BRANCH` from `base_branch`, `MERGE_BASE` from `merge_base`, `AFTER_COMMIT` from `after_commit`, `RESET_POINT` from `reset_point`, `ORIGINAL_BRANCH` from `original_branch`, `ORIGINAL_TIP` from `original_tip`, and `BACKUP_REF` from `backup_ref`.
 
    The script enforces these preconditions, aborting on the first that fails: it is being run from the user's repository instead of the repository that contains the skill script, clean working tree including untracked files, `HEAD` on a feature branch (not detached, not the base branch), `BASE_REF` resolves to a commit, a merge base exists with `HEAD`, `--after` (if given) resolves and is an ancestor of `HEAD`, a matching local base branch fast-forwards cleanly to its remote (it aborts rather than reconcile a diverged local base), and any existing recovery backup either points exactly at the current original tip or was explicitly approved for replacement with `--force-backup`.
 
@@ -99,13 +84,7 @@ Before any stack rewrite or restack, read `${CLAUDE_PLUGIN_ROOT}/shared/git/refe
 
    When `REQUIRE_UNSTACKED=true` and `--no-push` was passed (the `trackbed:pr:create` delegation), skip this initial resolution and set `IN_STACK=false`: the parent already rejected stacked branches, and the mandatory Step 5 revalidation re-resolves membership immediately before the reset. Otherwise, before resetting the branch, resolve local and server-side GitHub stack membership:
 
-   ```bash
-   STACK_RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-stack-membership.sh") || {
-     echo "Stack membership could not be determined; stop before rewriting history." >&2
-     exit 1
-   }
-   eval "$STACK_RESOLVED"
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/recreate.sh" stack`. The helper calls `resolve-stack-membership.sh`. Record `membership`, `pr_number`, and `number` as `STACK_MEMBERSHIP`, `STACK_PR_NUMBER`, and `STACK_NUMBER`. Record `cli_available` and `cli_supported` as `STACK_CLI_AVAILABLE` and `STACK_CLI_SUPPORTED` for the shared stack-checkout rules.
 
    If `REQUIRE_UNSTACKED=true` without `--no-push`, require `STACK_MEMBERSHIP=none` immediately after this resolution.
 
@@ -115,48 +94,13 @@ Before any stack rewrite or restack, read `${CLAUDE_PLUGIN_ROOT}/shared/git/refe
 
    When `IN_STACK=true`, freeze and validate the full local stack boundary for every later confirmation:
 
-   ```bash
-   command -v jq > /dev/null 2>&1 || {
-     echo "jq is required to enumerate the stacked branches before a history rewrite." >&2
-     exit 1
-   }
-   STACK_BRANCH_NAMES=$("${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/stack-branch-names.sh") || {
-     echo "gh stack view returned an invalid branch inventory; stop before rewriting history." >&2
-     exit 1
-   }
-   STACK_BRANCHES=()
-   ORIGINAL_BRANCH_IN_STACK=0
-   while IFS= read -r branch; do
-     git check-ref-format --branch "$branch" > /dev/null 2>&1 || {
-       echo "gh stack view returned an invalid branch name; stop before rewriting history." >&2
-       exit 1
-     }
-     STACK_BRANCHES+=("$branch")
-     [ "$branch" != "$ORIGINAL_BRANCH" ] || ORIGINAL_BRANCH_IN_STACK=1
-   done <<< "$STACK_BRANCH_NAMES"
-   if [ "${#STACK_BRANCHES[@]}" -eq 0 ] || [ "$ORIGINAL_BRANCH_IN_STACK" -ne 1 ]; then
-     echo "The validated current branch is missing from the local stack inventory; stop before rewriting history." >&2
-     exit 1
-   fi
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/recreate.sh" inventory "$ORIGINAL_BRANCH"`
 
-   Preserve `STACK_BRANCH_NAMES` and `STACK_BRANCHES` exactly as resolved; never replace or shorten the authorization boundary. Immediately before either stack-wide confirmation, before resetting, before restacking, and before pushing, invoke `"${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/stack-branch-names.sh"` in a fresh shell with the original frozen values restored from run state and require its output to equal `STACK_BRANCH_NAMES` byte-for-byte. If the inventory cannot be re-read or differs, stop and require a fresh run so newly added, removed, or renamed branches cannot inherit stale authorization. `gh stack rebase --upstack --no-trunk` may rewrite branches above the current branch, and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-rewrite/stack-publication.py" publish --state "$STACK_PUBLICATION_STATE"` targets the locally tracked stack.
+   Record `branches` as the ordered `STACK_BRANCHES` array and preserve it exactly as resolved; never replace or shorten the authorization boundary. Immediately before either stack-wide confirmation, before resetting, before restacking, and before pushing, rerun the inventory helper in a fresh shell and require the same number, order, and exact spelling of branches as in `STACK_BRANCHES`. If the inventory cannot be re-read or differs, stop and require a fresh run so newly added, removed, or renamed branches cannot inherit stale authorization. `gh stack rebase --upstack --no-trunk` may rewrite branches above the current branch, and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-rewrite/stack-publication.py" publish --state "$STACK_PUBLICATION_STATE"` targets the locally tracked stack.
 
    For an unstacked invocation that may sync a remote (no `--no-push`), resolve and freeze the single-branch push boundary before resetting:
 
-   ```bash
-   PUSH_RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/resolve-push-target.sh" \
-     --original-tip "$ORIGINAL_TIP" \
-     --base-branch "$BASE_BRANCH") || {
-     echo "Push-target resolution failed; stop before rewriting history." >&2
-     exit 1
-   }
-   eval "$PUSH_RESOLVED"
-   if [ -z "$PUSH_LEASE_OID" ] && [ -n "$STACK_PR_NUMBER" ]; then
-     echo "The current Pull Request branch has no remote-tracking upstream; set one explicitly before rewriting history." >&2
-     exit 1
-   fi
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/recreate.sh" push-target "$ORIGINAL_TIP" "$BASE_BRANCH" "$STACK_PR_NUMBER"`. Pass an empty last argument if there is no Pull Request. Record `source_branch`, `push_state`, `remote_name`, `remote_ref`, and `lease_oid` as `PUSH_SOURCE_BRANCH`, `PUSH_STATE`, `PUSH_REMOTE`, `PUSH_REMOTE_REF`, and `PUSH_LEASE_OID`. Keep the exact returned state-file path throughout the run. It stores the frozen endpoint privately and may contain credentials. Pass the path to the push helper without reading or displaying the file. Remove the file when the run ends, including when publication is declined or a later step fails.
 
    An empty `PUSH_LEASE_OID` with no Pull Request means the branch is local-only. Otherwise the helper requires the configured upstream branch name to match the current local branch, rejects the base branch and push refspecs that rename the destination, resolves Git's effective push remote (including `branch.<name>.pushRemote` and `remote.pushDefault`), freezes exactly one push URL and remote ref, captures the effective destination's exact pre-reset OID, and stops if that destination contains commits absent from `ORIGINAL_TIP`. Do not replace this with an argumentless `git push`, a remote name with multiple push URLs, or a later tracking-ref lookup: repository configuration can widen the push to unrelated refs or repositories, and a tracking ref can move after the safety decision.
 
@@ -201,25 +145,9 @@ Synced Conductor workspace boundary contract (keep aligned across git-mutating w
      - If `IN_STACK=true`, enumerate every branch in `STACK_BRANCHES`, explain that `ORIGINAL_BRANCH` will be reset and branches above it may be rewritten by the local upstack restack, then require explicit confirmation authorizing both the reset and that restack. A generic confirmation mentioning only the current branch is insufficient.
    - Immediately before resetting, revalidate the branch, original tip, ordinary untracked work, and ignored paths that overlap the reset point:
 
-     ```bash
-     LATEST_STACK_RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-stack-membership.sh") || {
-       echo "Stack membership could not be revalidated; stop before rewriting history." >&2
-       exit 1
-     }
-     if ! (
-       eval "$LATEST_STACK_RESOLVED"
-       [ "$STACK_MEMBERSHIP" = none ]
-     ); then
-       echo "The branch joined a local or server-side stack after initial validation; stop before rewriting history." >&2
-       exit 1
-     fi
-     "${CLAUDE_PLUGIN_ROOT}/scripts/verify-rewrite-state.sh" \
-       --expected-branch "$ORIGINAL_BRANCH" \
-       --expected-tip "$ORIGINAL_TIP" \
-       --reset-point "$RESET_POINT"
-     ```
+     `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/recreate.sh" verify-rewrite "$ORIGINAL_BRANCH" "$ORIGINAL_TIP" "$RESET_POINT"`
 
-     Run the stack-revalidation block above only when the parsed agent state has `REQUIRE_UNSTACKED=true`; omit it for ordinary direct invocations that may intentionally rewrite a local stack. Do not wrap it in a shell-local `REQUIRE_UNSTACKED` conditional: argument parsing and this destructive boundary run in separate shell invocations. Under `REQUIRE_UNSTACKED=true`, any local or server-side membership is state drift from the parent workflow's validated boundary: stop before the reset, even in auto mode or when `--authorize-history-rewrite` was passed. Do not reinterpret an unstacked-only parent authorization as approval to rewrite or restack multiple branches.
+     Insert `--require-unstacked` immediately after `verify-rewrite` only when the parsed agent state has `REQUIRE_UNSTACKED=true`. Ordinary direct invocations that may intentionally rewrite a local stack omit this flag and still run the branch, tip, and path checks. Under `REQUIRE_UNSTACKED=true`, any local or server-side membership is state drift from the parent workflow's validated boundary: stop before the reset, even in auto mode or when `--authorize-history-rewrite` was passed. Do not reinterpret an unstacked-only parent authorization as approval to rewrite or restack multiple branches.
 
      Any failure stops the workflow. Do not rely only on the earlier backup-time or stack-membership validation: diff analysis and commit planning create a real window in which the checkout or authorization boundary can change.
 
@@ -245,36 +173,23 @@ Synced Conductor workspace boundary contract (keep aligned across git-mutating w
 7. **Restack locally, then sync the remote** (remote sync only when enabled, with confirmation or explicit authorization)
    - If `IN_STACK=true`, the rewrite has orphaned every branch stacked above it. Restack the local chain immediately after final-tree verification and **before** any `--no-push` or local-only early exit:
 
-     ```bash
-     gh stack rebase --upstack --no-trunk # rebase the branches above onto the rewritten history
-     ```
+     `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/recreate.sh" restack` runs `gh stack rebase --upstack --no-trunk`.
 
      A restack failure stops the workflow. Do not push a partially restacked stack.
 
    - If `--no-push` was passed, do not run any push command. The local restack above still applies. Report remote synchronization as delegated in `POTENTIAL CONCERNS`, then continue to the final summary.
    - If the unstacked branch resolved no `PUSH_LEASE_OID` and has no Pull Request, skip this step — the recreation is local-only.
    - Otherwise the rewritten history has diverged from the remote and a force-push is required. Before pushing:
-     - Before pushing, unless `--authorize-history-rewrite` was passed or (auto mode is active and `IN_STACK=false`), obtain the applicable publication confirmation and warn explicitly if others may have based active work on any listed branch. For an unstacked branch, confirm the single validated push target. For a stack, enumerate every branch in the frozen `STACK_BRANCHES` list, state that `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-rewrite/stack-publication.py" publish --state "$STACK_PUBLICATION_STATE"` performs an atomic whole-stack force-with-lease publication, and require explicit confirmation authorizing that whole-stack push. A reset/restack confirmation does not also authorize publication. Auto or explicit authorization skips the prompt only within the same unstacked/stacked boundary as the reset, not the warning or safety checks.
+     - Before pushing, unless `--authorize-history-rewrite` was passed or (auto mode is active and `IN_STACK=false`), obtain the applicable publication confirmation and warn explicitly if others may have based active work on any listed branch. For an unstacked branch, confirm the single validated push target by its recorded remote name and ref. For a stack, enumerate every branch in the frozen `STACK_BRANCHES` list, state that `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-rewrite/stack-publication.py" publish --state "$STACK_PUBLICATION_STATE"` performs an atomic whole-stack force-with-lease publication, and require explicit confirmation authorizing that whole-stack push. A reset/restack confirmation does not also authorize publication. Auto or explicit authorization skips the prompt only within the same unstacked/stacked boundary as the reset, not the warning or safety checks.
      - For an unstacked branch, require the checkout to remain on `PUSH_SOURCE_BRANCH`, then push exactly one validated remote ref with the captured lease:
 
-       ```bash
-       [ "$(git symbolic-ref --quiet --short HEAD)" = "$PUSH_SOURCE_BRANCH" ] || {
-         echo "The current branch changed after push-target resolution; stop before pushing." >&2
-         exit 1
-       }
-       git push \
-         --no-follow-tags \
-         --force-with-lease="${PUSH_REMOTE_REF}:${PUSH_LEASE_OID}" \
-         -- "$PUSH_REMOTE_URL" "HEAD:${PUSH_REMOTE_REF}"
-       ```
+       `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/recreate.sh" push "$PUSH_STATE"`
 
        Never force-push without the captured ref-specific `--force-with-lease`, `--no-follow-tags`, the frozen single push URL, an explicit single-branch refspec, or authorization appropriate to the unstacked or stacked boundary. Never use an argumentless `git push --force-with-lease`: configured push refspecs or `push.default=matching` can select unrelated branches, a named remote can expand to multiple push URLs, `push.followTags` can publish annotated tags, and a default lease can accept fetched upstream commits that the local recovery backup does not contain.
 
    - If `IN_STACK=true`, push the already-restacked whole stack instead of a single branch:
 
-     ```bash
-     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-rewrite/stack-publication.py" publish --state "$STACK_PUBLICATION_STATE" # all stack branches, --force-with-lease --atomic
-     ```
+     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-rewrite/stack-publication.py" publish --state "$STACK_PUBLICATION_STATE"`
 
    - Record the force-push (and any stack restack) in `POTENTIAL CONCERNS`.
 
@@ -299,27 +214,15 @@ Synced Conductor workspace boundary contract (keep aligned across git-mutating w
 
 Use this path only when the Step 4 storyline is exactly one commit on the current branch; never with a `{branch_name}-clean` branch. A one-commit plan's final tree is `$ORIGINAL_TIP`'s tree by definition, so the working tree is never reset. Every Step 5 gate — the confirmation or authorization, the stack revalidation, and `verify-rewrite-state.sh` — has already run before this point.
 
-Create `MESSAGE_FILE` with `mktemp "${TMPDIR:-/tmp}/trackbed-recreate-message.XXXXXX"`, write the planned message (subject and body resolved under the shared commit conventions from Step 2) to that path with the runtime's file writer, and run the block below with the Step 1 `ORIGINAL_TIP` and `RESET_POINT` values and that path. Delete the file afterwards.
+Create `MESSAGE_FILE` with `mktemp "${TMPDIR:-/tmp}/trackbed-recreate-message.XXXXXX"`, write the planned message (subject and body resolved under the shared commit conventions from Step 2) to that path with the runtime's file writer, and run the helper below with the Step 1 `ORIGINAL_TIP` and `RESET_POINT` values and that path. Delete the file afterwards.
 
-```bash
-[ "$(git rev-parse HEAD)" = "$ORIGINAL_TIP" ] || {
-  echo "HEAD moved after revalidation; stop before rewording." >&2
-  exit 1
-}
-if [ "$(git rev-list --count "$RESET_POINT..HEAD")" -eq 1 ] \
-  && [ "$(git rev-list --no-merges --count "$RESET_POINT..HEAD")" -eq 1 ] \
-  && [ "$(git rev-parse HEAD^)" = "$RESET_POINT" ]; then
-  git commit --amend --file="$MESSAGE_FILE"
-else
-  git reset --soft "$RESET_POINT" && git commit --file="$MESSAGE_FILE"
-fi
-```
+`bash "${CLAUDE_PLUGIN_ROOT}/skills/git:recreate-commits/scripts/recreate.sh" single-commit "$ORIGINAL_TIP" "$RESET_POINT" "$MESSAGE_FILE"`
 
 - One non-merge commit directly on the reset point is reworded in place; amend keeps its author and tree. Any other range, including one that contains a merge, is squashed: `verify-rewrite-state.sh` proved a clean index and worktree, so after the soft reset the index still holds `$ORIGINAL_TIP`'s tree and the new commit carries it.
 - A rejected amend leaves HEAD unchanged. Recover from any failure after the soft reset with `git reset --hard "$BACKUP_REF"`.
 - The Step 5 rule that skips a pre-commit `verify` or `simplify` run applies to this commit too.
 - Never move or delete `BACKUP_REF`. Step 6's empty `git diff "$ORIGINAL_TIP" HEAD` check, Step 7's restack and publication rules, and Step 8's summary apply unchanged.
-- In Step 8's `CHANGES MADE`, name the path taken: "reworded the single commit in place" or "squashed N commits into one".
+- In Step 8's `CHANGES MADE`, use the returned `mode` and, for `squashed`, `count` to name the path taken: "reworded the single commit in place" or "squashed N commits into one".
 
 ## Misc
 

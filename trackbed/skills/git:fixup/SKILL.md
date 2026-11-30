@@ -20,6 +20,8 @@ Before any stack rewrite or restack, read `${CLAUDE_PLUGIN_ROOT}/shared/git/refe
 
 ## Workflow
 
+Run each packaged command from the current repository. Pass arguments as individual shell-quoted values, and substitute recorded values in each fresh invocation. Parse the helper result as JSON and never source it as shell code. A missing or malformed result stops the workflow. On `status: error`, report `message` and any command diagnostics, then follow the applicable recovery below. The shared shell library lives at `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh`.
+
 ### Step 0: Check for Custom Instructions
 
 Before proceeding with the workflow, check if the user provided additional instructions after the command:
@@ -51,62 +53,27 @@ Before proceeding with the workflow, check if the user provided additional instr
 
    Use the shared plugin script. The `--base=<branch>` option sets `BASE_BRANCH_OVERRIDE`; otherwise let the script resolve the PR target branch, repository/Conductor configuration, and remote default fallback chain.
 
-   ```bash
-   RESOLVE_ARGS=(--strict)
-   [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && RESOLVE_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
-   RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh" "${RESOLVE_ARGS[@]}") || {
-     echo "Base resolution failed; see the message above and stop. Use --base=<branch> if the target branch is ambiguous."
-     exit 1
-   }
-   eval "$RESOLVED"
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" base "$BASE_BRANCH_OVERRIDE"`. Omit the optional argument when no base override was supplied.
 
-   The script exports `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE`.
+   Record `base.base_ref`, `base.base_branch`, and `base.merge_base` as `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE`.
 
 2. **Check branch rewrite safety:**
 
    Confirm `HEAD` is attached to a feature branch before any history-rewriting work:
 
-   ```bash
-   CURRENT_BRANCH=$(git symbolic-ref --quiet --short HEAD) || {
-     echo "HEAD is detached; switch to the feature branch before running fixup."
-     exit 1
-   }
-   ```
-
-   If `$CURRENT_BRANCH` is the resolved base branch, abort:
-
-   ```bash
-   if [ "$CURRENT_BRANCH" = "$BASE_BRANCH" ]; then
-     echo "Current branch is the base branch '$BASE_BRANCH'; fixup rewrites feature-branch history only."
-     exit 1
-   fi
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" branch "$BASE_BRANCH"`
 
    Also stop when the current branch is `main`, `master`, the repository's configured `trackbed.baseBranch`, a valid Conductor default, the branch named by `origin/HEAD`, or another protected workbench/production branch named in repository instructions, even if an explicit `--base` points elsewhere. A production branch must not become a rewriteable feature branch just because the chosen workbench is `development`.
 
-   Check whether the upstream tracking branch has commits that are not in local `HEAD`:
+   The helper also checks whether the upstream contains commits absent from local HEAD.
 
-   ```bash
-   UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2> /dev/null || true)
-   UPSTREAM_REWRITE_WARNING=0
-   if [ -n "$UPSTREAM" ] && git rev-parse --verify --quiet "$UPSTREAM" > /dev/null; then
-     if ! git merge-base --is-ancestor "$UPSTREAM" HEAD; then
-       echo "Upstream '$UPSTREAM' is ahead of or diverged from local HEAD; autosquash would rewrite shared history."
-       UPSTREAM_REWRITE_WARNING=1
-     fi
-   fi
-   ```
-
-   If `UPSTREAM_REWRITE_WARNING=1`, treat it as a stop-and-confirm moment: ask whether collaborators are coordinated and whether to proceed with rewriting local branch history. Under `--no-confirm`, abort instead of asking.
+   If the branch helper returns `status: confirmation_required`, show its `message` and treat it as a stop-and-confirm moment: ask whether collaborators are coordinated and whether to proceed with rewriting local branch history. Under `--no-confirm`, abort instead of asking.
 
 3. **Check for staged changes:**
 
-   ```bash
-   git diff --cached --name-only
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" staged`
 
-   If staged changes exist, ask the user whether to:
+   If `output` lists staged changes, ask the user whether to:
    - Include them with the other changes (they'll be fixed up too)
    - Abort so user can handle them separately
 
@@ -118,10 +85,7 @@ Before proceeding with the workflow, check if the user provided additional instr
 
    Detect tracked changes (with rename detection) and untracked files separately — `git diff` alone omits untracked files:
 
-   ```bash
-   git diff --name-status -M                # tracked: modified (M), deleted (D), renamed (R)
-   git ls-files --others --exclude-standard # untracked (new) files
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" changes` returns separate `tracked` (status and paths, including both rename paths) and `untracked` fields.
 
    Untracked files have no commit that touched them, so they are always orphans (Step 3b) — they cannot be fixed up.
 
@@ -129,42 +93,30 @@ Before proceeding with the workflow, check if the user provided additional instr
 
 5. **Check branch has commits ahead of base:**
 
-   ```bash
-   git log --oneline "$BASE_REF"..HEAD
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" log "$BASE_REF"`
 
    If no commits, inform user this command requires existing commits to fixup into.
 
 6. **Check for merge commits on the branch:**
 
-   ```bash
-   git log --merges --oneline "$BASE_REF"..HEAD
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" merges "$BASE_REF"`
 
    If non-empty, stop and confirm with the user before proceeding: the autosquash rebase in Step 5 (`GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash`) silently linearizes merge commits, rewriting the branch topology. Under `--no-confirm`, abort. (Preserving merges via `--rebase-merges` is out of scope for this skill.)
 
 7. **Check for leftover fixup commits:**
 
-   ```bash
-   git log "$BASE_REF"..HEAD --oneline --grep '^fixup!'
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" fixups "$BASE_REF"`
 
    Pre-existing `fixup!` commits usually mean a prior run created fixups but did not finish the autosquash rebase. Ask the user whether to resume the autosquash now (skip to Step 5) or abort so they can inspect. Under `--no-confirm`, resume the autosquash.
 
 8. **Detect stack membership:**
 
-   ```bash
-   STACK_RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-stack-membership.sh") || {
-     echo "Stack membership could not be determined; stop before creating fixup commits." >&2
-     exit 1
-   }
-   eval "$STACK_RESOLVED"
-   ```
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" stack`
 
-   Route the result explicitly:
-   - `STACK_MEMBERSHIP=local`: set `IN_STACK=true`. The autosquash in Step 5 rewrites this branch's history, so Step 7 must restack the branches above it.
-   - `STACK_MEMBERSHIP=none`: set `IN_STACK=false`.
-   - `STACK_MEMBERSHIP=remote`: stop before creating commits. The PR is stacked on GitHub but not tracked locally. Follow `${CLAUDE_PLUGIN_ROOT}/shared/git/references/stack-checkout.md`: require a positive `STACK_NUMBER`, import from a clean working tree, restore the recorded entry branch, and revalidate membership before retrying on that branch.
+   The helper calls `resolve-stack-membership.sh`. Record `membership` and `number` as `STACK_MEMBERSHIP` and `STACK_NUMBER`. Record `cli_available` and `cli_supported` as `STACK_CLI_AVAILABLE` and `STACK_CLI_SUPPORTED` for the shared stack-checkout rules. Route the `membership` field explicitly:
+   - `local`: set `IN_STACK=true`. The autosquash in Step 5 rewrites this branch's history, so Step 7 must restack the branches above it.
+   - `none`: set `IN_STACK=false`.
+   - `remote`: stop before creating commits. The PR is stacked on GitHub but not tracked locally. Follow `${CLAUDE_PLUGIN_ROOT}/shared/git/references/stack-checkout.md`: require a positive `number`, import from a clean working tree, restore the recorded entry branch, and revalidate membership before retrying on that branch.
 
    Authentication, API, parsing, and unexpected `gh stack view` failures stop the workflow. Never interpret them as “not stacked.”
 
@@ -201,9 +153,7 @@ Do NOT silently proceed with validation failures.
 
 For each changed file (modified, deleted, or renamed), find which commit on the branch most recently touched it:
 
-```bash
-git log "$BASE_REF"..HEAD --oneline -- <file_path>
-```
+`bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" target "$BASE_REF" "<file_path>"`
 
 Take the first (most recent) commit from the output as the target for that file.
 
@@ -255,27 +205,23 @@ When `--no-confirm` is set, orphan files are automatically skipped.
 
 For each target commit, stage the relevant files and create a fixup commit:
 
-```bash
-git add <files...>
-git commit --fixup=<commit_sha>
-```
+`bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" commit "$TARGET_COMMIT" <paths...>` with each path quoted separately.
 
 ### Step 5: Autosquash Rebase
 
 Run an autosquash rebase to squash fixup commits into their targets. Use the branch fork point (merge-base) so this rewrites only branch commits and does not pull newer base-branch commits into the feature branch:
 
-```bash
-FORK_POINT="$MERGE_BASE"
-GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash "$FORK_POINT"
-```
+`bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" autosquash "$MERGE_BASE"`
 
 If the rebase succeeds, proceed to Step 6.
 
-If the rebase fails (conflicts), see Error Handling below.
+If the rebase fails, inspect the Git diagnostic and follow the rebase recovery below when Git started an autosquash.
 
 ### Step 6: Update REVIEW_OVERVIEW.md (if present)
 
-From the repository root, run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1` to find the report where `trackbed:pr:code-review` writes it. The helper returns the Conductor workspace's Git-ignored `.context/` when it confirms one and the project root otherwise.
+Find the report where `trackbed:pr:code-review` writes it: the Conductor workspace's Git-ignored `.context/` when the shared helper confirms one, and the project root otherwise.
+
+`bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" report-dir`. Record `output` as `REPORT_DIR`.
 
 If `REVIEW_OVERVIEW.md` exists in `REPORT_DIR`:
 
@@ -286,9 +232,7 @@ If `REVIEW_OVERVIEW.md` exists in `REPORT_DIR`:
 
 Show the final commit log:
 
-```bash
-git log --oneline "$BASE_REF"..HEAD
-```
+`bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" log "$BASE_REF"`
 
 Confirm success and show any remaining unstaged/untracked files.
 
@@ -296,9 +240,7 @@ Confirm success and show any remaining unstaged/untracked files.
 
 **If `IN_STACK=true`:** the rewritten history orphans every branch stacked above this one. Restack the local branches before reporting success:
 
-```bash
-gh stack rebase --upstack --no-trunk # rebase the branches above onto the rewritten history
-```
+`bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" restack` runs `gh stack rebase --upstack --no-trunk`.
 
 Do not run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-rewrite/stack-publication.py" publish --state "$STACK_PUBLICATION_STATE"` automatically. After the user confirms that collaborators are coordinated and the repository's history-rewrite policy permits publication, tell them to run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-rewrite/stack-publication.py" publish --state "$STACK_PUBLICATION_STATE"` manually; it updates every stack branch with `--force-with-lease --atomic`.
 
@@ -320,7 +262,7 @@ Handle them as Step 2 describes: report the specific failures, then ask whether 
 
 If the rebase fails mid-way due to conflicts:
 
-1. **Detect failure:** Check exit code of rebase command, or check if `.git/rebase-merge` directory exists.
+1. **Confirm a conflict:** Check the Git diagnostic and the rebase state. If Git refused before starting the rebase, report the refusal and stop.
 
 2. **Abort automatically:** Run `git rebase --abort` to restore the branch to its pre-rebase state.
 
@@ -354,27 +296,13 @@ If the rebase fails mid-way due to conflicts:
 
 ## Examples
 
-```bash
-# Standard usage - resolve base, validate and fixup
-/trackbed:git:fixup
-
-# Skip all validations (already tested manually)
-/trackbed:git:fixup --skip-all
-
-# Skip only tests
-/trackbed:git:fixup --skip-tests
-
-# Explicit base branch
-/trackbed:git:fixup --base=develop
-
-# Non-interactive (for scripting)
-/trackbed:git:fixup --skip-all --no-confirm
-
-# With custom instructions
-/trackbed:git:fixup Only process the API controller changes
-/trackbed:git:fixup --skip-tests Focus on the frontend, ignore backend files
-/trackbed:git:fixup Group related changes together even if they touched different commits
-```
+- Standard usage: `/trackbed:git:fixup`
+- Skip all validations: `/trackbed:git:fixup --skip-all`
+- Skip tests only: `/trackbed:git:fixup --skip-tests`
+- Use a specific base: `/trackbed:git:fixup --base=develop`
+- Run unattended: `/trackbed:git:fixup --skip-all --no-confirm`
+- Limit scope: `/trackbed:git:fixup Only process the API controller changes`
+- Focus validation: `/trackbed:git:fixup --skip-tests Focus on the frontend, ignore backend files`
 
 ## Notes
 
