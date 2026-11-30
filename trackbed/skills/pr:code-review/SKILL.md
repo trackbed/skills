@@ -60,11 +60,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
 
    The shared scope helper moves the calling shell to the repository root and sets `BASE_REF`, `BASE_BRANCH`, `MERGE_BASE`, newline-delimited `CHANGED_FILES`, and the `STACK_CONTEXT` JSON document without evaluating collected values. Use `BASE_REF`/`MERGE_BASE` for committed diff commands and `BASE_BRANCH` for display or when invoking sibling review skills.
 
-   Then resolve the report directory from the repository root:
-
-   ```bash
-   REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1
-   ```
+   From the repository root, run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1` to resolve the report directory.
 
    `REPORT_DIR` is the Conductor workspace's Git-ignored `.context/` when the helper confirms it, and the project root otherwise. `REVIEW_OVERVIEW.md` and `REVIEW_OVERVIEW.html` in this skill and its references always mean those files in `REPORT_DIR`.
 

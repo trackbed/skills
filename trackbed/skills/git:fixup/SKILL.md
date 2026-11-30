@@ -275,11 +275,7 @@ If the rebase fails (conflicts), see Error Handling below.
 
 ### Step 6: Update REVIEW_OVERVIEW.md (if present)
 
-Find the report where `trackbed:pr:code-review` writes it: the Conductor workspace's Git-ignored `.context/` when the shared helper confirms one, and the project root otherwise.
-
-```bash
-REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1
-```
+From the repository root, run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1` to find the report where `trackbed:pr:code-review` writes it. The helper returns the Conductor workspace's Git-ignored `.context/` when it confirms one and the project root otherwise.
 
 If `REVIEW_OVERVIEW.md` exists in `REPORT_DIR`:
 
