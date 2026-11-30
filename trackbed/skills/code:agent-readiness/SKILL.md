@@ -17,7 +17,7 @@ Audit a codebase for agent-nativeness — how well-optimized it is for AI coding
 - Replacing a refactor-opportunity scan — this scores agent-nativeness, not general code quality.
 - Per-package audits inside a monorepo — this skill audits root-level configuration. Run per-package separately if needed.
 
-**What it touches:** writes one report file (`AGENT_NATIVE_AUDIT.md`) at the project root. With `--visual`, it also writes one HTML page beside that file. Read-only otherwise.
+**What it touches:** writes one report file (`AGENT_NATIVE_AUDIT.md`) in the shared report directory. With `--visual`, it also writes one HTML page beside that file. Read-only otherwise.
 
 **Subagent models.** First read and apply `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/model-selection.md`, using its `## Non-Review Subagent Roles` section for the three dimension agents, named as lens or scan roles. It parses and removes `--subagent-model <model>`, reads `TRACKBED_REVIEW_SUBAGENT_LEVEL`, and keeps the default `same` when neither is set. Report the selection before Step 2, set it on all three launches, and record it in the resumable fan-out `subagent_model` key slot.
 
@@ -295,7 +295,7 @@ If multiple agents suggest similar actions (e.g., both Agent A and Agent B menti
 
 ### 6.1 Check for Existing Report
 
-Check if `AGENT_NATIVE_AUDIT.md` exists in the project root.
+Find the latest previous report with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --find AGENT_NATIVE_AUDIT.md`. On success, empty output means there is no prior report. On failure, stop and report the lookup error before writing.
 
 If it exists and `AUTO_MODE=true`, proceed in **Compare** mode automatically.
 
@@ -318,7 +318,7 @@ If **Abort**: stop and inform the user.
 
 Read the report template from `assets/audit-report.md` and the shared schema `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/breakdown-ready-findings.md`.
 
-Populate and write `AGENT_NATIVE_AUDIT.md` in the project root with:
+Resolve `REPORT_DIR` with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files AGENT_NATIVE_AUDIT.md`, adding `AGENT_NATIVE_AUDIT.html` when `VISUAL_REPORT=true`. Stop before writing if resolution fails. Write `REPORT_DIR/AGENT_NATIVE_AUDIT.md` with:
 
 - Report Provenance
 - Scorecard summary table
@@ -330,7 +330,7 @@ Populate and write `AGENT_NATIVE_AUDIT.md` in the project root with:
 - Refactoring plan with 4 phases
 
 ```
-Report written to: AGENT_NATIVE_AUDIT.md
+Report written to: {absolute report path}
 ```
 
 Then mark the run complete.
@@ -371,7 +371,7 @@ Refactoring Plan:
   Phase 3 (Structural):  {N} actions
   Phase 4 (Polish):      {N} actions
 
-Report: AGENT_NATIVE_AUDIT.md
+Report: {absolute report path}
 
 Next Steps:
   - Start with Phase 1 quick wins for immediate improvement

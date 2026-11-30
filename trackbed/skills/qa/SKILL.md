@@ -260,11 +260,13 @@ Store as `HEALTH_SCORE` and `HEALTH_LABEL` (Excellent/Good/Fair/Poor/Critical).
 
 ### Step 8: Regression Comparison (conditional)
 
-**Skip if** `REGRESSION_MODE` is false. If a `QA_BASELINE.json` from a prior run exists anyway, ask the user whether to compare against it before Step 10 overwrites it; if the runtime cannot ask, continue and note the skipped comparison in the summary.
+Find the latest previous baseline with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --find QA_BASELINE.json`. On success, empty output means there is no prior baseline. On failure, report the lookup error and skip the comparison.
+
+**Skip if** `REGRESSION_MODE` is false. If a `QA_BASELINE.json` from a prior run exists anyway, ask the user whether to compare against it before Step 10 saves this run’s baseline; if the runtime cannot ask, continue and note the skipped comparison in the summary.
 
 This runs **before** the report is written (Step 9) so the comparison can be included in it.
 
-Check if `QA_BASELINE.json` exists from a previous run:
+Use the prior baseline path resolved above:
 
 - If not found: warn `"No previous baseline found. Skipping regression comparison. This run's results will be saved as the new baseline."` and continue to Step 9.
 - If found: load and compare. An old baseline is a reason to refresh the comparison, not to skip it; Step 10 re-saves it afterwards.
@@ -280,6 +282,8 @@ Check if `QA_BASELINE.json` exists from a previous run:
 Prepare a `## Regression` section for the QA report using `assets/regression-section-template.md`. Step 9 renders that section when a regression comparison ran.
 
 ### Step 9: Write QA Report or Reply Inline
+
+Resolve `REPORT_DIR` with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files QA_BASELINE.json`. Add `QA_REPORT.md` to that command in file mode and `QA_REPORT.html` when `VISUAL_REPORT=true`. If resolution fails, stop before writing.
 
 Use the template from `assets/qa-report-template.md`.
 
@@ -305,14 +309,14 @@ If `INLINE_MODE=true`:
 
 Otherwise:
 
-- Write `QA_REPORT.md` at the project root
+- Write `QA_REPORT.md` in `REPORT_DIR`
 - Treat it as a working artifact that should **not** be committed and can be cleaned up by `/trackbed:workflow:cleanup-artifacts`
 
 ### Step 10: Save Baseline
 
 After regression comparison (or if skipped), save a machine-readable baseline for future runs. This runs regardless of `INLINE_MODE` — `--inline` suppresses only `QA_REPORT.md`, not the baseline, so regression comparisons keep working across runs.
 
-Write `QA_BASELINE.json` at the project root using the shape in `assets/qa-baseline-schema.md`.
+Write `QA_BASELINE.json` in `REPORT_DIR` using the shape in `assets/qa-baseline-schema.md`.
 
 This file is a working artifact. It will be cleaned up by `/trackbed:workflow:cleanup-artifacts`.
 

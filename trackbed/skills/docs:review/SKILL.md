@@ -31,7 +31,7 @@ This skill reviews document quality only.
    - If no path is provided, ask for one Markdown document path.
    - If more than one path is provided, stop and ask the user to choose one document. Do not batch documents.
    - If `--inline` is present, set `OUTPUT_MODE=inline`.
-   - If `--file` is present, set `OUTPUT_MODE=file` and `OUTPUT_PATH=DOC_REVIEW.md`.
+   - If `--file` is present, set `OUTPUT_MODE=file`. Resolve the default output in step 3.
    - If `--output <path>` is present, set `OUTPUT_MODE=file` and `OUTPUT_PATH` to that path. `--output` overrides `--file`.
    - If no output flag is present, set `OUTPUT_MODE=inline`.
    - If `--visual` is present, set `VISUAL_REPORT=true`; otherwise set `VISUAL_REPORT=false`. Reject `--visual` when `OUTPUT_MODE=inline`: the visual report mirrors the report file, which is written only with `--file` or `--output <path>`, so `--visual` needs one of them.
@@ -44,7 +44,8 @@ This skill reviews document quality only.
    - If the user asks to review source code, PR changes, or a live app instead, route to the relevant code, PR, QA, or product review skill.
 
 3. **Validate report output**
-   - If `OUTPUT_MODE=file`, resolve `OUTPUT_PATH` inside the current working directory or repository root.
+   - For `--file` without `--output`, resolve the directory with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files DOC_REVIEW.md`, adding `DOC_REVIEW.html` when `VISUAL_REPORT=true`. Stop if resolution fails. Set `OUTPUT_PATH` to `DOC_REVIEW.md` in that directory.
+   - Resolve an explicit `OUTPUT_PATH` as supplied, using the current working directory or repository root for relative paths.
    - Reject an output path that resolves to the source document.
    - Reject an output path outside the working tree unless the user explicitly supplied an absolute path.
    - Treat the report as generated output: overwriting `DOC_REVIEW.md` or the explicit `--output` path is allowed.

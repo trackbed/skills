@@ -7,7 +7,7 @@ Load this reference only when showing invocation examples or handling one of the
 After writing the report or preparing the inline reply, confirm completion with:
 
 ```text
-Product review complete. Report output: {inline reply | PRODUCT_AUDIT_OVERVIEW.md}.
+Product review complete. Report output: {inline reply | absolute report path}.
 
 Reviewed {N} flows at $TARGET_URL.
 Found: {X} critical, {Y} important, {Z} suggestions.

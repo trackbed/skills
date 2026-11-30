@@ -1,13 +1,15 @@
 #!/usr/bin/env bats
 #
-# scripts/report-dir.sh decides where review reports go: the Conductor workspace's
+# scripts/report-dir.sh decides where default reports go: the Conductor workspace's
 # Git-ignored .context/ directory, or the project root everywhere else.
+
+load 'test_helper/common'
 
 setup() {
 	HELPER="$BATS_TEST_DIRNAME/../scripts/report-dir.sh"
 	REPO="$BATS_TEST_TMPDIR/repo"
 	mkdir -p "$REPO/src"
-	git init -q "$REPO"
+	init_empty_test_git_repo "$REPO"
 	REPO="$(cd "$REPO" && pwd -P)"
 	printf '.context/\n' >"$REPO/.gitignore"
 	unset CONDUCTOR_WORKSPACE_PATH
@@ -74,7 +76,7 @@ setup() {
 	cd "$REPO"
 	CONDUCTOR_WORKSPACE_PATH="$REPO" run "$HELPER" </dev/null
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Unsafe review report path:"* ]] || false
+	[[ "$output" == *"Unsafe report path:"* ]] || false
 }
 
 @test "a tracked report inside ignored .context blocks automatic use" {
@@ -84,7 +86,84 @@ setup() {
 	cd "$REPO"
 	CONDUCTOR_WORKSPACE_PATH="$REPO" run "$HELPER" </dev/null
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Unsafe review report path:"* ]] || false
+	[[ "$output" == *"Unsafe report path:"* ]] || false
+}
+
+@test "QA and audit output files stay out of git status in Conductor" {
+	git -C "$REPO" add .gitignore
+	git -C "$REPO" commit -qm "Ignore .context"
+	cd "$REPO/src"
+	names=(
+		QA_REPORT.md QA_REPORT.html QA_BASELINE.json
+		REFACTOR_OPPORTUNITIES_OVERVIEW.md REFACTOR_OPPORTUNITIES_OVERVIEW.html
+		CODEBASE_WEAKNESS_REPORT.md CODEBASE_WEAKNESS_REPORT.html
+		OUTSIDE_VIEW_REPORT.md OUTSIDE_VIEW_REPORT.html
+		AGENT_NATIVE_AUDIT.md AGENT_NATIVE_AUDIT.html
+		DEPENDENCY_AUDIT.md DEPENDENCY_AUDIT.html
+		DOC_REVIEW.md DOC_REVIEW.html
+		PRODUCT_AUDIT_OVERVIEW.md PRODUCT_AUDIT_OVERVIEW.html
+	)
+	CONDUCTOR_WORKSPACE_PATH="$REPO" run "$HELPER" --files "${names[@]}"
+	[ "$status" -eq 0 ]
+	[ "$output" = "$REPO/.context" ]
+	for name in "${names[@]}"; do
+		touch "$output/$name"
+	done
+	run git status --porcelain --untracked-files=all
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+}
+
+@test "named outputs use the project root outside Conductor" {
+	cd "$REPO/src"
+	run "$HELPER" --files QA_BASELINE.json QA_REPORT.md
+	[ "$status" -eq 0 ]
+	[ "$output" = "$REPO" ]
+}
+
+@test "named outputs validate the requested files before returning .context" {
+	mkdir "$REPO/.context"
+	ln -s "$REPO/.gitignore" "$REPO/.context/QA_BASELINE.json"
+	cd "$REPO"
+	CONDUCTOR_WORKSPACE_PATH="$REPO" run "$HELPER" --files QA_REPORT.md QA_BASELINE.json
+	[ "$status" -eq 1 ]
+	[ "$output" = "Unsafe report path: $REPO/.context/QA_BASELINE.json" ]
+}
+
+@test "find reads a prior baseline from either location and chooses the newer copy" {
+	cd "$REPO/src"
+	run "$HELPER" --find QA_BASELINE.json
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+	[ ! -e "$REPO/.context" ]
+
+	touch -t 202501010100 "$REPO/QA_BASELINE.json"
+	CONDUCTOR_WORKSPACE_PATH="$REPO" run "$HELPER" --find QA_BASELINE.json
+	[ "$status" -eq 0 ]
+	[ "$output" = "$REPO/QA_BASELINE.json" ]
+
+	mkdir "$REPO/.context"
+	touch -t 202501010200 "$REPO/.context/QA_BASELINE.json"
+	run "$HELPER" --find QA_BASELINE.json
+	[ "$status" -eq 0 ]
+	[ "$output" = "$REPO/.context/QA_BASELINE.json" ]
+
+	touch -t 202501010300 "$REPO/QA_BASELINE.json"
+	CONDUCTOR_WORKSPACE_PATH="$REPO" run "$HELPER" --find QA_BASELINE.json
+	[ "$status" -eq 0 ]
+	[ "$output" = "$REPO/QA_BASELINE.json" ]
+}
+
+@test "find ignores symlinks and accepts only report basenames" {
+	mkdir "$REPO/.context"
+	touch "$REPO/QA_BASELINE.json"
+	ln -s "$REPO/QA_BASELINE.json" "$REPO/.context/QA_BASELINE.json"
+	cd "$REPO"
+	run "$HELPER" --find QA_BASELINE.json
+	[ "$status" -eq 0 ]
+	[ "$output" = "$REPO/QA_BASELINE.json" ]
+	run "$HELPER" --find ../QA_BASELINE.json
+	[ "$status" -eq 2 ]
 }
 
 @test "outside a Git repository returns the current directory" {

@@ -129,7 +129,7 @@ If `STRATEGY.md` has `last_updated` frontmatter older than 90 days, mark relevan
 
 ### Step 3b: Check for Previous Review
 
-If `PRODUCT_AUDIT_OVERVIEW.md` exists in the project root:
+Find the latest previous report with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --find PRODUCT_AUDIT_OVERVIEW.md`. On failure, report the lookup error and skip the comparison. If the command succeeds and returns a path:
 
 1. Read the file.
 2. Parse for previously reported findings and their IDs (PROD-NNN).
@@ -338,7 +338,7 @@ If `INLINE_MODE=true`:
 
 Otherwise:
 
-- Write `PRODUCT_AUDIT_OVERVIEW.md` at the project root
+- Resolve `REPORT_DIR` with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files PRODUCT_AUDIT_OVERVIEW.md`, adding `PRODUCT_AUDIT_OVERVIEW.html` when `VISUAL_REPORT=true`. Stop before writing if resolution fails. Write `REPORT_DIR/PRODUCT_AUDIT_OVERVIEW.md`
 - Treat it as a working artifact that should **not** be committed and can be cleaned up by `/trackbed:workflow:cleanup-artifacts`
 
 When using the template:

@@ -32,7 +32,7 @@ Conductor sets `CONDUCTOR_WORKSPACE_PATH` to the workspace checkout, and other s
 - In a Conductor workspace a code review adds no untracked report to `git status`.
 - A report from before the change can remain in the root. The code review no longer reads it as previous-review context, and cleanup and suggest-next still list it.
 - Review in a nested agent worktree keeps writing to that worktree's root, as before. Its reports stay with the checkout they describe.
-- The other report writers keep the project root until their own issues move them: the other Pull Request reviews (SKILLS-169) and the audit and QA reports (SKILLS-170). `siw/` stays where it is because users edit specs there.
+- SKILLS-170 extends this helper to QA and the refactor, outside-view, agent-readiness, dependency, docs, and whole-product audits. These workflows name their default output files when calling the helper. When they read a prior report or QA baseline, the helper checks both locations and returns the newer regular file if both exist. The remaining Pull Request reviews are covered by SKILLS-169. `siw/` stays where it is because users edit specs there.
 
 ## Alternatives Considered
 

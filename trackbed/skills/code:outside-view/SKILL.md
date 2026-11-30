@@ -26,8 +26,8 @@ Structured audits measure conformance to a rubric, and heavily AI-engineered cod
 ## Inputs
 
 - **Rater count**: optional `--raters N`. Default is `4` in-repo raters. Reject values below `3` or above `6`; the persona pool and rotation contract do not support larger runs.
-- **Output path**: optional `--output <path>`. Default is `OUTSIDE_VIEW_REPORT.md` in the project root. Refuse paths outside the working tree unless the user explicitly confirms the exact resolved destination.
-- **Comparison report**: optional `--compare <report-path>`. Default is `CODEBASE_WEAKNESS_REPORT.md` in the project root when it exists; skip the delta step when no comparison report is available.
+- **Output path**: optional `--output <path>`. Default is `OUTSIDE_VIEW_REPORT.md` in the shared report directory. Refuse paths outside the working tree unless the user explicitly confirms the exact resolved destination.
+- **Comparison report**: optional `--compare <report-path>`. By default, look for the latest `CODEBASE_WEAKNESS_REPORT.md` in either report location; skip the delta step when no comparison report is available.
 - **Cross-model rater**: disabled by default. Enable it with the explicit repository-scoped opt-in `--cross-model`; the run still skips the rater unless a different model family and a verified isolation profile are available.
 - **Rater model**: optional `--subagent-model <model>`, handled by **Subagent models** below.
 - **Visual report**: optional `--visual`, handled by step 6 below.
@@ -41,11 +41,11 @@ Structured audits measure conformance to a rubric, and heavily AI-engineered cod
 This step is deliberately shallow. The orchestrator must stay outside the project's frame until synthesis.
 
 1. Parse arguments into `RATER_COUNT`, `OUTPUT_PATH`, `COMPARE_PATH`, and `CROSS_MODEL`. Reject the run when `RATER_COUNT < 3` or `RATER_COUNT > 6`. When `--visual` is present, set `VISUAL_REPORT=true` and remove the flag; otherwise set `VISUAL_REPORT=false`.
-2. Resolve the canonical working-tree root and validate `OUTPUT_PATH` before reading it:
+2. With no explicit `--output`, resolve the directory with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files OUTSIDE_VIEW_REPORT.md`, adding `OUTSIDE_VIEW_REPORT.html` when `VISUAL_REPORT=true`. Stop if resolution fails. Set `OUTPUT_PATH` to `OUTSIDE_VIEW_REPORT.md` in that directory. Resolve the canonical working-tree root and validate `OUTPUT_PATH` before reading it:
    - Reject an existing output that is a symlink or is not a regular file.
    - Reject any existing symlink in its parent path.
    - Resolve the parent directory and require the destination to remain under the canonical working-tree root unless the user explicitly confirms the exact resolved outside path.
-3. If a previous report exists at `OUTPUT_PATH`, read only its `Run History` section and the persona ids used in the most recent run. Do not read its clusters or findings yet.
+3. For default output, find the latest prior report with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --find OUTSIDE_VIEW_REPORT.md`. On lookup failure, stop and report the error before writing. With explicit `--output`, check only `OUTPUT_PATH`. If a prior report exists, read only its `Run History` section and the persona ids used in the most recent run. Do not read its clusters or findings yet.
 4. When `--cross-model` is present, determine `HOST_MODEL_FAMILY` from the active runtime, then follow the capability and isolation gates in `references/personas.md`. Never treat an available CLI as proof of a different model or a safe execution boundary.
 5. Do **not** read `CLAUDE.md`, `AGENTS.md`, ADRs, glossaries, audit rubrics, or prior audit reports in this step. The comparison report is read only in step 5.
 6. Record provenance without requiring Git: use the full `git rev-parse HEAD`, or `none (not a git repository)` when Git metadata is unavailable; use `clean` or `dirty (N paths)` from `git status --porcelain`, or `none (not a git repository)` when unavailable; and use `date +%F` for `Generated`. These commands read no project content.
@@ -91,7 +91,7 @@ Elicitation is now over; synthesis begins. The orchestrator:
 
 Only now does the orchestrator enter the project's frame.
 
-1. If `COMPARE_PATH` exists, read it and classify every cluster:
+1. If `--compare` was omitted, resolve `COMPARE_PATH` with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --find CODEBASE_WEAKNESS_REPORT.md`. On lookup failure, report the error and skip the delta. If `COMPARE_PATH` exists, read it and classify every cluster:
    - **covered** — matches an active ranked finding.
    - **filtered** — matches a filtered candidate, near miss, or unverified impression.
    - **blind spot** — absent from the comparison report entirely.

@@ -8,7 +8,7 @@ The calling skill resolves `SCOPE_MODE`, `SCOPE_TARGET`, a scope description and
 
 Parse the report options from the remaining arguments:
 
-- **Output path**: optional `--output <path>`. Default is `CODEBASE_WEAKNESS_REPORT.md` in the project root. Refuse paths outside the working tree unless the user explicitly confirms.
+- **Output path**: optional `--output <path>`. If omitted, use `CODEBASE_WEAKNESS_REPORT.md` in the directory returned by `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files CODEBASE_WEAKNESS_REPORT.md`. Add `CODEBASE_WEAKNESS_REPORT.html` when `VISUAL_REPORT=true`, and stop before writing if resolution fails. Refuse paths outside the working tree unless the user explicitly confirms.
 - **Finding cap**: optional `--max-findings N`. Default is `20`; cap at `30` unless the user explicitly asks for a broader inventory. Team mode should collect a broader raw candidate pool before final filtering; this cap applies only to active ranked findings in the final report.
 
 Store these as `OUTPUT_PATH` and `MAX_FINDINGS`. The caller resolves the shared rubric and report-template paths from its `SKILL.md`; pass those resolved paths into reviewer prompts rather than asking reviewers to expand plugin-root placeholders.
@@ -17,7 +17,7 @@ Store these as `OUTPUT_PATH` and `MAX_FINDINGS`. The caller resolves the shared 
 
 Reuse the caller's resolved scope, stack, conventions, accepted ADRs, glossary, and any supplied history signals. Preserve its rejection policy when filtering candidates. Use the caller's recorded provenance; refactor-opportunities records it in `SKILL.md` Phase 1 (Producer `trackbed:code:refactor-opportunities --ranked`).
 
-Detect prior report artifacts (`CODEBASE_WEAKNESS_REPORT.md`, `OUTSIDE_VIEW_REPORT.md`, `REFACTOR_OPPORTUNITIES_OVERVIEW.md`, `AGENT_NATIVE_AUDIT.md`, `REVIEW_OVERVIEW.md`) only as context. Treat outside-view complaint clusters as unverified leads worth checking against evidence. Do not copy findings without re-validating evidence in the current tree.
+Locate each prior report with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --find NAME` (`CODEBASE_WEAKNESS_REPORT.md`, `OUTSIDE_VIEW_REPORT.md`, `REFACTOR_OPPORTUNITIES_OVERVIEW.md`, `AGENT_NATIVE_AUDIT.md`, `REVIEW_OVERVIEW.md`). Report lookup failures and use the reports that were found only as context. Treat outside-view complaint clusters as unverified leads worth checking against evidence. Do not copy findings without re-validating evidence in the current tree.
 
 Gather quick quantitative signals when available:
 
