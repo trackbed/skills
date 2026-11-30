@@ -32,11 +32,11 @@ Use `/trackbed:hooks:toggle` to enable or disable hooks:
 /trackbed:hooks:toggle reset
 ```
 
-State is stored in `${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/hook-state.json` by default, with `TRACKBED_HOOK_STATE_FILE` override support and legacy fallback to `hooks/hook-state.json`. Releases before 1.0.0 kept state under `kramme-cc-workflow/` and read `KRAMME_*` overrides; every hook state and config path still uses an existing file there until a `trackbed/` file exists, and still reads a `KRAMME_*` override while the `TRACKBED_*` one is unset. When a hook is disabled, the hook script drains stdin before exiting to avoid broken-pipe errors if the runner is piping JSON input.
+State is stored in `${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/hook-state.json` by default, with `TRACKBED_HOOK_STATE_FILE` override support and legacy fallback to `hooks/hook-state.json`. When a hook is disabled, the hook script drains stdin before exiting to avoid broken-pipe errors if the runner is piping JSON input.
 
 `update-check`, `skill-usage-stats`, and `conductor-slash-command` are one-line scripts that start the Python hook runtime (`hooks/lib/run_hook.py`), which checks the toggle state and resolves state paths before running the hook. They need `python3`; without it they print `{}` and do nothing. The other hooks source the Bash helpers `hooks/lib/check-enabled.sh` and `scripts/lib/trackbed-paths.sh`, which follow the same rules, so both kinds of hook always read the same files.
 
-The shared path resolver (`scripts/lib/trackbed-paths.sh`, and `hooks/lib/hook_runtime/core.py` in the Python runtime) uses the current override, then its `KRAMME_` alias. Otherwise it uses `XDG_STATE_HOME` (or `XDG_CONFIG_HOME` for configuration), then the home default: an existing `trackbed/` file wins over the previous `kramme-cc-workflow/` file, followed by an explicitly supplied plugin-local legacy file. With no existing file, it returns the current default path. If both the XDG base and `HOME` are absent, only an override or existing explicit legacy file can resolve; it never invents a path under `/`.
+The shared path resolver (`scripts/lib/trackbed-paths.sh`, and `hooks/lib/hook_runtime/core.py` in the Python runtime) uses the override when set. Otherwise it looks under `trackbed/` in `XDG_STATE_HOME` (or `XDG_CONFIG_HOME` for configuration), using the home default when the XDG variable is unset. An explicitly supplied plugin-local file can serve as a fallback. With no existing file, it returns the current default path. If both the XDG base and `HOME` are absent, only an override or existing explicit legacy file can resolve; it never invents a path under `/`.
 
 ## block-rm-rf
 

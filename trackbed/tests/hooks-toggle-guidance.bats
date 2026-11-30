@@ -9,12 +9,11 @@ setup() {
 	FIXTURE_XDG="$BATS_TEST_TMPDIR/xdg"
 	FIXTURE_PLUGIN="$BATS_TEST_TMPDIR/plugin"
 	CURRENT_STATE="$FIXTURE_XDG/trackbed/hook-state.json"
-	PREVIOUS_STATE="$FIXTURE_XDG/kramme-cc-workflow/hook-state.json"
 	PLUGIN_STATE="$FIXTURE_PLUGIN/hooks/hook-state.json"
 }
 
 run_with_state() {
-	run env -u TRACKBED_HOOK_STATE_FILE -u KRAMME_HOOK_STATE_FILE \
+	run env -u TRACKBED_HOOK_STATE_FILE \
 		HOME="$FIXTURE_HOME" XDG_STATE_HOME="$FIXTURE_XDG" CLAUDE_PLUGIN_ROOT="$FIXTURE_PLUGIN" \
 		"$@"
 }
@@ -29,30 +28,22 @@ assert_resolved_state() {
 
 @test "hook toggle follows the documented state file precedence" {
 	assert_required_text "$SKILL" 'Resolve the state file the same way `hooks/lib/check-enabled.sh` does, and use that resolved path for every read and write'
-	local overrides='If `TRACKBED_HOOK_STATE_FILE` is set, use that path; otherwise use `KRAMME_HOOK_STATE_FILE`'
+	local overrides='If `TRACKBED_HOOK_STATE_FILE` is set, use that path'
 	local current_location='${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/hook-state.json'
-	local previous_location='${XDG_STATE_HOME:-$HOME/.local/state}/kramme-cc-workflow/hook-state.json'
 	local plugin_location='${CLAUDE_PLUGIN_ROOT}/hooks/hook-state.json'
 	assert_text_order "$SKILL" "$overrides" "$current_location"
-	assert_text_order "$SKILL" "$current_location" "$previous_location"
-	assert_text_order "$SKILL" "$previous_location" "$plugin_location"
+	assert_text_order "$SKILL" "$current_location" "$plugin_location"
 
 	write_file "$PLUGIN_STATE" <<< '{"disabled":["auto-format"]}'
 	assert_resolved_state "$PLUGIN_STATE"
 
-	write_file "$PREVIOUS_STATE" <<< '{"disabled":["update-check"]}'
-	assert_resolved_state "$PREVIOUS_STATE"
 
 	write_file "$CURRENT_STATE" <<< '{"disabled":[]}'
 	assert_resolved_state "$CURRENT_STATE"
 
-	local legacy_override="$BATS_TEST_TMPDIR/legacy-override.json"
 	local current_override="$BATS_TEST_TMPDIR/current-override.json"
-	write_file "$legacy_override" <<< '{"disabled":["skill-usage-stats"]}'
 	write_file "$current_override" <<< '{"disabled":["conductor-slash-command"]}'
-	assert_resolved_state "$legacy_override" env KRAMME_HOOK_STATE_FILE="$legacy_override"
-	assert_resolved_state "$current_override" env TRACKBED_HOOK_STATE_FILE="$current_override" \
-		KRAMME_HOOK_STATE_FILE="$legacy_override"
+	assert_resolved_state "$current_override" env TRACKBED_HOOK_STATE_FILE="$current_override"
 }
 
 @test "missing state uses the current default location with hooks enabled" {

@@ -12,7 +12,7 @@ Select reviewer models once before launching any agents. This policy applies to 
 
 ## Read the Level Setting
 
-- Once per invocation, before selecting a class, read the `TRACKBED_REVIEW_SUBAGENT_LEVEL` environment variable with a read-only shell check such as `printenv TRACKBED_REVIEW_SUBAGENT_LEVEL`. When it is unset, read `KRAMME_REVIEW_SUBAGENT_LEVEL`, its name before 1.0.0, the same way. Users set it persistently, for example in the Claude Code settings `env` block or the shell profile Codex inherits.
+- Once per invocation, before selecting a class, read the `TRACKBED_REVIEW_SUBAGENT_LEVEL` environment variable with a read-only shell check such as `printenv TRACKBED_REVIEW_SUBAGENT_LEVEL`. Users set it persistently, for example in the Claude Code settings `env` block or the shell profile Codex inherits.
 - Accept `lower` or `same` case-insensitively after trimming whitespace; unset or empty means `same`. Reject any other value before repository work and report `Expected TRACKBED_REVIEW_SUBAGENT_LEVEL=lower|same.` Do not evaluate or interpolate the value as shell code. If the host cannot read environment variables, treat the setting as unset and report that once.
 - `same`, the default, keeps review subagents on the orchestrator's model through the host's inheritance mechanism, exactly like `--subagent-model inherit`, and bypasses the ladder. `lower` opts into the step-down ladder below.
 - Store the result as `SUBAGENT_MODEL_LEVEL`. Delegated review skills read the same environment, so do not convert the setting into a forwarded `--subagent-model` flag.

@@ -262,41 +262,8 @@ run_resolve_trackbed_path() {
 	[ "$output" = "$xdg_home/trackbed/thing.config" ]
 }
 
-@test "resolve_trackbed_path reads the pre-1.0.0 KRAMME_ override while the TRACKBED_ one is unset" {
-	local override_file="$BATS_TEST_TMPDIR/legacy-override.config"
-
-	run env CLAUDE_PLUGIN_ROOT="$TEST_PLUGIN_ROOT" KRAMME_TEST_OVERRIDE="$override_file" bash -c \
-		'source "$1"; unset TRACKBED_TEST_OVERRIDE; resolve_trackbed_path "TRACKBED_TEST_OVERRIDE" "XDG_TEST_HOME" ".config" "thing.config"' _ "$LIB"
-	[ "$status" -eq 0 ]
-	[ "$output" = "$override_file" ]
-
-	TRACKBED_TEST_OVERRIDE="$BATS_TEST_TMPDIR/new.config" KRAMME_TEST_OVERRIDE="$override_file" \
-		run_resolve_trackbed_path "TRACKBED_TEST_OVERRIDE" "XDG_TEST_HOME" ".config" "thing.config"
-	[ "$status" -eq 0 ]
-	[ "$output" = "$BATS_TEST_TMPDIR/new.config" ]
-}
-
-@test "resolve_trackbed_path keeps using a pre-1.0.0 file until a trackbed file exists" {
-	local xdg_home="$BATS_TEST_TMPDIR/xdg-config-previous"
-	mkdir -p "$xdg_home/kramme-cc-workflow"
-	printf 'previous\n' >"$xdg_home/kramme-cc-workflow/thing.config"
-	printf 'legacy\n' >"$TEST_PLUGIN_ROOT/hooks/thing.config"
-
-	XDG_TEST_HOME="$xdg_home" run_resolve_trackbed_path "TRACKBED_TEST_UNSET_OVERRIDE" "XDG_TEST_HOME" ".config" "thing.config" \
-		"$TEST_PLUGIN_ROOT/hooks/thing.config"
-	[ "$status" -eq 0 ]
-	[ "$output" = "$xdg_home/kramme-cc-workflow/thing.config" ]
-
-	mkdir -p "$xdg_home/trackbed"
-	printf 'current\n' >"$xdg_home/trackbed/thing.config"
-	XDG_TEST_HOME="$xdg_home" run_resolve_trackbed_path "TRACKBED_TEST_UNSET_OVERRIDE" "XDG_TEST_HOME" ".config" "thing.config" \
-		"$TEST_PLUGIN_ROOT/hooks/thing.config"
-	[ "$status" -eq 0 ]
-	[ "$output" = "$xdg_home/trackbed/thing.config" ]
-}
-
 @test "resolver refuses a fabricated root path without HOME or XDG but honors explicit paths" {
-	run env -u HOME -u XDG_TEST_HOME -u TRACKBED_TEST_OVERRIDE -u KRAMME_TEST_OVERRIDE bash -c \
+	run env -u HOME -u XDG_TEST_HOME -u TRACKBED_TEST_OVERRIDE bash -c \
 		'source "$1"; resolve_trackbed_path TRACKBED_TEST_OVERRIDE XDG_TEST_HOME .config thing.config' _ "$LIB"
 	[ "$status" -eq 1 ]
 	[ -z "$output" ]
@@ -308,12 +275,10 @@ run_resolve_trackbed_path() {
 	[ "$status" -eq 0 ]
 	[ "$output" = "$legacy" ]
 
-	for override in TRACKBED_TEST_OVERRIDE KRAMME_TEST_OVERRIDE; do
-		run env -u HOME -u XDG_TEST_HOME "$override=$legacy" bash -c \
-			'source "$1"; resolve_trackbed_path TRACKBED_TEST_OVERRIDE XDG_TEST_HOME .config thing.config' _ "$LIB"
-		[ "$status" -eq 0 ]
-		[ "$output" = "$legacy" ]
-	done
+	run env -u HOME -u XDG_TEST_HOME TRACKBED_TEST_OVERRIDE="$legacy" bash -c \
+		'source "$1"; resolve_trackbed_path TRACKBED_TEST_OVERRIDE XDG_TEST_HOME .config thing.config' _ "$LIB"
+	[ "$status" -eq 0 ]
+	[ "$output" = "$legacy" ]
 
 	run env -u HOME XDG_TEST_HOME="$BATS_TEST_TMPDIR/xdg" bash -c \
 		'source "$1"; resolve_trackbed_path TRACKBED_TEST_OVERRIDE XDG_TEST_HOME .config thing.config' _ "$LIB"

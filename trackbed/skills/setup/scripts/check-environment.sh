@@ -307,19 +307,6 @@ cached_versions() {
   printf '%s' "$versions"
 }
 
-# Prefer a populated current cache; retain discovery of pre-1.0.0 installs.
-plugin_cache_dir() {
-  local cache_root="$1"
-  local plugin_name
-  for plugin_name in trackbed kramme-cc-workflow; do
-    if [ -n "$(cached_versions "$cache_root/$plugin_name/$plugin_name")" ]; then
-      printf '%s\n' "$cache_root/$plugin_name/$plugin_name"
-      return
-    fi
-  done
-  printf '%s\n' "$cache_root/trackbed/trackbed"
-}
-
 # Cache presence only: deliberately do not read Codex config.toml.
 detect_codex_plugin() {
   local codex_home
@@ -330,7 +317,7 @@ detect_codex_plugin() {
     echo "not checked (HOME and CODEX_HOME unset)"
     return
   fi
-  versions="$(cached_versions "$(plugin_cache_dir "$codex_home/plugins/cache")")"
+  versions="$(cached_versions "$codex_home/plugins/cache/trackbed/trackbed")"
   if [ -n "$versions" ]; then
     echo "installed (cached $versions)"
   else
@@ -367,7 +354,7 @@ detect_claude_plugin_cache() {
     echo "not checked (HOME, CLAUDE_CONFIG_DIR, and CLAUDE_CODE_PLUGIN_CACHE_DIR unset)"
     return
   fi
-  cache_dir="$(plugin_cache_dir "$plugins_root/cache")"
+  cache_dir="$plugins_root/cache/trackbed/trackbed"
   versions="$(cached_versions "$cache_dir")"
   if [ -z "$versions" ]; then
     echo "none"
@@ -376,7 +363,7 @@ detect_claude_plugin_cache() {
   # Registrations may belong to different scopes or projects. They do not
   # identify the copy loaded in the current session.
   if [ -r "$plugins_root/installed_plugins.json" ] && command -v jq > /dev/null 2>&1; then
-    installed_paths="$(jq -er --arg key "${cache_dir##*/}@${cache_dir##*/}" '.plugins[$key][]? | .installPath | strings' \
+    installed_paths="$(jq -er '.plugins["trackbed@trackbed"][]? | .installPath | strings' \
       "$plugins_root/installed_plugins.json" 2> /dev/null)" || installed_paths=""
   fi
   for version_dir in "$cache_dir"/*; do
@@ -624,9 +611,7 @@ detect_plugin_copy() {
   printf '%s (%s)\n' "$PLUGIN_ROOT" "${version:-version unknown}"
 }
 
-# Resolves the update-check hook's state file the way the hook does,
-# including the KRAMME_ override name and kramme-cc-workflow/ directory that
-# releases before 1.0.0 used.
+# Resolve the update-check hook's state file the way the hook does.
 update_check_state_file() {
   resolve_trackbed_path "TRACKBED_UPDATE_CHECK_FILE" "XDG_STATE_HOME" ".local/state" "update-check.json"
 }
@@ -670,81 +655,6 @@ detect_plugin_update() {
     return
   fi
   printf '%s\n' "$summary"
-}
-
-# Records from converter releases that copied skills into the Codex home.
-detect_codex_legacy_records() {
-  local home
-  local found=""
-
-  home="$(codex_home_dir)"
-  if [ -z "$home" ]; then
-    echo "not checked (HOME and CODEX_HOME unset)"
-    return
-  fi
-  if [ -e "$home/.kramme-install-state.json" ]; then
-    found=".kramme-install-state.json"
-  fi
-  if [ -d "$home/.kramme-install-manifests" ]; then
-    found="${found:+$found, }.kramme-install-manifests/"
-  fi
-  if [ -n "$found" ]; then
-    echo "present ($found in $home)"
-  else
-    echo "none"
-  fi
-}
-
-# The tool-map block older converter releases wrote into the Codex AGENTS.md,
-# delimited by the same markers the converter's legacy cleanup looks for.
-detect_codex_tool_map() {
-  local home
-  local file
-  local line
-  local state="absent"
-  local start_marker="<!-- BEGIN KRAMME CODEX TOOL MAP -->"
-  local end_marker="<!-- END KRAMME CODEX TOOL MAP -->"
-
-  home="$(codex_home_dir)"
-  if [ -z "$home" ]; then
-    echo "not checked (HOME and CODEX_HOME unset)"
-    return
-  fi
-  file="$home/AGENTS.md"
-  if [ ! -e "$file" ]; then
-    echo "absent"
-    return
-  fi
-  if [ ! -r "$file" ]; then
-    echo "unknown (unreadable: $file)"
-    return
-  fi
-  while IFS= read -r line || [ -n "$line" ]; do
-    if [ "$state" = "absent" ]; then
-      case "$line" in
-        *"$start_marker"*)
-          state="incomplete"
-          line="${line#*"$start_marker"}"
-          ;;
-        *)
-          continue
-          ;;
-      esac
-    fi
-    case "$line" in
-      *"$end_marker"*)
-        state="present"
-        break
-        ;;
-    esac
-  done < "$file"
-  if [ "$state" = "present" ]; then
-    echo "present ($file)"
-  elif [ "$state" = "incomplete" ]; then
-    echo "incomplete: start marker without end ($file)"
-  else
-    echo "absent"
-  fi
 }
 
 json_connector() {
@@ -830,8 +740,6 @@ report_row "$render_context" ".conductor/settings.toml" ".conductor/settings.tom
 report_row "$render_context" "conductor.json" "conductor.json" "$(detect_file "conductor.json")"
 report_row "$render_context" ".worktreeinclude" ".worktreeinclude" "$(detect_file ".worktreeinclude")"
 report_row "$render_context" "hookConfig" "Hook config" "$(detect_file "${PLUGIN_ROOT}/hooks/hooks.json")"
-report_row "$render_context" "codexLegacyRecords" "Codex legacy records" "$(detect_codex_legacy_records)"
-report_row "$render_context" "codexToolMapBlock" "Codex tool map block" "$(detect_codex_tool_map)"
 report_row "$render_context" "codexPlugin" "Codex plugin" "$(detect_codex_plugin)"
 report_row "$render_context" "claudePluginCache" "Claude plugin cache" "$(detect_claude_plugin_cache)"
 report_row "$render_context" "claudeAutoUpdate" "Claude auto-update" "$(detect_claude_auto_update)"

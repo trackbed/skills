@@ -307,9 +307,6 @@ test("JavaScript and Bash resolve the same state paths", async (t) => {
   checkPath(current);
   await fs.mkdir(path.dirname(previous));
   await fs.writeFile(previous, "");
-  checkPath(previous);
-  await fs.mkdir(path.dirname(current));
-  await fs.writeFile(current, "");
   checkPath(current);
   env.XDG_STATE_HOME = "";
   checkPath(path.join(env.HOME, ".local", "state", "trackbed", file));

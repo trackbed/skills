@@ -191,7 +191,6 @@ exclusive. Codex sessions are excluded.
 Environment:
   TRACKBED_SKILL_USAGE_FILE  Override the usage JSONL file path.
   TRACKBED_AGENT_PLATFORM    Override the detected platform of recorded events.
-  Their pre-1.0.0 KRAMME_ names still work when the TRACKBED_ names are unset.
 
 Examples:
   scripts/skill-usage.js report --since 30d

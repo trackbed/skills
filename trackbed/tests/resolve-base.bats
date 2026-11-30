@@ -380,8 +380,7 @@ GH
 	' <<< "$output"
 }
 
-@test "branch roles use the legacy local key and explicitly opt into protecting develop" {
-	git config --local kramme.baseBranch main
+@test "branch roles ignore nonlocal config and explicitly opt into protecting develop" {
 	export GIT_CONFIG_GLOBAL="$TMP_DIR/global.gitconfig"
 	git config --global trackbed.baseBranch global-workbench
 
@@ -390,7 +389,7 @@ GH
 	[ "$status" -eq 0 ]
 	jq -e '
 		.base_branch == "main"
-		and .configured_base_key == "kramme.baseBranch"
+		and .configured_base_key == ""
 		and .protected_branches == ["main", "master", "develop"]
 	' <<< "$output"
 }
@@ -434,16 +433,16 @@ GH
 	[ "$BASE_BRANCH" = "development" ]
 }
 
-@test "the pre-1.0.0 kramme.baseBranch setting still selects the workbench" {
+@test "the pre-1.0.0 base setting is ignored" {
 	create_remote_branch "development"
 	create_remote_branch "release"
 	git config --local kramme.baseBranch development
 
-	run env CONDUCTOR_DEFAULT_BRANCH=main "$SCRIPT_DIR/resolve-base.sh"
+	run env -u CONDUCTOR_DEFAULT_BRANCH "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
 	load_assignments
-	[ "$BASE_BRANCH" = "development" ]
+	[ "$BASE_BRANCH" = "main" ]
 
 	git config --local trackbed.baseBranch release
 	run env CONDUCTOR_DEFAULT_BRANCH=main "$SCRIPT_DIR/resolve-base.sh"
@@ -451,15 +450,6 @@ GH
 	[ "$status" -eq 0 ]
 	load_assignments
 	[ "$BASE_BRANCH" = "release" ]
-}
-
-@test "an empty pre-1.0.0 kramme.baseBranch setting names the key it read" {
-	git config --local kramme.baseBranch ""
-
-	run "$SCRIPT_DIR/resolve-base.sh"
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Configured kramme.baseBranch is empty"* ]] || false
 }
 
 @test "repository base setting keeps main as workbench when Conductor names development" {

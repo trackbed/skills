@@ -60,14 +60,10 @@ jobs:
           plugin=trackbed
           WORK_DIR="$RUNNER_TEMP/${plugin}-codex"
           CODEX_HOME="$WORK_DIR/.codex"
-          AGENTS_HOME="$WORK_DIR/.agents"
           rm -rf "$WORK_DIR"
-          mkdir -p "$CODEX_HOME" "$AGENTS_HOME"
+          mkdir -p "$CODEX_HOME"
 
-          ./trackbed/scripts/install-codex.sh \
-            --non-interactive \
-            --codex-home "$CODEX_HOME" \
-            --agents-home "$AGENTS_HOME"
+          ./trackbed/scripts/install-codex.sh --codex-home "$CODEX_HOME"
 
           VERSION=$(node -e "console.log(require('./trackbed/.claude-plugin/plugin.json').version)")
           CACHE_ROOT="$CODEX_HOME/plugins/cache/$plugin/$plugin/$VERSION"

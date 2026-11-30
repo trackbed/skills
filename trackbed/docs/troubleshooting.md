@@ -8,7 +8,7 @@ Start with `/trackbed:setup`. It reports missing tools, the installed plugin ver
 - **In Codex,** run `codex plugin list`; the plugin appears as `trackbed@trackbed`. Commands start with `$` there, not `/`: `$trackbed:setup`.
 - **The name starts with `kramme:`.** Release 1.0.0 renamed every command to `trackbed:`. [Renamed and Removed Commands](../../README.md#renamed-and-removed-commands) lists the replacements.
 - **It is a Background skill.** These have no command; the host applies them on its own.
-- **In Codex, every skill appears twice.** A copy from an earlier converter release is still installed. Run the checkout install again with `--yes` to remove it.
+- **In Codex, every skill appears twice.** A copy from an earlier converter release is still installed. Follow the [manual cleanup instructions](agent-portability.md#installing-from-a-checkout).
 
 ## Shell commands are blocked
 

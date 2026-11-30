@@ -7,7 +7,7 @@ scripts and hooks. Calling scripts own command behavior.
 
 | File | Responsibility |
 | --- | --- |
-| `branch-roles.sh` | Selects the workbench branch and decides which branches are protected, from `trackbed.baseBranch`, the pre-1.0.0 `kramme.baseBranch`, and the remote default branch; used by `resolve-base.sh` and `pr:rebase` batch mode. |
+| `branch-roles.sh` | Selects the workbench branch and decides which branches are protected, from `trackbed.baseBranch`, Conductor’s default branch, and the remote default branch; used by `resolve-base.sh` and `pr:rebase` batch mode. |
 | `inline_page.py` | Builds self-contained HTML pages: reads inline assets that cannot close their element, encodes JSON script data, pins scripts with a hash-based Content Security Policy, fills templates, and writes the page; used by the visual report, decisions, and walkthrough generators. |
 | `pr_staging.py` | Opens run directories below `.trackbed/` that Git's local exclude file hides, and reads, writes, and locates their manifests, for the helpers that stage Pull Request files; callers own what a staged file may be. |
 | `review_process.py` | Runs bounded Python review commands with noninteractive environments and process-group cleanup, and provides the `run`, `tail`, `git`, `gh_json`, `is_ancestor`, and `valid_branch` helpers; callers supply deadlines, and `git` and `gh_json` raise the caller's exception type. |
@@ -17,7 +17,7 @@ scripts and hooks. Calling scripts own command behavior.
 | `EveryInc-LICENSE` | Contains the MIT notice for adapted session code. |
 | `review-scope.sh` | Provides `collect_review_scope` to load repository scope and normalize the caller directory, and `review_untracked_paths` to emit the raw NUL-delimited untracked subset for content handoffs. |
 | `shell-helpers.sh` | Provides required-argument validation, shell assignment quoting, JSON object emit/decode with a single Python guard, bounded command execution, signal cleanup, and a noninteractive review command environment. |
-| `trackbed-paths.sh` | Provides `trackbed_setting` for current and pre-1.0.0 setting names and resolves state and configuration paths. Shared by every hook through `hooks/lib/check-enabled.sh` and by the setup checker. |
+| `trackbed-paths.sh` | Provides `trackbed_setting` for `TRACKBED_*` settings and resolves state and configuration paths. Shared by every hook through `hooks/lib/check-enabled.sh` and by the setup checker. |
 | `skill-usage-cost.js` | Transcript indexing for `scripts/skill-usage.js cost` and `decisions`, and per-session cost and token summaries and rendering for `cost`. |
 | `skill-usage-decision-requests.js` | Run selection, per-run counts of where a workflow stopped for the user, and rendering for `scripts/skill-usage.js decisions`. |
 | `trackbed-runtime.js` | Shares host detection, skill folder resolution, and JSON record guards between `hooks/lib/conductor-slash-command.js` and `scripts/skill-usage.js`. Also resolves settings and state paths and handles plugin version lookup and Codex rollout parsing. |

@@ -277,8 +277,6 @@ For new work, set the local Git configuration when the workbench differs from th
 git config --local trackbed.baseBranch development
 ```
 
-Repositories configured before 1.0.0 can keep `kramme.baseBranch`; the skills read it when `trackbed.baseBranch` is unset.
-
 If batch rebase previously protected a branch through your global Git configuration, set that branch with `git config --local trackbed.baseBranch <branch>` in each affected repository.
 
 - For a repository where `main` is the workbench and releases use tags, the remote default can remain `main`; no setting is needed when Conductor also names `main`. Set `trackbed.baseBranch` to `main` if a host suggests a different branch.

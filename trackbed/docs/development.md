@@ -588,7 +588,6 @@ trackbed/tests/
 │   ├── converter-core.test.js        # Converter loading and transforms
 │   ├── converter-integration.test.js # Cross-module converter flows
 │   ├── frontmatter.test.js           # Frontmatter unit contracts
-│   ├── legacy-install-cleanup.test.js # Removal of pre-plugin converter output
 │   └── scorer.test.js                # Skill-review scorer contracts
 ├── python/
 │   ├── test_changelog.py

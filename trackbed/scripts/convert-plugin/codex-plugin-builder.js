@@ -38,10 +38,7 @@ const MARKETPLACE_MANIFEST = path.join(
   "marketplace.json",
 );
 const OWNERSHIP_MARKER = ".trackbed-plugin-marketplace.json";
-// Marketplaces generated before 1.0.0 carry the marker under its old name and
-// generator.
-const LEGACY_OWNERSHIP_MARKER = ".kramme-plugin-marketplace.json";
-const OWNERSHIP_GENERATORS = ["trackbed", "kramme-cc-workflow"];
+const OWNERSHIP_GENERATOR = "trackbed";
 const OWNERSHIP_MARKER_VERSION = 1;
 
 /**
@@ -87,7 +84,7 @@ async function buildCodexMarketplace(outputRoot, bundle) {
     marketplaceManifest(codexPlugin),
   );
   await writeJson(path.join(outputRoot, OWNERSHIP_MARKER), {
-    generatedBy: OWNERSHIP_GENERATORS[0],
+    generatedBy: OWNERSHIP_GENERATOR,
     markerVersion: OWNERSHIP_MARKER_VERSION,
     marketplaceName: codexPlugin.marketplaceName,
     pluginName: codexPlugin.name,
@@ -290,7 +287,6 @@ function marketplaceManifest(codexPlugin) {
 module.exports = {
   MARKETPLACE_MANIFEST,
   OWNERSHIP_MARKER,
-  LEGACY_OWNERSHIP_MARKER,
-  OWNERSHIP_GENERATORS,
+  OWNERSHIP_GENERATOR,
   buildCodexMarketplace,
 };

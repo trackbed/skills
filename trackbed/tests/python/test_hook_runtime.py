@@ -95,10 +95,8 @@ class PathLookupParityTest(unittest.TestCase):
             {"TRACKBED_HOOK_STATE_FILE": "/custom/state.json", "HOME": str(self.temp)}, "/custom/state.json"
         )
 
-    def test_pre_1_0_0_override_name_applies_while_current_is_unset(self) -> None:
-        self.assert_parity(
-            {"TRACKBED_HOOK_STATE_FILE": "", "KRAMME_HOOK_STATE_FILE": "/legacy/state.json"}, "/legacy/state.json"
-        )
+    def test_ignores_the_pre_1_0_0_override_name(self) -> None:
+        self.assert_parity({"TRACKBED_HOOK_STATE_FILE": "", "KRAMME_HOOK_STATE_FILE": "/legacy/state.json"}, None)
 
     def test_xdg_base_beats_home(self) -> None:
         xdg = self.temp / "xdg"
@@ -110,12 +108,10 @@ class PathLookupParityTest(unittest.TestCase):
         home = self.temp / "home"
         self.assert_parity({"HOME": str(home)}, f"{home}/.local/state/trackbed/hook-state.json")
 
-    def test_existing_previous_file_until_a_current_one_exists(self) -> None:
+    def test_ignores_state_files_in_the_previous_directory(self) -> None:
         xdg = self.temp / "xdg"
         previous = xdg / "kramme-cc-workflow" / "hook-state.json"
         self.touch(previous)
-        self.assert_parity({"XDG_STATE_HOME": str(xdg)}, str(previous))
-        self.touch(xdg / "trackbed" / "hook-state.json")
         self.assert_parity({"XDG_STATE_HOME": str(xdg)}, f"{xdg}/trackbed/hook-state.json")
 
     def test_existing_legacy_file_after_xdg_files(self) -> None:

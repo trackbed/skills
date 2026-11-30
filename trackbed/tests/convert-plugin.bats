@@ -9,7 +9,6 @@ setup() {
 	MOCK_BIN="$BATS_TEST_DIRNAME/test_helper/mocks"
 	TMP_DIR="$(mktemp -d)"
 	CODEX_HOME_DIR="$TMP_DIR/codex-home"
-	AGENTS_HOME_DIR="$TMP_DIR/agents-home"
 	FAKE_LOG="$TMP_DIR/codex.log"
 	PLUGIN_VERSION="$(jq -r '.version' "$REPO_ROOT/.claude-plugin/plugin.json")"
 	CACHE_ROOT="$CODEX_HOME_DIR/plugins/cache/trackbed/trackbed/$PLUGIN_VERSION"
@@ -34,7 +33,7 @@ run_with_fake_codex() {
 }
 
 install_repo_plugin() {
-	run_with_fake_codex node "$SCRIPT" install "$REPO_ROOT" --codex-home "$CODEX_HOME_DIR" --agents-home "$AGENTS_HOME_DIR" --yes "$@"
+	run_with_fake_codex node "$SCRIPT" install "$REPO_ROOT" --codex-home "$CODEX_HOME_DIR" "$@"
 }
 
 create_isolated_converter() {
@@ -132,7 +131,7 @@ module.exports = {
   },
 };
 JS
-	for poisoned in codex-cli codex-plugin-builder legacy-install-cleanup; do
+	for poisoned in codex-cli codex-plugin-builder; do
 		cat >"$module_root/$poisoned.js" <<'JS'
 "use strict";
 
@@ -142,9 +141,8 @@ JS
 }
 
 create_legacy_install() {
-	mkdir -p "$CODEX_HOME_DIR/skills/kramme:legacy:skill" "$AGENTS_HOME_DIR/skills/kramme:legacy-agent" "$CODEX_HOME_DIR/.kramme-install-manifests"
+	mkdir -p "$CODEX_HOME_DIR/skills/kramme:legacy:skill" "$CODEX_HOME_DIR/.kramme-install-manifests"
 	printf 'legacy\n' >"$CODEX_HOME_DIR/skills/kramme:legacy:skill/SKILL.md"
-	printf 'legacy\n' >"$AGENTS_HOME_DIR/skills/kramme:legacy-agent/SKILL.md"
 	cat >"$CODEX_HOME_DIR/.kramme-install-state.json" <<'JSON'
 {
   "version": 1,
@@ -152,7 +150,6 @@ create_legacy_install() {
     "kramme-cc-workflow": {
       "codex": {
         "skills": ["kramme:legacy:skill"],
-        "agentSkills": ["kramme:legacy-agent"],
         "prompts": [],
         "hookMarketplaces": [],
         "pluginCaches": []
@@ -318,7 +315,6 @@ MD
 	[ -f "$MARKETPLACE_ROOT/plugins/trackbed/.codex-plugin/plugin.json" ]
 	[ -f "$CACHE_ROOT/skills/trackbed:pr:create/SKILL.md" ]
 	[ ! -e "$CODEX_HOME_DIR/skills" ]
-	[ ! -e "$AGENTS_HOME_DIR/skills" ]
 	[ ! -e "$CODEX_HOME_DIR/AGENTS.md" ]
 	for build_dir in "$MARKETPLACE_ROOT.build-"*; do
 		[ ! -e "$build_dir" ] && [ ! -L "$build_dir" ] || false
@@ -335,7 +331,7 @@ plugin add trackbed@trackbed --json" ]
 	[ -f "$MARKETPLACE_ROOT/.agents/plugins/marketplace.json" ]
 }
 
-@test "install replaces a marketplace generated under the pre-1.0.0 marker names" {
+@test "installer refuses a marketplace with the pre-1.0.0 ownership marker" {
 	require_node
 	install_repo_plugin
 	[ "$status" -eq 0 ]
@@ -345,29 +341,16 @@ plugin add trackbed@trackbed --json" ]
 	printf 'stale\n' >"$MARKETPLACE_ROOT/stale.txt"
 
 	install_repo_plugin
-	[ "$status" -eq 0 ]
-	[ ! -e "$MARKETPLACE_ROOT/stale.txt" ]
-	[ ! -e "$MARKETPLACE_ROOT/.kramme-plugin-marketplace.json" ]
-	[ "$(jq -r '.generatedBy' "$MARKETPLACE_ROOT/.trackbed-plugin-marketplace.json")" = "trackbed" ]
-}
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"remove its Codex marketplace registration"* ]] || false
+	[ -f "$MARKETPLACE_ROOT/stale.txt" ]
+	[ -f "$MARKETPLACE_ROOT/.kramme-plugin-marketplace.json" ]
 
-@test "install removes legacy converter output only with confirmation" {
-	require_node
-	create_legacy_install
-	run_with_fake_codex node "$SCRIPT" install "$REPO_ROOT" --codex-home "$CODEX_HOME_DIR" --agents-home "$AGENTS_HOME_DIR" --non-interactive
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"defaulting to No"* ]] || false
-	[ -f "$CODEX_HOME_DIR/skills/kramme:legacy:skill/SKILL.md" ]
-	[ -f "$CODEX_HOME_DIR/.kramme-install-state.json" ]
-
+	mv "$MARKETPLACE_ROOT/.kramme-plugin-marketplace.json" "$MARKETPLACE_ROOT/.trackbed-plugin-marketplace.json"
 	install_repo_plugin
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"Removed "*" legacy Codex install paths."* ]] || false
-	[ ! -e "$CODEX_HOME_DIR/skills/kramme:legacy:skill" ]
-	[ ! -e "$AGENTS_HOME_DIR/skills/kramme:legacy-agent" ]
-	[ ! -e "$CODEX_HOME_DIR/.kramme-install-state.json" ]
-	[ ! -e "$CODEX_HOME_DIR/.kramme-install-manifests" ]
-	[ "$(cat "$CODEX_HOME_DIR/AGENTS.md")" = "# Keep me" ]
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"ownership could not be verified"* ]] || false
+	[ -f "$MARKETPLACE_ROOT/stale.txt" ]
 }
 
 @test "install refuses to replace a marketplace directory it did not generate" {
@@ -395,34 +378,26 @@ JSON
 	[ ! -e "$FAKE_LOG" ]
 }
 
-@test "install keeps legacy output when native registration fails" {
-	require_node
-	create_legacy_install
-	run env PATH="$MOCK_BIN:$PATH" FAKE_CODEX_LOG="$FAKE_LOG" FAKE_CODEX_FAIL_ADD=1 node "$SCRIPT" install "$REPO_ROOT" --codex-home "$CODEX_HOME_DIR" --agents-home "$AGENTS_HOME_DIR" --yes
-	[ "$status" -eq 1 ]
-	[ -f "$CODEX_HOME_DIR/skills/kramme:legacy:skill/SKILL.md" ]
-	[ -f "$CODEX_HOME_DIR/.kramme-install-state.json" ]
-}
-
 @test "install reports a missing Codex CLI after building the marketplace" {
 	require_node
 	# A PATH with node but no codex, regardless of what the host has installed.
 	mkdir -p "$TMP_DIR/node-only-bin"
 	ln -s "$(command -v node)" "$TMP_DIR/node-only-bin/node"
-	run env PATH="$TMP_DIR/node-only-bin:/usr/bin:/bin" node "$SCRIPT" install "$REPO_ROOT" --codex-home "$CODEX_HOME_DIR" --yes
+	run env PATH="$TMP_DIR/node-only-bin:/usr/bin:/bin" node "$SCRIPT" install "$REPO_ROOT" --codex-home "$CODEX_HOME_DIR"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"codex CLI was not found on PATH"* ]] || false
 	[ -f "$MARKETPLACE_ROOT/.agents/plugins/marketplace.json" ]
 }
 
-@test "uninstall removes the registration, marketplace, and legacy output" {
+@test "install and uninstall leave legacy output alone" {
 	require_node
+	create_legacy_install
 	install_repo_plugin
 	[ "$status" -eq 0 ]
-	create_legacy_install
+	[ -f "$CODEX_HOME_DIR/skills/kramme:legacy:skill/SKILL.md" ]
 	: >"$FAKE_LOG"
 
-	run_with_fake_codex node "$SCRIPT" uninstall "$REPO_ROOT" --codex-home "$CODEX_HOME_DIR" --agents-home "$AGENTS_HOME_DIR" --yes
+	run_with_fake_codex node "$SCRIPT" uninstall "$REPO_ROOT" --codex-home "$CODEX_HOME_DIR"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Uninstalled trackbed from $CODEX_HOME_DIR"* ]] || false
 	[ "$(cat "$FAKE_LOG")" = "plugin marketplace list --json
@@ -430,8 +405,10 @@ plugin remove trackbed@trackbed
 plugin marketplace remove trackbed" ]
 	[ ! -e "$MARKETPLACE_ROOT" ]
 	[ ! -e "$CACHE_ROOT" ]
-	[ ! -e "$CODEX_HOME_DIR/skills/kramme:legacy:skill" ]
-	[ ! -e "$CODEX_HOME_DIR/.kramme-install-state.json" ]
+	[ -f "$CODEX_HOME_DIR/skills/kramme:legacy:skill/SKILL.md" ]
+	[ -f "$CODEX_HOME_DIR/.kramme-install-state.json" ]
+	[ -d "$CODEX_HOME_DIR/.kramme-install-manifests" ]
+	[[ "$(cat "$CODEX_HOME_DIR/AGENTS.md")" == *"tool map"* ]] || false
 }
 
 @test "install-codex helper bootstraps missing converter dependencies" {
@@ -485,7 +462,7 @@ ln -s "$YAML_MODULE_DIR" node_modules/yaml
 SH
 	chmod +x "$fakebin/npm" "$fakebin/codex"
 
-	run bash -c 'cd "$1" && PATH="$2:$PATH" NPM_CALLED="$3" YAML_MODULE_DIR="$4" FAKE_CODEX_LOG="$5" "$1/trackbed/scripts/install-codex.sh" --codex-home "$6" --yes' _ "$isolated" "$fakebin" "$TMP_DIR/npm-called" "$yaml_dir" "$FAKE_LOG" "$CODEX_HOME_DIR"
+	run bash -c 'cd "$1" && PATH="$2:$PATH" NPM_CALLED="$3" YAML_MODULE_DIR="$4" FAKE_CODEX_LOG="$5" "$1/trackbed/scripts/install-codex.sh" --codex-home "$6"' _ "$isolated" "$fakebin" "$TMP_DIR/npm-called" "$yaml_dir" "$FAKE_LOG" "$CODEX_HOME_DIR"
 	[ "$status" -eq 0 ]
 	[ "$(cat "$TMP_DIR/npm-called")" = "install --omit=dev --no-audit --no-fund" ]
 	[ -f "$MARKETPLACE_ROOT/.agents/plugins/marketplace.json" ]
@@ -510,9 +487,9 @@ SH
 		[ "$output" = "install does not support $alias_flag." ]
 	done
 
-	run node "$isolated/scripts/convert-plugin.js" install fixture --yes=maybe
+	run node "$isolated/scripts/convert-plugin.js" install fixture --yes
 	[ "$status" -eq 1 ]
-	[ "$output" = "--yes requires a boolean value when one is provided." ]
+	[ "$output" = "install does not support --yes." ]
 
 	run node "$isolated/scripts/convert-plugin.js" stats fixture --json=maybe
 	[ "$status" -eq 1 ]

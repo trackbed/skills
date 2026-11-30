@@ -9,23 +9,20 @@ valid_branch_role_name() {
 }
 
 read_configured_base() {
-  local key status
-  for key in trackbed.baseBranch kramme.baseBranch; do
-    if CONFIGURED_BASE=$(git config --local --get "$key"); then
-      CONFIGURED_BASE_KEY=$key
-      if [ -z "$CONFIGURED_BASE" ]; then
-        echo "Configured $key is empty" >&2
-        return 1
-      fi
-      return 0
-    else
-      status=$?
-      if [ "$status" -ne 1 ]; then
-        echo "Could not read repository-local $key setting" >&2
-        return 1
-      fi
+  local key=trackbed.baseBranch status
+  if CONFIGURED_BASE=$(git config --local --get "$key"); then
+    CONFIGURED_BASE_KEY=$key
+    if [ -z "$CONFIGURED_BASE" ]; then
+      echo "Configured $key is empty" >&2
+      return 1
     fi
-  done
+  else
+    status=$?
+    if [ "$status" -ne 1 ]; then
+      echo "Could not read repository-local $key setting" >&2
+      return 1
+    fi
+  fi
   return 0
 }
 
