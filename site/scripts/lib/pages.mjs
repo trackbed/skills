@@ -19,7 +19,7 @@ import { githubEditUrl, pageUrl } from "./routes.mjs";
  * @property {string} slug
  * @property {{
  *   title: string,
- *   description: string,
+ *   description?: string,
  *   editUrl: string,
  *   head?: {tag: string, content: string}[],
  *   template?: "splash",
@@ -177,7 +177,7 @@ const HOST_READS_AUTO =
 /**
  * @param {Skill} skill
  * @param {RelatedPages & {
- *   category: {title: string, anchor: string} | null,
+ *   category: {title: string, anchor: string | null} | null,
  *   refersTo: Skill[],
  *   referredBy: Skill[],
  *   agents: Agent[],

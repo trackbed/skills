@@ -243,6 +243,15 @@ const RELATIVE_HTML_LINK =
   /\b(?:href|src)\s*=\s*["'](?![a-z][a-z0-9+.-]*:|\/\/)/i;
 
 /**
+ * @typedef {object} MarkdownOptions
+ * @property {(url: string, context: {image: boolean}) => string} resolveLink
+ * @property {(value: string) => string | null} [linkForCode]
+ * @property {number} [headingShift]
+ * @property {boolean} [dropTitle]
+ * @property {string[]} [dropTableColumns]
+ */
+
+/**
  * Rewrite one Markdown source into the text of a site page. Edits are spliced
  * into the original text by source position, so everything that is not
  * rewritten stays byte-for-byte what the source says.
@@ -256,6 +265,9 @@ const RELATIVE_HTML_LINK =
  *
  * A code block that holds only host commands (`/trackbed:setup`) is tagged
  * with the site's own language for them, so it is not shown as a terminal.
+ * @param {string} text
+ * @param {MarkdownOptions} options
+ * @returns {{text: string, title: string | null}}
  */
 export function transformMarkdown(
   text,

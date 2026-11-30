@@ -19,6 +19,8 @@ const SPLIT_UNSAFE = new Set([
  * section that stays on GitHub. A heading's anchor on its page can differ from
  * its GitHub anchor, because GitHub numbers repeated headings across the whole
  * README while a page only numbers the ones it holds.
+ * @param {string} text
+ * @param {{pages: {heading: string, slug: string}[], offSite: string[]}} options
  */
 export function analyzeReadme(text, { pages, offSite }) {
   const tree = parseMarkdown(text);
@@ -36,6 +38,7 @@ export function analyzeReadme(text, { pages, offSite }) {
   const headings = listHeadings(text, tree);
   const pageByHeading = new Map(pages.map((page) => [page.heading, page.slug]));
 
+  /** @type {Map<string, {page: string | null, anchor: string | null}>} */
   const anchors = new Map();
   const sections = [];
   let section = null;
@@ -88,13 +91,18 @@ export function analyzeReadme(text, { pages, offSite }) {
     anchors,
     sections,
     intro: text.slice(titleHeading ? titleHeading.end : 0, firstHeadingTwo),
-    sectionText: (candidate) => text.slice(candidate.start, candidate.end),
+    sectionText: (/** @type {{start: number, end: number}} */ candidate) =>
+      text.slice(candidate.start, candidate.end),
   };
 }
 
 /**
  * Read skill categories from the tables of the README's Skills section: a
  * skill belongs to the nearest heading above the table row that lists it.
+ * @param {string} text
+ * @param {ReturnType<typeof analyzeReadme>} readme
+ * @param {Set<string>} skillNames
+ * @returns {{title: string, slug: string, skills: string[]}[]}
  */
 export function readSkillCategories(text, readme, skillNames) {
   const section = readme.sections.find(

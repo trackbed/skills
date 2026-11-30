@@ -1,10 +1,16 @@
+// @ts-check
+
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { stringify } from "yaml";
 
+/** @import {SiteContent} from "./build-site.mjs" */
+
 /**
  * Replace the generated content: one Markdown file per page in `contentDir`,
  * and the sidebar in `generatedDir`.
+ * @param {Pick<SiteContent, "pages" | "sidebar">} site
+ * @param {{contentDir: string, generatedDir: string}} paths
  */
 export function writeSite(site, { contentDir, generatedDir }) {
   for (const directory of [contentDir, generatedDir]) {

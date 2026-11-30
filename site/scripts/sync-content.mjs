@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// @ts-check
+
 /**
  * Write the site's content from the repository's own sources: README sections,
  * the user-facing guides under trackbed/docs/, and one page per skill and
