@@ -13,10 +13,13 @@ jobs:
         include:
           - os: ubuntu-latest
             bash: system
+            bats_jobs: 4
           - os: macos-latest
             bash: system
+            bats_jobs: 3
           - os: macos-latest
             bash: modern
+            bats_jobs: 3
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -41,9 +44,9 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
             sudo apt-get update
-            sudo apt-get install -y bats jq zsh
+            sudo apt-get install -y bats jq zsh parallel
           elif [ "$RUNNER_OS" = "macOS" ]; then
-            brew install bats-core jq bash
+            brew install bats-core jq bash parallel
           else
             echo "Unsupported runner OS: $RUNNER_OS"
             exit 1
@@ -70,6 +73,8 @@ jobs:
         run: make -C trackbed coverage
 
       - name: Run Bats suite
+        env:
+          BATS_JOBS: ${{ matrix.bats_jobs }}
         run: make -C trackbed test-bats
 
   walkthrough-browser-smoke:
