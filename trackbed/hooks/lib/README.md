@@ -10,10 +10,10 @@ toggle behavior here.
 | File | Responsibility |
 | --- | --- |
 | `check-enabled.sh` | Reads the resolved hook state file, honors disabled hooks, drains stdin on disabled hooks, and optionally emits `{}` for JSON hook events. Loads the state and config path resolver from [`scripts/lib/trackbed-paths.sh`](../../scripts/lib/trackbed-paths.sh). |
-| `git_command_parser.py` | Executable entry point for the command-safety parser. Holds no parsing logic; it re-exports the dispatcher from `command_safety/` so both `python3 -m git_command_parser` and the direct script path keep working. The module form is the hook-facing one and the only form that works under `PYTHONSAFEPATH=1`, because `safety-hook-parser.sh` passes an explicit `PYTHONPATH=.`. |
+| `git_command_parser.py` | Executable entry point for the command-safety parser. Holds no parsing logic; it re-exports the dispatcher from `command_safety/` so both `python3 -m git_command_parser` and the direct script path keep working. The hook runtime calls the parser functions directly. CLI callers using safe-path mode can select the module form with an explicit module path. |
 | `command_safety/` | The parser itself. Handles shell wrappers, environment propagation, command substitutions, heredocs, and git subcommands, then emits JSON with allow/block details. See the module map below. |
-| `safety-hook-parser.sh` | Provides fail-closed dependency checks, hook input extraction, parser invocation, and parser-output validation for command-safety hook wrappers. |
-| `run_hook.py` | Entry point of the Python hook runtime: `python3 -I -S -B run_hook.py <hook-name>`. Hook scripts on the runtime are this one line plus a fallback that prints `{}` when `python3` is missing. It adds its own directory to `sys.path`, which isolated mode leaves out, and calls `hook_runtime.cli.main`. See [Python hook runtime](#python-hook-runtime). |
+| `run-safety-hook.sh` | Starts the isolated Python runtime for safety hooks. If Python is missing, checks the toggle in Bash and blocks enabled hooks with exit 2. |
+| `run_hook.py` | Entry point of the Python hook runtime: `python3 -I -S -B run_hook.py <hook-name>`. Informational launchers print `{}` if Python is missing. The safety launchers use the exit-status contract above. It adds its own directory to `sys.path`, which isolated mode leaves out, and calls `hook_runtime.cli.main`. See [Python hook runtime](#python-hook-runtime). |
 | `hook_runtime/` | The Python hook runtime: the enabled check, the state and config path lookup, hook input and output, and one module per hook it runs. See the module map below. |
 | `conductor-slash-command.js` | Node logic behind the `conductor-slash-command.sh` UserPromptSubmit hook, which `hook_runtime/conductor_slash_command.py` starts: when Conductor's `<system_instruction>` block hides a `/trackbed:<skill>` command at the start of the first message, it tells the model which skill the user typed and how to run it. Uses [`trackbed-runtime.js`](../../scripts/lib/trackbed-runtime.js) for host detection and skill folder resolution. |
 
@@ -38,12 +38,12 @@ here would break every gate at once.
 
 ## Python hook runtime
 
-`update-check.sh`, `skill-usage-stats.sh`, and `conductor-slash-command.sh` are
-one-line scripts that start `run_hook.py` with their toggle name. The runtime
-checks the toggle state before importing the hook module. It reads payloads for
-the Node-backed hooks and drains ignored inputs in chunks. The runtime prints
-the JSON response or returns `{}` with exit 0 when the handler fails. Hook
-registrations in `hooks.json` name the `.sh` launchers.
+The safety, update-check, skill-usage-stats, and Conductor slash-command
+launchers start `run_hook.py` with their toggle name. The runtime checks the
+toggle before importing the handler and drains ignored inputs in chunks. An
+enabled safety hook allows silently or blocks with a diagnostic and exit 2.
+Informational hooks print a JSON response and return `{}` with exit 0 on error.
+Hook registrations in `hooks.json` name the `.sh` launchers.
 
 The runtime must run on Python 3.8: `make -C trackbed
 test-python38-compatibility` runs its tests there, and Ruff's formatter, which
@@ -55,42 +55,41 @@ where a hook first needs them, because two of these hooks run on every prompt.
 | --- | --- |
 | `__init__.py` | Package marker. Imports and re-exports nothing, because every hook executes it. |
 | `core.py` | `setting()` and `resolve_path()` match the Bash helpers in [`scripts/lib/trackbed-paths.sh`](../../scripts/lib/trackbed-paths.sh). Also handles payload input and UTF-8 response output. |
-| `cli.py` | `main()`: maps toggle names to hook modules, answers `{}` for a disabled or unknown hook after draining stdin, and turns any hook error into `{}`. |
+| `cli.py` | Checks the toggle and dispatches to a handler with the response policy for that hook. |
+| `safety.py` | Validates command metadata and defines the blocking response. |
+| `block_rm_rf.py` | Applies the deletion parser result. |
+| `confirm_review_responses.py` | Validates commit contexts and matches the selected paths against the shared protected report patterns. |
+| `commit_selection.py` | Replays commit selections in a private index and object store with Git hooks and external filters guarded. |
 | `update_check.py` | The `update-check` hook: daily manifest fetch through `curl`, the installed-version notice, and the `fcntl` lock around the state read, check, and write. |
 | `skill_usage_stats.py` | The `skill-usage-stats` hook: passes the payload to [`scripts/skill-usage.js`](../../scripts/skill-usage.js) `record` and keeps a bounded diagnostic log when the recorder cannot run. |
 | `conductor_slash_command.py` | The `conductor-slash-command` hook: skips Node unless `/trackbed:` follows a `</system_instruction>` marker, then passes the payload to `conductor-slash-command.js`. |
 
 To move another hook onto the runtime, add its module and an entry in
-`cli.HOOK_MODULES`, then replace the hook script body with the same one-line
-command and toggle name.
+`cli.HOOK_MODULES` for informational hooks or `cli.SAFETY_HOOKS` for command safety. Use the matching launcher and response contract.
 
 ## Git command parser mode contracts
 
-The hook-facing entry point is
-`git_command_parser.py <mode> <command> [parse-error-reason]`. The shared
-[`safety-hook-parser.sh`](safety-hook-parser.sh) wrapper extracts
-`.tool_input.command`, invokes the selected mode, validates its JSON, and turns
-block decisions into hook exit status 2. Known modes emit one JSON value and
-exit 0; missing or unknown modes exit 2.
+The runtime extracts `.tool_input.command`, calls the selected parser
+function, and validates the result before applying the policy. The standalone
+CLI remains `git_command_parser.py <mode> <command> [parse-error-reason]`. Known
+modes emit one JSON value and exit 0. Missing or unknown modes exit 2.
 
 | Mode and caller | Accepted command shapes | JSON stdout | Nested parsing | Failure posture |
 | --- | --- | --- | --- | --- |
-| `commit-contexts` — [`confirm-review-responses.sh`](../confirm-review-responses.sh) | Command lists containing `git commit`, including normalized wrappers, repository-selection options and environment, inline shell commands, command substitutions, and index/worktree/pathspec selection forms. | An ordered array of commit-context objects; `[]` means no commit was found. See the field contract below. | Follows inline shell commands and command substitutions through depth 4 while carrying replayable repository state. | Parse ambiguity returns `[{"parse_error": "<reason>"}]`. Unsupported commit selection or dynamic repository selection adds `selection_error` to the context. The caller blocks on either error, malformed fields, a string carrying a NUL byte, stdout that is not exactly one JSON document, or replay failure. |
+| `commit-contexts` — [`confirm-review-responses.sh`](../confirm-review-responses.sh) | Command lists containing `git commit`, including normalized wrappers, repository-selection options and environment, inline shell commands, command substitutions, and index/worktree/pathspec selection forms. | An ordered array of commit-context objects; `[]` means no commit was found. See the field contract below. | Follows inline shell commands and command substitutions through depth 4 while carrying replayable repository state. | Parse ambiguity returns `[{"parse_error": "<reason>"}]`. Unsupported commit selection or dynamic repository selection adds `selection_error` to the context. the hook blocks on either error, malformed fields, a string carrying a NUL byte, or replay failure. |
 | `rm-rf` — [`block-rm-rf.sh`](../block-rm-rf.sh) | Command lists containing recursive-and-forced `rm`, `find -delete`, `find -exec`/`-execdir`, `xargs`, `shred`, or `unlink`, including normalized wrappers, inline shell commands, `eval`, shell functions, executable heredocs, and command/process substitutions. | `{"block": null}` to allow, or `{"block": "<reason>"}` to block. | Inspects supported destructive shapes through depth 5. If another nested command would require analysis beyond that bound, the parser blocks instead of classifying its contents. | Tokenization, prefix-normalization, or Python recursion failure returns an explicit parse-ambiguity block reason. Analysis-depth exhaustion retains the generic `rm -rf` block reason. Commands with no recognized destructive shape pass only when analysis completes within the bound. |
 
 All modes bound recursive `env -S`/`--split-string` expansion to 64 expansions
 and 100,000 characters of expanded payload. Exceeding either bound is a parse
-failure and therefore blocks in every mode. Independently of mode, the shared
-wrapper blocks when hook input is malformed, Python or `jq` is unavailable,
-parser execution fails, or the parser output has the wrong top-level JSON type.
-For `rm-rf`, a missing or null `block` value allows the command; any non-null
-value must be a string. An absent or empty command is allowed before parser
-invocation (`commit-contexts` emits `[]` for that case).
+failure and therefore blocks in every mode. The hooks also block on malformed
+metadata, missing Python, parser exceptions, or invalid parser results.
+The deletion parser returns a nonempty blocking reason or `None` to allow.
+An absent or empty command is allowed before parser invocation.
 
 ### Commit-context fields
 
 [`CommitContext`](command_safety/commit.py) and `parse_commit_selection()` own
-the parser schema; `confirm-review-responses.sh` validates every field before
+the parser schema. The review-response handler validates every field before
 replaying the selection:
 
 | Field | Contract |
@@ -119,7 +118,7 @@ replaying the selection:
   not just direct helper tests.
 - Do not add repository-specific workflow policy here. For example, deciding
   which review artifacts must be excluded belongs in
-  `confirm-review-responses.sh` and `confirm-review-artifacts.txt`.
+  `hook_runtime/confirm_review_responses.py` and `confirm-review-artifacts.txt`.
 
 ## Verification
 
@@ -151,7 +150,7 @@ make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_hook_runtim
 bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
 ```
 
-For parser contracts or changes to `safety-hook-parser.sh`, run the direct CLI
+For parser or safety-hook contract changes, run the direct CLI
 suite and both consumers:
 
 ```bash

@@ -7,6 +7,7 @@ files. The file runs on Python 3.8 (see `make test-python38-compatibility`).
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import runpy
@@ -33,7 +34,16 @@ HOOK_PAYLOADS = {
 }
 
 sys.path.insert(0, str(HOOK_LIB))
-from hook_runtime import cli, conductor_slash_command, core, skill_usage_stats, update_check  # noqa: E402
+from hook_runtime import (  # noqa: E402
+    block_rm_rf,
+    cli,
+    conductor_slash_command,
+    confirm_review_responses,
+    core,
+    safety,
+    skill_usage_stats,
+    update_check,
+)
 
 # Environment variables that select hook state and config paths.
 PATH_VARIABLES = ("HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME")
@@ -181,6 +191,39 @@ class DispatchTest(unittest.TestCase):
             self.assertEqual(cli.main(["no-such-hook"]), 0)
         read_input.assert_called_once_with(discard=True)
         emit.assert_called_once_with("{}")
+
+    @mock.patch.object(cli.importlib, "import_module")
+    @mock.patch.object(cli, "read_input")
+    @mock.patch.object(cli, "is_hook_enabled", return_value=False)
+    def test_disabled_safety_hook_skips_the_handler(self, _enabled, read_input, import_module) -> None:
+        self.assertEqual(cli.main(["block-rm-rf"]), 0)
+        read_input.assert_called_once_with(discard=True)
+        import_module.assert_not_called()
+
+    @mock.patch.object(safety.sys, "stderr", new_callable=io.StringIO)
+    @mock.patch.object(cli, "read_input", return_value=b'{"tool_input": {"command":["unexpected"]}}')
+    @mock.patch.object(cli, "is_hook_enabled", return_value=True)
+    def test_malformed_safety_input_blocks(self, _enabled, _read_input, stderr) -> None:
+        self.assertEqual(cli.main(["block-rm-rf"]), 2)
+        self.assertIn("Unable to safely parse command metadata", stderr.getvalue())
+
+
+class SafetyHandlerTest(unittest.TestCase):
+    def test_deletion_handler_uses_the_parser_reason(self) -> None:
+        reason = cli.SAFETY_HOOKS["block-rm-rf"][1]
+        block_rm_rf.check("ls", reason)
+        with self.assertRaisesRegex(safety.BlockCommand, "rm -rf is blocked"):
+            block_rm_rf.check("rm -rf directory", reason)
+
+    def test_review_handler_rejects_invalid_native_contexts(self) -> None:
+        with self.assertRaisesRegex(safety.BlockCommand, "commit-context field contract"):
+            confirm_review_responses.validate_contexts([{}, {"staging_steps": [None]}])
+        with self.assertRaisesRegex(safety.BlockCommand, "NUL byte"):
+            confirm_review_responses.validate_contexts([{"pathspecs": ["invalid\0path"]}])
+
+    def test_review_handler_rejects_parser_error(self) -> None:
+        with self.assertRaisesRegex(safety.BlockCommand, "Unable to safely parse command"):
+            confirm_review_responses.check("git commit '", cli.SAFETY_HOOKS["confirm-review-responses"][1])
 
 
 class ConductorSlashCommandTest(unittest.TestCase):

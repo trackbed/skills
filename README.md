@@ -92,11 +92,11 @@ The plugin needs no other plugin and no MCP server for basic use. Use a current 
 | --- | --- | --- |
 | `bash` | Hook runtime | Pre-installed on macOS and Linux. On native Windows, use Git Bash; PowerShell alone cannot run the hooks. |
 | `git` | Version control | Pre-installed on most systems |
-| `jq` | Safety-hook JSON parsing | `brew install jq` (macOS) / `apt install jq` (Linux) |
-| `python3` | Safety-hook command parsing; the runtime behind the `update-check`, `skill-usage-stats`, and `conductor-slash-command` hooks; finalizing `--visual` report pages | Install Python 3.10+ |
+| `jq` | Auto-format hook JSON parsing | `brew install jq` (macOS) / `apt install jq` (Linux) |
+| `python3` | The safety, update-check, skill-usage-stats, and Conductor slash-command hooks; finalizing `--visual` report pages | Install Python 3.10+ |
 | `node` | Local skill-usage recording; running a command typed at the start of a Conductor chat | Install Node.js 18+ |
 
-The enabled safety hooks fail closed when `jq` or Python is unavailable. Without Python, the `update-check`, usage-recording, and `conductor-slash-command` hooks stay silent. Without Node.js, the usage-recording hook records a diagnostic and otherwise stays silent, and `conductor-slash-command` does nothing. The `update-check` hook uses Python file locking and uses `curl` only to check for available updates. If hooks cannot run in your environment, disable them with `/trackbed:hooks:toggle`.
+The enabled safety hooks block Bash tool calls when Python is unavailable. Without Python, the `update-check`, usage-recording, and `conductor-slash-command` hooks stay silent. Without Node.js, the usage-recording hook records a diagnostic and otherwise stays silent, and `conductor-slash-command` does nothing. The `update-check` hook uses Python file locking and uses `curl` only to check for available updates. If hooks cannot run in your environment, disable them with `/trackbed:hooks:toggle`.
 
 ### Optional Tools by Capability
 

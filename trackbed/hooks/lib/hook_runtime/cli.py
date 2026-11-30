@@ -4,8 +4,8 @@ One process runs one hook. The dispatcher checks the toggle before importing
 the handler and drains input without buffering it when the handler is disabled
 or does not use a payload.
 
-Every hook here answers with one JSON object and must never fail the host's
-event, so any unexpected error ends in an empty `{}` response with exit 0.
+Informational hooks fail open with an empty JSON response. Safety hooks
+allow silently and fail closed with a diagnostic and exit 2.
 """
 
 from __future__ import annotations
@@ -23,9 +23,46 @@ HOOK_MODULES = {
 }
 
 
+SAFETY_HOOKS = {
+    "block-rm-rf": (
+        "block_rm_rf",
+        "Unable to safely parse command metadata. Refusing potentially destructive deletion command.",
+    ),
+    "confirm-review-responses": (
+        "confirm_review_responses",
+        "Unable to safely parse command. Refusing possible git commit that may stage a review artifact.",
+    ),
+}
+
+
+def run_safety_hook(hook_name: str, module_name: str, parse_reason: str) -> int:
+    from .safety import BlockCommand, block, read_command
+
+    try:
+        if not is_hook_enabled(hook_name):
+            read_input(discard=True)
+            return 0
+        command = read_command(read_input())
+    except Exception:  # noqa: BLE001 - uninspectable metadata must block the tool call
+        return block(parse_reason)
+
+    if not command:
+        return 0
+    try:
+        importlib.import_module(f"{__package__}.{module_name}").check(command, parse_reason)
+    except BlockCommand as error:
+        return block(str(error))
+    except Exception as error:  # noqa: BLE001 - an unexpected safety hook error must block the tool call
+        return block(f"{parse_reason} The {hook_name} handler failed ({type(error).__name__}).")
+    return 0
+
+
 def main(argv: list[str]) -> int:
-    """Run the hook named by `argv[0]` and print its JSON response."""
+    """Run the hook named by `argv[0]` under its response policy."""
     hook_name = argv[0] if argv else ""
+    safety_hook = SAFETY_HOOKS.get(hook_name)
+    if safety_hook is not None:
+        return run_safety_hook(hook_name, *safety_hook)
     module_name = HOOK_MODULES.get(hook_name)
     if module_name is None or not is_hook_enabled(hook_name):
         read_input(discard=True)

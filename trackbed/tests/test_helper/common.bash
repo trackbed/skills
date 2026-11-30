@@ -198,61 +198,44 @@ run_safety_hook() {
 
 _prepare_safety_hook_plugin_root() {
   local plugin_root="$1"
-  local include_parser_wrapper="${2:-false}"
 
-  rm -rf "$plugin_root"
-  mkdir -p "$plugin_root/hooks/lib"
-  cp "$HOOKS_DIR/lib/check-enabled.sh" "$plugin_root/hooks/lib/check-enabled.sh"
-  mkdir -p "$plugin_root/scripts/lib"
-  cp "$HOOKS_DIR/../scripts/lib/trackbed-paths.sh" "$plugin_root/scripts/lib/trackbed-paths.sh"
-  cp "$HOOKS_DIR/../scripts/lib/review-artifacts.sh" "$plugin_root/scripts/lib/review-artifacts.sh"
-  if [ "$include_parser_wrapper" = "true" ]; then
-    cp "$HOOKS_DIR/lib/safety-hook-parser.sh" "$plugin_root/hooks/lib/safety-hook-parser.sh"
-  fi
-  if [ -f "$HOOKS_DIR/confirm-review-artifacts.txt" ]; then
-    cp "$HOOKS_DIR/confirm-review-artifacts.txt" "$plugin_root/hooks/confirm-review-artifacts.txt"
-  fi
+  mkdir -p "$plugin_root/hooks/lib" "$plugin_root/scripts/lib"
+  cp -R "$HOOKS_DIR/lib/hook_runtime" "$plugin_root/hooks/lib/"
+  cp "$HOOKS_DIR/lib/"{check-enabled.sh,run_hook.py,run-safety-hook.sh} "$plugin_root/hooks/lib/"
+  cp "$HOOKS_DIR/../scripts/lib/"{trackbed-paths.sh,review-artifacts.sh} "$plugin_root/scripts/lib/"
+  cp "$HOOKS_DIR/confirm-review-artifacts.txt" "$plugin_root/hooks/"
 }
 
-# Helper: Exercise the fail-closed path when jq is unavailable.
+# Run the real parser and policy with Python and Git available but no jq.
 run_safety_hook_without_jq() {
   local hook="$1"
   local cmd="$2"
   local fake_bin="$BATS_TEST_TMPDIR/no-jq-bin"
-  local json_input
 
-  rm -rf "$fake_bin"
   mkdir -p "$fake_bin"
-  ln -s "$(command -v bash)" "$fake_bin/bash"
-  ln -s "$(command -v cat)" "$fake_bin/cat"
-  json_input="$(make_bash_input "$cmd")"
-  env PATH="$fake_bin" CLAUDE_PLUGIN_ROOT="$CLAUDE_PLUGIN_ROOT" "$fake_bin/bash" "$hook" <<<"$json_input"
+  ln -s "$(command -v python3)" "$fake_bin/python3"
+  ln -s "$(command -v git)" "$fake_bin/git"
+  ln -s /bin/bash "$fake_bin/bash"
+  make_bash_input "$cmd" | env PATH="$fake_bin" /bin/bash "$hook"
 }
 
-# Helper: Exercise the disabled-hook path without requiring jq.
-run_disabled_safety_hook_without_jq() {
+run_disabled_safety_hook_without_python() {
   local hook="$1"
   local hook_id="$2"
   local cmd="$3"
-  local fake_bin="$BATS_TEST_TMPDIR/no-jq-disabled-bin"
-  local plugin_root="$BATS_TEST_TMPDIR/no-jq-disabled-plugin"
-  local json_input
+  local fake_bin="$BATS_TEST_TMPDIR/disabled-bin"
+  local state="$BATS_TEST_TMPDIR/disabled-state.json"
 
-  rm -rf "$fake_bin"
   mkdir -p "$fake_bin"
-  ln -s "$(command -v bash)" "$fake_bin/bash"
   ln -s "$(command -v cat)" "$fake_bin/cat"
-  _prepare_safety_hook_plugin_root "$plugin_root"
-  printf '%s\n' "{\"disabled\":[\"$hook_id\"]}" >"$plugin_root/hooks/hook-state.json"
-  json_input="$(make_bash_input "$cmd")"
-  env PATH="$fake_bin" CLAUDE_PLUGIN_ROOT="$plugin_root" "$fake_bin/bash" "$hook" <<<"$json_input"
+  printf '%s\n' "{\"disabled\":[\"$hook_id\"]}" >"$state"
+  make_bash_input "$cmd" | env PATH="$fake_bin" TRACKBED_HOOK_STATE_FILE="$state" /bin/bash "$hook"
 }
 
 # Helper: Exercise the fail-closed path when python3 is unavailable.
 run_safety_hook_without_python() {
   local hook="$1"
   local cmd="$2"
-  local git_command="${3:-}"
   local fake_bin="$BATS_TEST_TMPDIR/no-python-bin"
   local command_name command_path
 
@@ -262,45 +245,55 @@ run_safety_hook_without_python() {
     command_path="$(command -v "$command_name")"
     ln -s "$command_path" "$fake_bin/$command_name"
   done
-  if [ -n "$git_command" ]; then
-    ln -s "$git_command" "$fake_bin/git"
-  fi
   make_bash_input "$cmd" | env PATH="$fake_bin" CLAUDE_PLUGIN_ROOT="$CLAUDE_PLUGIN_ROOT" "$fake_bin/bash" "$hook"
 }
 
-# Helper: Exercise a hook whose shared shell parser wrapper is unavailable.
-run_safety_hook_without_shared_parser() {
+# Exercise a launcher that can invoke Python but cannot start the runtime.
+run_safety_hook_without_runtime() {
   local hook="$1"
   local cmd="$2"
-  local plugin_root="$BATS_TEST_TMPDIR/no-safety-parser-plugin"
+  local plugin_root="$BATS_TEST_TMPDIR/missing-runtime-plugin"
 
-  _prepare_safety_hook_plugin_root "$plugin_root"
+  mkdir -p "$plugin_root/hooks/lib"
+  cp "$HOOKS_DIR/lib/run-safety-hook.sh" "$plugin_root/hooks/lib/"
+  printf '%s\n' 'raise SystemExit(1)' >"$plugin_root/hooks/lib/run_hook.py"
   make_bash_input "$cmd" | env CLAUDE_PLUGIN_ROOT="$plugin_root" bash "$hook"
 }
 
-# Helper: Exercise a hook whose Python parser implementation is unavailable.
+# Exercise a runtime whose Python parser package is unavailable.
 run_safety_hook_without_python_parser() {
   local hook="$1"
   local cmd="$2"
   local plugin_root="$BATS_TEST_TMPDIR/missing-python-parser-plugin"
 
-  _prepare_safety_hook_plugin_root "$plugin_root" "true"
+  _prepare_safety_hook_plugin_root "$plugin_root"
   make_bash_input "$cmd" | env CLAUDE_PLUGIN_ROOT="$plugin_root" bash "$hook"
 }
 
-# Helper: Exercise parser-output validation without invoking the production parser.
+# Replace only the parser's return value inside an isolated copy of the plugin.
 run_safety_hook_with_parser_output() {
   local hook="$1"
   local cmd="$2"
   local parser_output="$3"
-  local plugin_root="$BATS_TEST_TMPDIR/parser-output-plugin"
+  local plugin_root
 
-  _prepare_safety_hook_plugin_root "$plugin_root" "true"
-  printf '%s\n' \
-    'import os' \
-    '' \
-    'print(os.environ["SAFETY_HOOK_TEST_PARSER_OUTPUT"])' \
-    >"$plugin_root/hooks/lib/git_command_parser.py"
+  plugin_root="$(mktemp -d "$BATS_TEST_TMPDIR/parser-output-plugin.XXXXXX")"
+  _prepare_safety_hook_plugin_root "$plugin_root"
+  cp -R "$HOOKS_DIR/lib/command_safety" "$plugin_root/hooks/lib/"
+  if [[ "$hook" == */block-rm-rf.sh ]]; then
+    cat >>"$plugin_root/hooks/lib/command_safety/rm_rf.py" <<'PYTHON'
+
+def deletion_reason(command):
+    import os
+    return json.loads(os.environ["SAFETY_HOOK_TEST_PARSER_OUTPUT"])
+PYTHON
+  else
+    cat >>"$plugin_root/hooks/lib/command_safety/commit.py" <<'PYTHON'
+
+def commit_contexts(command, parse_error_reason):
+    return json.loads(os.environ["SAFETY_HOOK_TEST_PARSER_OUTPUT"])
+PYTHON
+  fi
   make_bash_input "$cmd" |
     env SAFETY_HOOK_TEST_PARSER_OUTPUT="$parser_output" CLAUDE_PLUGIN_ROOT="$plugin_root" bash "$hook"
 }

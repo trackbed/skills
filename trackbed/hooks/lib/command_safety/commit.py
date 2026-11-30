@@ -699,16 +699,12 @@ def parse_commit_segment(
     return finish([context])
 
 
-def run_commit_contexts(command: str, parse_error_reason: str) -> int:
-    """Emit the `commit-contexts` array.
-
-    See README.md#git-command-parser-mode-contracts.
-    """
+def commit_contexts(command: str, parse_error_reason: str) -> list[CommitContext]:
+    """Return commit contexts including any fail-closed parse errors."""
     result: list[CommitContext]
     try:
         result = parse_commit_contexts(command)
     except (ParseError, RecursionError, ValueError):
-        # Emit a sentinel the shell caller recognises and blocks on.
         result = [{"parse_error": parse_error_reason}]
     else:
         for context in result:
@@ -718,5 +714,10 @@ def run_commit_contexts(command: str, parse_error_reason: str) -> int:
                 COMMAND_SUBSTITUTION_PREFIX in assignment.partition("=")[2] for assignment in context.get("git_env", [])
             ):
                 context["selection_error"] = UNSAFE_REPO_SELECTION_REASON
-    print(json.dumps(result))
+    return result
+
+
+def run_commit_contexts(command: str, parse_error_reason: str) -> int:
+    """Emit the `commit-contexts` array for CLI callers."""
+    print(json.dumps(commit_contexts(command, parse_error_reason)))
     return 0

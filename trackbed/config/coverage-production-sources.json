@@ -132,9 +132,13 @@
       "trackbed/hooks/lib/command_safety/syntax.py",
       "trackbed/hooks/lib/command_safety/vocabulary.py",
       "trackbed/hooks/lib/git_command_parser.py",
+      "trackbed/hooks/lib/hook_runtime/block_rm_rf.py",
       "trackbed/hooks/lib/hook_runtime/cli.py",
+      "trackbed/hooks/lib/hook_runtime/commit_selection.py",
       "trackbed/hooks/lib/hook_runtime/conductor_slash_command.py",
+      "trackbed/hooks/lib/hook_runtime/confirm_review_responses.py",
       "trackbed/hooks/lib/hook_runtime/core.py",
+      "trackbed/hooks/lib/hook_runtime/safety.py",
       "trackbed/hooks/lib/hook_runtime/skill_usage_stats.py",
       "trackbed/hooks/lib/hook_runtime/update_check.py",
       "trackbed/hooks/lib/run_hook.py",
@@ -335,7 +339,7 @@
         "trackbed/tests/check-enabled.bats",
         "trackbed/tests/hooks-toggle-guidance.bats"
       ],
-      "trackbed/hooks/lib/safety-hook-parser.sh": [
+      "trackbed/hooks/lib/run-safety-hook.sh": [
         "trackbed/tests/block-rm-rf.bats",
         "trackbed/tests/confirm-review-responses.bats"
       ],
@@ -359,6 +363,7 @@
         "trackbed/tests/review-diff-scripts.bats"
       ],
       "trackbed/scripts/lib/review-artifacts.sh": [
+        "trackbed/tests/confirm-review-responses.bats",
         "trackbed/tests/review-artifact-patterns.bats"
       ],
       "trackbed/scripts/review-artifact-patterns.sh": [

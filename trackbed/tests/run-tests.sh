@@ -14,7 +14,7 @@ if ! command -v bats &> /dev/null; then
   exit 1
 fi
 
-# Check for jq (required by block-rm-rf hook)
+# Bats fixtures and shell tooling use jq.
 if ! command -v jq &> /dev/null; then
   echo "ERROR: jq is not installed."
   echo "Install with: brew install jq"

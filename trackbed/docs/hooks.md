@@ -34,13 +34,13 @@ Use `/trackbed:hooks:toggle` to enable or disable hooks:
 
 State is stored in `${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/hook-state.json` by default, with `TRACKBED_HOOK_STATE_FILE` override support and legacy fallback to `hooks/hook-state.json`. When a hook is disabled, the hook script drains stdin before exiting to avoid broken-pipe errors if the runner is piping JSON input.
 
-`update-check`, `skill-usage-stats`, and `conductor-slash-command` are one-line scripts that start the Python hook runtime (`hooks/lib/run_hook.py`), which checks the toggle state and resolves state paths before running the hook. They need `python3`; without it they print `{}` and do nothing. The other hooks source the Bash helpers `hooks/lib/check-enabled.sh` and `scripts/lib/trackbed-paths.sh`, which follow the same rules, so both kinds of hook always read the same files.
+The safety, update-check, usage-recording, and Conductor slash-command hooks start the Python hook runtime (`hooks/lib/run_hook.py`). It checks the toggle state before loading the handler. Without Python, the safety hooks use the Bash toggle check and block when enabled. The informational hooks print `{}`. The auto-format hook uses the Bash helpers for its toggle and path lookup.
 
 The shared path resolver (`scripts/lib/trackbed-paths.sh`, and `hooks/lib/hook_runtime/core.py` in the Python runtime) uses the override when set. Otherwise it looks under `trackbed/` in `XDG_STATE_HOME` (or `XDG_CONFIG_HOME` for configuration), using the home default when the XDG variable is unset. An explicitly supplied plugin-local file can serve as a fallback. With no existing file, it returns the current default path. If both the XDG base and `HOME` are absent, only an override or existing explicit legacy file can resolve; it never invents a path under `/`.
 
 ## block-rm-rf
 
-`block-rm-rf` requires both `jq` and `python3` at runtime. If either binary is missing, the hook fails closed and blocks the Bash tool call until the dependency is installed or the hook is explicitly disabled.
+`block-rm-rf` and `confirm-review-responses` require `python3` at runtime. If Python is missing, an enabled safety hook blocks the Bash tool call until Python is installed or the hook is explicitly disabled.
 
 ### Blocked Patterns
 
