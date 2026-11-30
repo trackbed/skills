@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["scripts/lib/pages.mjs", "scripts/lib/components.mjs"]
+  "include": ["scripts/sync-content.mjs"]
 }

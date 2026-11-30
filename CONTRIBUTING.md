@@ -97,6 +97,7 @@ The site under [site/](site/README.md) renders the README, the user-facing guide
 
 ```bash
 npm --prefix site ci
+npm --prefix site run typecheck
 npm --prefix site test
 npm --prefix site run build
 ```
