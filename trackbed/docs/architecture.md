@@ -31,7 +31,7 @@ Paths in this subsystem table are relative to the repository root. The [code map
 
 ## Runtime Flow
 
-Claude Code installs the plugin from `trackbed/`. Skills and agents are loaded from their directories, and hook events are wired through `hooks/hooks.json`. Hook scripts source `hooks/lib/check-enabled.sh` so every hook can be disabled by the toggle system without editing the hook manifest.
+Claude Code installs the plugin from `trackbed/`. Skills and agents are loaded from their directories, and hook events are wired through `hooks/hooks.json`. Every hook checks the toggle state before doing work, so it can be disabled without editing the hook manifest. The update-check, skill-usage-stats, and Conductor slash-command hooks are one-line scripts that start the Python hook runtime in `hooks/lib/hook_runtime/`, which owns that check, the state and config path lookup, and hook input handling; the other hooks source `hooks/lib/check-enabled.sh`.
 
 Command-safety hooks share a fail-closed parser boundary: the shell wrappers in `hooks/` validate input and parser output through `hooks/lib/safety-hook-parser.sh`, while `hooks/lib/command_safety/` owns syntax analysis and policy modes. The `rm-rf` mode analyzes supported destructive shapes through depth 5 and blocks with its generic deletion reason when deeper analysis would be required. See the [hook helper library](../hooks/lib/README.md#git-command-parser-mode-contracts) for mode contracts and focused verification.
 

@@ -123,7 +123,7 @@ Install dependencies for the selected suite; a focused target's prerequisite che
 - Bats files need Bash, Bats, and `jq`. Guidance suites commonly invoke Python; converter and installer suites also invoke Node, Git, and Make and need root `npm ci`. Read the selected suite's setup and subprocess commands for additional prerequisites.
 - Browser smoke needs Bats, Node.js 22+ with built-in WebSocket support, Python, and Chrome/Chromium. Set `TRACKBED_BROWSER_SMOKE_CHROME` to its executable if autodetection fails. This target requires the browser and fails when unavailable.
 
-The contributor floor is Python 3.11+, matching Ruff, mypy, and the normal CI jobs, with Node.js 20+ and the pinned tools in `requirements-dev.txt` and `package-lock.json`. The parser safe-path regression uses Python 3.11’s `-P` flag. Python 3.8 is supported only for the isolated session-search extractors; it is not the contributor toolchain floor.
+The contributor floor is Python 3.11+, matching Ruff, mypy, and the normal CI jobs, with Node.js 20+ and the pinned tools in `requirements-dev.txt` and `package-lock.json`. The parser safe-path regression uses Python 3.11’s `-P` flag. Only the isolated session-search extractors and the Python hook runtime support Python 3.8.
 
 The additional checks in the Hook Tests workflow have local entry points:
 

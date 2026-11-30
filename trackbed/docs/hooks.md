@@ -34,7 +34,9 @@ Use `/trackbed:hooks:toggle` to enable or disable hooks:
 
 State is stored in `${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/hook-state.json` by default, with `TRACKBED_HOOK_STATE_FILE` override support and legacy fallback to `hooks/hook-state.json`. Releases before 1.0.0 kept state under `kramme-cc-workflow/` and read `KRAMME_*` overrides; every hook state and config path still uses an existing file there until a `trackbed/` file exists, and still reads a `KRAMME_*` override while the `TRACKBED_*` one is unset. When a hook is disabled, the hook script drains stdin before exiting to avoid broken-pipe errors if the runner is piping JSON input.
 
-The shared path resolver (`scripts/lib/trackbed-paths.sh`) uses the current override, then its `KRAMME_` alias. Otherwise it uses `XDG_STATE_HOME` (or `XDG_CONFIG_HOME` for configuration), then the home default: an existing `trackbed/` file wins over the previous `kramme-cc-workflow/` file, followed by an explicitly supplied plugin-local legacy file. With no existing file, it returns the current default path. If both the XDG base and `HOME` are absent, only an override or existing explicit legacy file can resolve; it never invents a path under `/`.
+`update-check`, `skill-usage-stats`, and `conductor-slash-command` are one-line scripts that start the Python hook runtime (`hooks/lib/run_hook.py`), which checks the toggle state and resolves state paths before running the hook. They need `python3`; without it they print `{}` and do nothing. The other hooks source the Bash helpers `hooks/lib/check-enabled.sh` and `scripts/lib/trackbed-paths.sh`, which follow the same rules, so both kinds of hook always read the same files.
+
+The shared path resolver (`scripts/lib/trackbed-paths.sh`, and `hooks/lib/hook_runtime/core.py` in the Python runtime) uses the current override, then its `KRAMME_` alias. Otherwise it uses `XDG_STATE_HOME` (or `XDG_CONFIG_HOME` for configuration), then the home default: an existing `trackbed/` file wins over the previous `kramme-cc-workflow/` file, followed by an explicitly supplied plugin-local legacy file. With no existing file, it returns the current default path. If both the XDG base and `HOME` are absent, only an override or existing explicit legacy file can resolve; it never invents a path under `/`.
 
 ## block-rm-rf
 
@@ -195,7 +197,7 @@ The hook holds a Python `fcntl` file lock across the state read, check, and writ
 
 The fetch is one HTTPS request a day per state file. It sends nothing beyond what any request reveals, such as your IP address and curl's user agent. Set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` to any non-empty value to skip it; the update notice still works because it needs no network. Turn the whole hook off with `/trackbed:hooks:toggle update-check disable`.
 
-The hook is fail-open. Missing `jq`, Python file-locking support, or `curl`, an unavailable state/lock path, an installed manifest without a release version, an unreachable GitHub, or malformed state all end in `{}` with no error. Malformed state is replaced as if it were the first run.
+The hook returns `{}` if Python or file locking is unavailable, the state path cannot be resolved, or the installed manifest lacks a release version. Malformed state is treated as a first run. A failed remote check or missing `curl` suppresses the availability notice while the local installed-version check can still run.
 
 The check runs synchronously because Claude Code never shows a background (`async`) hook's `systemMessage` to the user; it goes to the model on the next turn instead. Claude Code lets you type while `SessionStart` hooks run, but its first response waits for them, which is why the fetch has a two-second limit and runs at most once a day. Agent SDK clients, which may include Conductor, can receive the message as an informational event, and whether it is displayed depends on the client.
 
@@ -344,7 +346,7 @@ This hook runs on `UserPromptSubmit`. It acts only when all of these hold:
 
 It then adds context that tells the model to read that skill's `SKILL.md` and follow it as if the command had expanded. The context names the skill's base directory, the value of `${CLAUDE_PLUGIN_ROOT}`, and the arguments you typed after the command, and tells the model not to call the Skill tool. The skill text is not copied into the context, because hook context is capped in size and most skills exceed it.
 
-Every other prompt gets `{}`. Prompts that do not contain both `</system_instruction>` and `/trackbed:` return before Node.js starts. The hook is fail-open: without Node.js, or when the payload cannot be read, it returns `{}`. It does nothing in the converted Codex plugin, which reads `$trackbed:*` mentions anywhere in a message.
+Every other prompt gets `{}`. Prompts that do not contain both `</system_instruction>` and `/trackbed:` return before Node.js starts. The hook is fail-open: without Python or Node.js, or when the payload cannot be read, it returns `{}`. It does nothing in the converted Codex plugin, which reads `$trackbed:*` mentions anywhere in a message.
 
 ## Codex Hook Command Support
 
