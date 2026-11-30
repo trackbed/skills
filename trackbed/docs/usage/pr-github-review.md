@@ -54,7 +54,7 @@ When the review produces inline comments, checking that the author can act on th
 
 ## What you get
 
-- `GITHUB_PR_REVIEW_OVERVIEW.md` in the project root: a recommended verdict, findings by severity, the state of the open conversation, coverage of linked Linear issues, draft comments, and a prepared review body. With `--stack`, `GITHUB_STACK_REVIEW_OVERVIEW.md` instead, and no GitHub write at all.
+- `GITHUB_PR_REVIEW_OVERVIEW.md` in the workspace’s Git-ignored `.context/` in Conductor or in the project root otherwise: a recommended verdict, findings by severity, the state of the open conversation, coverage of linked Linear issues, draft comments, and a prepared review body. With `--stack`, `GITHUB_STACK_REVIEW_OVERVIEW.md` instead, and no GitHub write at all.
 - An offer to create one private pending review with the eligible inline comments. Before accepting, you can ask for changes, such as “Drop the comment about naming and show me the revised draft.” The skill updates the local report and asks again. Only you can see the pending review until you submit it. Its payload is kept under `.context/github-review-drafts/`, which must be ignored by Git.
 - A submitted review only after you send a separate message such as `Post the prepared review to PR 482 as request changes`. It never replies to or resolves threads; it hands you the prepared text.
 - Your checked-out branch left as it is. The temporary worktree is removed unless you pass `--keep-worktree`.

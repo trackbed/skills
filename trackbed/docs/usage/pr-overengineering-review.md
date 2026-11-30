@@ -33,7 +33,7 @@ Use it to ask whether your branch, including uncommitted work, does more than th
 
 ## What you get
 
-- `OVERENGINEERING_REVIEW_OVERVIEW.md` in the project root, with three groups: Confirmed Overdoing, Judgment Calls that can be argued either way, and Justified candidates with the reason the complexity stays.
+- `OVERENGINEERING_REVIEW_OVERVIEW.md` in the workspace’s Git-ignored `.context/` in Conductor or in the project root otherwise, with three groups: Confirmed Overdoing, Judgment Calls that can be argued either way, and Justified candidates with the reason the complexity stays.
 - For each confirmed finding and judgment call: an ID such as `OE-001`, its location, what the complexity guards against, why that is unlikely or unneeded, and a simpler alternative.
 - In a Conductor workspace, open findings that have a file and line are also posted as comments on the diff.
 - On a later run, earlier findings keep their IDs and their resolution status.

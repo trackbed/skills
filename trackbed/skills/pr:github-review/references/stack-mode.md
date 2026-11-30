@@ -57,6 +57,6 @@ Each finding names the layer whose Pull Request owns the fix, or `stack-wide`. I
 
 ## 6. Write the report
 
-Read `references/stack-report-template.md` and render it. If `INLINE_MODE=true`, present the report in chat. Otherwise write it to `GITHUB_STACK_REVIEW_OVERVIEW.md` at `ORIG_ROOT`; it is a working artifact that should not be committed.
+Read `references/stack-report-template.md` and render it. If `INLINE_MODE=true`, present the report in chat. Otherwise write it to `REPORT_PATH` resolved from `ORIG_ROOT` in Step 1; it is a working artifact that should not be committed.
 
 Then stop. Tell the user the report path (or that it was returned inline), the stack findings per severity, the foundation layers, and the first per-layer command to run. Say that nothing was written to GitHub.

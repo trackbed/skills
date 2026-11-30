@@ -36,7 +36,7 @@ Same as `/trackbed:pr:product-review` Steps 1-6:
 2. Load project review conventions from the project's instruction files (`AGENTS.md`, `CLAUDE.md`, or equivalents) and the UI code, plus the product conventions in `references/product-lens.md` unless `--categories` excludes `product`
 3. Resolve base branch using shared base precedence (explicit `--base` → stack base of a gh-stack layer that has no open Pull Request or needs a restack → PR target branch → repository/Conductor base → remote default fallback) and keep `STACK_CONTEXT`. See `/trackbed:pr:product-review` Step 3 for full logic.
 4. Identify UI-relevant changed files via git diff (committed using resolved base, staged, unstaged, untracked), and keep the full changed-file list as the product reviewer's scope
-5. Check for previous `PRODUCT_REVIEW_OVERVIEW.md` and extract previously addressed findings
+5. Use the previous report selected by Report Location in `SKILL.md` and extract previously addressed findings
 6. Determine which agents to launch (same logic: always product, ux and visual when UI files changed, conditionally a11y)
 7. Detect browser automation capability if `app_url` provided
 
@@ -112,7 +112,7 @@ Then aggregate:
 
 If `INLINE_MODE=true`, reply with the aggregated audit inline using the same format as `/trackbed:pr:product-review` Step 11, with team metadata, and do **not** create or update `PRODUCT_REVIEW_OVERVIEW.md`.
 
-Otherwise, write the aggregated audit to `PRODUCT_REVIEW_OVERVIEW.md` using the same format as `/trackbed:pr:product-review` Step 11, with team metadata. In both modes, set `Mode` and `Visual evidence` by the base skill's Step 7 Mode field rule, from the teammates' `Browser evidence` lines:
+Otherwise, write the aggregated audit to `PRODUCT_REVIEW_OVERVIEW.md` in `REPORT_DIR` using the same format as `/trackbed:pr:product-review` Step 11, with team metadata. In both modes, set `Mode` and `Visual evidence` by the base skill's Step 7 Mode field rule, from the teammates' `Browser evidence` lines:
 
 ```markdown
 # Product Review Summary (Team Review)

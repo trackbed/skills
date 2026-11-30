@@ -83,7 +83,7 @@
   [[ "$resolver_conductor_text" == *'write through the standard external route to `REVIEW_OVERVIEW.md`'* ]] || false
   [[ "$resolver_conductor_text" == *'Skipped N agent-posted projections; resolve those from their producer overview files.'* ]] || false
   [[ "$resolver_conductor_text" == *'Do not call `DiffComment`, reply to comments, or mark them resolved.'* ]] || false
-  [[ "$resolver_text" == *'OVERENGINEERING_REVIEW_ARTIFACT=OVERENGINEERING_REVIEW_OVERVIEW.md'* ]] || false
+  [[ "$resolver_text" == *'OVERENGINEERING_REVIEW_CANDIDATES+=(.context/OVERENGINEERING_REVIEW_OVERVIEW.md)'* ]] || false
   [[ "$resolver_text" == *'[ -L "$OVERENGINEERING_REVIEW_ARTIFACT" ]'* ]] || false
   [[ "$resolver_text" == *'git ls-files --error-unmatch "$OVERENGINEERING_REVIEW_ARTIFACT"'* ]] || false
   [[ "$resolver_text" == *'carries the exact structured marker `Review producer: trackbed:pr:overengineering-review`'* ]] || false
@@ -123,8 +123,8 @@
   [[ "$resolver_team_text" == *"If neither resolver-eligible implementation candidates nor pending dependency work remain after the action-class gate"* ]] || false
   [[ "$resolver_team_text" == *'If only pending dependency work remains, delegate directly to the standard workflow at Step 2.5'* ]] || false
   [[ "$resolver_team_text" == *'Also honor explicit `REVIEW_SOURCE=conductor`; read and follow `conductor-source.md` before grouping candidates.'* ]] || false
-  [[ "$resolver_team_text" == *'In auto mode, first check for `REVIEW_OVERVIEW.md`'* ]] || false
-  [[ "$resolver_team_text" == *'then usable unmarked Conductor comments, then chat context'* ]] || false
+  [[ "$resolver_team_text" == *'In local or auto mode, use the standard Step 1 local discovery rules and safety checks'* ]] || false
+  [[ "$resolver_team_text" == *'continue with usable unmarked Conductor comments and then chat context when local discovery finds no report'* ]] || false
   [[ "$resolver_team_text" == *'In auto mode, prefer a structured review in the immediately preceding assistant message when the current request refers to it within that chat-context stage.'* ]] || false
   [[ "$resolver_team_text" == *'Remove every dependency-connected component from the parallel candidate set and list it under `Sequential`'* ]] || false
   [[ "$resolver_team_text" == *'Never assign a dependency and its dependent to separate agents'* ]] || false

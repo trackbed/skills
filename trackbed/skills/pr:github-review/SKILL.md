@@ -94,7 +94,9 @@ LOCAL_NWO=$(gh repo view --json nameWithOwner -q .nameWithOwner 2> /dev/null)
 SELF=$(gh api user -q .login)
 ```
 
-`ORIG_ROOT` is the original checkout root. Capture it now; later steps change directory into the worktree and must return here to write the report and clean up.
+`ORIG_ROOT` is the original checkout root. Capture it now; later steps change directory into the worktree and must return here to clean up.
+
+For file output, from `ORIG_ROOT` set `REPORT_STEM` to `GITHUB_STACK_REVIEW_OVERVIEW` in stack mode or `GITHUB_PR_REVIEW_OVERVIEW` otherwise. Run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files "$REPORT_STEM.md" "$REPORT_STEM.html")" || exit 1` and set `REPORT_PATH` to `$REPORT_DIR/$REPORT_STEM.md`. Use that path for every write or refresh, including after resuming a run.
 
 ## Step 2: Identify the PR
 
@@ -358,7 +360,7 @@ Set the pre-write status according to the eligible inline-comment count and auth
 - otherwise, `CREATE_DRAFT_REVIEW=false` → `DRAFT_REVIEW_STATUS="not created — awaiting authorization"`.
 - otherwise, `CREATE_DRAFT_REVIEW=true` → `DRAFT_REVIEW_STATUS="not created — authorized; creation not attempted yet"`.
 
-Set `SUBMIT_STATUS="not submitted — awaiting confirmation"`. Use `references/report-template.md` to render the full report with those exact statuses. If `INLINE_MODE=true`, present the report in chat and do not write a file. Otherwise write it to `GITHUB_PR_REVIEW_OVERVIEW.md` at `ORIG_ROOT` (never inside the worktree, which is gone by now). Include the PR number and title in the header so an overwritten file is unambiguous. Treat the file as a working artifact that should not be committed.
+Set `SUBMIT_STATUS="not submitted — awaiting confirmation"`. Use `references/report-template.md` to render the full report with those exact statuses. If `INLINE_MODE=true`, present the report in chat and do not write a file. Otherwise write it to `REPORT_PATH`. Include the PR number and title in the header so an overwritten file is unambiguous. Treat the file as a working artifact that should not be committed.
 
 **Ordering gate:** the report must have been successfully written, or fully presented inline, before showing the pending-review offer or running any GitHub mutation. Do not merely say the comments are ready. If the report cannot be materialized, stop with the error and do not offer or attempt the GitHub write.
 
@@ -370,9 +372,9 @@ If there are zero eligible inline comments, tell the user the report is ready, m
 
 Otherwise, if `CREATE_DRAFT_REVIEW=false`, tell the user the report is ready, including its path when written to disk. Then show a compact offer with the exact eligible comment count, severity breakdown, omission count and reasons, existing-thread reply count, and recommended verdict. Ask:
 
-> `GITHUB_PR_REVIEW_OVERVIEW.md` is ready. Draft comments are ready: <N> eligible inline comments (<severity counts>), <M> omitted, and <R> existing-thread replies kept separate. Would you like me to create one unsubmitted pending GitHub review containing only those inline comments now?
+> The report at `<REPORT_PATH>` is ready. Draft comments are ready: <N> eligible inline comments (<severity counts>), <M> omitted, and <R> existing-thread replies kept separate. Would you like me to create one unsubmitted pending GitHub review containing only those inline comments now?
 
-For `--inline`, replace the filename in the offer with "The inline Markdown report is ready."
+For `--inline`, replace the opening sentence in the offer with "The inline Markdown report is ready."
 
 Stop and wait for the user's answer. A clear affirmative answer sets `CREATE_DRAFT_REVIEW=true` and authorizes this one pending-review write. If the user declines, set `DRAFT_REVIEW_STATUS="declined"`, make no GitHub write, refresh the report, and continue to Step 13. If the user asks to change any draft comments, apply those edits, re-humanize changed bodies when appropriate, recompute the counts, refresh the report first with `DRAFT_REVIEW_STATUS="not created — awaiting authorization"`, and only then make the offer again. If the user asks for a clarity check, run Step 10a with `CLARITY_CHECK=on`, repeat Step 11 to refresh the report with the new bodies and counts, and only then make the offer again; a clarity-check request is not authorization. Silence or an ambiguous answer is not authorization.
 
@@ -382,7 +384,7 @@ After Sections 2–4 finish, record the resulting draft-review status, review ID
 
 ## Step 13: Final Handoff
 
-If `INLINE_MODE=true`, return the refreshed full report in chat after the user answers or the pre-authorized creation attempt finishes. Otherwise, the report at `ORIG_ROOT/GITHUB_PR_REVIEW_OVERVIEW.md` is already current from Step 12.
+If `INLINE_MODE=true`, return the refreshed full report in chat after the user answers or the pre-authorized creation attempt finishes. Otherwise, the report at `REPORT_PATH` is already current from Step 12.
 
 End by telling the user: the review scope from Step 4a, the recommended verdict, the count of findings per severity, the count of threads awaiting your reply, the report path (or that it was returned inline), the clarity-check status, and the exact draft-review outcome. If a pending review was created, give its URL and say it remains unsubmitted for inspection. Show the prepared review body and say that nothing will be posted unless they send a separate message such as `Post the prepared review to PR <number> as request changes`, `as comment`, or `as approve`. Then stop. Say that GitHub was not changed only for statuses that confirm no write occurred (`declined` or `not created — ...`). For `write outcome unknown — ...` or `unexpected state — ...`, say a write may have occurred, surface every available review ID/URL, and tell the user to inspect GitHub without retrying.
 
@@ -398,13 +400,13 @@ For any other request after the handoff, such as replying to or resolving thread
 
 ## Artifact Lifecycle
 
-- **Produces first:** `GITHUB_PR_REVIEW_OVERVIEW.md` at the project root (or an inline reply with `--inline`) before any pending-review offer or GitHub write. A fixed name, overwritten on each run; the header records which PR it covers. It is refreshed after the user declines or an authorized creation attempt finishes.
+- **Produces first:** `GITHUB_PR_REVIEW_OVERVIEW.md` at `REPORT_PATH` (or an inline reply with `--inline`) before any pending-review offer or GitHub write. A fixed name, overwritten on each run; the header records which PR it covers. It is refreshed after the user declines or an authorized creation attempt finishes.
 - **Optional payload:** one run-unique `.context/github-review-drafts/pr-<number>.<suffix>` file when pending-review creation is authorized by either `--draft-review` or the user's confirmation and the payload directory is verified as Git-ignored. It is the exact pending-review payload, retained as a disposable audit artifact when payload construction begins.
 - **Consumed by:** you, when posting the review to GitHub — via the GitHub UI, the report's manual commands, or a Step 14 confirmation.
 - **Refreshed by:** re-running this skill on the same or a different PR (overwrites the file).
 - **Retired by:** `/trackbed:workflow:cleanup-artifacts`, or manual deletion.
 - **Temporary worktree:** created under a `mktemp` directory during the run and removed in Step 8 unless `--keep-worktree` is set. An interrupted run's worktree is reused or removed when the review resumes.
-- **Stack mode:** `GITHUB_STACK_REVIEW_OVERVIEW.md` at the project root, or an inline reply with `--inline`, and nothing else. A fixed name, overwritten on each `--stack` run; the header records the stack and each reviewed head. Retired by `/trackbed:workflow:cleanup-artifacts`, or manual deletion.
+- **Stack mode:** `GITHUB_STACK_REVIEW_OVERVIEW.md` at `REPORT_PATH`, or an inline reply with `--inline`, and nothing else. A fixed name, overwritten on each `--stack` run; the header records the stack and each reviewed head. Retired by `/trackbed:workflow:cleanup-artifacts`, or manual deletion.
 - **Visual page:** with `--visual`, `GITHUB_PR_REVIEW_OVERVIEW.html` or, in stack mode, `GITHUB_STACK_REVIEW_OVERVIEW.html`, beside its report. A snapshot written once per run; later report refreshes do not update it. Retired by `/trackbed:workflow:cleanup-artifacts`, or manual deletion.
 - **Resume state:** `.context/pr-github-review/<run-id>/` under `ORIG_ROOT`, only when that directory is Git-ignored. It holds each finished step's result so an interrupted review can continue. It is moved to the Trash after Step 13 and retired by `/trackbed:workflow:cleanup-artifacts`.
 

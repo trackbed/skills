@@ -51,7 +51,7 @@ The remaining payload may be a PR URL, PR number, or additional instructions suc
 
 Defaults: `AUTO=false`, `IMPLEMENT=plan-only`, `POST=false`, `RESOLVE=false`, `INLINE=false`, `HUMANIZE=false`, `INCLUDE_BOTS=true`, `HUMAN_ONLY=false`, `BOT_ONLY=false`, `INCLUDE_ALL=false`.
 
-Set `PLAN_FILE` to `.context/GITHUB_REVIEW_REPLY_PLAN.md` when `CONDUCTOR_WORKSPACE_PATH` is set, so the plan sits with the workspace's other notes in Conductor, and to `GITHUB_REVIEW_REPLY_PLAN.md` otherwise. Both paths are relative to the project root. Every later mention of the plan file means `PLAN_FILE`.
+For file output, run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files GITHUB_REVIEW_REPLY_PLAN.md GITHUB_REVIEW_REPLY_PLAN.html)" || exit 1` from the project checkout. Set `PLAN_FILE` to `$REPORT_DIR/GITHUB_REVIEW_REPLY_PLAN.md` for every plan write, refresh, and handoff.
 
 If `--human-only` is present, set `HUMAN_ONLY=true` and `INCLUDE_BOTS=false`. If both `--human-only` and `--include-bots` are present, stop and ask the user to choose one filter mode; bot and app comments are included by default.
 

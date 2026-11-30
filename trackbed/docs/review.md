@@ -24,6 +24,8 @@ This guide covers reviewing your own branch, reviewing someone else's Pull Reque
 
 Reviews collect repository-relative paths from the repository root, even when started in a subdirectory. Non-ASCII names, spaces, tabs, quotes, and backslashes retain their spelling. Filenames containing newline bytes stop collection because the shared scope field uses newlines between paths. Each review keeps its own artifact exclusions.
 
+Code, product, GitHub, review reply, convention, overengineering, and copy reviews save their reports in the workspace’s Git-ignored `.context/` in Conductor and in the project root otherwise. Visual pages go beside their Markdown reports.
+
 A run does this:
 
 1. It finds the base branch and collects what changed: committed, staged, unstaged, and untracked files.
