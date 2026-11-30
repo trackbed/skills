@@ -48,7 +48,7 @@ Execution evidence: self-attested; validated locally
 
 | Job | Agent invocation ID | Status | Saved output |
 | --- | --- | --- | --- |
-| {every required reviewer and downstream stage} | {actual ID, orchestrator, or none (skipped)} | {pending/running/succeeded/failed/skipped} | {absolute output path or none} |
+| {every required reviewer and downstream stage} | {actual ID, orchestrator, or none (skipped)} | {pending/running/succeeded/failed/skipped} | {recorded or none} |
 
 When no finding reached the relevance validator or the slop meta-review, include the matching line below for each stage recorded as `skipped`; the seal rejects a skipped stage the report does not state.
 

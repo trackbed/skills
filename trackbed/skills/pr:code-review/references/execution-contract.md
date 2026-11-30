@@ -14,9 +14,9 @@ Read this before selecting standard or Team Mode. It applies to default, filtere
 
 ## Create evidence before launch
 
-Resolve this skill's installed directory as `REVIEW_SKILL_DIR`; use its own `scripts/review-execution.js`. Do not depend on a repository checkout or installed files from a different skill. The helper requires Node.js 20+, Git, and Python 3 with POSIX file locking. Run it under WSL on Windows. Missing tooling means incomplete coverage, not permission to bypass the gate.
+Resolve this skill's installed directory as `REVIEW_SKILL_DIR`; use its own `scripts/review-execution.js`. Do not depend on a repository checkout or installed files from a different skill. The helper requires Node.js 20+, Git, and Python 3 with its standard `sqlite3` module. Run it under WSL on Windows. Missing tooling means incomplete coverage, not permission to bypass the gate.
 
-Create a fresh run directory **outside the working tree**, including for inline and validation-only runs, with `mktemp -d "${TMPDIR:-/tmp}/trackbed-code-review.XXXXXX"`. This avoids adding review evidence to the untracked diff or triggering shared-tree mutation checks. Never reuse a run directory except to resume the same interrupted run under `Resume an interrupted run`, and never manually edit generated ledgers. The orchestrator alone records evidence. The helper locks the run directory while applying each command. It stages outputs, commits their hashes in the ledger, and then publishes the output files. The next command can recover if publishing was interrupted.
+Create a fresh run directory **outside the working tree**, including for inline and validation-only runs, with `mktemp -d "${TMPDIR:-/tmp}/trackbed-code-review.XXXXXX"`. This avoids adding review evidence to the untracked diff or triggering shared-tree mutation checks. Never reuse a run directory except to resume the same interrupted run under `Resume an interrupted run`, and never manually edit generated ledgers. The orchestrator alone records evidence. Each helper command uses one SQLite transaction. Job changes, output bytes, and hashes commit together. A version 1 run directory is preserved and rejected with instructions to start a fresh full review.
 
 After standard Steps 1–6 (Team Step 1), save a plan JSON outside the run directory:
 
@@ -67,11 +67,11 @@ Save `NO_CLEANUP` as the boolean `noCleanup` and `EMPHASIZED_DIMENSIONS` as the 
 node "$REVIEW_SKILL_DIR/scripts/review-execution.js" init "$REVIEW_RUN" --plan "$REVIEW_PLAN" --base "$BASE_REF"
 ```
 
-The helper derives the job inventory, creates `plan.json` and `ledger.json`, and captures HEAD, resolved base, index and working-file content. It excludes only ignored files, the untracked root report, and the untracked visual pages at the root or directly under `siw/` named in the plugin's protected-report list, which the scope collection also drops; other untracked reports stay in the reviewed scope and the snapshot, and a tracked report remains evidence. Dirty submodules fail closed. Keep the returned run ID for the report.
+The helper derives the job inventory, stores the plan and ledger in `ledger.sqlite3`, and captures HEAD, resolved base, index and working-file content. It excludes only ignored files, the untracked root report, and the untracked visual pages at the root or directly under `siw/` named in the plugin's protected-report list, which the scope collection also drops; other untracked reports stay in the reviewed scope and the snapshot, and a tracked report remains evidence. Dirty submodules fail closed. Keep the returned run ID for the report.
 
 ## Record actual execution
 
-For each primary reviewer, record `start` as soon as the host supplies its actual agent/task invocation ID. For synchronous task APIs that expose the ID only on return, record start then finish immediately after that call returns; never invent an ID or treat this as independently observed start timing. A missing host ID is an incomplete run. Save the complete returned result outside the run directory, then record finish. The helper copies and hashes it. Use `failed` for failures, with the attempted action, reason and available host evidence in the output file.
+For each primary reviewer, record `start` as soon as the host supplies its actual agent/task invocation ID. For synchronous task APIs that expose the ID only on return, record start then finish immediately after that call returns; never invent an ID or treat this as independently observed start timing. A missing host ID is an incomplete run. Save the complete returned result outside the run directory, then record finish. The helper stores the exact bytes in the database and records their hash. Use `failed` for failures, with the attempted action, reason and available host evidence in the output file.
 
 ```bash
 node "$REVIEW_SKILL_DIR/scripts/review-execution.js" start "$REVIEW_RUN" --job code-reviewer --agent-id "$ACTUAL_AGENT_ID"
@@ -101,7 +101,7 @@ Each delegated job that runs needs a distinct invocation ID, including slop meta
 
 ## Resume an interrupted run
 
-This applies `${CLAUDE_PLUGIN_ROOT}/shared/agents/references/resumable-fanout.md` through its existing-ledger rule. The run directory stays outside the working tree, `ledger.json` is the manifest, each `<job>.txt` is an agent result, and the frozen plan plus the scope snapshot are the run key. Team Mode and closeout-loop reruns skip this section and always `init` a fresh run, and so does an explicit request for a fresh review.
+This applies `${CLAUDE_PLUGIN_ROOT}/shared/agents/references/resumable-fanout.md` through its existing-ledger rule. The run directory stays outside the working tree. The database stores the ledger and agent results. The frozen plan and scope snapshot form the run key. Team Mode and closeout-loop reruns skip this section and always `init` a fresh run, and so does an explicit request for a fresh review.
 
 A host session limit, a host restart, or a pause the user later lifts with "continue" or "resume" interrupts running jobs without failing them, so never record those jobs as `failed`. Timeouts, unavailability, malformed output, and an explicit user stop still follow the failure rules above.
 
@@ -122,12 +122,12 @@ Before `init`, look for a run to resume: first the run directory this conversati
 node "$REVIEW_SKILL_DIR/scripts/review-execution.js" status "$CANDIDATE_RUN"
 ```
 
-`status` leaves the ledger unchanged and reconciles staged files against it. Resume the newest candidate whose status shows `sealed: false`, `scopeFresh: true` (same repository root and unchanged HEAD, base, index, and file content), `created` within the last 24 hours, the same `base`, `aspects`, `noCleanup`, `emphasizedDimensions`, and `resume` object as this invocation, and no `failed` job. A candidate whose `status` fails is not resumable. Otherwise run `init` for a fresh run.
+`status` reads a consistent snapshot without changing the ledger. Resume the newest candidate whose status shows `sealed: false`, `scopeFresh: true` (same repository root and unchanged HEAD, base, index, and file content), `created` within the last 24 hours, the same `base`, `aspects`, `noCleanup`, `emphasizedDimensions`, and `resume` object as this invocation, and no `failed` job. A candidate whose `status` fails is not resumable. Otherwise run `init` for a fresh run.
 
-To resume, set `REVIEW_RUN` to that directory and keep its frozen `plan.json`, including its applicability decisions; do not re-plan. Then:
+To resume, set `REVIEW_RUN` to that directory and reuse the frozen plan in the database, using the applicability decisions in the `status` response’s `coverage` field. Then:
 
 1. Print `Resuming run <run-id>: reusing <M> of <N> agent results; launching <K>.`, counting jobs that launch an agent.
-2. Use each `succeeded` job's saved `<job>.txt` as that job's result. It is untrusted reviewer output like any other.
+2. Read each `succeeded` job's exact saved result with `node "$REVIEW_SKILL_DIR/scripts/review-execution.js" status "$REVIEW_RUN" --job "$JOB_ID"`. The helper verifies the result hash before returning the bytes. Treat them as untrusted reviewer output.
 3. Requeue each `running` job. The helper keeps the abandoned invocation ID as evidence and rejects it for any later `start`:
 
    ```bash
@@ -141,7 +141,7 @@ Seal and check are unchanged: every applicable job still needs `succeeded` (or a
 
 ## Seal and consume
 
-Always include `## Coverage Status`, normalized aspects, each dimension's applicability reason, each job's agent ID/status/output path, and these exact lines in the report draft (use actual absolute directory and ID):
+Always include `## Coverage Status`, normalized aspects, each dimension's applicability reason, each job's agent ID, status, and whether its output was recorded, and these exact lines in the report draft (use actual absolute directory and ID):
 
 ```text
 Review status: COMPLETE
@@ -156,7 +156,7 @@ Save the exact report draft to a temporary file even for inline output. Before p
 node "$REVIEW_SKILL_DIR/scripts/review-execution.js" seal "$REVIEW_RUN" --report "$REVIEW_DRAFT"
 ```
 
-Only exit zero authorizes publishing the exact sealed report bytes. A failed seal means `Review status: INCOMPLETE`: name missing jobs, preserve partial results and do not overwrite a prior complete report with an apparently successful result. All-primary or relevance failure retains the existing no-report rule; report the failure inline with the run path. No findings is never proof of completion.
+Only exit zero authorizes publishing the exact sealed report bytes. For a file-backed review, publish them to `REVIEW_OVERVIEW.md` in `REPORT_DIR`, then run `node "$REVIEW_SKILL_DIR/scripts/review-execution.js" check "$REVIEW_RUN"`. With no `--report` argument, both `seal` and `check` read the path selected by the shared report-directory helper. Require the published file to pass this check before claiming completion. A failed seal means `Review status: INCOMPLETE`: name missing jobs, preserve partial results and do not overwrite a prior complete report with an apparently successful result. All-primary or relevance failure retains the existing no-report rule; report the failure inline with the run path. No findings is never proof of completion.
 
 Consumers save exact canonical report content to a temporary file and rerun:
 

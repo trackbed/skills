@@ -5,7 +5,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawn } = require("node:child_process");
+const { createInterface } = require("node:readline");
 
 /**
  * @typedef {{aspects: string[], noCleanup?: boolean, emphasizedDimensions?: string[],
@@ -237,31 +238,14 @@ function dependencies(id, jobs) {
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
-/** @param {string} directory @param {Ledger} ledger */
-function saveLedger(directory, ledger) {
-  const file = path.join(directory, "ledger.json");
-  const temp = `${file}.pending`;
-  try {
-    writePending(file, `${JSON.stringify(ledger, null, 2)}\n`);
-    fs.renameSync(temp, file);
-  } catch (error) {
-    fs.rmSync(temp, { force: true });
-    throw error;
-  }
-}
-/** @param {string} directory @param {string} root */
-function load(directory, root) {
-  /** @type {Ledger} */
-  const ledger = readJson(path.join(directory, "ledger.json"));
+/** @param {Plan} plan @param {Ledger} ledger @param {string} root */
+function validatePlan(plan, ledger, root) {
   requireValue(
     ledger.root === root,
     "Evidence belongs to a different repository",
   );
-  const planFile = path.join(directory, "plan.json");
-  const pendingPlan = `${planFile}.pending`;
-  const plan = readJson(fs.existsSync(pendingPlan) ? pendingPlan : planFile);
   requireValue(
-    ledger.version === 1 && ledger.planHash === jsonHash(plan),
+    ledger.version === 2 && ledger.planHash === jsonHash(plan),
     "Plan changed or unsupported ledger",
   );
   const derived = jobsFor(plan);
@@ -280,9 +264,6 @@ function load(directory, root) {
       `Job changed: ${id}`,
     );
   }
-  if (fs.existsSync(pendingPlan)) fs.renameSync(pendingPlan, planFile);
-  recoverOutputs(directory, ledger);
-  return { plan, ledger };
 }
 class StaleScopeError extends Error {}
 /** @param {Ledger} ledger */
@@ -290,8 +271,10 @@ function fresh(ledger) {
   if (jsonHash(snapshot(ledger.root, ledger.base)) !== jsonHash(ledger.scope))
     throw new StaleScopeError("Review scope is stale; start a fresh full run");
 }
-/** @param {string} directory @param {Ledger} ledger @param {string} [root] */
-function validate(directory, ledger, root = repositoryRoot()) {
+/** @typedef {Record<string, string>} Outputs */
+
+/** @param {Outputs} outputs @param {Ledger} ledger @param {string} [root] */
+function validate(outputs, ledger, root = repositoryRoot()) {
   requireValue(
     ledger.root === root,
     "Evidence belongs to a different repository",
@@ -334,12 +317,21 @@ function validate(directory, ledger, root = repositoryRoot()) {
         `Stage started too early: ${id}`,
       );
     }
-    const output = fs.readFileSync(path.join(directory, `${id}.txt`));
-    requireValue(
-      output.toString().trim() && hash(output) === job.outputHash,
-      `Missing or changed output: ${id}`,
-    );
+    verifiedOutput(outputs, job, id);
   }
+}
+
+/** @param {Outputs} outputs @param {Job} job @param {string} id */
+function verifiedOutput(outputs, job, id) {
+  const output = Buffer.from(
+    Object.hasOwn(outputs, id) ? outputs[id] : "",
+    "base64",
+  );
+  requireValue(
+    output.toString().trim() && hash(output) === job.outputHash,
+    `Missing or changed output: ${id}`,
+  );
+  return output;
 }
 /** @param {Ledger} ledger @param {string} id */
 function requireDependencies(ledger, id) {
@@ -461,56 +453,10 @@ function readManifest(file) {
     },
   );
 }
-/** @param {string} file @param {string | Buffer} data */
-function writePending(file, data) {
-  const pending = `${file}.pending`;
-  fs.rmSync(pending, { force: true });
-  const fd = fs.openSync(pending, "wx", 0o600);
-  try {
-    fs.writeFileSync(fd, data);
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
-/** @param {string} directory @param {Ledger} ledger */
-function recoverOutputs(directory, ledger) {
-  for (const [id, job] of Object.entries(ledger.jobs)) {
-    const output = path.join(directory, `${id}.txt`);
-    const pending = `${output}.pending`;
-    if (!fs.existsSync(pending)) continue;
-    if (job.outputHash === undefined) {
-      fs.unlinkSync(pending);
-      continue;
-    }
-    requireValue(
-      hash(fs.readFileSync(pending)) === job.outputHash,
-      `Changed pending output: ${id}`,
-    );
-    fs.renameSync(pending, output);
-  }
-}
-
-/** @param {string} directory @param {Ledger} ledger @param {{job: string, data: Buffer}[]} steps */
-function commitOutputs(directory, ledger, steps) {
-  const outputs = steps.map((step) => path.join(directory, `${step.job}.txt`));
-  try {
-    for (const [index, step] of steps.entries()) {
-      writePending(outputs[index], step.data);
-    }
-    saveLedger(directory, ledger);
-  } catch (error) {
-    for (const output of outputs)
-      fs.rmSync(`${output}.pending`, { force: true });
-    throw error;
-  }
-  recoverOutputs(directory, ledger);
-}
-
 /** @typedef {Record<string, string>} Options */
-/** @typedef {{directory: string, requestedDirectory: string, root: string, options: Options, plan: Plan, ledger: Ledger}} Transaction */
-/** @param {string} directory @param {Options} options @param {string} root */
-function init(directory, options, root) {
+/** @typedef {{requestedDirectory: string, root: string, options: Options, plan: Plan, ledger: Ledger, outputs: Outputs}} Transaction */
+/** @param {Options} options @param {string} root */
+function init(options, root) {
   requireValue(
     options.plan && options.base && !options.base.startsWith("-"),
     "init needs --plan and --base",
@@ -522,17 +468,9 @@ function init(directory, options, root) {
     "Plan needs scope, PR metadata and previous-review context evidence",
   );
   const scope = snapshot(root, options.base);
-  requireValue(
-    fs
-      .readdirSync(directory)
-      .every((name) =>
-        ["plan.json.pending", "ledger.json.pending"].includes(name),
-      ),
-    "Run directory must be empty",
-  );
   /** @type {Ledger} */
   const ledger = {
-    version: 1,
+    version: 2,
     runId: crypto.randomUUID(),
     created: new Date().toISOString(),
     evidence: "self-attested",
@@ -549,15 +487,20 @@ function init(directory, options, root) {
       ]),
     ),
   };
-  const planFile = path.join(directory, "plan.json");
-  writePending(planFile, `${JSON.stringify(plan, null, 2)}\n`);
-  saveLedger(directory, ledger);
-  fs.renameSync(`${planFile}.pending`, planFile);
-  console.log(JSON.stringify(ledger));
+  return { plan, ledger };
 }
 
 /** @param {Transaction} transaction */
-function status({ plan, ledger }) {
+function status({ plan, ledger, options, outputs }) {
+  if (options.job !== undefined) {
+    requireValue(
+      Object.hasOwn(ledger.jobs, options.job),
+      `Unknown job: ${options.job}`,
+    );
+    return {
+      result: verifiedOutput(outputs, ledger.jobs[options.job], options.job),
+    };
+  }
   let scopeFresh = true;
   try {
     fresh(ledger);
@@ -565,8 +508,8 @@ function status({ plan, ledger }) {
     if (!(error instanceof StaleScopeError)) throw error;
     scopeFresh = false;
   }
-  console.log(
-    JSON.stringify({
+  return {
+    result: JSON.stringify({
       runId: ledger.runId,
       root: ledger.root,
       base: ledger.base,
@@ -577,6 +520,7 @@ function status({ plan, ledger }) {
       noCleanup: plan.noCleanup ?? false,
       emphasizedDimensions: plan.emphasizedDimensions ?? [],
       resume: plan.resume ?? null,
+      coverage: ledger.coverage,
       jobs: Object.fromEntries(
         Object.entries(ledger.jobs).map(([id, job]) => [
           id,
@@ -588,30 +532,28 @@ function status({ plan, ledger }) {
         ]),
       ),
     }),
-  );
+  };
 }
 
 /** @param {Transaction} transaction */
-function requeue({ directory, ledger, options }) {
+function requeue({ ledger, options }) {
   applyRequeue(ledger, options.job, options.reason);
-  saveLedger(directory, ledger);
 }
 
 /** @param {Transaction} transaction */
-function start({ directory, ledger, options }) {
+function start({ ledger, options }) {
   applyStart(ledger, options.job, options["agent-id"]);
-  saveLedger(directory, ledger);
 }
 
 /** @param {Transaction} transaction */
-function finish({ directory, ledger, options }) {
+function finish({ ledger, options }) {
   requireValue(
     options.job && options.status && options.output,
     "finish needs --job, --status succeeded|failed|skipped and --output",
   );
   const data = fs.readFileSync(options.output);
   applyFinish(ledger, options.job, options.status, data);
-  commitOutputs(directory, ledger, [{ job: options.job, data }]);
+  return { outputs: { [options.job]: data.toString("base64") } };
 }
 
 /** @param {Job} job @param {{status: string, agentId?: string}} step */
@@ -626,7 +568,7 @@ function shouldRecordStart(job, step) {
 }
 
 /** @param {Transaction} transaction */
-function record({ directory, ledger, options }) {
+function record({ ledger, options }) {
   requireValue(options.manifest, "record needs --manifest <file.json>");
   const steps = readManifest(options.manifest);
   for (const step of steps) {
@@ -639,17 +581,27 @@ function record({ directory, ledger, options }) {
     }
     applyFinish(ledger, step.job, step.status, step.data);
   }
-  commitOutputs(directory, ledger, steps);
+  return {
+    outputs: Object.fromEntries(
+      steps.map(({ job, data }) => [job, data.toString("base64")]),
+    ),
+  };
+}
+
+/** @param {string} root */
+function defaultReport(root) {
+  const directory = execFileSync(
+    "bash",
+    [path.join(path.dirname(REVIEW_ARTIFACT_PATTERNS), "report-dir.sh")],
+    { cwd: root, encoding: "utf8" },
+  ).trim();
+  return path.join(directory, OWN_REPORT);
 }
 
 /** @param {Transaction} transaction */
-function reportHash({ directory, requestedDirectory, root, ledger, options }) {
-  validate(directory, ledger, root);
-  requireValue(
-    options.report,
-    "Report file required (save exact inline content to a temporary file)",
-  );
-  const report = fs.readFileSync(options.report);
+function reportHash({ requestedDirectory, root, ledger, options, outputs }) {
+  validate(outputs, ledger, root);
+  const report = fs.readFileSync(options.report ?? defaultReport(root));
   const reportText = report.toString();
   for (const heading of [
     "Relevance Filter",
@@ -704,27 +656,24 @@ function reportHash({ directory, requestedDirectory, root, ledger, options }) {
 }
 
 /** @param {Ledger} ledger */
-function printComplete(ledger) {
-  console.log(
-    JSON.stringify({
-      status: "COMPLETE",
-      runId: ledger.runId,
-      evidence: ledger.evidence,
-      scope: ledger.scope,
-      coverage: ledger.coverage,
-      jobs: ledger.jobs,
-    }),
-  );
+function complete(ledger) {
+  return JSON.stringify({
+    status: "COMPLETE",
+    runId: ledger.runId,
+    evidence: ledger.evidence,
+    scope: ledger.scope,
+    coverage: ledger.coverage,
+    jobs: ledger.jobs,
+  });
 }
 
 /** @param {Transaction} transaction */
 function seal(transaction) {
-  const { directory, ledger } = transaction;
+  const { ledger } = transaction;
   const report = reportHash(transaction);
   requireValue(!ledger.reportHash, "Run already sealed");
   ledger.reportHash = report;
-  saveLedger(directory, ledger);
-  printComplete(ledger);
+  return { result: complete(ledger) };
 }
 
 /** @param {Transaction} transaction */
@@ -740,19 +689,39 @@ function check(transaction) {
         JSON.stringify(options.aspects.split(",")),
       "Review aspect scope does not match consumer requirement",
     );
-  printComplete(ledger);
+  return { result: complete(ledger) };
 }
 
-const COMMANDS = {
-  init: { options: ["plan", "base"], run: init },
-  status: { options: [], run: status },
-  requeue: { options: ["job", "reason"], run: requeue, mutation: true },
-  start: { options: ["job", "agent-id"], run: start, mutation: true },
-  finish: { options: ["job", "output", "status"], run: finish, mutation: true },
-  record: { options: ["manifest"], run: record, mutation: true },
-  seal: { options: ["report"], run: seal },
-  check: { options: ["report", "aspects"], run: check },
-};
+const COMMANDS = /** @type {const} */ ({
+  init: { options: ["plan", "base"], mode: "init" },
+  status: { options: ["job"], mode: "read", run: status },
+  requeue: {
+    options: ["job", "reason"],
+    mode: "write",
+    run: requeue,
+    mutation: true,
+  },
+  start: {
+    options: ["job", "agent-id"],
+    mode: "write",
+    run: start,
+    mutation: true,
+  },
+  finish: {
+    options: ["job", "output", "status"],
+    mode: "write",
+    run: finish,
+    mutation: true,
+  },
+  record: { options: ["manifest"], mode: "write", run: record, mutation: true },
+  seal: { options: ["report"], mode: "write", evidence: "all", run: seal },
+  check: {
+    options: ["report", "aspects"],
+    mode: "read",
+    evidence: "all",
+    run: check,
+  },
+});
 
 function repositoryRoot() {
   return git(process.cwd(), "rev-parse", "--show-toplevel").toString().trim();
@@ -768,30 +737,60 @@ function resolveDirectory(directory) {
   );
 }
 
-/** @param {string} directory @param {() => void} action */
-function withWriterLock(directory, action) {
-  const fd = fs.openSync(
+/**
+ * SQLite holds the transaction open until Node supplies the validated changes.
+ * An EOF before a complete write request rolls the transaction back.
+ * @param {string} directory
+ * @param {"init" | "read" | "write"} mode
+ * @param {string} evidence
+ * @param {(state: {plan: Plan | null, ledger: Ledger | null, outputs: Outputs}) =>
+ *   {write?: {plan?: Plan, ledger: Ledger, outputs?: Outputs}, result?: string | Buffer}} action
+ */
+async function transact(directory, mode, evidence, action) {
+  const child = spawn("python3", [
+    "-I",
+    path.join(__dirname, "review-ledger.py"),
     directory,
-    fs.constants.O_RDONLY | fs.constants.O_DIRECTORY,
-  );
+    mode,
+    evidence,
+  ]);
+  let error = "";
+  child.stderr.setEncoding("utf8").on("data", (chunk) => {
+    error += chunk;
+  });
+  child.stdin.on("error", (failure) => {
+    error += failure.message;
+  });
+  const closed = new Promise((resolve) => {
+    child.on("error", (failure) => {
+      error += failure.message;
+    });
+    child.on("close", resolve);
+  });
+  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
   try {
-    // Python locks the inherited open file description. Node retains its
-    // descriptor throughout the transaction, so process exit releases the lock.
-    execFileSync(
-      "python3",
-      ["-I", "-c", "import fcntl; fcntl.flock(3, fcntl.LOCK_EX)"],
-      {
-        stdio: ["ignore", "ignore", "pipe", fd],
-      },
+    const first = await lines[Symbol.asyncIterator]().next();
+    if (first.done) {
+      await closed;
+      throw new Error(error.trim() || "SQLite ledger closed before loading");
+    }
+    const { write, result } = action(JSON.parse(first.value));
+    child.stdin.end(write ? JSON.stringify(write) + "\n" : "");
+    requireValue(
+      (await closed) === 0,
+      error.trim() || "SQLite ledger transaction failed",
     );
-    action();
+    if (Buffer.isBuffer(result)) process.stdout.write(result);
+    else if (result !== undefined) console.log(result);
   } finally {
-    fs.closeSync(fd);
+    lines.close();
+    child.stdin.end();
+    await closed;
   }
 }
 
 /** @param {string[]} argv */
-function main(argv) {
+async function main(argv) {
   const [command, directoryArg, ...rest] = argv;
   requireValue(
     Object.hasOwn(COMMANDS, command) && directoryArg,
@@ -801,8 +800,9 @@ function main(argv) {
   requireValue(rest.length % 2 === 0, "Options require values");
   /** @type {Record<string, string>} */
   const options = {};
-  /** @type {string[]} */
-  const allowed = COMMANDS[name].options;
+  const handler = COMMANDS[name];
+  /** @type {readonly string[]} */
+  const allowed = handler.options;
   for (let i = 0; i < rest.length; i += 2) {
     const key = rest[i].replace(/^--/, "");
     requireValue(
@@ -823,31 +823,60 @@ function main(argv) {
   );
   if (name === "init")
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-  withWriterLock(directory, () => {
-    if (name === "init") {
-      COMMANDS.init.run(directory, options, root);
-      return;
-    }
-    const handler = COMMANDS[name];
-    const { plan, ledger } = load(directory, root);
-    if ("mutation" in handler) {
-      requireValue(
-        !ledger.reportHash,
-        "Sealed run cannot change; start a fresh run",
-      );
-      fresh(ledger);
-    }
-    handler.run({ directory, requestedDirectory, root, options, plan, ledger });
-  });
+  const evidence =
+    "evidence" in handler
+      ? handler.evidence
+      : name === "status"
+        ? (options.job ?? "")
+        : "";
+  await transact(
+    directory,
+    handler.mode,
+    evidence,
+    ({ plan, ledger, outputs }) => {
+      if (handler.mode === "init") {
+        requireValue(
+          !ledger,
+          "Run directory already initialized; use a fresh run directory",
+        );
+        const state = init(options, root);
+        return { write: state, result: JSON.stringify(state.ledger) };
+      }
+      requireValue(plan && ledger, "Missing SQLite review state");
+      validatePlan(plan, ledger, root);
+      if ("mutation" in handler) {
+        requireValue(
+          !ledger.reportHash,
+          "Sealed run cannot change; start a fresh run",
+        );
+        fresh(ledger);
+      }
+      /** @type {{outputs?: Outputs, result?: string | Buffer}} */
+      const payload =
+        handler.run({
+          requestedDirectory,
+          root,
+          options,
+          plan,
+          ledger,
+          outputs,
+        }) ?? {};
+      return {
+        write:
+          handler.mode === "write"
+            ? { ledger, outputs: payload.outputs }
+            : undefined,
+        result: payload.result,
+      };
+    },
+  );
 }
 if (require.main === module) {
-  try {
-    main(process.argv.slice(2));
-  } catch (error) {
+  main(process.argv.slice(2)).catch((error) => {
     console.error(
       `INCOMPLETE: ${error instanceof Error ? error.message : String(error)}`,
     );
     process.exitCode = 1;
-  }
+  });
 }
 module.exports = { main, jobsFor, snapshot, validate };

@@ -72,8 +72,9 @@ A review counts as finished only when every reviewer it planned has reported. To
 - All modes, including `--team`, `--inline`, and loop reruns, require a locally validated completion seal tied to the current Git scope and exact report.
 - Missing reviewers, skipped stages, or stale evidence mean `INCOMPLETE`, even with zero findings.
 - Review convergence and the closeout loop recheck the seal before accepting the review.
-- The helper requires Node.js 20+, Git, and Python 3 with POSIX file locking. On Windows, run it under WSL.
-- Temporary evidence lives outside the worktree and must remain available until consumers finish; it is never committed.
+- The helper requires Node.js 20+, Git, and Python 3 with the standard `sqlite3` module. On Windows, run it under WSL.
+- The plan, job state, and saved outputs live in one SQLite database outside the worktree. Keep it until consumers finish.
+- To continue after upgrading from a version 1 ledger, start a fresh full review. The helper leaves the old evidence directory intact.
 - This evidence is self-attested and does not independently prove host execution.
 
 The [development guide](development.md#review-completion-checks) lists the regression checks and live evaluation cases for this evidence.

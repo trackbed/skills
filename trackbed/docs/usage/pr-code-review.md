@@ -47,4 +47,6 @@ Review your branch before opening a Pull Request or after a round of fixes. The 
 - A closing line with the number of review agents that ran.
 - With `--loop`, the fixes in your working tree.
 
+An interrupted review can resume from its SQLite ledger when the scope and arguments still match. If the existing run used a version 1 ledger, start a fresh full review.
+
 Next, fix the findings with `/trackbed:pr:resolve-review`. The [review guide](../review.md#code-review) explains how findings are ordered and how to steer a review with your repository's own standards.

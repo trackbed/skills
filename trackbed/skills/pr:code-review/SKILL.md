@@ -313,7 +313,7 @@ If `INLINE_MODE=true`:
 
 Otherwise:
 
-- Write the aggregated review summary from Step 11 to `REVIEW_OVERVIEW.md` in `REPORT_DIR`, using the template in `references/output-template.md`
+- Publish the sealed report to `REVIEW_OVERVIEW.md` in `REPORT_DIR` and verify the published file under `references/execution-contract.md`
 - Include all sections even if empty (with count of 0)
 - Treat the file as a working artifact that should **not** be committed and can be cleaned up by `/trackbed:workflow:cleanup-artifacts`
 

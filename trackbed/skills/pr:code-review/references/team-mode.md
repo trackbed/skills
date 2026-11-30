@@ -171,7 +171,7 @@ Record `previous-context`, `aggregation`, and `final-check` after Phase 4, in th
 
 If `INLINE_MODE=true`, reply with the aggregated review inline using the same template and conventions as `/trackbed:pr:code-review` Steps 11-13, and do **not** create or update `REVIEW_OVERVIEW.md`.
 
-Otherwise, write the aggregated review to `REVIEW_OVERVIEW.md` in `REPORT_DIR` using the same template and conventions as `/trackbed:pr:code-review` Steps 11-13.
+Otherwise, publish and verify the sealed `REVIEW_OVERVIEW.md` in `REPORT_DIR` under `references/execution-contract.md`.
 
 Use `references/output-template.md` and the `Finding schema` and `Severity prefix grammar` sections of `references/review-discipline.md` exactly; do not reconstruct the standard output contract here.
 

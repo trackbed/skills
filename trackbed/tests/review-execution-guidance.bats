@@ -54,3 +54,9 @@
   [ "$status" -ne 0 ]
   [[ "$output" == *'init|start|finish|record|requeue|status|seal|check'* ]] || false
 }
+
+@test "SQLite review evidence is available through the execution helper" {
+  run node --test --test-name-pattern 'status can read exact committed output' "$BATS_TEST_DIRNAME/node/review-execution.test.js"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'status can read exact committed output and rejects tampered output'* ]] || false
+}

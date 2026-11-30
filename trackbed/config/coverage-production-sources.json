@@ -216,6 +216,9 @@
       "trackbed/scripts/lint_skill_contracts/skill_suites.py"
     ],
     "contract_only": {
+      "trackbed/skills/pr:code-review/scripts/review-ledger.py": [
+        "trackbed/tests/review-execution-guidance.bats"
+      ],
       "trackbed/skills/pr:generate-description/scripts/risk-line.py": [
         "trackbed/tests/pr-generate-description-guidance.bats"
       ],
