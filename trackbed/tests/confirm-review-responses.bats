@@ -5,10 +5,6 @@ load 'test_helper/common'
 
 setup() {
 	HOOK="$BATS_TEST_DIRNAME/../hooks/confirm-review-responses.sh"
-	# Resolve jq before MOCK_DIR joins PATH. Looking it up later would consult
-	# bash's hash table, which `rm -f` does not invalidate, so a helper could
-	# resolve a mock it had just deleted.
-	REAL_JQ="$(command -v jq)"
 	# Create temp directory for git mocking
 	MOCK_DIR=$(mktemp -d)
 	export MOCK_DIR
@@ -98,52 +94,6 @@ EOF
 	chmod +x "$MOCK_DIR/git"
 }
 
-# Helper: Replace jq with a wrapper that records one line per decoder call.
-# Only decoder invocations are counted, so the tally does not drift when the
-# shared parser wrapper or the bats harness changes how often it calls jq.
-mock_jq_counting_calls() {
-	local counter_file="$1"
-
-	: >"$counter_file"
-	cat >"$MOCK_DIR/jq" <<EOF
-#!/bin/bash
-case "\$*" in
-	*"def context_tokens"*) printf 'call\n' >>"$counter_file" ;;
-esac
-exec "$REAL_JQ" "\$@"
-EOF
-	chmod +x "$MOCK_DIR/jq"
-}
-
-# Helper: Replace jq with a wrapper that drops trailing NUL-delimited tokens
-# from the commit-context decoder's output, simulating a truncated stream.
-# The decoder is recognized by a definition it cannot work without, so tidying
-# a comment can never silently turn the truncation tests into no-ops.
-mock_jq_truncating_decoder() {
-	local dropped_tokens="$1"
-
-	cat >"$MOCK_DIR/jq" <<EOF
-#!/bin/bash
-set -o pipefail
-for arg in "\$@"; do
-	case "\$arg" in
-		*"def context_tokens"*)
-			"$REAL_JQ" "\$@" | python3 -c '
-import sys
-
-tokens = sys.stdin.buffer.read().split(b"\x00")[:-1]
-kept = tokens[: max(0, len(tokens) - $dropped_tokens)]
-sys.stdout.buffer.write(b"".join(token + b"\x00" for token in kept))
-'
-			exit \$?
-			;;
-	esac
-done
-exec "$REAL_JQ" "\$@"
-EOF
-	chmod +x "$MOCK_DIR/jq"
-}
-
 # Helper to run hook with given command
 run_hook() {
 	run_safety_hook "$HOOK" "$1"
@@ -153,10 +103,6 @@ run_hook_with_system_bash() {
 	local command="$1"
 	local working_dir="${2:-$PWD}"
 	make_bash_input "$command" | (cd "$working_dir" && /bin/bash "$HOOK")
-}
-
-run_hook_missing_python_parser() {
-	run_safety_hook_without_python_parser "$HOOK" "$1"
 }
 
 run_hook_with_repo_env() {
@@ -249,7 +195,7 @@ assert_review_parser_fixture_decision() {
 @test "blocks malformed parser output" {
 	run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" '{}'
 	is_blocked
-	[[ "$output" == *"Unable to safely parse command"* ]] || false
+	[[ "$output" == *"commit-context field contract"* ]] || false
 }
 
 @test "blocks malformed commit context fields" {
@@ -335,50 +281,10 @@ assert_review_parser_fixture_decision() {
 	[[ "$output" == *"$spaced_artifact"* ]] || false
 }
 
-@test "blocks when the decoded context stream ends before its context count" {
+@test "blocks malformed later contexts even after a valid context" {
 	mock_git_staged "notes.txt"
-	mock_jq_truncating_decoder 4
 
-	run run_safety_hook_with_parser_output \
-		"$HOOK" \
-		"git commit -m 'test'" \
-		'[{"git_args":[],"git_env":[]},{"git_args":[],"git_env":[]}]'
-	is_blocked
-	# Assert the specific reason: the shared prefix is also what an empty or
-	# unreadable records file produces, so matching it alone proves nothing.
-	[[ "$output" == *"ended before the parser's context count"* ]] || false
-}
-
-@test "blocks when the decoded context stream loses its end marker" {
-	mock_git_staged "notes.txt"
-	mock_jq_truncating_decoder 1
-
-	run run_safety_hook_with_parser_output \
-		"$HOOK" \
-		"git commit -m 'test'" \
-		'[{"git_args":[],"git_env":[]},{"git_args":[],"git_env":[]}]'
-	is_blocked
-	# A satisfied context count with a missing frame is the opposite condition
-	# from the test above, and must not report the same reason.
-	[[ "$output" == *"missing their end marker"* ]] || false
-}
-
-@test "blocks when parser output carries more than one JSON document" {
-	local parser_output
-
-	setup_real_commit_repo
-	printf 'change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
-
-	# jq applies a filter once per input document. A leading empty array must
-	# not let a later document's commit context go uninspected.
-	parser_output="$(
-		printf '[]\n%s' "$(
-			jq -nc --arg repo "$REAL_COMMIT_REPO" '[{git_args: ["-C", $repo], git_env: []}]'
-		)"
-	)"
-
-	run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" "$parser_output"
+	run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" '[{},{"staging_steps":[null]}]'
 
 	is_blocked
 	[[ "$output" == *"commit-context field contract"* ]] || false
@@ -419,67 +325,55 @@ assert_review_parser_fixture_decision() {
 	[[ "$output" == *"Repository index is not a regular file"* ]] || false
 }
 
-@test "decodes commit contexts with a bounded number of jq processes" {
-	local counter="$BATS_TEST_TMPDIR/jq-calls"
-	local small large small_calls large_calls
+@test "blocks commits of review reports without jq" {
+	setup_real_commit_repo
+	printf 'change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+	git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
-	mock_git_staged "notes.txt"
-	small="$(jq -nc '[{git_args: [], git_env: [], pathspecs: [], selection_mode: "index"}]')"
-	large="$(jq -nc '[{
-		git_args: [range(200) | "--ignored-\(.)"],
-		git_env: [range(200) | "IGNORED_\(.)=value"],
-		pathspecs: [range(200) | "path-\(.)"],
-		selection_mode: "index"
-	}]')"
+	run run_safety_hook_without_jq "$HOOK" "git -C '$REAL_COMMIT_REPO' commit -m test"
 
-	mock_jq_counting_calls "$counter"
-	run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" "$small"
-	[ "$status" -eq 0 ]
-	small_calls="$(grep -c . "$counter")"
-
-	mock_jq_counting_calls "$counter"
-	run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" "$large"
-	[ "$status" -eq 0 ]
-	large_calls="$(grep -c . "$counter")"
-
-	# Decoding must not scale with array length: no jq process per element.
-	[ "$small_calls" -eq "$large_calls" ]
-	[ "$large_calls" -eq 1 ]
-}
-
-@test "commit context decoding does not depend on dev fd process substitution" {
-	run grep -F '< <(' "$HOOK"
-	[ "$status" -eq 1 ]
-	[ -z "$output" ]
-}
-
-@test "blocks command when jq is unavailable" {
-	run run_safety_hook_without_jq "$HOOK" "git commit -m 'test commit'"
 	is_blocked
-	[[ "$output" == *"jq not found"* ]] || false
-	[[ "$output" == *"refusing to run safety hook without JSON parsing"* ]] || false
-	[[ "$output" == *"Install jq or disable this hook explicitly"* ]] || false
-	[[ "$output" != *"allowing command unchanged"* ]] || false
+	[[ "$output" == *"Review artifact file(s) staged for commit"* ]] || false
 }
 
-@test "allows disabled hook when jq is unavailable" {
-	run run_disabled_safety_hook_without_jq "$HOOK" "confirm-review-responses" "git commit -m 'test commit'"
+@test "allows disabled hook when Python and jq are unavailable" {
+	run run_disabled_safety_hook_without_python "$HOOK" "confirm-review-responses" "git commit -m 'test commit'"
 	[ "$status" -eq 0 ]
 	[ -z "$output" ]
 }
 
 @test "blocks when python parser file is unavailable" {
-	run run_hook_missing_python_parser "git commit -m 'test commit'"
+	run run_safety_hook_without_python_parser "$HOOK" "git commit -m 'test commit'"
 	is_blocked
 	[[ "$output" == *"Unable to safely parse command"* ]] || false
 }
 
 @test "blocks commands when python3 is unavailable" {
-	run run_safety_hook_without_python "$HOOK" "ls -la" "$MOCK_DIR/git"
+	run run_safety_hook_without_python "$HOOK" "ls -la"
 	is_blocked
 	[[ "$output" == *"python3 not found"* ]] || false
 	[[ "$output" == *"refusing to run safety hook without the shared git command parser"* ]] || false
 	[[ "$output" == *"Install python3 or disable this hook explicitly"* ]] || false
+}
+
+@test "blocks when Python cannot start the safety runtime" {
+	run run_safety_hook_without_runtime "$HOOK" "git commit -m test"
+
+	is_blocked
+	[[ "$output" == *"unable to run the Python safety hook"* ]] || false
+}
+
+@test "blocks when the review artifact matcher cannot load" {
+	local plugin_root="$BATS_TEST_TMPDIR/missing-review-matcher"
+	_prepare_safety_hook_plugin_root "$plugin_root"
+	cp -R "$HOOKS_DIR/lib/command_safety" "$plugin_root/hooks/lib/"
+	rm "$plugin_root/scripts/lib/review-artifacts.sh"
+	mock_git_staged "notes.txt"
+
+	run env CLAUDE_PLUGIN_ROOT="$plugin_root" bash "$HOOK" <<<"$(make_bash_input "git commit -m test")"
+
+	is_blocked
+	[[ "$output" == *"Unable to inspect protected review artifact patterns"* ]] || false
 }
 
 @test "allows non-git commands" {
@@ -1831,14 +1725,6 @@ EOF
 		is_blocked
 		[[ "$output" == *"Unable to safely decode git commit context"* ]] || false
 	done
-}
-
-@test "staging steps fail closed when their argument stream is truncated" {
-	mock_jq_truncating_decoder 3
-	run run_safety_hook_with_parser_output "$HOOK" "git commit -m test" \
-		'[{"staging_steps":[["--","notes.txt"]]}]'
-	is_blocked
-	[[ "$output" == *"ended before the parser's context count"* ]] || false
 }
 
 

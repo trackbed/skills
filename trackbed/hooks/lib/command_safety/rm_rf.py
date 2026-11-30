@@ -267,15 +267,15 @@ def _detect_rm_rf_command(command: str, depth: int = 0) -> Optional[str]:
     return None
 
 
-def run_rm_rf(command: str) -> int:
-    """Emit the `rm-rf` mode decision.
-
-    See README.md#git-command-parser-mode-contracts.
-    """
+def deletion_reason(command: str) -> str | None:
+    """Return a blocking reason, or None if the command passes inspection."""
     try:
-        reason = _detect_rm_rf_command(command)
+        return _detect_rm_rf_command(command)
     except (RecursionError, ValueError):
-        reason = PARSE_ERROR_REASON
+        return PARSE_ERROR_REASON
 
-    print(json.dumps({"block": reason}))
+
+def run_rm_rf(command: str) -> int:
+    """Emit the `rm-rf` mode decision for CLI callers."""
+    print(json.dumps({"block": deletion_reason(command)}))
     return 0

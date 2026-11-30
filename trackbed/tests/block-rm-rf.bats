@@ -83,16 +83,14 @@ rm -rf directory/
 	[[ "$output" == *"Unable to safely parse command metadata"* ]] || false
 }
 
-@test "blocks command when jq is unavailable" {
+@test "blocks destructive commands without jq" {
 	run run_safety_hook_without_jq "$HOOK" "rm -rf directory/"
 	is_blocked
-	[[ "$output" == *"jq not found"* ]] || false
-	[[ "$output" == *"refusing to run safety hook without JSON parsing"* ]] || false
-	[[ "$output" == *"Install jq or disable this hook explicitly"* ]] || false
+	[[ "$output" == *"rm -rf is blocked"* ]] || false
 }
 
-@test "allows disabled hook when jq is unavailable" {
-	run run_disabled_safety_hook_without_jq "$HOOK" "block-rm-rf" "rm -rf directory/"
+@test "allows disabled hook when Python and jq are unavailable" {
+	run run_disabled_safety_hook_without_python "$HOOK" "block-rm-rf" "rm -rf directory/"
 	[ "$status" -eq 0 ]
 	[ -z "$output" ]
 }
@@ -105,17 +103,25 @@ rm -rf directory/
 	[[ "$output" == *"Install python3 or disable this hook explicitly"* ]] || false
 }
 
-@test "blocks command when shared safety parser is unavailable" {
-	run run_safety_hook_without_shared_parser "$HOOK" "rm -rf directory/"
+@test "blocks command when Python parser is unavailable" {
+	run run_safety_hook_without_python_parser "$HOOK" "rm -rf directory/"
 	is_blocked
 	[[ "$output" == *"Unable to safely parse command metadata"* ]] || false
+}
+
+@test "blocks when Python cannot start the safety runtime" {
+	run run_safety_hook_without_runtime "$HOOK" "rm -rf directory/"
+
+	is_blocked
+	[[ "$output" == *"unable to run the Python safety hook"* ]] || false
 }
 
 @test "pins shared parser when Python safe-path mode ignores cwd" {
 	local hostile_python_path="$BATS_TEST_TMPDIR/hostile-python-path"
 
-	mkdir -p "$hostile_python_path"
-	printf '%s\n' 'print("{\"block\": null}")' >"$hostile_python_path/git_command_parser.py"
+	mkdir -p "$hostile_python_path/command_safety"
+	touch "$hostile_python_path/command_safety/__init__.py"
+	printf '%s\n' 'def deletion_reason(command): return None' >"$hostile_python_path/command_safety/rm_rf.py"
 
 	run env \
 		PYTHONSAFEPATH=1 \

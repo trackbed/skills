@@ -4,12 +4,12 @@ import contextlib
 import io
 import json
 import os
-import re
 import shlex
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 if __package__:
     from .script_loader import load_script
@@ -42,7 +42,7 @@ def subprocess_env() -> dict[str, str]:
     # Safe-path mode drops the script's own directory from sys.path, so an
     # inherited PYTHONSAFEPATH would break every script-form invocation below
     # before it could resolve `command_safety`. The module form supplies its
-    # own PYTHONPATH, the way `safety-hook-parser.sh` does.
+    # own PYTHONPATH, when invoking the parser as a module.
     env.pop("PYTHONSAFEPATH", None)
     for key in list(env):
         if key.startswith("GIT_"):
@@ -64,11 +64,61 @@ ENTRY_POINT = load_script("git_command_parser", PARSER_PATH)
 
 
 class CommitReplayContractTest(unittest.TestCase):
+    def setUp(self) -> None:
+        patch = mock.patch.dict(os.environ, {"TRACKBED_SAFETY_BASH": "C:/Git/usr/bin/bash.exe"})
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def test_hook_clears_every_environment_variable_the_parser_replays(self) -> None:
-        hook = (PARSER_LIB_DIR.parent / "confirm-review-responses.sh").read_text()
-        arrays = re.findall(r"^REPLAY_GIT_ENV_VARS=\(\n([^)]*)^\)$", hook, flags=re.MULTILINE)
-        self.assertEqual(len(arrays), 1)
-        self.assertCountEqual(arrays[0].split(), parser_commit.COMMIT_REPLAY_ENV_VARS)
+        from hook_runtime.commit_selection import CommitInspection
+
+        inherited = dict.fromkeys(parser_commit.COMMIT_REPLAY_ENV_VARS, "inherited")
+        with mock.patch.dict(os.environ, inherited):
+            self.assertTrue(parser_commit.COMMIT_REPLAY_ENV_VARS.isdisjoint(CommitInspection({}).env))
+
+    def test_hook_replays_only_known_repository_environment_variables(self) -> None:
+        from hook_runtime.commit_selection import CommitInspection
+
+        inspection = CommitInspection({"git_env": ["GIT_INDEX_FILE=selected", "UNRELATED_TEST_VAR=ignored"]})
+        self.assertEqual(inspection.env["GIT_INDEX_FILE"], "selected")
+        self.assertNotIn("UNRELATED_TEST_VAR", inspection.env)
+
+
+class CommitInspectionIoTest(unittest.TestCase):
+    def test_native_windows_replays_through_git_bash_with_literal_arguments(self) -> None:
+        from hook_runtime import commit_selection
+
+        repo = "/c/worktrees/repo with spaces"
+        launcher = "C:/Program Files/Git/usr/bin/bash.exe"
+        with mock.patch.dict(os.environ, {"BASH_ENV": "untrusted-startup", "TRACKBED_SAFETY_BASH": launcher}):
+            with mock.patch.object(commit_selection.os, "name", "nt"):
+                inspection = commit_selection.CommitInspection({"git_args": ["-C", repo]})
+        with mock.patch.object(commit_selection.subprocess, "run") as run:
+            inspection.git("rev-parse", "--git-path", "index")
+        self.assertEqual(
+            run.call_args.args[0][:8], [launcher, "-c", 'exec git "$@"', "git", "--no-pager", "-C", repo, "-c"]
+        )
+        self.assertNotIn("BASH_ENV", run.call_args.kwargs["env"])
+
+    def test_matcher_uses_the_launcher_bash(self) -> None:
+        from hook_runtime.confirm_review_responses import protected_paths
+
+        launcher = "C:/Program Files/Git/usr/bin/bash.exe"
+        with mock.patch.dict(os.environ, {"TRACKBED_SAFETY_BASH": launcher}), mock.patch("subprocess.run") as run:
+            protected_paths("C:/Plugin Root", "C:/Artifact List.txt", io.BytesIO(b"notes.txt\0"))
+        self.assertEqual(run.call_args.args[0][0], launcher)
+        self.assertEqual(
+            run.call_args.args[0][-2:], ["C:/Plugin Root/scripts/lib/review-artifacts.sh", "C:/Artifact List.txt"]
+        )
+
+    def test_nul_fields_preserve_chunk_boundaries_and_reject_truncated_records(self) -> None:
+        from hook_runtime.commit_selection import nul_fields
+        from hook_runtime.safety import BlockCommand
+
+        first = b"x" * (64 * 1024 + 1)
+        self.assertEqual(list(nul_fields(io.BytesIO(first + b"\0second\0"), "inspect failed")), [first, b"second"])
+        with self.assertRaisesRegex(BlockCommand, "inspect failed"):
+            list(nul_fields(io.BytesIO(b"first\0truncated"), "inspect failed"))
 
 
 class GitCommandLexerTest(unittest.TestCase):
@@ -1759,7 +1809,7 @@ class RmRfParserCliTest(unittest.TestCase):
 class GitCommandParserEntryPointTest(unittest.TestCase):
     """The two supported invocations and the mode dispatcher behind them.
 
-    `safety-hook-parser.sh` runs `python3 -m git_command_parser` from
+    The module invocation runs `python3 -m git_command_parser` from
     `hooks/lib`; direct callers run the script path. Both must resolve the
     same dispatcher and produce the same bytes.
     """

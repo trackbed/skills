@@ -59,3 +59,23 @@ untracked_paths_without_visual_pages() {
     fi
   done
 }
+
+# Read effective commit paths and emit those matching the protected list.
+# Shell case patterns preserve escapes and POSIX bracket expressions.
+protected_review_artifact_paths() {
+  local path pattern
+  local REVIEW_ARTIFACT_PATTERNS=()
+  load_review_artifact_patterns "$1" fallback all REVIEW_OVERVIEW.md || return 1
+  while IFS= read -r -d '' path; do
+    [ -n "$path" ] || continue
+    for pattern in "${REVIEW_ARTIFACT_PATTERNS[@]}"; do
+      # shellcheck disable=SC2254
+      case "$path" in
+        $pattern | */$pattern)
+          printf '%s\0' "$path" || return 1
+          break
+          ;;
+      esac
+    done
+  done
+}

@@ -13,7 +13,7 @@ Start with `/trackbed:setup`. It reports missing tools, the installed plugin ver
 ## Shell commands are blocked
 
 - **A delete was refused.** The `block-rm-rf` hook stops destructive deletion and suggests `trash`. See [block-rm-rf](hooks.md#block-rm-rf) for what it blocks.
-- **Every shell command is refused.** The safety hooks need `jq` and `python3`, and block shell commands when either is missing. Install them (see [Core Tools](../../README.md#core-tools)), or switch the safety hooks off as [Toggling Hooks](hooks.md#toggling-hooks) describes.
+- **Every shell command is refused.** Enabled safety hooks block shell commands if `python3` is missing. Install Python (see [Core Tools](../../README.md#core-tools)), or disable the safety hooks as [Toggling Hooks](hooks.md#toggling-hooks) describes.
 - **On native Windows,** run the host from Git Bash or WSL. PowerShell alone cannot run the hooks.
 - **In Codex, a hook does not run.** Codex asks you to review and trust a new or changed plugin hook before it runs it.
 
