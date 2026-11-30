@@ -65,6 +65,14 @@
       "review_after": "2026-12-09"
     },
     {
+      "path": "trackbed/skills/git:recreate-commits/scripts/recreate.sh",
+      "rule_id": "TM1",
+      "reason": "SKILLS-167 moved the existing unstacked publication command into this helper. The skill still requires the original backup, final-tree verification, and publication authorization. The helper checks the current branch, requires a matching single destination ref and the captured lease OID, disables tag following, and loads the frozen endpoint from a private temporary file. It never fetches or refreshes the lease.",
+      "owner": "kramme",
+      "accepted_at": "2026-11-30",
+      "review_after": "2026-12-30"
+    },
+    {
       "path": "trackbed/skills/git:commit-message/SKILL.md",
       "rule_id": "TM1",
       "reason": "Re-reviewed false-positive TM1 finding for the commit-readiness warning: the skill explicitly prohibits using --no-verify when hooks fail and instructs the user to fix the hook failure first. Re-reviewed on 2026-10-28 after later edits: the flagged line still requires explicit user approval for --no-verify and directs fixing the hook failure first.",

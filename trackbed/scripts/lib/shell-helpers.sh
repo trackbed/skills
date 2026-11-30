@@ -82,8 +82,9 @@ PY
 #
 # Emits one compact JSON object built from ordered key/value pairs on
 # stdout. <kind> is "str" for a plain string value, "lines" to split the
-# value on newlines into a JSON array of strings, or "json" to embed a value
-# that is already a JSON document. Values are passed as separate argv
+# value on newlines into a JSON array of strings, "json" to embed a JSON
+# document, or "stdin" to read the next NUL-terminated value from stdin.
+# For "stdin", pass an empty placeholder argument. Values are passed as separate argv
 # entries, never interpolated into the Python source, so shell
 # metacharacters in a value are inert. Requires python3.
 emit_json_object() {
@@ -95,23 +96,28 @@ emit_json_object() {
     exit 1
   fi
 
-  python3 - "$@" << 'PY'
-import json
+  python3 -c 'import json
 import sys
 
 args = sys.argv[1:]
 fields = {}
+stdin_values = None
 for index in range(0, len(args), 2):
     kind, _, key = args[index].partition(":")
     value = args[index + 1]
     if kind == "json":
         fields[key] = json.loads(value)
+    elif kind == "stdin":
+        if stdin_values is None:
+            raw = sys.stdin.buffer.read().decode("utf-8", "surrogateescape")
+            stdin_values = iter(raw.split("\0"))
+        fields[key] = next(stdin_values)
     else:
         fields[key] = (value.split("\n") if value else []) if kind == "lines" else value
 
 json.dump(fields, sys.stdout, separators=(",", ":"))
 sys.stdout.write("\n")
-PY
+' "$@"
 }
 
 # read_json_string_fields <missing-python-message> <malformed-json-message> \

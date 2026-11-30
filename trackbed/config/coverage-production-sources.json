@@ -396,6 +396,7 @@
         "trackbed/tests/resolve-base.bats"
       ],
       "trackbed/scripts/lib/shell-helpers.sh": [
+        "trackbed/tests/pr-create-guidance.bats",
         "trackbed/tests/dev-server-scripts.bats",
         "trackbed/tests/resolve-base.bats",
         "trackbed/tests/review-diff-scripts.bats",
@@ -434,6 +435,13 @@
       ],
       "trackbed/skills/code:optimize/scripts/parallel-probe.sh": [
         "trackbed/tests/optimize-skill.bats"
+      ],
+      "trackbed/skills/git:fixup/scripts/fixup.sh": [
+        "trackbed/tests/pr-create-guidance.bats"
+      ],
+      "trackbed/skills/git:recreate-commits/scripts/recreate.sh": [
+        "trackbed/tests/pr-create-guidance.bats",
+        "trackbed/tests/recreate-commits-push-target.bats"
       ],
       "trackbed/skills/git:recreate-commits/scripts/resolve-push-target.sh": [
         "trackbed/tests/recreate-commits-push-target.bats"
