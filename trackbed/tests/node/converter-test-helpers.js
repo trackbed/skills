@@ -5,9 +5,17 @@ const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
 
+const YAML = require("yaml");
+
 const {
   codexPluginRootExpression,
 } = require("../../scripts/convert-plugin/codex-shared-scripts");
+const {
+  splitFrontmatter,
+} = require("../../scripts/convert-plugin/frontmatter");
+const {
+  loadComponentSources,
+} = require("../../scripts/convert-plugin/frontmatter-manifest");
 
 /**
  * @typedef {import("../../scripts/convert-plugin/contracts").CodexBundle} CodexBundle
@@ -147,6 +155,39 @@ async function readMarkdownTree(root) {
   return markdown;
 }
 
+/**
+ * Decodes component frontmatter the way the converter reads it: through the
+ * frontmatter manifest, which the linter's parser generates for a plugin root
+ * that has none.
+ *
+ * @param {string[]} texts
+ * @returns {Promise<Array<Record<string, unknown>>>}
+ */
+async function decodeFrontmatter(texts) {
+  return withTempDir(async (root) => {
+    const files = texts.map((_, index) =>
+      path.join(root, "skills", `case-${index}`, "SKILL.md"),
+    );
+    for (const [index, file] of files.entries()) {
+      await writeFile(file, texts[index]);
+    }
+    const sources = await loadComponentSources(root, files);
+    return files.map((file) => sources.get(file)?.data ?? {});
+  });
+}
+
+/**
+ * Parses a skill the converter generated; its frontmatter is YAML the
+ * converter wrote.
+ *
+ * @param {string} content
+ * @returns {{ data: Record<string, unknown>, body: string }}
+ */
+function parseGeneratedSkill(content) {
+  const { frontmatter, body } = splitFrontmatter(content);
+  return { data: frontmatter === null ? {} : YAML.parse(frontmatter), body };
+}
+
 /** @param {unknown} error @param {{ cause: unknown, code: string, message: RegExp, path: string }} expected */
 function assertFilesystemError(error, { cause, code, message, path: file }) {
   assert.ok(error instanceof Error);
@@ -192,10 +233,12 @@ async function walkRelativeFiles(rootDir, prefix = "") {
 module.exports = {
   assertFilesystemError,
   createFixturePlugin,
+  decodeFrontmatter,
   emptyCodexBundle,
   fixtureCodexPluginPackage,
   hasClaudePluginRootReference,
   listRelativeFiles,
+  parseGeneratedSkill,
   pathExists,
   readMarkdownTree,
   readText,

@@ -16,7 +16,8 @@ This directory contains the implementation behind `scripts/convert-plugin.js`. T
 | `codex-cli.js` | Runs the Codex CLI to register the marketplace, install the plugin, verify the reported install path, and remove both again. |
 | `filesystem.js` | Shared safe filesystem helpers for path containment, JSON/text I/O, and copies. |
 | `contracts.d.ts` | Shared converter input/output declarations used by loader, transformer, and builder boundaries. |
-| `frontmatter.js` | Parses and renders frontmatter, normalizes names, and sanitizes descriptions. |
+| `frontmatter.js` | Splits frontmatter text from a component body, renders frontmatter, normalizes names, and sanitizes descriptions. |
+| `frontmatter-manifest.js` | Reads each component's body and its decoded frontmatter from the plugin's `docs/frontmatter-manifest.json`, and regenerates the manifest with `python3` through `../generate-frontmatter-manifest.py` when it is missing or stale. |
 
 ## Invariants
 

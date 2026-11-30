@@ -13,13 +13,11 @@ const {
   convertClaudeToCodex,
   transformContentForCodex,
 } = require("../../scripts/convert-plugin/codex-transformer");
-const {
-  parseFrontmatter,
-} = require("../../scripts/convert-plugin/frontmatter");
 const { loadClaudePlugin } = require("../../scripts/convert-plugin/loader");
 
 const {
   createFixturePlugin,
+  parseGeneratedSkill,
   pathExists,
   readMarkdownTree,
   readText,
@@ -117,7 +115,7 @@ test("converted skill roots contain no executable Claude controls and honor inst
     }
 
     const agentContent = bundle.agentSkills[0].content;
-    const agentFrontmatter = parseFrontmatter(agentContent);
+    const agentFrontmatter = parseGeneratedSkill(agentContent);
     assert.match(
       /** @type {string} */ (agentFrontmatter.data.description),
       /AGENTS\.md/,
@@ -308,7 +306,7 @@ test("canonical plugin build preserves runtime path dependency closure", async (
     const coldReaderSkill = await readText(
       path.join(skillsRoot, "trackbed:cold-reader", "SKILL.md"),
     );
-    const { data: coldReader } = parseFrontmatter(coldReaderSkill);
+    const { data: coldReader } = parseGeneratedSkill(coldReaderSkill);
     assert.equal(coldReader.name, "trackbed:cold-reader");
     assert.equal(
       coldReader.omitClaudeMd,
@@ -343,7 +341,7 @@ test("canonical plugin build preserves runtime path dependency closure", async (
         await readText(path.join(skillDir, "SKILL.md")),
         /read and apply `\$\{CODEX_HOME:-\$HOME\/\.codex\}\/plugins\/cache\/[^`]+\/shared\/pr-review\/references\/model-selection\.md`/,
       );
-      const { data: frontmatter } = parseFrontmatter(
+      const { data: frontmatter } = parseGeneratedSkill(
         await readText(path.join(skillDir, "SKILL.md")),
       );
       const argumentHint = frontmatter["argument-hint"];

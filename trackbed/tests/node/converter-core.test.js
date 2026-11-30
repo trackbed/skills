@@ -1,6 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
 const fs = require("fs/promises");
 const path = require("path");
 const test = require("node:test");
@@ -19,7 +20,6 @@ const {
   codexName,
   formatFrontmatter,
   normalizeName,
-  parseFrontmatter,
   sanitizeDescription,
 } = require("../../scripts/convert-plugin/frontmatter");
 
@@ -28,6 +28,11 @@ const {
   readJsonObject,
   pathExists: converterPathExists,
 } = require("../../scripts/convert-plugin/filesystem");
+
+const {
+  FRONTMATTER_MANIFEST_PATH,
+  staleManifestComponents,
+} = require("../../scripts/convert-plugin/frontmatter-manifest");
 
 const {
   loadClaudePlugin,
@@ -39,7 +44,9 @@ const {
 const { skillContracts } = require("../../scripts/schemas/skill-contracts");
 
 const {
+  decodeFrontmatter,
   listRelativeFiles,
+  parseGeneratedSkill,
   withTempDir,
   writeJson,
   createFixturePlugin,
@@ -316,8 +323,9 @@ test("loader rejects non-object inline config with manifest path context", async
   }
 });
 
-test("frontmatter module parses and formats converter metadata", () => {
-  const parsed = parseFrontmatter(`---
+test("frontmatter manifest decodes and the frontmatter module formats converter metadata", async () => {
+  const [parsed, bracketHint] = await decodeFrontmatter([
+    `---
 name: Demo Skill
 description: |
   First line
@@ -332,38 +340,38 @@ examples:
   - Capture: screenshots
 user-invocable: true
 ---
-Body`);
-
-  assert.deepEqual(parsed.data["allowed-tools"], ["Read", "Edit(src/**)"]);
-  assert.deepEqual(parsed.data.examples, ["Capture: screenshots"]);
-  assert.equal(
-    parsed.data.description,
-    "First line\nUsage: keep exactly\nsecond line",
-  );
-  assert.equal(
-    parsed.data.summary,
-    "[experimental] Capture local behavior: screenshots, terminal output",
-  );
-  assert.equal(parsed.data["argument-hint"], "[aspects] [--base <branch>]");
-  assert.equal(parsed.data["user-invocable"], true);
-  assert.equal(parsed.body, "Body");
-  assert.equal(normalizeName("Kramme: Demo/Skill!"), "kramme-demo-skill");
-  assert.equal(codexName("Demo Skill!"), "demo-skill");
-  assert.equal(sanitizeDescription(" First\n\nSecond "), "First Second");
-
-  const bracketHint = parseFrontmatter(`---
+Body`,
+    `---
 name: Demo Skill
 argument-hint: [path]
 disable-model-invocation: { true|false }
 ---
-Body`);
-  assert.equal(bracketHint.data["argument-hint"], "[path]");
-  assert.equal(bracketHint.data["disable-model-invocation"], "{ true|false }");
+Body`,
+  ]);
+
+  assert.deepEqual(parsed["allowed-tools"], ["Read", "Edit(src/**)"]);
+  assert.deepEqual(parsed.examples, ["Capture: screenshots"]);
+  assert.equal(
+    parsed.description,
+    "First line\nUsage: keep exactly\nsecond line",
+  );
+  assert.equal(
+    parsed.summary,
+    "[experimental] Capture local behavior: screenshots, terminal output",
+  );
+  assert.equal(parsed["argument-hint"], "[aspects] [--base <branch>]");
+  assert.equal(parsed["user-invocable"], true);
+  assert.equal(normalizeName("Kramme: Demo/Skill!"), "kramme-demo-skill");
+  assert.equal(codexName("Demo Skill!"), "demo-skill");
+  assert.equal(sanitizeDescription(" First\n\nSecond "), "First Second");
+
+  assert.equal(bracketHint["argument-hint"], "[path]");
+  assert.equal(bracketHint["disable-model-invocation"], "{ true|false }");
 
   const formatted = formatFrontmatter(
     {
       name: "demo-skill",
-      "argument-hint": bracketHint.data["argument-hint"],
+      "argument-hint": bracketHint["argument-hint"],
       "allowed-tools": ["Read", "Edit(src/**)"],
       metadata: { owner: "platform" },
       "user-invocable": true,
@@ -379,8 +387,9 @@ Body`);
   assert.match(formatted, /user-invocable: true/);
 });
 
-test("frontmatter module parses supported YAML shapes and nested metadata", () => {
-  const parsed = parseFrontmatter(`---
+test("frontmatter manifest decodes supported YAML shapes and marks nested mappings", async () => {
+  const [parsed] = await decodeFrontmatter([
+    `---
 name: "Quoted Skill"
 description: >
   First line
@@ -408,33 +417,23 @@ examples:
 
 Body line one
 ---
-Body line two`);
-
-  assert.equal(parsed.data.name, "Quoted Skill");
-  assert.equal(parsed.data.description, "First line second line");
-  assert.equal(parsed.data.enabled, false);
-  assert.equal(parsed.data.attempts, 3);
-  assert.equal(parsed.data.ratio, -2.5);
-  assert.equal(parsed.data.empty, null);
-  assert.equal(parsed.data.fallback, null);
-  assert.deepEqual(parsed.data.tags, ["alpha", "beta:two", false, 2]);
-  assert.deepEqual(parsed.data["allowed-tools"], ["Read", "Edit(src/**)"]);
-  assert.deepEqual(parsed.data.metadata, {
-    owner: "platform",
-    channels: ["cli", "codex"],
-  });
-  assert.deepEqual(parsed.data.examples, [
-    {
-      name: "Capture",
-      description: "Capture local behavior: screenshots",
-    },
-    {
-      name: "Replay",
-      description: "Replay terminal output",
-    },
+Body line two`,
   ]);
-  assert.equal(Object.hasOwn(parsed.data, "owner"), false);
-  assert.equal(parsed.body, "\nBody line one\n---\nBody line two");
+
+  assert.equal(parsed.name, "Quoted Skill");
+  assert.equal(parsed.description, "First line second line");
+  assert.equal(parsed.enabled, false);
+  assert.equal(parsed.attempts, 3);
+  assert.equal(parsed.ratio, -2.5);
+  assert.equal(parsed.empty, null);
+  assert.equal(parsed.fallback, null);
+  assert.deepEqual(parsed.tags, ["alpha", "beta:two", false, 2]);
+  assert.deepEqual(parsed["allowed-tools"], ["Read", "Edit(src/**)"]);
+  // The linter's parser reads no nested block mapping: a field holding one
+  // decodes as null and a sequence item holding one as an empty object.
+  assert.equal(parsed.metadata, null);
+  assert.deepEqual(parsed.examples, [{}, {}]);
+  assert.equal(Object.hasOwn(parsed, "owner"), false);
 });
 
 test("ask user question parser reads structured prompt blocks", () => {
@@ -1017,9 +1016,11 @@ test("loader frontmatter type verdicts match the shared converter oracle", async
   const { cases } = JSON.parse(await fs.readFile(fixturePath, "utf8"));
   assert.ok(cases.length > 0, "expected shared frontmatter fixtures");
 
-  for (const testCase of cases) {
-    const { data } = parseFrontmatter(testCase.text);
-    const fields = skillFrontmatterTypeErrors(data)
+  const decoded = await decodeFrontmatter(
+    cases.map((/** @type {{ text: string }} */ testCase) => testCase.text),
+  );
+  for (const [index, testCase] of cases.entries()) {
+    const fields = skillFrontmatterTypeErrors(decoded[index])
       .map((error) => error.field)
       .sort();
     assert.deepEqual(
@@ -1059,14 +1060,14 @@ test("conversion preserves skill and generated command frontmatter contracts", (
     ],
   });
 
-  const skill = parseFrontmatter(bundle.skillDirs[0].content).data;
+  const skill = parseGeneratedSkill(bundle.skillDirs[0].content).data;
   assert.equal(skill.name, "contract-plugin:demo-skill");
   assert.deepEqual(skill["allowed-tools"], ["Read", "Edit(src/**)"]);
   assert.equal(skill["disable-model-invocation"], false);
   assert.equal(skill["user-invocable"], true);
   assert.deepEqual(skill["trackbed-platforms"], ["codex"]);
 
-  const generated = parseFrontmatter(bundle.generatedSkills[0].content).data;
+  const generated = parseGeneratedSkill(bundle.generatedSkills[0].content).data;
   assert.equal(generated.name, "contract-plugin:kramme:demo-command");
   assert.deepEqual(generated["allowed-tools"], ["Read", "Edit(src/**)"]);
   assert.equal(generated["disable-model-invocation"], true);
@@ -1390,4 +1391,108 @@ test("loader preserves shared public agent metadata forms", async () => {
       );
     });
   }
+});
+
+/** @template T @param {() => Promise<T>} fn @returns {Promise<T>} */
+async function withoutPython(fn) {
+  const original = process.env.PATH;
+  process.env.PATH = "";
+  try {
+    return await fn();
+  } finally {
+    process.env.PATH = original;
+  }
+}
+
+test("loader reads a fresh committed frontmatter manifest without Python and regenerates a stale one", async () => {
+  await withTempDir(async (root) => {
+    await createFixturePlugin(root, "manifest-plugin");
+    const skillText = (/** @type {string} */ description) =>
+      `---\nname: demo\ndescription: ${description}\ndisable-model-invocation: false\nuser-invocable: true\n---\nBody.\n`;
+    await writeSkillFile(root, "demo", skillText("Committed description"));
+    const generated = spawnSync(
+      "python3",
+      [
+        path.join(__dirname, "../../scripts/generate-frontmatter-manifest.py"),
+        "--plugin-root",
+        root,
+        "--write",
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(generated.status, 0, generated.stderr);
+    assert.ok(
+      await converterPathExists(path.join(root, FRONTMATTER_MANIFEST_PATH)),
+    );
+
+    const fresh = await withoutPython(() => loadClaudePlugin(root));
+    assert.equal(fresh.skills[0].description, "Committed description");
+    assert.equal(fresh.skills[0].body, "Body.");
+
+    await writeSkillFile(root, "demo", skillText("Edited description"));
+    await assert.rejects(
+      withoutPython(() => loadClaudePlugin(root)),
+      /frontmatter-manifest\.json is missing or out of date, and regenerating it needs python3/,
+    );
+    const regenerated = await loadClaudePlugin(root);
+    assert.equal(regenerated.skills[0].description, "Edited description");
+  });
+});
+
+test("loader preserves padded delimiters and quoted keys in custom plugin metadata", async () => {
+  await withTempDir(async (root) => {
+    await createFixturePlugin(root, "legacy-source");
+    await writeSkillFile(
+      root,
+      "demo",
+      '\uFEFF---  \r\n  \'name\': demo\r\n  "description": "Quoted key \\uD83D\\uDE00"\r\n  trackbed-platforms:\r\n  - codex\r\n  future: [1e1000]\r\n---  \r\nBody.\r\n',
+    );
+    const plugin = await loadClaudePlugin(root);
+    assert.equal(plugin.skills[0].name, "demo");
+    assert.equal(plugin.skills[0].description, "Quoted key 😀");
+    assert.deepEqual(plugin.skills[0].platforms, ["codex"]);
+    assert.equal(plugin.skills[0].body, "Body.");
+  });
+});
+
+test("loader rejects malformed quoted metadata and duplicate frontmatter keys", async () => {
+  await withTempDir(async (root) => {
+    await createFixturePlugin(root, "bad-source");
+    const cases = [
+      {
+        frontmatter: 'name: demo\ndescription: "Unclosed',
+        expected: /invalid quoted scalar/,
+      },
+      {
+        frontmatter: "name: demo\nname: duplicate\ndescription: Demo",
+        expected: /duplicate key 'name'/,
+      },
+    ];
+    for (const { frontmatter, expected } of cases) {
+      await writeSkillFile(root, "demo", `---\n${frontmatter}\n---\nBody.\n`);
+      await assert.rejects(loadClaudePlugin(root), expected);
+    }
+  });
+});
+
+test("the committed frontmatter manifest covers every shipped component", async () => {
+  const pluginRoot = path.resolve(__dirname, "..", "..");
+  /** @param {string} dir @param {(file: string) => boolean} keep */
+  const componentFiles = async (dir, keep) =>
+    (await listRelativeFiles(path.join(pluginRoot, dir)))
+      .filter(keep)
+      .map((file) => path.join(pluginRoot, dir, file));
+  const files = [
+    ...(await componentFiles("agents", (file) => file.endsWith(".md"))),
+    ...(await componentFiles(
+      "skills",
+      (file) => path.posix.basename(file) === "SKILL.md",
+    )),
+  ];
+  assert.ok(files.length > 0, "expected shipped components");
+  assert.deepEqual(
+    await staleManifestComponents(pluginRoot, files),
+    [],
+    "run python3 trackbed/scripts/generate-frontmatter-manifest.py --write",
+  );
 });

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import hashlib
+import importlib.util
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
@@ -11,10 +15,31 @@ from lint_skill_contracts.checks.invocation_graph import check_invocation_graph,
 from lint_skill_contracts.checks.mechanical import check_agent_frontmatter, check_mechanical
 from lint_skill_contracts.checks.routing_distinctness import check_routing_distinctness
 from lint_skill_contracts.checks.types import LintContext
-from lint_skill_contracts.frontmatter import frontmatter_string_value, frontmatter_type_errors
+from lint_skill_contracts.frontmatter import (
+    frontmatter_block,
+    frontmatter_string_value,
+    frontmatter_type_errors,
+    frontmatter_values,
+)
 from lint_skill_contracts.readme import load_agent_references, load_skill_references
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "component-scalars.json"
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+MANIFEST_SPEC = importlib.util.spec_from_file_location(
+    "generate_frontmatter_manifest", SCRIPTS / "generate-frontmatter-manifest.py"
+)
+assert MANIFEST_SPEC is not None
+assert MANIFEST_SPEC.loader is not None
+generate_frontmatter_manifest = importlib.util.module_from_spec(MANIFEST_SPEC)
+sys.modules[MANIFEST_SPEC.name] = generate_frontmatter_manifest
+MANIFEST_SPEC.loader.exec_module(generate_frontmatter_manifest)
+
+
+def run_manifest_generator(*args: str) -> tuple[int, str]:
+    stdout = io.StringIO()
+    with redirect_stdout(stdout):
+        code = generate_frontmatter_manifest.main(list(args))
+    return code, stdout.getvalue()
 
 
 class ComponentMetadataTest(unittest.TestCase):
@@ -138,3 +163,104 @@ class ComponentMetadataTest(unittest.TestCase):
                 self.assertEqual(failures, [])
                 self.assertEqual(skill.description, case["expected"])
                 self.assertEqual(agent.description, case["expected"])
+
+
+class FrontmatterManifestTest(unittest.TestCase):
+    def test_values_follow_the_converter_yaml_reading(self):
+        text = (
+            "---\n"
+            'name: "Quoted: name"\n'
+            "description: [draft]\n"
+            "argument-hint: [path] [--base <branch>]\n"
+            "user-invocable: true\n"
+            "disable-model-invocation: |-\n  false\n"
+            "attempts: 3\nratio: -2.5\nversion: +1\nempty:\nfallback: ~\n"
+            "tags: [alpha, 'beta:two', false, 2, .5, !!str 1, &anchor codex, [nested], {key: value}]\n"
+            "alias: [codex, *anchor]\n"
+            "allowed-tools:\n  - Read\n  - Edit(src/**)\n  - 12\n  - key: value\n"
+            "examples:\n  - name: Capture\n    description: one\n\n  - name: Replay\n    description: two\n"
+            "metadata:\n  owner: platform\n"
+            'summary: "first\n  second\n\n  third"\n'
+            "---\nBody\n"
+        )
+        self.assertEqual(
+            frontmatter_values(text),
+            {
+                "name": "Quoted: name",
+                "description": "[draft]",
+                "argument-hint": "[path] [--base <branch>]",
+                "user-invocable": True,
+                "disable-model-invocation": "false",
+                "attempts": 3,
+                "ratio": -2.5,
+                "version": "+1",
+                "empty": None,
+                "fallback": None,
+                "tags": ["alpha", "beta:two", False, 2, 0.5, "1", "codex", ["nested"], {"key": "value"}],
+                "alias": "[codex, *anchor]",
+                "allowed-tools": ["Read", "Edit(src/**)", 12, "key: value"],
+                "examples": [{}, {}],
+                "metadata": None,
+                "summary": "first second\nthird",
+            },
+        )
+
+    def test_values_decode_the_shared_scalar_fixtures(self):
+        for case in json.loads(FIXTURES.read_text()):
+            with self.subTest(case=case["name"]):
+                values = frontmatter_values("---\ndescription: " + case["source"] + "\n---\n")
+                self.assertEqual(values["description"], case["expected"])
+
+    def test_block_preserves_text_between_converter_delimiters(self):
+        self.assertEqual(frontmatter_block("---\nname: a\nmodel: b\n---\nBody\n---\n"), "name: a\nmodel: b")
+        self.assertEqual(frontmatter_block("\ufeff--- \r\nname: a\u2028b\r\n--- \r\n"), "name: a\u2028b")
+        for text in ["Body", "---\nname: a\n"]:
+            self.assertIsNone(frontmatter_block(text))
+
+    def test_generator_writes_checks_and_prints_manifest_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / "skills/demo/SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text("---\nname: demo\ndescription: Demo\n---\nBody\n")
+            (root / "skills/demo/references").mkdir()
+            (root / "skills/demo/references/notes.md").write_text("---\nname: notes\n---\n")
+            (root / "agents").mkdir()
+            (root / "agents/reviewer.md").write_text("Reviews without frontmatter.\n")
+
+            code, output = run_manifest_generator("--plugin-root", str(root))
+            self.assertEqual(code, 1)
+            self.assertIn("--write to sync", output)
+            self.assertEqual(run_manifest_generator("--plugin-root", str(root), "--write")[0], 0)
+            self.assertEqual(run_manifest_generator("--plugin-root", str(root))[0], 0)
+
+            manifest = json.loads((root / "docs/frontmatter-manifest.json").read_text())
+            self.assertEqual(manifest["generated_by"], "trackbed/scripts/generate-frontmatter-manifest.py")
+            self.assertEqual(list(manifest["components"]), ["agents/reviewer.md", "skills/demo/SKILL.md"])
+            self.assertEqual(
+                manifest["components"]["skills/demo/SKILL.md"],
+                {
+                    "frontmatter_sha256": hashlib.sha256(b"name: demo\ndescription: Demo").hexdigest(),
+                    "frontmatter": {"name": "demo", "description": "Demo"},
+                },
+            )
+            self.assertEqual(
+                manifest["components"]["agents/reviewer.md"],
+                {"frontmatter_sha256": hashlib.sha256(b"").hexdigest(), "frontmatter": {}},
+            )
+
+            skill.write_text("---\nname: demo\ndescription: Edited\n---\nBody\n")
+            self.assertEqual(run_manifest_generator("--plugin-root", str(root))[0], 1)
+            code, output = run_manifest_generator("--plugin-root", str(root), "--stdout", "skills/demo/SKILL.md")
+            self.assertEqual(code, 0)
+            printed = json.loads(output)["components"]
+            self.assertEqual(list(printed), ["skills/demo/SKILL.md"])
+            self.assertEqual(printed["skills/demo/SKILL.md"]["frontmatter"]["description"], "Edited")
+
+    def test_generator_rejects_files_outside_stdout_mode(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            generate_frontmatter_manifest.main(["--write", "skills/demo/SKILL.md"])
+
+    def test_committed_manifest_is_in_sync(self):
+        code, output = run_manifest_generator()
+        self.assertEqual(code, 0, output)

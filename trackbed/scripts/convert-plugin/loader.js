@@ -3,7 +3,8 @@
 
 const fs = require("fs/promises");
 const path = require("path");
-const { normalizeName, parseFrontmatter } = require("./frontmatter");
+const { normalizeName } = require("./frontmatter");
+const { loadComponentSources } = require("./frontmatter-manifest");
 const {
   SKILL_FRONTMATTER_BOOLEAN_FIELDS,
   skillContracts,
@@ -13,7 +14,6 @@ const {
   isJsonObject,
   pathExists,
   readJsonObject,
-  readText,
   requireJsonObject,
   resolveWithinRoot,
 } = require("./filesystem");
@@ -26,6 +26,7 @@ const {
  * @typedef {import("./contracts").CodexMcpServer} CodexMcpServer
  * @typedef {import("./contracts").CodexMcpServers} CodexMcpServers
  * @typedef {import("./contracts").JsonObject} JsonObject
+ * @typedef {import("./frontmatter-manifest").ComponentSource} ComponentSource
  * @typedef {{ field: string, expectedType: string }} FrontmatterTypeError
  */
 
@@ -195,15 +196,24 @@ async function loadClaudePlugin(inputPath) {
   const manifestPath = path.join(root, ".claude-plugin", "plugin.json");
   const manifest = await readJsonObject(manifestPath, "Plugin manifest");
 
-  const agents = await loadAgents(
+  const agentFiles = await collectMarkdownFiles(
     resolveComponentDirs(root, "agents", manifest.agents),
   );
-  const legacyCommands = await loadCommands(
+  const commandFiles = await collectMarkdownFiles(
     resolveComponentDirs(root, "commands", manifest.commands),
   );
-  const skills = await loadSkills(
-    resolveComponentDirs(root, "skills", manifest.skills),
-  );
+  const skillFiles = (
+    await collectFiles(resolveComponentDirs(root, "skills", manifest.skills))
+  ).filter((file) => path.basename(file) === "SKILL.md");
+  const sources = await loadComponentSources(root, [
+    ...agentFiles,
+    ...commandFiles,
+    ...skillFiles,
+  ]);
+
+  const agents = loadAgents(agentFiles, sources);
+  const legacyCommands = loadCommands(commandFiles, sources);
+  const skills = loadSkills(skillFiles, sources);
   const commands = deriveInvocableCommands(legacyCommands, skills);
   const hooks = await loadHooks(root, manifest.hooks);
   const mcpServers = await loadMcpServers(root, manifest);
@@ -240,14 +250,19 @@ async function resolveClaudeRoot(inputPath) {
   );
 }
 
-/** @param {string[]} agentsDirs @returns {Promise<ClaudeAgent[]>} */
-async function loadAgents(agentsDirs) {
-  const files = await collectMarkdownFiles(agentsDirs);
+/** @param {Map<string, ComponentSource>} sources @param {string} file */
+function componentSource(sources, file) {
+  const source = sources.get(file);
+  if (!source) throw new Error(`${file}: component source was not loaded.`);
+  return source;
+}
+
+/** @param {string[]} files @param {Map<string, ComponentSource>} sources @returns {ClaudeAgent[]} */
+function loadAgents(files, sources) {
   /** @type {ClaudeAgent[]} */
   const agents = [];
   for (const file of files) {
-    const raw = await readText(file);
-    const { data, body } = parseFrontmatter(raw);
+    const { data, body } = componentSource(sources, file);
     validateAgentFrontmatter(data, file);
     const name = data.name ?? path.basename(file, ".md");
     agents.push({
@@ -295,14 +310,12 @@ function validateAgentFrontmatter(data, file) {
   }
 }
 
-/** @param {string[]} commandsDirs @returns {Promise<ClaudeCommand[]>} */
-async function loadCommands(commandsDirs) {
-  const files = await collectMarkdownFiles(commandsDirs);
+/** @param {string[]} files @param {Map<string, ComponentSource>} sources @returns {ClaudeCommand[]} */
+function loadCommands(files, sources) {
   /** @type {ClaudeCommand[]} */
   const commands = [];
   for (const file of files) {
-    const raw = await readText(file);
-    const { data, body } = parseFrontmatter(raw);
+    const { data, body } = componentSource(sources, file);
     const name = data.name ?? path.basename(file, ".md");
     const allowedTools = parseAllowedTools(data["allowed-tools"]);
     commands.push({
@@ -322,17 +335,12 @@ async function loadCommands(commandsDirs) {
   return commands;
 }
 
-/** @param {string[]} skillsDirs @returns {Promise<ClaudeSkill[]>} */
-async function loadSkills(skillsDirs) {
-  const entries = await collectFiles(skillsDirs);
-  const skillFiles = entries.filter(
-    (file) => path.basename(file) === "SKILL.md",
-  );
+/** @param {string[]} files @param {Map<string, ComponentSource>} sources @returns {ClaudeSkill[]} */
+function loadSkills(files, sources) {
   /** @type {ClaudeSkill[]} */
   const skills = [];
-  for (const file of skillFiles) {
-    const raw = await readText(file);
-    const { data, body } = parseFrontmatter(raw);
+  for (const file of files) {
+    const { data, body } = componentSource(sources, file);
     validateSkillFrontmatter(data, file);
     const name = String(data.name ?? path.basename(path.dirname(file)));
     const allowedTools = parseAllowedTools(data["allowed-tools"]);

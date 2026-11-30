@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -141,6 +142,220 @@ def frontmatter_type_errors(
     return errors
 
 
+def frontmatter_block(text: str) -> str | None:
+    """Return the text between the frontmatter delimiters this parser reads."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    delimiter = re.compile(r"[\s\ufeff]*---[\s\ufeff]*")
+    if not delimiter.fullmatch(lines[0]):
+        return None
+    for end, line in enumerate(lines[1:], 1):
+        if delimiter.fullmatch(line):
+            return "\n".join(lines[1:end])
+    return None
+
+
+def frontmatter_values(text: str) -> dict[str, Any]:
+    """Decode every top-level field into the JSON value YAML gives it.
+
+    Plain scalars follow the Codex converter's legacy rules: only `true`,
+    `false`, `null`, `~`, and plain decimal numbers keep their YAML type, and the
+    `_LEGACY_STRING_FLOW_KEYS` fields keep flow-looking values as text. A
+    nested block mapping, which the raw parser does not read, decodes as `{}`
+    inside a sequence and as `None` for a field; so do YAML infinities and NaN,
+    which JSON cannot hold, inside a flow collection.
+    """
+    values = _raw_frontmatter_values(text, converter_compatible=True)
+    return {field: _decoded_value(field, value) for field, value in values.items()}
+
+
+_LEGACY_STRING_FLOW_KEYS = frozenset(
+    {"argument-hint", "description", "disable-model-invocation", "model", "name", "summary", "user-invocable"}
+)
+_FLOW_BOOLEAN_VALUES = {"true": True, "True": True, "TRUE": True, "false": False, "False": False, "FALSE": False}
+_FLOW_NULL_VALUES = {"", "~", "null", "Null", "NULL"}
+
+
+class _InvalidFlowCollection(ValueError):
+    pass
+
+
+def _decoded_value(field: str, value: str | list[str]) -> Any:
+    if isinstance(value, _BlockScalar):
+        return str(value)
+    if isinstance(value, list):
+        return [_decoded_sequence_item(item) for item in value]
+    return _decoded_plain_or_quoted(value, legacy_string_flow=field in _LEGACY_STRING_FLOW_KEYS)
+
+
+def _decoded_sequence_item(item: str) -> Any:
+    if isinstance(item, _BlockScalar):
+        return str(item)
+    if item == "{":
+        return {}
+    return _decoded_plain_or_quoted(item, legacy_string_flow=False)
+
+
+def _decoded_plain_or_quoted(value: str, *, legacy_string_flow: bool) -> Any:
+    normalized = value.strip()
+    if normalized.startswith(('"', "'")):
+        decoded = _decode_yaml_quoted_string(_folded_quoted_scalar(normalized))
+        if decoded is None:
+            raise ValueError("Invalid frontmatter YAML: invalid quoted scalar")
+        return decoded
+    if normalized.startswith(("[", "{")) and not legacy_string_flow:
+        try:
+            return _decoded_flow_collection(normalized)
+        except _InvalidFlowCollection:
+            return normalized
+    if normalized in _YAML_BOOLEAN_VALUES:
+        return normalized == "true"
+    if normalized in _YAML_NULL_VALUES:
+        return None
+    if _YAML_NUMBER_PATTERN.fullmatch(normalized):
+        return _flow_number(normalized)
+    return " ".join(normalized.split("\n"))
+
+
+def _folded_quoted_scalar(value: str) -> str:
+    """Fold the line breaks of a multi-line quoted scalar as YAML does."""
+    lines = value.split("\n")
+    folded = lines[0]
+    pending_breaks = 0
+    for line in lines[1:]:
+        if not line:
+            pending_breaks += 1
+            continue
+        if pending_breaks:
+            folded += "\n" * pending_breaks + line
+        elif value[0] == '"' and (len(folded) - len(folded.rstrip("\\"))) % 2 == 1:
+            folded += "\n" + line
+        else:
+            folded += " " + line
+        pending_breaks = 0
+    return folded + "\n" * pending_breaks
+
+
+def _decoded_flow_collection(value: str) -> Any:
+    opener, closer = value[0], "]" if value[0] == "[" else "}"
+    if not value.endswith(closer):
+        raise _InvalidFlowCollection(value)
+    items = _split_flow_items(value[1:-1])
+    if opener == "[":
+        return [_decoded_flow_item(item) for item in items]
+    mapping: dict[str, Any] = {}
+    for item in items:
+        key, _, entry = _split_flow_pair(item)
+        mapping[str(_decoded_flow_item(key))] = _decoded_flow_item(entry)
+    return mapping
+
+
+def _split_flow_items(inner: str) -> list[str]:
+    items: list[str] = []
+    current: list[str] = []
+    depth = 0
+    quote: str | None = None
+    index = 0
+    while index < len(inner):
+        character = inner[index]
+        if quote == '"' and character == "\\" and index + 1 < len(inner):
+            current.extend((character, inner[index + 1]))
+            index += 2
+            continue
+        if quote is not None:
+            if character == quote and quote == "'" and inner[index + 1 : index + 2] == "'":
+                current.extend((character, character))
+                index += 2
+                continue
+            if character == quote:
+                quote = None
+        elif character in {'"', "'"} and _opens_flow_quote("".join(current)):
+            quote = character
+        elif character in "[{":
+            depth += 1
+        elif character in "]}":
+            depth -= 1
+            if depth < 0:
+                raise _InvalidFlowCollection(inner)
+        elif character == "," and depth == 0:
+            items.append("".join(current).strip())
+            current = []
+            index += 1
+            continue
+        current.append(character)
+        index += 1
+    if quote is not None or depth != 0:
+        raise _InvalidFlowCollection(inner)
+    final_item = "".join(current).strip()
+    if final_item:
+        items.append(final_item)
+    if any(not item for item in items):
+        raise _InvalidFlowCollection(inner)
+    return items
+
+
+def _opens_flow_quote(prefix: str) -> bool:
+    stripped = prefix.strip()
+    return not stripped or stripped.endswith(":")
+
+
+def _split_flow_pair(item: str) -> tuple[str, str, str]:
+    if item.startswith(('"', "'")):
+        end = _quoted_scalar_end(item)
+        if end is not None:
+            remainder = item[end + 1 :].lstrip()
+            if remainder.startswith(":"):
+                return item[: end + 1], ":", remainder[1:].strip()
+    match = re.match(r"^(.*?):(?:\s+(.*))?$", item, re.DOTALL)
+    if match is None or item.startswith(("[", "{")):
+        return item, "", ""
+    return match.group(1).strip(), ":", (match.group(2) or "").strip()
+
+
+def _decoded_flow_item(item: str) -> Any:
+    normalized = item.strip()
+    if normalized.startswith("*"):
+        raise _InvalidFlowCollection(normalized)
+    anchor = re.match(r"^&[^\s,\[\]{}]+(?:\s+(.*))?$", normalized, re.DOTALL)
+    if anchor:
+        return _decoded_flow_item(anchor.group(1) or "")
+    tag = re.match(r"^!!str(?:\s+(.*))?$", normalized, re.DOTALL)
+    if tag:
+        tagged = (tag.group(1) or "").strip()
+        decoded = _decode_yaml_quoted_string(tagged)
+        return tagged if decoded is None else decoded
+    if normalized.startswith(('"', "'")):
+        decoded = _decode_yaml_quoted_string(normalized)
+        if decoded is None:
+            raise _InvalidFlowCollection(normalized)
+        return decoded
+    if normalized.startswith(("[", "{")):
+        return _decoded_flow_collection(normalized)
+    key, separator, entry = _split_flow_pair(normalized)
+    if separator:
+        return {str(_decoded_flow_item(key)): _decoded_flow_item(entry)}
+    if normalized in _FLOW_BOOLEAN_VALUES:
+        return _FLOW_BOOLEAN_VALUES[normalized]
+    if normalized in _FLOW_NULL_VALUES:
+        return None
+    if _YAML_FLOW_NUMBER_PATTERN.fullmatch(normalized):
+        return _flow_number(normalized)
+    return normalized
+
+
+def _flow_number(value: str) -> int | float | None:
+    unsigned = value.lstrip("+-")
+    if unsigned.startswith("0x"):
+        return int(unsigned, 16)
+    if unsigned.startswith("0o"):
+        return int(unsigned[2:], 8)
+    if unsigned.lower() in {".inf", ".nan"}:
+        return None
+    if re.fullmatch(r"[+-]?[0-9]+", value):
+        return int(value)
+    number = float(value)
+    return number if math.isfinite(number) else None
+
+
 def _block_scalar(lines: list[str], header: str, parent_indent: int) -> str:
     indicator = re.search(r"[1-9]", header.split("#", 1)[0])
     indent = (
@@ -168,23 +383,51 @@ def _block_scalar(lines: list[str], header: str, parent_indent: int) -> str:
     return _BlockScalar("".join(decoded).rstrip())
 
 
-def _raw_frontmatter_values(text: str) -> dict[str, str | list[str]]:
-    lines = text.splitlines()
-    if not lines or lines[0] != "---":
-        return {}
-    try:
-        end = lines.index("---", 1)
-    except ValueError:
-        return {}
+def _raw_frontmatter_values(text: str, *, converter_compatible: bool = False) -> dict[str, str | list[str]]:
+    if converter_compatible:
+        block = frontmatter_block(text)
+        if block is None:
+            return {}
+        lines = block.split("\n")
+        root_indent = next(
+            (_leading_whitespace(line) for line in lines if line.strip() and not line.lstrip().startswith("#")),
+            0,
+        )
+        if root_indent:
+            lines = [line[min(root_indent, _leading_whitespace(line)) :] for line in lines]
+        index, end = 0, len(lines)
+    else:
+        lines = text.splitlines()
+        if not lines or lines[0] != "---":
+            return {}
+        try:
+            end = lines.index("---", 1)
+        except ValueError:
+            return {}
+        index = 1
 
     values: dict[str, str | list[str]] = {}
-    index = 1
     while index < end:
-        match = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", lines[index])
-        if not match:
+        line = lines[index]
+        match = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
+        if match:
+            field, raw_value = match.groups()
+        elif converter_compatible and line.startswith(('"', "'")):
+            key_end = _quoted_scalar_end(line)
+            if key_end is None:
+                index += 1
+                continue
+            field = _decode_yaml_quoted_string(line[: key_end + 1])
+            prefix, separator, raw_value = line[key_end + 1 :].partition(":")
+            if field is None or prefix.strip() or not separator:
+                index += 1
+                continue
+            raw_value = raw_value.lstrip()
+        else:
             index += 1
             continue
-        field, raw_value = match.groups()
+        if converter_compatible and field in values:
+            raise ValueError(f"Invalid frontmatter YAML: duplicate key {field!r}")
         if _YAML_BLOCK_SCALAR_PATTERN.fullmatch(raw_value.strip()):
             scalar_lines: list[str] = []
             scalar_index = index + 1
@@ -223,7 +466,8 @@ def _raw_frontmatter_values(text: str) -> dict[str, str | list[str]]:
             if not item_line.strip() or item_line.lstrip().startswith("#"):
                 item_index += 1
                 continue
-            item_match = re.match(r"^\s+-\s*(.*)$", item_line)
+            item_pattern = r"^\s*-\s+(.*)$" if converter_compatible else r"^\s+-\s*(.*)$"
+            item_match = re.match(item_pattern, item_line)
             if not item_match:
                 break
             item = item_match.group(1).strip()
@@ -244,8 +488,15 @@ def _raw_frontmatter_values(text: str) -> dict[str, str | list[str]]:
                 lines, item_index + 1, end, item_indent
             ):
                 items.append("{")
-            else:
-                items.append(_strip_quoted_scalar_comment(item))
+                item_index += 1
+                while (
+                    converter_compatible
+                    and item_index < end
+                    and (not lines[item_index].strip() or _leading_whitespace(lines[item_index]) > item_indent)
+                ):
+                    item_index += 1
+                continue
+            items.append(_strip_quoted_scalar_comment(item))
             item_index += 1
         if items:
             values[field] = items
