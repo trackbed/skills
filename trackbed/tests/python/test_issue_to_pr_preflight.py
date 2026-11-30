@@ -219,6 +219,10 @@ class ArgumentTests(HelperCase):
             "cycles": 2,
             "cycles_explicit": False,
             "depth": None,
+            "implementation_model": None,
+            "implementation_effort": None,
+            "review_model": None,
+            "review_effort": None,
             "rebase_flag": None,
         }
         self.assertEqual({key: payload[key] for key in expected}, expected)
@@ -252,6 +256,24 @@ class ArgumentTests(HelperCase):
                 state = json.loads(Path(payload["state_file"]).read_text(encoding="utf-8"))
                 self.assertEqual(state["args"]["rebase_flag"], flag)
 
+    def test_phase_models_parse_independently_and_persist_for_the_run(self) -> None:
+        for raw, implementation, review in (
+            ("DISC-1 --implementation-model sonnet", "sonnet", None),
+            ("--review-model inherit DISC-1 --continue", None, "inherit"),
+            (
+                "--review-model Opus DISC-1 --ship --implementation-model org/model:1.2-beta",
+                "org/model:1.2-beta",
+                "Opus",
+            ),
+        ):
+            with self.subTest(raw=raw):
+                payload = self.invoke("args", "--", raw)
+                self.assert_status(payload, "ok")
+                state = json.loads(Path(payload["state_file"]).read_text(encoding="utf-8"))
+                for args in (payload, state["args"]):
+                    self.assertEqual((args["implementation_model"], args["review_model"]), (implementation, review))
+                    self.assertFalse(args["adversarial_review"])
+
     def test_split_and_joined_tokens_parse_identically(self) -> None:
         def facts(payload: dict[str, Any]) -> dict[str, Any]:
             return {key: value for key, value in payload.items() if key != "state_file"}
@@ -259,6 +281,31 @@ class ArgumentTests(HelperCase):
         joined = facts(self.invoke("args", "--", "DISC-9 --strict"))
         self.assertEqual(facts(self.invoke("args", "--", "DISC-9", "--strict")), joined)
         self.assertEqual(facts(self.invoke("args", " \tDISC-9\n --strict ")), joined)
+
+    def test_effort_is_independent_of_model_and_phase(self) -> None:
+        for raw, expected in (
+            ("DISC-1 --implementation-effort low", (None, "low", None, None)),
+            ("--review-effort xhigh DISC-1 --continue", (None, None, None, "xhigh")),
+            (
+                "--review-model opus --implementation-effort medium DISC-1 --ship "
+                "--review-effort high --implementation-model sonnet",
+                ("sonnet", "medium", "opus", "high"),
+            ),
+        ):
+            with self.subTest(raw=raw):
+                payload = self.invoke("args", "--", raw)
+                self.assert_status(payload, "ok")
+                state = json.loads(Path(payload["state_file"]).read_text(encoding="utf-8"))
+                for args in (payload, state["args"]):
+                    self.assertEqual(
+                        (
+                            args["implementation_model"],
+                            args["implementation_effort"],
+                            args["review_model"],
+                            args["review_effort"],
+                        ),
+                        expected,
+                    )
 
     def test_invalid_arguments_are_rejected_without_state(self) -> None:
         cases = {
@@ -289,6 +336,18 @@ class ArgumentTests(HelperCase):
             "--depth --ship DISC-1": "depth_value_invalid",
             "DISC-1 --depth full --depth full": "duplicate_flag",
             "DISC-1 --depth=full": "unknown_flag",
+            "DISC-1 --implementation-model": "model_value_invalid",
+            "DISC-1 --review-model --ship": "model_value_invalid",
+            "DISC-1 --implementation-model bad;model": "model_value_invalid",
+            "DISC-1 --review-model $(whoami)": "model_value_invalid",
+            "DISC-1 --implementation-model a --implementation-model b": "duplicate_flag",
+            "DISC-1 --review-model a --review-model b": "duplicate_flag",
+            "DISC-1 --review-effort": "effort_value_invalid",
+            "DISC-1 --implementation-effort --review-model opus": "effort_value_invalid",
+            "DISC-1 --review-effort high;low": "effort_value_invalid",
+            "DISC-1 --implementation-effort HIGH": "effort_value_invalid",
+            "DISC-1 --implementation-effort high --implementation-effort low": "duplicate_flag",
+            "DISC-1 --review-effort high --review-effort low": "duplicate_flag",
             "DISC-1 --ship --rebase --no-rebase": "rebase_flags_conflict",
             "DISC-1 --no-rebase --ship --rebase": "rebase_flags_conflict",
             "DISC-1 --ship --rebase --rebase": "duplicate_flag",
@@ -322,6 +381,10 @@ class ArgumentTests(HelperCase):
                         "--launch-confirmed",
                         "--ship",
                         "--rebase|--no-rebase",
+                        "--implementation-model <model>",
+                        "--implementation-effort <level>",
+                        "--review-model <model>",
+                        "--review-effort <level>",
                     ],
                 )
                 self.assertNotIn("state_file", payload)
@@ -349,6 +412,13 @@ class ArgumentTests(HelperCase):
             ("other-tool", json.dumps(dict(document, tool="other"))),
             ("bad-args", json.dumps(dict(document, args=dict(document["args"], cycles=9)))),
             ("bad-rebase-flag", json.dumps(dict(document, args=dict(document["args"], rebase_flag="--force")))),
+            ("bad-review-model", json.dumps(dict(document, args=dict(document["args"], review_model="--ship")))),
+            ("bad-effort", json.dumps(dict(document, args=dict(document["args"], review_effort=False)))),
+            ("effort-flag", json.dumps(dict(document, args=dict(document["args"], implementation_effort="--ship")))),
+            (
+                "bad-implementation-model",
+                json.dumps(dict(document, args=dict(document["args"], implementation_model=1))),
+            ),
             ("old-schema", json.dumps(dict(document, schema_version=0))),
         ):
             candidates[name] = self.tmp / f"{name}.json"

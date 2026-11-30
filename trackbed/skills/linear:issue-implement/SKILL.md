@@ -13,6 +13,7 @@ Start implementing a Linear issue through an extensive planning phase before any
 ### Model Invocation Contract
 
 - Invoke automatically only as the exact child of `trackbed:linear:issue-to-pr` when that parent has completed its read-only branch, Pull Request, remote-absence, and Linear-state gates and passes `{issue-id} --auto --set-in-progress` with its validated status handoff (or `{issue-id} --auto --resume-current-branch` with its validated resume handoff, which never transitions Linear).
+- That parent may run this invocation in a delegated agent with the selected implementation model and reasoning effort and the same validated handoff.
 - No other parent workflow is authorized by this model-invocation exception. Model invocation changes routing only; retain the issue lookup, status-transition, reference mapping, planning, ambiguity, branch, scope, and verification gates, and never invent the parent-owned resume or status handoff.
 - A model caller may pass `--set-in-progress` only as that exact gated parent, only with the complete status handoff it resolved, and never alongside `--resume-current-branch`. Only a direct user invocation may supply `--set-in-progress` without a handoff, and it then answers this skill's own confirmation for a non-backlog issue.
 

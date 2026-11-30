@@ -12,6 +12,8 @@ Every shared grant applies to the current Linear issue branch only. `--ship` add
 
 ## Hook Bindings
 
+When CI changes the tree, run the validation-only convergence pass with the same review model, reasoning effort, and direct or delegated invocation form as Step 3. Apply the settings at launch independently of `{validation-extra-args}`, including when that binding is `none`.
+
 - `{work-id}`: `{issue-id}`.
 - `{archive-key}`: `linear-issue-to-pr`.
 - `{work-requirements}`: `{issue-requirements}`, the frozen sentinel-last block passed to the pre-publication convergence call.

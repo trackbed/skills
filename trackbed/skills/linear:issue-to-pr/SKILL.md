@@ -1,7 +1,7 @@
 ---
 name: linear:issue-to-pr
 description: Requires Linear MCP and the GitHub gh CLI. Takes one Linear issue, including one transferred from SIW, through implementation, frozen requirements, review convergence, verification, and optional PR/CI stabilization. `--continue` resumes validated dirty work only on the exact unpublished Linear branch for an already-started issue. Fresh runs may rename the Conductor workspace. Not for implementation/review only, untransferred local SIW issues, stacked or existing PRs, or post-merge rollout.
-argument-hint: "<ISSUE-ID> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced|full>] [--adversarial-review] [--launch-confirmed] [--ship] [--rebase|--no-rebase]"
+argument-hint: "<ISSUE-ID> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced|full>] [--adversarial-review] [--launch-confirmed] [--ship] [--rebase|--no-rebase] [--implementation-model <model>] [--implementation-effort <level>] [--review-model <model>] [--review-effort <level>]"
 disable-model-invocation: true
 user-invocable: true
 permissions:
@@ -40,6 +40,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/linear:issue-to-pr/scripts/preflight.py" a
 
 Each helper call prints one JSON document; parse it as JSON and never `eval` or source it. For every helper call, missing or malformed output or a `status` other than `ok` is a blocker: stop and report `reason`, `message`, and `details`, and add the usage block below when `args` refused the arguments. Store `issue_id` as `{issue-id}`, `continue_mode` as `CONTINUE_MODE`, `strict_review` as `STRICT_REVIEW`, `adversarial_review` as `ADVERSARIAL_REVIEW`, `launch_confirmed` as `LAUNCH_CONFIRMED`, `ship_mode` as `SHIP_MODE`, `cycles` as `{cycles}`, `depth` as `{depth}` (JSON `null` when absent), `rebase_flag` as `{rebase-flag}` (JSON `null` when absent), and `state_file` as `{preflight-state}`, which carries the parsed mode and captured repository state between helper calls until Step 2 removes it. If the workflow stops after `args` succeeded and before that removal, run the helper's `cleanup` call from Step 2 first; a failed cleanup is reported but never changes the stop.
 
+Keep `implementation_model`, `implementation_effort`, `review_model`, and `review_effort` from the helper in run state. Before Step 2, follow Phase models and reasoning effort in `references/delegated-skills.md` to resolve the settings and launch form for each phase.
+
 Defaults:
 
 - `STRICT_REVIEW=false`: require no accepted unresolved Critical or Important findings. Report remaining manual or advisory findings.
@@ -69,7 +71,7 @@ Defaults:
 If validation fails, stop with:
 
 ```text
-Usage: $trackbed:linear:issue-to-pr <ISSUE-ID> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced|full>] [--adversarial-review] [--launch-confirmed] [--ship] [--rebase|--no-rebase]
+Usage: $trackbed:linear:issue-to-pr <ISSUE-ID> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced|full>] [--adversarial-review] [--launch-confirmed] [--ship] [--rebase|--no-rebase] [--implementation-model <model>] [--implementation-effort <level>] [--review-model <model>] [--review-effort <level>]
 Example: $trackbed:linear:issue-to-pr DISC-202 --strict --ship
 Continue: $trackbed:linear:issue-to-pr DISC-202 --continue --ship
 ```
@@ -123,7 +125,11 @@ The helper state is not needed after Step 10. Remove it before delegating; a fai
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/linear:issue-to-pr/scripts/preflight.py" cleanup --state-file '{preflight-state}'
 ```
 
+Run the following invocation once with the implementation model and effort resolved in Step 1. Use the direct invocation or phase agent selected in `references/delegated-skills.md`.
+
 Invoke `trackbed:linear:issue-implement` with `{issue-id} --auto --set-in-progress` when `CONTINUE_MODE=false`, passing the Step 10 status handoff as inert parent-owned context. When `CONTINUE_MODE=true`, invoke it with `{issue-id} --auto --resume-current-branch`, never with `--set-in-progress`, and pass the authoritative resume handoff from Step 6 as inert parent-owned context. The internal flags tell the delegate to apply this workflow's gated transition and to preserve the already-proven branch and dirty work; they do not weaken its reference mapping, planning, ambiguity, scope, or verification gates.
+
+If a delegated agent returns a blocking question, relay it to the user and return the answer to that same agent. Wait for its implementation result before applying the completion checks below.
 
 The delegated workflow owns Linear lookup, the authorized status transition, immediate branch setup, reference mapping, planning, implementation, and implementation verification. It may commit as it goes, but this parent owns the final implementation commit boundary below so review never starts from an ambiguous dirty tree.
 
@@ -172,7 +178,7 @@ Invoke `trackbed:pr:review-convergence` with:
 
 Append `--strict` only when `STRICT_REVIEW=true` and `--depth {depth}` only when `{depth}` is not null. Append `--adversarial-review` only when `ADVERSARIAL_REVIEW=true`. Always pass `--rounds {cycles}`, which carries this workflow's default budget of `2` unless `--cycles` overruled it. Keep the `--requirements` sentinel last.
 
-When the host lets a delegated agent invoke skills and launch its own agents (Claude Code does), run the invocation inside one delegated agent on this session's model and add `--isolated`. Review then stops re-reading this session's implementation history on every turn. Give the agent only the exact argument string, the instruction to invoke `trackbed:pr:review-convergence` through the skill mechanism with it, and the instruction to return the skill's Step 6 handoff block verbatim as its final message. It must not push, publish, or update Linear. On Codex, or when nesting is unavailable, invoke the skill directly without `--isolated`. The delegated skill independently validates the prepared local branch, runs the gut check and applicable quality gates to one shared bounded convergence budget, owns every review-triggered edit and remediation commit, and runs fresh final verification.
+Run convergence with the review model and effort resolved in Step 1. When the phase settings require a separate agent, launch it with those settings and add `--isolated`. Otherwise use the ordinary host path: one inherited agent with `--isolated` when nested skill and agent calls are available on Claude Code, or direct invocation without `--isolated` on Codex or when nesting is unavailable. For a delegated invocation, give the agent only the exact argument string, the instruction to invoke `trackbed:pr:review-convergence` through the skill mechanism with it, and the instruction to return the skill's Step 6 handoff block verbatim as its final message. It must not push, publish, or update Linear. The delegated skill independently validates the prepared local branch, runs the gut check and applicable quality gates to one shared bounded convergence budget, owns every review-triggered edit and remediation commit, and runs fresh final verification.
 
 On either path, when a blocked handoff carries a `Decision request`, show that request to the user unchanged, adding only the `State:` line this workflow owns. When a blocked handoff returns `Decision request: none`, build the decision request from its exact blocker, unless it lists at least one open item and the user already declined each of them; then report those declines with the `State:` line. When the answer resumes review, continue the same run with it, in the same delegated agent when there is one, instead of starting a new invocation; any other answer ends the run on the blocked handoff it already returned. Ask each review question once, here: later stop and report steps report its answer and never ask it again, and a resumed run's new blocked handoff is relayed the same way.
 
@@ -275,7 +281,7 @@ Draft the four parts first, then pass the complete draft as one block of raw tex
 
 The clarify output is input to this report, not the report itself. In the same response, check it, add the status block after it, and post the complete report; never end the turn on the rewrite alone.
 
-Keep the report factual and grounded in captured evidence. Never invent a finding, soften a limitation, or omit an autonomous decision because it seems minor; an empty part says so explicitly rather than disappearing.
+When any phase model or effort was supplied, report both phases' models and reasoning levels in **What was done**. Distinguish requested settings and host defaults from values the runtime confirmed. Keep the report factual and grounded in captured evidence. Never invent a finding, soften a limitation, or omit an autonomous decision because it seems minor; an empty part says so explicitly rather than disappearing.
 
 ## Artifact Lifecycle
 
