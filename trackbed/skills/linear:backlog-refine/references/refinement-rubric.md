@@ -1,8 +1,8 @@
 # Refinement Rubric
 
-Grade every backlog issue on five dimensions, report startability as a separate axis, check the backlog for conflicts between issues, and then map the grades to one action. Grades are a thinking aid; the report must cite the concrete evidence, not just the label.
+Grade every backlog issue on five dimensions, report startability as a separate axis, check the backlog for conflicts between issues, close the gaps that evidence can close, and then map the grades to one action. Grades are a thinking aid; the report must cite the concrete evidence, not just the label.
 
-The target state is `agent-ready`: the specification gives an autonomous agent enough information to implement and verify the issue once its declared prerequisites are satisfied. Report whether work can start separately. Every `rewrite`, `split`, and `ask` exists to move an issue toward that state or to establish that it cannot get there.
+The target state is `agent-ready`: the specification gives an autonomous agent enough information to implement and verify the issue once its declared prerequisites are satisfied. Report whether work can start separately. Every `rewrite`, `split`, and `ask` exists to move an issue toward that state or to establish that it cannot get there. A grade below `agent-ready` starts that work: close each gap from evidence where evidence exists, and ask a person only for what evidence cannot settle.
 
 ## Clarity
 
@@ -18,7 +18,7 @@ The target state is `agent-ready`: the specification gives an autonomous agent e
 | --- | --- |
 | `pr-sized` | One engineer can plausibly deliver it in one Pull Request: a single problem, a single affected area, and acceptance criteria that do not branch into unrelated behaviors. |
 | `oversized` | Multiple independent outcomes, several affected areas, phased language such as "first ... then ...", or a checklist of more than roughly five unrelated tasks. Issues with existing sub-issues that already cover the work are not oversized. |
-| `unknown` | Clarity is `vague` or `empty`, so scope cannot be judged. Do not guess; the action is `rewrite` or `ask`, never `split`. |
+| `unknown` | Clarity is `vague` or `empty`, so scope cannot be judged. Use the action mapping and require evidence of oversized scope before proposing a split. |
 
 ## Freshness
 
@@ -85,6 +85,36 @@ Typical gaps and the action that closes them:
 | Open decision with no recorded answer | `ask`: one question to the owner; do not choose on their behalf |
 | Several outcomes in one issue | `split`: each child to the agent-ready bar |
 | Depends on a design or asset that does not exist yet | `needs-refinement` and `ask` for the missing input; `human-only` only when producing the human judgment or inaccessible work is itself the task |
+| Some gaps close from evidence and one still needs a person | `rewrite` what the evidence supports and carry the question as an open decision |
+| A technical choice is open and the repository records a decision that settles it | `rewrite`: cite the recorded decision as made |
+| Evidence could not be fetched, or the affected area's repository is not in this run | Leave the item unknown and name what a rerun must reach; never `ask` a person for it |
+
+## Closing Gaps
+
+For every `needs-refinement` issue that is not `delivered`, `cancel-supported`, a duplicate, or contested by an unresolved `contradiction`, try to close each failing or unknown item from evidence before deciding that a person must. The table names where to look for each item.
+
+| Item | Where to look before asking a person |
+| --- | --- |
+| Problem is stated | Comments, the parent issue, and linked requests or Pull Requests for what is wrong and for whom; the repository's current behavior for what is missing. |
+| Outcome is observable | The same sources, and how the affected flow behaves in the repository today, so the draft can state current and expected behavior. |
+| Acceptance criteria are verifiable by running something | The stated outcome, turned into checks that use the area's existing tests, commands, requests, or contracts. Add no criterion for an outcome the issue neither states nor implies. |
+| Scope is bounded | The parent, siblings, and related issues that own neighboring work; name them as non-goals. |
+| Decisions are made | Comments on the issue, its parent, and related issues; linked documents; and decisions the repository records, such as a decision record or a documented convention. A pattern that is only common in the code is context, not a decision. |
+| Inputs are reachable | Each link, fetched; the repository, for the sample data, contract, or design the issue names. |
+| Dependencies are clear | Fetched relations and the state of each blocker; issues the body or comments mention without a relation. |
+| Done is detectable | The tests and verification commands the repository already uses for the affected area. |
+
+Give each item one result:
+
+- Closed: name the source that settles it. Only evidence closes an item; a plausible reading of the issue is not a source.
+- Needs a person: name what was checked and the one fact still missing. Checked sources are the only grounds for this result.
+- Still unknown: name the fetch that failed, or the repository the affected area lives in when this run cannot read it. Never turn unknown evidence into a question for a person.
+
+A question decides the problem or outcome when its options lead to different problem statements or outcomes, so no single draft holds; the action is `ask`. When the options differ only in a detail the open decision itself covers, such as one acceptance criterion, the draft holds and carries the question.
+
+Before leaving an issue `human-only`, name the judgment or access that is the work itself. When that part is one decision or one input and the rest could be implemented once it exists, the issue is `needs-refinement` and that part is the question to ask.
+
+Write each question so that one line answers it: state what was checked, offer the options the evidence supports with what each would change, name who can answer when the issue records an owner, and say what becomes `agent-ready` once it is answered. Offer the options; never pick one.
 
 ## Duplicates
 
@@ -113,7 +143,7 @@ Not conflicts: issues that change the same area compatibly, which are `related`;
 
 Record each conflict's issues, type, perspective (`product`, `technical`, or both), and basis: `explicit` when an issue or comment already names the conflict, otherwise `inferred`. Quote or closely paraphrase the conflicting statement from each issue and name its source, such as the description, the acceptance criteria, or a comment. Shared keywords or labels alone never establish a conflict.
 
-A conflict is resolved only when a recorded decision addresses it, such as an owner's comment choosing a direction; an earlier decision that a newer issue challenges leaves the conflict open. Apply the usual rules to a resolved conflict: a side whose description does not yet reflect the decision fails `Decisions are made`, and a `rewrite` folds the decision in; grade a side `cancel-supported` only when the record shows it was superseded. A conflict alone is never cancellation evidence.
+A conflict is resolved in Linear only when a recorded decision addresses it, such as an owner's comment choosing a direction; an earlier decision that a newer issue challenges leaves the conflict open. An owner may settle the decision in the session for draft generation. Apply the same rules to those drafts: a side whose description does not yet reflect the decision fails `Decisions are made`, and a `rewrite` folds the decision in. Grade a side `cancel-supported` only when evidence shows that the decision supersedes it. A conflict alone is never cancellation evidence.
 
 For an unresolved conflict:
 
@@ -131,12 +161,14 @@ Apply the first matching row:
 | `resolution-evidence = cancel-supported` | `cancel` |
 | Duplicate of a canonical issue | `merge` |
 | Unresolved `contradiction` after terminal and duplicate checks | `ask` once for the whole conflict; do not split or rewrite a side yet |
+| An answer from a person decides the problem or outcome, at any clarity or scope | `ask` |
 | `clarity = clear` and `scope = oversized` | `split` |
-| `clarity = clear` and `scope = pr-sized` and `agent-readiness = needs-refinement` closable from Linear and the repository | `rewrite` |
-| `clarity = clear` and `scope = pr-sized` and `agent-readiness = needs-refinement` closable only by a person | `ask` |
-| `clarity = vague` and enough context in Linear to draft a better description | `rewrite` |
+| `agent-readiness = needs-refinement` with at least one item closed from evidence | `rewrite`; carry any item that still needs a person as an open decision with its question |
+| `agent-readiness = needs-refinement` with no item closed and an item that needs a person | `ask` |
+| `clarity = clear` and `scope = pr-sized` and `freshness = stale` with no value signal | `ask` about relevance; keep any unavailable evidence marked unknown |
+| `agent-readiness = needs-refinement` with no item closed and every open item still unknown | `keep`, and name what a rerun must reach |
+| `clarity = vague` and enough context in Linear or the repository to draft a better description | `rewrite` |
 | `clarity = vague` or `empty` and the missing information exists only with a person | `ask` |
-| `clarity = clear` and `scope = pr-sized` and `freshness = stale` with no value signal | `ask` |
 | `clarity = clear` and `scope = pr-sized` and `freshness = active` and `agent-readiness = agent-ready` or `human-only` | `keep` |
 | `clarity = clear` and `scope = pr-sized` and `freshness = stale` with any value signal | `keep`, and note the staleness |
 | `clarity = empty` and `freshness = stale` with no value signal and no owner after relations and comments are checked | `cancel` |
@@ -153,7 +185,9 @@ Draft to the agent-readiness checklist: the reader is an autonomous agent that w
 - State explicit non-goals, and list decisions already made so the agent does not reopen them.
 - Include how to confirm completion: which tests to add or pass and which behavior to demonstrate.
 - Ground the draft in the repository where possible: confirm current behavior before describing it, and name the modules involved.
-- Never invent decisions, criteria, or product intent the original issue and its comments do not support; leave the gap and route it to `ask`.
+- Build the draft from the items the gap-closing pass closed, and keep each item's source for the report.
+- Carry an item that still needs a person as an open decision that states its question, and write the rest so it holds whichever way the question is answered. An open decision keeps the issue `needs-refinement`.
+- Never invent decisions, criteria, or product intent that the original issue, its comments, and the cited evidence do not support; leave the gap open and put its question to a person.
 - Keep an outcome contested by an unresolved `contradiction` as an open decision that names the other issue, and never settle any conflict through a non-goal, an acceptance criterion, or a decision already made.
 - Describe modules, behaviors, and contracts; do not include file paths, line numbers, or internal helper or class names, because they rot after refactors.
 - Preserve every concrete fact from the original, such as reproduction steps, customer references, and links. Rewrite the framing, not the evidence.
