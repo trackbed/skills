@@ -55,8 +55,6 @@
   "trackbed/skills/pr:create/references/pre-validation-checks.md": 5,
   "trackbed/skills/pr:create/references/state-and-rollback.md": 7,
   "trackbed/skills/pr:fix-ci/SKILL.md": 12,
-  "trackbed/skills/pr:fix-ci/references/consolidation-flow.md": 8,
-  "trackbed/skills/pr:fix-ci/references/fixup-flow.md": 11,
   "trackbed/skills/pr:generate-description/SKILL.md": 2,
   "trackbed/skills/pr:generate-description/references/base-branch-resolution.md": 3,
   "trackbed/skills/pr:generate-description/references/check-mode.md": 8,

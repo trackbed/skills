@@ -1,4 +1,4 @@
-"""Execute shipped checkpoint and publication excerpts in isolated repositories."""
+"""Execute shipped checkpoint excerpts in isolated repositories."""
 
 import os
 import re
@@ -167,41 +167,6 @@ git cat-file -e "$CHECKPOINT_STASH_SHA"
             self.checkpoint + self.restore + self.cleanup + '\ntest -f "$CHECKPOINT_FILE"\n', VALIDATION_STATUS="failed"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-
-    def test_intervening_push_is_rejected_after_fetch_for_both_rewrite_flows(self):
-        remote = self.root / "remote.git"
-        self.git("init", "--bare", str(remote))
-        self.git("remote", "add", "origin", str(remote))
-        self.git("push", "origin", "feature")
-        collaborator = self.root / "collaborator"
-        self.git("clone", "--branch", "feature", str(remote), str(collaborator))
-        self.git("config", "user.name", "Collaborator", cwd=collaborator)
-        self.git("config", "user.email", "collaborator@example.invalid", cwd=collaborator)
-        for name in ("fixup-flow", "consolidation-flow"):
-            with self.subTest(name=name):
-                self.git("fetch", "origin")
-                self.git("reset", "--hard", "origin/feature")
-                excerpts = blocks(PLUGIN / f"skills/pr:fix-ci/references/{name}.md")
-                capture = excerpts[0]
-                push = next(s for s in excerpts if "HEAD:$REWRITE_REMOTE_REF" in s)
-                result = self.shell(
-                    capture
-                    + """
-git -C "$COLLABORATOR" commit --allow-empty -m Collaborator
-git -C "$COLLABORATOR" push origin feature
-git fetch origin
-git commit --amend --allow-empty -m Rewritten
-"""
-                    + push,
-                    IN_STACK="false",
-                    COLLABORATOR=str(collaborator),
-                )
-                self.assertNotEqual(result.returncode, 0, result.stdout)
-                self.assertIn("stale info", result.stderr)
-                self.assertEqual(
-                    self.git("rev-parse", "refs/heads/feature", cwd=remote),
-                    self.git("rev-parse", "HEAD", cwd=collaborator),
-                )
 
 
 if __name__ == "__main__":

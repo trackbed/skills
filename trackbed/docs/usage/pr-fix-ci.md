@@ -38,7 +38,7 @@ Use it on a branch whose open Pull Request has failing checks or review feedback
 ## What you get
 
 - Fix commits pushed to the Pull Request, each prefixed `[FIX PIPELINE]`. Only the files a fix changed are committed; uncommitted work you had before the run stays untouched.
-- After CI passes, the fix commits folded into the original commits and the branch force-pushed with a lease, unless you passed `--no-consolidate` or chose to keep them under `--manual`.
+- After CI passes, the fix commits folded into the original commits and the branch force-pushed with a lease pinned before the rewrite, unless you passed `--no-consolidate` or chose to keep them under `--manual`.
 - No silenced checks: it does not skip hooks, add suppression comments, or disable tests without your approval.
 - A closing line, `CI remediation JSON: [...]`, that lists each failure and feedback item it looked at, what it decided, and why.
 
