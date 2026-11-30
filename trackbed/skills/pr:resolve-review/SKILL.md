@@ -74,11 +74,7 @@ Treat the supplied findings as the complete review set. Do not run Step 1 discov
 
 ### Step 1: Find the review
 
-Unless `IMPLEMENT_ONLY=true` or Step 0 selected an explicit report, resolve where the code review report lives from the repository root. The shared helper returns the Conductor workspace's Git-ignored `.context/` when it confirms one and the project root otherwise. Use `REVIEW_OVERVIEW.md` in `REPORT_DIR` for automatic discovery and new reports. Update an explicitly selected report at its original path.
-
-```bash
-REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1
-```
+Unless `IMPLEMENT_ONLY=true` or Step 0 selected an explicit report, run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1` from the repository root. The shared helper returns the Conductor workspace's Git-ignored `.context/` when it confirms one and the project root otherwise. Use `REVIEW_OVERVIEW.md` in `REPORT_DIR` for automatic discovery and new reports. Update an explicitly selected report at its original path.
 
 If no review content was provided in Step 0:
 
