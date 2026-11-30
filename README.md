@@ -93,10 +93,10 @@ The plugin needs no other plugin and no MCP server for basic use. Use a current 
 | `bash` | Hook runtime | Pre-installed on macOS and Linux. On native Windows, use Git Bash; PowerShell alone cannot run the hooks. |
 | `git` | Version control | Pre-installed on most systems |
 | `jq` | Safety-hook JSON parsing | `brew install jq` (macOS) / `apt install jq` (Linux) |
-| `python3` | Safety-hook command parsing; finalizing `--visual` report pages | Install Python 3.10+ |
+| `python3` | Safety-hook command parsing; the runtime behind the `update-check`, `skill-usage-stats`, and `conductor-slash-command` hooks; finalizing `--visual` report pages | Install Python 3.10+ |
 | `node` | Local skill-usage recording; running a command typed at the start of a Conductor chat | Install Node.js 18+ |
 
-The enabled safety hooks fail closed when `jq` or Python is unavailable. Without Node.js, the usage-recording hook records a diagnostic and otherwise stays silent, and `conductor-slash-command` does nothing. The `update-check` hook uses `curl` and Python file locking, and stays silent when they are unavailable. If hooks cannot run in your environment, disable them with `/trackbed:hooks:toggle`.
+The enabled safety hooks fail closed when `jq` or Python is unavailable. Without Python, the `update-check`, usage-recording, and `conductor-slash-command` hooks stay silent. Without Node.js, the usage-recording hook records a diagnostic and otherwise stays silent, and `conductor-slash-command` does nothing. The `update-check` hook uses Python file locking and uses `curl` only to check for available updates. If hooks cannot run in your environment, disable them with `/trackbed:hooks:toggle`.
 
 ### Optional Tools by Capability
 
@@ -901,7 +901,7 @@ make -C trackbed pr-verify
 # Required CI browser interactions (Chrome/Chromium and Node.js 22+)
 make -C trackbed test-walkthrough-browser
 
-# Isolated extractor compatibility (requires Python 3.8)
+# Session-search and hook runtime compatibility (requires Python 3.8)
 make -C trackbed test-python38-compatibility
 
 # Stronger release-candidate gate

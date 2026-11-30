@@ -11,9 +11,7 @@ setup() {
 	HOOK="$TEST_PLUGIN_ROOT/hooks/update-check.sh"
 	mkdir -p "$TEST_PLUGIN_ROOT/.claude-plugin" "$TEST_PLUGIN_ROOT/hooks/lib"
 	cp "$BATS_TEST_DIRNAME/../hooks/update-check.sh" "$HOOK"
-	cp "$BATS_TEST_DIRNAME/../hooks/lib/check-enabled.sh" "$TEST_PLUGIN_ROOT/hooks/lib/check-enabled.sh"
-	mkdir -p "$TEST_PLUGIN_ROOT/scripts/lib"
-	cp "$BATS_TEST_DIRNAME/../scripts/lib/trackbed-paths.sh" "$TEST_PLUGIN_ROOT/scripts/lib/trackbed-paths.sh"
+	cp -R "$BATS_TEST_DIRNAME/../hooks/lib/run_hook.py" "$BATS_TEST_DIRNAME/../hooks/lib/hook_runtime" "$TEST_PLUGIN_ROOT/hooks/lib/"
 	write_installed_version "0.89.0"
 
 	FAKE_BIN="$BATS_TEST_TMPDIR/bin"

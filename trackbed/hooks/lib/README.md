@@ -1,8 +1,9 @@
 # Hook Helper Library
 
 This directory contains shared helpers used by hook scripts in
-`trackbed/hooks/`. Keep hook-specific policy in the hook script; keep
-cross-hook parsing and toggle behavior here.
+`trackbed/hooks/`. Keep hook-specific policy in the hook script, or in the
+hook's module for hooks on the Python runtime; keep cross-hook parsing and
+toggle behavior here.
 
 ## Files
 
@@ -12,7 +13,9 @@ cross-hook parsing and toggle behavior here.
 | `git_command_parser.py` | Executable entry point for the command-safety parser. Holds no parsing logic; it re-exports the dispatcher from `command_safety/` so both `python3 -m git_command_parser` and the direct script path keep working. The module form is the hook-facing one and the only form that works under `PYTHONSAFEPATH=1`, because `safety-hook-parser.sh` passes an explicit `PYTHONPATH=.`. |
 | `command_safety/` | The parser itself. Handles shell wrappers, environment propagation, command substitutions, heredocs, and git subcommands, then emits JSON with allow/block details. See the module map below. |
 | `safety-hook-parser.sh` | Provides fail-closed dependency checks, hook input extraction, parser invocation, and parser-output validation for command-safety hook wrappers. |
-| `conductor-slash-command.js` | Node logic behind the `conductor-slash-command.sh` UserPromptSubmit hook: when Conductor's `<system_instruction>` block hides a `/trackbed:<skill>` command at the start of the first message, it tells the model which skill the user typed and how to run it. Uses [`trackbed-runtime.js`](../../scripts/lib/trackbed-runtime.js) for host detection and skill folder resolution. |
+| `run_hook.py` | Entry point of the Python hook runtime: `python3 -I -S -B run_hook.py <hook-name>`. Hook scripts on the runtime are this one line plus a fallback that prints `{}` when `python3` is missing. It adds its own directory to `sys.path`, which isolated mode leaves out, and calls `hook_runtime.cli.main`. See [Python hook runtime](#python-hook-runtime). |
+| `hook_runtime/` | The Python hook runtime: the enabled check, the state and config path lookup, hook input and output, and one module per hook it runs. See the module map below. |
+| `conductor-slash-command.js` | Node logic behind the `conductor-slash-command.sh` UserPromptSubmit hook, which `hook_runtime/conductor_slash_command.py` starts: when Conductor's `<system_instruction>` block hides a `/trackbed:<skill>` command at the start of the first message, it tells the model which skill the user typed and how to run it. Uses [`trackbed-runtime.js`](../../scripts/lib/trackbed-runtime.js) for host detection and skill folder resolution. |
 
 ### `command_safety/` module map
 
@@ -32,6 +35,34 @@ here would break every gate at once.
 | `rm_rf.py` | The `rm-rf` mode: recursive-deletion detection through wrappers, `find`/`xargs`, `eval`, and substitutions, plus `run_rm_rf()`. |
 | `commit.py` | The `commit-contexts` mode: `CommitContext`, replay environment, content-selection parsing, plus `run_commit_contexts()`. |
 | `cli.py` | `main()`, dispatching one mode per invocation. Imports the chosen mode inside its branch so a gate never pays the other mode's import cost. |
+
+## Python hook runtime
+
+`update-check.sh`, `skill-usage-stats.sh`, and `conductor-slash-command.sh` are
+one-line scripts that start `run_hook.py` with their toggle name. The runtime
+checks the toggle state before importing the hook module. It reads payloads for
+the Node-backed hooks and drains ignored inputs in chunks. The runtime prints
+the JSON response or returns `{}` with exit 0 when the handler fails. Hook
+registrations in `hooks.json` name the `.sh` launchers.
+
+The runtime must run on Python 3.8: `make -C trackbed
+test-python38-compatibility` runs its tests there, and Ruff's formatter, which
+targets a newer Python, can emit syntax such as parenthesized `with` blocks that
+3.8 cannot parse. Startup imports only `os` and `sys`; import heavier modules
+where a hook first needs them, because two of these hooks run on every prompt.
+
+| Module | Responsibility |
+| --- | --- |
+| `__init__.py` | Package marker. Imports and re-exports nothing, because every hook executes it. |
+| `core.py` | `setting()` and `resolve_path()`, which match `trackbed_setting` and `resolve_trackbed_path` in [`scripts/lib/trackbed-paths.sh`](../../scripts/lib/trackbed-paths.sh) including the `KRAMME_*` and `kramme-cc-workflow/` fallbacks; `is_hook_enabled()`, which matches `check-enabled.sh`; payload reading and UTF-8 response output. Returns no path when neither the XDG base nor `HOME` is set, so no hook writes relative to the current directory. |
+| `cli.py` | `main()`: maps toggle names to hook modules, answers `{}` for a disabled or unknown hook after draining stdin, and turns any hook error into `{}`. |
+| `update_check.py` | The `update-check` hook: daily manifest fetch through `curl`, the installed-version notice, and the `fcntl` lock around the state read, check, and write. |
+| `skill_usage_stats.py` | The `skill-usage-stats` hook: passes the payload to [`scripts/skill-usage.js`](../../scripts/skill-usage.js) `record` and keeps a bounded diagnostic log when the recorder cannot run. |
+| `conductor_slash_command.py` | The `conductor-slash-command` hook: skips Node unless `/trackbed:` follows a `</system_instruction>` marker, then passes the payload to `conductor-slash-command.js`. |
+
+To move another hook onto the runtime, add its module and an entry in
+`cli.HOOK_MODULES`, then replace the hook script body with the same one-line
+command and toggle name.
 
 ## Git command parser mode contracts
 
@@ -76,9 +107,11 @@ replaying the selection:
 
 ## Boundary Rules
 
-- Every hook script should source `check-enabled.sh` and call
-  `exit_if_hook_disabled` before doing real work. This is the "every hook
-  supports toggling" decision; see
+- Every hook must check the toggle state before doing real work: Bash hook
+  scripts source `check-enabled.sh` and call `exit_if_hook_disabled`, and
+  hooks on the Python runtime get the check from `hook_runtime/cli.py`. Keep
+  `core.py` and the Bash helpers resolving the same paths. This is the "every
+  hook supports toggling" decision; see
   [docs/decisions/README.md](../../docs/decisions/README.md).
 - Helpers must fail open only where the hook policy already treats missing or
   malformed local state as non-blocking.
@@ -107,6 +140,15 @@ Run the helper toggle tests after changing `check-enabled.sh`:
 
 ```bash
 bats trackbed/tests/check-enabled.bats
+```
+
+After changing the Python hook runtime, run its tests, which also compare its
+path lookup and enabled check with the Bash helpers, and the suites of the
+hooks it runs:
+
+```bash
+make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_hook_runtime.py
+bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
 ```
 
 For parser contracts or changes to `safety-hook-parser.sh`, run the direct CLI
