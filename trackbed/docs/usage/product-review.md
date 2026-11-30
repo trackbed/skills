@@ -38,8 +38,8 @@ Use it to review a running application as a whole (experimental). It opens the a
 
 ## What you get
 
-- `PRODUCT_AUDIT_OVERVIEW.md` in the project root: a summary, the flows reviewed, findings numbered from `PROD-001` and grouped as Critical, Important, and Suggestion, patterns across flows, strengths, and recommended actions ordered by effort.
-- When an earlier `PRODUCT_AUDIT_OVERVIEW.md` exists, findings it already reported are listed separately and the ones that are gone are marked resolved. Runs with `--inline` do not feed this comparison.
+- `PRODUCT_AUDIT_OVERVIEW.md` in Git-ignored `.context/` in a Conductor workspace, or in the project root elsewhere. It includes a summary, the flows reviewed, findings numbered from `PROD-001` and grouped as Critical, Important, and Suggestion, patterns across flows, strengths, and recommended actions ordered by effort.
+- When an earlier `PRODUCT_AUDIT_OVERVIEW.md` exists in either location, findings it already reported are listed separately and the ones that are gone are marked resolved. Runs with `--inline` do not feed this comparison.
 - A closing message with the number of flows reviewed and the count of critical, important, and suggestion findings.
 
 The report is a working file. Do not commit it; `trackbed:workflow:cleanup-artifacts` removes it.

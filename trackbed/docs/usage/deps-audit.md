@@ -32,7 +32,7 @@ Use it to find outdated packages, known vulnerabilities, and dependencies that h
 
 - A summary in the conversation: vulnerabilities by severity, outdated packages by major, minor, and patch updates, and an upgrade plan in four phases, from urgent security fixes to major upgrades.
 - Without `--auto`, a question about what to do next: show the summary only, write the report, write it and apply the low-risk patch and minor updates, write it and get the `trackbed:siw:init` command that plans the major upgrades as [SIW](../siw.md) issues, or build a visual page with `trackbed:visual:explain`.
-- `DEPENDENCY_AUDIT.md` in the project root when you pass `--auto` or pick a choice that writes the report. An existing report is overwritten.
+- `DEPENDENCY_AUDIT.md` in Git-ignored `.context/` in a Conductor workspace, or in the project root elsewhere, when you pass `--auto` or pick a choice that writes the report. An existing report is overwritten.
 - If you choose to apply updates, the updated packages in your working tree, followed by a `trackbed:verify:run` run. If a check fails, the skill stops and leaves the changes for you to inspect or revert.
 
 When several ecosystems are detected and you did not pass `--auto`, the skill first asks which ones to audit.

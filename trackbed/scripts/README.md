@@ -21,7 +21,7 @@ Each file below is listed in `sharedRuntimeFor` and ships in the converted Codex
 | `plan_archive.py` | `code:plan-to-pr` (through its `validate-plan-state.py`) | `tests/plan-to-pr-validation.bats` |
 | `pr-artifacts.py` | `pr:create` | `tests/python/test_pr_artifacts.py` |
 | `pr-evidence.py` | `pr:create`, `pr:generate-description` | `tests/python/test_pr_evidence.py` |
-| `report-dir.sh` | `pr:code-review`, `pr:resolve-review`, `pr:review-convergence`, `git:fixup` | `tests/report-dir.bats` |
+| `report-dir.sh` | Code review, audit, and QA report workflows | `tests/report-dir.bats` |
 | `resolve-base.sh` | Branch-aware skills such as `pr:generate-description`, `git:recreate-commits`, `code:plan-to-pr`, and `linear:issue-implement` | `tests/resolve-base.bats` |
 | `resolve-stack-context.py` | `pr:github-review`, `pr:review-convergence`, `collect-review-diff.sh` | `tests/python/test_resolve_stack_context.py` |
 | `resolve-stack-membership.sh` | `pr:create`, `pr:fix-ci`, `pr:rebase`, `pr:review-queue`, `pr:stack`, `git:recreate-commits` | `tests/resolve-stack-membership.bats` |

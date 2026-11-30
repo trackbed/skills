@@ -1,6 +1,6 @@
 # QA Baseline Schema
 
-Write `QA_BASELINE.json` at the project root with this shape:
+Write `QA_BASELINE.json` in the report directory resolved in Step 9 with this shape:
 
 Record every route in the run's test plan under `routes`, in every mode. A regression comparison counts a baseline finding as fixed only when the current run verified its route.
 

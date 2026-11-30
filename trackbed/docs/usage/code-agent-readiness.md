@@ -30,7 +30,7 @@ Use it to find out how well a codebase suits AI coding agents. It scores five di
 
 ## What you get
 
-- `AGENT_NATIVE_AUDIT.md` in the project root: a scorecard with each dimension's score and an overall score rated from Agent-Native down to Agent-Hostile, the evidence and findings behind each score, and a refactoring plan in four phases, from quick wins to polish.
+- `AGENT_NATIVE_AUDIT.md` in Git-ignored `.context/` in a Conductor workspace, or in the project root elsewhere. It includes a scorecard with each dimension's score and an overall score rated from Agent-Native down to Agent-Hostile, the evidence and findings behind each score, and a refactoring plan in four phases, from quick wins to polish.
 - When a report already exists and you did not pass `--auto`, a question whether to replace it, compare against it, or abort. Comparing adds the score changes to the new report.
 - A summary in the conversation with the scores, the number of findings by severity, and the number of actions in each phase.
 

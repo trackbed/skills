@@ -18,7 +18,7 @@ Use it to get a review of one Markdown document outside a tracked SIW workflow: 
 | --- | --- |
 | `--trade-offs` | Also look for trade-offs the document accepts as unavoidable that a known design pattern could remove. Applies to implementation plans, proposals, and decision drafts. The results are advisory and appear in their own `False Compromises` section. |
 | `--inline` | Reply with the report in the conversation and write no file. This is the default. |
-| `--file` | Write the report to `DOC_REVIEW.md` in the current directory or repository root, replacing an earlier one, and reply with a short summary. |
+| `--file` | Write the report to `DOC_REVIEW.md` in Git-ignored `.context/` in a Conductor workspace, or in the project root elsewhere, and reply with a short summary. |
 | `--output <path>` | Write the report to `<path>` instead of `DOC_REVIEW.md`. The path cannot be the reviewed document. |
 | `--visual` | Also write `DOC_REVIEW.html`, an interactive page of the same report. Needs `--file` or `--output <path>`; with `--output`, the page takes that path with `.html` in place of `.md`. See [Visual Reports](../visual-reports.md). |
 

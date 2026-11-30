@@ -128,8 +128,8 @@ For option 4: `/trackbed:siw:init` is user-invoked (the model cannot invoke it d
 When the chosen action writes the report:
 
 - Read the template from `assets/audit-report.md`.
-- Populate one report file at `<project-root>/DEPENDENCY_AUDIT.md`.
-- **Overwrite** any existing `DEPENDENCY_AUDIT.md` without prompting (the report is a snapshot, not append-only). Note the overwrite in the Step 7 summary.
+- Resolve `REPORT_DIR` with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files DEPENDENCY_AUDIT.md`, adding `DEPENDENCY_AUDIT.html` when `VISUAL_REPORT=true`. Stop before writing if resolution fails.
+- Write `REPORT_DIR/DEPENDENCY_AUDIT.md`, overwriting an existing report at that path. Note the overwrite in the Step 7 summary.
 - For multi-ecosystem audits, render one populated copy of every top-level template section per ecosystem under a `## Ecosystem: <name>` heading, in the order ecosystems are listed in `PACKAGE_MANAGER`. Keep the top-of-file `Summary` section as a single combined view across ecosystems.
 
 **Visual report (`--visual`).** When `VISUAL_REPORT=true`, add `DEPENDENCY_AUDIT.html` beside the written `DEPENDENCY_AUDIT.md`. Synced visual report contract (keep aligned across report producers): only the user's own `--visual` in this invocation turns the page on, so never add the flag for a skill this one delegates to; the Markdown output is finished first and stays the record every other skill reads; then read `${CLAUDE_PLUGIN_ROOT}/shared/visual/references/visual-report.md` and follow it to hand-write one interactive HTML page beside that output, in the shape and from the template named below, finalize it with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/visual-report.py" <page>`, and include `Visual report: <absolute path>` in the run's closing output. Shape: `assessment`, from the template `${CLAUDE_PLUGIN_ROOT}/shared/visual/assets/report-assessment.html`. Its reader is a maintainer deciding what to upgrade now, what to schedule, and how risky each upgrade is; the upgrade phases are the things measured. Follow-up commands for the page: `/trackbed:code:breakdown-findings`, `/trackbed:linear:breakdown-findings`.
@@ -171,7 +171,7 @@ Upgrade Plan:
   Phase 4 (Major):      {N} major upgrades ({campaigns} campaigns)
 
 {if report_written}
-Report: DEPENDENCY_AUDIT.md{if overwritten} (overwrote previous report){/if}
+Report: {absolute report path}{if overwritten} (overwrote previous report){/if}
 {/if}
 
 {if partial_results}
