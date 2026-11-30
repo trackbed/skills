@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,23 +16,22 @@ else:
     from script_loader import load_script
 
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "changed-tests.py"
+sys.path.insert(0, str(SCRIPT_PATH.parent))
 changed_tests = load_script("changed_tests", SCRIPT_PATH)
 
 SKILL = "plugin/skills/pr:create/SKILL.md"
 INVENTORY: dict[str, Any] = {
-    "skill_contracts": [
-        {"kind": "guidance", "suite": "plugin/tests/pr-create-guidance.bats", "skills": [SKILL]},
-        {"kind": "executable", "suite": "plugin/tests/python/test_pr_create_preflight.py", "skills": [SKILL]},
-        {"kind": "guidance", "suite": "plugin/tests/other-guidance.bats", "skills": ["plugin/skills/other/SKILL.md"]},
-    ],
     "javascript": {"measured": [], "contract_only": {"plugin/scripts/check.js": ["plugin/tests/check.bats"]}},
     "python": {"measured": [], "contract_only": {"plugin/scripts/risk-signals.py": ["plugin/tests/risk.bats"]}},
     "shell": {"contract_only": {"plugin/scripts/resolve-base.sh": ["plugin/tests/resolve-base.bats"]}},
 }
+# Skill coverage is derived from the files each suite reads.
+SKILL_SUITES = {
+    "plugin/tests/pr-create-guidance.bats": 'cat "$PLUGIN_ROOT/skills/pr:create/SKILL.md"\n',
+    "plugin/tests/python/test_pr_create_preflight.py": 'ROOT / "skills" / "pr:create" / "scripts"\n',
+    "plugin/tests/other-guidance.bats": 'cat "$PLUGIN_ROOT/skills/other/SKILL.md"\n',
+}
 SUITES = [
-    "plugin/tests/pr-create-guidance.bats",
-    "plugin/tests/python/test_pr_create_preflight.py",
-    "plugin/tests/other-guidance.bats",
     "plugin/tests/check.bats",
     "plugin/tests/risk.bats",
     "plugin/tests/resolve-base.bats",
@@ -56,6 +56,10 @@ class Fixture(unittest.TestCase):
         self.write("plugin/config/coverage-production-sources.json", json.dumps(INVENTORY))
         for suite in SUITES:
             self.write(suite, "")
+        for suite, text in SKILL_SUITES.items():
+            self.write(suite, text)
+        for skill in (SKILL, "plugin/skills/other/SKILL.md"):
+            self.write(skill, "# Skill\n")
 
     def write(self, path: str, text: str = "change\n") -> None:
         file = self.repo / path
@@ -78,6 +82,14 @@ class SelectSuitesTests(Fixture):
                 "plugin/tests/pr-create-guidance.bats": [f"{SKILL} (skill contract)"],
                 "plugin/tests/python/test_pr_create_preflight.py": [f"{SKILL} (skill contract)"],
             },
+        )
+        self.assertEqual(unmapped, [])
+
+    def test_a_deleted_skill_still_selects_suites_that_reference_it(self) -> None:
+        (self.repo / SKILL).unlink()
+        suites, unmapped = self.select(SKILL)
+        self.assertEqual(
+            sorted(suites), ["plugin/tests/pr-create-guidance.bats", "plugin/tests/python/test_pr_create_preflight.py"]
         )
         self.assertEqual(unmapped, [])
 

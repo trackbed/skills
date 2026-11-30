@@ -53,18 +53,11 @@ assert_core_principle() {
 }
 
 @test "shared guidance suite owns the newly covered skill contracts" {
-	inventory="config/coverage-production-sources.json"
 	registry="scripts/synced-contracts.yaml"
 	suite="trackbed/tests/experience-quality-guidance.bats"
 
 	for relative_skill in "${SKILLS[@]}"; do
-		skill="trackbed/$relative_skill"
-		jq -e --arg suite "$suite" --arg skill "$skill" '
-			.skill_contracts[]
-			| select(.suite == $suite)
-			| .skills
-			| index($skill) != null
-		' "$inventory" >/dev/null
+		python3 scripts/lint_skill_contracts/skill_suites.py "trackbed/$relative_skill" | grep -qxF "$suite"
 	done
 
 	for skill in \

@@ -98,7 +98,7 @@ The optional `python.measured_floors` map records accepted debt against the per-
 `test-changed` runs the Node, Python, and Bats suites mapped to every file changed against `FORMAT_BASE` (`origin/main` locally), including staged, unstaged, and untracked files, so the fast loop follows the change. Each changed file selects suites by these rules:
 
 - A top-level `tests/*.bats` suite, a `tests/node/*.test.js` or `tests/python/test_*.py` file, or a maintenance-skill `test_*.py` selects itself.
-- A file anywhere in a skill directory selects the suites `skill_contracts` registers for that skill's `SKILL.md`.
+- A file anywhere in a skill directory selects the suites that read that skill, as the [skill contract lookup](code-map.md#skill-contract-lookup) derives them.
 - A source in a `contract_only` map selects its Bats contracts.
 - A JavaScript or Python source in the plugin or a maintenance skill also selects the unit test that shares its name: `tests/node/<name>.test.js` for JavaScript, `tests/python/test_<name>.py` for Python with hyphens read as underscores, and for a maintenance-skill script, `test_<name>.py` beside it.
 
