@@ -175,13 +175,27 @@ make -C trackbed pr-verify BATS_JOBS=8
 TRACKBED_BATS_JOBS=8 bash trackbed/tests/run-tests.sh
 ```
 
-Bats needs [GNU parallel](https://www.gnu.org/software/parallel/) (`brew install parallel` or `apt-get install parallel`) for this. The runner refuses to start when GNU parallel is not on `PATH`, including when `parallel` is the unrelated moreutils tool. Without `BATS_JOBS` the run stays serial and needs no parallel tool, and CI still runs serially. A named suite, as in `run-tests.sh makefile.bats`, always runs on its own, and timing mode (`TRACKBED_BATS_TIMINGS=1`) refuses a job count because it times suites one at a time.
+Bats needs [GNU parallel](https://www.gnu.org/software/parallel/) (`brew install parallel` or `apt-get install parallel`) for this. The runner refuses to start when GNU parallel is not on `PATH`, including when `parallel` is the unrelated moreutils tool. Without `BATS_JOBS` the run stays serial and needs no parallel tool. A named suite, as in `run-tests.sh makefile.bats`, always runs on its own, and timing mode (`TRACKBED_BATS_TIMINGS=1`) refuses a job count because it times suites one at a time.
 
 A suite that is not safe to run alongside others carries a line starting `# trackbed-bats: serial` followed by the reason. The runner runs those suites serially after the parallel batch finishes, keeps going when the parallel batch fails, and exits with the first failure. Mark a suite when it shares state outside its own temporary directories or fails only under concurrent load; prefer fixing a shared path when that is a small change.
 
 Bats prints each file's results in file order. When a suite is marked serial, the marked suites follow in a second TAP stream with its own plan line, so compare runs by counting `ok` and `not ok` lines rather than by diffing the output.
 
-No suite carries the serial marker yet. Three full parallel runs found no suite that fails only alongside others; the one failure seen came from outside the suite, as described below.
+No suite carries the serial marker yet. The local measurements below found no suite that fails only alongside others.
+
+##### Hosted Pull Request matrix measured on 2026-11-30
+
+The [hosted benchmark](https://github.com/trackbed/skills/actions/runs/46522859116) ran the full `make -C trackbed test-bats` target serially and in parallel on each runner. Each pair used the same checkout and toolchain on one runner, with the run order reversed on a second runner of the same image. Timings are wall-clock seconds for the Bats target. GNU parallel setup took 0 seconds on Ubuntu and 2–9 seconds on macOS, measured separately.
+
+| Runner | Bash | Workers | Serial first (serial / parallel) | Parallel first (serial / parallel) |
+| --- | --- | --: | --: | --: |
+| `ubuntu-latest` | System 5.3.9 | 4 | 436 / 200 | 366 / 164 |
+| `macos-latest` | System 3.2.57 | 3 | 952 / 370 | 564 / 241 |
+| `macos-latest` | Homebrew 5.3.20 | 3 | 1058 / 272 | 795 / 359 |
+
+All 12 runs discovered the same 135 suite files and reported identical TAP outcomes for 2,392 cases (2,391 passed, one skipped, zero failures). The skip was the browser smoke under Node.js 20. The workflow runs that smoke separately on Node.js 22. In every job, a deliberate failure in an ordinary suite and in a serial-marked suite produced a TAP failure and a nonzero Make exit in both modes.
+
+The Pull Request matrix uses the measured counts of four workers on Ubuntu and three on both macOS jobs. The [workflow](../../.github/workflows/tests.yml) installs GNU parallel for the matrix and sets `BATS_JOBS` on its full Bats step.
 
 ##### Measured on 2026-11-21
 
