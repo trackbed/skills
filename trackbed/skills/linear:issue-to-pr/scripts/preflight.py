@@ -50,6 +50,10 @@ SUPPORTED_FLAGS = [
     "--launch-confirmed",
     "--ship",
     "--rebase|--no-rebase",
+    "--implementation-model <model>",
+    "--implementation-effort <level>",
+    "--review-model <model>",
+    "--review-effort <level>",
 ]
 BOOLEAN_FLAGS = {
     "--continue": "continue_mode",
@@ -58,13 +62,18 @@ BOOLEAN_FLAGS = {
     "--launch-confirmed": "launch_confirmed",
     "--ship": "ship_mode",
 }
-VALUE_FLAGS = ("--cycles", "--depth")
+MODEL_FLAGS = {"--implementation-model": "implementation_model", "--review-model": "review_model"}
+EFFORT_FLAGS = {"--implementation-effort": "implementation_effort", "--review-effort": "review_effort"}
+VALUE_FLAGS = ("--cycles", "--depth", *MODEL_FLAGS, *EFFORT_FLAGS)
 # The user's base-drift answer, forwarded to trackbed:pr:fix-ci.
 REBASE_FLAGS = ("--rebase", "--no-rebase")
 DEFAULT_CYCLES = 2
 DEPTHS = ("balanced", "full")
 ISSUE_ID_RE = re.compile(r"[A-Za-z0-9]+-[0-9]+")
 CYCLES_RE = re.compile(r"[1-5]")
+MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]*")
+# Supported levels depend on the selected model. The host checks availability before delegation.
+EFFORT_RE = re.compile(r"[a-z][a-z0-9_-]*")
 BRANCH_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 SAFE_STATE_PATH_RE = re.compile(r"/[A-Za-z0-9._/-]+")
 ASCII_WHITESPACE_RE = re.compile(r"[ \t\n\r\f\v]+")
@@ -111,6 +120,8 @@ class JsonArgumentParser(argparse.ArgumentParser):
 def parse_arguments(raw: str) -> JsonDict:
     tokens = [token for token in ASCII_WHITESPACE_RE.split(raw) if token]
     parsed: JsonDict = {name: False for name in BOOLEAN_FLAGS.values()}
+    parsed.update(dict.fromkeys(MODEL_FLAGS.values()))
+    parsed.update(dict.fromkeys(EFFORT_FLAGS.values()))
     parsed.update(cycles=DEFAULT_CYCLES, cycles_explicit=False, depth=None, rebase_flag=None)
     seen: set[str] = set()
     positionals: list[str] = []
@@ -126,17 +137,24 @@ def parse_arguments(raw: str) -> JsonDict:
         if token in seen:
             raise Stop("duplicate_flag", f"{token} was supplied more than once.", {"flag": token})
         seen.add(token)
-        if token == "--cycles":
+        if token in VALUE_FLAGS:
             value = tokens[index] if index < len(tokens) else ""
+            index += 1
+        if token in MODEL_FLAGS:
+            if not MODEL_RE.fullmatch(value):
+                raise Stop("model_value_invalid", f"{token} takes one model ID, alias, or inherit.", {"flag": token})
+            parsed[MODEL_FLAGS[token]] = value
+        elif token in EFFORT_FLAGS:
+            if not EFFORT_RE.fullmatch(value):
+                raise Stop("effort_value_invalid", f"{token} takes one lowercase reasoning level.", {"flag": token})
+            parsed[EFFORT_FLAGS[token]] = value
+        elif token == "--cycles":
             if not CYCLES_RE.fullmatch(value):
                 raise Stop("cycles_value_invalid", "--cycles takes one ASCII digit from 1 to 5.", {"value": value})
-            index += 1
             parsed.update(cycles=int(value), cycles_explicit=True)
         elif token == "--depth":
-            value = tokens[index] if index < len(tokens) else ""
             if value not in DEPTHS:
                 raise Stop("depth_value_invalid", "--depth takes `balanced` or `full`.", {"value": value})
-            index += 1
             parsed["depth"] = value
         elif token in REBASE_FLAGS:
             if parsed["rebase_flag"] is not None:
@@ -259,6 +277,10 @@ def snapshot(root: Path, object_id: re.Pattern[str]) -> JsonDict:
     return {"branch": branch or None, "head": head, "status_entries": entries, "git_operations": git_operations(root)}
 
 
+def optional_arg_matches(value: Any, pattern: re.Pattern[str]) -> bool:
+    return value is None or (isinstance(value, str) and pattern.fullmatch(value) is not None)
+
+
 def valid_args(args: Any) -> bool:
     return (
         isinstance(args, dict)
@@ -268,6 +290,8 @@ def valid_args(args: Any) -> bool:
         and type(args.get("cycles")) is int
         and 1 <= args["cycles"] <= 5
         and args.get("depth", None) in (None, *DEPTHS)
+        and all(optional_arg_matches(args.get(key), MODEL_RE) for key in MODEL_FLAGS.values())
+        and all(optional_arg_matches(args.get(key), EFFORT_RE) for key in EFFORT_FLAGS.values())
         and args.get("rebase_flag", None) in (None, *REBASE_FLAGS)
     )
 
