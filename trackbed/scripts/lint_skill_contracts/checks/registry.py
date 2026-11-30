@@ -20,6 +20,7 @@ from .mechanical import check_mechanical, check_single_skill
 from .readme_prose import check_readme_prose
 from .readme_sync import check_readme_skill_sync
 from .routing_distinctness import check_routing_distinctness
+from .shell_blocks import check_shell_blocks
 from .source_provenance import check_source_provenance
 from .types import CheckFunc, CheckResult, LintContext
 from .ui_relevance import check_ui_relevance_contracts
@@ -39,6 +40,7 @@ CHECKS: tuple[tuple[str, CheckFunc], ...] = (
     ("component_catalog", check_component_catalog),
     ("routing_distinctness", check_routing_distinctness),
     ("invocation_graph", check_invocation_graph),
+    ("shell_block_baseline", check_shell_blocks),
     ("mechanical", check_mechanical),
 )
 

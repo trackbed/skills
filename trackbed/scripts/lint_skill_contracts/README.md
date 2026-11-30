@@ -27,6 +27,7 @@ package works without the scripts folder on the import path.
 | Suite references | `checks/suite_references.py`, called from `checks/mechanical.py`; the scan lives in `skill_suites.py` | Derived suite coverage misses or misattributes a skill, or a `skill_contract_exceptions` entry is malformed, stale, or redundant. |
 | Routing distinctness | `checks/routing_distinctness.py` | Skill descriptions overlap too closely for auto-invocation routing, a recorded routing boundary is stale, removable, or missing its positive clause, or the nearest-pair burndown is wrong. |
 | Invocation graph | `checks/invocation_graph.py` | A skill hands off to a model-disabled skill, tells users to run a hidden skill, or an invocation-graph allowlist entry is stale or malformed. |
+| Shell block baseline | `checks/shell_blocks.py`, `../../config/shell-block-baseline.json` | A skill or shared Markdown file gains a fence tagged `bash`, `sh`, `shell`, or `zsh`, the per-file count is wrong, or the baseline needs lowering after blocks move into helper scripts. |
 | README synchronization | `readme.py`, `readme_summaries.py`, `checks/readme_sync.py` | Skill, agent, or hook reference rows drift from their source metadata or registry summaries, or generated component-reference output is wrong. |
 | README prose | `checks/readme_prose.py` | The long-paragraph burndown misses or misreports a README paragraph or list item. |
 | Compact component catalog | `catalog.py`, `checks/component_catalog.py` | The generated JSON component index drifts, omits a component, or emits a path that does not exist. |
@@ -108,4 +109,5 @@ Test sources:
 - [`../../tests/python/test_lint_skill_contracts.py`](../../tests/python/test_lint_skill_contracts.py)
 - [`../../tests/python/test_lint_routing_distinctness.py`](../../tests/python/test_lint_routing_distinctness.py)
 - [`../../tests/python/test_lint_invocation_graph.py`](../../tests/python/test_lint_invocation_graph.py)
+- [`../../tests/python/test_lint_shell_blocks.py`](../../tests/python/test_lint_shell_blocks.py)
 - [`../../tests/lint-skill-contracts.bats`](../../tests/lint-skill-contracts.bats)
