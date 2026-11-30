@@ -95,7 +95,20 @@ def _materialize_at(entry, target):
         parent = os.path.dirname(concrete)
         if parent:
             os.makedirs(parent, exist_ok=True)
-        open(concrete, "w").close()
+        marker = entry.get("report_marker")
+        pathlib.Path(concrete).write_text(f"# Report\n\n{marker}\n" if marker else "")
+
+
+def has_report_marker(target, marker):
+    path = pathlib.Path(target)
+    if path.is_symlink() or not path.is_file():
+        return False
+    with path.open() as stream:
+        title = stream.readline().rstrip("\r\n")
+        line = stream.readline().rstrip("\r\n")
+        if not line:
+            line = stream.readline().rstrip("\r\n")
+    return title.startswith("# ") and line == marker
 
 
 def candidates(entries, workroot, homeroot, mode="default"):
@@ -105,6 +118,11 @@ def candidates(entries, workroot, homeroot, mode="default"):
             continue
         target = resolve(entry, workroot, homeroot)
         if not remaining(entry, workroot, homeroot):
+            continue
+        if "report_marker" in entry and not any(
+            has_report_marker(match, entry["report_marker"])
+            for match in expand(entry, workroot, homeroot)
+        ):
             continue
         if entry["type"] == "dir" and "condition" in entry:
             condition = os.path.join(workroot, entry["condition"])
@@ -123,6 +141,8 @@ def candidates(entries, workroot, homeroot, mode="default"):
 
 def delete(entry, workroot, homeroot):
     for match in expand(entry, workroot, homeroot):
+        if "report_marker" in entry and not has_report_marker(match, entry["report_marker"]):
+            continue
         if os.path.isdir(match):
             shutil.rmtree(match)
         elif os.path.exists(match):
@@ -150,6 +170,7 @@ policies = {
     ),
     "project-local symlink rejection": "walk every existing component from that root to the match without following symlinks",
     "pre-delete containment recheck": "repeat the project-local non-symlink component walk and canonical containment proof",
+    "pre-delete report recheck": "Repeat the `report_marker` check immediately before deleting",
 }
 missing = [name for name, phrase in policies.items() if phrase not in text]
 raise SystemExit("missing cleanup safety policies: " + ", ".join(missing) if missing else 0)
