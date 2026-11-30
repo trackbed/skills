@@ -48,7 +48,8 @@ function fixture(t, aspects = ["all"], active = [], options = {}) {
   const plan = {
     aspects,
     ...options,
-    context: "base; source.txt changed; no PR metadata; no previous findings",
+    context:
+      "Révision: source.txt changed; no PR metadata; no previous findings",
     applicability: {},
   };
   for (const dimension of [
@@ -84,8 +85,33 @@ function fixture(t, aspects = ["all"], active = [], options = {}) {
     return result;
   }
   ok("init", "--plan", planFile, "--base", "base");
+  /** @param {string} sql @param {...string} params */
+  function database(sql, ...params) {
+    return execFileSync(
+      "python3",
+      [
+        "-I",
+        "-c",
+        `import json, sqlite3, sys
+with sqlite3.connect(sys.argv[1], timeout=30) as connection:
+    rows = connection.execute(sys.argv[2], sys.argv[3:]).fetchall()
+    print(json.dumps(rows))`,
+        path.join(run, "ledger.sqlite3"),
+        sql,
+        ...params,
+      ],
+      { encoding: "utf8", timeout: 30000 },
+    );
+  }
   const ledger = () =>
-    JSON.parse(fs.readFileSync(path.join(run, "ledger.json"), "utf8"));
+    JSON.parse(JSON.parse(database("SELECT ledger FROM run"))[0][0]);
+  /** @param {string} id */
+  const outputFor = (id) =>
+    JSON.parse(
+      database("SELECT hex(content) FROM outputs WHERE job = ?", id),
+    ).map((/** @type {string[]} */ [hex]) =>
+      Buffer.from(hex, "hex").toString(),
+    )[0];
   /** @param {string} id */
   function finish(id, status = "succeeded") {
     const job = ledger().jobs[id];
@@ -137,6 +163,9 @@ function fixture(t, aspects = ["all"], active = [], options = {}) {
     command,
     ok,
     ledger,
+    database,
+    outputFor,
+    planFile,
     finish,
     complete,
     draft,
@@ -574,7 +603,7 @@ test("record writes nothing when any manifest entry is invalid", (t) => {
     /Actual host agent ID required/,
   );
   assert.equal(f.ledger().jobs["code-reviewer"].status, "pending");
-  assert.equal(fs.existsSync(path.join(f.run, "code-reviewer.txt")), false);
+  assert.equal(f.outputFor("code-reviewer"), undefined);
   fs.writeFileSync(
     manifest,
     JSON.stringify([
@@ -598,7 +627,7 @@ test("timeout leaves partial findings but blocks certification", (t) => {
   f.finish("silent-failure-hunter", "failed");
   f.draft();
   assert.match(f.command("seal", "--report", f.report).stderr, /failed/);
-  assert.ok(fs.existsSync(path.join(f.run, "code-reviewer.txt")));
+  assert.ok(f.outputFor("code-reviewer"));
 });
 
 test("filter can complete only its declared scope", (t) => {
@@ -705,17 +734,20 @@ for (const change of [
       }
     }
     if (change === "output")
-      fs.appendFileSync(path.join(f.run, "code-reviewer.txt"), "edited");
+      f.database(
+        "UPDATE outputs SET content = X'656469746564' WHERE job = ?",
+        "code-reviewer",
+      );
     if (change === "report") fs.appendFileSync(f.report, "edited");
     if (change === "plan")
-      fs.writeFileSync(
-        path.join(f.run, "plan.json"),
+      f.database(
+        "UPDATE run SET plan = ?",
         JSON.stringify({ aspects: ["code"] }),
       );
     if (change === "inventory") {
       const ledger = f.ledger();
       delete ledger.jobs["slop-meta"];
-      fs.writeFileSync(path.join(f.run, "ledger.json"), JSON.stringify(ledger));
+      f.database("UPDATE run SET ledger = ?", JSON.stringify(ledger));
     }
     assert.notEqual(
       f.command("check", "--report", f.report, "--aspects", "all").status,
@@ -843,7 +875,7 @@ test("report fields, required sections and consumer repository must match", (t) 
     { cwd: __dirname, encoding: "utf8" },
   );
   assert.match(result.stderr, /different repository/);
-  fs.unlinkSync(path.join(f.run, "slop-meta.txt"));
+  f.database("DELETE FROM outputs WHERE job = ?", "slop-meta");
   assert.notEqual(f.command("check", "--report", f.report).status, 0);
 });
 
@@ -854,11 +886,12 @@ function status(f) {
 
 test("status reports pending jobs and scope freshness without writing", (t) => {
   const f = fixture(t);
-  const before = fs.readFileSync(path.join(f.run, "ledger.json"), "utf8");
+  const before = fs.readFileSync(path.join(f.run, "ledger.sqlite3"));
   const fresh = status(f);
   assert.equal(fresh.sealed, false);
   assert.equal(fresh.scopeFresh, true);
   assert.deepEqual(fresh.aspects, ["all"]);
+  assert.deepEqual(fresh.coverage, f.ledger().coverage);
   assert.equal(fresh.root, fs.realpathSync(f.root));
   assert.match(fresh.created, /^\d{4}-\d{2}-\d{2}T/);
   assert.deepEqual(fresh.jobs["code-reviewer"], {
@@ -867,10 +900,7 @@ test("status reports pending jobs and scope freshness without writing", (t) => {
   });
   fs.writeFileSync(path.join(f.root, "source.txt"), "later\n");
   assert.equal(status(f).scopeFresh, false);
-  assert.equal(
-    fs.readFileSync(path.join(f.run, "ledger.json"), "utf8"),
-    before,
-  );
+  assert.deepEqual(fs.readFileSync(path.join(f.run, "ledger.sqlite3")), before);
 });
 
 test("status reports a sealed run", (t) => {
@@ -911,7 +941,7 @@ test("completion rejects a final agent ID equal to an interrupted one", (t) => {
   f.complete();
   const ledger = f.ledger();
   ledger.jobs["code-reviewer"].agentId = "host-old";
-  fs.writeFileSync(path.join(f.run, "ledger.json"), JSON.stringify(ledger));
+  f.database("UPDATE run SET ledger = ?", JSON.stringify(ledger));
   f.draft();
   assert.match(
     f.command("seal", "--report", f.report).stderr,
@@ -948,143 +978,110 @@ test("requeue rejects pending, finished, sealed and stale runs", (t) => {
   );
 });
 
-// Run failure injection in a child so filesystem patches cannot affect other tests.
-/** @param {ReturnType<typeof fixture>} f @param {string} patch @param {string[]} args */
-function injected(f, patch, args) {
-  return spawnSync(
-    process.execPath,
-    [
-      "-e",
-      `
-    const fs = require("node:fs");
-    ${patch}
-    require(${JSON.stringify(helper)}).main(${JSON.stringify(args)});
-  `,
-    ],
-    { cwd: f.root, encoding: "utf8", timeout: 30000 },
-  );
-}
-
-test("record rolls back outputs and temporary ledger after save failure, then retries", (t) => {
-  const f = fixture(t, ["code", "errors"]);
-  const output = path.join(f.temp, "output.txt");
-  fs.writeFileSync(output, "Valid review output\n");
+test("a failed SQLite output insert rolls back the whole batch and permits retry", (t) => {
+  const f = fixture(t, ["code", "errors", "slop"]);
+  f.finish("deslop-reviewer");
+  const priorOutput = f.outputFor("deslop-reviewer");
+  const output = saveOutput(f, "output", "Valid review output\n");
+  const jobs = ["code-reviewer", "silent-failure-hunter"];
   const manifest = path.join(f.temp, "manifest.json");
   fs.writeFileSync(
     manifest,
-    JSON.stringify([
-      {
-        job: "code-reviewer",
+    JSON.stringify(
+      jobs.map((job) => ({
+        job,
         status: "succeeded",
-        agentId: "host-code",
         output,
-      },
-      {
-        job: "silent-failure-hunter",
-        status: "succeeded",
-        agentId: "host-errors",
-        output,
-      },
-    ]),
+        agentId: `host-${job}`,
+      })),
+    ),
   );
-  const before = fs.readFileSync(path.join(f.run, "ledger.json"), "utf8");
-  const result = injected(
-    f,
-    `
-    const rename = fs.renameSync;
-    fs.renameSync = (from, to) => {
-      if (to.endsWith("ledger.json")) throw new Error("injected save failure");
-      return rename(from, to);
-    };
-  `,
-    ["record", f.run, "--manifest", manifest],
+  f.database(`CREATE TRIGGER fail_output BEFORE INSERT ON outputs
+    WHEN NEW.job = 'silent-failure-hunter'
+    BEGIN SELECT RAISE(ABORT, 'injected insert failure'); END`);
+  const before = f.ledger();
+  assert.match(
+    f.command("record", "--manifest", manifest).stderr,
+    /injected insert failure/,
   );
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /injected save failure/);
-  assert.equal(
-    fs.readFileSync(path.join(f.run, "ledger.json"), "utf8"),
-    before,
-  );
-  assert.deepEqual(fs.readdirSync(f.run).sort(), ["ledger.json", "plan.json"]);
+  assert.deepEqual(f.ledger(), before);
+  assert.deepEqual(JSON.parse(f.database("SELECT job FROM outputs")), [
+    ["deslop-reviewer"],
+  ]);
+  assert.equal(f.outputFor("deslop-reviewer"), priorOutput);
+  assert.deepEqual(fs.readdirSync(f.run), ["ledger.sqlite3"]);
+  f.database("DROP TRIGGER fail_output");
   f.ok("record", "--manifest", manifest);
-  for (const id of ["code-reviewer", "silent-failure-hunter"]) {
-    assert.equal(f.ledger().jobs[id].status, "succeeded");
-    assert.equal(
-      fs.readFileSync(path.join(f.run, `${id}.txt`), "utf8"),
-      "Valid review output\n",
-    );
+  for (const job of jobs) {
+    assert.equal(f.ledger().jobs[job].status, "succeeded");
+    assert.equal(f.outputFor(job), "Valid review output\n");
   }
 });
 
-test("finish can retry a failed ledger save without losing existing evidence", (t) => {
-  const f = fixture(t, ["code", "errors"]);
+test("status can read exact committed output and rejects tampered output", (t) => {
+  const f = fixture(t, ["code"]);
   f.finish("code-reviewer");
-  const previous = fs.readFileSync(path.join(f.run, "code-reviewer.txt"));
-  f.ok("start", "--job", "silent-failure-hunter", "--agent-id", "host-errors");
-  const output = path.join(f.temp, "output.txt");
-  fs.writeFileSync(output, "Errors review complete\n");
-  const args = [
-    "finish",
-    f.run,
-    "--job",
-    "silent-failure-hunter",
-    "--status",
-    "succeeded",
-    "--output",
-    output,
-  ];
-  const result = injected(
-    f,
-    `fs.renameSync = () => { throw new Error("save denied"); };`,
-    args,
-  );
-  assert.notEqual(result.status, 0);
-  assert.equal(f.ledger().jobs["silent-failure-hunter"].status, "running");
   assert.equal(
-    fs.existsSync(path.join(f.run, "silent-failure-hunter.txt")),
-    false,
+    f.ok("status", "--job", "code-reviewer").stdout,
+    f.outputFor("code-reviewer"),
   );
-  assert.deepEqual(
-    fs.readFileSync(path.join(f.run, "code-reviewer.txt")),
-    previous,
+  f.database(
+    "UPDATE outputs SET content = X'FF' WHERE job = ?",
+    "code-reviewer",
   );
-  f.ok("finish", ...args.slice(2));
-  assert.equal(f.ledger().jobs["silent-failure-hunter"].status, "succeeded");
+  assert.match(
+    f.command("status", "--job", "code-reviewer").stderr,
+    /Missing or changed output/,
+  );
 });
 
-test("partial output write failure rolls back the batch and allows retry", (t) => {
+test("v1 ledger commands fail with restart instructions and preserve the run", (t) => {
   const f = fixture(t, ["code"]);
-  const output = path.join(f.temp, "output.txt");
-  fs.writeFileSync(output, "Review complete\n");
-  const manifest = path.join(f.temp, "manifest.json");
-  fs.writeFileSync(
-    manifest,
-    JSON.stringify([
-      {
-        job: "code-reviewer",
-        status: "succeeded",
-        agentId: "host-code",
-        output,
-      },
-    ]),
-  );
-  const result = injected(
-    f,
-    `
-    const write = fs.writeFileSync;
-    fs.writeFileSync = (file, ...args) => {
-      if (typeof file === "number") { write(file, "partial"); throw new Error("disk full"); }
-      return write(file, ...args);
-    };
-  `,
-    ["record", f.run, "--manifest", manifest],
-  );
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /disk full/);
-  assert.equal(f.ledger().jobs["code-reviewer"].status, "pending");
-  assert.equal(fs.existsSync(path.join(f.run, "code-reviewer.txt")), false);
-  f.ok("record", "--manifest", manifest);
-  assert.equal(f.ledger().jobs["code-reviewer"].status, "succeeded");
+  const directory = path.join(f.temp, "legacy");
+  fs.mkdirSync(directory);
+  const ledger = path.join(directory, "ledger.json");
+  fs.writeFileSync(ledger, '{"version":1}');
+  for (const args of [
+    ["status", directory],
+    ["init", directory, "--plan", f.planFile, "--base", "base"],
+  ]) {
+    const result = spawnSync(process.execPath, [helper, ...args], {
+      cwd: f.root,
+      encoding: "utf8",
+      timeout: 30000,
+    });
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /Version 1 review ledger; start a fresh full review/,
+    );
+  }
+  assert.deepEqual(fs.readdirSync(directory), ["ledger.json"]);
+  assert.equal(fs.readFileSync(ledger, "utf8"), '{"version":1}');
+});
+
+test("seal and check default to the shared report path in a Conductor workspace", (t) => {
+  const f = fixture(t, ["code"]);
+  fs.writeFileSync(path.join(f.root, ".git", "info", "exclude"), ".context/\n");
+  f.complete();
+  f.draft();
+  fs.mkdirSync(path.join(f.root, ".context"));
+  const report = path.join(f.root, ".context", "REVIEW_OVERVIEW.md");
+  fs.copyFileSync(f.report, report);
+  fs.writeFileSync(path.join(f.root, "REVIEW_OVERVIEW.md"), "Older review\n");
+  const command = (/** @type {string} */ action) =>
+    spawnSync(process.execPath, [helper, action, f.run], {
+      cwd: f.root,
+      encoding: "utf8",
+      env: { ...process.env, CONDUCTOR_WORKSPACE_PATH: f.root },
+      timeout: 30000,
+    });
+  const seal = command("seal");
+  assert.equal(seal.status, 0, seal.stderr);
+  const check = command("check");
+  assert.equal(check.status, 0, check.stderr);
+  fs.appendFileSync(report, "Edited\n");
+  assert.match(command("check").stderr, /changed report/);
 });
 
 test("status distinguishes stale content from Git operational errors", (t) => {
@@ -1120,64 +1117,66 @@ for (const phase of ["before", "after"]) {
   test(`finish interrupted ${phase} the ledger commit can resume and seal`, (t) => {
     const f = fixture(t, ["code"]);
     const job = "code-reviewer";
-    const output = path.join(f.temp, "output.txt");
-    fs.writeFileSync(output, "Reviewer output\n");
-    const finishArgs = [
-      "--job",
-      job,
-      "--status",
-      "succeeded",
-      "--output",
-      output,
-    ];
+    const output = saveOutput(f, "output", "Reviewer output\n");
+    const args = ["--job", job, "--status", "succeeded", "--output", output];
     f.ok("start", "--job", job, "--agent-id", "first-attempt");
-    if (phase === "before") {
-      // An older helper could have left the final output despite a running job.
-      fs.writeFileSync(
-        path.join(f.run, `${job}.txt`),
-        "Uncommitted legacy output",
-      );
-    }
 
-    const result = injected(
-      f,
-      `
-      const rename = fs.renameSync;
-      fs.renameSync = (from, to) => {
-        if (!to.endsWith("ledger.json")) return rename(from, to);
-        if (${phase === "after"}) rename(from, to);
-        process.kill(process.pid, "SIGKILL");
-      };
-      `,
-      ["finish", f.run, ...finishArgs],
+    const interruptWriter = `
+import os, runpy, signal, sqlite3, sys
+
+phase = sys.argv.pop(1)
+connect = sqlite3.connect
+
+class InterruptedConnection(sqlite3.Connection):
+    def __exit__(self, exc_type, exc, traceback):
+        if exc_type is not None:
+            return super().__exit__(exc_type, exc, traceback)
+        if phase == "after":
+            super().__exit__(exc_type, exc, traceback)
+        print(f"Interrupted {phase} SQLite commit", file=sys.stderr, flush=True)
+        os.kill(os.getpid(), signal.SIGKILL)
+
+sqlite3.connect = lambda *args, **kwargs: connect(*args, **kwargs, factory=InterruptedConnection)
+script = sys.argv.pop(1)
+runpy.run_path(script, run_name="__main__")
+`;
+    const driver = `
+      const childProcess = require("node:child_process");
+      const spawn = childProcess.spawn;
+      childProcess.spawn = (command, [isolation, ...args]) =>
+        spawn(command, [isolation, "-c", ${JSON.stringify(interruptWriter)}, ${JSON.stringify(phase)}, ...args]);
+      require(${JSON.stringify(helper)}).main(${JSON.stringify(["finish", f.run, ...args])})
+        .catch(error => { console.error(error.message); process.exitCode = 1; });
+    `;
+    const result = spawnSync(process.execPath, ["-e", driver], {
+      cwd: f.root,
+      encoding: "utf8",
+      timeout: 30000,
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(
+      result.stderr,
+      new RegExp(`Interrupted ${phase} SQLite commit`),
     );
-    assert.equal(result.signal, "SIGKILL", result.stderr);
+    assert.equal(
+      status(f).jobs[job].status,
+      phase === "before" ? "running" : "succeeded",
+    );
     assert.equal(
       f.ledger().jobs[job].status,
       phase === "before" ? "running" : "succeeded",
     );
+    assert.equal(
+      f.outputFor(job),
+      phase === "before" ? undefined : "Reviewer output\n",
+    );
     if (phase === "before") {
       f.ok("requeue", "--job", job, "--reason", "process interrupted");
       f.ok("start", "--job", job, "--agent-id", "retry");
-      f.ok("finish", ...finishArgs);
-    } else {
-      assert.equal(fs.existsSync(path.join(f.run, `${job}.txt`)), false);
-      const otherRoot = path.join(f.temp, "other-repo");
-      execFileSync("git", ["init", otherRoot]);
-      const foreign = spawnSync(process.execPath, [helper, "status", f.run], {
-        cwd: otherRoot,
-        encoding: "utf8",
-        timeout: 30000,
-      });
-      assert.match(foreign.stderr, /different repository/);
-      assert.equal(fs.existsSync(path.join(f.run, `${job}.txt.pending`)), true);
-      assert.equal(fs.existsSync(path.join(f.run, `${job}.txt`)), false);
-      f.ok("status");
+      f.ok("finish", ...args);
     }
-    assert.equal(
-      fs.readFileSync(path.join(f.run, `${job}.txt`), "utf8"),
-      "Reviewer output\n",
-    );
+    assert.deepEqual(fs.readdirSync(f.run), ["ledger.sqlite3"]);
+    assert.equal(f.outputFor(job), "Reviewer output\n");
     for (const id of Object.keys(f.ledger().jobs).filter((id) => id !== job))
       f.finish(id);
     f.ok("seal", "--report", f.draft());
@@ -1185,53 +1184,47 @@ for (const phase of ["before", "after"]) {
   });
 }
 
-test("concurrent finish calls commit both reviewer outputs", async (t) => {
+test("overlapping finish calls commit both reviewer outputs", async (t) => {
   const f = fixture(t, ["code", "errors"]);
   const jobs = ["code-reviewer", "silent-failure-hunter"];
-  const output = path.join(f.temp, "output.txt");
-  fs.writeFileSync(output, "Reviewer output\n");
+  const output = saveOutput(f, "output", "Reviewer output\n");
   for (const job of jobs)
     f.ok("start", "--job", job, "--agent-id", `host-${job}`);
   const driver = `
     const fs = require("node:fs");
     const childProcess = require("node:child_process");
     const [role, ...args] = process.argv.slice(1);
-    const ready = ${JSON.stringify(path.join(f.temp, "first-at-rename"))};
-    const contending = ${JSON.stringify(path.join(f.temp, "second-at-lock"))};
+    const ready = ${JSON.stringify(path.join(f.temp, "first-transaction"))};
+    const overlap = ${JSON.stringify(path.join(f.temp, "second-command"))};
     function waitFor(marker) {
       const signal = new Int32Array(new SharedArrayBuffer(4));
       while (!fs.existsSync(marker)) Atomics.wait(signal, 0, 0, 10);
     }
-    if (role === "first") {
-      const rename = fs.renameSync;
-      fs.renameSync = (from, to) => {
-        if (to.endsWith("ledger.json")) {
-          fs.writeFileSync(ready, "");
-          waitFor(contending);
-        }
-        return rename(from, to);
-      };
-    } else {
-      waitFor(ready);
-      const exec = childProcess.execFileSync;
-      childProcess.execFileSync = (command, ...params) => {
-        if (command === "python3") {
-          const fd = fs.openSync(args[1], "r");
-          try {
-            exec("python3", ["-c", "import fcntl; fcntl.flock(3, fcntl.LOCK_EX | fcntl.LOCK_NB)"], {
-              stdio: ["ignore", "ignore", "pipe", fd],
-            });
-            throw new Error("first writer did not retain its lock");
-          } catch (error) {
-            if (!String(error.stderr).includes("BlockingIOError")) throw error;
-          } finally {
-            fs.closeSync(fd);
+    if (role === "second") waitFor(ready);
+    const spawn = childProcess.spawn;
+    childProcess.spawn = (...params) => {
+      const child = spawn(...params);
+      if (role === "second") {
+        const probe = childProcess.spawnSync("python3", [
+          "-I", "-c",
+          "import sqlite3, sys; sqlite3.connect(sys.argv[1], timeout=0).execute('BEGIN IMMEDIATE')",
+          require("node:path").join(args[1], "ledger.sqlite3"),
+        ], { encoding: "utf8" });
+        fs.writeFileSync(overlap, "");
+        require("node:assert/strict").match(probe.stderr, /database is locked/);
+      }
+      if (role === "first") {
+        const end = child.stdin.end.bind(child.stdin);
+        child.stdin.end = (request) => {
+          if (request) {
+            fs.writeFileSync(ready, "");
+            waitFor(overlap);
           }
-          fs.writeFileSync(contending, "");
-        }
-        return exec(command, ...params);
-      };
-    }
+          return end(request);
+        };
+      }
+      return child;
+    };
     require(${JSON.stringify(helper)}).main(args);
   `;
   await Promise.all(
@@ -1257,11 +1250,9 @@ test("concurrent finish calls commit both reviewer outputs", async (t) => {
   );
   for (const job of jobs) {
     assert.equal(f.ledger().jobs[job].status, "succeeded");
-    assert.equal(
-      fs.readFileSync(path.join(f.run, `${job}.txt`), "utf8"),
-      "Reviewer output\n",
-    );
+    assert.equal(f.outputFor(job), "Reviewer output\n");
   }
+  assert.deepEqual(fs.readdirSync(f.run), ["ledger.sqlite3"]);
 });
 
 test("init rejects a run below an alias for the worktree", (t) => {
@@ -1278,7 +1269,7 @@ test("init rejects a run below an alias for the worktree", (t) => {
         "init",
         path.join(location, "nested", "run"),
         "--plan",
-        path.join(f.run, "plan.json"),
+        f.planFile,
         "--base",
         "base",
       ],
@@ -1309,5 +1300,5 @@ test("finish rejects a stale scope without recording output", (t) => {
     /scope is stale/,
   );
   assert.equal(f.ledger().jobs[job].status, "running");
-  assert.equal(fs.existsSync(path.join(f.run, `${job}.txt`)), false);
+  assert.equal(f.outputFor(job), undefined);
 });
