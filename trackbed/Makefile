@@ -209,10 +209,11 @@ test-walkthrough-browser:
 	@command -v bats >/dev/null 2>&1 || { echo "BATS not found."; exit 1; }
 	@TRACKBED_REQUIRE_BROWSER_SMOKE=1 bats --filter '^PR walkthrough supports initial render, tab switch, search, and tour navigation$$' tests/pr-walkthrough.bats
 
-# Isolated legacy extractor compatibility, separate from the contributor floor.
+# Isolated legacy extractor and hook runtime compatibility, separate from the contributor floor.
 test-python38-compatibility:
 	@"$(PYTHON38)" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 8) else "Use Python 3.8 for this compatibility check")'
 	@"$(PYTHON38)" tests/python/test_session_search_python38.py
+	@"$(PYTHON38)" tests/python/test_hook_runtime.py
 
 # Verbose output (shows each test name)
 test-verbose:

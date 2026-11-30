@@ -22,8 +22,7 @@ create_usage_plugin_root() {
 	local plugin_root="$1"
 	mkdir -p "$plugin_root/hooks/lib" "$plugin_root/scripts/lib"
 	cp "$HOOK" "$plugin_root/hooks/skill-usage-stats.sh"
-	cp "$BATS_TEST_DIRNAME/../hooks/lib/check-enabled.sh" "$plugin_root/hooks/lib/check-enabled.sh"
-	cp "$BATS_TEST_DIRNAME/../scripts/lib/trackbed-paths.sh" "$plugin_root/scripts/lib/trackbed-paths.sh"
+	cp -R "$BATS_TEST_DIRNAME/../hooks/lib/run_hook.py" "$BATS_TEST_DIRNAME/../hooks/lib/hook_runtime" "$plugin_root/hooks/lib/"
 	cp "$SCRIPT" "$plugin_root/scripts/skill-usage.js"
 	cp "$BATS_TEST_DIRNAME/../scripts/lib/trackbed-runtime.js" "$plugin_root/scripts/lib/trackbed-runtime.js"
 }

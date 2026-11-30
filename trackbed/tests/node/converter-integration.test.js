@@ -194,6 +194,10 @@ test("canonical plugin build preserves runtime path dependency closure", async (
       ["scripts", "git-rewrite", "sources.yaml"],
       ["shared", "visual", "assets", "mermaid-flowchart.html"],
       ["shared", "visual", "references", "css-patterns.md"],
+      ["hooks", "lib", "run_hook.py"],
+      ["hooks", "lib", "hook_runtime", "cli.py"],
+      ["hooks", "lib", "hook_runtime", "core.py"],
+      ["hooks", "lib", "hook_runtime", "update_check.py"],
     ]) {
       assert.equal(
         await pathExists(path.join(built.pluginRoot, ...sharedFile)),
@@ -218,6 +222,36 @@ test("canonical plugin build preserves runtime path dependency closure", async (
       ).mode & 0o111,
       0o111,
       "the stack worktree preflight helper stays executable",
+    );
+
+    // A one-line hook script starts the packaged Python hook runtime, even
+    // without CLAUDE_PLUGIN_ROOT; an update notice proves the runtime ran.
+    const stateHome = path.join(root, "state");
+    await writeFile(
+      path.join(stateHome, "trackbed", "update-check.json"),
+      '{"checkedAt":0,"latestVersion":"","seenVersion":"0.0.1"}\n',
+    );
+    const updateCheck = spawnSync(
+      "bash",
+      [path.join(built.pluginRoot, "hooks", "update-check.sh")],
+      {
+        cwd: root,
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH,
+          XDG_STATE_HOME: stateHome,
+          TRACKBED_HOOK_STATE_FILE: path.join(root, "hook-state.json"),
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        },
+        input: '{"hook_event_name":"SessionStart","source":"startup"}',
+      },
+    );
+    assert.equal(updateCheck.status, 0, updateCheck.stderr);
+    assert.match(
+      JSON.parse(updateCheck.stdout).systemMessage,
+      new RegExp(
+        `^trackbed updated from 0\\.0\\.1 to ${bundle.codexPlugin.version.replaceAll(".", "\\.")}\\.`,
+      ),
     );
 
     const policy = await readText(
