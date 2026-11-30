@@ -2034,6 +2034,7 @@ assert "create or update `PLAN_FILE` with this structure:" in step7
 assert "in the project root with this structure" not in skill
 assert "- path to `PLAN_FILE`, unless `--inline` was used" in skill
 paths = {entry["path"]: entry for entry in registry["artifacts"]}
+paths.update({".context/" + entry["path"]: entry for entry in registry["artifacts"] if entry.get("report_dir")})
 for path in [".context/GITHUB_REVIEW_REPLY_PLAN.md", ".context/GITHUB_REVIEW_REPLY_PLAN.html"]:
     assert paths[path]["producer"] == "trackbed:pr:github-review-reply", path
     assert paths[path]["retention"] == "disposable", path

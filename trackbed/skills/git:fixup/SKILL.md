@@ -275,7 +275,13 @@ If the rebase fails (conflicts), see Error Handling below.
 
 ### Step 6: Update REVIEW_OVERVIEW.md (if present)
 
-If `REVIEW_OVERVIEW.md` (produced by the `trackbed:pr:code-review` skill) exists in the project root:
+Find the report where `trackbed:pr:code-review` writes it: the Conductor workspace's Git-ignored `.context/` when the shared helper confirms one, and the project root otherwise.
+
+```bash
+REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1
+```
+
+If `REVIEW_OVERVIEW.md` exists in `REPORT_DIR`:
 
 1. **Update commit hashes** — For each finding that was addressed, update its `**Commit:**` field with the short hash of the commit containing the fix
 2. **Do not commit this file** — `REVIEW_OVERVIEW.md` is a working document for tracking review responses; it should never be committed
@@ -384,4 +390,4 @@ If the rebase fails mid-way due to conflicts:
 - Autosquash rebase uses merge-base with the base branch, so fixup does not implicitly rebase onto the latest base tip
 - After rebase, a pushed branch needs a manual remote update after collaborator coordination; for a GitHub stack, restack locally with `gh stack rebase --upstack --no-trunk`, then tell the user to run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-rewrite/stack-publication.py" publish --state "$STACK_PUBLICATION_STATE"` once publication is authorized
 - Validation commands are project-specific - refer to `AGENTS.md`, `CLAUDE.md`, or equivalent instruction files
-- If `REVIEW_OVERVIEW.md` exists in the project root, this skill updates its `**Commit:**` fields in place (never committing the file); otherwise that step is skipped
+- If `REVIEW_OVERVIEW.md` exists in the report directory (`.context/` in a Conductor workspace, otherwise the project root), this skill updates its `**Commit:**` fields in place (never committing the file); otherwise that step is skipped

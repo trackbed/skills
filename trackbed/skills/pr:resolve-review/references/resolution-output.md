@@ -2,7 +2,7 @@
 
 ## Review file routing and lifecycle
 
-Write resolutions to the appropriate file in the project root:
+Write resolutions to the source file when one was selected. For a new `REVIEW_OVERVIEW.md`, use `REPORT_DIR` from `SKILL.md` Step 1. Other reports use the project root.
 
 - If the source review was `PRODUCT_REVIEW_OVERVIEW.md` → update `PRODUCT_REVIEW_OVERVIEW.md` in place
 - If the source review was `COPY_REVIEW_OVERVIEW.md` → update `COPY_REVIEW_OVERVIEW.md` in place

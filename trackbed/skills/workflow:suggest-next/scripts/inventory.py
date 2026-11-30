@@ -8,7 +8,8 @@ Prints one JSON document with:
 - the installed plugin's name, host, and command prefix, from its `.codex-plugin` or `.claude-plugin` manifest;
 - every installed skill the user can start, from the frontmatter of `ROOT/skills/*/SKILL.md`;
 - the known workflow artifacts present under DIR, matched by path only, with the stage table entry that
-  names the skill that wrote each one and the skills that continue from it.
+  names the skill that wrote each one and the skills that continue from it. A `report_dir` entry's
+  slash-free paths also match under DIR/.context/, where a Conductor workspace keeps its reports.
 
 The helper reads only plugin manifests, `SKILL.md` frontmatter, its own stage table, and file names under
 DIR. It never reads workspace file contents and never writes. Exit codes: 0 `ok`; 2 `error`.
@@ -170,6 +171,14 @@ def match_pattern(workdir: Path, pattern: str) -> List[Path]:
     return [candidate for candidate in candidates if (candidate.is_dir() if want_dir else candidate.is_file())]
 
 
+def entry_patterns(entry: JsonDict) -> List[str]:
+    """Return the entry's paths, plus the `.context/` copy of each slash-free path in a `report_dir` entry."""
+    patterns = list(entry["paths"])
+    if entry.get("report_dir") is True:
+        patterns += [f".context/{pattern}" for pattern in entry["paths"] if "/" not in pattern]
+    return patterns
+
+
 def rank_after_anchors(found: List[JsonDict], rank_after: Dict[str, List[str]]) -> List[JsonDict]:
     """Move each artifact whose `rank_after` entry also matched to just after the last of those entries."""
     present = {artifact["id"] for artifact in found}
@@ -188,7 +197,7 @@ def find_artifacts(workdir: Path, plugin: str, prefix: str, installed: Set[str])
     for entry in load_stage_table():
         rank_after[entry["id"]] = entry.get("rank_after", [])
         matches: List[Path] = []
-        for pattern in entry["paths"]:
+        for pattern in entry_patterns(entry):
             for match in match_pattern(workdir, pattern):
                 if match not in matches:
                     matches.append(match)

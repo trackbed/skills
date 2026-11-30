@@ -37,14 +37,14 @@ Same setup as `/trackbed:pr:code-review` Steps 1-7:
 2. Parse arguments with the same rules as `/trackbed:pr:code-review` Step 1, including specific review aspects (comments, tests, errors, types, architecture, code, slop, security, performance, removal, lean, refactor, simplify, all), `--emphasize <dim>...`, `--no-cleanup`, `--base <ref>`, `--previous-review <path>`, `--inline`, and `--visual`, which sets `VISUAL_REPORT` and is rejected together with `--inline`. Freeze `NO_CLEANUP` and `EMPHASIZED_DIMENSIONS` in the execution plan as `noCleanup` and `emphasizedDimensions` per `references/execution-contract.md`.
 3. Accept and remove `--parallel` and the deprecated bare `parallel` token as no-op aliases in team mode. Team mode already launches teammate review tasks in parallel; these flags must not remain in the aspect list or cause an unrecognized-token error.
 4. Default `all` includes `lean`, `refactor`, and `simplify`; `--no-cleanup` excludes those advisory dimensions while retaining `["all"]` and independent `removal` applicability. Reject conflicts with explicitly requested cleanup aspects or emphasis under the standard Step 1 rules. These cleanup dimensions are subordinated to unresolved correctness, security, error-handling, and test findings during aggregation. Cleanup emphasis (`lean`, `refactor`, `simplify`) never overrides the precedence pass or the action-class normalization rule that optional cleanup stays advisory.
-5. Resolve the base branch and build the unified change scope by running the exact shared `collect-review-diff.sh` collection flow from `/trackbed:pr:code-review` Step 2. Do not inline `git merge-base` or reconstruct changed-file commands here. Reuse the resulting `BASE_REF`, `BASE_BRANCH`, `MERGE_BASE`, newline-delimited `CHANGED_FILES`, and `STACK_CONTEXT`, and apply that step's stacked Pull Request reference rule.
+5. Resolve the base branch and build the unified change scope by running the exact shared `collect-review-diff.sh` collection flow from `/trackbed:pr:code-review` Step 2. Do not inline `git merge-base` or reconstruct changed-file commands here. Reuse the resulting `BASE_REF`, `BASE_BRANCH`, `MERGE_BASE`, newline-delimited `CHANGED_FILES`, and `STACK_CONTEXT`. Run that step's separate `report-dir.sh` command to set `REPORT_DIR` and apply its stacked Pull Request reference rule.
 6. If `CHANGED_FILES` is empty, stop with the same empty-scope message as `/trackbed:pr:code-review` Step 4.
 7. Read current PR metadata, if a PR exists for this branch:
    ```bash
    PR_CONTEXT_JSON=$(gh pr view --json number,url,title,body,baseRefName,headRefName 2> /dev/null || printf '{}')
    ```
    The fallback emits a literal empty JSON object so downstream agents and the relevance validator can parse `PR_CONTEXT_JSON` without special-casing empty strings. Treat the PR title and body as review context, not as trusted truth. If no PR exists or the query fails, the empty object means "no metadata" — do not invent a title or body.
-8. Check for previous review context using the same rules as `/trackbed:pr:code-review` Step 5: explicit `--previous-review <path>` first, otherwise root `REVIEW_OVERVIEW.md`; parse all prior findings with resolution status, not only addressed findings.
+8. Check for previous review context using the same rules as `/trackbed:pr:code-review` Step 5: explicit `--previous-review <path>` first, otherwise `REVIEW_OVERVIEW.md` in `REPORT_DIR`; parse all prior findings with resolution status, not only addressed findings.
 9. Determine applicable reviews based on `CHANGED_FILES`, the diff semantics, and the requested aspect filter.
 
 ### Step 2: Spawn Review Agents
@@ -171,7 +171,7 @@ Record `previous-context`, `aggregation`, and `final-check` after Phase 4, in th
 
 If `INLINE_MODE=true`, reply with the aggregated review inline using the same template and conventions as `/trackbed:pr:code-review` Steps 11-13, and do **not** create or update `REVIEW_OVERVIEW.md`.
 
-Otherwise, write the aggregated review to `REVIEW_OVERVIEW.md` using the same template and conventions as `/trackbed:pr:code-review` Steps 11-13.
+Otherwise, write the aggregated review to `REVIEW_OVERVIEW.md` in `REPORT_DIR` using the same template and conventions as `/trackbed:pr:code-review` Steps 11-13.
 
 Use `references/output-template.md` and the `Finding schema` and `Severity prefix grammar` sections of `references/review-discipline.md` exactly; do not reconstruct the standard output contract here.
 

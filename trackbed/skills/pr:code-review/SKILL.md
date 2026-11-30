@@ -60,6 +60,14 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
 
    The shared scope helper moves the calling shell to the repository root and sets `BASE_REF`, `BASE_BRANCH`, `MERGE_BASE`, newline-delimited `CHANGED_FILES`, and the `STACK_CONTEXT` JSON document without evaluating collected values. Use `BASE_REF`/`MERGE_BASE` for committed diff commands and `BASE_BRANCH` for display or when invoking sibling review skills.
 
+   Then resolve the report directory from the repository root:
+
+   ```bash
+   REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1
+   ```
+
+   `REPORT_DIR` is the Conductor workspace's Git-ignored `.context/` when the helper confirms it, and the project root otherwise. `REVIEW_OVERVIEW.md` and `REVIEW_OVERVIEW.html` in this skill and its references always mean those files in `REPORT_DIR`.
+
    `STACK_CONTEXT` says whether this branch is one layer of a Pull Request stack. When its `state` is `stacked` or `unknown`, read `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/stacked-pr-review.md` and apply its orchestrator rules in Steps 7, 8, and 12. Skip the reference when the state is `unstacked`.
 
 3. **Available Review Aspects:**
@@ -98,8 +106,8 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
 
    Determine the previous-review source:
    - If `PREVIOUS_REVIEW_PATH` was set in Step 1, use that exact file.
-   - Otherwise, use `REVIEW_OVERVIEW.md` in the project root when it exists.
-   - Do not search `.context`, other workspaces, or alternate filenames unless the user passed `--previous-review <path>`; implicit discovery beyond the project root is too likely to pick up stale review state.
+   - Otherwise, use `REVIEW_OVERVIEW.md` in `REPORT_DIR` when it exists.
+   - Do not search other directories, other workspaces, or alternate filenames unless the user passed `--previous-review <path>`; implicit discovery beyond `REPORT_DIR` is too likely to pick up stale review state.
 
    If a previous-review source exists:
    - Parse the file to extract all parseable prior findings, not only addressed ones.
@@ -309,7 +317,7 @@ If `INLINE_MODE=true`:
 
 Otherwise:
 
-- Write the aggregated review summary from Step 11 to `REVIEW_OVERVIEW.md` in the project root, using the template in `references/output-template.md`
+- Write the aggregated review summary from Step 11 to `REVIEW_OVERVIEW.md` in `REPORT_DIR`, using the template in `references/output-template.md`
 - Include all sections even if empty (with count of 0)
 - Treat the file as a working artifact that should **not** be committed and can be cleaned up by `/trackbed:workflow:cleanup-artifacts`
 

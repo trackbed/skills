@@ -33,6 +33,8 @@ A run does this:
 
 `REVIEW_OVERVIEW.md` lists Critical issues, Important issues, and Suggestions. Each finding has an ID, a location, a confidence score, and its evidence, and the report closes with a recommended action. `/trackbed:pr:resolve-review` reads the same file to fix the findings it can fix safely.
 
+The report goes in the repository root. In a Conductor workspace whose `.context/` folder Git ignores, it goes in `.context/` instead, so it never shows up in `git status`. Resolving the review, review convergence, and `/trackbed:git:fixup` read it from the same place, and `/trackbed:workflow:cleanup-artifacts` and `/trackbed:workflow:suggest-next` look in both.
+
 ### Repository Standards and Review Policy
 
 A repository can steer reviews with files it already keeps:

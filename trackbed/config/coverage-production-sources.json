@@ -357,6 +357,7 @@
         "trackbed/tests/review-artifact-patterns.bats",
         "trackbed/tests/refactor-pass-guidance.bats"
       ],
+      "trackbed/scripts/report-dir.sh": ["trackbed/tests/report-dir.bats"],
       "trackbed/scripts/dev-server/framework-registry.sh": [
         "trackbed/tests/dev-server-scripts.bats"
       ],

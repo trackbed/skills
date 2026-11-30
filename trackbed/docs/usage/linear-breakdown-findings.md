@@ -12,7 +12,7 @@ Use it after a review, audit, scan, or QA run to turn the findings into Linear i
 
 | Argument | Meaning |
 | --- | --- |
-| `[source ...]` | Report files, or pasted findings, but not both. Without any, the known reports in the repository root are used, such as `REVIEW_OVERVIEW.md` and `QA_REPORT.md`, plus any you select from other worktrees. If there are none, a review in the current conversation is used. |
+| `[source ...]` | Report files, or pasted findings, but not both. Without any, the known reports in the repository root and `.context/` are used, such as `REVIEW_OVERVIEW.md` and `QA_REPORT.md`, plus any you select from other worktrees. If there are none, a review in the current conversation is used. |
 | `--` | Ends the options. Required when pasted findings start with a hyphen. |
 
 ## Options

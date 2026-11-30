@@ -324,6 +324,11 @@ function sharedRuntimeFor(plugin) {
         targetPath: path.join("scripts", "review-artifact-patterns.sh"),
       },
       {
+        executable: true,
+        sourceFile: path.join(plugin.root, "scripts", "report-dir.sh"),
+        targetPath: path.join("scripts", "report-dir.sh"),
+      },
+      {
         sourceFile: path.join(
           plugin.root,
           "scripts",

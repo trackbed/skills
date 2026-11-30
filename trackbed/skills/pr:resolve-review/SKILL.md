@@ -52,6 +52,7 @@ Parse `$ARGUMENTS` for flags. After extracting all flags, the remainder is the *
 **Payload classification:**
 
 - URL → external review source. If `REVIEW_SOURCE=local` or `REVIEW_SOURCE=conductor`, ask the user to drop the URL or switch to `--source online`, then stop. Otherwise set `REVIEW_SOURCE=online` and fetch from the URL.
+- Exactly `REVIEW_OVERVIEW.md` or `.context/REVIEW_OVERVIEW.md` → use that project-relative report as the sole local input and update it in place. Accept this form only in auto or local source mode, without `--implement-only`. From the project root require a regular file, an empty successful `git ls-files -- <selected-path>` result, and no symlink at the file or its `.context` parent. Stop if the selected report is missing or unsafe.
 - Review-like prose (file references, code excerpts, structured findings) → the **review to resolve**. If `REVIEW_SOURCE=conductor`, ask the user to drop the pasted review or choose a different source, then stop; explicit Conductor mode accepts only host diff comments.
 - Plain direction (e.g. "focus on security issues", "only high priority") → **additional instructions**. Apply throughout when prioritizing findings, judging validity, and choosing how to implement fixes.
 
@@ -73,11 +74,17 @@ Treat the supplied findings as the complete review set. Do not run Step 1 discov
 
 ### Step 1: Find the review
 
+Unless `IMPLEMENT_ONLY=true` or Step 0 selected an explicit report, resolve where the code review report lives from the repository root. The shared helper returns the Conductor workspace's Git-ignored `.context/` when it confirms one and the project root otherwise. Use `REVIEW_OVERVIEW.md` in `REPORT_DIR` for automatic discovery and new reports. Update an explicitly selected report at its original path.
+
+```bash
+REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")" || exit 1
+```
+
 If no review content was provided in Step 0:
 
 **Local review files** (treated as **internal reviews**):
 
-- `REVIEW_OVERVIEW.md` (from `/trackbed:pr:code-review`)
+- `REVIEW_OVERVIEW.md` in `REPORT_DIR` (from `/trackbed:pr:code-review`)
 - `PRODUCT_REVIEW_OVERVIEW.md` (from `/trackbed:pr:product-review`)
 - `COPY_REVIEW_OVERVIEW.md` (from `/trackbed:code:copy-review`)
 - `CONVENTION_REVIEW_OVERVIEW.md` (from `/trackbed:pr:convention-review`)
@@ -354,7 +361,7 @@ Record the files each fix changes; Step 4 stages from these lists. The run's cha
 
   `blocked-implementation` means the fix could not be completed, or, with a `rationale` that starts `Needs author decision:`, that it needs a fact only the author can settle. `deferred` means the finding needs a decision before any code change. Only a `deferred` finding carries `decision`, and every field in it is optional: omit a field the skill cannot fill, and the object when none applies. `blocked-validation` means a fix was attempted but validation still reports a new failure after the repair attempt. `pre-existing-failure` is a validation status only; findings keep their own status. Return exactly one entry per payload finding. Before writing the summary, read `references/resolution-output.md` § Implement-only statuses, which maps every path to its status and says how to fill `decision`. Then skip the Generate summary bullet below.
 
-- **Generate summary** — Write resolutions back to the source review file (see Output format below). If the source was `PRODUCT_REVIEW_OVERVIEW.md`, `COPY_REVIEW_OVERVIEW.md`, `CONVENTION_REVIEW_OVERVIEW.md`, or `OVERENGINEERING_REVIEW_OVERVIEW.md`, update that file in place. A chat or payload review carrying `Review producer: trackbed:pr:overengineering-review` writes to `OVERENGINEERING_REVIEW_OVERVIEW.md`; other external, chat, and Conductor-sourced reviews write to `REVIEW_OVERVIEW.md`.
+- **Generate summary** — Write resolutions back to the source review file (see Output format below). If the source was `PRODUCT_REVIEW_OVERVIEW.md`, `COPY_REVIEW_OVERVIEW.md`, `CONVENTION_REVIEW_OVERVIEW.md`, or `OVERENGINEERING_REVIEW_OVERVIEW.md`, update that file in place. A chat or payload review carrying `Review producer: trackbed:pr:overengineering-review` writes to `OVERENGINEERING_REVIEW_OVERVIEW.md`; other external, chat, and Conductor-sourced reviews write to `REVIEW_OVERVIEW.md` in `REPORT_DIR`.
   - Use `Resolution status: addressed` only when the finding was implemented, already satisfied by the current code, or otherwise fully resolved.
   - Use `Resolution status: open` when implementation failed, a new validation failure remains, the finding is blocked, or it needs another run before it can be considered resolved. A pre-existing failure leaves the finding's status unchanged.
   - Use `deferred`, `acknowledged`, or `skipped` for the non-implementation outcomes defined in Step 2, but do not use `skipped` for severity-filtered findings that were never processed.

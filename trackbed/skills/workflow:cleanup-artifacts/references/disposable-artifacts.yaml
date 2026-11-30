@@ -11,13 +11,15 @@
     "scopes: the cleanup modes that select an entry. default is direct and --auto cleanup; siw is the direct-user-only --siw mode. Absent means [\"default\"]. Every siw/ entry includes siw, except named permanent specs that the siw-spec-files detector already covers, and only siw/ entries may.",
     "match_any / exclude: optional basename filters applied to every expansion of a glob entry; a match must fit one match_any pattern and no exclude pattern.",
     "Register only fixed default producer outputs here. Never register user-supplied or custom output paths.",
-    "A -visual entry is the HTML page a producer writes beside its Markdown output with --visual; register one for every fixed default page name, with the same category, retention, producer, and scopes as its source."
+    "A -visual entry is the HTML page a producer writes beside its Markdown output with --visual; register one for every fixed default page name, with the same category, retention, producer, and scopes as its source.",
+    "report_dir: true marks a project-root report named in the commit hook's protected report list. In a Conductor workspace scripts/report-dir.sh can place it in the Git-ignored .context/ directory instead, so cleanup checks both <path> and .context/<path>, and each copy found is its own candidate."
   ],
   "artifacts": [
     {
       "id": "review-overview",
       "path": "REVIEW_OVERVIEW.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:code-review"
@@ -26,6 +28,7 @@
       "id": "review-overview-visual",
       "path": "REVIEW_OVERVIEW.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:code-review"
@@ -34,6 +37,7 @@
       "id": "product-review-overview",
       "path": "PRODUCT_REVIEW_OVERVIEW.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:product-review"
@@ -42,6 +46,7 @@
       "id": "product-review-overview-visual",
       "path": "PRODUCT_REVIEW_OVERVIEW.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:product-review"
@@ -50,6 +55,7 @@
       "id": "product-audit-overview",
       "path": "PRODUCT_AUDIT_OVERVIEW.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:product:review"
@@ -58,6 +64,7 @@
       "id": "product-audit-overview-visual",
       "path": "PRODUCT_AUDIT_OVERVIEW.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:product:review"
@@ -74,6 +81,7 @@
       "id": "copy-review-overview",
       "path": "COPY_REVIEW_OVERVIEW.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:copy-review"
@@ -82,6 +90,7 @@
       "id": "copy-review-overview-visual",
       "path": "COPY_REVIEW_OVERVIEW.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:copy-review"
@@ -90,6 +99,7 @@
       "id": "convention-review-overview",
       "path": "CONVENTION_REVIEW_OVERVIEW.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:convention-review"
@@ -98,6 +108,7 @@
       "id": "convention-review-overview-visual",
       "path": "CONVENTION_REVIEW_OVERVIEW.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:convention-review"
@@ -106,6 +117,7 @@
       "id": "overengineering-review-overview",
       "path": "OVERENGINEERING_REVIEW_OVERVIEW.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:overengineering-review"
@@ -114,6 +126,7 @@
       "id": "overengineering-review-overview-visual",
       "path": "OVERENGINEERING_REVIEW_OVERVIEW.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:overengineering-review"
@@ -122,6 +135,7 @@
       "id": "codebase-weakness-report",
       "path": "CODEBASE_WEAKNESS_REPORT.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:refactor-opportunities"
@@ -130,6 +144,7 @@
       "id": "codebase-weakness-report-visual",
       "path": "CODEBASE_WEAKNESS_REPORT.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:refactor-opportunities"
@@ -138,6 +153,7 @@
       "id": "outside-view-report",
       "path": "OUTSIDE_VIEW_REPORT.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:outside-view"
@@ -146,6 +162,7 @@
       "id": "outside-view-report-visual",
       "path": "OUTSIDE_VIEW_REPORT.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:outside-view"
@@ -154,6 +171,7 @@
       "id": "refactor-opportunities-overview",
       "path": "REFACTOR_OPPORTUNITIES_OVERVIEW.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:refactor-opportunities"
@@ -162,6 +180,7 @@
       "id": "refactor-opportunities-overview-visual",
       "path": "REFACTOR_OPPORTUNITIES_OVERVIEW.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:refactor-opportunities"
@@ -170,6 +189,7 @@
       "id": "dependency-audit",
       "path": "DEPENDENCY_AUDIT.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:deps:audit"
@@ -178,6 +198,7 @@
       "id": "dependency-audit-visual",
       "path": "DEPENDENCY_AUDIT.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:deps:audit"
@@ -346,6 +367,7 @@
       "id": "agent-native-audit",
       "path": "AGENT_NATIVE_AUDIT.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:agent-readiness"
@@ -354,6 +376,7 @@
       "id": "agent-native-audit-visual",
       "path": "AGENT_NATIVE_AUDIT.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:agent-readiness"
@@ -362,6 +385,7 @@
       "id": "github-pr-review-overview",
       "path": "GITHUB_PR_REVIEW_OVERVIEW.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:github-review"
@@ -370,6 +394,7 @@
       "id": "github-pr-review-overview-visual",
       "path": "GITHUB_PR_REVIEW_OVERVIEW.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:github-review"
@@ -378,6 +403,7 @@
       "id": "github-stack-review-overview",
       "path": "GITHUB_STACK_REVIEW_OVERVIEW.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:github-review"
@@ -386,6 +412,7 @@
       "id": "github-stack-review-overview-visual",
       "path": "GITHUB_STACK_REVIEW_OVERVIEW.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:github-review"
@@ -410,6 +437,7 @@
       "id": "doc-review",
       "path": "DOC_REVIEW.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:docs:review"
@@ -418,6 +446,7 @@
       "id": "doc-review-visual",
       "path": "DOC_REVIEW.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:docs:review"
@@ -426,6 +455,7 @@
       "id": "strategic-inquiry-visual",
       "path": "STRATEGIC_INQUIRY.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:discovery:strategic-inquiry"
@@ -434,6 +464,7 @@
       "id": "github-review-reply-plan",
       "path": "GITHUB_REVIEW_REPLY_PLAN.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:github-review-reply"
@@ -442,22 +473,7 @@
       "id": "github-review-reply-plan-visual",
       "path": "GITHUB_REVIEW_REPLY_PLAN.html",
       "type": "file",
-      "category": "working-dir",
-      "retention": "disposable",
-      "producer": "trackbed:pr:github-review-reply"
-    },
-    {
-      "id": "github-review-reply-plan-conductor",
-      "path": ".context/GITHUB_REVIEW_REPLY_PLAN.md",
-      "type": "file",
-      "category": "working-dir",
-      "retention": "disposable",
-      "producer": "trackbed:pr:github-review-reply"
-    },
-    {
-      "id": "github-review-reply-plan-conductor-visual",
-      "path": ".context/GITHUB_REVIEW_REPLY_PLAN.html",
-      "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:github-review-reply"
@@ -466,6 +482,7 @@
       "id": "qa-report",
       "path": "QA_REPORT.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:qa"
@@ -474,6 +491,7 @@
       "id": "qa-report-visual",
       "path": "QA_REPORT.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:qa"
@@ -482,6 +500,7 @@
       "id": "qa-baseline",
       "path": "QA_BASELINE.json",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:qa"
@@ -490,6 +509,7 @@
       "id": "audit-implementation-report-legacy",
       "path": "AUDIT_IMPLEMENTATION_REPORT.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "kramme:siw:implementation-audit"
@@ -498,6 +518,7 @@
       "id": "audit-spec-report",
       "path": "AUDIT_SPEC_REPORT.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:siw:spec-audit"
@@ -506,6 +527,7 @@
       "id": "audit-spec-report-visual",
       "path": "AUDIT_SPEC_REPORT.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:siw:spec-audit"
@@ -568,6 +590,7 @@
       "id": "pr-plans",
       "path": "PR_PLAN_*.md",
       "type": "glob",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:breakdown-findings"
@@ -576,6 +599,7 @@
       "id": "pr-plan-index-visual",
       "path": "PR_PLAN_INDEX.html",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:breakdown-findings"
@@ -592,6 +616,7 @@
       "id": "deprecation-plan-legacy",
       "path": "DEPRECATION_PLAN.md",
       "type": "file",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:deprecate"
@@ -600,6 +625,7 @@
       "id": "deprecation-plans",
       "path": "DEPRECATION_PLAN_*.md",
       "type": "glob",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:deprecate"
@@ -608,6 +634,7 @@
       "id": "deprecation-plans-visual",
       "path": "DEPRECATION_PLAN_*.html",
       "type": "glob",
+      "report_dir": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:deprecate"

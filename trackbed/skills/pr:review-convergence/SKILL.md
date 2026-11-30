@@ -98,7 +98,7 @@ Allow explicit statements that a category has no requirements. Stop when an omis
 
 ## Step 4: Run Review Convergence
 
-Read `references/review-convergence.md` and `${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md` now, then follow the policy completely with `{work-id}`, `{archive-key}`, `{work-requirements}`, `PLAN_SCOPE_ACTIVE`, `VALIDATION_ONLY`, `MAX_AUTOMATIC_REMEDIATION_CYCLES`, `SUBAGENT_MODEL_OVERRIDE`, `ADVERSARIAL_REVIEW`, `ADVERSARIAL_FORWARDED`, `ADVERSARIAL_PROVIDER`, `ADVERSARIAL_MODEL`, `REVIEW_DEPTH`, `ISOLATED`, and `{risk-signals-script}` set to the resolved `${CLAUDE_PLUGIN_ROOT}/scripts/risk-signals.py` path. That plugin-level helper computes the deterministic risk floor the policy's review profile starts from.
+Read `references/review-convergence.md` and `${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md` now, then follow the policy completely with `{work-id}`, `{archive-key}`, `{work-requirements}`, `PLAN_SCOPE_ACTIVE`, `VALIDATION_ONLY`, `MAX_AUTOMATIC_REMEDIATION_CYCLES`, `SUBAGENT_MODEL_OVERRIDE`, `ADVERSARIAL_REVIEW`, `ADVERSARIAL_FORWARDED`, `ADVERSARIAL_PROVIDER`, `ADVERSARIAL_MODEL`, `REVIEW_DEPTH`, `ISOLATED`, and `{risk-signals-script}` set to the resolved `${CLAUDE_PLUGIN_ROOT}/scripts/risk-signals.py` path. That plugin-level helper computes the deterministic risk floor the policy's review profile starts from. Use `${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh` if the policy consumes a file-backed code review.
 
 When `ADVERSARIAL_REVIEW=true`, also read `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/independent-review.md` for the full committed change's patch identity and the publication record contract.
 
