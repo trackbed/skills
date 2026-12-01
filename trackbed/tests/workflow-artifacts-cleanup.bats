@@ -521,7 +521,7 @@ auto = c.candidates(
     [
         a
         for a in artifacts
-        if a["retention"] == "disposable" and a["category"] == "working-dir"
+        if a["retention"] == "disposable" and a["category"] == "working-dir" and not a.get("keep_in_auto")
     ],
     work,
     home,
@@ -534,6 +534,9 @@ for entry in auto:
 errors = []
 if not c.remaining(visual_diagram, work, home):
     errors.append("auto wrongly deleted shared visual diagrams")
+media_paths = {".context/browse/", ".trackbed/copy-review/", ".trackbed/pr-evidence/"}
+if {entry["path"] for entry in kept if entry.get("keep_in_auto") is True} != media_paths:
+    errors.append("auto must preserve the reusable PR media directories")
 for entry in auto:
     if c.remaining(entry, work, home):
         errors.append(f"auto disposable survived: {entry['id']} ({entry['path']})")

@@ -11,7 +11,7 @@ Use it to delete the working files that trackbed skills leave behind: review, au
 
 | Option | Effect |
 | --- | --- |
-| `--auto` | Delete this project's disposable files without asking, keeping SIW specifications and the shared diagram pages. It needs `trash` and stops when a tracked artifact has uncommitted changes. Set by `trackbed:linear:issue-to-pr --ship` when it delegates; you rarely need it. |
+| `--auto` | Delete this project's disposable files without asking, keeping SIW specifications, shared diagrams, and reusable PR media. It needs `trash` and stops when a tracked artifact has uncommitted changes. `trackbed:linear:issue-to-pr --ship` passes it when it delegates. |
 | `--siw` | Retire the local `siw/` workspace instead. Only files under `siw/` are offered, including the discovery brief and strengthening plan that a plain run leaves alone. It runs only when you ask for it yourself, always asks first, and cannot be combined with `--auto`. See the [SIW guide](../siw.md#cleanup). |
 
 ## Examples
