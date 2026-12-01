@@ -391,6 +391,16 @@
         ]
       }
     },
+    "skills/code:rebuild-assessment/SKILL.md": {
+      "frontmatter_sha256": "18bff1f85bea09a2b61aea712106effa012551709e80bbf30d7b169767c2ae3a",
+      "frontmatter": {
+        "name": "code:rebuild-assessment",
+        "description": "Assesses whether a product would be built the same way starting today. Separates product requirements from historical implementation decisions, researches each decision against dated web sources, and writes REBUILD_ASSESSMENT.md: a keep, simplify, remove, or redesign verdict per decision and a keep, refactor, or rebuild recommendation. Use for rewrite-or-refactor questions. Not for ranked defects (trackbed:code:refactor-opportunities --ranked) or version upgrades (trackbed:code:migrate).",
+        "argument-hint": "[focus, e.g. 'billing', services/api, or omit for the whole product] [--output <path>]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
     "skills/code:refactor-opportunities/SKILL.md": {
       "frontmatter_sha256": "66e8f352c752c3161828f0085cfc7f1f5eff24ca701ffa8a1f17995802259d61",
       "frontmatter": {

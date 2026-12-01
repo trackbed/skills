@@ -95,7 +95,20 @@ def _materialize_at(entry, target):
         parent = os.path.dirname(concrete)
         if parent:
             os.makedirs(parent, exist_ok=True)
-        open(concrete, "w").close()
+        marker = entry.get("report_marker")
+        pathlib.Path(concrete).write_text(f"# Report\n\n{marker}\n" if marker else "")
+
+
+def has_report_marker(target, marker):
+    path = pathlib.Path(target)
+    if path.is_symlink() or not path.is_file():
+        return False
+    with path.open() as stream:
+        title = stream.readline().rstrip("\r\n")
+        line = stream.readline().rstrip("\r\n")
+        if not line:
+            line = stream.readline().rstrip("\r\n")
+    return title.startswith("# ") and line == marker
 
 
 def candidates(entries, workroot, homeroot, mode="default"):
@@ -105,6 +118,11 @@ def candidates(entries, workroot, homeroot, mode="default"):
             continue
         target = resolve(entry, workroot, homeroot)
         if not remaining(entry, workroot, homeroot):
+            continue
+        if "report_marker" in entry and not any(
+            has_report_marker(match, entry["report_marker"])
+            for match in expand(entry, workroot, homeroot)
+        ):
             continue
         if entry["type"] == "dir" and "condition" in entry:
             condition = os.path.join(workroot, entry["condition"])
@@ -123,6 +141,8 @@ def candidates(entries, workroot, homeroot, mode="default"):
 
 def delete(entry, workroot, homeroot):
     for match in expand(entry, workroot, homeroot):
+        if "report_marker" in entry and not has_report_marker(match, entry["report_marker"]):
+            continue
         if os.path.isdir(match):
             shutil.rmtree(match)
         elif os.path.exists(match):
@@ -150,6 +170,7 @@ policies = {
     ),
     "project-local symlink rejection": "walk every existing component from that root to the match without following symlinks",
     "pre-delete containment recheck": "repeat the project-local non-symlink component walk and canonical containment proof",
+    "pre-delete report recheck": "Repeat the `report_marker` check immediately before deleting",
 }
 missing = [name for name, phrase in policies.items() if phrase not in text]
 raise SystemExit("missing cleanup safety policies: " + ", ".join(missing) if missing else 0)
@@ -424,6 +445,38 @@ for entry in artifacts:
     if not c.in_scope(entry, "default") and not c.remaining(entry, work, home):
         errors.append(f"siw-only entry deleted by default cleanup: {entry['id']} ({entry['path']})")
 raise SystemExit("\n".join(errors) if errors else 0)
+PY
+	[ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+@test "cleanup preserves a same-named file without the rebuild report marker" {
+	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" "$PLUGIN_ROOT" <<'PY'
+import importlib.util
+import pathlib
+import sys
+
+registry, work, helper, plugin_root = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("cleanup_registry", helper)
+c = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(c)
+
+entry = next(a for a in c.load(registry) if a["id"] == "rebuild-assessment")
+report = pathlib.Path(work, entry["path"])
+template = pathlib.Path(
+    plugin_root, "skills/code:rebuild-assessment/assets/report-template.md"
+).read_text()
+
+for content in ("# My assessment\n\nManual notes.\n", f"# My notes\n\nA quotation:\n{entry['report_marker']}\n"):
+    report.write_text(content)
+    assert not c.candidates([entry], work, work), "selected a file without a valid marker"
+
+report.write_text(template)
+selected = c.candidates([entry], work, work)
+assert selected == [entry], "the producer's report was not selected"
+
+report.write_text("# My assessment\n\nManual notes.\n")
+c.delete(selected[0], work, work)
+assert report.exists(), "a selected file lost its marker but was still deleted"
 PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
 }

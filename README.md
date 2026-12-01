@@ -466,6 +466,7 @@ Each row gives a one-line summary. The full description lives in the skill's `SK
 | Learn which design decisions would have prevented recent bugs | `/trackbed:code:learn-from-fixes` |
 | Test a running app | `/trackbed:qa` |
 | Find refactoring candidates or tech debt | `/trackbed:code:refactor-opportunities`, or add `--for <spec>` before building a planned change |
+| Decide whether to keep, refactor, or rebuild a product, with web research on what you would choose today | `/trackbed:code:rebuild-assessment` |
 | Stop agents from repeating a mistake by turning it into a type, lint rule, or check | `/trackbed:code:encode-constraint` |
 | Upgrade a framework or library | `/trackbed:code:migrate` |
 | Explain a system or change visually | `/trackbed:visual:explain` |
@@ -579,6 +580,7 @@ Codebase, dependency, test-suite, bug-fix history, and agent-practice audits tha
 | --- | --- | --- | --- |
 | `/trackbed:code:refactor-opportunities` | User, Auto | `[--subagent-model <model>] [full \| pr \| path <file-or-folder> \| feature <name>] [--for <spec-file \| description>] [--ranked [--solo] [--output <path>] [--max-findings N] [--base <ref>]] [--visual]` | Find refactoring candidates, tech debt, and implicit state machines in a repo, PR, path, or feature, or before a change (`--for`); `--ranked` ranks weaknesses. |
 | `/trackbed:code:learn-from-fixes` | User, Auto | `[--since <duration\|date\|ref>] [--path <dir>]` | Read a window of merged bug fixes and name the from-scratch architecture decisions or feature adjustments that would have prevented them. Read-only. |
+| `/trackbed:code:rebuild-assessment` | User | `[focus, e.g. 'billing', services/api, or omit for the whole product] [--output <path>]` | Ask whether the product would be built the same way today: research each implementation decision on the web and get a keep, refactor, or rebuild verdict. |
 | `/trackbed:code:outside-view` | User | `[--subagent-model <model>] [--raters N] [--output <path>] [--visual] [--compare <report-path>] [--cross-model]` | Rate a codebase with unprimed raters to surface unknown-unknown quality problems, especially in AI-engineered code. |
 | `/trackbed:code:agent-readiness` | User | `[--subagent-model <model>] [--auto] [--visual]` | Score how well a codebase suits AI coding agents across five dimensions and get a prioritized refactoring plan. |
 | `/trackbed:code:audit-agent-config` | User, Auto | `[scope-path]` | Audit the repository's agent instructions, skills, hooks, MCP servers, and permissions for redundant, outdated, or conflicting entries. Read-only. |
@@ -1005,6 +1007,7 @@ Reviewed at commit `403d8881d62022490637d740657b33f01e321ea8`, the Codex integra
 - Name-collision guidance in the shared implementation context checklist that `trackbed:linear:issue-implement`, `trackbed:code:work-from-plan`, and `trackbed:code:plan-to-pr` apply, and the search-uniqueness checks in `trackbed:code:agent-readiness`: Informed by Modem's [How AI coding agents read your code](https://modem.ai/blog/how-coding-agents-read-your-code).
 - `trackbed:code:audit-practice`: The eighteen mistakes it checks for are adapted from Matt Pocock's [post on agentic coding mistakes](https://x.com/mattpocockuk/status/2109973273924579720), with terms read through AI Hero's [AI Coding Dictionary](https://www.aicodingdictionary.com/).
 - `trackbed:code:encode-constraint`: Inspired by [@poteto's X post](https://x.com/poteto/status/2109699980248408574) on treating the codebase as agent memory and turning each observed agent mistake into a constraint.
+- `trackbed:code:rebuild-assessment`: Its preference for replacing components step by step over a full rewrite follows Martin Fowler's [Strangler Fig](https://martinfowler.com/bliki/StranglerFigApplication.html), and its inventory of what a rebuild would have to rediscover follows Joel Spolsky's [Things You Should Never Do, Part I](https://www.joelonsoftware.com/2000/04/06/things-you-should-never-do-part-i/).
 - `trackbed:product:prd`: The PRD written after prototyping as a decision record, with its behavior contract, golden-set evals, rollout gates, kill switch, and change log, is adapted from Aakash Gupta's [post on an AI-era PRD template](https://x.com/aakashgupta/status/2112951808050245874).
 - The `shape:deleted-test` risk signal in `trackbed:pr:triage-risk` and the removed-coverage check in `trackbed:pr-test-analyzer`: Informed by the pre-merge check for weakened tests in Daniel Moka's [article on building a software factory](https://x.com/dmokafa/status/2122591275845112164).
 - `trackbed:git:commit-message`: From [getsentry/skills](https://github.com/getsentry/skills/blob/main/plugins/sentry-skills/skills/commit/SKILL.md).
