@@ -177,12 +177,13 @@ A direct invocation on a fresh branch keeps unpublished commits that already fol
 
 For a change a reviewer can see, `/trackbed:pr:create` tries to put before and after screenshots in the description, side by side. `gh pr create --attach` uploads them, so it needs GitHub CLI 2.102 or later and a github.com repository.
 
-- **After.** `trackbed:pr:generate-description` captures the changed screen from a running local app. When nothing is running, it starts the app once, but only with the base branch's unchanged development command, with dependencies already installed and no install, migration, or credential step.
-- **Before.** It never runs the old version. It uses an image you pass, an image on the linked issue, a URL you named for the old version, or an old state the current app can still show. Otherwise the description gets the after image and one sentence about the old state.
+- **Reuse.** The generator checks media from the implementation and QA handoffs and Git-ignored files under `.context/`, `.trackbed/copy-review/`, and earlier `.trackbed/pr-evidence/` runs. It uses route and state notes saved alongside Browse screenshots and inspects each capture before staging it. Auto cleanup preserves reusable media and its notes through shipping.
+- **After.** If the changed state lacks evidence, the generator captures it from a confirmed preview or a running local app. When nothing is running, it can start a local app once with the base branch's unchanged development command, with dependencies already installed and no install, migration, or credential step.
+- **Before.** It looks for a matching image even when it reuses the after image. It can use a verified previous capture, an image you pass, an image on the linked issue, a URL you named for the old version, or an old state the current app can still show. Without a before image, the description gets the after image and one sentence about the old state.
 - **Video.** Only for motion or a multi-step interaction a still image cannot show.
 - **Your own files.** Pass `--attach before.png --attach after.png`, starting each alt text or file name with `Before` or `After` to pair them. A file inside the repository must be committed or ignored, or the run stops, because the run would otherwise commit it.
 
-A failed capture or upload never blocks the Pull Request; the closing message says what was attached or why nothing was. Capture uses only an app served from this checkout, and it reports any file it leaves in the worktree. Pass `--no-capture` to skip it. Files are staged under `.trackbed/pr-evidence/`, which Git ignores locally; `trackbed:workflow:cleanup-artifacts` removes them.
+A failed automatic capture or upload still lets the Pull Request go through. The closing message says what was attached and names the directory if media remains available for manual upload. Pass `--no-capture` to skip automatic reuse and capture while keeping any explicit `--attach` files. Files are staged under `.trackbed/pr-evidence/`, which Git ignores locally. Interactive `trackbed:workflow:cleanup-artifacts` can remove them.
 
 ### Artifacts
 

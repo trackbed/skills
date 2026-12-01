@@ -20,7 +20,7 @@ Parse `$ARGUMENTS` for flags:
 - `--base-commit <oid>`: Pin diff computation to a caller-validated full commit OID while retaining branch metadata from `--base`.
 - `--linear-issue <ISSUE-ID>`: Use a caller-validated Linear identifier as the authoritative issue context. Validate `[A-Za-z0-9]+-[0-9]+`, normalize it to uppercase, and do not replace it with a branch-name substring.
 - `--independent-review-line <line>`: Read `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/independent-review.md` and validate the bounded, inert review record before repository work. Store it as `INDEPENDENT_REVIEW_LINE`; default to absent. Reject duplicate, missing, or malformed values, use only with `--no-update`, and reject it with `--check`. Preserve it byte-for-byte as publication evidence; it never enables a review or supplies provider consent.
-- `--no-capture`: Do not take screenshots or recordings. Evidence a caller already staged is still used.
+- `--no-capture`: Skip automatic media reuse and capture. Evidence a caller already staged is still used.
 - `--evidence-manifest <path>`: Orchestration flag for `trackbed:pr:create`, which staged the `--attach` files in this evidence manifest and will upload every entry. Add captures to it and reference its images in the body. Accept it only with `--no-update`, and require an absolute path; the evidence helper checks the rest.
 - `--check`: Check mode. Compare the open PR's current title and body against the branch diff and report drift instead of generating a description. Report-only unless a direct user confirms an update: with `--no-update` it never prompts, and without it a direct user invocation is offered a confirmed (y/N) update after Important or Critical drift.
 - `--strict`: Check mode only. Also report Suggestion-level drift, including body claims that cannot be tied to a diff hunk and accuracy-adjacent clarity-check failures. Default check mode is loose: only contradictions, material omissions, and missing risk callouts surface.
@@ -156,7 +156,7 @@ Read the context-gathering procedure from `references/context-gathering.md` and 
 
 ### Phase 2.6: Visual Evidence
 
-For a change a reviewer can see, try to add before and after screenshots, and occasionally a short video. Read `references/visual-evidence.md` and follow it. Its evidence helper is `${CLAUDE_PLUGIN_ROOT}/scripts/pr-evidence.py` and its URL detector is `${CLAUDE_PLUGIN_ROOT}/scripts/dev-server/detect-url.sh`. Capture never blocks the description: a step that cannot run safely is skipped with its reason. This phase runs in every mode except check mode, and it never prompts.
+For a change a reviewer can see, look for screenshots or recordings from the implementation and QA before taking new ones. Read `references/visual-evidence.md` and follow it. Its evidence helper is `${CLAUDE_PLUGIN_ROOT}/scripts/pr-evidence.py` and its URL detector is `${CLAUDE_PLUGIN_ROOT}/scripts/dev-server/detect-url.sh`. Evidence reuse and capture are best effort. This phase runs in every mode except check mode, and it never prompts.
 
 ### Phase 3: Description Generation
 
