@@ -135,6 +135,8 @@ Take a page snapshot (DOM state / accessibility tree) using the detected MCP's s
 
 If `CAPTURE_SCREENSHOT` is enabled, capture a visual screenshot using the detected MCP's screenshot tool (see `references/mcp-tool-reference.md`).
 
+For a screenshot of the current app suitable for review, use the tool's file output when available. Use `.context/browse/` when `.context/` exists, Git ignores `.context/browse/`, and neither path is a symlink. Create the `browse/` child if needed and make a unique run directory under it with `mktemp -d`. Otherwise use a private temporary directory outside the checkout. Use agent-chosen filenames and verify the resulting local file exists before reporting it. Keep private or sensitive screens inline and skip saving them.
+
 If screenshot capture fails: warn and continue with remaining steps.
 
 ```
@@ -158,7 +160,7 @@ After each interaction:
 
 1. Wait for any resulting page changes
 2. Take a new snapshot to verify the result
-3. Optionally take a screenshot if `CAPTURE_SCREENSHOT` is enabled
+3. Optionally take a screenshot if `CAPTURE_SCREENSHOT` is enabled, with the same file handling as Step 6
 
 **Before/after state comparison:** When verifying that an interaction had the expected effect, use this pattern:
 
@@ -196,7 +198,9 @@ Warning: Could not read {console messages | network requests}. Skipping.
 
 ### Step 9: Present Results
 
-Present all captured evidence inline. Browse is a tool, not a report generator â€” no file artifact is created.
+Present the findings inline and include local paths to any saved screenshots.
+
+For screenshots saved under `.context/browse/`, write an `evidence.json` file in the same run directory. Store a JSON array with one object per screenshot: `file` is the basename, `route` is the page path without query or fragment, and `state` describes what was verified on the screen. Omit sensitive values. This file carries the screenshot context into a later PR run.
 
 **Format:**
 
@@ -210,7 +214,7 @@ Present all captured evidence inline. Browse is a tool, not a report generator â
 {Summary of key page elements from Step 5 snapshot}
 
 ### Screenshot
-{Describe what the screenshot shows â€” layout, visible content, UI state}
+{Describe what the screenshot shows, and give the absolute local file path for each saved state}
 
 ### Console Output
 {Console messages, grouped by level: errors first, then warnings, then info/log}
@@ -227,11 +231,10 @@ Present all captured evidence inline. Browse is a tool, not a report generator â
 
 **Key rules:**
 
-- Present screenshots described inline (the MCP tools handle the visual rendering)
+- Describe each screenshot and give its local path when saved. When passing it to QA or another agent, carry the path, route, and captured state together.
 - Show console errors and warnings prominently
 - Summarize network requests rather than listing every single one
 - Highlight anything unexpected or problematic
-- No file output â€” results are presented directly in the conversation
 
 ## Security boundaries
 

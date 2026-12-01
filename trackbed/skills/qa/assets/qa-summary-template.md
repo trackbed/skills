@@ -23,4 +23,6 @@ After writing the report, display an inline summary in this shape:
 Score: {baseline_score} -> {current_score} ({+N / -N}) Fixed: {N} | Not re-checked: {N} | New: {N} | Persistent: {N}
 
 Report output: {inline reply | absolute report path} {If blockers found: "Fix blockers and re-run: /trackbed:qa <url>"}
+
+{If screenshot files were saved, list each absolute path with its route and captured state.}
 ```

@@ -231,7 +231,7 @@ Degrade to code-only analysis using `references/code-only-fallback.md`. Preserve
 
 For each tested page/route, collect:
 
-- **Screenshot** — visual state from browse (describes what the screenshot shows)
+- **Screenshot** — the route and state shown, plus the exact local file path from browse when available. Carry the absolute path in the conversation handoff for PR creation. In the report, use a workspace-relative path for captures in the workspace.
 - **Console errors/warnings** — grouped by severity (errors first, then warnings)
 - **Failed network requests** — classify per the triage ladder below
 - **Interaction results** — outcome of any interactions performed
