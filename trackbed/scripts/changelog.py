@@ -37,6 +37,51 @@ class ChangelogHistoryError(RuntimeError):
     """Raised when git history cannot be read for changelog generation."""
 
 
+class ChangelogSectionError(ValueError):
+    """Raised when a release has no usable changelog section."""
+
+
+_LINK_LABEL = re.compile(r"\[((?:\\[^\n]|[^\[\]\\\n])+)\]")
+_LINK_REFERENCE_DEFINITION = re.compile(
+    rf"""
+    ^[ ]{{0,3}}{_LINK_LABEL.pattern}:[ \t]*(?:\n[ \t]*)?
+    (?:<[^<>\n]*>|[^<\s]\S*)
+    (?:
+        (?:[ \t]+|[ \t]*\n[ \t]*)
+        (?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\((?:\\.|[^()\\\n])*\))
+    )?
+    [ \t]*$
+    """,
+    re.MULTILINE | re.VERBOSE,
+)
+
+
+def _normalize_link_label(label: str) -> str:
+    return " ".join(label.split()).casefold()
+
+
+def extract_release_section(content: str, version: str) -> str:
+    """Return the version heading, notes, and the link definitions they use."""
+    pattern = rf"^## \[{re.escape(version)}\].*?(?=^ {{0,3}}##(?:[ \t]|$)|\Z)"
+    match = re.search(pattern, content, re.MULTILINE | re.DOTALL)
+    if not match:
+        raise ChangelogSectionError(f"Missing changelog section for {version}")
+    section = _LINK_REFERENCE_DEFINITION.sub("", match.group(0)).strip()
+    notes = section.partition("\n")[2]
+    if not any(line.strip() and not line.lstrip().startswith("#") for line in notes.splitlines()):
+        raise ChangelogSectionError(f"Empty changelog section for {version}")
+
+    labels = {_normalize_link_label(reference.group(1)) for reference in _LINK_LABEL.finditer(section)}
+    definitions: dict[str, str] = {}
+    for definition in _LINK_REFERENCE_DEFINITION.finditer(content):
+        label = _normalize_link_label(definition.group(1))
+        if label in labels:
+            definitions.setdefault(label, definition.group(0))
+    if definitions:
+        return section + "\n\n" + "\n".join(definitions.values())
+    return section
+
+
 def _git_log_error_message(exc: subprocess.CalledProcessError) -> str:
     details = (exc.stderr or exc.stdout or "").strip()
     lower_details = details.lower()
@@ -405,7 +450,8 @@ def generate_changelog(
     """
     Main entry point for changelog generation.
 
-    Returns True if changelog was updated, False if version already exists.
+    Returns True when a section is generated (including previews), False when
+    the version already exists or there are no entries to add.
     When fail_on_history_error is true, git history read failures are raised so
     callers that require a changelog can abort instead of treating them as no-op.
     """
