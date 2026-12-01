@@ -10,7 +10,7 @@ The site renders sources that already exist in this repository. No page content 
 | --- | --- |
 | Home, Start Here, Workflows, the Skills and Agents overviews, Reference | `##` sections of the root `README.md` |
 | Guides | The user-facing guides under `trackbed/docs/` |
-| One page per skill and agent | `trackbed/docs/component-catalog.json` for the list, each component's frontmatter, and the README summaries in `trackbed/scripts/synced-contracts.yaml` |
+| One page per skill and agent | `trackbed/docs/component-catalog.json` for the list, `trackbed/docs/frontmatter-manifest.json` for metadata, and the README summaries in `trackbed/scripts/synced-contracts.yaml` |
 | The arguments, options, examples, and results on a skill's page | That skill's [usage guide](#usage-guides) under `trackbed/docs/usage/` |
 
 `npm run sync` writes the pages to `src/content/docs/` and the sidebar to `src/generated/site.json`. Both are git-ignored and rebuilt on every run. On the way it:
@@ -69,7 +69,7 @@ An image under `site/public/` is served by the site, and the README or a guide c
 
 ## Placing new material
 
-[scripts/lib/config.mjs](scripts/lib/config.mjs) lists which README sections and guides become pages and which stay on GitHub. A new README `##` section or a new `trackbed/docs/*.md` file fails the sync until it is added to one of the two lists, so nothing lands on the site or is left off it by accident. New skills and agents need nothing: they appear once the component catalog lists them.
+[scripts/lib/config.mjs](scripts/lib/config.mjs) lists which README sections and guides become pages and which stay on GitHub. A new README `##` section or a new `trackbed/docs/*.md` file fails the sync until it is added to one of the two lists, so nothing lands on the site or is left off it by accident. New skills and agents appear automatically after you regenerate the frontmatter manifest and component catalog.
 
 ## Commands
 

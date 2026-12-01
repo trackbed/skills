@@ -1,10 +1,13 @@
 // @ts-check
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
-import { CATALOG_PATH, REGISTRY_PATH } from "./config.mjs";
-import { splitFrontmatter } from "./markdown.mjs";
+import {
+  CATALOG_PATH,
+  FRONTMATTER_MANIFEST_PATH,
+  REGISTRY_PATH,
+} from "./config.mjs";
 
 /**
  * @typedef {object} Component
@@ -36,6 +39,14 @@ import { splitFrontmatter } from "./markdown.mjs";
  */
 
 /** @typedef {{summaries: Record<string, string>}} SummaryRegistry */
+
+/** @typedef {{
+ *   description: string,
+ *   "argument-hint"?: string,
+ *   "trackbed-platforms"?: string[],
+ *   disallowedTools?: string | string[],
+ *   model?: string
+ * }} ComponentFrontmatter */
 
 /** A qualified skill or agent name, such as `trackbed:pr:create`. */
 export const COMPONENT_NAME = "trackbed:[a-z0-9]+(?:[:-][a-z0-9]+)*";
@@ -79,7 +90,7 @@ function shortName(name) {
 
 /**
  * Load every shipped skill and agent. The component catalog says which
- * components exist, each component's own file supplies its frontmatter, and
+ * components exist, the manifest supplies their frontmatter, and
  * the README summaries come from the registry the README rows are synced from.
  *
  * @param {string} repoRoot
@@ -91,18 +102,35 @@ export function loadComponents(repoRoot) {
     readFileSync(path.join(repoRoot, repoPath), "utf8");
   /** @type {Catalog} */
   const catalog = JSON.parse(read(CATALOG_PATH));
+  /** @type {{components: Record<string, {frontmatter: ComponentFrontmatter} | undefined>}} */
+  const { components } = JSON.parse(read(FRONTMATTER_MANIFEST_PATH));
   /** @type {{readme_skill_sync: SummaryRegistry, readme_agent_sync: SummaryRegistry}} */
   const registry = parseYaml(read(REGISTRY_PATH));
 
+  /** @param {string} repoPath */
+  const frontmatterFor = (repoPath) => {
+    if (
+      !statSync(path.join(repoRoot, repoPath), {
+        throwIfNoEntry: false,
+      })?.isFile()
+    ) {
+      throw new Error(
+        `${CATALOG_PATH} references missing component source ${repoPath}`,
+      );
+    }
+    const key = path.posix.relative("trackbed", repoPath);
+    const frontmatter = components[key]?.frontmatter;
+    if (typeof frontmatter?.description !== "string") {
+      throw new Error(
+        `${FRONTMATTER_MANIFEST_PATH} has no frontmatter description for ${repoPath}`,
+      );
+    }
+    return frontmatter;
+  };
+
   /** @type {Skill[]} */
   const skills = catalog.skills.map((entry) => {
-    /** @type {{data: {
-     *   description: string,
-     *   "argument-hint"?: string,
-     *   "user-invocable"?: boolean,
-     *   "trackbed-platforms"?: string[]
-     * }}} */
-    const { data } = splitFrontmatter(read(entry.path));
+    const data = frontmatterFor(entry.path);
     const short = shortName(entry.name);
     return {
       name: entry.name,
@@ -112,7 +140,8 @@ export function loadComponents(repoRoot) {
       invocation: entry.invocation,
       description: data.description,
       argumentHint: data["argument-hint"] ?? null,
-      userInvocable: data["user-invocable"] !== false,
+      userInvocable:
+        entry.invocation === "User" || entry.invocation === "User, Auto",
       hosts: data["trackbed-platforms"] ?? ALL_HOSTS,
       summary: requireSummary(registry.readme_skill_sync.summaries, entry.name),
       mentions: findComponentNames(
@@ -123,12 +152,7 @@ export function loadComponents(repoRoot) {
 
   /** @type {Agent[]} */
   const agents = catalog.agents.map((entry) => {
-    /** @type {{data: {
-     *   description: string,
-     *   disallowedTools?: string | string[],
-     *   model?: string
-     * }}} */
-    const { data } = splitFrontmatter(read(entry.path));
+    const data = frontmatterFor(entry.path);
     const disallowed = new Set(
       [data.disallowedTools ?? []]
         .flat()

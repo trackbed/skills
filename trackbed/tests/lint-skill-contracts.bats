@@ -193,6 +193,12 @@ EOF
 <!-- END SOURCE-SYNCED HOOK ROWS -->
 EOF
   write_component_catalog_registry
+  write_fixture_frontmatter_manifest
+}
+
+write_fixture_frontmatter_manifest() {
+  python3 "$BATS_TEST_DIRNAME/../scripts/generate-frontmatter-manifest.py" \
+    --plugin-root "$TMP_ROOT/trackbed" --write
 }
 
 catalog_path() {
@@ -711,6 +717,13 @@ EOF
 ## Agents
 EOF
   write_readme_skill_sync_registry
+  write_fixture_frontmatter_manifest
+  write_reference_skill \
+    "$TMP_ROOT/trackbed/skills/sample/SKILL.md" \
+    "sample" \
+    "A different source description" \
+    "true" \
+    "true"
 
   run python3 "$COMPONENT_GENERATOR" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml" --check
 
@@ -749,6 +762,7 @@ EOF
 ## Agents
 EOF
   write_readme_skill_sync_registry
+  write_fixture_frontmatter_manifest
 
   run python3 "$COMPONENT_GENERATOR" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml" --check
 
@@ -867,6 +881,8 @@ EOF
 }
 EOF
 
+  write_fixture_frontmatter_manifest
+
   run python3 "$COMPONENT_GENERATOR" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml" --write
 
   [ "$status" -eq 0 ]
@@ -884,6 +900,13 @@ EOF
 
 @test "component catalog indexes every component type by name and source path" {
   write_component_catalog_tree
+  write_reference_skill \
+    "$TMP_ROOT/trackbed/skills/sample/SKILL.md" \
+    "sample" \
+    "Sample skill description" \
+    "true" \
+    "true" \
+    "[target]"
 
   run python3 "$COMPONENT_GENERATOR" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml" --write
 
@@ -922,6 +945,7 @@ print(json.dumps(document["hooks"]))
     '"true" # User invocation only' \
     'true' \
     "[target]"
+  write_fixture_frontmatter_manifest
 
   run python3 "$COMPONENT_GENERATOR" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml" --write
   [ "$status" -eq 0 ]
@@ -937,6 +961,7 @@ print(json.dumps(document["hooks"]))
     $'|-\n  true' \
     '"\x66alse" # Not in slash menu' \
     "[target]"
+  write_fixture_frontmatter_manifest
 
   run python3 "$COMPONENT_GENERATOR" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml" --write
   [ "$status" -eq 0 ]
