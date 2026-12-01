@@ -31,7 +31,6 @@ from lint_skill_contracts.checks.source_provenance import check_source_provenanc
 from lint_skill_contracts.checks.types import CheckResult, LintContext  # noqa: E402
 from lint_skill_contracts.checks.ui_relevance import check_ui_relevance_contracts, is_ui_relevant_path  # noqa: E402
 from lint_skill_contracts.frontmatter import (  # noqa: E402
-    expected_arguments,
     expected_invocation,
     frontmatter_boolean_value,
     frontmatter_type_errors,
@@ -52,6 +51,7 @@ from lint_skill_contracts.readme import (  # noqa: E402
     render_readme_component_sync,
     render_skill_reference_row,
     skill_component_sync,
+    skill_reference_from_frontmatter,
 )
 from lint_skill_contracts.readme_summaries import apply_readme_summaries  # noqa: E402
 from lint_skill_contracts.schema import DEFAULT_CONTRACT_SCHEMA  # noqa: E402
@@ -503,24 +503,26 @@ trackbed-platforms: [codex, .5]
             "Background",
         )
 
-    def test_expected_arguments_hides_non_user_invocable_skills(self) -> None:
+    def test_skill_reference_uses_decoded_argument_hints_for_user_invocable_skills(self) -> None:
         self.assertEqual(
-            expected_arguments(
+            skill_reference_from_frontmatter(
+                "sample",
                 {
-                    "user-invocable": "false",
+                    "user-invocable": False,
                     "argument-hint": "[path]",
-                }
-            ),
+                },
+            ).arguments,
             "\u2014",
         )
         self.assertEqual(
-            expected_arguments(
+            skill_reference_from_frontmatter(
+                "sample",
                 {
-                    "user-invocable": "true",
+                    "user-invocable": True,
                     "argument-hint": "'[path]'",
-                }
-            ),
-            "[path]",
+                },
+            ).arguments,
+            "'[path]'",
         )
 
 

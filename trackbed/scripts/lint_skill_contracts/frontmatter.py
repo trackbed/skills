@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from typing import Any
 
 from .schema import schema_skill_frontmatter_fields
-from .strings import is_empty_value, strip_quotes
+from .strings import strip_quotes
 
 _YAML_BOOLEAN_VALUES = {"true", "false"}
 _YAML_NULL_VALUES = {"", "null", "~"}
@@ -62,8 +63,9 @@ def parse_frontmatter(text: str) -> dict[str, str] | None:
     return frontmatter
 
 
-def parse_frontmatter_bool(frontmatter: dict[str, str], field: str) -> bool:
-    return strip_quotes(frontmatter.get(field, "")).lower() == "true"
+def parse_frontmatter_bool(frontmatter: Mapping[str, object], field: str) -> bool:
+    value = frontmatter.get(field)
+    return value is True or (isinstance(value, str) and strip_quotes(value).strip().lower() == "true")
 
 
 def frontmatter_boolean_value(text: str, field: str) -> bool | None:
@@ -752,7 +754,7 @@ def _decode_yaml_quoted_string(value: str) -> str | None:
 
 
 def expected_invocation(
-    frontmatter: dict[str, str],
+    frontmatter: Mapping[str, object],
     schema: dict[str, Any] | None = None,
 ) -> str:
     from .schema import skill_frontmatter_field_by_loader_property
@@ -779,27 +781,3 @@ def expected_invocation(
     if model_invocation_enabled:
         return "Background"
     return "Hidden"
-
-
-def expected_arguments(
-    frontmatter: dict[str, str],
-    schema: dict[str, Any] | None = None,
-) -> str:
-    from .schema import skill_frontmatter_field_by_loader_property
-
-    user_invocable_field = skill_frontmatter_field_by_loader_property(
-        "userInvocable",
-        "user-invocable",
-        schema,
-    )
-    argument_hint_field = skill_frontmatter_field_by_loader_property(
-        "argumentHint",
-        "argument-hint",
-        schema,
-    )
-    if not parse_frontmatter_bool(frontmatter, user_invocable_field):
-        return "—"
-    argument_hint = frontmatter.get(argument_hint_field)
-    if is_empty_value(argument_hint):
-        return "—"
-    return strip_quotes(str(argument_hint))

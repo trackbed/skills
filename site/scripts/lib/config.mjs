@@ -11,6 +11,8 @@ export const DEFAULT_BRANCH = "main";
 export const README_PATH = "README.md";
 export const PLUGIN_MANIFEST_PATH = "trackbed/.claude-plugin/plugin.json";
 export const CATALOG_PATH = "trackbed/docs/component-catalog.json";
+export const FRONTMATTER_MANIFEST_PATH =
+  "trackbed/docs/frontmatter-manifest.json";
 export const REGISTRY_PATH = "trackbed/scripts/synced-contracts.yaml";
 export const GUIDES_DIR = "trackbed/docs";
 /** One hand-written usage guide per user-invocable skill, named by its page. */

@@ -909,7 +909,7 @@ The shared plugin source lives in `trackbed/`; this root README is the canonical
 │   │   └── hooks.json
 │   ├── docs/                # Usage guides and reference docs
 │   │   ├── component-catalog.json  # Generated compact component index
-│   │   └── frontmatter-manifest.json  # Generated frontmatter the Codex converter reads
+│   │   └── frontmatter-manifest.json  # Generated component metadata
 │   └── README.md            # Pointer to this root README
 ├── .agents/skills/          # Local repository-maintenance skills
 ├── site/                    # Documentation site rendered from this README, the guides, and components
@@ -928,9 +928,9 @@ See [AGENTS.md](AGENTS.md) for detailed conventions. Quick reference:
 - **README summaries**: Give each new skill or agent a one-line summary of at most 160 characters under `summaries` in `readme_skill_sync` or `readme_agent_sync` in [synced-contracts.yaml](trackbed/scripts/synced-contracts.yaml). Hooks use `readme_hook_sync.descriptions`.
 - **External sources**: Record every adapted source in the skill's `references/sources.yaml` as `usage: inspiration` or `usage: copied`, following [External Sources and Rights](CONTRIBUTING.md#external-sources-and-rights). Use `/trackbed:skill:create` and `/trackbed:skill:review` for the detailed checks.
 
-The skill, agent, and hook table rows in this README and the compact [component catalog](trackbed/docs/component-catalog.json) are generated from component source metadata and the README summaries. Run `python3 trackbed/scripts/generate-component-reference.py --write` to refresh both, or `python3 trackbed/scripts/generate-component-reference.py --check` to validate without writing. `make -C trackbed skill-contracts` fails on drift and warns on README paragraphs of 500 characters or more.
+The [frontmatter manifest](trackbed/docs/frontmatter-manifest.json) supplies skill and agent metadata to the Codex converter, docs site, and component reference generator. After changing frontmatter, refresh the manifest first with `python3 trackbed/scripts/generate-frontmatter-manifest.py --write`.
 
-The Codex converter reads skill and agent frontmatter from the generated [frontmatter manifest](trackbed/docs/frontmatter-manifest.json). After changing frontmatter, run `python3 trackbed/scripts/generate-frontmatter-manifest.py --write`; `make -C trackbed skill-contracts` fails while the manifest is out of date.
+Run `python3 trackbed/scripts/generate-component-reference.py --write` to refresh the component tables in this README and the [component catalog](trackbed/docs/component-catalog.json). Pass `--check` to validate both without writing. `make -C trackbed skill-contracts` checks generated files for drift and warns on README paragraphs of 500 characters or more.
 
 ## Local Repository Maintenance
 

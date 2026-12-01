@@ -6,6 +6,7 @@ from typing import Any
 
 from .io import read_text, resolve
 from .readme import (
+    FrontmatterEntries,
     load_agent_references,
     load_hook_references,
     load_skill_references,
@@ -41,10 +42,11 @@ def skill_catalog_entries(
     registry: Registry,
     schema: dict[str, Any] | None,
     failures: list[str],
+    manifest: FrontmatterEntries | None = None,
 ) -> list[dict[str, str]]:
     config = skill_sync_config(registry["readme_skill_sync"])
     skills_relative = sync_relative_path(skill_source_directory(config))
-    references = load_skill_references(root, skills_relative, failures, schema)
+    references = load_skill_references(root, skills_relative, failures, schema, manifest=manifest)
     return [
         {
             "name": name,
@@ -59,10 +61,11 @@ def agent_catalog_entries(
     root: Path,
     registry: Registry,
     failures: list[str],
+    manifest: FrontmatterEntries | None = None,
 ) -> list[dict[str, str]]:
     config = registry["readme_agent_sync"]
     agents_relative = config.get("agents_dir", "trackbed/agents")
-    references = load_agent_references(root, agents_relative, failures)
+    references = load_agent_references(root, agents_relative, failures, manifest=manifest)
     return [
         {"name": name, "path": f"{agents_relative}/{references[name].source_name}.md"} for name in sorted(references)
     ]
@@ -100,6 +103,7 @@ def component_catalog_document(
     registry: Registry,
     schema: dict[str, Any] | None,
     failures: list[str],
+    manifest: FrontmatterEntries | None = None,
 ) -> dict[str, Any] | None:
     config = registry["component_catalog"]
     relative = catalog_relative_path(config)
@@ -113,8 +117,8 @@ def component_catalog_document(
     document = {
         "generated_by": config.get("generated_by", DEFAULT_GENERATOR),
         "canonical_reference": config.get("canonical_reference", DEFAULT_CANONICAL_REFERENCE),
-        "skills": skill_catalog_entries(root, registry, schema, failures),
-        "agents": agent_catalog_entries(root, registry, failures),
+        "skills": skill_catalog_entries(root, registry, schema, failures, manifest),
+        "agents": agent_catalog_entries(root, registry, failures, manifest),
         "hooks": hook_catalog_entries(root, registry, failures),
     }
     if failures:
@@ -135,6 +139,8 @@ def render_component_catalog(
     root: Path,
     registry: Registry,
     schema: dict[str, Any] | None = None,
+    *,
+    manifest: FrontmatterEntries | None = None,
 ) -> tuple[str | None, str | None, list[str]]:
     """Render the compact catalog as (relative path, text, failures).
 
@@ -148,7 +154,7 @@ def render_component_catalog(
     if schema is None:
         schema = load_contract_schema(root, registry, failures)
     relative = catalog_relative_path(config)
-    document = component_catalog_document(root, registry, schema, failures)
+    document = component_catalog_document(root, registry, schema, failures, manifest)
     if document is None:
         return relative, None, failures
     return relative, render_component_catalog_text(document), failures

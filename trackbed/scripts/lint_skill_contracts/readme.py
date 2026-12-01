@@ -3,12 +3,11 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Any, cast
 
 from .frontmatter import (
-    expected_arguments,
     expected_invocation,
     frontmatter_boolean_value,
     frontmatter_string_value,
@@ -26,6 +25,8 @@ from .readme_summaries import apply_readme_summaries, readme_summaries_configure
 from .registry_types import Registry
 from .schema import load_contract_schema, skill_frontmatter_field_by_loader_property
 from .strings import is_empty_value, shorten
+
+FrontmatterEntries = Mapping[str, object]
 
 
 @dataclass(frozen=True)
@@ -55,7 +56,7 @@ class HookReference:
 
 def skill_reference_from_frontmatter(
     name: str,
-    frontmatter: dict[str, str],
+    frontmatter: Mapping[str, object],
     schema: dict[str, Any] | None = None,
 ) -> SkillReference:
     user_invocable_field = skill_frontmatter_field_by_loader_property(
@@ -64,13 +65,15 @@ def skill_reference_from_frontmatter(
         schema,
     )
     invocable_name = qualified_name(name)
-    display_name = f"/{invocable_name}" if parse_frontmatter_bool(frontmatter, user_invocable_field) else invocable_name
+    user_invocable = parse_frontmatter_bool(frontmatter, user_invocable_field)
+    description = frontmatter.get("description")
+    hint = frontmatter.get(skill_frontmatter_field_by_loader_property("argumentHint", "argument-hint", schema))
     return SkillReference(
         name=invocable_name,
-        display_name=display_name,
+        display_name=f"/{invocable_name}" if user_invocable else invocable_name,
         invocation=expected_invocation(frontmatter, schema),
-        arguments=expected_arguments(frontmatter, schema),
-        description=frontmatter.get("description", ""),
+        arguments=hint if user_invocable and isinstance(hint, str) and hint.strip() else "—",
+        description=description if isinstance(description, str) else "",
         source_name=name,
     )
 
@@ -181,58 +184,83 @@ def readme_component_rows(
     return rows
 
 
+def reference_frontmatter(
+    root: Path,
+    path: Path,
+    label: str,
+    failures: list[str],
+    manifest: FrontmatterEntries | None,
+    *,
+    text_fields: tuple[str, ...] = ("name", "description"),
+    boolean_fields: tuple[str, ...] = (),
+) -> Mapping[str, object] | None:
+    relative = rel(path, root)
+    if manifest is not None:
+        entry = manifest.get(rel(path, root / "trackbed"))
+        frontmatter = entry.get("frontmatter") if isinstance(entry, dict) else None
+        if isinstance(frontmatter, dict) and frontmatter:
+            return frontmatter
+        failures.append(
+            f"{label}: no frontmatter manifest entry for {relative}; "
+            "run python3 trackbed/scripts/generate-frontmatter-manifest.py --write"
+        )
+        return None
+
+    text = read_text(path)
+    frontmatter = parse_frontmatter(text)
+    if frontmatter is None:
+        failures.append(f"{label}: {relative} is missing YAML frontmatter")
+        return None
+    decoded: dict[str, object] = {field: frontmatter_string_value(text, field) for field in text_fields}
+    for field in boolean_fields:
+        value = frontmatter_boolean_value(text, field)
+        decoded[field] = value if value is not None else frontmatter.get(field)
+    return decoded
+
+
 def load_skill_references(
     root: Path,
     skills_relative: str | PurePath,
     failures: list[str],
     schema: dict[str, Any] | None = None,
+    *,
+    manifest: FrontmatterEntries | None = None,
 ) -> dict[str, SkillReference]:
     skills_dir = resolve(root, skills_relative)
     if not skills_dir.exists():
         failures.append(f"readme skill sync: registered path is missing: {skills_relative}")
         return {}
 
+    hint_field = skill_frontmatter_field_by_loader_property("argumentHint", "argument-hint", schema)
+    user_field = skill_frontmatter_field_by_loader_property("userInvocable", "user-invocable", schema)
+    disable_field = skill_frontmatter_field_by_loader_property(
+        "disableModelInvocation", "disable-model-invocation", schema
+    )
     references: dict[str, SkillReference] = {}
     for path in sorted(skills_dir.iterdir()):
         skill_path = path / "SKILL.md"
         if not path.is_dir() or not skill_path.is_file():
             continue
-        text = read_text(skill_path)
-        frontmatter = parse_frontmatter(text)
-        relative = rel(skill_path, root)
+        frontmatter = reference_frontmatter(
+            root,
+            skill_path,
+            "readme skill sync",
+            failures,
+            manifest,
+            text_fields=("name", "description", hint_field),
+            boolean_fields=(user_field, disable_field),
+        )
         if frontmatter is None:
-            failures.append(f"readme skill sync: {relative} is missing YAML frontmatter")
             continue
         name = path.name
-        frontmatter_name = frontmatter_string_value(text, "name")
+        frontmatter_name = frontmatter.get("name")
         if frontmatter_name and frontmatter_name != name:
             failures.append(
-                f"readme skill sync: {relative} frontmatter name {frontmatter_name!r} "
+                f"readme skill sync: {rel(skill_path, root)} frontmatter name {frontmatter_name!r} "
                 f"does not match skill directory {name!r}"
             )
             continue
-        for loader_property, fallback in (
-            ("userInvocable", "user-invocable"),
-            ("disableModelInvocation", "disable-model-invocation"),
-        ):
-            field = skill_frontmatter_field_by_loader_property(loader_property, fallback, schema)
-            value = frontmatter_boolean_value(text, field)
-            if value is not None:
-                frontmatter[field] = "true" if value else "false"
-        for field in (
-            "description",
-            skill_frontmatter_field_by_loader_property("argumentHint", "argument-hint", schema),
-        ):
-            scalar_value = frontmatter_string_value(text, field)
-            if scalar_value is not None:
-                frontmatter[field] = scalar_value
         reference = skill_reference_from_frontmatter(name, frontmatter, schema)
-        hint = frontmatter_string_value(
-            text, skill_frontmatter_field_by_loader_property("argumentHint", "argument-hint", schema)
-        )
-        user_field = skill_frontmatter_field_by_loader_property("userInvocable", "user-invocable", schema)
-        if frontmatter_boolean_value(text, user_field) and hint is not None and hint.strip():
-            reference = replace(reference, arguments=hint)
         references[reference.name] = reference
     return references
 
@@ -241,6 +269,8 @@ def load_agent_references(
     root: Path,
     agents_relative: str,
     failures: list[str],
+    *,
+    manifest: FrontmatterEntries | None = None,
 ) -> dict[str, AgentReference]:
     agents_dir = resolve(root, agents_relative)
     if not agents_dir.exists():
@@ -249,22 +279,20 @@ def load_agent_references(
 
     references: dict[str, AgentReference] = {}
     for path in sorted(agents_dir.glob("*.md")):
-        text = read_text(path)
-        frontmatter = parse_frontmatter(text)
+        frontmatter = reference_frontmatter(root, path, "readme agent sync", failures, manifest)
         relative = rel(path, root)
         if frontmatter is None:
-            failures.append(f"readme agent sync: {relative} is missing YAML frontmatter")
             continue
         name = path.stem
-        frontmatter_name = frontmatter_string_value(text, "name")
+        frontmatter_name = frontmatter.get("name")
         if frontmatter_name and frontmatter_name != name:
             failures.append(
                 f"readme agent sync: {relative} frontmatter name {frontmatter_name!r} "
                 f"does not match agent file {name!r}"
             )
             continue
-        description = frontmatter_string_value(text, "description") or ""
-        if is_empty_value(description):
+        description = frontmatter.get("description")
+        if not isinstance(description, str) or is_empty_value(description):
             failures.append(f"readme agent sync: {relative} is missing frontmatter description")
             continue
         references[qualified_name(name)] = AgentReference(
@@ -523,12 +551,19 @@ def skill_source_directory(config: Mapping[str, object]) -> object:
     return config.get("skills_dir", "trackbed/skills")
 
 
-def skill_component_sync(root: Path, config: Mapping[str, object], schema: dict[str, Any] | None) -> ComponentSync:
+def skill_component_sync(
+    root: Path,
+    config: Mapping[str, object],
+    schema: dict[str, Any] | None,
+    manifest: FrontmatterEntries | None = None,
+) -> ComponentSync:
     label = "readme skill sync"
     skills_relative = skill_source_directory(config)
 
     def load(failures: list[str]) -> dict[str, Any]:
-        references = load_skill_references(root, sync_relative_path(skills_relative), failures, schema)
+        references = load_skill_references(
+            root, sync_relative_path(skills_relative), failures, schema, manifest=manifest
+        )
         return apply_readme_summaries(label, "skill", references, config, failures)
 
     return ComponentSync(
@@ -556,12 +591,14 @@ def skill_component_sync(root: Path, config: Mapping[str, object], schema: dict[
     )
 
 
-def agent_component_sync(root: Path, config: dict[str, Any]) -> ComponentSync:
+def agent_component_sync(
+    root: Path, config: dict[str, Any], manifest: FrontmatterEntries | None = None
+) -> ComponentSync:
     label = "readme agent sync"
     agents_relative = config.get("agents_dir", "trackbed/agents")
 
     def load(failures: list[str]) -> dict[str, Any]:
-        references = load_agent_references(root, agents_relative, failures)
+        references = load_agent_references(root, agents_relative, failures, manifest=manifest)
         return apply_readme_summaries(label, "agent", references, config, failures)
 
     return ComponentSync(
@@ -598,14 +635,19 @@ def hook_component_sync(root: Path, config: dict[str, Any]) -> ComponentSync:
     )
 
 
-def component_syncs(root: Path, registry: Registry, schema: dict[str, Any] | None) -> list[ComponentSync]:
+def component_syncs(
+    root: Path,
+    registry: Registry,
+    schema: dict[str, Any] | None,
+    manifest: FrontmatterEntries | None = None,
+) -> list[ComponentSync]:
     syncs: list[ComponentSync] = []
     skill_config = registry.get("readme_skill_sync")
     if skill_config:
-        syncs.append(skill_component_sync(root, skill_sync_config(skill_config), schema))
+        syncs.append(skill_component_sync(root, skill_sync_config(skill_config), schema, manifest))
     agent_config = registry.get("readme_agent_sync")
     if agent_config:
-        syncs.append(agent_component_sync(root, agent_config))
+        syncs.append(agent_component_sync(root, agent_config, manifest))
     hook_config = registry.get("readme_hook_sync")
     if hook_config:
         syncs.append(hook_component_sync(root, hook_config))
@@ -676,6 +718,8 @@ def readme_relative_for_component_sync(
 def render_readme_component_sync(
     root: Path,
     registry: Registry,
+    *,
+    manifest: FrontmatterEntries | None = None,
 ) -> tuple[str | None, list[str]]:
     failures: list[str] = []
     schema = load_contract_schema(root, registry, failures)
@@ -688,7 +732,7 @@ def render_readme_component_sync(
         return None, [f"component reference sync: registered path is missing: {readme_relative}"]
 
     rendered: str | None = read_text(readme_path)
-    for sync in component_syncs(root, registry, schema):
+    for sync in component_syncs(root, registry, schema, manifest):
         if rendered is None:
             break
         rendered = sync.render(rendered, failures)

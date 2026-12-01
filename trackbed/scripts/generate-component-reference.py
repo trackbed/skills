@@ -2,8 +2,8 @@
 """Synchronize generated component reference output from component sources.
 
 By default this command checks whether the README component rows and the
-compact component catalog match the source metadata in each `SKILL.md`, agent
-file, and hook manifest entry, plus the README summaries registered in
+compact component catalog match the skill and agent metadata in the frontmatter
+manifest, the hook manifest entries, and the README summaries registered in
 synced-contracts.yaml. Pass --write to update both in place.
 """
 
@@ -13,7 +13,7 @@ import argparse
 from pathlib import Path
 
 from lint_skill_contracts.catalog import render_component_catalog
-from lint_skill_contracts.io import load_registry
+from lint_skill_contracts.io import load_json_object, load_registry
 from lint_skill_contracts.readme import readme_relative_for_component_sync, render_readme_component_sync
 
 
@@ -64,29 +64,35 @@ def main() -> int:
     registry_path = args.registry.resolve()
     registry = load_registry(registry_path)
 
-    rendered, failures = render_readme_component_sync(root, registry)
-    if failures:
-        report_failures("component reference sync failed:", failures)
-        return 1
-    if rendered is None:
+    failures: list[str] = []
+    readme_relative = readme_relative_for_component_sync(registry, failures)
+    if failures or readme_relative is None:
         report_failures(
             "component reference sync failed:",
-            ["component reference sync did not produce rendered content"],
+            failures or ["component reference sync did not produce rendered content"],
         )
         return 1
 
-    path_failures: list[str] = []
-    readme_relative = readme_relative_for_component_sync(registry, path_failures)
-    if readme_relative is None:
+    manifest: dict[str, object] | None = None
+    if "readme_skill_sync" in registry or "readme_agent_sync" in registry:
+        manifest_path = root / "trackbed/docs/frontmatter-manifest.json"
+        components = load_json_object(manifest_path, "frontmatter manifest").get("components")
+        if not isinstance(components, dict):
+            report_failures("component reference sync failed:", [f"{manifest_path}: missing components object"])
+            return 1
+        manifest = components
+
+    rendered, failures = render_readme_component_sync(root, registry, manifest=manifest)
+    if failures or rendered is None:
         report_failures(
             "component reference sync failed:",
-            path_failures or ["component reference sync did not resolve a README path"],
+            failures or ["component reference sync did not produce rendered content"],
         )
         return 1
     readme_path = (root / readme_relative).resolve()
     current = readme_path.read_text(encoding="utf-8")
 
-    catalog_relative, catalog_rendered, catalog_failures = render_component_catalog(root, registry)
+    catalog_relative, catalog_rendered, catalog_failures = render_component_catalog(root, registry, manifest=manifest)
     if catalog_failures:
         report_failures("component reference sync failed:", catalog_failures)
         return 1

@@ -7,6 +7,7 @@ import { buildSite } from "../lib/build-site.mjs";
 import {
   AGENTS_PAGE,
   CATALOG_PATH,
+  FRONTMATTER_MANIFEST_PATH,
   GUIDE_PAGES,
   GUIDES_DIR,
   HOME_TAB_TITLE,
@@ -113,7 +114,11 @@ function readmeText({
  * guide that config.mjs places, two skills, and one agent. Its content is
  * fixed here, so these tests do not move when the real documentation does.
  */
-function fixtureRepo(t, overrides = {}) {
+function fixtureRepo(
+  t,
+  overrides = {},
+  { disallowedTools = "Write, Edit, NotebookEdit" } = {},
+) {
   const root = mkdtempSync(path.join(tmpdir(), "trackbed-site-fixture-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
 
@@ -162,40 +167,39 @@ function fixtureRepo(t, overrides = {}) {
         summaries: { "trackbed:code-reviewer": "Reviews recent code." },
       },
     }),
-    [CREATE]: [
-      "---",
-      "name: pr:create",
-      'description: "Publish a PR with <ISSUE-ID> and *care*. Use when delegated by trackbed:git:commit-message, not by trackbed:pr:create itself or `trackbed:git:commit-message`."',
-      'argument-hint: "[--draft] [--base <branch>]"',
-      "user-invocable: true",
-      "---",
-      "",
-      "Hand the diff to trackbed:code-reviewer first.",
-      "",
-    ].join("\n"),
+    [FRONTMATTER_MANIFEST_PATH]: JSON.stringify({
+      components: {
+        [path.posix.relative("trackbed", CREATE)]: {
+          frontmatter: {
+            description:
+              "Publish a PR with <ISSUE-ID> and *care*. Use when delegated by trackbed:git:commit-message, not by trackbed:pr:create itself or `trackbed:git:commit-message`.",
+            "argument-hint": "[--draft] [--base <branch>]",
+            "user-invocable": true,
+          },
+        },
+        [path.posix.relative("trackbed", COMMIT)]: {
+          frontmatter: {
+            description: "Write commit messages.",
+            "user-invocable": "False",
+            "trackbed-platforms": ["claude-code"],
+          },
+        },
+        [path.posix.relative("trackbed", REVIEWER)]: {
+          frontmatter: {
+            description: "Reviews code.",
+            model: "inherit",
+            disallowedTools,
+          },
+        },
+      },
+    }),
+    [CREATE]:
+      "Use trackbed:git:commit-message and hand the diff to trackbed:code-reviewer first.\n",
     "trackbed/skills/pr:create/references/notes.md":
       "Mentions trackbed:unknown:skill, which is not a component.\n",
     [CREATE_USAGE]: usageText(),
-    [COMMIT]: [
-      "---",
-      "name: git:commit-message",
-      "description: Write commit messages.",
-      "user-invocable: false",
-      "trackbed-platforms: [claude-code]",
-      "---",
-      "",
-      "Used by trackbed:pr:create.",
-      "",
-    ].join("\n"),
-    [REVIEWER]: [
-      "---",
-      "name: code-reviewer",
-      "description: Reviews code.",
-      "model: inherit",
-      "disallowedTools: Write, Edit, NotebookEdit",
-      "---",
-      "",
-    ].join("\n"),
+    [COMMIT]: "Used by trackbed:pr:create.\n",
+    [REVIEWER]: "Reviews fixture code.\n",
     ...overrides,
   };
 
@@ -212,7 +216,7 @@ function pageBodies(site) {
   return new Map(site.pages.map((page) => [page.slug, page.body]));
 }
 
-test("renders a skill page from its frontmatter, summary, usage guide, and mentions", (t) => {
+test("renders a skill page from the manifest, summary, usage guide, and mentions", (t) => {
   const site = buildSite(fixtureRepo(t));
   const page = site.pages.find(
     (candidate) => candidate.slug === "skills/pr-create",
@@ -497,15 +501,11 @@ test("keeps README text as text in the hero, which Starlight renders as HTML", (
 
 test("reads an agent as read-only only when both write tools are disallowed", (t) => {
   const agent = (disallowedTools) =>
-    pageBodies(
-      buildSite(
-        fixtureRepo(t, {
-          [REVIEWER]: `---\nname: code-reviewer\ndescription: Reviews code.\ndisallowedTools: ${disallowedTools}\n---\n`,
-        }),
-      ),
-    ).get("agents/code-reviewer");
+    pageBodies(buildSite(fixtureRepo(t, {}, { disallowedTools }))).get(
+      "agents/code-reviewer",
+    );
 
-  assert.match(agent("[Write, Edit]"), /\*\*Changes code:\*\* No/);
+  assert.match(agent(["Write", "Edit"]), /\*\*Changes code:\*\* No/);
   // "NotebookEdit" contains "Edit" but does not disallow it.
   assert.match(agent("Write, NotebookEdit"), /\*\*Changes code:\*\* Yes/);
 });
@@ -528,6 +528,14 @@ test("fails the sync when a source stops fitting the site", (t) => {
       JSON.stringify({ readme_skill_sync: { summaries: {} } }),
     ),
     /no README summary for trackbed:git:commit-message/,
+  );
+  assert.throws(
+    withFile(FRONTMATTER_MANIFEST_PATH, JSON.stringify({ components: {} })),
+    /frontmatter-manifest\.json has no frontmatter description for trackbed\/skills\/git:commit-message\/SKILL\.md/,
+  );
+  assert.throws(
+    withFile(REVIEWER, undefined),
+    /component-catalog\.json references missing component source trackbed\/agents\/code-reviewer\.md/,
   );
   // A skill the README's tables do not list has no category to sit under.
   assert.throws(
