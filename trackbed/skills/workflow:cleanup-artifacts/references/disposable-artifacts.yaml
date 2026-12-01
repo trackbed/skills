@@ -658,9 +658,19 @@
       "producer": "kramme:visual:demo-reel"
     },
     {
+      "id": "browse-screenshots",
+      "path": ".context/browse/",
+      "type": "dir",
+      "keep_in_auto": true,
+      "category": "working-dir",
+      "retention": "disposable",
+      "producer": "trackbed:browse"
+    },
+    {
       "id": "pr-evidence",
       "path": ".trackbed/pr-evidence/",
       "type": "dir",
+      "keep_in_auto": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:pr:generate-description"
@@ -669,6 +679,7 @@
       "id": "copy-review-screenshots",
       "path": ".trackbed/copy-review/",
       "type": "dir",
+      "keep_in_auto": true,
       "category": "working-dir",
       "retention": "disposable",
       "producer": "trackbed:code:copy-review"

@@ -46,6 +46,7 @@ Use it to test a running web app and get findings with evidence. It opens a few 
 
 - `QA_REPORT.md` in Git-ignored `.context/` in a Conductor workspace, or in the project root elsewhere. It includes every planned route with its result, findings numbered `QA-001`, `QA-002`, and so on with severity, steps to reproduce, expected and actual behavior, and a recommended fix, a health score from 0 to 100, and a recommendation of ready, not ready, or ready with caveats.
 - `QA_BASELINE.json` in the same report directory, including in inline runs. Later `--regression` runs look in both locations and use the latest baseline.
+- Local screenshot paths when the browser saves them. The conversation handoff includes each path with its route and UI state. For screenshots under `.context/browse/`, the same details stay alongside the files for later Pull Request creation.
 - A short summary in the conversation with the verdict and the number of findings per severity.
 
 The run asks before any action that could change shared data, such as submitting a form. Do not commit the two files; `trackbed:workflow:cleanup-artifacts` removes them.

@@ -911,6 +911,20 @@ docs/Pull_Request_Template/Feature.MD"
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
 }
 
+@test "PR creation reuses workspace evidence and reports why attachments are unavailable" {
+	local capture="$BATS_TEST_DIRNAME/../skills/pr:generate-description/references/visual-evidence.md"
+	local creation="$BATS_TEST_DIRNAME/../skills/pr:create/references/confirmation-and-creation.md"
+	local browse="$BATS_TEST_DIRNAME/../skills/browse/SKILL.md"
+	assert_required_text "$capture" "discover --repo-root"
+	assert_required_text "$capture" "--source reuse"
+	assert_required_text "$capture" 'if an after image is staged and its matching before image is missing, go directly to **Before**'
+	assert_required_text "$capture" "independently of local app availability"
+	assert_required_text "$browse" 'write an `evidence.json` file in the same run directory'
+	assert_required_text "$capture" 'read the sibling `evidence.json`'
+	assert_required_text "$capture" 'entry whose `file` matches the screenshot basename'
+	assert_required_text "$creation" 'with zero attachments: keep `{evidence-status}`'
+}
+
 @test "generate-description narrows tested-behavior claims to the Test plan or marks them UNVERIFIED" {
 	run bash -c '
     set -euo pipefail

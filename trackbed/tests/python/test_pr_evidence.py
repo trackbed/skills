@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -93,6 +94,72 @@ class PrEvidenceTest(unittest.TestCase):
             entry["ref"], r"^\./\.trackbed/pr-evidence/[^/]+/01-before-before-settings-page-without-the-toggle\.png$"
         )
         self.assertTrue((self.repo / entry["ref"]).is_file())
+
+    def test_discover_finds_ignored_media_from_workspace_and_previous_runs(self) -> None:
+        context = self.repo / ".context" / "qa"
+        context.mkdir(parents=True)
+        (self.repo / ".gitignore").write_text("/.context/\n", encoding="utf-8")
+        image = self.media("after settings.png", directory=context)
+        copy_review = self.repo / ".trackbed" / "copy-review" / "run"
+        copy_review.mkdir(parents=True)
+        recording = self.media("flow.webm", content=b"\x1a\x45\xdf\xa3", directory=copy_review)
+        added = self.add("--file", str(self.media("before.png")), "--role", "before", "--source", "capture")
+        self.assertEqual(added.returncode, 0, added.stderr)
+        staged = self.repo / json.loads(added.stdout)["ref"]
+
+        self.media("unignored.png", directory=self.repo)
+        self.media("tracked.png", directory=context)
+        subprocess.run(["git", "-C", str(self.repo), "add", "-f", ".context/qa/tracked.png"], check=True)
+        self.media("invalid.png", content=b"not an image", directory=context)
+        (context / "indirect.png").symlink_to(self.media("outside.png"))
+        (context / "other-workspace").symlink_to(self.outside, target_is_directory=True)
+
+        for timestamp, path in enumerate((staged, image, recording), start=1):
+            os.utime(path, (timestamp, timestamp))
+        result = run("discover", "--repo-root", str(self.repo))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(result.stdout)["candidates"],
+            [
+                {"file": str(recording), "kind": "video"},
+                {"file": str(image), "kind": "image"},
+                {"file": str(staged), "kind": "image"},
+            ],
+        )
+
+    def test_discover_preserves_carriage_returns_in_paths(self) -> None:
+        context = self.repo / ".context"
+        context.mkdir()
+        (self.repo / ".gitignore").write_text("/.context/\n", encoding="utf-8")
+        image = self.media("after\rsettings.png", directory=context)
+
+        result = run("discover", "--repo-root", str(self.repo))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["candidates"], [{"file": str(image), "kind": "image"}])
+
+    def test_reuse_stages_ignored_capture_for_attachment(self) -> None:
+        context = self.repo / ".context"
+        context.mkdir()
+        (self.repo / ".gitignore").write_text("/.context/\n", encoding="utf-8")
+        image = self.media("after.png", directory=context)
+        result = self.add("--file", str(image), "--alt", "After: settings", "--source", "reuse")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        ref = json.loads(result.stdout)["ref"]
+        image.unlink()
+        prepared, out = self.prepare(f"![After: settings]({ref})\n")
+        self.assertEqual(prepared["attachments"], 1)
+        self.assertEqual((out / "attach.nul").read_bytes(), f"{ref}#After: settings\0".encode())
+
+    def test_reuse_rejects_git_visible_files_and_indirect_workspace_paths(self) -> None:
+        source = self.media("image.png", directory=self.repo)
+        self.assertIn("untracked file", self.add("--file", str(source), "--source", "reuse").stderr)
+        subprocess.run(["git", "-C", str(self.repo), "add", "image.png"], check=True)
+        self.assertIn("has local changes", self.add("--file", str(source), "--source", "reuse").stderr)
+        (self.repo / "indirect").symlink_to(self.outside, target_is_directory=True)
+        self.media("external.png")
+        indirect = self.repo / "indirect" / "external.png"
+        self.assertIn("symlink", self.add("--file", str(indirect), "--source", "reuse").stderr)
 
     def test_add_rejects_an_untracked_file_inside_the_repository(self) -> None:
         source = self.media("after.png", directory=self.repo)

@@ -380,9 +380,12 @@ Always pass the validated explicit `--head` value. This prevents `gh pr create` 
    Require this query to succeed and return exactly one record. Require `state` to be `OPEN`, `baseRefName` to equal `{base-branch}`, `headRefName` to equal `{feature-branch}`, and `headRefOid` to equal `{publication-head}` exactly. Capture its `url` as `{pr-url}` for Step 9. A missing, malformed, duplicate, or mismatched result means GitHub did not prove that the created Pull Request contains the commit this invocation inspected. Report the creation result and observed metadata, but do not run Step 9 or claim success; do not roll back, close, or delete the Pull Request or branch automatically.
 
    Set `{evidence-status}` from the outcome:
-   - Status zero, no retry: `attached {ATTACHMENTS_PASSED} files` plus the roles from the Step 7.2 evidence collection.
+   - Status zero, no retry, with attachments: `attached {ATTACHMENTS_PASSED} files` plus the roles from the Step 7.2 evidence collection.
+   - Status zero, no retry, with zero attachments: keep `{evidence-status}` from evidence collection and preparation.
    - Status zero after the retry: `skipped — upload failed before creation`, followed by the first diagnostic.
    - Non-zero with a matching query result: accept it only when `PR_CREATE_OUTPUT` holds `{pr-url}` as a standalone line and no `a pull request ... already exists` diagnostic; matching metadata alone does not prove this invocation created it. Without the retry, set `partially attached` and keep every `gh` diagnostic. After a retry that reports `already exists`, report the Pull Request the query found and stop without Step 9 or manual-creation guidance.
+
+   If preparation or upload failed for staged evidence, include the validated run directory in the closing message so the author can upload the missing files.
 
    After any proven creation with `ATTACHMENTS_PASSED` above zero, check that no local evidence path survived, because `gh` rewrites only the references it recognizes. Read the body with `env GH_PROMPT_DISABLED=1 gh pr view {pr-url} --json body --jq .body` into a new `mktemp "/tmp/trackbed-pr-body.XXXXXX"` file. When it contains `.trackbed/pr-evidence`, run the helper's `strip` on that file, and only when it reports `stripped_references` or `dropped_lines` above zero, update the body with `env GH_PROMPT_DISABLED=1 gh pr edit {pr-url} --body-file <file>`. Remove the file afterwards. If reading, stripping, or editing fails, record a warning that the description may show broken images and include it in Step 9.
 

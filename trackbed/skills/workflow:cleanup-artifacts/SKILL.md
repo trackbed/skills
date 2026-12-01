@@ -18,7 +18,7 @@ Delete workflow artifacts from the current working directory, local context evid
 
 Parse `$ARGUMENTS` before Step 1. Recognize `--auto` and `--siw`; for any other `--`-prefixed flag, stop with `Usage: /trackbed:workflow:cleanup-artifacts [--auto | --siw]` and delete nothing. Ignore free text that is not a flag. If both flags are present, stop before scanning with `--siw cannot be combined with --auto; SIW cleanup always confirms. Rerun /trackbed:workflow:cleanup-artifacts --siw without --auto.` and delete nothing.
 
-If `--auto` is present, set `AUTO_MODE=true`. `--auto` deletes only current-project always-candidate artifacts from Step 1, keeps permanent SIW specs, and excludes shared diagram files under `~/.trackbed/diagrams/`. It requires `trash` to be available and aborts on dirty tracked artifact files; it never falls back to permanent deletion.
+If `--auto` is present, set `AUTO_MODE=true`. `--auto` deletes only current-project always-candidate artifacts from Step 1, keeps permanent SIW specs and reusable PR media, and excludes shared diagram files under `~/.trackbed/diagrams/`. It requires `trash` to be available and aborts on dirty tracked artifact files; it never falls back to permanent deletion.
 
 If `--siw` is present, set `SIW_MODE=true`, then read `references/siw-mode.md` before Step 1 and apply its warning and step overrides. SIW mode retires only the local `siw/` workspace after a verified `/trackbed:siw:transfer-to-linear` migration or an explicitly abandoned preparation run. Without `--siw`, cleanup intentionally leaves `siw/DISCOVERY_BRIEF.md`, `siw/SPEC_STRENGTHENING_PLAN.md`, and the other `siw`-only registry entries alone because they can still be active handoff artifacts.
 
@@ -37,6 +37,7 @@ Each registry entry declares:
 - `scopes` — the modes that select the entry: `default` (direct and `--auto` cleanup) and `siw` (`--siw` cleanup). An entry without `scopes` is `default` only.
 - `match_any` / `exclude` — optional basename filters for a `glob` entry's expansions; used by the SIW specification detector.
 - `report_dir` — `true` for a project-root report that a Conductor workspace keeps in its Git-ignored `.context/` directory instead. Check both `<path>` and `.context/<path>`; each copy found is its own candidate.
+- `keep_in_auto` — `true` for media a later PR creation can reuse. In `--auto`, skip the entry before expanding or checking its paths. A direct cleanup still offers it for deletion.
 
 Default and `--auto` cleanup use only entries whose scopes include `default`; `--siw` uses only entries whose scopes include `siw`. Group the selected entries into the two workflow groups:
 

@@ -8,6 +8,7 @@ uploads the files; this helper never uploads anything.
 Subcommands:
 
 - ``init`` creates a run directory and an empty manifest.
+- ``discover`` lists recent workspace media candidates for review.
 - ``add`` validates one image or video, copies it into the run directory, and
   records it. ``--spec 'path#alt'`` mirrors the ``gh --attach`` syntax.
 - ``show`` prints the revalidated manifest.
@@ -48,12 +49,15 @@ from pr_staging import (  # noqa: E402
 
 SCHEMA_VERSION = 1
 EVIDENCE_DIR = Path(".trackbed") / "pr-evidence"
+DISCOVERY_DIRS = (".context/", ".trackbed/copy-review/", EVIDENCE_DIR.as_posix() + "/")
+MAX_CANDIDATES = 20
 MAX_ATTACHMENTS = 50
 IMAGE_LIMIT = 10 * 1024 * 1024
 VIDEO_LIMIT = 100 * 1024 * 1024
 IMAGE_EXTENSIONS = {".gif", ".jpeg", ".jpg", ".png", ".webp"}
 VIDEO_EXTENSIONS = {".mov", ".mp4", ".webm"}
 ROLES = ("before", "after", "other")
+SOURCES = ("user", "capture", "reuse")
 MAX_ALT_LENGTH = 200
 # A path to a run directory or file inside the evidence directory. A mention of the
 # directory itself, such as `.trackbed/pr-evidence/` or `.trackbed/pr-evidence/<run-id>/`,
@@ -142,6 +146,46 @@ def command_init(args: argparse.Namespace) -> dict[str, Any]:
     return open_run(resolve_repo_root(args.repo_root), EVIDENCE_DIR, SCHEMA_VERSION)
 
 
+def command_discover(args: argparse.Namespace) -> dict[str, Any]:
+    repo_root = resolve_repo_root(args.repo_root)
+    result = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo_root),
+            "ls-files",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "-z",
+            "--",
+            *DISCOVERY_DIRS,
+        ],
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+    if result.returncode != 0:
+        raise StagingError("could not list Git-ignored workspace media")
+
+    candidates: list[tuple[int, Path, str]] = []
+    for name in result.stdout.split(b"\0"):
+        path = repo_root / os.fsdecode(name)
+        if path.suffix.lower() not in IMAGE_EXTENSIONS | VIDEO_EXTENSIONS:
+            continue
+        try:
+            fail_if_symlink_chain(path, repo_root)
+            kind, _ = check_media_file(path)
+            candidates.append((path.stat().st_mtime_ns, path, kind))
+        except (StagingError, OSError):
+            continue
+
+    candidates.sort(reverse=True)
+    return {
+        "candidates": [{"file": str(path), "kind": kind} for _, path, kind in candidates[:MAX_CANDIDATES]],
+    }
+
+
 def command_add(args: argparse.Namespace) -> dict[str, Any]:
     repo_root = resolve_repo_root(args.repo_root)
     manifest = manifest_location(repo_root, EVIDENCE_DIR, args.manifest)
@@ -166,6 +210,10 @@ def command_add(args: argparse.Namespace) -> dict[str, Any]:
     if not source.is_absolute():
         source = Path.cwd() / source
     source = Path(os.path.abspath(source))
+    if args.source == "reuse":
+        if source.is_relative_to(repo_root):
+            fail_if_symlink_chain(source, repo_root)
+        reject_uncommitted_repo_file(repo_root, source, tracked_policy="reject")
     kind, _size = check_media_file(source)
     if args.source == "user":
         reject_uncommitted_repo_file(repo_root, source)
@@ -212,7 +260,7 @@ def validated_entries(repo_root: Path, manifest: Path) -> list[dict[str, Any]]:
         path = manifest.parent / file_name
         fail_if_symlink_chain(path, repo_root)
         kind, _size = check_media_file(path)
-        if raw.get("kind") != kind or raw.get("role") not in ROLES or raw.get("source") not in {"user", "capture"}:
+        if raw.get("kind") != kind or raw.get("role") not in ROLES or raw.get("source") not in SOURCES:
             raise StagingError(f"entries[{index}] has an invalid kind, role, or source")
         if raw.get("sha256") != sha256(path):
             raise StagingError(f"{file_name} changed after it was staged")
@@ -323,6 +371,9 @@ def build_parser() -> argparse.ArgumentParser:
     init = subparsers.add_parser("init", help="create a run directory and manifest")
     init.add_argument("--repo-root", required=True)
 
+    discover = subparsers.add_parser("discover", help="list ignored workspace images and videos for inspection")
+    discover.add_argument("--repo-root", required=True)
+
     add = subparsers.add_parser("add", help="validate, copy, and record one image or video")
     add.add_argument("--repo-root", required=True)
     add.add_argument("--manifest", required=True)
@@ -330,7 +381,7 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("--file", help="path to the image or video")
     add.add_argument("--alt", help="alt text when using --file")
     add.add_argument("--role", choices=(*ROLES, "auto"), default="auto")
-    add.add_argument("--source", choices=("user", "capture"), required=True)
+    add.add_argument("--source", choices=SOURCES, required=True)
 
     show = subparsers.add_parser("show", help="print the revalidated manifest")
     show.add_argument("--repo-root", required=True)
@@ -350,6 +401,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 COMMANDS = {
     "init": command_init,
+    "discover": command_discover,
     "add": command_add,
     "show": command_show,
     "prepare": command_prepare,
@@ -361,7 +413,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         result = COMMANDS[args.command](args)
-    except (StagingError, OSError, subprocess.SubprocessError) as exc:
+    except (StagingError, OSError, UnicodeError, subprocess.SubprocessError) as exc:
         print(f"pr-evidence {args.command} failed: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
