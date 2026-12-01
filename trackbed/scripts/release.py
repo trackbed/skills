@@ -28,7 +28,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from changelog import ChangelogHistoryError, generate_changelog
+from changelog import (
+    ChangelogHistoryError,
+    ChangelogSectionError,
+    ChangelogUpdater,
+    extract_release_section,
+    generate_changelog,
+)
 
 
 def get_repo_root() -> Path:
@@ -566,7 +572,7 @@ def abort_release(
 
     if isinstance(reason, ReleasePreflightError):
         print(f"\nRelease preflight refused: {reason}")
-    elif isinstance(reason, ChangelogHistoryError):
+    elif isinstance(reason, (ChangelogHistoryError, ChangelogSectionError)):
         print(f"\nRelease changelog generation failed: {reason}")
     else:
         report_leftover_release_branch(version)
@@ -582,7 +588,7 @@ def abort_release(
     if not restored:
         print("Aborting with incomplete rollback.")
         return 2
-    print("Aborting after restoring release files.")
+    print("Aborting before changing release files." if snapshot is None else "Aborting after restoring release files.")
     return 1
 
 
@@ -711,8 +717,9 @@ def main() -> int:
             dry_run=args.dry_run,
             fail_on_history_error=True,
         )
-        if not changelog_updated and not args.dry_run:
-            print("  Changelog already up to date or no changes found")
+        if not args.dry_run or not changelog_updated:
+            changelog = ChangelogUpdater(repo_root / "CHANGELOG.md")
+            extract_release_section(changelog.read(), new_version)
 
         # 3. Verify the final generated release state before committing or pushing.
         print("3. Running release verification...")
@@ -724,7 +731,7 @@ def main() -> int:
         # 4. Git commit and push branch
         print("4. Creating release branch...")
         branch_name = git_commit_and_push_branch(repo_root, new_version, args.dry_run, args.ci)
-    except ReleasePreflightError as exc:
+    except (ReleasePreflightError, ChangelogSectionError) as exc:
         return abort_release(release_snapshot, scope="files", reason=exc, version=new_version)
     except (ChangelogHistoryError, subprocess.CalledProcessError) as exc:
         return abort_release(release_snapshot, scope="release", reason=exc, version=new_version)

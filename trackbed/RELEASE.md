@@ -39,6 +39,8 @@ For a staged-content refusal, commit, `git restore --staged <path>`, or stash th
 
 Content in the release's own files is different: the release re-reads those files from disk and commits whatever it finds, so unstaging does not keep an edit out of the release. Revert it with `git restore --source=HEAD --staged --worktree <path>`, commit it separately, or stash it first. Plain `git restore <path>` restores the working tree _from the index_, so a staged edit survives it.
 
+Script-driven releases and dry runs require notes for the target version. The script generates them from changelog-worthy commits since the latest tag or uses a populated version section already in `CHANGELOG.md`. Missing or empty notes stop preparation before the script runs `make verify` or creates a release branch.
+
 ## Automated Release
 
 ### Option 1: GitHub Actions (Recommended)

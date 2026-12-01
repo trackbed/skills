@@ -37,6 +37,22 @@ class ChangelogHistoryError(RuntimeError):
     """Raised when git history cannot be read for changelog generation."""
 
 
+class ChangelogSectionError(ValueError):
+    """Raised when a release has no usable changelog section."""
+
+
+def extract_release_section(content: str, version: str) -> str:
+    """Return the version heading and notes, excluding link definitions."""
+    pattern = rf"^## \[{re.escape(version)}\].*?(?=^## |^\[[^\]\n]+\]:|\Z)"
+    match = re.search(pattern, content, re.MULTILINE | re.DOTALL)
+    if not match:
+        raise ChangelogSectionError(f"Missing changelog section for {version}")
+    section = match.group(0).strip()
+    if not any(line.strip() and not line.lstrip().startswith("#") for line in section.splitlines()[1:]):
+        raise ChangelogSectionError(f"Empty changelog section for {version}")
+    return section
+
+
 def _git_log_error_message(exc: subprocess.CalledProcessError) -> str:
     details = (exc.stderr or exc.stdout or "").strip()
     lower_details = details.lower()
@@ -405,7 +421,8 @@ def generate_changelog(
     """
     Main entry point for changelog generation.
 
-    Returns True if changelog was updated, False if version already exists.
+    Returns True when a section is generated (including previews), False when
+    the version already exists or there are no entries to add.
     When fail_on_history_error is true, git history read failures are raised so
     callers that require a changelog can abort instead of treating them as no-op.
     """

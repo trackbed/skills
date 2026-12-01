@@ -256,6 +256,47 @@ SH
   ! grep -q '## \[0.64.1\]' "$PLUGIN_ROOT/CHANGELOG.md" || false
 }
 
+@test "CI release at the latest tag refuses before verification or push" {
+  git -C "$TMP_ROOT" tag --no-sign v0.64.0
+  init_release_fixture_origin
+  install_release_push_logging_git
+  cat >"$MOCK_BIN/make" <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >>"$RELEASE_MAKE_LOG"
+SH
+  chmod +x "$MOCK_BIN/make"
+
+  run env PATH="$MOCK_BIN:$RELEASE_TEST_PATH" RELEASE_MAKE_LOG="$TMP_ROOT/make.log" \
+    python3 "$PLUGIN_ROOT/scripts/release.py" patch --ci
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"No commits found since last tag"* ]] || false
+  [[ "$output" == *"Missing changelog section for 0.64.1"* ]] || false
+  [ "$(cat "$TMP_ROOT/make.log")" = "check-deps" ]
+  [ ! -s "$RELEASE_PUSH_LOG" ]
+  [ -z "$(git -C "$TMP_ROOT" branch --list release/v0.64.1)" ]
+  git -C "$TMP_ROOT" diff --quiet HEAD
+}
+
+@test "release dry run requires release notes when commits only contain chores" {
+  git -C "$TMP_ROOT" tag --no-sign v0.64.0
+  git -C "$TMP_ROOT" commit --allow-empty -m 'chore: tidy CI' >/dev/null
+
+  run python3 "$PLUGIN_ROOT/scripts/release.py" patch --dry-run
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"No changelog-worthy commits found"* ]] || false
+
+  printf '\n## [0.64.1]\n\n### Fixed\n\n[0.64.1]: https://example.com/v0.64.1\n' >>"$PLUGIN_ROOT/CHANGELOG.md"
+  run python3 "$PLUGIN_ROOT/scripts/release.py" patch --dry-run
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Empty changelog section for 0.64.1"* ]] || false
+
+  printf '# Changelog\n\n## [0.64.1]\n\n- Curated release note\n' >"$PLUGIN_ROOT/CHANGELOG.md"
+  run python3 "$PLUGIN_ROOT/scripts/release.py" patch --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Would run: git checkout -b release/v0.64.1"* ]] || false
+}
+
 @test "release rolls back and re-raises an unexpected failure" {
   install_release_make_mock
   initial_head="$(git -C "$TMP_ROOT" rev-parse HEAD)"
