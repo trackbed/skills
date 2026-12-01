@@ -286,7 +286,7 @@ SH
   [ "$status" -eq 1 ]
   [[ "$output" == *"No changelog-worthy commits found"* ]] || false
 
-  printf '\n## [0.64.1]\n\n### Fixed\n\n[0.64.1]: https://example.com/v0.64.1\n' >>"$PLUGIN_ROOT/CHANGELOG.md"
+  printf '\n## [0.64.1]\n\n### Fixed\n\n  [0.64.1]:\n    https://example.com/v0.64.1\n' >>"$PLUGIN_ROOT/CHANGELOG.md"
   run python3 "$PLUGIN_ROOT/scripts/release.py" patch --dry-run
   [ "$status" -eq 1 ]
   [[ "$output" == *"Empty changelog section for 0.64.1"* ]] || false
@@ -1031,11 +1031,35 @@ SH
 }
 
 @test "release PR publication includes only the requested release notes" {
-  printf '# Changelog\n\n## [0.64.1] - 2026-11-16\n\n### Fixed\n- Recovery diagnostics\n\n## [0.64.0]\n- Older notes\n' >"$PLUGIN_ROOT/CHANGELOG.md"
+  cat >"$PLUGIN_ROOT/CHANGELOG.md" <<'MD'
+# Changelog
+
+## [0.64.1] - 2026-11-16
+
+### Fixed
+
+[diagnostics]: https://example.com/diagnostics
+
+- Read the [recovery diagnostics][diagnostics] and the [upgrade guide][].
+
+## [0.64.0]
+
+- Older notes
+
+[0.64.1]: https://example.com/v0.64.1
+[0.64.0]: https://example.com/v0.64.0
+[Upgrade Guide]: <https://example.com/upgrade>
+  "Upgrade guide"
+MD
   cd "$TMP_ROOT"
   run_release_pr_step
   [ "$status" -eq 0 ]
   [ -s "$TMP_ROOT/gh.log" ]
-  grep -q 'Recovery diagnostics' "$TMP_ROOT/release-pr-body.md"
+  grep -Fq '[recovery diagnostics][diagnostics]' "$TMP_ROOT/release-pr-body.md"
+  grep -Fq '[diagnostics]: https://example.com/diagnostics' "$TMP_ROOT/release-pr-body.md"
+  grep -Fq '[0.64.1]: https://example.com/v0.64.1' "$TMP_ROOT/release-pr-body.md"
+  grep -Fq '[Upgrade Guide]: <https://example.com/upgrade>' "$TMP_ROOT/release-pr-body.md"
+  grep -Fq '  "Upgrade guide"' "$TMP_ROOT/release-pr-body.md"
   ! grep -q 'Older notes' "$TMP_ROOT/release-pr-body.md" || false
+  ! grep -Fq '[0.64.0]:' "$TMP_ROOT/release-pr-body.md" || false
 }
