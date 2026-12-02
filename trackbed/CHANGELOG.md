@@ -8,6 +8,16 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 ## Unreleased
 
+## [1.3.0] - 2026-12-02
+
+### Added
+
+- Reuse existing screenshots in PR descriptions (#1316)
+
+### Fixed
+
+- Require changelog notes before pushing (#1315)
+
 ## [1.2.2] - 2026-12-01
 
 ### Added
@@ -1483,6 +1493,7 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 - Preserve skill resources in conversion (#222)
 
+[1.3.0]: https://github.com/trackbed/skills/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/trackbed/skills/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/trackbed/skills/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/trackbed/skills/compare/v1.1.1...v1.2.0
