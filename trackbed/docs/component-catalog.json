@@ -278,6 +278,11 @@
       "path": "trackbed/skills/pr:gut-check/SKILL.md"
     },
     {
+      "name": "trackbed:pr:hindsight",
+      "invocation": "User, Auto",
+      "path": "trackbed/skills/pr:hindsight/SKILL.md"
+    },
+    {
       "name": "trackbed:pr:overengineering-review",
       "invocation": "User, Auto",
       "path": "trackbed/skills/pr:overengineering-review/SKILL.md"

@@ -29,6 +29,7 @@
   "github-review-guidance.bats": 101,
   "gut-check-guidance.bats": 0,
   "harden-security-guidance.bats": 88,
+  "hindsight-guidance.bats": 0,
   "interview-ui-guidance.bats": 64,
   "issue-and-plan-to-pr-guidance.bats": 577,
   "linear-backlog-refine-guidance.bats": 96,

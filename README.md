@@ -352,6 +352,7 @@ More review skills cover product, convention, UX, and GitHub-reviewer flows. Whi
 | --- | --- |
 | How much review the branch needs, which review commands to run, and which decisions need a human | `/trackbed:pr:triage-risk` |
 | Anything in the branch that looks strange, unusual, or unnecessary | `/trackbed:pr:gut-check` |
+| What you would change if you implemented the branch from scratch | `/trackbed:pr:hindsight` |
 | Independent review by a provider different from the active Claude Code or Codex host | `/trackbed:pr:adversarial-review` |
 | Review my branch and report findings without editing the code | `/trackbed:pr:code-review` |
 | Review my branch, apply eligible fixes to the working tree, and verify them | `/trackbed:pr:code-review --loop` |
@@ -549,6 +550,7 @@ PR creation, review, iteration, and resolution. See the [review guide](trackbed/
 | `/trackbed:pr:generate-description` | User, Auto | `[--manual] [--no-update] [--check [--strict]] [--no-capture] [--base <ref>] [--base-commit <oid>] [--linear-issue <ISSUE-ID>] [--evidence-manifest <path>] [--independent-review-line <line>]` | Write a PR title and body from the diff, commits, and Linear context, updating an open PR unless `--manual`; `--check` reports drift. |
 | `/trackbed:pr:walkthrough` | User | `[--report [branch\|commit\|PR#\|range] \| --report --base <ref> \| --base <ref>] [--output <path>]` | Generate a visual HTML walkthrough of a branch or PR; `--report` produces a shareable before/after architecture report. |
 | `/trackbed:pr:gut-check` | User, Auto | `[--base <branch>] [--intent <text>]` | Get a fast first-reader reaction: does anything on this branch look strange, unusual, or unnecessary? |
+| `/trackbed:pr:hindsight` | User, Auto | `[--base <branch>] [--intent <text>]` | Ask what you would change if you built the branch's change from scratch: a fresh plan is compared with the diff, and each difference is priced. Read-only. |
 | `/trackbed:pr:triage-risk` | User, Auto | `[--base <branch>]` | Decide how much review the branch needs: a low, medium, or high risk tier and the review commands to run. Read-only. |
 | `/trackbed:pr:convention-review` | User, Auto | `[--subagent-model <model>] [--base <branch>] [--threshold 0-100] [--baseline <path>] [--inline] [--visual] [--no-diff-comments]` | Flag drift from documented rules and established codebase practice, plus overcautious code, with evidence for every finding. |
 | `/trackbed:pr:overengineering-review` | User, Auto | `[--subagent-model <model>] [--base <branch>] [--inline] [--visual] [--no-diff-comments] [--requirements <text>]` | Flag speculative generality and unlikely edge-case handling that the requirements do not need. |

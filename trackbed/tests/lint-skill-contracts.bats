@@ -316,6 +316,11 @@ expected_args = {
         "--exclude-review-artifacts",
         "--stack-context",
     ],
+    "trackbed/skills/pr:hindsight/SKILL.md": [
+        *shared_args,
+        "--exclude-review-artifacts",
+        "--stack-context",
+    ],
     "trackbed/skills/pr:triage-risk/SKILL.md": review_args,
     "trackbed/skills/debug:find-sibling-bugs/SKILL.md": [
         *shared_args,

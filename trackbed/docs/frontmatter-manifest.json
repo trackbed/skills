@@ -827,6 +827,16 @@
         "user-invocable": true
       }
     },
+    "skills/pr:hindsight/SKILL.md": {
+      "frontmatter_sha256": "d49c1b4d6d449c4df8d43c08ff27b8b78672d3939aeba78e01d8e68b361c7b85",
+      "frontmatter": {
+        "name": "pr:hindsight",
+        "description": "Asks what you would change if you implemented the branch's change from scratch. Drafts a clean-slate plan from the requirements alone, before reading the diff, then compares it with what the branch did and sorts each difference into change now, follow-up, or not worth it. Read-only, no report file. Use after implementing, before review or a PR. Not for reimplementing (trackbed:code:refactor-pass --rewrite) or a whole-product keep-or-rebuild call (trackbed:code:rebuild-assessment).",
+        "argument-hint": "[--base <branch>] [--intent <text>]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
     "skills/pr:overengineering-review/SKILL.md": {
       "frontmatter_sha256": "3df6e2a129d225bdf3a11f6360d200fc98d0d0ccdcecb187499e1012140b0c0f",
       "frontmatter": {

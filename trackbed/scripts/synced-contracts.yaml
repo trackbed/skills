@@ -208,6 +208,7 @@
         "trackbed/skills/pr:convention-review/SKILL.md",
         "trackbed/skills/pr:overengineering-review/SKILL.md",
         "trackbed/skills/pr:gut-check/SKILL.md",
+        "trackbed/skills/pr:hindsight/SKILL.md",
         "trackbed/skills/pr:triage-risk/SKILL.md",
         "trackbed/skills/debug:find-sibling-bugs/SKILL.md"
       ]
@@ -1847,6 +1848,7 @@
       "trackbed:pr:github-review": "Review someone else's GitHub PR or its whole stack, including linked Linear issues. Report-only unless you ask for a pending review.",
       "trackbed:pr:github-review-reply": "Triage review comments on your own PR, make the needed changes, and draft or post replies.",
       "trackbed:pr:gut-check": "Get a fast first-reader reaction: does anything on this branch look strange, unusual, or unnecessary?",
+      "trackbed:pr:hindsight": "Ask what you would change if you built the branch's change from scratch: a fresh plan is compared with the diff, and each difference is priced. Read-only.",
       "trackbed:pr:overengineering-review": "Flag speculative generality and unlikely edge-case handling that the requirements do not need.",
       "trackbed:pr:product-review": "Review the product value, UX, visual consistency, and accessibility of your changes with specialist agents.",
       "trackbed:pr:rebase": "Rebase onto the PR's target branch and force-push with a lease, unattended by default; `--force-push` or `--manual` keeps the gates.",
