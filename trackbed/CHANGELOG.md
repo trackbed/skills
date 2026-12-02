@@ -8,18 +8,40 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 ## Unreleased
 
-### Removed
-
-- Remove the Codex converter aliases `--codexHome`, `--agentsHome`, and `--nonInteractive`. Use `--codex-home`, `--agents-home`, and `--non-interactive`.
-
-## [1.2.2] - 2026-11-26
+## [1.2.2] - 2026-12-01
 
 ### Added
 
+- Add a skill that asks whether to keep, refactor, or rebuild (#1311)
+- Close backlog-refine readiness gaps before asking (#1312)
+- Run issue-to-pr phases on their own model and effort (#1308)
+- Store remaining PR reports in Conductor .context (#1302)
+- Keep QA and audit reports in Conductor .context (#1301)
+- Add a shared Python runtime (#1294)
+- Store code review reports in Conductor .context (#1297)
+- Cap inline shell blocks in skills (#1295)
+- Edit your own PR description without asking (#1288)
 - Write the reply plan to .context in Conductor (#1286)
 - Let shape-up rebase unattended and regenerate generated files (#1283)
 - Put the outcome first in skill pages and reports (#1284)
 - Copy decision documents to the clipboard (#1285)
+
+### Changed
+
+- Read component frontmatter from the manifest (#1314)
+- Read frontmatter from a manifest (#1309)
+- Move safety checks to the Python runtime (#1307)
+- Package the fixup and consolidation rewrite steps (#1306)
+- Package fixup and commit recreation shell steps (#1303)
+- **BREAKING:** Remove pre-1.0.0 compatibility fallbacks (#1305)
+- Store execution evidence in SQLite (#1304)
+- Derive skill coverage from suite reads (#1298)
+- Fix source paths in the code map (#1289)
+- Type README skill registry fields (#1293)
+
+### Fixed
+
+- Restore the shell block budget for review skills (#1300)
 
 ## [1.2.1] - 2026-11-23
 
@@ -64,6 +86,10 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 - Extract Makefile coverage gates into Python (#1249)
 - Stream local snapshots (#1247)
 - **BREAKING:** Remove sync-release, to-markdown, and update-agents-md (#1241)
+
+### Removed
+
+- Remove the Codex converter aliases `--codexHome`, `--agentsHome`, and `--nonInteractive`. Use `--codex-home`, `--agents-home`, and `--non-interactive`. (#1273)
 
 ### Fixed
 
