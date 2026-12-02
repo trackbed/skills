@@ -134,7 +134,7 @@ Defaults stay on the orchestrator's model. `lower` cuts audit cost at some risk 
 
 Review skills recognize stacked Pull Requests, from gh-stack tracking or from chained open Pull Requests, and review one layer at a time.
 
-- `pr:code-review`, `pr:product-review`, `pr:convention-review`, `pr:overengineering-review`, `pr:gut-check`, and `pr:triage-risk` diff a gh-stack layer that has no Pull Request yet, or that needs a restack, against the layer below instead of the trunk.
+- `pr:code-review`, `pr:product-review`, `pr:convention-review`, `pr:overengineering-review`, `pr:gut-check`, `pr:hindsight`, and `pr:triage-risk` diff a gh-stack layer that has no Pull Request yet, or that needs a restack, against the layer below instead of the trunk.
 - Their reviewers check the layers above before calling new code unused, treat each layer as mergeable on its own, and send findings about lower layers to the Pull Request that owns them.
 - Reports name the layer on a `Stack:` line.
 - `pr:github-review` applies the same rules to someone else's stacked Pull Request, and `pr:review-convergence` keeps remediation commits on the reviewed layer.

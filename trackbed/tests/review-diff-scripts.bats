@@ -668,6 +668,30 @@ PY
 	[[ "$STACK_CONTEXT" == *'"state":"stacked"'* ]] || false
 }
 
+@test "hindsight prints the current stack layer scope for later shell calls" {
+	setup_unsubmitted_stack
+	local parent
+	parent=$(git rev-parse layer-a)
+	mkdir child
+	cd child
+
+	run env CLAUDE_PLUGIN_ROOT="$SCRIPT_DIR/.." python3 -c '
+from pathlib import Path
+import os
+import subprocess
+
+skill = Path(os.environ["CLAUDE_PLUGIN_ROOT"]) / "skills" / "pr:hindsight" / "SKILL.md"
+block = skill.read_text().split("```bash\n", 1)[1].split("```", 1)[0]
+subprocess.run(["bash", "-c", block], check=True)
+'
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Repository root: $(git rev-parse --show-toplevel)"* ]] || false
+	[[ "$output" == *"Base ref: $parent"* ]] || false
+	[[ "$output" == *"Merge base: $parent"* ]] || false
+	[[ "$output" == *'"state":"stacked"'* ]] || false
+	[[ "$output" == *$'Changed paths:\nb.txt' ]] || false
+}
+
 @test "collect-review-diff embeds the stack context object in JSON output" {
 	setup_unsubmitted_stack
 
