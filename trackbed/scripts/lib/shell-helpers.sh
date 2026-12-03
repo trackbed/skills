@@ -230,11 +230,7 @@ run_with_timeout() {
   ' "$timeout_seconds" "$@"
 }
 
-# Apply prompt suppression only to the bounded child command, preserving stdin.
-run_review_command() (
-  local deadline="$1"
-  shift
-  export GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never
+noninteractive_git_ssh_command() {
   local ssh_command ssh_path_quote="'\\''"
   # Git's order is GIT_SSH_COMMAND, then core.sshCommand, then GIT_SSH, then ssh.
   # GIT_SSH is an executable path; the other two contain shell syntax.
@@ -247,6 +243,15 @@ run_review_command() (
   else
     ssh_command=ssh
   fi
-  export GIT_SSH_COMMAND="$ssh_command -oBatchMode=yes"
+  printf '%s -oBatchMode=yes\n' "$ssh_command"
+}
+
+# Apply prompt suppression only to the bounded child command, preserving stdin.
+run_review_command() (
+  local deadline="$1"
+  shift
+  export GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never
+  GIT_SSH_COMMAND=$(noninteractive_git_ssh_command) || return
+  export GIT_SSH_COMMAND
   run_with_timeout "$deadline" "$@"
 )

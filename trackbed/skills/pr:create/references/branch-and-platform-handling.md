@@ -132,7 +132,8 @@ After `{feature-branch}` is validated, check whether it exists. Run the remote q
 
 ```bash
 git show-ref --verify --quiet "refs/heads/{feature-branch}"
-NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
 env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never GIT_SSH_COMMAND="$NONINTERACTIVE_GIT_SSH_COMMAND" \
   git ls-remote --heads origin "refs/heads/{feature-branch}"
 ```
@@ -159,7 +160,8 @@ Require the remote query to succeed. Accept only empty output or one line whose 
 
     ```bash
     {origin-push-url-assignment}
-    NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+    . "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+    NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
     env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never GIT_SSH_COMMAND="$NONINTERACTIVE_GIT_SSH_COMMAND" \
       git ls-remote --heads -- "$ORIGIN_PUSH_URL" "refs/heads/{feature-branch}"
     ```
@@ -170,7 +172,8 @@ Require the remote query to succeed. Accept only empty output or one line whose 
 
     ```bash
     {origin-push-url-assignment}
-    NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+    . "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+    NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
     env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never GIT_SSH_COMMAND="$NONINTERACTIVE_GIT_SSH_COMMAND" \
       git fetch --no-tags --no-write-fetch-head -- "$ORIGIN_PUSH_URL" "refs/heads/{feature-branch}"
     ```
