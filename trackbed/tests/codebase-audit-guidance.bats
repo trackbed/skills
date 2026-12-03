@@ -3,6 +3,8 @@
 # Guidance contracts for the codebase audit family. The skills are LLM-driven
 # prose, so these tests pin the cost, safety, and report contracts as text.
 
+load 'test_helper/common'
+
 setup() {
 	cd "$BATS_TEST_DIRNAME/.."
 	REFACTOR_SKILL="skills/code:refactor-opportunities/SKILL.md"
@@ -284,6 +286,15 @@ PY
 		'`Agents launched: N` counts only agents launched by this invocation.' 'Agents reused: <M> (run <run-id>)'; do
 		grep -qF -- "$phrase" "$contract"
 	done
+}
+
+@test "resumable fan-out cleanup preserves and names recent running runs regardless of key" {
+	local contract="shared/agents/references/resumable-fanout.md"
+	assert_required_text "$contract" 'whose manifest has the same key, `status` `running`, and `created_at` within the last 24 hours'
+	assert_required_text "$contract" 'A run is stale when it is older than 24 hours, its manifest is unreadable, or its `schema` is unknown.'
+	assert_required_text "$contract" 'Before creating a new run directory, move every `complete` or stale run directory of this skill to the Trash with `trash`.'
+	assert_required_text "$contract" 'leave every other `running` run with a readable manifest, a known `schema`, and `created_at` within the last 24 hours in place, regardless of its key'
+	assert_required_text "$contract" 'If cleanup skipped any such runs, list their IDs in the run summary as `Live runs skipped: <run-id>, ...`.'
 }
 
 @test "audit fan-outs adopt the resumable contract and register their run directories" {
