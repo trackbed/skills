@@ -1315,7 +1315,7 @@ EOF
   generate_phases_text="$(cat "$BATS_TEST_DIRNAME/../skills/siw:generate-phases/SKILL.md")"
   publication_recovery_text="$(cat "$BATS_TEST_DIRNAME/../skills/siw:generate-phases/references/publication-recovery.md")"
   generate_phases_contract_text="${generate_phases_text}"$'\n'"${publication_recovery_text}"
-  tracker_schema_text="$(cat "$BATS_TEST_DIRNAME/../skills/siw:generate-phases/references/tracker-schema.md")"
+  tracker_schema_text="$(cat "$BATS_TEST_DIRNAME/../shared/siw/references/tracker-schema.md")"
   triage_text="$(cat "$BATS_TEST_DIRNAME/../skills/debug:triage-to-issue/SKILL.md")"
 
   [ -x "$RESERVATION_HELPER" ]
@@ -1375,6 +1375,7 @@ EOF
   [[ "$publication_recovery_text" == *'failed multi-ID reservation attempt must unwind every exact reservation created by that attempt'* ]] || false
   [[ "$publication_recovery_text" == *'Once replacement deletion starts, never abandon any replacement reservation'* ]] || false
   [[ "$publication_recovery_text" == *'batches all issue-file digests within each immutable operation snapshot'* ]] || false
+  [[ "$generate_phases_text" == *'Read `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/tracker-schema.md`'* ]] || false
   [[ "$tracker_schema_text" == *'Phase 6.2'* ]] || false
   [[ "$tracker_schema_text" != *'ask the user whether'* ]] || false
 }

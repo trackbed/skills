@@ -172,10 +172,18 @@
     },
     {
       "name": "siw-tracker-status-vocabulary",
-      "extract_regex": "(READY\\s*(?:\\||,)\\s*IN PROGRESS\\s*(?:\\||,)\\s*IN REVIEW\\s*(?:\\||,)\\s*DONE)",
+      "extract_regex": "^[ \\t]*\\*\\*Status Legend:\\*\\* ([A-Z]+(?:[ |,]+[A-Z]+)*)[ \\t]*$",
       "normalizer": "status_vocabulary",
+      "inventory": {
+        "glob": "trackbed/**/siw*/**/*.md",
+        "marker": "**Status Legend:**"
+      },
       "paths": [
-        "trackbed/skills/siw:generate-phases/references/tracker-schema.md"
+        "trackbed/shared/siw/references/tracker-schema.md",
+        "trackbed/skills/siw:generate-phases/SKILL.md",
+        "trackbed/skills/siw:generate-phases/assets/phase-plan-template.md",
+        "trackbed/skills/siw:init/references/document-creation.md",
+        "trackbed/skills/siw:transfer-to-linear/references/artifact-extraction.md"
       ]
     },
     {

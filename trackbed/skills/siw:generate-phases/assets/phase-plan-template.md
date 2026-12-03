@@ -2,7 +2,7 @@
 
 Present the proposed structure clearly, prefixed with the `PLAN:` output marker so downstream tooling can parse this block as the generated plan. Show each issue's size and Mode inline, and include one `Parallelization:` line per task group. HITL tasks include the one-line reason in the bracket. End the block with the `Declined deepening findings:` list only when Phase 4.5 declined at least one finding.
 
-Status legend: `READY | IN PROGRESS | IN REVIEW | DONE`.
+**Status Legend:** READY | IN PROGRESS | IN REVIEW | DONE
 
 ```text
 PLAN: Phase Plan for {Project Name}

@@ -99,7 +99,10 @@ For each issue file, extract:
 - SIW ID from the heading or filename, such as `G-001`, `P1-002`, or `ISSUE-G-001`.
 - Title from the first heading after the ID.
 - Normalized planned Linear issue title for retry matching.
-- Status from the `**Status:**` metadata line, compared case-insensitively — legacy issue files may use `Ready` while the tracker/legend uses `READY`; treat them as the same value (READY, IN PROGRESS, IN REVIEW, DONE).
+- Status from the `**Status:**` metadata line. Compare it case-insensitively so that legacy values such as `Ready` match `READY` in the tracker legend.
+
+  **Status Legend:** READY | IN PROGRESS | IN REVIEW | DONE
+
 - Priority, size, phase, parallelization, mode, and related values from the same metadata line when present.
 - Milestone assignment from the issue phase metadata or the overview section containing the issue. For `G-*` issues, set milestone assignment to empty regardless of section text.
 - Body sections: Problem, Context, Scope, Decision Boundaries, Acceptance Criteria, Validation, Edge Cases, Technical Notes, Resolution.
