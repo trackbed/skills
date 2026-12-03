@@ -36,7 +36,8 @@ Require exactly one of `FRESH_REMOTE_MODE=true` and `REMOTE_APPEND_MODE=true`.
 Require `FRESH_REMOTE_MODE=true`. `{feature-branch}`, `{entry-branch}`, and `{entry-commit}` already passed the trust boundary in the branch-selection reference. Revalidate them directly before mutation. Set `{rollback-origin-ref}` to `refs/heads/{feature-branch}`, then query the authoritative remote state before creating or switching any branch:
 
 ```bash
-NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
 env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never GIT_SSH_COMMAND="$NONINTERACTIVE_GIT_SSH_COMMAND" \
   git ls-remote --heads origin "{rollback-origin-ref}"
 ```

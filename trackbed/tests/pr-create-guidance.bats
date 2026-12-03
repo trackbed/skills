@@ -1026,7 +1026,8 @@ file_mode() {
     assert_required_text "$branch" "report a hard blocker without prompting"
     assert_required_text "$branch" "If \`AUTO_MODE=false\`, ask the user to choose from the generated candidates or provide a branch name"
     assert_required_text "$branch" "env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never"
-    assert_required_text "$branch" "NONINTERACTIVE_GIT_SSH_COMMAND=\"\${GIT_SSH_COMMAND:-\${GIT_SSH:-ssh}} -oBatchMode=yes\""
+    assert_required_text "$branch" '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1'
+    assert_required_text "$branch" 'NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1'
     assert_required_text "$branch" "GIT_SSH_COMMAND=\"\$NONINTERACTIVE_GIT_SSH_COMMAND\""
     assert_required_text "$state" "env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never"
 
@@ -1037,6 +1038,49 @@ file_mode() {
     assert_required_text "$confirmation" "never continue to \`gh pr create\` after a non-zero push status"
     assert_absent_text "$confirmation" "The generated description is saved."
 
+}
+
+@test "pr-create remote check exports Git's SSH command with batch mode" {
+	init_empty_test_git_repo "$BATS_TEST_TMPDIR/repo"
+	cd "$BATS_TEST_TMPDIR/repo"
+	real_git=$(command -v git)
+	git config --local core.sshCommand 'config-ssh -i key'
+	export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+	unset GIT_SSH_COMMAND
+
+	# Execute the documented fresh-remote check with only the network call stubbed.
+	check_script="$BATS_TEST_TMPDIR/remote-check.sh"
+	awk '
+		/^#### Fresh remote$/ { section = 1 }
+		section && /^```bash$/ { block = 1; next }
+		block && /^```$/ { exit }
+		block { print }
+	' "$CLAUDE_PLUGIN_ROOT/skills/pr:create/references/state-and-rollback.md" > "$check_script"
+	mkdir "$BATS_TEST_TMPDIR/bin"
+	cat > "$BATS_TEST_TMPDIR/bin/git" <<'EOF'
+#!/usr/bin/env bash
+if [ "$1" = ls-remote ]; then
+  printf '%s\n' "$GIT_SSH_COMMAND"
+else
+  exec "$TEST_REAL_GIT" "$@"
+fi
+EOF
+	chmod +x "$BATS_TEST_TMPDIR/bin/git"
+	export PATH="$BATS_TEST_TMPDIR/bin:$PATH" TEST_REAL_GIT="$real_git"
+	export GIT_SSH="$BATS_TEST_TMPDIR/custom ssh"
+
+	run bash "$check_script"
+	[ "$status" -eq 0 ]
+	[ "$output" = 'config-ssh -i key -oBatchMode=yes' ]
+
+	run env GIT_SSH_COMMAND='env-ssh -i other-key' bash "$check_script"
+	[ "$status" -eq 0 ]
+	[ "$output" = 'env-ssh -i other-key -oBatchMode=yes' ]
+
+	git config --local --unset core.sshCommand
+	run bash "$check_script"
+	[ "$status" -eq 0 ]
+	[ "$output" = "'$GIT_SSH' -oBatchMode=yes" ]
 }
 
 @test "branch validator rejects shell-active names that Git itself accepts" {

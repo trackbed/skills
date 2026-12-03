@@ -143,7 +143,8 @@ When `REMOTE_RECOVERY_MODE=true`, revalidate every no-mutation invariant immedia
 "{pr-create-skill-dir}/scripts/verify-clean-worktree.sh"
 git branch --show-current
 git rev-parse HEAD
-NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
 env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never GIT_SSH_COMMAND="$NONINTERACTIVE_GIT_SSH_COMMAND" \
   git ls-remote --heads origin "refs/heads/{feature-branch}"
 ```
@@ -159,7 +160,8 @@ When `REMOTE_FAST_FORWARD_MODE=true` or `REMOTE_APPEND_MODE=true`, revalidate ev
 "{pr-create-skill-dir}/scripts/verify-clean-worktree.sh"
 git branch --show-current
 git rev-parse HEAD
-NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
 env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never GIT_SSH_COMMAND="$NONINTERACTIVE_GIT_SSH_COMMAND" \
   git ls-remote --heads -- "$ORIGIN_PUSH_URL" "refs/heads/{feature-branch}"
 git merge-base --is-ancestor "{observed-origin-oid}" "{publication-commit}"
@@ -171,7 +173,8 @@ Only after every invariant passes, publish the captured local commit with an exp
 
 ```bash
 {origin-push-url-assignment}
-NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
 FINAL_STACK_RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-stack-membership.sh") || {
   echo "Stack membership could not be revalidated at the fast-forward push boundary; stop before publication." >&2
   exit 1
@@ -206,7 +209,8 @@ The remainder of Step 8.3 applies only when `FRESH_REMOTE_MODE=true`.
 Step 5 proved that `{rollback-origin-ref}` was absent. Use the quoted, explicit absence-leased push below and set upstream tracking. Disable Git credential prompting for this network mutation; authentication failure is a hard blocker, never a reason to wait for terminal input. Run the push with the shell tool's bounded timeout. If any actor creates the remote branch after Step 5, the lease fails. If this push succeeds, no Pull Request could have existed for that branch at the moment this workflow created it, so a later Pull Request cannot have been rewritten by this invocation:
 
 ```bash
-NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
 FINAL_STACK_RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-stack-membership.sh") || {
   echo "Stack membership could not be revalidated at the fresh push boundary; run Step 10 and stop." >&2
   exit 1

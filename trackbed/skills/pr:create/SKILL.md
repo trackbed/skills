@@ -79,7 +79,7 @@ The fresh-remote and remote-append paths invoke Steps 6 and 7 via the Skill tool
 - `references/abort-and-rollback.md` — Step 10: abort and rollback; read only when Step 10 runs.
 - `references/evidence-attachments.md` — Step 4.6 and the Step 7.2 evidence collection: stage `--attach` files and collect captured screenshots and videos.
 - `references/pr-artifacts.md` — Stage explicit artifacts before any rebase, collect workflow documents in Step 4.7, and upload in Step 8.6.
-- `references/confirmation-and-creation.md` — Steps 8–9: preview, confirmation, edit loop, absence- or OID-leased publication, exact-tip reuse, `gh pr create` with `--attach`, draft mode, and success output.
+- `references/confirmation-and-creation.md` — Steps 8–9: preview, confirmation, edit loop, absence- or OID-leased publication, exact-tip reuse, `gh pr create` with `--attach`, draft mode, and success output. Run Git transport snippets in Bash with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh`.
 
 ## Step 0: Parse Arguments
 

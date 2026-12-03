@@ -109,7 +109,8 @@ After local feature restoration succeeds:
 Query `{rollback-origin-ref}` again with the shell tool's bounded timeout and the same strict one-line parser used during classification. Disable terminal and credential-manager prompting in both modes:
 
 ```bash
-NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
 env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never GIT_SSH_COMMAND="$NONINTERACTIVE_GIT_SSH_COMMAND" \
   git ls-remote --heads origin "{rollback-origin-ref}"
 ```
@@ -118,7 +119,8 @@ Use that form in fresh mode. In remote-append mode, insert the unchanged seriali
 
 ```bash
 {origin-push-url-assignment}
-NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
 env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never GIT_SSH_COMMAND="$NONINTERACTIVE_GIT_SSH_COMMAND" \
   git ls-remote --heads -- "$ORIGIN_PUSH_URL" "{rollback-origin-ref}"
 ```
