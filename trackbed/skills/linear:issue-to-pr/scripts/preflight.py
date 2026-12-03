@@ -37,7 +37,7 @@ Codes = Tuple[int, ...]
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 RESOLVE_BASE = PLUGIN_SCRIPTS / "resolve-base.sh"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
-from review_process import noninteractive_environment, run_bounded  # noqa: E402
+from review_process import noninteractive_environment, object_id_pattern, parse_ls_remote_ref, run_bounded  # noqa: E402
 
 SCHEMA_VERSION = 1
 STATE_TOOL = "trackbed:linear:issue-to-pr/preflight"
@@ -210,12 +210,12 @@ def repository_root() -> Path:
     return Path(root)
 
 
-def object_id_pattern(root: Path) -> re.Pattern[str]:
+def repository_object_id_pattern(root: Path) -> re.Pattern[str]:
     object_format = decode(git(root, "rev-parse", "--show-object-format").stdout).strip()
-    length = {"sha1": 40, "sha256": 64}.get(object_format)
-    if length is None:
-        raise Stop("git_failed", f"Unsupported Git object format {object_format!r}.")
-    return re.compile(f"[0-9a-f]{{{length}}}")
+    try:
+        return object_id_pattern(object_format)
+    except ValueError as error:
+        raise Stop("git_failed", str(error)) from error
 
 
 def parse_status(raw: bytes) -> list[dict[str, str]]:
@@ -350,7 +350,7 @@ def command_capture(options: argparse.Namespace) -> JsonDict:
     state.pop("capture", None)
     try:
         root = repository_root()
-        current = snapshot(root, object_id_pattern(root))
+        current = snapshot(root, repository_object_id_pattern(root))
         entries = current["status_entries"]
         result = {
             "continue_mode": continue_mode,
@@ -408,21 +408,17 @@ def require_no_pull_request(root: Path, branch: str) -> None:
         raise Stop("pull_request_closed", f"A closed or merged Pull Request used {branch}.", {"pull_requests": pulls})
 
 
-def remote_ref_object(output: bytes, ref: str, object_id: re.Pattern[str]) -> str | None:
-    """Return None for the zero-line absent result or the object ID of the one exact ref line."""
-    if not output:
-        return None
-    text = output.decode("utf-8", errors="replace")
-    fields = text[:-1].split("\t") if text.endswith("\n") and text.count("\n") == 1 else []
-    if len(fields) == 2 and object_id.fullmatch(fields[0]) and fields[1] == ref:
-        return fields[0]
-    raise Stop("ls_remote_malformed", "git ls-remote returned malformed or ambiguous output.", {"output": text[:600]})
-
-
 def require_absent_remote_branch(root: Path, branch: str, object_id: re.Pattern[str]) -> None:
     ref = f"refs/heads/{branch}"
-    output = git(root, "ls-remote", "--heads", "origin", ref, reason="ls_remote_failed", timeout=NETWORK_TIMEOUT)
-    existing = remote_ref_object(output.stdout, ref, object_id)
+    output = git(root, "ls-remote", "--heads", "origin", ref, reason="ls_remote_failed", timeout=NETWORK_TIMEOUT).stdout
+    try:
+        existing = parse_ls_remote_ref(output, ref, object_id)
+    except ValueError as error:
+        raise Stop(
+            "ls_remote_malformed",
+            str(error),
+            {"output": output.decode("utf-8", errors="replace")[:600]},
+        ) from error
     if existing is not None:
         raise Stop("remote_branch_exists", f"origin already has {ref}.", {"ref": ref, "object_id": existing})
 
@@ -484,7 +480,7 @@ def command_check_branch(options: argparse.Namespace) -> JsonDict:
     if continue_mode and captured["branch"] != branch:
         details = {"entry_branch": captured["branch"], "issue_branch": branch}
         raise Stop("continue_branch_mismatch", "--continue requires the entry branch to be the issue branch.", details)
-    object_id = object_id_pattern(root)
+    object_id = repository_object_id_pattern(root)
     require_no_pull_request(root, branch)
     require_absent_remote_branch(root, branch, object_id)
     if not continue_mode and os.environ.get("CONDUCTOR_IS_LOCAL") == "1" and branch != captured["branch"]:

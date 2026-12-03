@@ -120,9 +120,12 @@ case "$action" in
     if [ "$(git symbolic-ref --quiet --short HEAD)" != "$source_branch" ]; then
       stop "The current branch changed after push-target resolution; stop before pushing."
     fi
-    if [ -z "$remote_url" ] || [ "$remote_ref" != "refs/heads/$source_branch" ] \
-      || ! [[ "$lease_oid" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
-      stop "The frozen push target and lease are required."
+    if [ -z "$remote_url" ] || [ "$remote_ref" != "refs/heads/$source_branch" ]; then
+      stop "The frozen push target is missing or invalid."
+    fi
+    oid_length=$(git_object_id_length) || stop "Could not validate the frozen push lease."
+    if ! is_git_object_id "$lease_oid" "$oid_length"; then
+      stop "The frozen push lease must be a full $oid_length-character lowercase commit OID."
     fi
     push_status=0
     output=$(git push --no-follow-tags --force-with-lease="$remote_ref:$lease_oid" -- "$remote_url" "HEAD:$remote_ref" 2>&1) \

@@ -2,6 +2,27 @@
 #
 # Shared shell helpers for standalone scripts.
 
+# Print the full object ID length for the current repository's storage format.
+git_object_id_length() {
+  local object_format
+  object_format=$(git rev-parse --show-object-format) || return
+  case "$object_format" in
+    # Git versions that predate the flag can echo it as an unrecognized argument.
+    sha1 | --show-object-format) printf '40\n' ;;
+    sha256) printf '64\n' ;;
+    *)
+      echo "Unsupported Git object format '$object_format'." >&2
+      return 1
+      ;;
+  esac
+}
+
+# Check the syntax of a full object ID using the length from git_object_id_length.
+is_git_object_id() {
+  local oid="$1"
+  [ "${#oid}" -eq "$2" ] && [ "$oid" = "${oid%%[!0123456789abcdef]*}" ]
+}
+
 # Required-value failures use a single bare message. Callers with an established
 # usage-error contract may pass its exit status and message prefix.
 require_value() {
@@ -17,7 +38,6 @@ require_value() {
   esac
 }
 
-# Synced quote_assignment helper (keep aligned across standalone shell scripts):
 quote_assignment() {
   local name="$1"
   local value="${2-}"

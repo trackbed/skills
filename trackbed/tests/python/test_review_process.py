@@ -217,6 +217,43 @@ def completed(code: int, stdout: bytes = b"", stderr: bytes = b"") -> subprocess
 
 
 class CommandHelperTests(unittest.TestCase):
+    def test_object_id_patterns_match_only_full_lowercase_ids_for_the_format(self):
+        for object_format, length in (("sha1", 40), ("sha256", 64)):
+            with self.subTest(object_format=object_format):
+                pattern = review_process.object_id_pattern(object_format)
+                oid = "a" * length
+                self.assertIsNotNone(pattern.fullmatch(oid))
+                for malformed in (oid[:-1], oid + "a", oid.upper(), "g" + oid[1:], oid + "\n"):
+                    self.assertIsNone(pattern.fullmatch(malformed))
+        with self.assertRaisesRegex(ValueError, "Unsupported Git object format"):
+            review_process.object_id_pattern("unknown")
+
+    def test_ls_remote_ref_parser_accepts_only_absence_or_one_exact_line(self):
+        ref = "refs/heads/feature"
+        for object_format, length, wrong_length in (("sha1", 40, 64), ("sha256", 64, 40)):
+            pattern = review_process.object_id_pattern(object_format)
+            oid = "a" * length
+            line = f"{oid}\t{ref}\n"
+            self.assertIsNone(review_process.parse_ls_remote_ref(b"", ref, pattern))
+            self.assertEqual(review_process.parse_ls_remote_ref(line.encode(), ref, pattern), oid)
+            malformed = (
+                "\n",
+                f"abc\t{ref}\n",
+                f"{oid.upper()}\t{ref}\n",
+                f"{oid} {ref}\n",
+                line.rstrip("\n"),
+                line * 2,
+                f"{oid}\trefs/heads/other\n",
+                f"{oid}\t{ref}\textra\n",
+                f"{'a' * wrong_length}\t{ref}\n",
+            )
+            for output in malformed:
+                with (
+                    self.subTest(object_format=object_format, output=output),
+                    self.assertRaisesRegex(ValueError, "malformed or ambiguous output"),
+                ):
+                    review_process.parse_ls_remote_ref(output.encode(), ref, pattern)
+
     def test_run_reports_launch_failure_and_timeout_as_exit_codes(self):
         self.assertEqual(review_process.run(["trackbed-no-such-program"], 5).returncode, 127)
         expired = subprocess.TimeoutExpired(["git"], 5)

@@ -43,9 +43,9 @@ sys.exit(int(os.environ["FAKE_GH_EXIT"]))
 """
 REAL_GIT = shutil.which("git")
 SYSTEM_TMP = tempfile.gettempdir()
-# One committed repository plus bare `origin` per default branch, copied into each test because creating
-# repositories dominates this suite's runtime. The work tree reaches its origin through `../origin.git`.
-TEMPLATES: dict[str, Path] = {}
+# Cache one worktree and bare `origin` per default branch and object format because repository creation dominates this
+# suite's runtime. Each test copies the pair, and the worktree reaches its origin through `../origin.git`.
+TEMPLATES: dict[tuple[str, str], Path] = {}
 TEMPLATE_DIRECTORIES: list[tempfile.TemporaryDirectory[str]] = []
 
 
@@ -62,13 +62,14 @@ def git_may_fail(cwd: Path, *args: str) -> int:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True).returncode
 
 
-def template(default: str) -> Path:
-    if default not in TEMPLATES:
+def template(default: str, object_format: str) -> Path:
+    cache_key = (default, object_format)
+    if cache_key not in TEMPLATES:
         holder = tempfile.TemporaryDirectory(dir=SYSTEM_TMP)
         TEMPLATE_DIRECTORIES.append(holder)
         root = Path(holder.name).resolve()
-        git(root, "init", "-q", "--bare", "-b", default, "origin.git")
-        git(root, "init", "-q", "-b", default, "work")
+        git(root, "init", "-q", "--bare", f"--object-format={object_format}", "-b", default, "origin.git")
+        git(root, "init", "-q", f"--object-format={object_format}", "-b", default, "work")
         work = root / "work"
         for key, value in (("user.email", "test@example.com"), ("user.name", "Test"), ("commit.gpgsign", "false")):
             git(work, "config", key, value)
@@ -78,8 +79,8 @@ def template(default: str) -> Path:
         git(work, "remote", "add", "origin", "../origin.git")
         git(work, "push", "-q", "-u", "origin", default)
         git(work, "remote", "set-head", "origin", default)
-        TEMPLATES[default] = root
-    return TEMPLATES[default]
+        TEMPLATES[cache_key] = root
+    return TEMPLATES[cache_key]
 
 
 def origin_of(repo: Path) -> Path:
@@ -168,8 +169,8 @@ class RepoCase(HelperCase):
         self.repo = self.make_repo("work")
         os.chdir(self.repo)
 
-    def make_repo(self, name: str, default: str = "main") -> Path:
-        shutil.copytree(template(default), self.tmp / name, symlinks=True)
+    def make_repo(self, name: str, default: str = "main", object_format: str = "sha1") -> Path:
+        shutil.copytree(template(default, object_format), self.tmp / name, symlinks=True)
         return self.tmp / name / "work"
 
     def write(self, repo: Path, path: str, content: str) -> None:
@@ -684,26 +685,29 @@ class FreshBranchTests(RepoCase):
         git(self.repo, "remote", "set-url", "origin", str(self.tmp / "missing-origin.git"))
         self.assert_status(self.check(self.state), "blocked", "ls_remote_failed")
 
-    def test_remote_ref_parser_accepts_only_zero_lines_or_one_exact_line(self) -> None:
-        sha1 = re.compile("[0-9a-f]{40}")
-        ref = "refs/heads/x"
-        self.assertIsNone(preflight.remote_ref_object(b"", ref, sha1))
-        self.assertEqual(preflight.remote_ref_object(f"{'a' * 40}\t{ref}\n".encode(), ref, sha1), "a" * 40)
-        malformed = ["\n", f"abc\t{ref}\n", f"{'A' * 40}\t{ref}\n", f"{'a' * 40} {ref}\n", f"{'a' * 40}\t{ref}"]
-        malformed += [f"{'a' * 40}\t{ref}\n" * 2, f"{'a' * 40}\trefs/heads/y\n", f"{'a' * 40}\t{ref}\tx\n"]
-        malformed += [f"{'a' * 64}\t{ref}\n"]
-        for output in malformed:
-            with self.subTest(output=output):
-                with self.assertRaises(preflight.Stop) as raised:
-                    preflight.remote_ref_object(output.encode(), ref, sha1)
-                self.assertEqual(raised.exception.reason, "ls_remote_malformed")
-
     def test_check_branch_refuses_a_different_worktree(self) -> None:
         os.chdir(self.make_repo("elsewhere"))
         self.assert_status(self.check(self.state), "blocked", "repository_changed")
 
 
 class ContinueBranchTests(RepoCase):
+    def test_sha256_continuation_reads_the_local_and_remote_object_ids(self) -> None:
+        repo = self.make_repo("sha256", object_format="sha256")
+        state = self.continuation(repo)
+        head = git(repo, "rev-parse", "HEAD")
+        fork_point = git(repo, "rev-parse", "main")
+        self.assertEqual((len(head), len(fork_point)), (64, 64))
+
+        payload = self.check(state)
+        self.assert_status(payload, "ok")
+        self.assertEqual((payload["entry_head"], payload["continue_base_commit"]), (head, fork_point))
+
+        ref = f"refs/heads/{BRANCH}"
+        git(repo, "push", "-q", "origin", f"HEAD:{ref}")
+        payload = self.check(state)
+        self.assert_status(payload, "blocked", "remote_branch_exists")
+        self.assertEqual(payload["details"], {"ref": ref, "object_id": head})
+
     def test_continuation_returns_the_resume_handoff_after_fetching_the_base(self) -> None:
         fork_point = git(self.repo, "rev-parse", "main")
         state = self.continuation(self.repo)

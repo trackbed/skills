@@ -2,18 +2,15 @@
 
 set -euo pipefail
 
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck source=../../../scripts/lib/shell-helpers.sh
+source "$SCRIPT_DIR/../../../scripts/lib/shell-helpers.sh"
+
 ORIGINAL_TIP=""
 BASE_BRANCH=""
 
 usage() {
-  echo "Usage: resolve-push-target.sh --original-tip <40-hex-oid> --base-branch <branch>" >&2
-}
-
-# Synced quote_assignment helper (keep aligned across standalone shell scripts):
-quote_assignment() {
-  local name="$1"
-  local value="${2-}"
-  printf '%s=%q\n' "$name" "$value"
+  echo "Usage: resolve-push-target.sh --original-tip <full-oid> --base-branch <branch>" >&2
 }
 
 emit_target() {
@@ -94,9 +91,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-if [[ ! "$ORIGINAL_TIP" =~ ^[0-9a-f]{40}$ ]] \
+OID_LENGTH=$(git_object_id_length)
+if ! is_git_object_id "$ORIGINAL_TIP" "$OID_LENGTH" \
   || ! git rev-parse --verify --quiet "${ORIGINAL_TIP}^{commit}" > /dev/null; then
-  echo "--original-tip must be a full 40-character commit OID that resolves locally" >&2
+  echo "--original-tip must be a full $OID_LENGTH-character lowercase commit OID that resolves locally" >&2
   exit 1
 fi
 if [ -z "$BASE_BRANCH" ] || ! git check-ref-format --branch "$BASE_BRANCH" > /dev/null 2>&1; then

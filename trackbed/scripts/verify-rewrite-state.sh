@@ -11,7 +11,7 @@ EXPECTED_TIP=""
 RESET_POINT=""
 
 usage() {
-  echo "Usage: verify-rewrite-state.sh --expected-branch <branch> --expected-tip <40-hex-oid> --reset-point <40-hex-oid>" >&2
+  echo "Usage: verify-rewrite-state.sh --expected-branch <branch> --expected-tip <full-oid> --reset-point <full-oid>" >&2
 }
 
 while [ $# -gt 0 ]; do
@@ -51,14 +51,15 @@ if ! git check-ref-format --branch "$EXPECTED_BRANCH" > /dev/null 2>&1; then
   echo "--expected-branch must be a valid branch name" >&2
   exit 1
 fi
-if [[ ! "$EXPECTED_TIP" =~ ^[0-9a-f]{40}$ ]] \
+OID_LENGTH=$(git_object_id_length)
+if ! is_git_object_id "$EXPECTED_TIP" "$OID_LENGTH" \
   || ! git rev-parse --verify --quiet "${EXPECTED_TIP}^{commit}" > /dev/null; then
-  echo "--expected-tip must be a full 40-character commit OID that resolves locally" >&2
+  echo "--expected-tip must be a full $OID_LENGTH-character lowercase commit OID that resolves locally" >&2
   exit 1
 fi
-if [[ ! "$RESET_POINT" =~ ^[0-9a-f]{40}$ ]] \
+if ! is_git_object_id "$RESET_POINT" "$OID_LENGTH" \
   || ! git rev-parse --verify --quiet "${RESET_POINT}^{commit}" > /dev/null; then
-  echo "--reset-point must be a full 40-character commit OID that resolves locally" >&2
+  echo "--reset-point must be a full $OID_LENGTH-character lowercase commit OID that resolves locally" >&2
   exit 1
 fi
 

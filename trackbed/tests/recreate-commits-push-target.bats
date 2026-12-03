@@ -281,6 +281,19 @@ GIT
 	[ "$(git --git-dir="$FORK" rev-parse refs/heads/feature)" = "$tip" ]
 }
 
+@test "publication helper rejects a 64-character lease in a SHA-1 repository" {
+  local helper="$REPO_ROOT/skills/git:recreate-commits/scripts/recreate.sh"
+  local state="$TMP_DIR/wrong-length-state"
+  local tip
+  tip="$(git rev-parse HEAD)"
+  printf '%s\0' feature "$REMOTE" refs/heads/feature "${tip}${tip:0:24}" >"$state"
+
+  run bash "$helper" push "$state"
+  [ "$status" -eq 1 ]
+  [ "$(jq -er .message <<<"$output")" = "The frozen push lease must be a full 40-character lowercase commit OID." ]
+  [ "$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)" = "$tip" ]
+}
+
 @test "publication helper withholds a credential-like URL in shell-quoted diagnostics" {
 	local helper="$REPO_ROOT/skills/git:recreate-commits/scripts/recreate.sh"
 	local wire_url="https://tester:synthetic'fixture@example.invalid/test.git"
@@ -293,6 +306,8 @@ GIT
 #!/usr/bin/env bash
 if [ "$1" = symbolic-ref ]; then
   printf '%s\n' feature
+elif [ "$*" = 'rev-parse --show-object-format' ]; then
+  printf '%s\n' sha1
 else
   printf 'trace: %q\n' "$@" >&2
   exit 1

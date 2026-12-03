@@ -15,7 +15,7 @@ Use it before you call work done, push, or open a Pull Request, to run the proje
 | `--full` | Run the complete tier: the project's documented sweep for before a push or Pull Request, or else every check that applies. This is the default. |
 | `--force` | Run the checks even when a passing run from this session already covers the same working tree, and look up the project's commands again instead of using the saved ones. |
 | `--base <branch>` | Compare against `<branch>` instead of the detected base branch. |
-| `--base-commit <oid>` | Pin the comparison to this exact commit, given as a full 40-character ID that already exists locally. Needs `--base`. |
+| `--base-commit <oid>` | Pin the comparison to a local commit using its full lowercase ID (40 characters for SHA-1 or 64 for SHA-256). Needs `--base`. |
 
 ## Examples
 
