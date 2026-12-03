@@ -21,7 +21,7 @@ To undo a change, run: `/trackbed:code:copy-review --revert COPY-NNN`
 
 ## Fields
 
-Add to each processed finding, after its **Recommendation**:
+Replace the existing **Resolution status** in place. Add it after the **Recommendation** only if it is missing. Record the remaining outcome fields with the status:
 
 ```markdown
 **Resolution status:** addressed | open | deferred | acknowledged

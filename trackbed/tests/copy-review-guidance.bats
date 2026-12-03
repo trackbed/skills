@@ -90,11 +90,13 @@ write_screenshot_preparation() {
   grep -qF 'match decisions by file, enclosing component, and original text' "$SKILL"
   [ "$(grep -n '^5. From the previous report selected under Report Location' "$SKILL" | cut -d: -f1)" -lt "$(grep -n '^### Step 3:' "$SKILL" | cut -d: -f1)" ]
   assert_required_text "$APPLY" 'Exclude findings that match a Step 2 revert decision from apply candidates, including findings raised again on new evidence.'
+  assert_required_text "$SKILL_DIR/assets/copy-review-report-format.md" 'include `Action class: manual` and `Manual blocker` on active findings that match a user revert'
   grep -qF '| Carried forward as reverted by the user | `acknowledged` | unchanged: `Acknowledged — change reverted at the user'"'"'s request` |' "$APPLY"
 }
 
 @test "every outcome is recorded with a shared status and the text needed to revert" {
   grep -qF 'Statuses and their meanings come from `{finding-lifecycle}`; write no other value.' "$APPLY"
+  assert_required_text "$FORMAT" 'Replace the existing **Resolution status** in place.'
   local status
   for status in '`addressed` | `Applied —`' '`addressed` | `Already gone —`' '`acknowledged` | `Acknowledged — no change:`' '`deferred` | `Deferred —`' '`open` | `Open — reversed after`'; do
     grep -qF -- "$status" "$APPLY" || {

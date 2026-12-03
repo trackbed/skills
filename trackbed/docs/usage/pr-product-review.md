@@ -41,7 +41,7 @@ Use it to review what your changes mean for users: product value, flows, and cop
 ## What you get
 
 - `PRODUCT_REVIEW_OVERVIEW.md` in the workspace’s Git-ignored `.context/` in Conductor or in the project root otherwise: findings with `PROD-NNN` IDs, grouped as critical, important, and suggestions. Each has its file, confidence, user impact, and a recommended fix. It also lists what is done well and, when the product reviewer ran, open questions for the product owner. With `--inline` the same report arrives as a reply and no file is written.
-- Reruns keep the same IDs for recurring findings. The report records acknowledged or skipped findings as settled until new evidence warrants reopening them.
+- When a previous report is available, reruns keep the same IDs for matched findings. The report records acknowledged or skipped findings as settled until new evidence warrants reopening them.
 - In a Conductor workspace, findings that point at a file and line are also posted as comments on the diff: critical and important ones always, and suggestions when fewer than 10 such findings exist.
 - The report is a working file. Do not commit it; `trackbed:workflow:cleanup-artifacts` removes it.
 

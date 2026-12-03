@@ -111,101 +111,14 @@ Then aggregate:
 
 ### Step 6: Write PRODUCT_REVIEW_OVERVIEW.md or Reply Inline
 
-If `INLINE_MODE=true`, reply with the aggregated audit inline using the same format as `/trackbed:pr:product-review` Step 11, with team metadata, and do **not** create or update `PRODUCT_REVIEW_OVERVIEW.md`.
+Use the report format from `assets/product-review-report-format.md`. Reply inline when `INLINE_MODE=true`. Otherwise write `PRODUCT_REVIEW_OVERVIEW.md` in `REPORT_DIR`.
 
-Otherwise, write the aggregated audit to `PRODUCT_REVIEW_OVERVIEW.md` in `REPORT_DIR` using the same format as `/trackbed:pr:product-review` Step 11, with team metadata. In both modes, set `Mode` and `Visual evidence` by the base skill's Step 7 Mode field rule, from the teammates' `Browser evidence` lines:
+In both modes, set `Mode` and `Visual evidence` by the base skill's Step 7 Mode field rule, from the teammates' `Browser evidence` lines. When the tree changed, report `Working tree mutated during audit:` in `Coverage Status` using the standard format.
 
-```markdown
-# Product Review Summary (Team Review)
-
-**Mode:** {Code-only | Visual + Code} **Agents Run:** {list of agents that ran} **Categories:** {list of categories audited}
-
-**Visual evidence:** {app URL (provided | detected | entered by user[, serving checkout unconfirmed | served from <checkout root>]) | none — reason}
-
-## Team
-
-- X reviewers participated
-- Relevance validation: X findings validated, X filtered
-
-## Relevance Filter
-
-- X findings validated as in-scope (PR/local)
-- X findings filtered (pre-existing or out-of-scope)
-
-## Previous Review Context
-
-{Use the counts, last assigned finding number, and decision records from `assets/product-review-report-format.md`.}
-
-## Coverage Status (omit when complete)
-
-Coverage degraded: {agent names} failed; findings below exclude {categories}.
-
-Working tree mutated during audit: {paths}; findings citing them were re-verified against disk and {count} were dropped.
-
-UX, visual, and accessibility review not run: no UI-relevant files matched (changed file types: {types}).
-
-## Critical Product Issues (X found)
-
-### PROD-NNN: {Brief title}
-
-**Agent:** {trackbed:ux-reviewer | trackbed:product-reviewer | trackbed:visual-reviewer | trackbed:a11y-auditor} **Category:** {specific category within agent's domain} **File:** `path/to/file.tsx:42` **Confidence:** {0-100} **User Impact:** {High | Medium | Low}
-
-**Issue:** {Description}
-
-**Resolution status:** open
-
-**Recommendation:** {Specific fix}
-
----
-
-## Important Product Issues (X found)
-
-{Same format}
-
-## Product Suggestions (X found)
-
-{Same format}
-
-## Open Questions (omit when the product reviewer did not run)
-
-- {What needs product owner input}
-
-## Assumptions Used (omit when the product reviewer did not run)
-
-- {Target user, value, or non-goal the product reviewer inferred from incomplete context}
-
-## Cross-Review Notes
-
-- [Any disputes or cross-validation results between reviewers]
-
-## Filtered (Pre-existing/Out-of-scope)
-
-<collapsed>
-- [file:line]: Brief description - Reason filtered
-</collapsed>
-
-## Filtered (Previously Addressed)
-
-<collapsed>
-- PROD-NNN [file:line]: {Root cause, severity, evidence, and action taken from the addressed finding}
-</collapsed>
-
-## Product Strengths
-
-- {What's well-done from a product and UX perspective}
-
-## Recommended Action
-
-1. Fix critical issues first
-2. Address important issues
-3. Consider suggestions
-4. Discuss open questions with the product owner
-5. Re-run audit after fixes
-
-**To resolve findings, run:** `/trackbed:pr:resolve-review`
-```
-
-When file output is used, `PRODUCT_REVIEW_OVERVIEW.md` is a working artifact -- it should NOT be committed. It is intended to be cleaned up by `/trackbed:workflow:cleanup-artifacts` when that skill is installed.
+- Use `# Product Review Summary (Team Review)` as the title.
+- Insert `## Team` before `Relevance Filter` with the reviewer count and the validated and filtered counts.
+- Insert `## Cross-Review Notes` before `Filtered (Pre-existing/Out-of-scope)` with disputes and cross-validation results.
+- Recommend discussing open questions with the product owner before rerunning.
 
 ### Step 7: Cleanup
 

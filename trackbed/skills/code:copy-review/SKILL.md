@@ -167,10 +167,10 @@ When `SCAN_MODE=false`:
 
 In codebase scan mode, skip this step. The audit reports all qualifying issues in the requested scope.
 
-In diff review mode, apply the shared Previous-review rules to the validated findings and the prior records from Steps 2 and 4. Match by file, enclosing function, component, or block, and root cause. Revalidate unmatched prior findings within the current diff scope and confidence threshold.
+In diff review mode, apply the shared Previous-review rules and copy review's producer notes to the validated findings and the prior records from Steps 2 and 4. Revalidate unmatched prior findings within the current diff scope and confidence threshold.
 
-- Keep settled findings out of the active sections. Retain their decision records in `Previous Review Context` for later reruns, including decisions outside this run's scope that could not be revalidated.
-- When new evidence raises a finding again, keep its previous ID when one exists and name the earlier decision and the evidence that changed it.
+- Keep settled findings out of the active sections. Retain their decision records in `Previous Review Context` for later reruns, including settled decisions outside this run's scope.
+- Keep unmatched addressed findings in `Previous Review Context` so regressions can reuse their IDs under the shared rule for a problem with the previous fix.
 - List addressed matches under `Filtered (Previously Addressed)` and report the shared counts in `Previous Review Context`.
 
 ### Step 9: Aggregate and Write Results
@@ -188,18 +188,18 @@ After validation and filtering, organize findings into severity tiers:
 
 For codebase scan mode, also group findings by rubric category, summarize systemic patterns, and order recommended actions by impact and effort.
 
+Include every applicable section from the format even if empty (with a count of 0).
+
 If `INLINE_MODE=true`:
 
 - Reply with the full report inline using the report format from `assets/copy-review-report-format.md`.
 - In codebase scan mode, replace the report's base-branch metadata with the requested scope and file count, and include a "Patterns & Themes" section.
-- Include all sections even if empty (with count of 0)
 - Do **not** create or update `COPY_REVIEW_OVERVIEW.md`
 
 Otherwise:
 
 - Write to `COPY_REVIEW_OVERVIEW.md` in `REPORT_DIR` using the report format from `assets/copy-review-report-format.md`.
 - In codebase scan mode, replace the report's base-branch metadata with the requested scope and file count, include a "Patterns & Themes" section, and overwrite any prior overview because the file represents the latest scan.
-- Include all sections even if empty (with count of 0)
 - Treat the file as a working artifact that should **not** be committed and can be cleaned up by `/trackbed:workflow:cleanup-artifacts`
 - Preserve every decision from Step 2 in `## Reverted by Request`, using `assets/applied-changes-format.md`, even when the new scope or threshold omits the finding. These records are separate from the active findings and have no finding IDs.
 

@@ -272,10 +272,10 @@ After collecting findings from all agents:
 
 ### Step 9: Apply Previous Review Context
 
-Apply the shared Previous-review rules to the validated findings and the prior records from Step 4. Match by file, enclosing function, component, or block, and root cause. Revalidate unmatched prior findings within the current categories, scope, and confidence thresholds.
+Apply the shared Previous-review rules and product review's producer notes to the validated findings and the prior records from Step 4. Revalidate unmatched prior findings within the current categories, scope, and confidence thresholds.
 
-- Keep settled findings out of the active sections. Retain their decision records in `Previous Review Context` for later reruns, including decisions outside this run's scope that could not be revalidated.
-- When new evidence raises a finding again, keep its previous ID and name the earlier decision and the evidence that changed it.
+- Keep settled findings out of the active sections. Retain their decision records in `Previous Review Context` for later reruns, including settled decisions outside this run's scope.
+- Keep unmatched addressed findings in `Previous Review Context` so regressions can reuse their IDs under the shared rule for a problem with the previous fix.
 - List addressed matches under `Filtered (Previously Addressed)` and report the shared counts in `Previous Review Context`.
 
 ### Step 10: Aggregate Results

@@ -20,7 +20,7 @@
 - X acknowledged or skipped findings settled, not raised again
 - X unparseable previous entries
 
-{List settled decisions and decisions awaiting revalidation as bullets. Keep the finding ID, location, root cause, severity, resolution status, action taken, and earlier evidence so later runs can match them and check what changed. Include the reviewer category and note any uncertainty about revalidation.}
+{List settled decisions and unmatched addressed findings as history bullets. Keep the finding ID, location, root cause, severity, resolution status, action taken, and earlier evidence so later runs can match them and check what changed. Include the reviewer category and note any uncertainty about revalidation.}
 
 ## Coverage Status (omit when complete)
 
@@ -69,7 +69,7 @@ UX, visual, and accessibility review not run: no UI-relevant files matched (chan
 ## Filtered (Previously Addressed)
 
 <collapsed>
-- PROD-NNN [file:line]: {Root cause, severity, evidence, and action taken from the addressed finding}
+- PROD-NNN [file:line]: {Reviewer category, root cause, severity, evidence, and action taken}. **Resolution status:** addressed
 </collapsed>
 
 ## Product Strengths

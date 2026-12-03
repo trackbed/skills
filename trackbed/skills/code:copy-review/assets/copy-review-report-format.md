@@ -6,7 +6,7 @@
 
 - X findings validated as in-scope
 - X findings filtered (pre-existing or out-of-scope)
-- X findings filtered (previously addressed)
+- X findings filtered (previously addressed) {codebase scan mode only}
 
 ## Previous Review Context
 
@@ -21,7 +21,9 @@
 - X acknowledged or skipped findings settled, not raised again
 - X unparseable previous entries
 
-{List settled decisions and decisions awaiting revalidation as bullets. Keep the finding ID when known, location, root cause, severity, resolution status, action taken, and earlier evidence so later runs can match them and check what changed. Note any uncertainty about revalidation.}
+{List settled decisions and unmatched addressed findings as history bullets. Keep the finding ID when known, location, root cause, severity, resolution status, action taken, and earlier evidence so later runs can match them and check what changed. Note any uncertainty about revalidation.}
+
+{In PR/local diff mode, include `Action class: manual` and `Manual blocker` on active findings that match a user revert, as the shared lifecycle's copy review notes require.}
 
 ## Critical Copy Issues (X found)
 
@@ -74,7 +76,7 @@
 ## Filtered (Previously Addressed)
 
 <collapsed>
-- COPY-NNN [file:line]: {Root cause, severity, evidence, and action taken from the addressed finding}
+- COPY-NNN [file:line]: {Root cause, severity, evidence, and action taken}. **Resolution status:** addressed
 </collapsed>
 
 ## Copy Strengths

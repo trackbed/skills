@@ -14,6 +14,7 @@ setup() {
   CONVENTION="skills/pr:convention-review/SKILL.md"
   OVERENGINEERING="skills/pr:overengineering-review/SKILL.md"
   PRODUCT_REVIEW="skills/pr:product-review/SKILL.md"
+  PRODUCT_TEAM="skills/pr:product-review/references/team-mode.md"
   COPY_REVIEW="skills/code:copy-review/SKILL.md"
   RESOLVE_REVIEW="skills/pr:resolve-review/SKILL.md"
 }
@@ -59,41 +60,41 @@ setup() {
   done
 }
 
-@test "product and copy diff reruns keep settled decisions and reopen with the earlier ID" {
+@test "product and copy diff reruns apply the shared rules and keep decision history" {
   local skill step="$BATS_TEST_TMPDIR/previous-review-step.md"
   for skill in "$PRODUCT_REVIEW" "$COPY_REVIEW"; do
     sed -n '/^### Step [89]: Apply Previous Review Context/,/^### Step [0-9]*: Aggregate/p' "$skill" > "$step"
-    assert_required_text "$step" \
-      'the shared Previous-review rules' \
-      'Keep settled findings out of the active sections.' \
-      'When new evidence raises a finding again, keep its previous ID' \
-      'Retain their decision records in `Previous Review Context`' || return 1
+    assert_required_text "$step" 'the shared Previous-review rules' || return 1
+    assert_required_text "$step" 'Keep settled findings out of the active sections.' || return 1
+    assert_required_text "$step" 'Retain their decision records in `Previous Review Context`' || return 1
+    assert_required_text "$step" 'Keep unmatched addressed findings in `Previous Review Context`' || return 1
     assert_required_text "$skill" 'above all IDs from Step 4 and the last number recorded' || return 1
-    run grep -iF 'No action' "$skill"
-    [ "$status" -eq 1 ] || false
+    run grep -iF 'No action' "$step"
+    [ "$status" -eq 1 ] || return 1
   done
-  assert_required_text "$REFERENCE" \
-    '`trackbed:pr:product-review`' \
-    '`trackbed:code:copy-review` in PR/local diff mode' \
-    '`pr:product-review` matches by file' \
-    '`code:copy-review` matches by file' \
-    '`No action …` → `acknowledged`'
+  sed -n '/^Then aggregate:/,/^### Step 6:/p' "$PRODUCT_TEAM" > "$step"
+  run grep -iF 'No action' "$step"
+  [ "$status" -eq 1 ] || false
+  assert_required_text "$REFERENCE" '`trackbed:pr:product-review`'
+  assert_required_text "$REFERENCE" '`trackbed:code:copy-review` in PR/local diff mode'
+  assert_required_text "$REFERENCE" '`pr:product-review` matches by file'
+  assert_required_text "$REFERENCE" '`code:copy-review` matches by file'
+  assert_required_text "$REFERENCE" '`No action …` → `acknowledged`'
   assert_required_text "$COPY_REVIEW" 'In codebase scan mode, skip this step.'
-  assert_required_text "skills/pr:product-review/references/team-mode.md" \
-    'Read the previous review context using Step 4' \
-    'Apply previous review context using Step 9' \
-    'Preserve and assign finding IDs and statuses using Step 10'
+  assert_required_text "$PRODUCT_TEAM" 'Read the previous review context using Step 4'
+  assert_required_text "$PRODUCT_TEAM" 'Apply previous review context using Step 9'
+  assert_required_text "$PRODUCT_TEAM" 'Preserve and assign finding IDs and statuses using Step 10'
 }
 
 @test "product and copy report formats preserve the information needed by the next rerun" {
   local format
   for format in skills/pr:product-review/assets/product-review-report-format.md skills/code:copy-review/assets/copy-review-report-format.md; do
-    assert_required_text "$format" \
-      '## Previous Review Context' \
-      'Last assigned finding number:' \
-      'acknowledged or skipped findings settled, not raised again' \
-      'location, root cause, severity, resolution status, action taken, and earlier evidence' || return 1
+    assert_required_text "$format" '## Previous Review Context' || return 1
+    assert_required_text "$format" 'Last assigned finding number:' || return 1
+    assert_required_text "$format" 'acknowledged or skipped findings settled, not raised again' || return 1
+    assert_required_text "$format" 'location, root cause, severity, resolution status, action taken, and earlier evidence' || return 1
   done
+  assert_required_text "$RESOLVE_REVIEW" 'Exclude finding records in `Previous Review Context` from the active finding set.'
 }
 
 @test "convention and overengineering reviews apply the settled rule" {
