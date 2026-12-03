@@ -120,7 +120,7 @@ No UI/UX changes detected to audit.
 
 ### Step 4: Check for Previous Audit
 
-Read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` for finding fields, statuses, and previous-review rules. If a previous `PRODUCT_REVIEW_OVERVIEW.md` was found, apply the local report check under **Product review and copy diff review** before reading it. Parse verified records for Step 9, including entries kept outside the active sections. Capture each ID, location, enclosing block, reviewer category, root cause, severity, status, action taken, and evidence available. Infer missing statuses using the shared Statuses section and apply the legacy severity-filter exception in the producer notes.
+Read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` for finding fields, statuses, and previous-review rules. If a previous `PRODUCT_REVIEW_OVERVIEW.md` was found, apply the local report check under **Product review and copy diff review** before reading it. For file output, apply the same check to the Markdown destination. Parse verified records for Step 9, including entries kept outside the active sections. Capture each ID, location, enclosing block, reviewer category, root cause, severity, status, action taken, and evidence available. Keep the full record for any finding retained in history. Infer missing statuses using the shared Statuses section and apply the legacy severity-filter exception in the producer notes.
 
 ### Step 5: Determine Which Agents to Launch
 
@@ -274,7 +274,7 @@ After collecting findings from all agents:
 
 Apply the shared Previous-review rules and product review's producer notes to the validated findings and the prior records from Step 4. Revalidate unmatched prior findings within the current categories, scope, and confidence thresholds.
 
-- Keep settled findings out of the active sections. Retain their decision records and unmatched prior records in `Previous Review Context` for later reruns.
+- Keep settled findings out of the active sections. Retain prior records in `Previous Review Context` only when their IDs are absent from the active and previously addressed sections.
 - List addressed matches under `Filtered (Previously Addressed)` and report the shared counts in `Previous Review Context`.
 
 ### Step 10: Aggregate Results

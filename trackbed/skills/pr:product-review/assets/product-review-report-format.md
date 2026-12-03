@@ -20,7 +20,7 @@
 - X acknowledged or skipped findings settled, not raised again
 - X unparseable previous entries
 
-{List settled decisions and unmatched prior findings as history bullets. Keep the finding ID, location, enclosing block, reviewer category, root cause, severity, resolution status, action taken, and earlier evidence. Note any uncertainty about revalidation.}
+{List settled decisions and unmatched prior findings as finding blocks with their original IDs. Keep the finding ID, location, enclosing block, reviewer category, root cause, severity, resolution status, action taken, and earlier evidence. Keep the original title, recommendation, and resolver decision fields when present. Note any uncertainty about revalidation.}
 
 ## Coverage Status (omit when complete)
 

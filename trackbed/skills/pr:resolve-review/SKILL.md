@@ -124,7 +124,7 @@ If no review is found for the selected mode, ask the user to provide review cont
 
 Then **list all findings** with location (`file:line` when applicable, otherwise the scope label the review set, such as `review-scope`; leave a comment without a file anchor unlabeled for the rule below) and content. For old `REVIEW_OVERVIEW.md` files without an explicit location field, fall back to inline `[location]` text when present.
 
-Exclude finding records in `Previous Review Context` from the active finding set. This section stores history for reruns.
+Exclude finding records in `Previous Review Context` from ordinary resolution. For a product or copy report, look up an ID there only when the user requests a reopening below and the ID is absent from the active findings. Revalidate the same occurrence and root cause in the current scope before reopening it. Report a missing, ambiguous, or stale match. For copy findings, keep any user-revert approval requirement. Match `Reverted by Request` by file, component, and original text and route a matching finding through the manual decision flow in Step 2d.
 
 For structured review content from any transport, also parse the report-level `Review producer` marker and each finding's `Finding ID`, `Location`, `Verdict`, `Action class`, `Confidence`, `Owner`, `Resolution status`, `Depends on`, `Evidence`, `Manual blocker`, and `Next human decision`. Also parse these canonical lifecycle fields when present: `Recommended resolution`, `Alternatives`, `To proceed`, `Process handoff`, `Waiting on`, `Selected resolution`, and `Decision outcome`.
 

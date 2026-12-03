@@ -21,9 +21,9 @@
 - X acknowledged or skipped findings settled, not raised again
 - X unparseable previous entries
 
-{List settled decisions and unmatched prior findings as history bullets. Keep the finding ID when known, location, enclosing block, root cause, severity, resolution status, action taken, and earlier evidence. Keep any `Selected resolution` with the failed attempt. Note any uncertainty about revalidation.}
+{List settled decisions and unmatched prior findings as finding blocks with their original IDs. Keep the finding ID when known, location, enclosing block, root cause, severity, resolution status, action taken, and earlier evidence. Keep any `Selected resolution` with the failed attempt and retain source edits or context that identify a user's reverted occurrence. Keep the original title, recommendation, and resolver decision fields when present. Note any uncertainty about revalidation.}
 
-{In PR/local diff mode, add `Enclosing block` to each active finding and include the specific source or observed behavior in `Issue`.}
+{In PR/local diff mode, record the enclosing block as `Component` on each active finding and include the specific source or observed behavior in `Issue`.}
 
 ## Critical Copy Issues (X found)
 

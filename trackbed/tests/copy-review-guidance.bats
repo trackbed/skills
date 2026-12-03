@@ -94,8 +94,9 @@ write_screenshot_preparation() {
   assert_required_text "$lifecycle" 'an active finding that could undo a user revert has `Action class: manual`'
   assert_required_text "$lifecycle" 'When an open finding already has a `Selected resolution` for the same change from a verified local report'
   assert_required_text "$SKILL" 'Use only the verified report for the rest of this step and Step 4.'
-  assert_required_text "$SKILL" 'supply an `acknowledged` record to Step 8 only when the evidence identifies the same affected occurrence.'
-  assert_required_text "$SKILL" 'If repeated text makes the match ambiguous, keep the finding active and retain the revert protection.'
+  assert_required_text "$SKILL" 'accept or infer a revert acknowledgement'
+  assert_required_text "$SKILL" 'context from the original revert identify the same affected occurrence.'
+  assert_required_text "$SKILL" 'treat it as open for matching and retain the revert protection.'
   grep -qF '| Carried forward as reverted by the user | `acknowledged` | unchanged: `Acknowledged — change reverted at the user'"'"'s request` |' "$APPLY"
 }
 

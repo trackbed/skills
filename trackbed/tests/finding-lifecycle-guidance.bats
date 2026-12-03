@@ -62,22 +62,29 @@ setup() {
 
 @test "product and copy diff reruns apply the shared rules and keep decision history" {
   local skill step="$BATS_TEST_TMPDIR/previous-review-step.md"
+  local notes="$BATS_TEST_TMPDIR/producer-notes.md"
   for skill in "$PRODUCT_REVIEW" "$COPY_REVIEW"; do
     sed -n -E '/^### Step [89]: Apply Previous Review Context/,/^### Step (10: Apply|11: Write)/p' "$skill" > "$step"
     assert_required_text "$step" 'the shared Previous-review rules' || return 1
     assert_required_text "$step" 'Keep settled findings out of the active sections.' || return 1
-    assert_required_text "$step" 'Retain their decision records and unmatched prior records in `Previous Review Context`' || return 1
+    assert_required_text "$step" 'only when their IDs are absent from the active and previously addressed sections' || return 1
+    assert_required_text "$skill" 'Infer missing statuses using the shared Statuses section' || return 1
+    assert_required_text "$skill" 'matching finding IDs.' || return 1
     assert_required_text "$skill" 'above all IDs from Step 4 and the last number recorded' || return 1
   done
   sed -n '/^Then aggregate:/,/^### Step 6:/p' "$PRODUCT_TEAM" > "$step"
-  run grep -iF 'No action' "$PRODUCT_REVIEW" "$COPY_REVIEW" "$PRODUCT_TEAM"
-  [ "$status" -eq 1 ] || false
+  sed -n '/^## What each producer adds/,/^## Previous Review Context counts/p' "$REFERENCE" > "$notes"
+  run grep -inE 'previous action was .*no action.*or .*defer|keep .*no action.*active' "$PRODUCT_REVIEW" "$COPY_REVIEW" "$PRODUCT_TEAM" "$notes"
+  if [ "$status" -ne 1 ]; then
+    echo "$output"
+    return 1
+  fi
   assert_required_text "$REFERENCE" '`trackbed:pr:product-review`'
   assert_required_text "$REFERENCE" '`trackbed:code:copy-review` in PR/local diff mode'
   assert_required_text "$REFERENCE" '`pr:product-review` uses the same matching and history in standard and Team Mode.'
   assert_required_text "$REFERENCE" '`code:copy-review` uses this lifecycle in PR/local diff mode.'
   assert_required_text "$REFERENCE" 'Match one current finding to one earlier ID.'
-  assert_required_text "$REFERENCE" 'Preserve unmatched prior records as history for later reruns'
+  assert_required_text "$REFERENCE" 'Write each ID only once, in its final section after matching and revalidation.'
   assert_required_text "$REFERENCE" '`No action …` → `acknowledged`'
   assert_required_text "$COPY_REVIEW" 'In codebase scan mode, skip this step.'
   assert_required_text "$PRODUCT_TEAM" 'Read the previous review context using Step 4'
@@ -91,10 +98,15 @@ setup() {
   assert_required_text "$REFERENCE" '`git diff --quiet --cached -- <relative report path>`'
   assert_required_text "$REFERENCE" '`git diff --quiet <base-ref>...HEAD -- <relative report path>`'
   assert_required_text "$REFERENCE" 'continue the review with no prior records from it.'
-  assert_required_text "$REFERENCE" 'Normalize a legacy `Action taken` of `Skipped — outside severity filter` (with or without a trailing period) to `open` before matching when the prior status is absent or `skipped`. Keep the earlier ID.'
+  assert_required_text "$REFERENCE" 'check the Markdown destination by the same rules'
+  assert_required_text "$REFERENCE" 'report its path and the failed check and stop before review or edits.'
+  assert_required_text "$REFERENCE" 'explicitly gives the severity filter as the sole reason'
+  assert_required_text "$REFERENCE" 'treat the finding as `open` before matching. Keep the earlier ID.'
   assert_required_text "$PRODUCT_REVIEW" 'apply the local report check under **Product review and copy diff review** before reading it.'
+  assert_required_text "$PRODUCT_REVIEW" 'apply the same check to the Markdown destination.'
   assert_required_text "$PRODUCT_REVIEW" 'apply the legacy severity-filter exception in the producer notes.'
   assert_required_text "$COPY_REVIEW" 'apply the local report check under **Product review and copy diff review** before reading prior findings or revert decisions.'
+  assert_required_text "$COPY_REVIEW" 'apply the same check to the Markdown destination.'
   assert_required_text "$COPY_REVIEW" 'parse the report verified in Step 2'
   assert_required_text "$COPY_REVIEW" 'apply the legacy severity-filter exception in the producer notes.'
 }
@@ -109,7 +121,10 @@ setup() {
     assert_required_text "$format" 'resolution status, action taken, and earlier evidence' || return 1
     assert_required_text "$format" 'specific source or observed behavior' || return 1
   done
-  assert_required_text "$RESOLVE_REVIEW" 'Exclude finding records in `Previous Review Context` from the active finding set.'
+  assert_required_text "$RESOLVE_REVIEW" 'Exclude finding records in `Previous Review Context` from ordinary resolution.'
+  assert_required_text "$RESOLVE_REVIEW" 'only when the user requests a reopening'
+  assert_required_text "$RESOLVE_REVIEW" 'Revalidate the same occurrence and root cause in the current scope'
+  assert_required_text "$RESOLVE_REVIEW" 'keep any user-revert approval requirement.'
 }
 
 @test "convention and overengineering reviews apply the settled rule" {

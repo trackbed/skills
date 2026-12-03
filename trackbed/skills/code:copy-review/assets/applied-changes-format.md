@@ -43,6 +43,7 @@ Replace the existing **Resolution status** in place. Add it after the **Recommen
 **Screenshots:** before `.trackbed/copy-review/{run-id}/{pair-id}-before.png`, after `.trackbed/copy-review/{run-id}/{pair-id}-after.png` | none ({reason})
 ```
 
+- Reuse a finding's existing `Component` or `Enclosing block` field when it identifies the same block.
 - A finding that was not edited has only **Resolution status** and, unless it is a Suggestion the user did not ask for, **Action taken**.
 - **Shown at** and **Screenshots** appear only when the run was asked for a walkthrough with `--visual`.
 - `pair-id` is the representative finding ID for the screenshot pair. Findings sharing a pair cite the same paths.
