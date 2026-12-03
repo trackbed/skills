@@ -245,16 +245,18 @@ function hasRequiredHookControlSkills(skills) {
  */
 function resolveSharedRuntime(root, manifest) {
   const sharedScriptDirs = manifest.directories.map(
-    ({ path: entry, executableFiles, ...options }) => {
+    ({ path: entry, dereferenceFiles, executableFiles, rewriteMarkdown }) => {
       const sourceDir = resolveRuntimeSource(root, entry);
       return {
-        ...options,
-        executableFiles: executableFiles?.map((file) =>
-          path
-            .relative(sourceDir, resolveRuntimeSource(sourceDir, file))
-            .split(path.sep)
-            .join("/"),
+        dereferenceFiles: resolveRuntimeDirectoryFiles(
+          sourceDir,
+          dereferenceFiles,
         ),
+        executableFiles: resolveRuntimeDirectoryFiles(
+          sourceDir,
+          executableFiles,
+        ),
+        rewriteMarkdown,
         sourceDir,
         targetDir: path.relative(root, sourceDir),
       };
@@ -281,6 +283,16 @@ function resolveSharedRuntime(root, manifest) {
     },
   );
   return { sharedScriptDirs, sharedScriptFiles };
+}
+
+/** @param {string} sourceDir @param {string[]} [files] */
+function resolveRuntimeDirectoryFiles(sourceDir, files) {
+  return files?.map((file) =>
+    path
+      .relative(sourceDir, resolveRuntimeSource(sourceDir, file))
+      .split(path.sep)
+      .join("/"),
+  );
 }
 
 /** @param {string} root @param {string} entry */

@@ -294,6 +294,30 @@ MD
 	[ ! -e "$out/AGENTS.md" ]
 }
 
+@test "Trackbed packages the declared linked runtime helper and rejects a broken link" {
+	require_node
+	local fixture="$TMP_DIR/fixture"
+	local out="$TMP_DIR/marketplace"
+	cp -R "$REPO_ROOT" "$fixture"
+	mv "$fixture/scripts/lib/review-artifacts.sh" "$fixture/review-artifacts.sh"
+	ln -s ../../review-artifacts.sh "$fixture/scripts/lib/review-artifacts.sh"
+
+	run node "$SCRIPT" build "$fixture" --out "$out"
+	[ "$status" -eq 0 ]
+	local plugin_root="$out/plugins/trackbed"
+	[ ! -L "$plugin_root/scripts/lib/review-artifacts.sh" ]
+	cmp "$fixture/review-artifacts.sh" "$plugin_root/scripts/lib/review-artifacts.sh"
+	run "$plugin_root/scripts/collect-review-diff.sh" --help
+	[ "$status" -eq 0 ]
+	[[ "$output" == "Usage:"* ]]
+
+	rm "$fixture/review-artifacts.sh"
+	run node "$SCRIPT" build "$fixture" --out "$TMP_DIR/broken-link"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Missing Codex runtime file: $fixture/scripts/lib/review-artifacts.sh"* ]] || false
+	[ ! -e "$TMP_DIR/broken-link" ]
+}
+
 @test "build keeps available shared helpers when converting another plugin" {
 	require_node
 	local fixture="$TMP_DIR/fixture"

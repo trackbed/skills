@@ -162,16 +162,23 @@ async function writeSkillFile(targetDir, skill, rootExpression) {
 
 /** @param {CodexBundle} bundle */
 async function validateSharedRuntimeSources(bundle) {
-  for (const { sourceDir, executableFiles } of bundle.sharedScriptDirs) {
+  for (const {
+    sourceDir,
+    dereferenceFiles,
+    executableFiles,
+  } of bundle.sharedScriptDirs) {
     await requireSharedRuntimeSource(sourceDir, "directory");
-    for (const file of executableFiles ?? []) {
-      // The directory copier skips symlinks, including symlinked parents.
+    const fileLinks = new Set(dereferenceFiles ?? []);
+    const requiredFiles = new Set([...(executableFiles ?? []), ...fileLinks]);
+    for (const file of requiredFiles) {
       const segments = file.split("/");
       let source = sourceDir;
       for (const [index, segment] of segments.entries()) {
         source = path.join(source, segment);
         const kind = index === segments.length - 1 ? "file" : "directory";
-        await requireSharedRuntimeSource(source, kind, fs.lstat);
+        const stat =
+          kind === "file" && fileLinks.has(file) ? fs.stat : fs.lstat;
+        await requireSharedRuntimeSource(source, kind, stat);
       }
     }
   }
@@ -204,6 +211,7 @@ async function writeSharedRuntime(pluginRoot, bundle) {
       "shared script directory",
     );
     await copyDir(sharedScriptDir.sourceDir, targetDir, {
+      dereferenceFiles: sharedScriptDir.dereferenceFiles,
       executableFiles: sharedScriptDir.executableFiles,
     });
     if (sharedScriptDir.rewriteMarkdown) {

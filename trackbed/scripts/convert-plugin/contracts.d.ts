@@ -107,6 +107,7 @@ export interface CodexPluginPackage {
 export interface SharedRuntimeManifest {
   directories: Array<{
     path: string;
+    dereferenceFiles?: string[];
     executableFiles?: string[];
     rewriteMarkdown?: boolean;
   }>;
@@ -114,6 +115,7 @@ export interface SharedRuntimeManifest {
 }
 
 export interface SharedScriptDir {
+  dereferenceFiles?: string[];
   executableFiles?: string[];
   /** Rewrite copied Markdown for Codex the way skill-local references are. */
   rewriteMarkdown?: boolean;

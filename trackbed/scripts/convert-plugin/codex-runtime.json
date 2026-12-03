@@ -14,7 +14,8 @@
       ]
     },
     {
-      "path": "scripts/lib"
+      "path": "scripts/lib",
+      "dereferenceFiles": ["review-artifacts.sh"]
     },
     {
       "path": "shared",

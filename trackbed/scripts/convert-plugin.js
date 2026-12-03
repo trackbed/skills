@@ -143,7 +143,7 @@ async function loadCodexBundle(parsed, { forBuild = false } = {}) {
   const plugin = await loadClaudePlugin(await resolvePluginInput(pluginInput));
   const bundle = convertClaudeToCodex(plugin);
   return forBuild && bundle.codexPlugin.name !== "trackbed"
-    ? withAvailableSharedRuntime(plugin.root, bundle)
+    ? withAvailableSharedRuntime(bundle)
     : bundle;
 }
 
@@ -151,11 +151,10 @@ async function loadCodexBundle(parsed, { forBuild = false } = {}) {
  * Keep CLI conversion of other plugins compatible with the optional runtime
  * copies they had before the Trackbed runtime manifest became mandatory.
  *
- * @param {string} root
  * @param {CodexBundle} bundle
  * @returns {Promise<CodexBundle>}
  */
-async function withAvailableSharedRuntime(root, bundle) {
+async function withAvailableSharedRuntime(bundle) {
   const {
     filesystemErrorCode,
     pathExists,
@@ -168,19 +167,16 @@ async function withAvailableSharedRuntime(root, bundle) {
       const stats = await optionalEntry(path.join(dir.sourceDir, entry));
       if (stats?.isFile()) executableFiles.push(entry);
     }
-    sharedScriptDirs.push({ ...dir, executableFiles });
+    const dereferenceFiles = [];
+    for (const entry of dir.dereferenceFiles ?? []) {
+      if (await pathExists(path.join(dir.sourceDir, entry)))
+        dereferenceFiles.push(entry);
+    }
+    sharedScriptDirs.push({ ...dir, dereferenceFiles, executableFiles });
   }
   const sharedScriptFiles = [];
   for (const file of bundle.sharedScriptFiles) {
     if (await pathExists(file.sourceFile)) sharedScriptFiles.push(file);
-  }
-  // The directory walk covers a regular helper. The former standalone copy
-  // dereferenced links at this path and rejected sources of the wrong kind.
-  const targetPath = path.join("scripts", "lib", "review-artifacts.sh");
-  const sourceFile = path.join(root, targetPath);
-  const legacyEntry = await optionalEntry(sourceFile);
-  if (legacyEntry && !legacyEntry.isFile() && (await pathExists(sourceFile))) {
-    sharedScriptFiles.push({ sourceFile, targetPath });
   }
   return { ...bundle, sharedScriptDirs, sharedScriptFiles };
 
