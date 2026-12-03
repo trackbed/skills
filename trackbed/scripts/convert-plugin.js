@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 "use strict";
 
+const { randomUUID } = require("node:crypto");
 const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
@@ -53,7 +54,7 @@ async function runBuild(parsed) {
   if (!outputRoot) {
     throw new Error("build requires --out <dir>.");
   }
-  const bundle = await loadCodexBundle(parsed);
+  const bundle = await loadCodexBundle(parsed, { forBuild: true });
   const {
     buildCodexMarketplace,
   } = require("./convert-plugin/codex-plugin-builder");
@@ -69,7 +70,7 @@ async function runBuild(parsed) {
 /** @param {ParsedArgs} parsed */
 async function runInstall(parsed) {
   const codexHome = resolveCodexHome(parsed);
-  const bundle = await loadCodexBundle(parsed);
+  const bundle = await loadCodexBundle(parsed, { forBuild: true });
   const marketplaceRoot = resolveMarketplaceRoot(parsed, codexHome, bundle);
   const {
     buildCodexMarketplace,
@@ -126,9 +127,10 @@ async function runStats(parsed) {
 
 /**
  * @param {ParsedArgs} parsed
+ * @param {{ forBuild?: boolean }} [options]
  * @returns {Promise<CodexBundle>}
  */
-async function loadCodexBundle(parsed) {
+async function loadCodexBundle(parsed, { forBuild = false } = {}) {
   resolveTargetName(parsed);
   const pluginInput = parsed._[0] ?? process.cwd();
   const {
@@ -139,7 +141,59 @@ async function loadCodexBundle(parsed) {
     resolvePluginInput,
   } = require("./convert-plugin/loader");
   const plugin = await loadClaudePlugin(await resolvePluginInput(pluginInput));
-  return convertClaudeToCodex(plugin);
+  const bundle = convertClaudeToCodex(plugin);
+  return forBuild && bundle.codexPlugin.name !== "trackbed"
+    ? withAvailableSharedRuntime(plugin.root, bundle)
+    : bundle;
+}
+
+/**
+ * Keep CLI conversion of other plugins compatible with the optional runtime
+ * copies they had before the Trackbed runtime manifest became mandatory.
+ *
+ * @param {string} root
+ * @param {CodexBundle} bundle
+ * @returns {Promise<CodexBundle>}
+ */
+async function withAvailableSharedRuntime(root, bundle) {
+  const {
+    filesystemErrorCode,
+    pathExists,
+  } = require("./convert-plugin/filesystem");
+  const sharedScriptDirs = [];
+  for (const dir of bundle.sharedScriptDirs) {
+    if (!(await pathExists(dir.sourceDir))) continue;
+    const executableFiles = [];
+    for (const entry of dir.executableFiles ?? []) {
+      const stats = await optionalEntry(path.join(dir.sourceDir, entry));
+      if (stats?.isFile()) executableFiles.push(entry);
+    }
+    sharedScriptDirs.push({ ...dir, executableFiles });
+  }
+  const sharedScriptFiles = [];
+  for (const file of bundle.sharedScriptFiles) {
+    if (await pathExists(file.sourceFile)) sharedScriptFiles.push(file);
+  }
+  // The directory walk covers a regular helper. The former standalone copy
+  // dereferenced links at this path and rejected sources of the wrong kind.
+  const targetPath = path.join("scripts", "lib", "review-artifacts.sh");
+  const sourceFile = path.join(root, targetPath);
+  const legacyEntry = await optionalEntry(sourceFile);
+  if (legacyEntry && !legacyEntry.isFile() && (await pathExists(sourceFile))) {
+    sharedScriptFiles.push({ sourceFile, targetPath });
+  }
+  return { ...bundle, sharedScriptDirs, sharedScriptFiles };
+
+  /** @param {string} entry */
+  async function optionalEntry(entry) {
+    return fs.lstat(entry).catch((error) => {
+      if (
+        filesystemErrorCode(error) !== "ENOENT" &&
+        filesystemErrorCode(error) !== "ENOTDIR"
+      )
+        throw error;
+    });
+  }
 }
 
 /**
@@ -156,9 +210,10 @@ async function replaceMarketplace(
   buildCodexMarketplace,
 ) {
   await assertReplaceableMarketplaceRoot(marketplaceRoot, bundle);
-  await fs.mkdir(path.dirname(marketplaceRoot), { recursive: true });
-  const stagingRoot = `${marketplaceRoot}.build-${process.pid}`;
-  await fs.rm(stagingRoot, { force: true, recursive: true });
+  const stagingRoot = path.join(
+    path.dirname(marketplaceRoot),
+    `.trackbed-build-${randomUUID()}`,
+  );
   try {
     await buildCodexMarketplace(stagingRoot, bundle);
     await fs.rm(marketplaceRoot, { force: true, recursive: true });

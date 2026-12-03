@@ -13,10 +13,10 @@ const path = require("path");
 function resolveManagedChild(root, entry, label) {
   const resolvedRoot = path.resolve(root);
   const resolvedPath = path.resolve(root, entry);
-  if (
-    resolvedPath === resolvedRoot ||
-    !resolvedPath.startsWith(resolvedRoot + path.sep)
-  ) {
+  const childPrefix = resolvedRoot.endsWith(path.sep)
+    ? resolvedRoot
+    : resolvedRoot + path.sep;
+  if (resolvedPath === resolvedRoot || !resolvedPath.startsWith(childPrefix)) {
     throw new Error(`Invalid ${label}: ${entry}`);
   }
   return resolvedPath;

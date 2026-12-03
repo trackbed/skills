@@ -17,6 +17,10 @@ const {
   skillFrontmatterFieldByLoaderProperty,
 } = require("../schemas/skill-contracts");
 const { codexPluginRootExpression } = require("./codex-shared-scripts");
+const { resolveManagedChild } = require("./filesystem");
+
+/** @type {SharedRuntimeManifest} */
+const defaultSharedRuntime = require("./codex-runtime.json");
 
 /**
  * @typedef {import("./contracts").ClaudeAgent} ClaudeAgent
@@ -30,7 +34,7 @@ const { codexPluginRootExpression } = require("./codex-shared-scripts");
  * @typedef {import("./contracts").CodexPluginPackage} CodexPluginPackage
  * @typedef {import("./contracts").CodexTransformOptions} CodexTransformOptions
  * @typedef {import("./contracts").JsonObject} JsonObject
- * @typedef {{sharedScriptDirs: import("./contracts").SharedScriptDir[], sharedScriptFiles: import("./contracts").SharedScriptFile[]}} SharedRuntime
+ * @typedef {import("./contracts").SharedRuntimeManifest} SharedRuntimeManifest
  */
 
 const ARGUMENT_HINT_FIELD = skillFrontmatterFieldByLoaderProperty(
@@ -78,9 +82,13 @@ function filterByPlatform(skills, commands, platform) {
 
 /**
  * @param {ClaudePlugin} plugin
+ * @param {{ sharedRuntime?: SharedRuntimeManifest }} [options]
  * @returns {CodexBundle}
  */
-function convertClaudeToCodex(plugin) {
+function convertClaudeToCodex(
+  plugin,
+  { sharedRuntime = defaultSharedRuntime } = {},
+) {
   const { skills, commands } = filterByPlatform(
     plugin.skills,
     plugin.commands,
@@ -143,7 +151,6 @@ function convertClaudeToCodex(plugin) {
       skillDirectoryNames,
     ),
   );
-  const sharedRuntime = sharedRuntimeFor(plugin);
 
   return {
     skillDirs,
@@ -153,7 +160,7 @@ function convertClaudeToCodex(plugin) {
     knownAgentSkills,
     skillDirectoryNames,
     mcpServers: plugin.mcpServers,
-    ...sharedRuntime,
+    ...resolveSharedRuntime(plugin.root, sharedRuntime),
     codexPlugin: codexPluginPackageFor(plugin, skills),
   };
 }
@@ -231,193 +238,61 @@ function hasRequiredHookControlSkills(skills) {
   );
 }
 
-/** @param {ClaudePlugin} plugin @returns {SharedRuntime} */
-function sharedRuntimeFor(plugin) {
-  return {
-    sharedScriptDirs: [
-      {
-        sourceDir: path.join(plugin.root, "scripts", "git-rewrite"),
-        targetDir: path.join("scripts", "git-rewrite"),
-      },
-      {
-        executableFiles: [
-          "detect-project-type.sh",
-          "detect-url.sh",
-          "read-launch-json.sh",
-          "resolve-package-manager.sh",
-          "resolve-port.sh",
-        ],
-        sourceDir: path.join(plugin.root, "scripts", "dev-server"),
-        targetDir: path.join("scripts", "dev-server"),
-      },
-      {
-        sourceDir: path.join(plugin.root, "scripts", "lib"),
-        targetDir: path.join("scripts", "lib"),
-      },
-      {
-        rewriteMarkdown: true,
-        sourceDir: path.join(plugin.root, "shared"),
-        targetDir: "shared",
-      },
-    ],
-    sharedScriptFiles: [
-      {
-        executable: true,
-        sourceFile: path.join(plugin.root, "scripts", "resolve-base.sh"),
-        targetPath: path.join("scripts", "resolve-base.sh"),
-      },
-      {
-        executable: true,
-        sourceFile: path.join(
-          plugin.root,
-          "scripts",
-          "resolve-stack-membership.sh",
+/**
+ * @param {string} root
+ * @param {SharedRuntimeManifest} manifest
+ * @returns {Pick<CodexBundle, "sharedScriptDirs" | "sharedScriptFiles">}
+ */
+function resolveSharedRuntime(root, manifest) {
+  const sharedScriptDirs = manifest.directories.map(
+    ({ path: entry, executableFiles, ...options }) => {
+      const sourceDir = resolveRuntimeSource(root, entry);
+      return {
+        ...options,
+        executableFiles: executableFiles?.map((file) =>
+          path
+            .relative(sourceDir, resolveRuntimeSource(sourceDir, file))
+            .split(path.sep)
+            .join("/"),
         ),
-        targetPath: path.join("scripts", "resolve-stack-membership.sh"),
-      },
-      {
-        executable: true,
-        sourceFile: path.join(
-          plugin.root,
-          "scripts",
-          "list-stack-worktrees.sh",
-        ),
-        targetPath: path.join("scripts", "list-stack-worktrees.sh"),
-      },
-      {
-        executable: true,
-        sourceFile: path.join(
-          plugin.root,
-          "scripts",
-          "verify-rewrite-state.sh",
-        ),
-        targetPath: path.join("scripts", "verify-rewrite-state.sh"),
-      },
-      {
-        executable: true,
-        sourceFile: path.join(plugin.root, "scripts", "collect-review-diff.sh"),
-        targetPath: path.join("scripts", "collect-review-diff.sh"),
-      },
-      {
-        sourceFile: path.join(
-          plugin.root,
-          "scripts",
-          "resolve-stack-context.py",
-        ),
-        targetPath: path.join("scripts", "resolve-stack-context.py"),
-      },
-      {
-        sourceFile: path.join(
-          plugin.root,
-          "hooks",
-          "confirm-review-artifacts.txt",
-        ),
-        targetPath: path.join("hooks", "confirm-review-artifacts.txt"),
-      },
-      {
-        executable: true,
-        sourceFile: path.join(
-          plugin.root,
-          "scripts",
-          "review-artifact-patterns.sh",
-        ),
-        targetPath: path.join("scripts", "review-artifact-patterns.sh"),
-      },
-      {
-        executable: true,
-        sourceFile: path.join(plugin.root, "scripts", "report-dir.sh"),
-        targetPath: path.join("scripts", "report-dir.sh"),
-      },
-      {
-        sourceFile: path.join(
-          plugin.root,
-          "scripts",
-          "lib",
-          "review-artifacts.sh",
-        ),
-        targetPath: path.join("scripts", "lib", "review-artifacts.sh"),
-      },
-      {
-        executable: true,
-        sourceFile: path.join(
-          plugin.root,
-          "scripts",
-          "review-tree-fingerprint.sh",
-        ),
-        targetPath: path.join("scripts", "review-tree-fingerprint.sh"),
-      },
-      {
-        executable: true,
-        sourceFile: path.join(plugin.root, "scripts", "worktree-tree-id.sh"),
-        targetPath: path.join("scripts", "worktree-tree-id.sh"),
-      },
-      {
-        sourceFile: path.join(plugin.root, "scripts", "plan_archive.py"),
-        targetPath: path.join("scripts", "plan_archive.py"),
-      },
-      {
-        sourceFile: path.join(
-          plugin.root,
-          "scripts",
-          "validate-archive-scope.py",
-        ),
-        targetPath: path.join("scripts", "validate-archive-scope.py"),
-      },
-      {
-        sourceFile: path.join(plugin.root, "scripts", "code-outline.py"),
-        targetPath: path.join("scripts", "code-outline.py"),
-      },
-      {
-        sourceFile: path.join(plugin.root, "scripts", "pr-artifacts.py"),
-        targetPath: path.join("scripts", "pr-artifacts.py"),
-      },
-      {
-        sourceFile: path.join(plugin.root, "scripts", "pr-evidence.py"),
-        targetPath: path.join("scripts", "pr-evidence.py"),
-      },
-      {
-        sourceFile: path.join(plugin.root, "scripts", "risk-signals.py"),
-        targetPath: path.join("scripts", "risk-signals.py"),
-      },
-      {
-        sourceFile: path.join(plugin.root, "scripts", "risk_classification.py"),
-        targetPath: path.join("scripts", "risk_classification.py"),
-      },
-      {
-        sourceFile: path.join(plugin.root, "scripts", "risk_patterns.py"),
-        targetPath: path.join("scripts", "risk_patterns.py"),
-      },
-      {
-        sourceFile: path.join(plugin.root, "scripts", "risk_report.py"),
-        targetPath: path.join("scripts", "risk_report.py"),
-      },
-      {
-        sourceFile: path.join(plugin.root, "scripts", "skill-usage.js"),
-        targetPath: path.join("scripts", "skill-usage.js"),
-      },
-      {
-        sourceFile: path.join(
-          plugin.root,
-          "scripts",
-          "visual_evidence_images.py",
-        ),
-        targetPath: path.join("scripts", "visual_evidence_images.py"),
-      },
-      {
-        sourceFile: path.join(plugin.root, "scripts", "visual-report.py"),
-        targetPath: path.join("scripts", "visual-report.py"),
-      },
-      {
-        executable: true,
-        sourceFile: path.join(
-          plugin.root,
-          "scripts",
-          "siw-issue-reservation.sh",
-        ),
-        targetPath: path.join("scripts", "siw-issue-reservation.sh"),
-      },
-    ],
-  };
+        sourceDir,
+        targetDir: path.relative(root, sourceDir),
+      };
+    },
+  );
+  const sharedScriptFiles = manifest.files.map(
+    ({ path: entry, ...options }) => {
+      const sourceFile = resolveRuntimeSource(root, entry);
+      const containingDir = sharedScriptDirs.find(
+        ({ sourceDir }) =>
+          sourceFile === sourceDir ||
+          sourceFile.startsWith(sourceDir + path.sep),
+      );
+      if (containingDir) {
+        throw new Error(
+          `Shared runtime file ${entry} overlaps shared runtime directory ${containingDir.targetDir}.`,
+        );
+      }
+      return {
+        ...options,
+        sourceFile,
+        targetPath: path.relative(root, sourceFile),
+      };
+    },
+  );
+  return { sharedScriptDirs, sharedScriptFiles };
+}
+
+/** @param {string} root @param {string} entry */
+function resolveRuntimeSource(root, entry) {
+  if (path.isAbsolute(entry)) {
+    throw new Error(`Codex runtime path must be relative: ${entry}`);
+  }
+  const normalized = path.normalize(entry);
+  if (normalized === ".." || normalized.startsWith(".." + path.sep)) {
+    throw new Error(`Codex runtime path escapes its root: ${entry}`);
+  }
+  return resolveManagedChild(root, normalized, "shared runtime path");
 }
 
 /**

@@ -103,6 +103,16 @@ export interface CodexPluginPackage {
   rootExpression: string;
 }
 
+/** Plugin-relative paths used for both the source and the packaged runtime. */
+export interface SharedRuntimeManifest {
+  directories: Array<{
+    path: string;
+    executableFiles?: string[];
+    rewriteMarkdown?: boolean;
+  }>;
+  files: Array<{ path: string; executable?: boolean }>;
+}
+
 export interface SharedScriptDir {
   executableFiles?: string[];
   /** Rewrite copied Markdown for Codex the way skill-local references are. */

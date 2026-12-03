@@ -63,6 +63,7 @@ const OWNERSHIP_MARKER_VERSION = 1;
  */
 async function buildCodexMarketplace(outputRoot, bundle) {
   await assertEmptyOutputRoot(outputRoot);
+  await validateSharedRuntimeSources(bundle);
   const codexPlugin = bundle.codexPlugin;
   const pluginRoot = resolveManagedChild(
     path.join(outputRoot, "plugins"),
@@ -159,43 +160,74 @@ async function writeSkillFile(targetDir, skill, rootExpression) {
   }
 }
 
-/** @param {string} pluginRoot @param {CodexBundle} bundle */
-async function writeSharedRuntime(pluginRoot, bundle) {
-  for (const sharedScriptDir of bundle.sharedScriptDirs) {
-    if (await pathExists(sharedScriptDir.sourceDir)) {
-      const targetDir = resolveManagedChild(
-        pluginRoot,
-        sharedScriptDir.targetDir,
-        "shared script directory",
-      );
-      await copyDir(sharedScriptDir.sourceDir, targetDir, {
-        executableFiles: sharedScriptDir.executableFiles,
-      });
-      if (sharedScriptDir.rewriteMarkdown) {
-        await rewriteCodexMarkdownResourcesFromSource(
-          sharedScriptDir.sourceDir,
-          targetDir,
-          {
-            knownAgentSkills: bundle.knownAgentSkills,
-            knownCommands: bundle.knownCommands,
-            pluginRootExpression: bundle.codexPlugin.rootExpression,
-          },
-        );
+/** @param {CodexBundle} bundle */
+async function validateSharedRuntimeSources(bundle) {
+  for (const { sourceDir, executableFiles } of bundle.sharedScriptDirs) {
+    await requireSharedRuntimeSource(sourceDir, "directory");
+    for (const file of executableFiles ?? []) {
+      // The directory copier skips symlinks, including symlinked parents.
+      const segments = file.split("/");
+      let source = sourceDir;
+      for (const [index, segment] of segments.entries()) {
+        source = path.join(source, segment);
+        const kind = index === segments.length - 1 ? "file" : "directory";
+        await requireSharedRuntimeSource(source, kind, fs.lstat);
       }
     }
   }
-  for (const sharedScriptFile of bundle.sharedScriptFiles) {
-    if (await pathExists(sharedScriptFile.sourceFile)) {
-      await copyFile(
-        sharedScriptFile.sourceFile,
-        resolveManagedChild(
-          pluginRoot,
-          sharedScriptFile.targetPath,
-          "shared script file",
-        ),
-        { mode: sharedScriptFile.executable ? 0o755 : undefined },
+  for (const { sourceFile } of bundle.sharedScriptFiles) {
+    await requireSharedRuntimeSource(sourceFile, "file");
+  }
+}
+
+/**
+ * @param {string} source
+ * @param {"directory" | "file"} kind
+ * @param {typeof fs.stat} [stat]
+ */
+async function requireSharedRuntimeSource(source, kind, stat = fs.stat) {
+  const stats = await stat(source).catch((error) => {
+    if (filesystemErrorCode(error) !== "ENOENT") throw error;
+    throw new Error(`Missing Codex runtime ${kind}: ${source}`);
+  });
+  if (!(kind === "directory" ? stats.isDirectory() : stats.isFile())) {
+    throw new Error(`Expected a Codex runtime ${kind} at ${source}`);
+  }
+}
+
+/** @param {string} pluginRoot @param {CodexBundle} bundle */
+async function writeSharedRuntime(pluginRoot, bundle) {
+  for (const sharedScriptDir of bundle.sharedScriptDirs) {
+    const targetDir = resolveManagedChild(
+      pluginRoot,
+      sharedScriptDir.targetDir,
+      "shared script directory",
+    );
+    await copyDir(sharedScriptDir.sourceDir, targetDir, {
+      executableFiles: sharedScriptDir.executableFiles,
+    });
+    if (sharedScriptDir.rewriteMarkdown) {
+      await rewriteCodexMarkdownResourcesFromSource(
+        sharedScriptDir.sourceDir,
+        targetDir,
+        {
+          knownAgentSkills: bundle.knownAgentSkills,
+          knownCommands: bundle.knownCommands,
+          pluginRootExpression: bundle.codexPlugin.rootExpression,
+        },
       );
     }
+  }
+  for (const sharedScriptFile of bundle.sharedScriptFiles) {
+    await copyFile(
+      sharedScriptFile.sourceFile,
+      resolveManagedChild(
+        pluginRoot,
+        sharedScriptFile.targetPath,
+        "shared script file",
+      ),
+      { mode: sharedScriptFile.executable ? 0o755 : undefined },
+    );
   }
 }
 

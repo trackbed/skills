@@ -272,6 +272,10 @@ MD
 	[ -f "$plugin_root/hooks/hooks.json" ]
 	[ ! -e "$plugin_root/hooks/hook-state.json" ]
 	[ -x "$plugin_root/scripts/collect-review-diff.sh" ]
+	run "$plugin_root/scripts/collect-review-diff.sh" --help
+	[ "$status" -eq 0 ]
+	[[ "$output" == "Usage:"* ]] || false
+	cmp "$REPO_ROOT/scripts/lib/EveryInc-LICENSE" "$plugin_root/scripts/lib/EveryInc-LICENSE"
 	[ -f "$plugin_root/scripts/code-outline.py" ]
 	[ -f "$plugin_root/skills/trackbed:pr:create/SKILL.md" ]
 	[ -x "$plugin_root/skills/trackbed:pr:adversarial-review/scripts/run-adversarial-review.sh" ]
@@ -288,6 +292,69 @@ MD
 	run grep -c 'plugins/cache/trackbed/trackbed/'"$PLUGIN_VERSION"'/scripts/collect-review-diff.sh' "$plugin_root/skills/trackbed:pr:code-review/SKILL.md"
 	[ "$status" -eq 0 ]
 	[ ! -e "$out/AGENTS.md" ]
+}
+
+@test "build keeps available shared helpers when converting another plugin" {
+	require_node
+	local fixture="$TMP_DIR/fixture"
+	local out="$TMP_DIR/marketplace"
+	mkdir -p "$fixture/.claude-plugin" "$fixture/scripts/dev-server/resolve-port.sh" "$fixture/scripts/lib" "$fixture/hooks"
+	printf '%s\n' '{"name":"fixture","version":"1.0.0"}' >"$fixture/.claude-plugin/plugin.json"
+	printf '#!/bin/sh\n' >"$fixture/scripts/resolve-base.sh"
+	printf '#!/bin/sh\n' >"$fixture/scripts/dev-server/detect-url.sh"
+	printf 'linked content\n' >"$fixture/helper"
+	ln -s ../../helper "$fixture/scripts/lib/review-artifacts.sh"
+	printf 'REVIEW_OVERVIEW.md\n' >"$fixture/hooks/confirm-review-artifacts.txt"
+
+	run node "$SCRIPT" build "$fixture" --out "$out"
+	[ "$status" -eq 0 ]
+	[ -x "$out/plugins/fixture/scripts/resolve-base.sh" ]
+	[ -x "$out/plugins/fixture/scripts/dev-server/detect-url.sh" ]
+	[ -d "$out/plugins/fixture/scripts/dev-server/resolve-port.sh" ]
+	[ ! -L "$out/plugins/fixture/scripts/lib/review-artifacts.sh" ]
+	cmp "$fixture/helper" "$out/plugins/fixture/scripts/lib/review-artifacts.sh"
+	cmp "$fixture/hooks/confirm-review-artifacts.txt" "$out/plugins/fixture/hooks/confirm-review-artifacts.txt"
+	[ ! -e "$out/plugins/fixture/hooks/hooks.json" ]
+
+	rm "$fixture/scripts/lib/review-artifacts.sh"
+	mkdir "$fixture/scripts/lib/review-artifacts.sh"
+	run node "$SCRIPT" build "$fixture" --out "$TMP_DIR/wrong-kind"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Expected a Codex runtime file at $fixture/scripts/lib/review-artifacts.sh"* ]] || false
+	[ ! -e "$TMP_DIR/wrong-kind" ]
+}
+
+@test "build and install fail before writing when a Trackbed runtime source is missing" {
+	require_node
+	local fixture="$TMP_DIR/fixture"
+	local out="$TMP_DIR/marketplace"
+	local missing_dir
+	missing_dir="$(jq -er '.directories[0].path' "$REPO_ROOT/scripts/convert-plugin/codex-runtime.json")"
+	mkdir -p "$fixture/.claude-plugin"
+	printf '%s\n' '{"name":"trackbed","version":"1.0.0"}' >"$fixture/.claude-plugin/plugin.json"
+
+	run node "$SCRIPT" build "$fixture" --out "$out"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Missing Codex runtime directory: $fixture/$missing_dir"* ]] || false
+	[ ! -e "$out" ]
+
+	run_with_fake_codex node "$SCRIPT" install "$fixture" --codex-home "$CODEX_HOME_DIR"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Missing Codex runtime directory: $fixture/$missing_dir"* ]] || false
+	[ ! -e "$CODEX_HOME_DIR" ]
+	[ ! -e "$FAKE_LOG" ]
+
+	local other_marketplace="$TMP_DIR/other-marketplace"
+	run_with_fake_codex bash -c '
+		staging_root="$1.build-$$"
+		mkdir "$staging_root"
+		printf "previous staging\n" >"$staging_root/snapshot"
+		exec node "$2" install "$3" --marketplace-dir "$1" --codex-home "$4"
+	' _ "$other_marketplace" "$SCRIPT" "$fixture" "$CODEX_HOME_DIR"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Missing Codex runtime directory: $fixture/$missing_dir"* ]] || false
+	[ "$(cat "$other_marketplace".build-*/snapshot)" = "previous staging" ]
+	[ ! -e "$FAKE_LOG" ]
 }
 
 @test "build requires --out and refuses a non-empty output directory" {
@@ -316,7 +383,7 @@ MD
 	[ -f "$CACHE_ROOT/skills/trackbed:pr:create/SKILL.md" ]
 	[ ! -e "$CODEX_HOME_DIR/skills" ]
 	[ ! -e "$CODEX_HOME_DIR/AGENTS.md" ]
-	for build_dir in "$MARKETPLACE_ROOT.build-"*; do
+	for build_dir in "${MARKETPLACE_ROOT%/*}"/.trackbed-build-*; do
 		[ ! -e "$build_dir" ] && [ ! -L "$build_dir" ] || false
 	done
 	[ "$(cat "$FAKE_LOG")" = "plugin marketplace add $MARKETPLACE_ROOT
@@ -329,6 +396,16 @@ plugin add trackbed@trackbed --json" ]
 	[ "$status" -eq 0 ]
 	[ ! -e "$MARKETPLACE_ROOT/stale.txt" ]
 	[ -f "$MARKETPLACE_ROOT/.agents/plugins/marketplace.json" ]
+}
+
+@test "install accepts a long custom marketplace name" {
+	require_node
+	local marketplace_root
+	marketplace_root="$TMP_DIR/$(printf '%0220d' 0)"
+	install_repo_plugin --marketplace-dir "$marketplace_root"
+
+	[ "$status" -eq 0 ]
+	[ -f "$marketplace_root/.agents/plugins/marketplace.json" ]
 }
 
 @test "installer refuses a marketplace with the pre-1.0.0 ownership marker" {
@@ -421,6 +498,8 @@ plugin marketplace remove trackbed" ]
 	cp "$REPO_ROOT/scripts/install-codex.sh" "$isolated/trackbed/scripts/install-codex.sh"
 	cp "$REPO_ROOT/scripts/convert-plugin.js" "$isolated/trackbed/scripts/convert-plugin.js"
 	cp -R "$REPO_ROOT/scripts/convert-plugin" "$isolated/trackbed/scripts/convert-plugin"
+	# This minimal plugin only exercises checkout dependency installation.
+	printf '%s\n' '{"directories":[],"files":[]}' >"$isolated/trackbed/scripts/convert-plugin/codex-runtime.json"
 	cp -R "$REPO_ROOT/scripts/schemas" "$isolated/trackbed/scripts/schemas"
 
 	cat >"$isolated/package.json" <<'JSON'

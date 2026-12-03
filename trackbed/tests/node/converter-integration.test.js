@@ -14,9 +14,11 @@ const {
   transformContentForCodex,
 } = require("../../scripts/convert-plugin/codex-transformer");
 const { loadClaudePlugin } = require("../../scripts/convert-plugin/loader");
+const runtimeManifest = require("../../scripts/convert-plugin/codex-runtime.json");
 
 const {
   createFixturePlugin,
+  listRelativeFiles,
   parseGeneratedSkill,
   pathExists,
   readMarkdownTree,
@@ -41,7 +43,7 @@ test("converted skill roots contain no executable Claude controls and honor inst
       "references/team-mode.md": canonicalResource,
     });
 
-    const bundle = convertClaudeToCodex({
+    const plugin = {
       agents: [
         {
           body: [
@@ -77,6 +79,9 @@ test("converted skill roots contain no executable Claude controls and honor inst
           sourceDir,
         },
       ],
+    };
+    const bundle = convertClaudeToCodex(plugin, {
+      sharedRuntime: { directories: [], files: [] },
     });
 
     const built = await buildCodexMarketplace(outputRoot, bundle);
@@ -150,6 +155,13 @@ test("converted skill roots contain no executable Claude controls and honor inst
   });
 });
 
+/** @param {string} root */
+async function runtimeDirectoryFiles(root) {
+  return (await listRelativeFiles(root)).filter(
+    (file) => !file.split("/").includes("__pycache__"),
+  );
+}
+
 test("canonical plugin build preserves runtime path dependency closure", async () => {
   await withTempDir(async (root) => {
     const pluginRoot = path.resolve(__dirname, "../..");
@@ -160,13 +172,6 @@ test("canonical plugin build preserves runtime path dependency closure", async (
       bundle,
     );
 
-    assert.equal(
-      await pathExists(
-        path.join(built.pluginRoot, "hooks", "confirm-review-artifacts.txt"),
-      ),
-      true,
-      "shared review collector must retain its artifact inventory",
-    );
     assert.equal(
       await pathExists(path.join(built.pluginRoot, "hooks", "hooks.json")),
       true,
@@ -179,54 +184,59 @@ test("canonical plugin build preserves runtime path dependency closure", async (
         bundle.agentSkills.length,
     );
 
-    for (const sharedFile of [
-      ["scripts", "siw-issue-reservation.sh"],
-      ["scripts", "list-stack-worktrees.sh"],
-      ["scripts", "review-artifact-patterns.sh"],
-      ["scripts", "report-dir.sh"],
-      ["scripts", "lib", "inline_page.py"],
-      ["scripts", "lib", "review-artifacts.sh"],
-      ["scripts", "lib", "transcripts.py"],
-      ["scripts", "lib", "sources.yaml"],
-      ["scripts", "lib", "EveryInc-LICENSE"],
-      ["scripts", "git-rewrite", "stack-publication.py"],
-      ["scripts", "git-rewrite", "sources.yaml"],
-      ["shared", "visual", "assets", "mermaid-flowchart.html"],
-      ["shared", "visual", "references", "css-patterns.md"],
-      ["hooks", "lib", "run_hook.py"],
-      ["hooks", "lib", "hook_runtime", "cli.py"],
-      ["hooks", "lib", "hook_runtime", "core.py"],
-      ["hooks", "lib", "hook_runtime", "update_check.py"],
-    ]) {
-      assert.equal(
-        await pathExists(path.join(built.pluginRoot, ...sharedFile)),
-        true,
-        `plugin-level resource ${sharedFile.join("/")} must be packaged`,
-      );
+    const scriptFiles = [];
+    for (const { path: file, executable } of runtimeManifest.files) {
+      if (file.startsWith("scripts/"))
+        scriptFiles.push(file.slice("scripts/".length));
+      const builtFile = await stat(path.join(built.pluginRoot, file));
+      assert.ok(builtFile.isFile(), `${file} must be packaged as a file`);
+      if (executable) {
+        assert.equal(
+          builtFile.mode & 0o111,
+          0o111,
+          `${file} must be executable`,
+        );
+      }
     }
-    assert.equal(
+    for (const {
+      path: directory,
+      executableFiles = [],
+    } of runtimeManifest.directories) {
+      const builtDir = path.join(built.pluginRoot, directory);
+      assert.ok(
+        (await stat(builtDir)).isDirectory(),
+        `${directory} must be packaged as a directory`,
+      );
+      const sourceFiles = await runtimeDirectoryFiles(
+        path.join(pluginRoot, directory),
+      );
+      assert.deepEqual(
+        await runtimeDirectoryFiles(builtDir),
+        sourceFiles,
+        `${directory} must preserve its runtime files`,
+      );
+      if (directory.startsWith("scripts/")) {
+        scriptFiles.push(
+          ...sourceFiles.map(
+            (file) => `${directory.slice("scripts/".length)}/${file}`,
+          ),
+        );
+      }
+      for (const file of executableFiles) {
+        assert.equal(
+          (await stat(path.join(builtDir, file))).mode & 0o111,
+          0o111,
+          `${directory}/${file} must be executable`,
+        );
+      }
+    }
+
+    assert.deepEqual(
       (
-        await stat(
-          path.join(built.pluginRoot, "scripts", "siw-issue-reservation.sh"),
-        )
-      ).mode & 0o111,
-      0o111,
-      "the shared SIW reservation helper stays executable",
-    );
-    assert.equal(
-      (
-        await stat(
-          path.join(built.pluginRoot, "scripts", "list-stack-worktrees.sh"),
-        )
-      ).mode & 0o111,
-      0o111,
-      "the stack worktree preflight helper stays executable",
-    );
-    assert.equal(
-      (await stat(path.join(built.pluginRoot, "scripts", "report-dir.sh")))
-        .mode & 0o111,
-      0o111,
-      "the shared report-directory helper stays executable",
+        await runtimeDirectoryFiles(path.join(built.pluginRoot, "scripts"))
+      ).sort(),
+      scriptFiles.sort(),
+      "packaged scripts must match the runtime manifest",
     );
 
     // A one-line hook script starts the packaged Python hook runtime, even

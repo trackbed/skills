@@ -5,13 +5,13 @@ This folder holds two kinds of top-level files:
 - **Runtime helpers** run inside an installed plugin: skills, agents, and hooks call them through `${CLAUDE_PLUGIN_ROOT}/scripts/...`.
 - **Maintainer tools** run only from a repository checkout: Make targets, CI workflows, releases, and contributor checks.
 
-Claude Code installs the whole `trackbed/` folder, so both kinds reach Claude Code users. The Codex converter copies only the runtime helpers. Its `sharedRuntimeFor` function in [`convert-plugin/codex-transformer.js`](convert-plugin/codex-transformer.js) is the authoritative list of shipped scripts.
+Claude Code installs the whole `trackbed/` folder, so both kinds reach Claude Code users. The Codex converter copies only the runtime helpers. The [Codex runtime manifest](convert-plugin/codex-runtime.json) defines which scripts ship.
 
 Test paths below are relative to `trackbed/`. Run one with the matching `make -C trackbed test-*-file` target from the [code map](../docs/code-map.md#test-entry-points).
 
 ## Runtime Helpers
 
-Each file below is listed in `sharedRuntimeFor` and ships in the converted Codex plugin.
+Each file below is listed in the runtime manifest and ships in the converted Codex plugin.
 
 | File | Main users | Closest test |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ Each file below is listed in `sharedRuntimeFor` and ships in the converted Codex
 
 ## Maintainer Tools
 
-Each file below stays out of `sharedRuntimeFor`. No shipped skill, agent, or hook may depend on it.
+Each file below stays out of the runtime manifest. No shipped skill, agent, or hook may depend on it.
 
 | File | Main users | Closest test |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Each file below stays out of `sharedRuntimeFor`. No shipped skill, agent, or hoo
 ## Adding a Script
 
 1. Register the file in the coverage inventory, [`config/coverage-production-sources.json`](../config/coverage-production-sources.json): under `javascript.measured` or `python.measured` when the native coverage report includes it, otherwise under that language's `contract_only` with the top-level Bats suites that cover it, as the [development guide](../docs/development.md) describes. Shell scripts always use `shell.contract_only`.
-2. For a runtime helper, add an entry to `sharedRuntimeFor` in [`convert-plugin/codex-transformer.js`](convert-plugin/codex-transformer.js), with `executable: true` for a script that callers run directly. Without the entry, the Codex plugin ships without the file and every skill that calls it breaks there.
+2. For a runtime helper, add a file entry to [`convert-plugin/codex-runtime.json`](convert-plugin/codex-runtime.json). Set `"executable": true` for a script that callers run directly. A single directory entry covers its files, so add individual files only outside listed directories. Update the manifest when moving or deleting a listed source. A missing source fails the build.
 3. In shipped JavaScript, require only Node core modules and files inside the plugin: the converted plugin installs no npm dependencies.
 4. Add every new JavaScript file to the `include` list in [`jsconfig.json`](../jsconfig.json) so `make lint` type-checks it and applies the type-aware ESLint rules in [`eslint.config.mjs`](../eslint.config.mjs).
 

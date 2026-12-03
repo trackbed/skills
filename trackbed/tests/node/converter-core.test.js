@@ -1173,7 +1173,7 @@ test("agent portability document names stable adapter statuses and surfaces", as
     "Other hosts",
     "`manifest.mcpServers`",
     "`.mcp.json`",
-    "`scripts/skill-usage.js`",
+    "`codex-runtime.json`",
     "Repository-local `./.agents/skills/`",
     "plugins/cache/<marketplace>/<plugin>/<version>",
     "`codex plugin marketplace add`",
