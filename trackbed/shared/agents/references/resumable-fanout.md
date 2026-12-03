@@ -35,8 +35,9 @@ Write `manifest.json` before launching any agent: `schema`, `skill`, `key`, `key
 
 ## Stale Runs and Cleanup
 
-- A run is stale when its key differs, it is older than 24 hours, its manifest is unreadable, or its `schema` is unknown. Never resume a stale run.
-- Before creating a new run directory, move every other run directory of this skill that is `complete` or stale to the Trash with `trash`; if `trash` is unavailable, leave them and name them in the summary. Never use `rm -rf`.
+- A run is stale when it is older than 24 hours, its manifest is unreadable, or its `schema` is unknown. Never resume a stale run.
+- Before creating a new run directory, move every `complete` or stale run directory of this skill to the Trash with `trash`. If `trash` is unavailable, leave those directories and name them in the summary. Never use `rm -rf`.
+- During cleanup, leave every other `running` run with a readable manifest, a known `schema`, and `created_at` within the last 24 hours in place, regardless of its key. If cleanup skipped any such runs, list their IDs in the run summary as `Live runs skipped: <run-id>, ...`.
 - `/trackbed:workflow:cleanup-artifacts` removes `.context/<skill-slug>/` as a registered disposable.
 
 ## Accounting
