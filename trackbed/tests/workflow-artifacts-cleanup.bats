@@ -124,10 +124,7 @@ def candidates(entries, workroot, homeroot, mode="default"):
             for match in expand(entry, workroot, homeroot)
         ):
             continue
-        if entry["type"] == "dir" and "condition" in entry:
-            condition = os.path.join(workroot, entry["condition"])
-            if mode != "siw" and not os.path.exists(condition):
-                continue
+        if entry["type"] == "dir" and "expected_contents" in entry:
             expected = entry["expected_contents"]
             allowed = [expected, ".gitkeep"] if mode == "siw" else [expected]
             if any(
@@ -163,7 +160,7 @@ import sys
 
 text = pathlib.Path(sys.argv[1]).read_text()
 policies = {
-    "conditional-directory gate": "any entry's `condition` marker",
+    "directory contents gate": "does not match its `expected_contents` glob",
     "permanent-spec retention": "every `permanent-spec` entry",
     "auto-mode isolation": (
         "Never include shared diagram files or permanent specs in the auto-selected artifact set."
@@ -196,7 +193,7 @@ artifacts = json.loads(pathlib.Path(sys.argv[1]).read_text())["artifacts"]
 categories = {"working-dir", "shared-diagram", "permanent-spec"}
 retentions = {"disposable", "permanent"}
 types = {"file", "glob", "dir"}
-conditional_contracts = {
+directory_contents = {
     "siw/issues/": "ISSUE-*.md",
     "siw/qa-intake/": "QA-INTAKE-*.md",
 }
@@ -266,23 +263,8 @@ for entry in artifacts:
         errors.append(f"{ident}: siw scope must cover exactly the siw/ entries")
     if ("match_any" in entry or "exclude" in entry) and entry.get("type") != "glob":
         errors.append(f"{ident}: match_any/exclude require a glob entry")
-    if "condition" in entry and "expected_contents" not in entry:
-        errors.append(f"{ident}: condition without expected_contents")
-    if "condition" in entry:
-        expected_contents = conditional_contracts.get(path)
-        if expected_contents is None:
-            errors.append(f"{ident}: unknown conditional directory contract for {path!r}")
-        elif entry.get("expected_contents") != expected_contents:
-            errors.append(
-                f"{ident}: expected_contents must be {expected_contents!r}"
-            )
-        if entry["condition"] != "siw/OPEN_ISSUES_OVERVIEW.md":
-            errors.append(f"{ident}: condition must use the SIW issue-state marker")
-        marker = next((candidate for candidate in artifacts if candidate.get("path") == entry["condition"]), None)
-        if marker is None:
-            errors.append(f"{ident}: condition is not a registered artifact")
-        elif marker.get("type") != "file":
-            errors.append(f"{ident}: condition must reference a literal file")
+    if entry.get("expected_contents") != directory_contents.get(path):
+        errors.append(f"{ident}: expected_contents must be {directory_contents.get(path)!r}")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
@@ -362,7 +344,7 @@ PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
 }
 
-@test "conditional directories require their marker and expected contents" {
+@test "only siw cleanup selects local tracker files even when the overview exists" {
 	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" <<'PY'
 import importlib.util
 import os
@@ -374,32 +356,31 @@ c = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(c)
 
 artifacts = c.load(registry)
-entries = [a for a in artifacts if "condition" in a]
+tracker_paths = {
+    "siw/LOG.md",
+    "siw/OPEN_ISSUES_OVERVIEW.md",
+    "siw/issues/",
+    "siw/qa-intake/",
+}
+work = os.path.join(tmp, "work")
+home = os.path.join(tmp, "home")
+for entry in artifacts:
+    c.materialize(entry, work, home)
+
+tracker_targets = {os.path.join(work, path).rstrip("/") for path in tracker_paths}
+selected = {}
+for mode in ("default", "siw"):
+    selected[mode] = {
+        match.rstrip("/")
+        for entry in c.candidates(artifacts, work, home, mode=mode)
+        for match in c.expand(entry, work, home)
+    }
+
 errors = []
-for entry in entries:
-    work = os.path.join(tmp, entry["id"])
-    home = os.path.join(work, "home")
-    os.makedirs(home, exist_ok=True)
-    c.materialize(entry, work, home)
-    if c.candidates([entry], work, home):
-        errors.append(f"selected without marker: {entry['id']}")
-
-    marker = next(a for a in artifacts if a["path"] == entry["condition"])
-    c.materialize(marker, work, home)
-    selected = c.candidates([entry], work, home)
-    if selected != [entry]:
-        errors.append(f"not selected with marker and expected contents: {entry['id']}")
-    else:
-        c.delete(entry, work, home)
-        if c.remaining(entry, work, home):
-            errors.append(f"selected conditional directory survived cleanup: {entry['id']}")
-
-    c.materialize(entry, work, home)
-    open(os.path.join(c.resolve(entry, work, home), "unexpected.txt"), "w").close()
-    if c.candidates([entry], work, home):
-        errors.append(f"selected with unexpected contents: {entry['id']}")
-    if not c.remaining(entry, work, home):
-        errors.append(f"conditional directory was deleted: {entry['id']}")
+for target in sorted(tracker_targets & selected["default"]):
+    errors.append(f"default and --auto cleanup selected {os.path.relpath(target, work)}")
+for target in sorted(tracker_targets - selected["siw"]):
+    errors.append(f"--siw did not select {os.path.relpath(target, work)}")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
@@ -621,10 +602,10 @@ os.makedirs(home, exist_ok=True)
 artifacts = c.load(registry)
 marker = "siw/OPEN_ISSUES_OVERVIEW.md"
 for entry in artifacts:
-    # Leave the issue-state marker absent: --siw must not require it.
+    # SIW cleanup can find both directories without an open-issues overview.
     if entry["path"] != marker:
         c.materialize(entry, work, home)
-for directory in ("siw/issues", "siw/supporting-specs"):
+for directory in ("siw/issues", "siw/qa-intake", "siw/supporting-specs"):
     open(os.path.join(work, directory, ".gitkeep"), "w").close()
 
 errors = []
@@ -695,12 +676,12 @@ for entry in outside:
     if not c.remaining(entry, work, home):
         errors.append(f"--siw deleted a non-SIW artifact: {entry['id']} ({entry['path']})")
 
-# Unexpected children still block a conditional directory in --siw mode.
-issues = next(a for a in artifacts if a["id"] == "siw-issues")
-c.materialize(issues, work, home)
-open(os.path.join(work, "siw/issues/notes.txt"), "w").close()
-if c.candidates([issues], work, home, mode="siw"):
-    errors.append("--siw selected siw/issues/ with unexpected contents")
+# Unexpected children still block the tracker directories in --siw mode.
+for entry in (a for a in siw_entries if "expected_contents" in a):
+    c.materialize(entry, work, home)
+    open(os.path.join(c.resolve(entry, work, home), "notes.txt"), "w").close()
+    if c.candidates([entry], work, home, mode="siw"):
+        errors.append(f"--siw selected {entry['path']} with unexpected contents")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }

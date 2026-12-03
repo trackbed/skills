@@ -1,6 +1,8 @@
 # workflow:cleanup-artifacts
 
-Use it to delete the working files that trackbed skills leave behind: review, audit, and QA reports, generated plans, evidence under `.context/`, SIW tracking files such as `siw/LOG.md` and `siw/issues/`, and diagram pages under `~/.trackbed/diagrams/`. It deletes files, so it first lists what it found and asks what to remove. SIW specifications are kept unless you choose to delete them too.
+Use it to delete review, audit, and QA reports, generated plans, evidence under `.context/`, and diagram pages under `~/.trackbed/diagrams/`. By default, it lists what it found and asks what to remove. SIW specifications are kept unless you choose to delete them too.
+
+Only `--siw` offers the local SIW log, open-issues overview, issue directory, and QA intake directory for deletion.
 
 ## Before you run it
 

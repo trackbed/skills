@@ -21,7 +21,7 @@ Select only registry entries whose `scopes` include `siw`. Never select root-lev
 
 Specification files come from the `siw-spec-files` entry: expand `siw/*.md`, then keep a match only when its basename fits one `match_any` pattern and no `exclude` pattern, compared case-sensitively. Synced SIW spec-exclusion contract (keep aligned across SIW spec detectors): `LOG.md`, `OPEN_ISSUES_OVERVIEW.md`, `DISCOVERY_BRIEF.md`, `SPEC_STRENGTHENING_PLAN.md`, `AUDIT_*.md`, `PRODUCT_AUDIT.md`, `SIW_*.md`. The registry's `match_any` and `exclude` lists are the only copy of these filters. Every detector match, including a symlinked specification, goes through the `SKILL.md` Step 1 symlink and containment check and is reported as skipped when unsafe.
 
-Conditional directories (`siw/issues/`, `siw/qa-intake/`) do not require their `condition` marker in this mode, because retiring the whole SIW workspace is the explicit request. Their `expected_contents` gate still applies, except that a `.gitkeep` placeholder child is accepted; drop a directory with any other unexpected child and report it as skipped.
+For `siw/issues/` and `siw/qa-intake/`, accept a `.gitkeep` placeholder alongside entries that match the directory's `expected_contents` glob.
 
 If both lists are empty, report `No SIW workflow files found in this directory.` and stop.
 
