@@ -57,7 +57,13 @@ Apply these when a producer reads its previous report. "The same issue" means th
 - `pr:product-review` uses the same matching and history in standard and Team Mode.
 - `code:copy-review` uses this lifecycle in PR/local diff mode. Both review modes preserve `Reverted by Request` decisions, matched by file, enclosing component, and original text. In diff mode, an active finding that could undo a user revert has `Action class: manual` and a `Manual blocker` naming the user decision required to change the reverted text. When an open finding already has a `Selected resolution` for the same change from a verified local report and it still applies, retain it with the failed attempt in `Action taken` and omit the pending-decision fields. `--apply` leaves changes that match a user revert alone.
 
-Product review and copy diff review match by file, enclosing block, and root cause at the affected occurrence. Match one current finding to one earlier ID. Use the recorded source or behavior to distinguish occurrences within a block. If the match is ambiguous, apply rule 6 and assign a new ID to the active finding. Preserve unmatched prior records as history for later reruns, even when the current run cannot carry them forward as active. Each finding raised again under rule 3 names the earlier decision and the new evidence.
+### Product review and copy diff review
+
+Before reading prior findings or revert decisions, verify that the selected report is a regular, untracked local file. Reject a symlink at the file or its parent within the checkout. From the repository root, require successful empty output from `git ls-files -- <relative report path>` and require `git diff --quiet --cached -- <relative report path>` and `git diff --quiet <base-ref>...HEAD -- <relative report path>` to succeed. A tracked path, staged deletion, committed change, or failed check invalidates the report as review history. Note the rejected path in `Previous Review Context` and continue the review with no prior records from it.
+
+Normalize a legacy `Action taken` of `Skipped — outside severity filter` (with or without a trailing period) to `open` before matching when the prior status is absent or `skipped`. Keep the earlier ID. The severity filter left the finding unprocessed.
+
+Match by file, enclosing block, and root cause at the affected occurrence. Match one current finding to one earlier ID. Use the recorded source or behavior to distinguish occurrences within a block. If the match is ambiguous, apply rule 6 and assign a new ID to the active finding. Preserve unmatched prior records as history for later reruns, even when the current run cannot carry them forward as active. Each finding raised again under rule 3 names the earlier decision and the new evidence.
 
 ## Previous Review Context counts
 

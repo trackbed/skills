@@ -120,7 +120,7 @@ No UI/UX changes detected to audit.
 
 ### Step 4: Check for Previous Audit
 
-Read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` for finding fields, statuses, and previous-review rules. If a previous `PRODUCT_REVIEW_OVERVIEW.md` was found, parse its finding records for Step 9, including entries kept outside the active sections. Capture each ID, location, enclosing block, reviewer category, root cause, severity, status, action taken, and evidence available. Infer missing statuses using the shared Statuses section.
+Read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` for finding fields, statuses, and previous-review rules. If a previous `PRODUCT_REVIEW_OVERVIEW.md` was found, apply the local report check under **Product review and copy diff review** before reading it. Parse verified records for Step 9, including entries kept outside the active sections. Capture each ID, location, enclosing block, reviewer category, root cause, severity, status, action taken, and evidence available. Infer missing statuses using the shared Statuses section and apply the legacy severity-filter exception in the producer notes.
 
 ### Step 5: Determine Which Agents to Launch
 

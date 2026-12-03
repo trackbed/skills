@@ -68,12 +68,9 @@ setup() {
     assert_required_text "$step" 'Keep settled findings out of the active sections.' || return 1
     assert_required_text "$step" 'Retain their decision records and unmatched prior records in `Previous Review Context`' || return 1
     assert_required_text "$skill" 'above all IDs from Step 4 and the last number recorded' || return 1
-    sed -n '/^### Step 4: Check for Previous/,/^### Step 5:/p' "$skill" >> "$step"
-    run grep -iF 'No action' "$step"
-    [ "$status" -eq 1 ] || return 1
   done
   sed -n '/^Then aggregate:/,/^### Step 6:/p' "$PRODUCT_TEAM" > "$step"
-  run grep -iF 'No action' "$step"
+  run grep -iF 'No action' "$PRODUCT_REVIEW" "$COPY_REVIEW" "$PRODUCT_TEAM"
   [ "$status" -eq 1 ] || false
   assert_required_text "$REFERENCE" '`trackbed:pr:product-review`'
   assert_required_text "$REFERENCE" '`trackbed:code:copy-review` in PR/local diff mode'
@@ -86,6 +83,20 @@ setup() {
   assert_required_text "$PRODUCT_TEAM" 'Read the previous review context using Step 4'
   assert_required_text "$step" 'Apply previous review context using Step 9'
   assert_required_text "$step" 'Preserve and assign finding IDs and statuses using Step 10'
+}
+
+@test "product and copy diff reviews verify prior history and reopen legacy severity exclusions" {
+  assert_required_text "$REFERENCE" 'Before reading prior findings or revert decisions, verify that the selected report is a regular, untracked local file.'
+  assert_required_text "$REFERENCE" 'successful empty output from `git ls-files -- <relative report path>`'
+  assert_required_text "$REFERENCE" '`git diff --quiet --cached -- <relative report path>`'
+  assert_required_text "$REFERENCE" '`git diff --quiet <base-ref>...HEAD -- <relative report path>`'
+  assert_required_text "$REFERENCE" 'continue the review with no prior records from it.'
+  assert_required_text "$REFERENCE" 'Normalize a legacy `Action taken` of `Skipped — outside severity filter` (with or without a trailing period) to `open` before matching when the prior status is absent or `skipped`. Keep the earlier ID.'
+  assert_required_text "$PRODUCT_REVIEW" 'apply the local report check under **Product review and copy diff review** before reading it.'
+  assert_required_text "$PRODUCT_REVIEW" 'apply the legacy severity-filter exception in the producer notes.'
+  assert_required_text "$COPY_REVIEW" 'apply the local report check under **Product review and copy diff review** before reading prior findings or revert decisions.'
+  assert_required_text "$COPY_REVIEW" 'parse the report verified in Step 2'
+  assert_required_text "$COPY_REVIEW" 'apply the legacy severity-filter exception in the producer notes.'
 }
 
 @test "product and copy report formats preserve the information needed by the next rerun" {

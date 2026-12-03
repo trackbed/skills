@@ -85,15 +85,16 @@ write_screenshot_preparation() {
   done
   # A rerun must not undo the user's revert. The decision is read in Step 2, which both modes run before the
   # report is replaced, and is carried into every new report under one unchanged marker.
-  grep -qF '5. From the previous report selected under Report Location, when present, read its `## Reverted by Request` section' "$SKILL"
+  grep -qF 'From the previous report selected under Report Location, when present, read its `## Reverted by Request` section' "$SKILL"
   grep -qF 'Preserve every decision from Step 2 in `## Reverted by Request`, using `assets/applied-changes-format.md`, even when the new scope or threshold omits the finding.' "$SKILL"
   grep -qF 'match decisions by file, enclosing component, and original text' "$SKILL"
-  [ "$(grep -n '^5. From the previous report selected under Report Location' "$SKILL" | cut -d: -f1)" -lt "$(grep -n '^### Step 3:' "$SKILL" | cut -d: -f1)" ]
+  assert_text_order "$SKILL" 'apply the local report check under **Product review and copy diff review**' 'read its `## Reverted by Request` section'
   assert_required_text "$APPLY" 'Exclude findings that match a Step 2 revert decision from apply candidates, including findings raised again on new evidence.'
   local lifecycle="$REPO_DIR/shared/findings/references/finding-lifecycle.md"
   assert_required_text "$lifecycle" 'an active finding that could undo a user revert has `Action class: manual`'
   assert_required_text "$lifecycle" 'When an open finding already has a `Selected resolution` for the same change from a verified local report'
-  assert_required_text "$SKILL" 'Carry a `Selected resolution` forward only from a regular, non-symlink report confirmed untracked by Git.'
+  assert_required_text "$SKILL" 'Use only the verified report for the rest of this step and Step 4.'
+  assert_required_text "$SKILL" 'supply an `acknowledged` record to Step 8 only when the evidence identifies the same affected occurrence.'
   assert_required_text "$SKILL" 'If repeated text makes the match ambiguous, keep the finding active and retain the revert protection.'
   grep -qF '| Carried forward as reverted by the user | `acknowledged` | unchanged: `Acknowledged — change reverted at the user'"'"'s request` |' "$APPLY"
 }
