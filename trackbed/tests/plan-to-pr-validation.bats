@@ -1091,8 +1091,8 @@ PY
 }
 
 @test "archived status repair depends on both statuses and the lifecycle record across archive kinds" {
-	local kind label archive plan plan_status index_status stage result expected before
-	local completion_head completion_tree result_head set_id short_id branch recorded_path
+	local kind label archive plan plan_status index_status stage checkpoint result expected before
+	local completion_head completion_tree result_head set_id short_id branch recorded_head recorded_path recorded_tree
 	git -C "$REPO" switch -c completion-fixture
 	printf 'implemented\n' >"$REPO/tracked.txt"
 	git -C "$REPO" add tracked.txt
@@ -1107,7 +1107,7 @@ PY
 			label=A01A
 		fi
 		write_plan "$REPO/source.md" "$label" TODO
-		while read -r plan_status index_status stage result expected; do
+		while read -r plan_status index_status stage checkpoint result expected; do
 			if [ "$kind" = generated ]; then
 				archive="$REPO/.context/code-plan-to-pr/ps-$BASE_COMMIT/plans"
 				mkdir -p "$archive"
@@ -1121,13 +1121,21 @@ PY
 			plan="$archive/PR_PLAN_${label}_VALIDATE_PLAN_STATE.md"
 			if [ "$stage" != none ]; then
 				printf '\n## Workflow State\n\n- **Stage:** %s\n' "$stage" >>"$plan"
-				if [ "$result" != partial ]; then
+				if [ "$checkpoint" != partial ]; then
 					set_id="$(basename "$(dirname "$archive")")"
 					short_id="${set_id#ps-}"
 					branch="plan/${short_id:0:16}-$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]')-validate-plan-state"
+					recorded_head="$completion_head"
 					recorded_path=tracked.txt
-					if [ "$result" = scope_mismatch ]; then
+					recorded_tree="$completion_tree"
+					if [ "$checkpoint" = scope_mismatch ]; then
 						recorded_path=other.txt
+					fi
+					if [ "$checkpoint" = nonexistent ]; then
+						recorded_head="0000000000000000000000000000000000000001"
+					fi
+					if [ "$checkpoint" = wrong_tree ]; then
+						recorded_tree="$(git -C "$REPO" rev-parse 'HEAD^{tree}')"
 					fi
 					cat >>"$plan" <<EOF
 - **Plan set:** \`$set_id\`
@@ -1135,8 +1143,8 @@ PY
 - **Branch:** \`$branch\`
 - **Base branch:** \`main\`
 - **Base commit:** \`$BASE_COMMIT\`
-- **Checkpoint head:** \`$completion_head\`
-- **Checkpoint tree:** \`$completion_tree\`
+- **Checkpoint head:** \`$recorded_head\`
+- **Checkpoint tree:** \`$recorded_tree\`
 - **Scope paths:** \`$recorded_path\`
 EOF
 				fi
@@ -1148,12 +1156,25 @@ EOF
 					if [ "$result" = mismatched ]; then
 						result_head="$BASE_COMMIT"
 					fi
+					if [ "$checkpoint" = nonexistent ]; then
+						result_head="$recorded_head"
+					fi
 					printf '\n- **Completion commit:** `%s`\n' "$result_head" >>"$plan"
+					printf -- '- **Final branch:** `%s`\n' "${branch:-unrecorded}" >>"$plan"
+					if [ "$stage" = PUBLISHED_BLOCKED ]; then
+						cat >>"$plan" <<'EOF'
+- **Publication state:** remote branch only
+- **Blocker:** Pull Request creation failed.
+- **Recovery:** Open the Pull Request for the recorded branch.
+EOF
+					else
+						printf -- '- **Publication state:** absent\n' >>"$plan"
+					fi
 				fi
 			fi
 			before="$(git -C "$REPO" hash-object "$plan" "$archive/PR_PLAN_INDEX.md")"
 			run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
-			echo "$kind $plan_status $index_status $stage $result: $output"
+			echo "$kind $plan_status $index_status $stage $checkpoint $result: $output"
 			if [[ "$expected" == *_from_* ]]; then
 				assert_error STATUS_REPAIR_REQUIRED
 				[ "$(json_get error.details.verified)" = true ]
@@ -1180,25 +1201,27 @@ EOF
 				[ "$(json_get facts.terminal_retry_required)" = true ]
 			fi
 		done <<'CASES'
-IN_PROGRESS READY none absent plan_from_index
-READY IN_PROGRESS none absent plan_from_index
-DONE IN_PROGRESS COMPLETE present index_from_plan
-DONE IN_PROGRESS PUBLISHED_BLOCKED present index_from_plan
-DONE IN_PROGRESS COMPLETE absent INDEX_PLAN_MISMATCH
-DONE IN_PROGRESS COMPLETE empty INDEX_PLAN_MISMATCH
-DONE IN_PROGRESS COMPLETE partial COMPLETION_RECORD_INVALID
-DONE IN_PROGRESS COMPLETE mismatched COMPLETION_RECORD_INVALID
-DONE IN_PROGRESS COMPLETE scope_mismatch COMPLETION_RECORD_INVALID
-DONE IN_PROGRESS IMPLEMENTED present INDEX_PLAN_MISMATCH
-DONE IN_PROGRESS none present INDEX_PLAN_MISMATCH
-DONE READY COMPLETE present INDEX_PLAN_MISMATCH
-DONE IN_PROGRESS none absent INDEX_PLAN_MISMATCH
-SUPERSEDED READY none absent INDEX_PLAN_MISMATCH
-READY SUPERSEDED none absent INDEX_PLAN_MISMATCH
-READY DONE none absent INDEX_PLAN_MISMATCH
-READY MISSING none absent INDEX_PLAN_MISMATCH
-IN_PROGRESS READY IMPLEMENTED absent INDEX_PLAN_MISMATCH
-IN_PROGRESS READY none empty INDEX_PLAN_MISMATCH
+IN_PROGRESS READY none none absent plan_from_index
+READY IN_PROGRESS none none absent plan_from_index
+DONE IN_PROGRESS COMPLETE full present index_from_plan
+DONE IN_PROGRESS PUBLISHED_BLOCKED full present index_from_plan
+DONE IN_PROGRESS COMPLETE full absent INDEX_PLAN_MISMATCH
+DONE IN_PROGRESS COMPLETE full empty INDEX_PLAN_MISMATCH
+DONE IN_PROGRESS COMPLETE partial present COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS COMPLETE full mismatched COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS COMPLETE scope_mismatch present COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS COMPLETE nonexistent present COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS PUBLISHED_BLOCKED wrong_tree present COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS IMPLEMENTED full present INDEX_PLAN_MISMATCH
+DONE IN_PROGRESS none none present INDEX_PLAN_MISMATCH
+DONE READY COMPLETE full present INDEX_PLAN_MISMATCH
+DONE IN_PROGRESS none none absent INDEX_PLAN_MISMATCH
+SUPERSEDED READY none none absent INDEX_PLAN_MISMATCH
+READY SUPERSEDED none none absent INDEX_PLAN_MISMATCH
+READY DONE none none absent INDEX_PLAN_MISMATCH
+READY MISSING none none absent INDEX_PLAN_MISMATCH
+IN_PROGRESS READY IMPLEMENTED full absent INDEX_PLAN_MISMATCH
+IN_PROGRESS READY none none empty INDEX_PLAN_MISMATCH
 CASES
 	done
 }

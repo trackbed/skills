@@ -949,17 +949,30 @@ def validate_completion_repair(
     assert workflow_state and execution_result  # The repair classifier requires both sections.
     workflow_fields = mask_fenced_blocks(workflow_state)
     checkpoint = {field: workflow_field(workflow_fields, field) for field in (*CHECKPOINT_FIELDS, "Base branch")}
-    completion_commit = workflow_field(mask_fenced_blocks(execution_result), "Completion commit")
+    result_fields = mask_fenced_blocks(execution_result)
+    completion_commit = workflow_field(result_fields, "Completion commit")
+    publication = workflow_field(result_fields, "Publication state")
+    branch = derive_branch(validated.plan_set_id, metadata)
+    published_blocked = checkpoint["Stage"] == "PUBLISHED_BLOCKED"
+    publication_states = (
+        {"remote branch only", "open Pull Request"} if published_blocked else {"absent", "open Pull Request"}
+    )
     expected = {
         "Plan set": validated.plan_set_id,
         "Plan": metadata.selected_basename,
-        "Branch": derive_branch(validated.plan_set_id, metadata),
+        "Branch": branch,
         "Checkpoint head": completion_commit,
     }
     scope_paths, _ = validate_scope(context, text, validated.scope_mode)
     if (
         not all(checkpoint.values())
         or any(checkpoint[field] != value for field, value in expected.items())
+        or workflow_field(result_fields, "Final branch") != branch
+        or publication not in publication_states
+        or (
+            published_blocked
+            and any(workflow_field(result_fields, field) in {None, "none"} for field in ("Blocker", "Recovery"))
+        )
         or not all(
             context.oid_is_full(value or "")
             for value in (completion_commit, checkpoint["Base commit"], checkpoint["Checkpoint tree"])
@@ -970,6 +983,17 @@ def validate_completion_repair(
             "COMPLETION_RECORD_INVALID",
             "Terminal workflow state must match the archive, scope, and completion commit.",
         )
+    base = checkpoint["Base commit"]
+    tree = checkpoint["Checkpoint tree"]
+    assert base is not None and tree is not None and completion_commit is not None
+    try:
+        validate_checkpoint_history(context, base, completion_commit, tree, validated.scope_mode, scope_paths)
+    except ValidationError as exc:
+        raise ValidationError(
+            "COMPLETION_RECORD_INVALID",
+            f"Cannot verify the recorded completion: {exc}",
+            {"check": exc.code, **exc.details},
+        ) from exc
 
 
 def validate_standalone_lifecycle(text: str, status_value: str, detached: bool) -> None:
@@ -1323,6 +1347,20 @@ def validate_checkpoint(
         raise ValidationError("CHECKPOINT_OID_INVALID", "Checkpoint object IDs must be full lowercase IDs.")
     if recorded_scope != scope_paths:
         raise ValidationError("CHECKPOINT_SCOPE_MISMATCH", "Checkpoint scope does not match validated plan scope.")
+    validate_checkpoint_history(context, base, head, tree, scope_mode, scope_paths, branch=branch)
+    return True, {"verified": True, "stage": stage, "base_commit": base, "head": head, "tree": tree}
+
+
+def validate_checkpoint_history(
+    context: GitContext,
+    base: str,
+    head: str,
+    tree: str,
+    scope_mode: str,
+    scope_paths: list[str],
+    *,
+    branch: str | None = None,
+) -> None:
     resolved_base = git_text(context, ["rev-parse", "--verify", f"{base}^{{commit}}"])
     resolved_head = git_text(context, ["rev-parse", "--verify", f"{head}^{{commit}}"])
     if resolved_base != base or resolved_head != head:
@@ -1339,9 +1377,12 @@ def validate_checkpoint(
             "Git validation failed for merge-base.",
             {"command": "merge-base", "diagnostic": diagnostic[:600]},
         )
-    branch_tip = git_text(context, ["rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}"])
-    if branch_tip != head:
-        raise ValidationError("CHECKPOINT_BRANCH_MISMATCH", "Derived local branch tip does not match checkpoint head.")
+    if branch is not None:
+        branch_tip = git_text(context, ["rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}"])
+        if branch_tip != head:
+            raise ValidationError(
+                "CHECKPOINT_BRANCH_MISMATCH", "Derived local branch tip does not match checkpoint head."
+            )
     committed = git_text(context, ["diff", "--no-renames", "--name-only", f"{base}..{head}"])
     committed_paths = committed.splitlines() if committed else []
     exact_mismatch = scope_mode == "exact-files" and (
@@ -1364,7 +1405,6 @@ def validate_checkpoint(
                 "scope_paths": sorted(scope_paths),
             },
         )
-    return True, {"verified": True, "stage": stage, "base_commit": base, "head": head, "tree": tree}
 
 
 def validate_drift(context: GitContext, planned_commit: str, git_paths: list[str]) -> None:
