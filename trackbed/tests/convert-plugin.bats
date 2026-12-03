@@ -309,7 +309,7 @@ MD
 	cmp "$fixture/review-artifacts.sh" "$plugin_root/scripts/lib/review-artifacts.sh"
 	run "$plugin_root/scripts/collect-review-diff.sh" --help
 	[ "$status" -eq 0 ]
-	[[ "$output" == "Usage:"* ]]
+	[[ "$output" == "Usage:"* ]] || false
 
 	rm "$fixture/review-artifacts.sh"
 	run node "$SCRIPT" build "$fixture" --out "$TMP_DIR/broken-link"
