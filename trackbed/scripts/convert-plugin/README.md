@@ -10,7 +10,7 @@ This directory contains the implementation behind `scripts/convert-plugin.js`. T
 | `loader.js` | Resolves plugin input, reads manifests, loads agents, skills, legacy commands, hooks, and MCP servers. |
 | `codex-transformer.js` | Converts Claude skills, invocable commands, agents, and instruction text into a Codex bundle and describes the native plugin package (manifest, hook eligibility, cache path, plugin root expression). |
 | `ask-user-question-parser.js` | Parses and rewrites structured `AskUserQuestion` prompt blocks into direct-chat instructions. |
-| `codex-runtime.json` | Lists the shared runtime files and directories to package. `executableFiles` and `dereferenceFiles` are relative to their listed directory. The latter lists file links whose contents are copied into the package. |
+| `codex-runtime.json` | Lists the shared runtime files and directories to package. `executableFiles` and `dereferenceFiles` are relative to their listed directory. The converter follows symlinks at `dereferenceFiles` paths. |
 | `codex-plugin-builder.js` | Writes the marketplace tree: `marketplace.json`, `.codex-plugin/plugin.json`, skills, shared runtime helpers, and bootstrapped hooks. |
 | `codex-shared-scripts.js` | Builds the plugin cache root expression and rewrites `CLAUDE_PLUGIN_ROOT` references in converted Markdown. |
 | `codex-markdown-resources.js` | Rewrites copied Markdown resource files with Codex instruction text and the plugin root expression. |

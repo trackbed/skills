@@ -142,20 +142,12 @@ function filesystemErrorCode(error) {
 /**
  * @param {string} sourceDir
  * @param {string} targetDir
- * @param {{ dereferenceFiles?: string[], executableFiles?: string[], filter?: CopyFilter }} [options]
+ * @param {{ executableFiles?: string[], filter?: CopyFilter }} [options]
  */
 async function copyDir(sourceDir, targetDir, options = {}) {
-  const dereferenceFiles = new Set(options.dereferenceFiles ?? []);
   const executableFiles = new Set(options.executableFiles ?? []);
   const filter = options.filter ?? (() => true);
-  await copyDirEntries(
-    sourceDir,
-    targetDir,
-    "",
-    filter,
-    executableFiles,
-    dereferenceFiles,
-  );
+  await copyDirEntries(sourceDir, targetDir, "", filter, executableFiles);
 }
 
 /**
@@ -164,7 +156,6 @@ async function copyDir(sourceDir, targetDir, options = {}) {
  * @param {string} prefix
  * @param {CopyFilter} filter
  * @param {Set<string>} executableFiles
- * @param {Set<string>} dereferenceFiles
  */
 async function copyDirEntries(
   sourceDir,
@@ -172,7 +163,6 @@ async function copyDirEntries(
   prefix,
   filter,
   executableFiles,
-  dereferenceFiles,
 ) {
   await ensureDir(targetDir);
   const entries = await fs.readdir(sourceDir, { withFileTypes: true });
@@ -190,12 +180,8 @@ async function copyDirEntries(
         relativePath,
         filter,
         executableFiles,
-        dereferenceFiles,
       );
-    } else if (
-      entry.isFile() ||
-      (entry.isSymbolicLink() && dereferenceFiles.has(relativePath))
-    ) {
+    } else if (entry.isFile()) {
       await ensureDir(path.dirname(targetPath));
       await fs.copyFile(sourcePath, targetPath);
       if (executableFiles.has(relativePath)) {

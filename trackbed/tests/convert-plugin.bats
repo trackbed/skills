@@ -300,7 +300,11 @@ MD
 	local out="$TMP_DIR/marketplace"
 	cp -R "$REPO_ROOT" "$fixture"
 	mv "$fixture/scripts/lib/review-artifacts.sh" "$fixture/review-artifacts.sh"
-	ln -s ../../review-artifacts.sh "$fixture/scripts/lib/review-artifacts.sh"
+	local link_name=review-artifacts.sh
+	if [ -f "$fixture/Review-Artifacts.sh" ]; then
+		link_name=Review-Artifacts.sh
+	fi
+	ln -s ../../review-artifacts.sh "$fixture/scripts/lib/$link_name"
 
 	run node "$SCRIPT" build "$fixture" --out "$out"
 	[ "$status" -eq 0 ]

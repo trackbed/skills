@@ -200,6 +200,7 @@ test("canonical plugin build preserves runtime path dependency closure", async (
     }
     for (const {
       path: directory,
+      dereferenceFiles = [],
       executableFiles = [],
     } of runtimeManifest.directories) {
       const builtDir = path.join(built.pluginRoot, directory);
@@ -207,11 +208,14 @@ test("canonical plugin build preserves runtime path dependency closure", async (
         (await stat(builtDir)).isDirectory(),
         `${directory} must be packaged as a directory`,
       );
-      const sourceFiles = await runtimeDirectoryFiles(
-        path.join(pluginRoot, directory),
-      );
+      const sourceFiles = [
+        ...new Set([
+          ...(await runtimeDirectoryFiles(path.join(pluginRoot, directory))),
+          ...dereferenceFiles,
+        ]),
+      ].sort();
       assert.deepEqual(
-        await runtimeDirectoryFiles(builtDir),
+        (await runtimeDirectoryFiles(builtDir)).sort(),
         sourceFiles,
         `${directory} must preserve its runtime files`,
       );

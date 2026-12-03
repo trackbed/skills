@@ -210,10 +210,22 @@ async function writeSharedRuntime(pluginRoot, bundle) {
       sharedScriptDir.targetDir,
       "shared script directory",
     );
+    const dereferenceFiles = new Set(sharedScriptDir.dereferenceFiles ?? []);
     await copyDir(sharedScriptDir.sourceDir, targetDir, {
-      dereferenceFiles: sharedScriptDir.dereferenceFiles,
       executableFiles: sharedScriptDir.executableFiles,
+      filter: ({ relativePath }) => !dereferenceFiles.has(relativePath),
     });
+    for (const file of dereferenceFiles) {
+      await copyFile(
+        path.join(sharedScriptDir.sourceDir, file),
+        resolveManagedChild(targetDir, file, "shared script file"),
+        {
+          mode: sharedScriptDir.executableFiles?.includes(file)
+            ? 0o755
+            : undefined,
+        },
+      );
+    }
     if (sharedScriptDir.rewriteMarkdown) {
       await rewriteCodexMarkdownResourcesFromSource(
         sharedScriptDir.sourceDir,
