@@ -2,10 +2,10 @@
 
 Shared finding fields, statuses, and previous-review rules for the Pull Request review loop:
 
-- `trackbed:pr:code-review`, `trackbed:pr:convention-review`, and `trackbed:pr:overengineering-review` produce findings and read their own previous report.
+- `trackbed:pr:code-review`, `trackbed:pr:convention-review`, `trackbed:pr:overengineering-review`, `trackbed:pr:product-review`, and `trackbed:code:copy-review` in PR/local diff mode produce findings and read their own previous report.
 - `trackbed:pr:resolve-review` processes findings and writes their status.
 
-Each producer keeps its own report file, finding ID prefix, matching method, relevance rules, and report sections. This reference owns only what the four skills must agree on.
+Each producer keeps its own report file, finding ID prefix, matching method, relevance rules, and report sections. This reference owns the shared rules.
 
 ## Finding fields
 
@@ -54,6 +54,8 @@ Apply these when a producer reads its previous report. "The same issue" means th
 - `pr:code-review` matches by file, enclosing block, and root cause, and matches `review-scope` and `PR description` findings by location label. It raises a finding again under rule 3 as `manual` with the maintainer-decision blocker, and carries `Depends on` links forward.
 - `pr:convention-review` matches by file, enclosing block, and root cause.
 - `pr:overengineering-review` matches by location or scope and root cause, and uses each finding's `Region fingerprint` as the evidence for "no change to the code that decision was about". The fingerprint records whole files, so a changed fingerprint alone is not new evidence: an `acknowledged` or `skipped` finding is raised again only for a concrete cost or failure path the earlier decision did not cover, or a change to the decided code itself that adds to the complexity. A carried-forward finding keeps its earlier status instead of becoming `open`, so resolver decisions survive reruns; it reopens only when raised again under rule 3 or when an addressed fix failed, and every earlier entry that is not active stays in its `Previously Processed` section.
+- `pr:product-review` matches by file, enclosing block, and root cause in both standard and Team Mode. A finding raised again under rule 3 names the earlier decision and the new evidence in its entry.
+- `code:copy-review` matches by file, enclosing block, and root cause in PR/local diff mode. A finding raised again under rule 3 names the earlier decision and the new evidence in its entry. Both review modes preserve `Reverted by Request` decisions, matched by file, enclosing component, and original text, and `--apply` leaves those changes alone.
 
 ## Previous Review Context counts
 

@@ -89,7 +89,7 @@ write_screenshot_preparation() {
   grep -qF 'Preserve every decision from Step 2 in `## Reverted by Request`, using `assets/applied-changes-format.md`, even when the new scope or threshold omits the finding.' "$SKILL"
   grep -qF 'match decisions by file, enclosing component, and original text' "$SKILL"
   [ "$(grep -n '^5. From the previous report selected under Report Location' "$SKILL" | cut -d: -f1)" -lt "$(grep -n '^### Step 3:' "$SKILL" | cut -d: -f1)" ]
-  grep -qF 'A finding Step 2 carried forward as reverted by the user keeps its `acknowledged` status and is never edited again.' "$APPLY"
+  assert_required_text "$APPLY" 'Exclude findings that match a Step 2 revert decision from apply candidates, including findings raised again on new evidence.'
   grep -qF '| Carried forward as reverted by the user | `acknowledged` | unchanged: `Acknowledged — change reverted at the user'"'"'s request` |' "$APPLY"
 }
 

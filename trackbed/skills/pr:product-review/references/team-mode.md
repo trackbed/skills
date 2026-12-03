@@ -36,7 +36,7 @@ Same as `/trackbed:pr:product-review` Steps 1-6:
 2. Load project review conventions from the project's instruction files (`AGENTS.md`, `CLAUDE.md`, or equivalents) and the UI code, plus the product conventions in `references/product-lens.md` unless `--categories` excludes `product`
 3. Resolve base branch using shared base precedence (explicit `--base` → stack base of a gh-stack layer that has no open Pull Request or needs a restack → PR target branch → repository/Conductor base → remote default fallback) and keep `STACK_CONTEXT`. See `/trackbed:pr:product-review` Step 3 for full logic.
 4. Identify UI-relevant changed files via git diff (committed using resolved base, staged, unstaged, untracked), and keep the full changed-file list as the product reviewer's scope
-5. Use the previous report selected by Report Location in `SKILL.md` and extract previously addressed findings
+5. Read the previous review context using Step 4 in `SKILL.md`
 6. Determine which agents to launch (same logic: always product, ux and visual when UI files changed, conditionally a11y)
 7. Detect browser automation capability if `app_url` provided
 
@@ -106,7 +106,8 @@ Apply this **working-tree integrity check** to the collected Phase 1 findings be
 Then aggregate:
 
 1. Apply the relevance-validator's filtering
-2. Filter previously addressed findings (same logic as `/trackbed:pr:product-review` Step 9)
+2. Apply previous review context using Step 9 in `SKILL.md`
+3. Preserve and assign finding IDs and statuses using Step 10 in `SKILL.md`
 
 ### Step 6: Write PRODUCT_REVIEW_OVERVIEW.md or Reply Inline
 
@@ -130,7 +131,10 @@ Otherwise, write the aggregated audit to `PRODUCT_REVIEW_OVERVIEW.md` in `REPORT
 
 - X findings validated as in-scope (PR/local)
 - X findings filtered (pre-existing or out-of-scope)
-- X findings filtered (previously addressed)
+
+## Previous Review Context
+
+{Use the counts, last assigned finding number, and decision records from `assets/product-review-report-format.md`.}
 
 ## Coverage Status (omit when complete)
 
@@ -147,6 +151,8 @@ UX, visual, and accessibility review not run: no UI-relevant files matched (chan
 **Agent:** {trackbed:ux-reviewer | trackbed:product-reviewer | trackbed:visual-reviewer | trackbed:a11y-auditor} **Category:** {specific category within agent's domain} **File:** `path/to/file.tsx:42` **Confidence:** {0-100} **User Impact:** {High | Medium | Low}
 
 **Issue:** {Description}
+
+**Resolution status:** open
 
 **Recommendation:** {Specific fix}
 
@@ -181,8 +187,7 @@ UX, visual, and accessibility review not run: no UI-relevant files matched (chan
 ## Filtered (Previously Addressed)
 
 <collapsed>
-- [file:line]: Brief description
-  Matched: PRODUCT_REVIEW_OVERVIEW.md - [action taken summary]
+- PROD-NNN [file:line]: {Root cause, severity, evidence, and action taken from the addressed finding}
 </collapsed>
 
 ## Product Strengths

@@ -57,6 +57,7 @@ Use it to find UI text that repeats what the interface already says: a label tha
 
 - A line that names the mode it chose, before it scans.
 - `COPY_REVIEW_OVERVIEW.md` in the workspace’s Git-ignored `.context/` in Conductor or in the project root otherwise: findings as Critical, Important, and Suggestions, the findings it filtered out as pre-existing, out of scope, or addressed in an earlier report, and the copy that works well. A codebase audit replaces any earlier report, groups findings by category, and summarizes the patterns.
+- Diff review reruns keep the same IDs for recurring findings. The report records acknowledged or skipped findings as settled until new evidence warrants reopening them.
 - With `--apply`, uncommitted edits for the Critical and Important findings, and in the report what changed: each finding's status, its text before and after, and the files edited.
   - It removes or shortens exactly the text a finding names. Suggestions stay untouched unless you ask for them.
   - If the run stops during verification or screenshot capture, you can still use `--revert` with the applied finding IDs in the report.

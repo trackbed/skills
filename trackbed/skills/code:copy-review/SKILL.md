@@ -68,7 +68,7 @@ Before parsing the review arguments, take the flags that belong to fixing:
 2. Read any repo-root project instruction files if present (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, markdown instruction files in repo-root `.claude/`, or equivalents).
 3. Extract initial UI stack, component library, design system, target audience, and content strategy conventions from those repo-root instruction files and the surrounding UI code.
 4. Pass the rubric and merged conventions to the reviewer agent, and instruct it to prioritize documented conventions over generic best practices.
-5. From the previous report selected under Report Location, when present, read its `## Reverted by Request` section and any earlier finding marked `Action taken: Acknowledged — change reverted at the user's request`. In either mode, match decisions by file, enclosing component, and original text. Carry the `acknowledged` status and action into matching findings so Step 10 leaves them alone.
+5. From the previous report selected under Report Location, when present, read its `## Reverted by Request` section and any earlier finding marked `Action taken: Acknowledged — change reverted at the user's request`. In either mode, match decisions by file, enclosing component, and original text so Step 10 leaves those changes alone. In codebase scan mode, carry the `acknowledged` status and action into matching findings. In diff mode, supply a matched revert decision to Step 8 as a prior `acknowledged` record when there is no prior finding for it.
 
 ### Step 3: PR/Local Diff Mode — Resolve Base Branch and Identify UI-Relevant Changed Files
 
@@ -102,10 +102,7 @@ No UI copy to review.
 
 ### Step 4: Check for Previous Review
 
-In diff review mode, if a previous `COPY_REVIEW_OVERVIEW.md` was found:
-
-- Parse previously addressed findings (file path, line number, issue description, action taken)
-- Store for filtering in Step 8
+In diff review mode, read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` for finding fields, statuses, and previous-review rules. If a previous `COPY_REVIEW_OVERVIEW.md` was found, parse its finding records for Step 8, including entries kept outside the active sections. Capture each ID, location, root cause, severity, status, action taken, and evidence available. Infer missing statuses using the shared Statuses section.
 
 In codebase scan mode, do not use an existing overview to filter audit findings. The new report represents the latest requested scan and replaces the prior overview unless `INLINE_MODE=true`.
 
@@ -166,26 +163,19 @@ When `SCAN_MODE=false`:
 - Filter pre-existing issues and out-of-scope problems
 - Return only findings caused by this combined scope
 
-### Step 8: Filter Previously Addressed Findings
+### Step 8: Apply Previous Review Context
 
-In diff review mode, if Step 4 found a previous `COPY_REVIEW_OVERVIEW.md`:
+In codebase scan mode, skip this step. The audit reports all qualifying issues in the requested scope.
 
-- Cross-reference validated findings against previously addressed findings
-- **Only filter** if the finding is essentially the same issue:
-  - Same file
-  - Same enclosing function, component, or block (do not rely on raw line distance; refactors and formatters shift line numbers)
-  - Same underlying issue (semantic match on root cause)
-- **Do NOT filter** (keep as active finding) if:
-  - The issue description is substantively different (different root cause)
-  - The severity escalated (was suggestion, now critical)
-  - The finding identifies a problem with the previous fix
-  - The previous action was "No action" or a deferral
-- When uncertain, err on the side of keeping the finding active
-- Add filtered findings to "Previously Addressed" section
+In diff review mode, apply the shared Previous-review rules to the validated findings and the prior records from Steps 2 and 4. Match by file, enclosing function, component, or block, and root cause. Revalidate unmatched prior findings within the current diff scope and confidence threshold.
 
-In codebase scan mode, do not filter findings as previously addressed; an audit intentionally reports all issues in the requested scope.
+- Keep settled findings out of the active sections. Retain their decision records in `Previous Review Context` for later reruns, including decisions outside this run's scope that could not be revalidated.
+- When new evidence raises a finding again, keep its previous ID when one exists and name the earlier decision and the evidence that changed it.
+- List addressed matches under `Filtered (Previously Addressed)` and report the shared counts in `Previous Review Context`.
 
 ### Step 9: Aggregate and Write Results
+
+In diff review mode, preserve matching finding IDs. Assign new IDs using the next unused `COPY-NNN` numbers in report order above all IDs from Step 4 and the last number recorded in `Previous Review Context`. Start at `COPY-001` on the first run. Set `Resolution status: open` on active findings.
 
 After validation and filtering, organize findings into severity tiers:
 

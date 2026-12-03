@@ -1,8 +1,10 @@
 #!/usr/bin/env bats
+
 #
-# The Pull Request review loop shares one finding lifecycle: three producers
-# read their previous report under it, and pr:resolve-review writes statuses
-# from it. These tests pin the shared rules and keep the four skills on them.
+# The Pull Request review loop shares one finding lifecycle. Producers read
+# their previous report under it, and pr:resolve-review writes its statuses.
+
+load 'test_helper/common'
 
 setup() {
   cd "$BATS_TEST_DIRNAME/.."
@@ -11,6 +13,8 @@ setup() {
   CODE_REVIEW="skills/pr:code-review/SKILL.md"
   CONVENTION="skills/pr:convention-review/SKILL.md"
   OVERENGINEERING="skills/pr:overengineering-review/SKILL.md"
+  PRODUCT_REVIEW="skills/pr:product-review/SKILL.md"
+  COPY_REVIEW="skills/code:copy-review/SKILL.md"
   RESOLVE_REVIEW="skills/pr:resolve-review/SKILL.md"
 }
 
@@ -45,13 +49,50 @@ setup() {
   grep -qF "It is active again with \`Resolution status: open\`, its previous ID, and the new evidence." "$REFERENCE"
 }
 
-@test "the four review-loop skills name the shared lifecycle" {
+@test "review-loop producers and resolver name the shared lifecycle" {
   local skill
-  for skill in "$CODE_REVIEW" "$CONVENTION" "$OVERENGINEERING" "$RESOLVE_REVIEW"; do
+  for skill in "$CODE_REVIEW" "$CONVENTION" "$OVERENGINEERING" "$PRODUCT_REVIEW" "$COPY_REVIEW" "$RESOLVE_REVIEW"; do
     grep -qF "$REFERENCE_PATH" "$skill" || {
       echo "missing shared lifecycle path: $skill"
       false
     }
+  done
+}
+
+@test "product and copy diff reruns keep settled decisions and reopen with the earlier ID" {
+  local skill step="$BATS_TEST_TMPDIR/previous-review-step.md"
+  for skill in "$PRODUCT_REVIEW" "$COPY_REVIEW"; do
+    sed -n '/^### Step [89]: Apply Previous Review Context/,/^### Step [0-9]*: Aggregate/p' "$skill" > "$step"
+    assert_required_text "$step" \
+      'the shared Previous-review rules' \
+      'Keep settled findings out of the active sections.' \
+      'When new evidence raises a finding again, keep its previous ID' \
+      'Retain their decision records in `Previous Review Context`' || return 1
+    assert_required_text "$skill" 'above all IDs from Step 4 and the last number recorded' || return 1
+    run grep -iF 'No action' "$skill"
+    [ "$status" -eq 1 ] || false
+  done
+  assert_required_text "$REFERENCE" \
+    '`trackbed:pr:product-review`' \
+    '`trackbed:code:copy-review` in PR/local diff mode' \
+    '`pr:product-review` matches by file' \
+    '`code:copy-review` matches by file' \
+    '`No action …` → `acknowledged`'
+  assert_required_text "$COPY_REVIEW" 'In codebase scan mode, skip this step.'
+  assert_required_text "skills/pr:product-review/references/team-mode.md" \
+    'Read the previous review context using Step 4' \
+    'Apply previous review context using Step 9' \
+    'Preserve and assign finding IDs and statuses using Step 10'
+}
+
+@test "product and copy report formats preserve the information needed by the next rerun" {
+  local format
+  for format in skills/pr:product-review/assets/product-review-report-format.md skills/code:copy-review/assets/copy-review-report-format.md; do
+    assert_required_text "$format" \
+      '## Previous Review Context' \
+      'Last assigned finding number:' \
+      'acknowledged or skipped findings settled, not raised again' \
+      'location, root cause, severity, resolution status, action taken, and earlier evidence' || return 1
   done
 }
 
@@ -82,6 +123,8 @@ roots = [
     "skills/pr:code-review",
     "skills/pr:convention-review",
     "skills/pr:overengineering-review",
+    "skills/pr:product-review",
+    "skills/code:copy-review",
     "skills/pr:resolve-review",
     "shared/findings/references/finding-lifecycle.md",
 ]

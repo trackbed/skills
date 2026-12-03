@@ -20,7 +20,7 @@ Candidates are the Critical and Important findings in the report's active sectio
 - **Suggestions stay `open` and untouched.** The rubric defines them as borderline. Apply them only when the user asked for Suggestions in this request.
 - **Defer a finding the reviewer's open questions tie to** onboarding, legal, accessibility, or a documented content rule, until the user answers.
 - **Defer a finding whose text is shared.** When the text comes from a shared component, constant, or translation key, change only the flagged use. If that use cannot drop the text without changing screens outside the review scope, defer the finding and name those screens.
-- **Leave what the user already reverted.** A finding Step 2 carried forward as reverted by the user keeps its `acknowledged` status and is never edited again.
+- **Leave what the user already reverted.** Exclude findings that match a Step 2 revert decision from apply candidates, including findings raised again on new evidence. In codebase scan mode, a finding carried forward as reverted keeps its `acknowledged` status.
 
 If no candidate remains, record the reasons as section 5 describes and skip sections 2 to 4.
 

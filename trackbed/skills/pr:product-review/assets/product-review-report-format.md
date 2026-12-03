@@ -8,7 +8,19 @@
 
 - X findings validated as in-scope (PR/local)
 - X findings filtered (pre-existing or out-of-scope)
-- X findings filtered (previously addressed)
+
+## Previous Review Context
+
+- Previous report: {path or none}
+- Last assigned finding number: {highest number assigned through this run, or 0}
+- X parseable previous findings
+- X previously addressed findings filtered
+- X findings carried forward as active
+- X non-addressed findings not carried forward
+- X acknowledged or skipped findings settled, not raised again
+- X unparseable previous entries
+
+{List settled decisions and decisions awaiting revalidation as bullets. Keep the finding ID, location, root cause, severity, resolution status, action taken, and earlier evidence so later runs can match them and check what changed. Include the reviewer category and note any uncertainty about revalidation.}
 
 ## Coverage Status (omit when complete)
 
@@ -25,6 +37,8 @@ UX, visual, and accessibility review not run: no UI-relevant files matched (chan
 **Agent:** {trackbed:ux-reviewer | trackbed:product-reviewer | trackbed:visual-reviewer | trackbed:a11y-auditor} **Category:** {specific category within agent's domain} **File:** `path/to/file.tsx:42` **Confidence:** {0-100} **User Impact:** {High | Medium | Low}
 
 **Issue:** {Description}
+
+**Resolution status:** open
 
 **Recommendation:** {Specific fix}
 
@@ -55,8 +69,7 @@ UX, visual, and accessibility review not run: no UI-relevant files matched (chan
 ## Filtered (Previously Addressed)
 
 <collapsed>
-- [file:line]: Brief description
-  Matched: PRODUCT_REVIEW_OVERVIEW.md - [action taken summary]
+- PROD-NNN [file:line]: {Root cause, severity, evidence, and action taken from the addressed finding}
 </collapsed>
 
 ## Product Strengths
