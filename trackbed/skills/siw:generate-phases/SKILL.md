@@ -360,7 +360,7 @@ For each issue, create `siw/issues/ISSUE-{prefix}-{number}-{title}.md`:
 
 ### 6.2 Update Overview Table
 
-Read `references/tracker-schema.md` and apply its modern and legacy schema rules when updating `siw/OPEN_ISSUES_OVERVIEW.md`. The synced tracker status vocabulary is `READY | IN PROGRESS | IN REVIEW | DONE`.
+Read `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/tracker-schema.md` and apply its modern and legacy schema rules when updating `siw/OPEN_ISSUES_OVERVIEW.md`.
 
 ### 6.3 Update siw/LOG.md
 
