@@ -68,7 +68,7 @@ Before parsing the review arguments, take the flags that belong to fixing:
 2. Read any repo-root project instruction files if present (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, markdown instruction files in repo-root `.claude/`, or equivalents).
 3. Extract initial UI stack, component library, design system, target audience, and content strategy conventions from those repo-root instruction files and the surrounding UI code.
 4. Pass the rubric and merged conventions to the reviewer agent, and instruct it to prioritize documented conventions over generic best practices.
-5. From the previous report selected under Report Location, when present, read its `## Reverted by Request` section and any earlier finding marked `Action taken: Acknowledged — change reverted at the user's request`. In either mode, match decisions by file, enclosing component, and original text so Step 10 leaves those changes alone. In codebase scan mode, carry the `acknowledged` status and action into matching findings. In diff mode, supply a matched revert decision to Step 8 as a prior `acknowledged` record when there is no prior finding for it.
+5. From the previous report selected under Report Location, when present, read its `## Reverted by Request` section and any earlier finding marked `Action taken: Acknowledged — change reverted at the user's request`. In either mode, match decisions by file, enclosing component, and original text so Step 10 leaves those changes alone. In codebase scan mode, carry the `acknowledged` status and action into matching findings. In diff mode, when there is no prior finding for a revert decision, supply an `acknowledged` record to Step 8 only when the evidence identifies the same affected occurrence. Use earlier source edits or retained context to distinguish repeated text. If repeated text makes the match ambiguous, keep the finding active and retain the revert protection.
 
 ### Step 3: PR/Local Diff Mode — Resolve Base Branch and Identify UI-Relevant Changed Files
 
@@ -103,6 +103,8 @@ No UI copy to review.
 ### Step 4: Check for Previous Review
 
 In diff review mode, read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` for finding fields, statuses, and previous-review rules. If a previous `COPY_REVIEW_OVERVIEW.md` was found, parse its finding records for Step 8, including entries kept outside the active sections. Capture each ID, location, enclosing block (or legacy `Component`), root cause, severity, status, action taken, evidence, and any `Selected resolution`. Infer missing statuses using the shared Statuses section.
+
+Carry a `Selected resolution` forward only from a regular, non-symlink report confirmed untracked by Git. Omit the selection from active findings and history when that check fails.
 
 In codebase scan mode, do not use an existing overview to filter audit findings. The new report represents the latest requested scan and replaces the prior overview unless `INLINE_MODE=true`.
 

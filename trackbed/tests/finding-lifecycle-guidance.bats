@@ -63,11 +63,12 @@ setup() {
 @test "product and copy diff reruns apply the shared rules and keep decision history" {
   local skill step="$BATS_TEST_TMPDIR/previous-review-step.md"
   for skill in "$PRODUCT_REVIEW" "$COPY_REVIEW"; do
-    sed -n '/^### Step [89]: Apply Previous Review Context/,/^### Step [0-9]*: Aggregate/p' "$skill" > "$step"
+    sed -n -E '/^### Step [89]: Apply Previous Review Context/,/^### Step (10: Apply|11: Write)/p' "$skill" > "$step"
     assert_required_text "$step" 'the shared Previous-review rules' || return 1
     assert_required_text "$step" 'Keep settled findings out of the active sections.' || return 1
     assert_required_text "$step" 'Retain their decision records and unmatched prior records in `Previous Review Context`' || return 1
     assert_required_text "$skill" 'above all IDs from Step 4 and the last number recorded' || return 1
+    sed -n '/^### Step 4: Check for Previous/,/^### Step 5:/p' "$skill" >> "$step"
     run grep -iF 'No action' "$step"
     [ "$status" -eq 1 ] || return 1
   done
@@ -83,8 +84,8 @@ setup() {
   assert_required_text "$REFERENCE" '`No action …` → `acknowledged`'
   assert_required_text "$COPY_REVIEW" 'In codebase scan mode, skip this step.'
   assert_required_text "$PRODUCT_TEAM" 'Read the previous review context using Step 4'
-  assert_required_text "$PRODUCT_TEAM" 'Apply previous review context using Step 9'
-  assert_required_text "$PRODUCT_TEAM" 'Preserve and assign finding IDs and statuses using Step 10'
+  assert_required_text "$step" 'Apply previous review context using Step 9'
+  assert_required_text "$step" 'Preserve and assign finding IDs and statuses using Step 10'
 }
 
 @test "product and copy report formats preserve the information needed by the next rerun" {

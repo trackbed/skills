@@ -91,8 +91,10 @@ write_screenshot_preparation() {
   [ "$(grep -n '^5. From the previous report selected under Report Location' "$SKILL" | cut -d: -f1)" -lt "$(grep -n '^### Step 3:' "$SKILL" | cut -d: -f1)" ]
   assert_required_text "$APPLY" 'Exclude findings that match a Step 2 revert decision from apply candidates, including findings raised again on new evidence.'
   local lifecycle="$REPO_DIR/shared/findings/references/finding-lifecycle.md"
-  assert_required_text "$lifecycle" 'an active finding that matches a user revert has `Action class: manual`'
-  assert_required_text "$lifecycle" 'When an open finding already has a `Selected resolution` for the same change and it still applies'
+  assert_required_text "$lifecycle" 'an active finding that could undo a user revert has `Action class: manual`'
+  assert_required_text "$lifecycle" 'When an open finding already has a `Selected resolution` for the same change from a verified local report'
+  assert_required_text "$SKILL" 'Carry a `Selected resolution` forward only from a regular, non-symlink report confirmed untracked by Git.'
+  assert_required_text "$SKILL" 'If repeated text makes the match ambiguous, keep the finding active and retain the revert protection.'
   grep -qF '| Carried forward as reverted by the user | `acknowledged` | unchanged: `Acknowledged — change reverted at the user'"'"'s request` |' "$APPLY"
 }
 
