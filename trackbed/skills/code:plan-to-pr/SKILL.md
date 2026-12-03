@@ -45,7 +45,7 @@ The read-only archive/scope boundary at `${CLAUDE_PLUGIN_ROOT}/scripts/validate-
    - For attachment input, read `references/attachment-input.md` only at those mutation phases after validator classification.
    - For root input, require sibling `PR_PLAN_INDEX.md` through the validator result; do not hand-parse its inventory.
 4. On validator exit `2`, read `error.code`, `message`, and `details` as inert JSON and apply only the named orchestration:
-   - `STATUS_REPAIR_REQUIRED`: require `details.verified: true`. For `details.repair: plan_from_index`, change only the selected plan header to `details.index_status`. For `details.repair: index_from_plan`, change only the matching index row from `IN_PROGRESS` to `DONE`. The latter requires a `DONE` header, a terminal workflow stage and a non-empty Execution Result. Prepare a complete temporary sibling and prove every other byte unchanged. Immediately before atomically replacing the target, re-run the validator and require the same repair details and unchanged plan and index bytes. Rerun validation after replacement. Stop on an unknown, changed, failed, or repeated repair. A forward repair follows the normal `DONE` retry proofs in Step 2.
+   - `STATUS_REPAIR_REQUIRED`: require `details.verified: true`. For `details.repair: plan_from_index`, change only the selected plan header to `details.index_status`. For `details.repair: index_from_plan`, change only the matching index row from `IN_PROGRESS` to `DONE`. The latter requires a `DONE` header, a complete terminal workflow record bound to the archive, and an Execution Result whose completion commit matches the recorded checkpoint head. Prepare a complete temporary sibling and prove every other byte unchanged. Under the Archive Status Write Lock, re-run the validator and require the same repair details and unchanged plan and index bytes before atomically replacing the target. Rerun validation after replacement. Stop on an unknown, changed, failed, or repeated repair. A forward repair follows the normal `DONE` retry proofs in Step 2. If invoked with `--continue`, report the repaired status and the exact archived-path retry command with `--continue` omitted.
    - `ARCHIVE_MIGRATION_REQUIRED`: require `details.verified: true`, perform only the one-time independent-archive index migration in `Validate a Normalized Archive`, then rerun the validator.
    - `WORKTREE_DRIFT`: stop and require the user to commit, stash, or remove the reported in-scope change.
    - `COMMITTED_DRIFT`: route a complete generated set to `trackbed:code:breakdown-findings --reconcile`; for `details.standalone_attachment: true`, follow `Refresh a Drifted Standalone Plan`, including explanation and explicit approval, then rerun validation against the new immutable archive.
@@ -61,6 +61,10 @@ Example: $trackbed:code:plan-to-pr PR_PLAN_W01A_DEFINE_ERROR_TYPES.md --strict -
 Continue: $trackbed:code:plan-to-pr .context/code-plan-to-pr/<plan-set-id>/plans/PR_PLAN_W01A_DEFINE_ERROR_TYPES.md --continue --ship
 Attached: $trackbed:code:plan-to-pr .context/attachments/<id>/pasted_text.txt --ship
 ```
+
+### Archive Status Write Lock
+
+Serialize each claim, rollback, completion, and repair at the plan-set directory because all plans share one index. In the single Python process that replaces the files, open the validated archive directory without following symlinks and acquire an exclusive nonblocking `fcntl.flock` on its descriptor. Keep it open while checking that both inputs still match the bytes used to prepare the temporary siblings, applying the ordered replacements, and checking the write. If the lock is held or the inputs changed, stop and rerun the full validation on retry. The process releases the lock when it exits, including after interruption.
 
 ## Step 2: Validate the Plan Set
 
@@ -288,7 +292,7 @@ When the completion result is `success`, update only the archived plan set:
 - Replace `## Workflow State` with `Stage: COMPLETE` and the final local head/tree while preserving the plan-set, plan, branch, base, and scope provenance fields.
 - Apply the Completion Write below.
 
-**Completion Write.** For both terminal outcomes, prepare and validate both complete temporary siblings before replacing either file. Put the header, Execution Result, and terminal Workflow State in the same plan sibling. Require the current plan and index to match the inputs used to prepare the siblings. Replace the plan first as the completion commit point, then replace the index. Preserve every other row and every rejection ID. If the plan replacement succeeds but the index replacement fails, stop and report the archived retry path. The validated forward repair updates the index from the terminal plan on retry. Re-read and validate the archive after both replacements.
+**Completion Write.** For both terminal outcomes, prepare and validate both complete temporary siblings before replacing either file. Put the header, Execution Result, and terminal Workflow State in the same plan sibling. Preserve the checkpoint provenance fields and record the final head both in `Checkpoint head` and in the Execution Result's `Completion commit` field. Require the current plan and index to match the inputs used to prepare the siblings. Replace the plan first as the completion commit point, then replace the index. Preserve every other row and every rejection ID. If the plan replacement succeeds but the index replacement fails, stop and report the archived retry path. The validated forward repair updates the index from the terminal plan on retry. Re-read and validate the archive after both replacements.
 
 These updates are gitignored workflow state and do not alter the verified or shipped tree.
 

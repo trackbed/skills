@@ -1,5 +1,6 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
 
 @test "generated plan-to-PR enforces dependency drift scope and artifact isolation" {
 	run bash -c '
@@ -188,10 +189,6 @@
     grep -qF -- "--scope-plan {validated-scope-plan}" "$skill"
     grep -qF "Require the work branch and local head/tree recorded by the completion result to equal the observed branch" "$skill"
     grep -qF "stop without advancing plan state on the first mismatch" "$skill"
-    grep -qF "Replace the plan first as the completion commit point, then replace the index." "$skill"
-    grep -qF "Put the header, Execution Result, and terminal Workflow State in the same plan sibling." "$skill"
-    grep -qF "replace \`{active-plan}\` first, and replace \`{active-index}\` last as the authoritative commit point" "$skill"
-    grep -qF "replace the authoritative index first, then replace the plan." "$skill"
     grep -qF "full completion commit OID" "$skill"
     grep -qF "the exact \`Publication state\` recorded by the completion result" "$skill"
     grep -qF "require the result to report both the remote branch and Pull Request absent" "$skill"
@@ -300,6 +297,17 @@
   '
 
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+@test "plan-to-PR orders archive writes for claim rollback and completion" {
+  local skill="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/SKILL.md"
+
+  assert_required_text "$skill" 'replace `{active-plan}` first, and replace `{active-index}` last as the authoritative commit point'
+  assert_required_text "$skill" 'replace the authoritative index first, then replace the plan.'
+  assert_required_text "$skill" 'Put the header, Execution Result, and terminal Workflow State in the same plan sibling.'
+  assert_required_text "$skill" 'Replace the plan first as the completion commit point, then replace the index.'
+  assert_required_text "$skill" 'For `details.repair: plan_from_index`, change only the selected plan header to `details.index_status`.'
+  assert_required_text "$skill" 'For `details.repair: index_from_plan`, change only the matching index row from `IN_PROGRESS` to `DONE`.'
 }
 
 @test "breakdown findings loads intake and generation detail at the owning phases" {
@@ -677,17 +685,22 @@
     grep -qF "So does every move to \`SUPERSEDED\`, including a **Resolved Outside the Plan** proposal." "$reconcile"
     grep -qF "RESOLVED OUTSIDE PLAN: W02B" "$reconcile"
     grep -qF "When its readiness decision passes, propose removing the blocker as a dependency change" "$reconcile"
-    grep -qF "changes that always require confirmation, including reopening a terminal plan" "$skill"
-    for guidance in "$reconcile" "$index_template"; do
-      grep -qF "A plan leaves \`DONE\` or \`SUPERSEDED\` only when the user explicitly confirms reopening it, even with \`--auto\`." "$guidance"
-    done
-    grep -qF "Leaving \`DONE\` or \`SUPERSEDED\` always requires explicit confirmation to reopen the named plan and move it to the proposed status." "$reconcile"
     grep -qF "Reconcile proposes \`SUPERSEDED\` for a plan whose problem other work already fixed, and applies it only after confirmation." "$index_template"
 
     grep -qF "id: shadcn-improve-closing-the-loop" "$sources"
   '
 
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+@test "reconcile requires an explicit reopen for terminal plans in auto mode" {
+  local breakdown="$BATS_TEST_DIRNAME/../skills/code:breakdown-findings"
+  local reopen_rule='A plan leaves `DONE` or `SUPERSEDED` only when the user explicitly confirms reopening it, even with `--auto`.'
+
+  assert_required_text "$breakdown/SKILL.md" 'changes that always require confirmation, including reopening a terminal plan'
+  assert_required_text "$breakdown/assets/index-template.md" "$reopen_rule"
+  assert_required_text "$breakdown/references/reconcile-workflow.md" "$reopen_rule"
+  assert_required_text "$breakdown/references/reconcile-workflow.md" 'Leaving `DONE` or `SUPERSEDED` always requires explicit confirmation to reopen the named plan and move it to the proposed status.'
 }
 
 @test "breakdown plans pin current behavior before restructuring untested code" {

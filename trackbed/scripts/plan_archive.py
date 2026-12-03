@@ -135,6 +135,7 @@ class ValidatedInput:
     index_row: IndexRow | None
     prerequisite_records: tuple[PrerequisiteRecord, ...]
     prerequisite_evidence: tuple[PrerequisiteEvidence, ...]
+    status_repair: str | None = None
 
 
 @dataclass(frozen=True)
@@ -933,19 +934,41 @@ def classify_archive_status_repair(plan_status: str, index_status: str, text: st
         plan_status == "DONE"
         and index_status == "IN_PROGRESS"
         and workflow_state
-        and workflow_field(workflow_state, "Stage") in TERMINAL_WORKFLOW_STAGES
+        and workflow_field(mask_fenced_blocks(workflow_state), "Stage") in TERMINAL_WORKFLOW_STAGES
         and execution_result
     ):
         return "index_from_plan"
     raise ValidationError("INDEX_PLAN_MISMATCH", "Archived plan and index statuses disagree.")
 
 
-def require_archive_status_agreement(repair: str | None, plan_status: str, index_status: str) -> None:
-    if repair is not None:
+def validate_completion_repair(
+    context: GitContext, metadata: PlanMetadata, text: str, validated: ValidatedInput
+) -> None:
+    workflow_state = section(text, "## Workflow State")
+    execution_result = section(text, "## Execution Result")
+    assert workflow_state and execution_result  # The repair classifier requires both sections.
+    workflow_fields = mask_fenced_blocks(workflow_state)
+    checkpoint = {field: workflow_field(workflow_fields, field) for field in (*CHECKPOINT_FIELDS, "Base branch")}
+    completion_commit = workflow_field(mask_fenced_blocks(execution_result), "Completion commit")
+    expected = {
+        "Plan set": validated.plan_set_id,
+        "Plan": metadata.selected_basename,
+        "Branch": derive_branch(validated.plan_set_id, metadata),
+        "Checkpoint head": completion_commit,
+    }
+    scope_paths, _ = validate_scope(context, text, validated.scope_mode)
+    if (
+        not all(checkpoint.values())
+        or any(checkpoint[field] != value for field, value in expected.items())
+        or not all(
+            context.oid_is_full(value or "")
+            for value in (completion_commit, checkpoint["Base commit"], checkpoint["Checkpoint tree"])
+        )
+        or re.findall(r"`([^`]+)`", checkpoint["Scope paths"] or "") != scope_paths
+    ):
         raise ValidationError(
-            "STATUS_REPAIR_REQUIRED",
-            "Archived plan has a verified status mismatch; skill-owned atomic repair is required.",
-            {"verified": True, "plan_status": plan_status, "index_status": index_status, "repair": repair},
+            "COMPLETION_RECORD_INVALID",
+            "Terminal workflow state must match the archive, scope, and completion commit.",
         )
 
 
@@ -1076,7 +1099,6 @@ def validate_archive(
         generated_scope_mode = classify_scope_contracts(
             [index_path, *(archive / filename for filename in implementation_files)], "Generated archive"
         )
-        require_archive_status_agreement(repair, metadata.status, row.status)
         return ValidatedInput(
             plan_set_id=state.plan_set_id,
             scope_mode=generated_scope_mode,
@@ -1086,6 +1108,7 @@ def validate_archive(
             index_row=row,
             prerequisite_records=tuple(prerequisite_records),
             prerequisite_evidence=(),
+            status_repair=repair,
         )
     input_markers = index_text.count("**Input mode:** standalone attachment")
     if input_markers != 1:
@@ -1141,8 +1164,7 @@ def validate_archive(
     prerequisite_evidence = (
         parse_prerequisite_evidence(context, text, metadata.blocked_by) if detached and check_prerequisites else []
     )
-    require_archive_status_agreement(repair, metadata.status, row.status)
-    if legacy_migration:
+    if legacy_migration and repair is None:
         raise ValidationError(
             "ARCHIVE_MIGRATION_REQUIRED",
             "Legacy independent archive passed read-only proofs and requires skill-owned index migration.",
@@ -1157,6 +1179,7 @@ def validate_archive(
         index_row=row,
         prerequisite_records=(),
         prerequisite_evidence=tuple(prerequisite_evidence),
+        status_repair=repair,
     )
 
 
@@ -1373,6 +1396,20 @@ def read_validated_plan(
         validated = validate_attachment(context, state, metadata, text)
     else:
         validated = validate_archive(context, state, metadata, text, check_prerequisites=not archive_only)
+    if validated.status_repair is not None:
+        if validated.status_repair == "index_from_plan":
+            validate_completion_repair(context, metadata, text, validated)
+        assert validated.index_row is not None
+        raise ValidationError(
+            "STATUS_REPAIR_REQUIRED",
+            "Archived plan has a verified status mismatch; skill-owned atomic repair is required.",
+            {
+                "verified": True,
+                "plan_status": metadata.status,
+                "index_status": validated.index_row.status,
+                "repair": validated.status_repair,
+            },
+        )
     return state, text, metadata, validated
 
 
