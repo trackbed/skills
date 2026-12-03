@@ -3,6 +3,8 @@
 import io
 import json
 import os
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -159,6 +161,38 @@ class RewriteTests(unittest.TestCase):
                         self.git("rev-parse", "HEAD", cwd=collaborator),
                     )
                     self.state.unlink()
+
+    def test_publication_timeout_reports_failure_and_keeps_original_snapshot(self):
+        self.git("push", "origin", "HEAD")
+        self.prepare("bash", "fixup")
+        snapshot = self.state.read_bytes()
+        git = self.bin / "git"
+        real_git = shutil.which("git")
+        assert real_git is not None
+        git.write_text(f'#!/bin/sh\nif [ "$3" = push ]; then exec sleep 3; fi\nexec {shlex.quote(real_git)} "$@"\n')
+        git.chmod(0o755)
+        rewrite = load_script("fix_ci_rewrite", HELPER)
+        args = [str(HELPER), "publish", "--state", str(self.state)]
+        output = io.StringIO()
+        previous = Path.cwd()
+        try:
+            os.chdir(self.repo)
+            with (
+                patch.dict(os.environ, {"PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}"}),
+                patch.object(rewrite, "NETWORK_TIMEOUT", 0.5, create=True),
+                patch.object(sys, "argv", args),
+                redirect_stdout(output),
+            ):
+                self.assertEqual(rewrite.main(), 1)
+        finally:
+            os.chdir(previous)
+
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["status"], "stopped")
+        self.assertIn("Timed out after 0.5s", result["message"])
+        self.assertIn("Could not confirm publication", result["message"])
+        self.assertIn("Keep the original lease", result["message"])
+        self.assertEqual(self.state.read_bytes(), snapshot)
 
     def test_prepare_cannot_replace_an_existing_snapshot(self):
         self.git("push", "origin", "HEAD")

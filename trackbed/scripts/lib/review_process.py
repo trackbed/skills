@@ -28,23 +28,26 @@ def configured_ssh_command(cwd: str | os.PathLike[str] | None = None) -> str:
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def noninteractive_environment(cwd: str | os.PathLike[str] | None = None) -> dict[str, str]:
-    """Return a prompt-free environment that keeps the transport git would pick in cwd.
-
-    Git's order is GIT_SSH_COMMAND, then core.sshCommand, then GIT_SSH, then ssh.
-    GIT_SSH is an executable path; the other two contain shell syntax.
-    """
-    ssh = os.environ.get("GIT_SSH_COMMAND") or configured_ssh_command(cwd)
-    if not ssh:
-        ssh = shlex.quote(os.environ.get("GIT_SSH") or "ssh")
-    return dict(
+def noninteractive_environment(
+    cwd: str | os.PathLike[str] | None = None, *, preserve_ssh_command: bool = False
+) -> dict[str, str]:
+    """Suppress prompts and optionally let Git resolve SSH for each repository."""
+    env = dict(
         os.environ,
         GH_PROMPT_DISABLED="1",
         GIT_TERMINAL_PROMPT="0",
         GCM_INTERACTIVE="Never",
-        GIT_SSH_COMMAND=f"{ssh} -oBatchMode=yes",
         GIT_OPTIONAL_LOCKS="0",
     )
+    if preserve_ssh_command:
+        # run_bounded detaches the terminal. Also disable GUI prompts from Git and OpenSSH.
+        return dict(env, GIT_ASKPASS="", SSH_ASKPASS="", SSH_ASKPASS_REQUIRE="never")
+
+    # Git chooses GIT_SSH_COMMAND, core.sshCommand, GIT_SSH, then ssh, in that order.
+    ssh = os.environ.get("GIT_SSH_COMMAND") or configured_ssh_command(cwd)
+    if not ssh:
+        ssh = shlex.quote(os.environ.get("GIT_SSH") or "ssh")
+    return dict(env, GIT_SSH_COMMAND=f"{ssh} -oBatchMode=yes")
 
 
 def run_bounded(argv: Sequence[str], *, timeout: float, **kwargs: Any) -> subprocess.CompletedProcess[Any]:

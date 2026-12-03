@@ -1,4 +1,10 @@
 sources:
+  - id: openssh-ssh-askpass
+    url: https://man.openbsd.org/ssh#SSH_ASKPASS_REQUIRE
+    title: "OpenSSH ssh(1) - environment"
+    rationale: "Documents how to disable SSH askpass without changing the configured SSH command."
+    usage: inspiration
+    last_reviewed_at: 2026-12-03
   - id: compound-ce-sessions-discover-sessions
     url: https://raw.githubusercontent.com/EveryInc/compound-engineering-plugin/main/skills/ce-compound/scripts/session-history/discover-sessions.sh
     title: "EveryInc compound-engineering-plugin - session discovery"

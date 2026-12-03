@@ -14,8 +14,13 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-STACK_PUBLISHER = Path(__file__).resolve().parents[3] / "scripts/git-rewrite/stack-publication.py"
+PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
+from review_process import noninteractive_environment, run_bounded  # noqa: E402
+
+STACK_PUBLISHER = PLUGIN_SCRIPTS / "git-rewrite/stack-publication.py"
 FIX_PREFIX = "[FIX PIPELINE]"
+NETWORK_TIMEOUT = 120
 
 
 class Stop(ValueError):
@@ -26,8 +31,14 @@ class Stop(ValueError):
         self.detail = detail
 
 
-def command(*args: str, message: str = "", **env: str) -> str:
-    result = subprocess.run(args, capture_output=True, check=False, env={**os.environ, **env})
+def command(*args: str, message: str = "", timeout: int | None = None, **env: str) -> str:
+    if timeout is None:
+        result = subprocess.run(args, capture_output=True, check=False, env={**os.environ, **env})
+    else:
+        try:
+            result = run_bounded(args, timeout=timeout, env=noninteractive_environment(preserve_ssh_command=True) | env)
+        except subprocess.TimeoutExpired as error:
+            raise Stop(f"{message or f'{args[0]} {args[1]} failed.'} Timed out after {timeout}s.") from error
     if result.returncode:
         raise Stop(
             message or f"{args[0]} {args[1]} failed (exit {result.returncode}).", os.fsdecode(result.stderr).strip()
@@ -51,12 +62,13 @@ def capture_lease(name: str) -> dict[str, str]:
         endpoint,
         ref,
         message="Could not observe the remote branch; stop before rewriting commits.",
+        timeout=NETWORK_TIMEOUT,
     )
     expected = re.fullmatch(r"([0-9a-f]{40}|[0-9a-f]{64})\t" + re.escape(ref) + r"\n?", observed)
     if not expected:
         raise Stop("Ambiguous remote branch observation; stop before rewriting commits.")
     (oid,) = expected.groups()
-    command("git", "fetch", "--no-tags", "--", endpoint, oid)
+    command("git", "fetch", "--no-tags", "--", endpoint, oid, timeout=NETWORK_TIMEOUT)
     command(
         "git",
         "merge-base",
@@ -95,7 +107,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
     if not base:
         raise Stop("Pull Request target branch is missing; stop before rewriting commits.")
     command("git", "check-ref-format", f"refs/heads/{base}")
-    command("git", "fetch", "origin", f"refs/heads/{base}")
+    command("git", "fetch", "origin", f"refs/heads/{base}", timeout=NETWORK_TIMEOUT)
     base_oid = command(
         "git",
         "show-ref",
@@ -238,7 +250,8 @@ def publish(state: dict[str, Any]) -> dict[str, str]:
             "--",
             lease["endpoint"],
             f"HEAD:{ref}",
-            message="Publication failed; keep the original lease and stop without retrying the push.",
+            message="Could not confirm publication. Keep the original lease and stop without retrying the push.",
+            timeout=NETWORK_TIMEOUT,
         )
     return {"head": command("git", "rev-parse", "HEAD").strip()}
 
