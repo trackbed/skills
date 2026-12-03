@@ -5,7 +5,7 @@ Use it before review to decide how much review the current branch needs. It comb
 ## Before you run it
 
 - The work is committed. Uncommitted changes are counted in the reply but not triaged.
-- The repository has an `origin` remote whose default branch is known locally as `origin/HEAD`, `origin/main`, or `origin/master`. A repository's own risk rules in `.github/pr-risk.json` are read from that branch, never from the branch under triage.
+- The risk helper reads `.github/pr-risk.json` from the locally available default branch of `origin`. It checks `origin/HEAD` first, then `origin/main` and `origin/master` if the symbolic ref is absent. Triage stops if the helper cannot resolve a policy revision.
 
 ## Options
 

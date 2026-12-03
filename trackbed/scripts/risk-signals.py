@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -28,6 +29,7 @@ from risk_classification import (
 )
 from risk_classification import (
     POLICY_PATH,
+    GitError,
     Policy,
     TriageError,
     classify_kind,
@@ -38,10 +40,10 @@ from risk_classification import (
     load_policy,
     matches_any,
 )
+from risk_report import LEVELS, SCHEMA
 
-SCHEMA = "trackbed-pr-triage-risk-signals/v1"
 MAX_EVIDENCE = 20
-LEVELS = ("low", "medium", "high")
+ORIGIN_REFS = "refs/remotes/origin/"
 
 # id -> (level, discountable). references/signals.md documents every id.
 SIGNALS: dict[str, tuple[str, bool]] = {
@@ -133,6 +135,30 @@ def resolve_commit(root: str, rev: str) -> str:
         return git(root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{rev}^{{commit}}").decode().strip()
     except TriageError as error:
         raise TriageError(f"cannot resolve {rev!r} to a commit") from error
+
+
+def default_policy_revision(root: str) -> tuple[str, str]:
+    candidates: tuple[str, ...]
+    try:
+        origin_head = os.fsdecode(git(root, "symbolic-ref", "--quiet", f"{ORIGIN_REFS}HEAD").rstrip(b"\n"))
+    except GitError as error:
+        if error.returncode != 1:
+            raise
+        candidates = (f"{ORIGIN_REFS}main", f"{ORIGIN_REFS}master")
+    else:
+        candidates = (origin_head,) if origin_head.startswith(ORIGIN_REFS) else ()
+
+    for ref in candidates:
+        try:
+            git(root, "show-ref", "--verify", "--quiet", ref)
+        except GitError as error:
+            if error.returncode != 1:
+                raise
+            continue
+        # Pin the exact remote ref rather than resolving the name as a revision expression.
+        oid = git(root, "show-ref", "--verify", "--hash", ref).decode().strip()
+        return ref, resolve_commit(root, oid)
+    raise TriageError("no origin/HEAD, origin/main, or origin/master to read the risk policy from")
 
 
 def parse_raw(data: bytes) -> list[FileChange]:
@@ -285,7 +311,11 @@ def highest(levels: list[str]) -> str:
     return max(levels, key=LEVELS.index, default="low")
 
 
-def build_report(root: str, merge_base: str, head: str, policy_rev: str) -> dict[str, Any]:
+def build_report(root: str, merge_base: str, head: str, policy_ref: str | None = None) -> dict[str, Any]:
+    if policy_ref is None:
+        policy_ref, policy_rev = default_policy_revision(root)
+    else:
+        policy_rev = resolve_commit(root, policy_ref)
     policy = load_policy(root, policy_rev)
     changes = parse_raw(git(root, "diff", "--raw", "-z", "--no-abbrev", *DIFF_OPTIONS, merge_base, head))
     for change in changes:
@@ -299,7 +329,13 @@ def build_report(root: str, merge_base: str, head: str, policy_rev: str) -> dict
     return {
         "schema": SCHEMA,
         "range": {"merge_base": merge_base, "head": head},
-        "policy": {"path": POLICY_PATH, "rev": policy.rev, "status": policy.status, "error": policy.error},
+        "policy": {
+            "path": POLICY_PATH,
+            "ref": policy_ref,
+            "rev": policy.rev,
+            "status": policy.status,
+            "error": policy.error,
+        },
         "floor": highest([signal["level"] for signal in report_signals]),
         "hard_floor": highest([signal["level"] for signal in report_signals if not signal["discountable"]]),
         "totals": totals,
@@ -312,14 +348,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="risk-signals.py", description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--merge-base", required=True, help="commit the branch diverged from")
     parser.add_argument("--head", default="HEAD", help="commit to triage (default: HEAD)")
-    parser.add_argument("--policy-rev", help="trusted revision to read the risk policy from (default: merge base)")
+    parser.add_argument(
+        "--policy-rev", help="trusted revision to read the risk policy from (default: origin default branch)"
+    )
     args = parser.parse_args(argv)
     try:
         root = git(None, "rev-parse", "--show-toplevel").decode().strip()
         merge_base = resolve_commit(root, args.merge_base)
         head = resolve_commit(root, args.head)
-        policy_rev = resolve_commit(root, args.policy_rev) if args.policy_rev else merge_base
-        report = build_report(root, merge_base, head, policy_rev)
+        report = build_report(root, merge_base, head, args.policy_rev)
     except TriageError as error:
         print(f"risk-signals: {error}", file=sys.stderr)
         return 1

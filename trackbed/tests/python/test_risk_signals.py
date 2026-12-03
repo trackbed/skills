@@ -10,6 +10,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 if __package__:
     from .script_loader import load_script
@@ -20,6 +21,8 @@ SKILL_DIR = Path(__file__).resolve().parents[2] / "skills" / "pr:triage-risk"
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "risk-signals.py"
 # The script imports its sibling risk_patterns module, which script-form runs find on sys.path[0].
 sys.path.insert(0, str(SCRIPT_PATH.parent))
+import risk_report  # noqa: E402
+
 risk_signals = load_script("risk_signals", SCRIPT_PATH)
 
 # Assembled at runtime so no credential-shaped literal is committed.
@@ -506,6 +509,7 @@ class RiskSignalsTests(unittest.TestCase):
     def test_main_prints_json_and_rejects_bad_revisions(self) -> None:
         self.write("src/auth/session.py", "TIMEOUT = 30\n")
         head = self.commit("change")
+        self.git("update-ref", "refs/remotes/origin/main", self.base)
         cwd = os.getcwd()
         os.chdir(self.repo / "src")
         self.addCleanup(os.chdir, cwd)
@@ -537,6 +541,61 @@ class RiskSignalsTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as usage:
             self.module.main([])
         self.assertEqual(usage.exception.code, 2)
+
+    def test_main_uses_origin_head_policy_over_the_merge_base_and_origin_main(self) -> None:
+        policy_commit = self.policy_on_main()
+        default_ref = "refs/remotes/origin/stable\N{NO-BREAK SPACE}"
+        self.git("update-ref", default_ref, policy_commit)
+        self.git("update-ref", "refs/remotes/origin/stable", self.base)
+        self.git("symbolic-ref", "refs/remotes/origin/HEAD", default_ref)
+        self.git("update-ref", "refs/remotes/origin/main", self.base)
+        self.write("src/auth/session.py", "TIMEOUT = 30\n")
+        self.commit("change")
+
+        report = risk_report.run_risk_report(SCRIPT_PATH, self.base, root=self.repo)
+
+        self.assertEqual(report["policy"]["ref"], default_ref)
+        self.assertEqual(report["policy"]["rev"], policy_commit)
+        self.assertIn("policy:high-path", self.signals(report))
+
+    def test_main_requires_an_origin_policy_ref(self) -> None:
+        self.git("tag", "refs/remotes/origin/main", self.base)
+        with self.assertRaisesRegex(
+            self.module.TriageError, "no origin/HEAD, origin/main, or origin/master to read the risk policy from"
+        ):
+            risk_report.run_risk_report(SCRIPT_PATH, self.base, root=self.repo)
+
+    def test_main_stops_when_origin_main_points_to_an_unavailable_object(self) -> None:
+        self.git("update-ref", "refs/remotes/origin/master", self.base)
+        self.write(".git/refs/remotes/origin/main", "a" * len(self.base) + "\n")
+
+        with self.assertRaisesRegex(self.module.TriageError, r"bad ref refs/remotes/origin/main"):
+            risk_report.run_risk_report(SCRIPT_PATH, self.base, root=self.repo)
+
+    def test_report_reader_rejects_malformed_output(self) -> None:
+        valid = {
+            "schema": risk_report.SCHEMA,
+            "floor": "low",
+            "hard_floor": "low",
+            "policy": {"ref": "refs/remotes/origin/main"},
+            "signals": [],
+            "totals": {},
+        }
+        for invalid in (
+            "{",
+            "[]",
+            json.dumps(valid | {"floor": "unknown"}),
+            json.dumps(valid | {"hard_floor": "unknown"}),
+            json.dumps(valid | {"signals": [{}]}),
+        ):
+            with (
+                self.subTest(stdout=invalid),
+                patch.object(
+                    risk_report.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, invalid, "")
+                ),
+            ):
+                with self.assertRaises(self.module.TriageError):
+                    risk_report.run_risk_report(SCRIPT_PATH, self.base, root=self.repo)
 
     def policy_on_main(self) -> str:
         """Commit a policy on a sibling branch forked at the merge base, as if main moved on after the fork."""

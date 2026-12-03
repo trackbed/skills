@@ -52,20 +52,20 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from risk_classification import TriageError  # noqa: E402
+from risk_report import run_risk_report  # noqa: E402
+
 ARCHIVE_KEYS = ("pr-review-convergence", "linear-issue-to-pr", "code-plan-to-pr")
 LEDGER_NAME = "cycle-ledger.json"
 ENTRY_KINDS = ("gate", "round", "cycle", "commit", "profile")
 ROUND_KINDS = ("full", "delta", "closing", "validation-only")
 SCOPE_MODES = ("none", "exact-files", "containment")
 PROFILES = ("light", "balanced", "full")
-RISK_LEVELS = ("low", "medium", "high")
 # Extra-cycle ceiling; `ledger init` does not cap --max-cycles.
 CYCLE_CEILING = 5
 FLOOR_PROFILES = {"low": "light", "medium": "balanced", "high": "full"}
-RISK_SCHEMA = "trackbed-pr-triage-risk-signals/v1"
 RISK_SCRIPT_NAME = "risk-signals.py"
-# The same trusted default-branch lookup trackbed:pr:triage-risk uses, so a branch cannot weaken its own profile.
-POLICY_REFS = ("refs/remotes/origin/main", "refs/remotes/origin/master")
 
 EXIT_OK = 0
 EXIT_VALIDATION = 1
@@ -319,53 +319,6 @@ def _resolve_commit(root: Path, rev: str, label: str) -> str:
     return oid
 
 
-def _policy_ref(root: Path) -> str:
-    head = git("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD", cwd=root, check=False)
-    if head.returncode == 0 and head.stdout.strip():
-        return head.stdout.strip()
-    for candidate in POLICY_REFS:
-        if git("show-ref", "--verify", "--quiet", candidate, cwd=root, check=False).returncode == 0:
-            return candidate
-    raise ValidationError("no origin/HEAD, origin/main, or origin/master to read the risk policy from")
-
-
-def _risk_report(root: Path, script: str, merge_base: str, policy_ref: str) -> dict[str, Any]:
-    script_path = Path(script)
-    if script_path.name != RISK_SCRIPT_NAME or script_path.is_symlink() or not script_path.is_file():
-        raise ValidationError(f"--risk-script must be the plugin's regular {RISK_SCRIPT_NAME} file")
-    result = subprocess.run(
-        [
-            sys.executable,
-            str(script_path.absolute()),
-            "--merge-base",
-            merge_base,
-            "--head",
-            "HEAD",
-            "--policy-rev",
-            policy_ref,
-        ],
-        cwd=root,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        raise ValidationError(f"risk-signals failed: {result.stderr.strip() or result.returncode}")
-    try:
-        report = json.loads(result.stdout)
-    except json.JSONDecodeError as error:
-        raise ValidationError(f"risk-signals printed malformed JSON: {error}") from error
-    if (
-        not isinstance(report, dict)
-        or report.get("schema") != RISK_SCHEMA
-        or report.get("floor") not in RISK_LEVELS
-        or report.get("hard_floor") not in RISK_LEVELS
-        or not isinstance(report.get("signals"), list)
-    ):
-        raise ValidationError(f"risk-signals output does not match {RISK_SCHEMA}")
-    return report
-
-
 def select_profile(
     key: str,
     base_ref: str,
@@ -382,8 +335,14 @@ def select_profile(
     root = repository_root()
     base = _resolve_commit(root, base_ref, "--base-ref")
     merge_base = git("merge-base", "HEAD", base, cwd=root).stdout.strip()
-    policy_ref = _policy_ref(root)
-    report = _risk_report(root, risk_script, merge_base, policy_ref)
+    script_path = Path(risk_script)
+    if script_path.name != RISK_SCRIPT_NAME or script_path.is_symlink() or not script_path.is_file():
+        raise ValidationError(f"--risk-script must be the plugin's regular {RISK_SCRIPT_NAME} file")
+    try:
+        report = run_risk_report(script_path, merge_base, root=root)
+    except (OSError, TriageError) as error:
+        raise ValidationError(str(error)) from error
+    policy_ref = report["policy"]["ref"]
     floor = report["floor"]
     profile = FLOOR_PROFILES[floor]
     reasons = [f"floor {floor} -> {profile}"]
@@ -396,9 +355,8 @@ def select_profile(
     if PROFILES.index(highest) > PROFILES.index(profile):
         profile = highest
         reasons.append(f"kept earlier {profile}; a profile never lowers within a run")
-    signals = [signal.get("id") for signal in report["signals"] if isinstance(signal, dict)]
-    raw_totals = report.get("totals")
-    totals: dict[str, Any] = raw_totals if isinstance(raw_totals, dict) else {}
+    signals = [signal["id"] for signal in report["signals"]]
+    totals = report["totals"]
     entry = {
         "kind": "profile",
         "profile": profile,

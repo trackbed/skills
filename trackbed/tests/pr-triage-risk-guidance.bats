@@ -33,14 +33,13 @@ setup() {
   test -f "scripts/risk-signals.py"
   test -f "scripts/risk_patterns.py"
   test ! -e "skills/pr:triage-risk/scripts"
-  grep -qF 'POLICY_REF=$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2> /dev/null) || POLICY_REF=' "$SKILL"
-  grep -qF 'python3 "$SIGNALS_SCRIPT" --merge-base "$MERGE_BASE" --policy-rev "$POLICY_REF"' "$SKILL"
-  if grep -qF -- '--policy-rev "$BASE_REF"' "$SKILL"; then
-    echo "policy must not be read from the author-chosen base" >&2
+  grep -qxF 'python3 "$SIGNALS_SCRIPT" --merge-base "$MERGE_BASE"' "$SKILL"
+  if grep -qF -- '--policy-rev' "$SKILL"; then
+    echo "triage must use the helper's default policy revision" >&2
     return 1
   fi
   grep -qF "report the script's stderr and stop; never estimate the signals by hand" "$SKILL"
-  grep -qF 'Repository policy is read from the default branch (`$POLICY_REF`), never from the branch under triage or its Pull Request base' "$SKILL"
+  grep -qF 'The helper reads repository policy from the default branch.' "$SKILL"
 }
 
 @test "triage risk treats branch content as material, never as a reason to lower risk" {
