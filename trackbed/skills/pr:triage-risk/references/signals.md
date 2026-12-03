@@ -46,7 +46,7 @@ The script diffs with `--text`, so a branch's `.gitattributes` cannot hide conte
 
 ## Repository Policy
 
-A repository can declare its own risk paths in `.github/pr-risk.json`. The skill passes the repository's default branch as `--policy-rev`: `origin/HEAD`, or `origin/main` or `origin/master` when `origin/HEAD` is unset, so the policy is never read from the branch under triage or from its Pull Request base. The two risk-path lists only add signals; `generated_paths` is the only key that can remove a built-in signal, and only by reclassifying files the repository says are generated.
+A repository can declare its own risk paths in `.github/pr-risk.json`. The helper reads it from `origin/HEAD` or checks `origin/main` and `origin/master` when the symbolic ref is absent. If it cannot resolve a policy revision, triage stops. The two risk-path lists only add signals. The `generated_paths` key can remove a built-in signal by reclassifying files the repository declares generated.
 
 ```json
 {

@@ -26,6 +26,14 @@ class TriageError(Exception):
     """Git or input state prevented a trustworthy signal report."""
 
 
+class GitError(TriageError):
+    """A Git command failed with a status callers may need to interpret."""
+
+    def __init__(self, message: str, returncode: int) -> None:
+        super().__init__(message)
+        self.returncode = returncode
+
+
 @dataclass
 class Policy:
     rev: str
@@ -40,7 +48,7 @@ def git(root: str | None, *args: str) -> bytes:
     result = subprocess.run(["git", *args], cwd=root, capture_output=True, check=False)
     if result.returncode != 0:
         detail = result.stderr.decode("utf-8", "replace").strip() or f"exit {result.returncode}"
-        raise TriageError(f"git {args[0]} failed: {detail}")
+        raise GitError(f"git {args[0]} failed: {detail}", result.returncode)
     return result.stdout
 
 

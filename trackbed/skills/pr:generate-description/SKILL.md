@@ -160,7 +160,7 @@ For a change a reviewer can see, look for screenshots or recordings from the imp
 
 ### Phase 3: Description Generation
 
-Compute the risk line with `references/risk-line.md` and the skill-local `scripts/risk-line.py`, which uses the plugin's `${CLAUDE_PLUGIN_ROOT}/scripts/risk-signals.py`. Carry the line verbatim into the draft or report why assessment was unavailable.
+Compute the risk line with `references/risk-line.md` and the skill-local `scripts/risk-line.py`. It reads the validated report from `${CLAUDE_PLUGIN_ROOT}/scripts/risk_report.py` and `${CLAUDE_PLUGIN_ROOT}/scripts/risk-signals.py`. Carry the line verbatim into the draft or report why assessment was unavailable.
 
 Before drafting, evaluate whether any **MISSING REQUIREMENT** conditions hold (see the Output markers section below). Emit a `MISSING REQUIREMENT: …` line in the skill's conversation output whenever:
 

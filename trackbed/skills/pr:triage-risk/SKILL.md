@@ -51,15 +51,7 @@ SIGNALS_SCRIPT="${CLAUDE_PLUGIN_ROOT}/scripts/risk-signals.py"
   echo "risk-signals.py not found under CLAUDE_PLUGIN_ROOT; stop." >&2
   exit 1
 }
-POLICY_REF=$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2> /dev/null) || POLICY_REF=
-for candidate in refs/remotes/origin/main refs/remotes/origin/master; do
-  [ -z "$POLICY_REF" ] && git show-ref --verify --quiet "$candidate" && POLICY_REF=$candidate
-done
-[ -n "$POLICY_REF" ] || {
-  echo "No origin/HEAD, origin/main, or origin/master to read the risk policy from; stop." >&2
-  exit 1
-}
-python3 "$SIGNALS_SCRIPT" --merge-base "$MERGE_BASE" --policy-rev "$POLICY_REF"
+python3 "$SIGNALS_SCRIPT" --merge-base "$MERGE_BASE"
 ```
 
 On a nonzero exit, report the script's stderr and stop; never estimate the signals by hand. The JSON report carries:
@@ -73,7 +65,7 @@ On a nonzero exit, report the script's stderr and stop; never estimate the signa
 
 Read `references/signals.md` for what each signal means and how the repository policy file works.
 
-Repository policy is read from the default branch (`$POLICY_REF`), never from the branch under triage or its Pull Request base, so neither the branch nor an author-chosen base can weaken triage. A branch that edits the policy file, or a malformed policy, produces a non-discountable high signal instead of failing.
+The helper reads repository policy from the default branch. If the default branch is unavailable, the helper exits with an error. A branch that edits the policy file or a malformed policy produces a non-discountable high signal.
 
 ## Step 4: Read the Change
 
@@ -164,4 +156,4 @@ Reply in chat and create no files. Use this shape:
 
 Include the **Stack** line only when `STACK_CONTEXT` reports `stacked` or `unknown`; for `unknown`, add that triage used the default base, so its scope may include other layers, and that `--base <parent-branch>` scopes it to one. Every signal in the script output appears under Signals, confirmed or discounted. Write "None." under an empty Signals or "Needs a human" section, and omit an empty "Raised by reading the diff" section. For a `content:secret` signal, name the file, line, and pattern only; never reproduce the value, not even partially, and list credential rotation under "Needs a human". For `policy:invalid`, quote `policy.error` as the evidence and say the fix belongs on the default branch. For `shape:deleted-source`, say for each deleted file it names whether a surviving use was found, citing it as `path:line`. For `shape:deleted-test`, say for each deleted test it names whether the code it tested still ships, and for each deleted fixture, mock, snapshot, or helper whether a surviving test still uses it.
 
-Runtime classification dependencies: `${CLAUDE_PLUGIN_ROOT}/scripts/risk_classification.py` and `${CLAUDE_PLUGIN_ROOT}/scripts/risk_patterns.py` ship with the risk and stack helpers.
+The risk helper ships with `${CLAUDE_PLUGIN_ROOT}/scripts/risk_classification.py`, `${CLAUDE_PLUGIN_ROOT}/scripts/risk_patterns.py`, and `${CLAUDE_PLUGIN_ROOT}/scripts/risk_report.py`.

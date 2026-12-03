@@ -2,22 +2,13 @@
 """Generate or check the deterministic risk line in a Pull Request description."""
 
 import argparse
-import json
-import subprocess
 import sys
 from pathlib import Path
 
-RISK_SIGNALS = Path(__file__).resolve().parents[3] / "scripts" / "risk-signals.py"
-
-
-def policy_ref() -> str:
-    origin_head = "refs/remotes/origin/HEAD"
-    if subprocess.run(["git", "symbolic-ref", "--quiet", origin_head], stdout=subprocess.DEVNULL).returncode == 0:
-        return origin_head
-    for ref in ("refs/remotes/origin/main", "refs/remotes/origin/master"):
-        if subprocess.run(["git", "show-ref", "--verify", "--quiet", ref]).returncode == 0:
-            return ref
-    raise ValueError("no origin/HEAD, origin/main, or origin/master to read the risk policy from")
+PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+sys.path.insert(0, str(PLUGIN_SCRIPTS))
+from risk_classification import TriageError  # noqa: E402
+from risk_report import run_risk_report  # noqa: E402
 
 
 def main() -> int:
@@ -34,29 +25,13 @@ def main() -> int:
             ]
             if not existing:
                 return 0
-        result = subprocess.run(
-            [
-                sys.executable,
-                str(RISK_SIGNALS),
-                "--merge-base",
-                args.merge_base,
-                "--head",
-                args.head,
-                "--policy-rev",
-                policy_ref(),
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode != 0:
-            raise ValueError(result.stderr.strip() or "risk-signals.py failed")
-        report = json.loads(result.stdout)
+        report = run_risk_report(PLUGIN_SCRIPTS / "risk-signals.py", args.merge_base, args.head)
         ids = ", ".join(signal["id"] for signal in report["signals"])
         details = f"signals: {ids}" if ids else "no signals"
         expected = f"Risk: {report['floor']} ({details})"
         if existing != [expected]:
             print(expected)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, TriageError) as error:
         print(f"Risk assessment unavailable: {error}", file=sys.stderr)
         return 1
     return 0
