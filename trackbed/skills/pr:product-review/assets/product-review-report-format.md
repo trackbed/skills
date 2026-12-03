@@ -20,7 +20,7 @@
 - X acknowledged or skipped findings settled, not raised again
 - X unparseable previous entries
 
-{List settled decisions and unmatched addressed findings as history bullets. Keep the finding ID, location, root cause, severity, resolution status, action taken, and earlier evidence so later runs can match them and check what changed. Include the reviewer category and note any uncertainty about revalidation.}
+{List settled decisions and unmatched prior findings as history bullets. Keep the finding ID, location, enclosing block, reviewer category, root cause, severity, resolution status, action taken, and earlier evidence. Note any uncertainty about revalidation.}
 
 ## Coverage Status (omit when complete)
 
@@ -36,7 +36,9 @@ UX, visual, and accessibility review not run: no UI-relevant files matched (chan
 
 **Agent:** {trackbed:ux-reviewer | trackbed:product-reviewer | trackbed:visual-reviewer | trackbed:a11y-auditor} **Category:** {specific category within agent's domain} **File:** `path/to/file.tsx:42` **Confidence:** {0-100} **User Impact:** {High | Medium | Low}
 
-**Issue:** {Description}
+**Issue:** {Description and the specific source or observed behavior the finding concerns}
+
+**Enclosing block:** {qualified function, component, or block, or file for top-level code}
 
 **Resolution status:** open
 
@@ -69,7 +71,7 @@ UX, visual, and accessibility review not run: no UI-relevant files matched (chan
 ## Filtered (Previously Addressed)
 
 <collapsed>
-- PROD-NNN [file:line]: {Reviewer category, root cause, severity, evidence, and action taken}. **Resolution status:** addressed
+- PROD-NNN [file:line]: {Enclosing block, reviewer category, root cause, severity, evidence, and action taken}. **Resolution status:** addressed
 </collapsed>
 
 ## Product Strengths

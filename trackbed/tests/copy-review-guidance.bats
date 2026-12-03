@@ -90,7 +90,9 @@ write_screenshot_preparation() {
   grep -qF 'match decisions by file, enclosing component, and original text' "$SKILL"
   [ "$(grep -n '^5. From the previous report selected under Report Location' "$SKILL" | cut -d: -f1)" -lt "$(grep -n '^### Step 3:' "$SKILL" | cut -d: -f1)" ]
   assert_required_text "$APPLY" 'Exclude findings that match a Step 2 revert decision from apply candidates, including findings raised again on new evidence.'
-  assert_required_text "$SKILL_DIR/assets/copy-review-report-format.md" 'include `Action class: manual` and `Manual blocker` on active findings that match a user revert'
+  local lifecycle="$REPO_DIR/shared/findings/references/finding-lifecycle.md"
+  assert_required_text "$lifecycle" 'an active finding that matches a user revert has `Action class: manual`'
+  assert_required_text "$lifecycle" 'When an open finding already has a `Selected resolution` for the same change and it still applies'
   grep -qF '| Carried forward as reverted by the user | `acknowledged` | unchanged: `Acknowledged — change reverted at the user'"'"'s request` |' "$APPLY"
 }
 

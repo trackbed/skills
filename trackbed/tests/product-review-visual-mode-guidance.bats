@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
   REPO_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   SKILL="$REPO_DIR/skills/pr:product-review/SKILL.md"
@@ -21,6 +23,6 @@ setup() {
 
   local field='**Visual evidence:** {app URL (provided | detected | entered by user[, serving checkout unconfirmed | served from <checkout root>]) | none — reason}'
   grep -qF "$field" "$TEMPLATE"
-  [[ "$(cat "$TEAM_MODE")" == *'Use the report format from `assets/product-review-report-format.md`.'* ]] || false
+  assert_required_text "$TEAM_MODE" 'Use the report format from `assets/product-review-report-format.md`.'
   grep -qF "set \`Mode\` and \`Visual evidence\` by the base skill's Step 7 Mode field rule" "$TEAM_MODE"
 }

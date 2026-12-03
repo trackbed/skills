@@ -102,7 +102,7 @@ No UI copy to review.
 
 ### Step 4: Check for Previous Review
 
-In diff review mode, read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` for finding fields, statuses, and previous-review rules. If a previous `COPY_REVIEW_OVERVIEW.md` was found, parse its finding records for Step 8, including entries kept outside the active sections. Capture each ID, location, root cause, severity, status, action taken, and evidence available. Infer missing statuses using the shared Statuses section.
+In diff review mode, read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` for finding fields, statuses, and previous-review rules. If a previous `COPY_REVIEW_OVERVIEW.md` was found, parse its finding records for Step 8, including entries kept outside the active sections. Capture each ID, location, enclosing block (or legacy `Component`), root cause, severity, status, action taken, evidence, and any `Selected resolution`. Infer missing statuses using the shared Statuses section.
 
 In codebase scan mode, do not use an existing overview to filter audit findings. The new report represents the latest requested scan and replaces the prior overview unless `INLINE_MODE=true`.
 
@@ -169,8 +169,7 @@ In codebase scan mode, skip this step. The audit reports all qualifying issues i
 
 In diff review mode, apply the shared Previous-review rules and copy review's producer notes to the validated findings and the prior records from Steps 2 and 4. Revalidate unmatched prior findings within the current diff scope and confidence threshold.
 
-- Keep settled findings out of the active sections. Retain their decision records in `Previous Review Context` for later reruns, including settled decisions outside this run's scope.
-- Keep unmatched addressed findings in `Previous Review Context` so regressions can reuse their IDs under the shared rule for a problem with the previous fix.
+- Keep settled findings out of the active sections. Retain their decision records and unmatched prior records in `Previous Review Context` for later reruns.
 - List addressed matches under `Filtered (Previously Addressed)` and report the shared counts in `Previous Review Context`.
 
 ### Step 9: Aggregate and Write Results

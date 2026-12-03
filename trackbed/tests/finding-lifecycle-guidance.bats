@@ -66,8 +66,7 @@ setup() {
     sed -n '/^### Step [89]: Apply Previous Review Context/,/^### Step [0-9]*: Aggregate/p' "$skill" > "$step"
     assert_required_text "$step" 'the shared Previous-review rules' || return 1
     assert_required_text "$step" 'Keep settled findings out of the active sections.' || return 1
-    assert_required_text "$step" 'Retain their decision records in `Previous Review Context`' || return 1
-    assert_required_text "$step" 'Keep unmatched addressed findings in `Previous Review Context`' || return 1
+    assert_required_text "$step" 'Retain their decision records and unmatched prior records in `Previous Review Context`' || return 1
     assert_required_text "$skill" 'above all IDs from Step 4 and the last number recorded' || return 1
     run grep -iF 'No action' "$step"
     [ "$status" -eq 1 ] || return 1
@@ -77,8 +76,10 @@ setup() {
   [ "$status" -eq 1 ] || false
   assert_required_text "$REFERENCE" '`trackbed:pr:product-review`'
   assert_required_text "$REFERENCE" '`trackbed:code:copy-review` in PR/local diff mode'
-  assert_required_text "$REFERENCE" '`pr:product-review` matches by file'
-  assert_required_text "$REFERENCE" '`code:copy-review` matches by file'
+  assert_required_text "$REFERENCE" '`pr:product-review` uses the same matching and history in standard and Team Mode.'
+  assert_required_text "$REFERENCE" '`code:copy-review` uses this lifecycle in PR/local diff mode.'
+  assert_required_text "$REFERENCE" 'Match one current finding to one earlier ID.'
+  assert_required_text "$REFERENCE" 'Preserve unmatched prior records as history for later reruns'
   assert_required_text "$REFERENCE" '`No action …` → `acknowledged`'
   assert_required_text "$COPY_REVIEW" 'In codebase scan mode, skip this step.'
   assert_required_text "$PRODUCT_TEAM" 'Read the previous review context using Step 4'
@@ -92,7 +93,9 @@ setup() {
     assert_required_text "$format" '## Previous Review Context' || return 1
     assert_required_text "$format" 'Last assigned finding number:' || return 1
     assert_required_text "$format" 'acknowledged or skipped findings settled, not raised again' || return 1
-    assert_required_text "$format" 'location, root cause, severity, resolution status, action taken, and earlier evidence' || return 1
+    assert_required_text "$format" 'location, enclosing block' || return 1
+    assert_required_text "$format" 'resolution status, action taken, and earlier evidence' || return 1
+    assert_required_text "$format" 'specific source or observed behavior' || return 1
   done
   assert_required_text "$RESOLVE_REVIEW" 'Exclude finding records in `Previous Review Context` from the active finding set.'
 }

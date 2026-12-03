@@ -118,7 +118,6 @@ In both modes, set `Mode` and `Visual evidence` by the base skill's Step 7 Mode 
 - Use `# Product Review Summary (Team Review)` as the title.
 - Insert `## Team` before `Relevance Filter` with the reviewer count and the validated and filtered counts.
 - Insert `## Cross-Review Notes` before `Filtered (Pre-existing/Out-of-scope)` with disputes and cross-validation results.
-- Recommend discussing open questions with the product owner before rerunning.
 
 ### Step 7: Cleanup
 
