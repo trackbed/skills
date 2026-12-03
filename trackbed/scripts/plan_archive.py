@@ -14,7 +14,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import NoReturn
+from typing import Literal, NoReturn
 
 SCHEMA_VERSION = 1
 ROOT_PLAN_RE = re.compile(r"^PR_PLAN_(W[0-9]{2}[A-Z])_([A-Z0-9_]+)\.md$")
@@ -29,6 +29,7 @@ ACTIVE_STATUSES = {"TODO", "READY", "IN_PROGRESS", "BLOCKED", "DRIFTED", "STALE"
 ALL_STATUSES = ACTIVE_STATUSES | {"MISSING", "DONE", "SUPERSEDED"}
 RECOVERY_STATUSES = {"DRIFTED", "STALE"}
 TERMINAL_WORKFLOW_STAGES = {"COMPLETE", "PUBLISHED_BLOCKED"}
+StatusRepair = Literal["plan_from_index", "index_from_plan"]
 FORBIDDEN_EVIDENCE_SOURCES = (
     "pr_plan_index.md",
     "sibling plan",
@@ -135,7 +136,7 @@ class ValidatedInput:
     index_row: IndexRow | None
     prerequisite_records: tuple[PrerequisiteRecord, ...]
     prerequisite_evidence: tuple[PrerequisiteEvidence, ...]
-    status_repair: str | None = None
+    status_repair: StatusRepair | None = None
 
 
 @dataclass(frozen=True)
@@ -917,7 +918,7 @@ def normalize_status(text: str) -> str:
     return text[: match.start()] + "**Status:** {status}" + text[match.end() :]
 
 
-def classify_archive_status_repair(plan_status: str, index_status: str, text: str) -> str | None:
+def classify_archive_status_repair(plan_status: str, index_status: str, text: str) -> StatusRepair | None:
     workflow_state = section(text, "## Workflow State")
     execution_result = section(text, "## Execution Result")
     if plan_status == index_status:
@@ -929,6 +930,9 @@ def classify_archive_status_repair(plan_status: str, index_status: str, text: st
         and workflow_state is None
         and execution_result is None
     ):
+        if index_status == "IN_PROGRESS" and plan_status in {"TODO", "READY", "BLOCKED"}:
+            # The previous workflow wrote the plan first when rolling back a claim.
+            return "index_from_plan"
         return "plan_from_index"
     if (
         plan_status == "DONE"
@@ -943,7 +947,7 @@ def classify_archive_status_repair(plan_status: str, index_status: str, text: st
 
 def validate_completion_repair(
     context: GitContext, metadata: PlanMetadata, text: str, validated: ValidatedInput
-) -> None:
+) -> dict[str, object]:
     workflow_state = section(text, "## Workflow State")
     execution_result = section(text, "## Execution Result")
     assert workflow_state and execution_result  # The repair classifier requires both sections.
@@ -994,6 +998,15 @@ def validate_completion_repair(
             f"Cannot verify the recorded completion: {exc}",
             {"check": exc.code, **exc.details},
         ) from exc
+    return {
+        "plan_set_id": validated.plan_set_id,
+        "selected_basename": metadata.selected_basename,
+        "plan_branch": branch,
+        "scope_mode": validated.scope_mode,
+        "scope_paths": scope_paths,
+        "checkpoint": checkpoint,
+        "execution_result": execution_result,
+    }
 
 
 def validate_standalone_lifecycle(text: str, status_value: str, detached: bool) -> None:
@@ -1116,7 +1129,7 @@ def validate_archive(
             )
         prerequisite_records = (
             []
-            if not check_prerequisites or row.status in RECOVERY_STATUSES
+            if not check_prerequisites or repair is not None or row.status in RECOVERY_STATUSES
             else validate_complete_set_prerequisites(archive, metadata, rows, "archived")
         )
         validate_complete_set_rows(archive, rows, "archived", repair_row=row if repair is not None else None)
@@ -1437,18 +1450,19 @@ def read_validated_plan(
     else:
         validated = validate_archive(context, state, metadata, text, check_prerequisites=not archive_only)
     if validated.status_repair is not None:
-        if validated.status_repair == "index_from_plan":
-            validate_completion_repair(context, metadata, text, validated)
         assert validated.index_row is not None
+        details: dict[str, object] = {
+            "verified": True,
+            "plan_status": metadata.status,
+            "index_status": validated.index_row.status,
+            "repair": validated.status_repair,
+        }
+        if metadata.status == "DONE":
+            details["completion"] = validate_completion_repair(context, metadata, text, validated)
         raise ValidationError(
             "STATUS_REPAIR_REQUIRED",
             "Archived plan has a verified status mismatch; skill-owned atomic repair is required.",
-            {
-                "verified": True,
-                "plan_status": metadata.status,
-                "index_status": validated.index_row.status,
-                "repair": validated.status_repair,
-            },
+            details,
         )
     return state, text, metadata, validated
 

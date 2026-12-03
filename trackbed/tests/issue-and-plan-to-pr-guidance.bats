@@ -307,7 +307,8 @@ load 'test_helper/common'
   assert_required_text "$skill" 'Put the header, Execution Result, and terminal Workflow State in the same plan sibling.'
   assert_required_text "$skill" 'Replace the plan first as the completion commit point, then replace the index.'
   assert_required_text "$skill" 'For `details.repair: plan_from_index`, change only the selected plan header to `details.index_status`.'
-  assert_required_text "$skill" 'For `details.repair: index_from_plan`, change only the matching index row from `IN_PROGRESS` to `DONE`.'
+  assert_required_text "$skill" 'For `details.repair: index_from_plan`, change only the matching index row to `details.plan_status`.'
+  assert_required_text "$skill" 'pass its validated archive identity, checkpoint, result, and scope to the read-only terminal retry proofs in `references/attachment-input.md` before updating the index.'
 }
 
 @test "breakdown findings loads intake and generation detail at the owning phases" {

@@ -1119,12 +1119,12 @@ PY
 				sed -i.bak "s/| $plan_status |/| $index_status |/" "$archive/PR_PLAN_INDEX.md"
 			fi
 			plan="$archive/PR_PLAN_${label}_VALIDATE_PLAN_STATE.md"
+			set_id="$(basename "$(dirname "$archive")")"
+			short_id="${set_id#ps-}"
+			branch="plan/${short_id:0:16}-$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]')-validate-plan-state"
 			if [ "$stage" != none ]; then
 				printf '\n## Workflow State\n\n- **Stage:** %s\n' "$stage" >>"$plan"
 				if [ "$checkpoint" != partial ]; then
-					set_id="$(basename "$(dirname "$archive")")"
-					short_id="${set_id#ps-}"
-					branch="plan/${short_id:0:16}-$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]')-validate-plan-state"
 					recorded_head="$completion_head"
 					recorded_path=tracked.txt
 					recorded_tree="$completion_tree"
@@ -1160,7 +1160,7 @@ EOF
 						result_head="$recorded_head"
 					fi
 					printf '\n- **Completion commit:** `%s`\n' "$result_head" >>"$plan"
-					printf -- '- **Final branch:** `%s`\n' "${branch:-unrecorded}" >>"$plan"
+					printf -- '- **Final branch:** `%s`\n' "$branch" >>"$plan"
 					if [ "$stage" = PUBLISHED_BLOCKED ]; then
 						cat >>"$plan" <<'EOF'
 - **Publication state:** remote branch only
@@ -1193,16 +1193,23 @@ EOF
 				[ "$(json_get facts.index_status)" = "$index_status" ]
 			fi
 			if [ "$expected" = index_from_plan ]; then
-				sed -i.bak 's/| IN_PROGRESS |/| DONE |/' "$archive/PR_PLAN_INDEX.md"
+				if [ "$plan_status" = DONE ]; then
+					[ "$(json_get error.details.completion.plan_branch)" = "$branch" ]
+					[ "$(json_get error.details.completion.scope_paths.0)" = tracked.txt ]
+				fi
+				sed -i.bak "s/| $index_status |/| $plan_status |/" "$archive/PR_PLAN_INDEX.md"
 				run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
 				assert_success
-				[ "$(json_get facts.plan_status)" = DONE ]
-				[ "$(json_get facts.index_status)" = DONE ]
-				[ "$(json_get facts.terminal_retry_required)" = true ]
+				[ "$(json_get facts.plan_status)" = "$plan_status" ]
+				[ "$(json_get facts.index_status)" = "$plan_status" ]
+				if [ "$plan_status" = DONE ]; then
+					[ "$(json_get facts.terminal_retry_required)" = true ]
+				fi
 			fi
 		done <<'CASES'
 IN_PROGRESS READY none none absent plan_from_index
-READY IN_PROGRESS none none absent plan_from_index
+READY IN_PROGRESS none none absent index_from_plan
+TODO IN_PROGRESS none none absent index_from_plan
 DONE IN_PROGRESS COMPLETE full present index_from_plan
 DONE IN_PROGRESS PUBLISHED_BLOCKED full present index_from_plan
 DONE IN_PROGRESS COMPLETE full absent INDEX_PLAN_MISMATCH
@@ -1248,6 +1255,24 @@ CASES
 	sed -i.bak '/Validate first peer/s/parallel in W01/independent/' "$archive/PR_PLAN_INDEX.md"
 	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
 	assert_error INDEX_DEPENDENCY_MISMATCH
+}
+
+@test "generated archive repairs status before checking whether prerequisites are ready" {
+	local archive="$REPO/.context/code-plan-to-pr/ps-$BASE_COMMIT/plans"
+	local plan="$archive/PR_PLAN_W02A_VALIDATE_PLAN_STATE.md"
+	mkdir -p "$archive"
+	write_dependent_root_index READY READY
+	mv "$REPO/PR_PLAN_INDEX.md" "$REPO/PR_PLAN_REJECTIONS.md" "$archive/"
+	write_plan "$archive/PR_PLAN_W01A_VALIDATE_PLAN_STATE.md" W01A READY
+	write_plan "$plan" W02A IN_PROGRESS tracked.txt W01A
+
+	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_error STATUS_REPAIR_REQUIRED
+	[ "$(json_get error.details.repair)" = plan_from_index ]
+
+	write_plan "$plan" W02A READY tracked.txt W01A
+	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_error PREREQUISITE_NOT_DONE
 }
 
 @test "status repair is withheld until archive source binding passes" {
