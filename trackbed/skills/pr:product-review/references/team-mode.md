@@ -111,7 +111,7 @@ Then aggregate:
 
 ### Step 6: Write PRODUCT_REVIEW_OVERVIEW.md or Reply Inline
 
-Follow the output rules in Step 11 in `SKILL.md` and use the report format from `assets/product-review-report-format.md`.
+Write the report as described in Step 11 of `SKILL.md`, using `assets/product-review-report-format.md`.
 
 In both modes, set `Mode` and `Visual evidence` by the base skill's Step 7 Mode field rule, from the teammates' `Browser evidence` lines. When the tree changed, report `Working tree mutated during audit:` in `Coverage Status` using the standard format.
 

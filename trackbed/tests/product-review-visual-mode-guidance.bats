@@ -23,6 +23,6 @@ setup() {
 
   local field='**Visual evidence:** {app URL (provided | detected | entered by user[, serving checkout unconfirmed | served from <checkout root>]) | none — reason}'
   grep -qF "$field" "$TEMPLATE"
-  assert_required_text "$TEAM_MODE" 'Follow the output rules in Step 11 in `SKILL.md` and use the report format from `assets/product-review-report-format.md`.'
+  assert_required_text "$TEAM_MODE" 'Write the report as described in Step 11 of `SKILL.md`, using `assets/product-review-report-format.md`.'
   grep -qF "set \`Mode\` and \`Visual evidence\` by the base skill's Step 7 Mode field rule" "$TEAM_MODE"
 }
