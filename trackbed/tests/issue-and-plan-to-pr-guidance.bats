@@ -188,7 +188,10 @@
     grep -qF -- "--scope-plan {validated-scope-plan}" "$skill"
     grep -qF "Require the work branch and local head/tree recorded by the completion result to equal the observed branch" "$skill"
     grep -qF "stop without advancing plan state on the first mismatch" "$skill"
-    grep -qF "Set the selected plan header and matching index row to \`DONE\`." "$skill"
+    grep -qF "Replace the plan first as the completion commit point, then replace the index." "$skill"
+    grep -qF "Put the header, Execution Result, and terminal Workflow State in the same plan sibling." "$skill"
+    grep -qF "replace \`{active-plan}\` first, and replace \`{active-index}\` last as the authoritative commit point" "$skill"
+    grep -qF "replace the authoritative index first, then replace the plan." "$skill"
     grep -qF "full completion commit OID" "$skill"
     grep -qF "the exact \`Publication state\` recorded by the completion result" "$skill"
     grep -qF "require the result to report both the remote branch and Pull Request absent" "$skill"
@@ -674,7 +677,11 @@
     grep -qF "So does every move to \`SUPERSEDED\`, including a **Resolved Outside the Plan** proposal." "$reconcile"
     grep -qF "RESOLVED OUTSIDE PLAN: W02B" "$reconcile"
     grep -qF "When its readiness decision passes, propose removing the blocker as a dependency change" "$reconcile"
-    grep -qF "resolved-outside-plan, or pre-existing-edit cases still require confirmation" "$skill"
+    grep -qF "changes that always require confirmation, including reopening a terminal plan" "$skill"
+    for guidance in "$reconcile" "$index_template"; do
+      grep -qF "A plan leaves \`DONE\` or \`SUPERSEDED\` only when the user explicitly confirms reopening it, even with \`--auto\`." "$guidance"
+    done
+    grep -qF "Leaving \`DONE\` or \`SUPERSEDED\` always requires explicit confirmation to reopen the named plan and move it to the proposed status." "$reconcile"
     grep -qF "Reconcile proposes \`SUPERSEDED\` for a plan whose problem other work already fixed, and applies it only after confirmation." "$index_template"
 
     grep -qF "id: shadcn-improve-closing-the-loop" "$sources"

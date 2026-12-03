@@ -28,6 +28,7 @@ ATTACHMENT_PATH_RE = re.compile(r"^[A-Za-z0-9._/ -]+$")
 ACTIVE_STATUSES = {"TODO", "READY", "IN_PROGRESS", "BLOCKED", "DRIFTED", "STALE"}
 ALL_STATUSES = ACTIVE_STATUSES | {"MISSING", "DONE", "SUPERSEDED"}
 RECOVERY_STATUSES = {"DRIFTED", "STALE"}
+TERMINAL_WORKFLOW_STAGES = {"COMPLETE", "PUBLISHED_BLOCKED"}
 FORBIDDEN_EVIDENCE_SOURCES = (
     "pr_plan_index.md",
     "sibling plan",
@@ -690,12 +691,16 @@ def validate_index_dependencies(row: IndexRow, metadata: PlanMetadata, rows: Seq
         )
 
 
-def validate_complete_set_rows(plan_root: Path, rows: Sequence[IndexRow], mode: str) -> None:
+def validate_complete_set_rows(
+    plan_root: Path, rows: Sequence[IndexRow], mode: str, *, repair_row: IndexRow | None = None
+) -> None:
     labels = [row.label for row in rows]
     filenames = [row.filename for row in rows]
     if len(labels) != len(set(labels)) or len(filenames) != len(set(filenames)):
         raise ValidationError("INDEX_PLAN_MISMATCH", "Plan index labels and filenames must be unique.")
     for row in rows:
+        if row is repair_row:
+            continue
         filename_match = ROOT_PLAN_RE.fullmatch(row.filename)
         if filename_match is None or filename_match.group(1) != row.label or row.status not in ALL_STATUSES:
             raise ValidationError(
@@ -911,6 +916,39 @@ def normalize_status(text: str) -> str:
     return text[: match.start()] + "**Status:** {status}" + text[match.end() :]
 
 
+def classify_archive_status_repair(plan_status: str, index_status: str, text: str) -> str | None:
+    workflow_state = section(text, "## Workflow State")
+    execution_result = section(text, "## Execution Result")
+    if plan_status == index_status:
+        return None
+
+    if (
+        plan_status in ACTIVE_STATUSES
+        and index_status in ACTIVE_STATUSES
+        and workflow_state is None
+        and execution_result is None
+    ):
+        return "plan_from_index"
+    if (
+        plan_status == "DONE"
+        and index_status == "IN_PROGRESS"
+        and workflow_state
+        and workflow_field(workflow_state, "Stage") in TERMINAL_WORKFLOW_STAGES
+        and execution_result
+    ):
+        return "index_from_plan"
+    raise ValidationError("INDEX_PLAN_MISMATCH", "Archived plan and index statuses disagree.")
+
+
+def require_archive_status_agreement(repair: str | None, plan_status: str, index_status: str) -> None:
+    if repair is not None:
+        raise ValidationError(
+            "STATUS_REPAIR_REQUIRED",
+            "Archived plan has a verified status mismatch; skill-owned atomic repair is required.",
+            {"verified": True, "plan_status": plan_status, "index_status": index_status, "repair": repair},
+        )
+
+
 def validate_standalone_lifecycle(text: str, status_value: str, detached: bool) -> None:
     workflow_state = section(text, "## Workflow State")
     execution_result = section(text, "## Execution Result")
@@ -921,7 +959,7 @@ def validate_standalone_lifecycle(text: str, status_value: str, detached: bool) 
                 "A DONE standalone archive requires non-empty Workflow State and Execution Result sections.",
             )
         stage = workflow_field(workflow_state, "Stage")
-        if stage not in {"COMPLETE", "PUBLISHED_BLOCKED"}:
+        if stage not in TERMINAL_WORKFLOW_STAGES:
             raise ValidationError(
                 "ARCHIVE_LIFECYCLE_INVALID",
                 "A DONE standalone archive requires a terminal workflow stage.",
@@ -1008,13 +1046,7 @@ def validate_archive(
     row = matching[0]
     if row.label != metadata.execution_label:
         raise ValidationError("INDEX_PLAN_MISMATCH", "Archived plan and index execution labels disagree.")
-    workflow_present = (
-        section(text, "## Workflow State") is not None or section(text, "## Execution Result") is not None
-    )
-    status_repair_required = row.status != metadata.status
-    if status_repair_required:
-        if workflow_present or row.status not in ALL_STATUSES or metadata.status not in ALL_STATUSES:
-            raise ValidationError("INDEX_PLAN_MISMATCH", "Archived plan and index statuses disagree.")
+    repair = classify_archive_status_repair(metadata.status, row.status, text)
     validate_index_dependencies(row, metadata, rows)
 
     standalone_evidence = (
@@ -1040,16 +1072,11 @@ def validate_archive(
             if not check_prerequisites or row.status in RECOVERY_STATUSES
             else validate_complete_set_prerequisites(archive, metadata, rows, "archived")
         )
-        validate_complete_set_rows(archive, rows, "archived")
+        validate_complete_set_rows(archive, rows, "archived", repair_row=row if repair is not None else None)
         generated_scope_mode = classify_scope_contracts(
             [index_path, *(archive / filename for filename in implementation_files)], "Generated archive"
         )
-        if status_repair_required:
-            raise ValidationError(
-                "STATUS_REPAIR_REQUIRED",
-                "Archived plan has a verified status-only mismatch; skill-owned atomic repair is required.",
-                {"verified": True, "plan_status": metadata.status, "index_status": row.status},
-            )
+        require_archive_status_agreement(repair, metadata.status, row.status)
         return ValidatedInput(
             plan_set_id=state.plan_set_id,
             scope_mode=generated_scope_mode,
@@ -1102,7 +1129,7 @@ def validate_archive(
         )
     if rejection_text.count("**Input mode:** standalone attachment") != 1:
         raise ValidationError("ARCHIVE_REJECTIONS_INVALID", "Standalone rejection record has an invalid input marker.")
-    validate_standalone_lifecycle(text, row.status if status_repair_required else metadata.status, detached)
+    validate_standalone_lifecycle(text, row.status if repair == "plan_from_index" else metadata.status, detached)
     if normalize_status(strip_lifecycle(text)) != normalize_status(source_text):
         raise ValidationError(
             "ARCHIVE_SOURCE_DIVERGED", "Mutable archived plan contains changes outside lifecycle-owned fields."
@@ -1114,12 +1141,7 @@ def validate_archive(
     prerequisite_evidence = (
         parse_prerequisite_evidence(context, text, metadata.blocked_by) if detached and check_prerequisites else []
     )
-    if status_repair_required:
-        raise ValidationError(
-            "STATUS_REPAIR_REQUIRED",
-            "Archived plan has a verified status-only mismatch; skill-owned atomic repair is required.",
-            {"verified": True, "plan_status": metadata.status, "index_status": row.status},
-        )
+    require_archive_status_agreement(repair, metadata.status, row.status)
     if legacy_migration:
         raise ValidationError(
             "ARCHIVE_MIGRATION_REQUIRED",

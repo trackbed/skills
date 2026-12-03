@@ -1090,6 +1090,97 @@ PY
 	[ "$(json_get error.details.index_status)" = "TODO" ]
 }
 
+@test "archived status repair depends on both statuses and the lifecycle record across archive kinds" {
+	local kind label archive plan plan_status index_status stage result expected before
+	for kind in generated detached independent; do
+		label=W01A
+		if [ "$kind" = independent ]; then
+			label=A01A
+		fi
+		write_plan "$REPO/source.md" "$label" TODO
+		while read -r plan_status index_status stage result expected; do
+			if [ "$kind" = generated ]; then
+				archive="$REPO/.context/code-plan-to-pr/ps-$BASE_COMMIT/plans"
+				mkdir -p "$archive"
+				write_root_index "$index_status"
+				mv "$REPO/PR_PLAN_INDEX.md" "$REPO/PR_PLAN_REJECTIONS.md" "$archive/"
+				write_plan "$archive/PR_PLAN_${label}_VALIDATE_PLAN_STATE.md" "$label" "$plan_status"
+			else
+				archive="$(write_archive "$REPO/source.md" "$plan_status" "$label")"
+				sed -i.bak "s/| $plan_status |/| $index_status |/" "$archive/PR_PLAN_INDEX.md"
+			fi
+			plan="$archive/PR_PLAN_${label}_VALIDATE_PLAN_STATE.md"
+			if [ "$stage" != none ]; then
+				printf '\n## Workflow State\n\n- **Stage:** %s\n' "$stage" >>"$plan"
+			fi
+			if [ "$result" != absent ]; then
+				printf '\n## Execution Result\n' >>"$plan"
+				if [ "$result" = present ]; then
+					printf '\n- **Completion commit:** `%s`\n' "$BASE_COMMIT" >>"$plan"
+				fi
+			fi
+			before="$(git -C "$REPO" hash-object "$plan" "$archive/PR_PLAN_INDEX.md")"
+			run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+			echo "$kind $plan_status $index_status $stage $result: $output"
+			if [ "$expected" = refuse ]; then
+				assert_error INDEX_PLAN_MISMATCH
+			else
+				assert_error STATUS_REPAIR_REQUIRED
+				[ "$(json_get error.details.verified)" = true ]
+				[ "$(json_get error.details.repair)" = "$expected" ]
+				[ "$(json_get error.details.plan_status)" = "$plan_status" ]
+				[ "$(json_get error.details.index_status)" = "$index_status" ]
+			fi
+			[ "$(git -C "$REPO" hash-object "$plan" "$archive/PR_PLAN_INDEX.md")" = "$before" ]
+			if [ "$expected" = index_from_plan ]; then
+				sed -i.bak 's/| IN_PROGRESS |/| DONE |/' "$archive/PR_PLAN_INDEX.md"
+				run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+				assert_success
+				[ "$(json_get facts.plan_status)" = DONE ]
+				[ "$(json_get facts.index_status)" = DONE ]
+				[ "$(json_get facts.terminal_retry_required)" = true ]
+			fi
+		done <<'CASES'
+IN_PROGRESS READY none absent plan_from_index
+READY IN_PROGRESS none absent plan_from_index
+DONE IN_PROGRESS COMPLETE present index_from_plan
+DONE IN_PROGRESS PUBLISHED_BLOCKED present index_from_plan
+DONE IN_PROGRESS COMPLETE absent refuse
+DONE IN_PROGRESS COMPLETE empty refuse
+DONE IN_PROGRESS IMPLEMENTED present refuse
+DONE IN_PROGRESS none present refuse
+DONE READY COMPLETE present refuse
+DONE IN_PROGRESS none absent refuse
+SUPERSEDED READY none absent refuse
+READY SUPERSEDED none absent refuse
+READY DONE none absent refuse
+READY MISSING none absent refuse
+IN_PROGRESS READY IMPLEMENTED absent refuse
+IN_PROGRESS READY none empty refuse
+CASES
+	done
+}
+
+@test "generated status repair still validates sibling rows against the complete plan set" {
+	local archive="$REPO/.context/code-plan-to-pr/ps-$BASE_COMMIT/plans"
+	local plan="$archive/PR_PLAN_W01A_VALIDATE_PLAN_STATE.md"
+	local sibling="$archive/PR_PLAN_W01B_VALIDATE_PLAN_STATE.md"
+	mkdir -p "$archive"
+	write_parallel_root_index
+	mv "$REPO/PR_PLAN_INDEX.md" "$REPO/PR_PLAN_REJECTIONS.md" "$archive/"
+	write_plan "$plan" W01A IN_PROGRESS tracked.txt None W01B
+	write_plan "$sibling" W01B READY tracked.txt None W01A
+
+	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_error INDEX_PLAN_MISMATCH
+	[ "$(json_get error.details.filename)" = "PR_PLAN_W01B_VALIDATE_PLAN_STATE.md" ]
+
+	write_plan "$sibling" W01B TODO tracked.txt None W01A
+	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_error STATUS_REPAIR_REQUIRED
+	[ "$(json_get error.details.repair)" = plan_from_index ]
+}
+
 @test "status repair is withheld until archive source binding passes" {
 	write_plan "$REPO/source.md" A01A TODO
 	archive="$(write_archive "$REPO/source.md" READY)"

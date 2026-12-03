@@ -142,7 +142,7 @@ Use only the working-tree commands when `SOURCE_REF` is unset. Use only the name
    - Only an executor may move a plan to `IN_PROGRESS`, and it must update the selected plan header and matching index row together before implementation begins. Reconcile never infers or assigns `IN_PROGRESS` from source changes alone.
    - Reconcile may move `TODO` or `READY` to `BLOCKED`, `DRIFTED`, or `STALE` based on evidence. Preserve an explicit `IN_PROGRESS` claim when the evidence is consistent with active implementation: ordinary in-scope implementation changes after `Planned at` are expected and do not alone make the plan `DRIFTED`. Reconcile may move `IN_PROGRESS` to `BLOCKED`, `DRIFTED`, or `STALE` when evidence proves that state; use `DRIFTED` specifically for unexpected changes that are inconsistent with active implementation. Reset `IN_PROGRESS` for any other reason only when the user explicitly requests that transition. Reconcile must not mark a plan `DONE` unless the index, plan, or user already explicitly says it is done and validation does not contradict that claim, or **Merged Plan Branch Evidence** proves the plan merged. An `IN_PROGRESS` plan moves to `DONE` only after confirmation.
    - Executors, not this planning skill, mark implementation completion. They may mark `DONE` only after the plan's completion criteria and verification checks have passed.
-   - A terminal `DONE` or `SUPERSEDED` plan stays terminal unless the user explicitly reopens it or reconcile finds drift that contradicts the terminal state.
+   - A plan leaves `DONE` or `SUPERSEDED` only when the user explicitly confirms reopening it, even with `--auto`. If either the plan header or index row is terminal, report drift or a status mismatch without treating it as permission to reopen the plan.
 
 ### Merged Plan Branch Evidence
 
@@ -264,7 +264,7 @@ Exit `0` proves the selected scope retains the landed state. Exit `1` means late
    - status update
    - verification-result update
 
-   An exact-tier **Merged Plan Branch Evidence** `DONE` on a plan that is not `IN_PROGRESS`, with its Execution Result write, is a status update. Merged-branch candidates and `IN_PROGRESS` transitions always require confirmation. So does every move to `SUPERSEDED`, including a **Resolved Outside the Plan** proposal.
+   An exact-tier **Merged Plan Branch Evidence** `DONE` on a plan that is not `IN_PROGRESS`, with its Execution Result write, is a status update. Merged-branch candidates and `IN_PROGRESS` transitions always require confirmation. So does every move to `SUPERSEDED`, including a **Resolved Outside the Plan** proposal. Leaving `DONE` or `SUPERSEDED` always requires explicit confirmation to reopen the named plan and move it to the proposed status.
 
 5. `--auto` must never bypass confirmation for any of these six exclusions:
    - scope expansion
@@ -286,7 +286,7 @@ Exit `0` proves the selected scope retains the landed state. Exit `1` means late
    - Record rebase noise in `Out of Scope` or a plan note without treating it as slice work.
    - Update dependency labels and order only after dependency changes are confirmed. In the same confirmed write, add, remove, or refresh the affected plan's **Prerequisite Readiness Evidence** so every blocker still has concrete required base state, exact evidence locations, and a repository-only pass/fail decision. Never leave a changed dependency that requires the index or a sibling plan to interpret.
    - When **Merged Plan Branch Evidence** moves a plan to `DONE`, append its `## Execution Result` section with the recorded Pull Request and `Landed commit` in that same transition write only. Never add or rewrite it on a plan already `DONE`.
-   - Keep `DONE` and `SUPERSEDED` plan files untouched unless the user explicitly asks to annotate them.
+   - Keep `DONE` and `SUPERSEDED` plan files untouched unless the user explicitly asks to annotate them or confirms reopening them.
    - Update `PR_PLAN_REJECTIONS.md` without renumbering existing rejection IDs.
 2. Never edit product source, tests, lockfiles, generated assets, or application config. Do not rename or delete plan files or execution labels. Mark obsolete plans `SUPERSEDED` only after confirmation and explain the replacement.
 3. Do not silently reset `Planned at` when uncommitted in-scope source changes exist. Preserve the prior baseline with a note, or ask whether the current source ref should become the new baseline.
