@@ -49,7 +49,7 @@ teardown() {
   ' _ "$SCOPE_HELPER" "$BASE_COMMIT"
 
   [ "$status" -eq 0 ]
-  [ "$output" = sibling/OVERENGINEERING_REVIEW_OVERVIEW.md ]
+  [ -z "$output" ]
 
   git -C .. add OVERENGINEERING_REVIEW_OVERVIEW.md
   run bash -c '
@@ -92,12 +92,13 @@ from pathlib import Path
 import subprocess
 
 root = Path(os.environ["WORK"])
-names = ['café.txt', 'sibling/quote"file.txt', 'sibling/back\\slash.txt', 'nested/tab\tfile.txt', 'sibling/glob[*?].txt', 'sibling/REVIEW_OVERVIEW.html']
+names = ['café.txt', 'sibling/quote"file.txt', 'sibling/back\\slash.txt', 'nested/tab\tfile.txt', 'sibling/glob[*?].txt']
 expected = {}
 for index, name in enumerate(names):
     expected[name] = f"content {index}\n"
     (root / name).write_text(expected[name])
 (root / "REVIEW_OVERVIEW.html").write_text("excluded visual report\n")
+(root / "sibling/REVIEW_OVERVIEW.html").write_text("excluded nested visual report\n")
 (root / "REVIEW_OVERVIEW.md").write_text("excluded review report\n")
 result = subprocess.run(
     ["bash", "-c", '''
