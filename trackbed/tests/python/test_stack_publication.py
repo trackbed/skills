@@ -3,6 +3,8 @@
 import io
 import json
 import os
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,11 +54,13 @@ class StackPublicationTests(unittest.TestCase):
     def git(self, *args, cwd=None):
         return subprocess.check_output(["git", *args], cwd=cwd or self.repo, stderr=subprocess.PIPE, text=True).strip()
 
-    def run_helper(self, operation, success=True):
+    def run_helper(self, operation, success=True, *, network_timeout=None):
         args = ["python3", str(SCRIPT), operation, "--state", str(self.state)]
         if operation == "capture":
             args += ["--remote", "origin"]
         module = load_script("stack_publication", SCRIPT)
+        if network_timeout is not None:
+            module.NETWORK_TIMEOUT = network_timeout
         out, err = io.StringIO(), io.StringIO()
         previous = os.getcwd()
         try:
@@ -76,6 +80,66 @@ class StackPublicationTests(unittest.TestCase):
     def rewrite(self):
         self.git("commit", "--amend", "--allow-empty", "-m", "Rewritten lower")
         self.git("branch", "-f", "upper", "HEAD")
+
+    def test_capture_uses_configured_ssh_without_prompting(self):
+        ssh = self.bin / "configured ssh"
+        ssh.write_text(
+            "#!/bin/sh\n"
+            'if [ "$GIT_TERMINAL_PROMPT" = 0 ] && [ "$GCM_INTERACTIVE" = Never ] &&\n'
+            '    [ "$SSH_ASKPASS_REQUIRE" = never ] && [ -z "${GIT_SSH_COMMAND+x}" ] &&\n'
+            "    ! ( : </dev/tty ) 2>/dev/null; then\n"
+            '    echo "Authentication failed without interaction" >&2; exit 1\n'
+            "fi\n"
+            "echo 'Interactive credentials requested' >&2\n"
+            "exit 2\n"
+        )
+        ssh.chmod(0o755)
+        self.git("config", "core.sshCommand", shlex.quote(str(ssh)))
+        self.git("remote", "set-url", "--push", "origin", "ssh://git@example.invalid/repo")
+        self.env.pop("GIT_SSH_COMMAND", None)
+        self.env.update(GIT_SSH_VARIANT="ssh", GIT_TERMINAL_PROMPT="1")
+
+        result = self.run_helper("capture", success=False)
+
+        self.assertIn("git ls-remote failed", result.stderr)
+        self.assertIn("Authentication failed without interaction", result.stderr)
+        self.assertFalse(self.state.exists())
+
+    def test_capture_preserves_simple_ssh_arguments(self):
+        ssh = self.bin / "simple-ssh-wrapper"
+        ssh.write_text(
+            '#!/bin/sh\n[ "$1" = git@example.invalid ] || exit 42\nexec git-upload-pack "$STACK_TEST_REMOTE"\n'
+        )
+        ssh.chmod(0o755)
+        self.git("config", "core.sshCommand", shlex.quote(str(ssh)))
+        self.git("remote", "set-url", "--push", "origin", "ssh://git@example.invalid/repo")
+        self.env.pop("GIT_SSH_COMMAND", None)
+        self.env.pop("GIT_SSH_VARIANT", None)
+        self.env["STACK_TEST_REMOTE"] = str(self.remote)
+        for variant in ("simple", "auto"):
+            with self.subTest(variant=variant):
+                self.git("config", "ssh.variant", variant)
+                self.run_helper("capture")
+                self.assertEqual(
+                    json.loads(self.state.read_text())["expected"]["lower"], self.git("rev-parse", "lower")
+                )
+                self.state.unlink()
+
+    def test_stalled_atomic_push_reports_timeout_and_retains_snapshot(self):
+        self.run_helper("capture")
+        snapshot = self.state.read_bytes()
+        self.rewrite()
+        real_git = shutil.which("git")
+        assert real_git is not None
+        git = self.bin / "git"
+        git.write_text(f'#!/bin/sh\nif [ "$3" = push ]; then exec sleep 3; fi\nexec {shlex.quote(real_git)} "$@"\n')
+        git.chmod(0o755)
+
+        result = self.run_helper("publish", success=False, network_timeout=0.5)
+
+        self.assertIn("git push timed out after 0.5s", result.stderr)
+        self.assertNotIn("STACK_PUBLISHED=true", result.stdout)
+        self.assertEqual(self.state.read_bytes(), snapshot)
 
     def test_publishes_exact_active_refs_without_tags_or_configured_extra_refs(self):
         self.run_helper("capture")

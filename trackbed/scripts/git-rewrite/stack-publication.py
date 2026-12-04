@@ -12,9 +12,23 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from review_process import noninteractive_environment, run_bounded  # noqa: E402
 
-def command(*args: str, cwd: str | None = None) -> str:
-    result = subprocess.run(args, cwd=cwd, text=True, capture_output=True, check=False)
+NETWORK_TIMEOUT = 120
+
+
+def command(*args: str, cwd: str | None = None, timeout: int | None = None) -> str:
+    if timeout is None:
+        result = subprocess.run(args, cwd=cwd, text=True, capture_output=True, check=False)
+    else:
+        try:
+            result = run_bounded(
+                args, cwd=cwd, text=True, timeout=timeout, env=noninteractive_environment(preserve_ssh_command=True)
+            )
+        except subprocess.TimeoutExpired as error:
+            subcommand = args[3] if args[1] == "-c" else args[1]
+            raise ValueError(f"{args[0]} {subcommand} timed out after {timeout}s") from error
     if result.returncode:
         raise ValueError(f"{args[0]} {args[1]} failed (exit {result.returncode}): {result.stderr.strip()}")
     return result.stdout.strip()
@@ -57,7 +71,9 @@ def repository() -> str:
 def remote_heads(endpoint: str, names: list[str]) -> dict[str, str]:
     if not names:
         return {}
-    output = command("git", "ls-remote", "--refs", "--", endpoint, *(f"refs/heads/{name}" for name in names))
+    output = command(
+        "git", "ls-remote", "--refs", "--", endpoint, *(f"refs/heads/{name}" for name in names), timeout=NETWORK_TIMEOUT
+    )
     heads = dict.fromkeys(names, "")
     for line in output.splitlines():
         commit, ref = line.split("\t")
@@ -149,7 +165,7 @@ def fast_forward(state: dict[str, Any]) -> dict[str, str]:
         expected = state["expected"][name]
         if not expected:
             continue
-        command("git", "fetch", "--no-tags", "--", state["endpoint"], expected)
+        command("git", "fetch", "--no-tags", "--", state["endpoint"], expected, timeout=NETWORK_TIMEOUT)
         counts = command("git", "rev-list", "--left-right", "--count", f"{local}...{expected}").split()
         ahead, behind = map(int, counts)
         if ahead and behind:
@@ -201,6 +217,7 @@ def publish(state: dict[str, Any]) -> None:
         "--",
         state["endpoint"],
         *refs,
+        timeout=NETWORK_TIMEOUT,
     )
     if remote_heads(state["endpoint"], names) != tips:
         raise ValueError("Publication returned success but remote heads moved; snapshot retained")

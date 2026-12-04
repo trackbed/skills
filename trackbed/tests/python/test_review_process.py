@@ -36,6 +36,44 @@ class ReviewProcessTests(unittest.TestCase):
         result = run_bounded([sys.executable, "-c", "import sys; print(len(sys.stdin.read()))"], timeout=2)
         self.assertEqual(result.stdout, b"0\n")
 
+    def test_preserve_ssh_command_keeps_git_transport_overrides(self):
+        command = 'SSH_AUTH_SOCK=/tmp/ssh ssh -i "--"'
+        with mock.patch.dict(
+            os.environ, {"GIT_SSH_COMMAND": command, "GIT_SSH_VARIANT": "simple", "SSH_ASKPASS": "custom-askpass"}
+        ):
+            env = noninteractive_environment(preserve_ssh_command=True)
+            self.assertEqual(env["GIT_SSH_COMMAND"], command)
+            self.assertEqual(env["GIT_SSH_VARIANT"], "simple")
+            self.assertEqual(env["SSH_ASKPASS"], "")
+            self.assertEqual(env["SSH_ASKPASS_REQUIRE"], "never")
+
+    def test_preserve_ssh_command_disables_git_askpass(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "asked"
+            askpass = Path(directory) / "askpass"
+            askpass.write_text('#!/bin/sh\ntouch "$ASKPASS_MARKER"\nexit 1\n')
+            askpass.chmod(0o755)
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "ASKPASS_MARKER": str(marker),
+                    "GIT_ASKPASS": str(askpass),
+                    "GIT_CONFIG_GLOBAL": os.devnull,
+                    "GIT_CONFIG_NOSYSTEM": "1",
+                    "LC_ALL": "C",
+                },
+            ):
+                result = run_bounded(
+                    ["git", "-c", "credential.helper=", "credential", "fill"],
+                    cwd=directory,
+                    input=b"protocol=https\nhost=fixture.invalid\n\n",
+                    timeout=3,
+                    env=noninteractive_environment(preserve_ssh_command=True),
+                )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"terminal prompts disabled", result.stderr)
+            self.assertFalse(marker.exists())
+
     def test_shell_review_environment_is_child_only(self):
         code = (
             "import os; print(os.environ['GH_PROMPT_DISABLED'], "
