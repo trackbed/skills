@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
   cd "$BATS_TEST_DIRNAME/.."
   SKILL="skills/qa:intake/SKILL.md"
@@ -38,4 +40,9 @@ setup() {
   grep -qF "surface the partial state in the completion summary" "$SKILL"
   grep -qF "the only permitted correction is the already-authorized child-link finalization" <<<"$verification"
   grep -qF "surface every other mismatch as partial state with recovery guidance" <<<"$verification"
+}
+
+@test "qa intake writes READY in both SIW publication views" {
+  assert_required_text "$SKILL" '**Status:** READY | **Priority:**'
+  assert_required_text "$SKILL" 'add `G-{NNN}` with status `READY`'
 }

@@ -206,6 +206,21 @@
       ]
     },
     {
+      "name": "siw-issue-creator-reservation-helper",
+      "extract_regex": "(?s)\\A(?=.*\\$\\{CLAUDE_PLUGIN_ROOT\\}/shared/siw/references/issue-publication\\.md).*?(\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/siw-issue-reservation\\.sh)",
+      "inventory": {
+        "glob": "trackbed/skills/*/SKILL.md",
+        "marker": "${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh"
+      },
+      "paths": [
+        "trackbed/skills/debug:triage-to-issue/SKILL.md",
+        "trackbed/skills/qa:intake/SKILL.md",
+        "trackbed/skills/siw:generate-phases/SKILL.md",
+        "trackbed/skills/siw:resolve-audit/SKILL.md",
+        "trackbed/skills/siw:spec-audit/SKILL.md"
+      ]
+    },
+    {
       "name": "pr-review-collect-review-diff-nul-block",
       "extract_regex": "(?m)(source \"\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/lib/review-scope\\.sh\" \\|\\| exit 1\\s*collect_review_scope \"\\$\\{COLLECT_ARGS\\[@\\]\\}\" \\|\\| exit 1)",
       "normalizer": "linewise",

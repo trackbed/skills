@@ -80,7 +80,7 @@ When those conditions hold, replace the existing value with `Ready for implement
 
 ## Optional SIW Log Update
 
-If `siw/LOG.md` exists and at least one finding was auto-fixed, append one concise entry under `## Current Progress` / `### Last Completed`:
+If `siw/LOG.md` exists and at least one finding was auto-fixed, append one concise entry under `## Current Progress`. Use its `### Last Completed` subsection when present.
 
 ```markdown
 - {YYYY-MM-DD}: Auto-fixed {N} spec-audit finding(s) in {spec_file_list}; {remaining_count} finding(s) still require decisions. Report: {report_path}
