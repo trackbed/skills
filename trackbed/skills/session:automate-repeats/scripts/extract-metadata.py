@@ -444,9 +444,21 @@ parser = argparse.ArgumentParser(
     description="Extract session metadata from JSONL transcripts.", allow_abbrev=False, add_help=False
 )
 parser.add_argument("-h", "--help", action="store_true", help="show this help message and exit")
-parser.add_argument("--cwd-filter", action="append", type=non_empty, default=[], help="filter by working directory")
-parser.add_argument("--keyword", type=non_empty, help="match comma-separated keywords")
+parser.add_argument(
+    "--cwd-filter", action="append", type=non_empty, default=[], help="filter batch files by working directory"
+)
+parser.add_argument("--keyword", type=non_empty, help="filter batch files by comma-separated keywords")
 parser.add_argument("files", nargs="*", help="JSONL transcript files (default: read stdin)")
+
+# argparse can treat an unrecognized option containing a space as a path or value.
+for arg in sys.argv[1:]:
+    if arg == "--":
+        break
+    if arg.startswith("-") and " " in arg:
+        option = arg.partition("=")[0]
+        if option not in {"--cwd-filter", "--keyword"}:
+            parser.error(f"unrecognized arguments: {option}")
+
 args = parser.parse_intermixed_args()
 for filepath in args.files:
     if not filepath.endswith(".jsonl"):

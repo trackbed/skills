@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+bats_require_minimum_version 1.5.0
+
 setup() {
 	SCRIPTS="$BATS_TEST_DIRNAME/../skills/session:automate-repeats/scripts"
 	TEST_DIR=$(mktemp -d)
@@ -46,23 +48,41 @@ JSONL
   [[ "$output" == *"usage:"*"unrecognized arguments:"*"--key"* ]] || false
 }
 
+@test "extract-metadata rejects misspelled options that contain spaces" {
+  run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" '--keywrod=demo file.jsonl'
+  [ "$status" -eq 2 ]
+  [ -z "$output" ]
+  [[ "$stderr" == *"usage:"*"unrecognized arguments: --keywrod"* ]] || false
+
+  run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" --keyword '--keywrod=demo file.jsonl'
+  [ "$status" -eq 2 ]
+  [ -z "$output" ]
+  [[ "$stderr" == *"usage:"*"unrecognized arguments: --keywrod"* ]] || false
+}
+
 @test "extract-metadata accepts repeated filters between transcript paths" {
   write_codex_session
-  sed 's/demo-repo/other-repo/g; s/codex-test-session/other-session/g' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/other.jsonl"
+  sed 's/demo-repo/other repo/g; s/codex-test-session/other-session/g' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/other repo.jsonl"
+  sed 's/demo-repo/excluded-repo/g; s/codex-test-session/excluded-session/g' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/excluded.jsonl"
 
   run python3 "$SCRIPTS/extract-metadata.py" "$TEST_DIR/codex.jsonl" \
-    --cwd-filter demo-repo --cwd-filter other-repo "$TEST_DIR/other.jsonl"
+    --cwd-filter demo-repo '--cwd-filter=other repo' '--keyword=debug the auth' \
+    "$TEST_DIR/other repo.jsonl" "$TEST_DIR/excluded.jsonl"
 
   [ "$status" -eq 0 ]
   [[ "$output" == *'"session": "codex-test-session"'* ]] || false
   [[ "$output" == *'"session": "other-session"'* ]] || false
-  [[ "$output" == *'"files_processed": 2'* ]] || false
+  [[ "$output" != *'"session": "excluded-session"'* ]] || false
+  [[ "$output" == *'"files_processed": 3'* ]] || false
 }
 
 @test "extract-metadata rejects stray positionals" {
-  run python3 "$SCRIPTS/extract-metadata.py" --keyword debug extra
+  write_codex_session
+
+  run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" --keyword debug "$TEST_DIR/codex.jsonl" extra
   [ "$status" -eq 2 ]
-  [[ "$output" == *"usage:"*"expected a .jsonl file"* ]] || false
+  [ -z "$output" ]
+  [[ "$stderr" == *"usage:"*"expected a .jsonl file"* ]] || false
 }
 
 @test "extract-metadata validates arguments before displaying help" {
