@@ -24,7 +24,7 @@ from typing import Any, Optional
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 
-from inline_page import read_inline_asset, write_page  # noqa: E402
+from inline_page import InlinePageError, read_inline_asset, write_page  # noqa: E402
 
 from decisions_choices import Carried, carry_choices, load_choices  # noqa: E402
 from decisions_content import Reader  # noqa: E402
@@ -36,16 +36,6 @@ ASSETS = SKILL_DIR / "assets"
 # The palette and fonts are shared with the visual report runtime.
 TOKENS = SKILL_DIR.parents[1] / "shared" / "visual" / "assets" / "report-tokens.css"
 LARGE_PAGE_BYTES = 40 * 1024 * 1024
-
-
-def read_asset(path: Path, closing: str) -> str:
-    try:
-        text = read_inline_asset(path, closing)
-    except (OSError, UnicodeDecodeError) as error:
-        raise BuildError(f"{path}: cannot read a file this builder ships with: {error}") from error
-    except ValueError as error:
-        raise BuildError(str(error)) from error
-    return "\n" + text.strip("\n") + "\n"
 
 
 def build(data: Path, output: Path, choices: Optional[Path], base_dir: Path) -> tuple[int, dict[str, Any]]:
@@ -78,8 +68,10 @@ def build(data: Path, output: Path, choices: Optional[Path], base_dir: Path) -> 
         "document": {"id": model.document.id, "fingerprint": model.document.fingerprint},
         "decisions": carried.decisions,
     }
-    css = read_asset(TOKENS, "</style") + read_asset(ASSETS / "decisions.css", "</style")
-    script = read_asset(ASSETS / "decisions.js", "</script")
+    css = read_inline_asset(TOKENS, "</style", pad_newlines=True) + read_inline_asset(
+        ASSETS / "decisions.css", "</style", pad_newlines=True
+    )
+    script = read_inline_asset(ASSETS / "decisions.js", "</script", pad_newlines=True)
     page = render_page(model, seed, css, script)
     write_page(output, page, mode=0o644)
 
@@ -123,7 +115,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             args.choices.expanduser() if args.choices else None,
             args.base_dir.expanduser().resolve(),
         )
-    except BuildError as error:
+    except (BuildError, InlinePageError) as error:
         print(f"build-decisions: {error}", file=sys.stderr)
         return 2
     if code:
