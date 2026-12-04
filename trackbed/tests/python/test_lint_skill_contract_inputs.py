@@ -359,6 +359,44 @@ class TextContractInventoryReadsTest(unittest.TestCase):
             )
 
 
+class SiwIssueCreatorContractTest(unittest.TestCase):
+    def test_every_registered_creator_must_name_the_helper_and_publication_reference(self) -> None:
+        repo_root = SCRIPTS_DIR.parents[1]
+        registry = json.loads((SCRIPTS_DIR / "synced-contracts.yaml").read_text(encoding="utf-8"))
+        contracts = {contract["name"]: contract for contract in registry["text_contracts"]}
+        triad = contracts["siw-issue-state-triad"]
+        reservation = contracts["siw-issue-creator-reservation-helper"]
+        entry_points = {str(Path(*Path(path).parts[:3]) / "SKILL.md") for path in triad["paths"]}
+        self.assertCountEqual(reservation["paths"], entry_points)
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            context = LintContext(root=root, registry={"text_contracts": [reservation]}, schema={})
+            required_paths = (
+                "${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh",
+                "${CLAUDE_PLUGIN_ROOT}/shared/siw/references/issue-publication.md",
+            )
+            original_texts = {}
+            for relative_path in reservation["paths"]:
+                source = (repo_root / relative_path).read_text(encoding="utf-8")
+                destination = root / relative_path
+                destination.parent.mkdir(parents=True)
+                destination.write_text(source, encoding="utf-8")
+                original_texts[relative_path] = source
+
+            self.assertEqual(check_text_contracts(context).failures, [])
+            for relative_path, source in original_texts.items():
+                destination = root / relative_path
+                for required_path in required_paths:
+                    with self.subTest(skill=relative_path, missing=required_path):
+                        destination.write_text(source.replace(required_path, ""), encoding="utf-8")
+                        self.assertIn(
+                            f"siw-issue-creator-reservation-helper: no registered contract match in {relative_path}",
+                            check_text_contracts(context).failures,
+                        )
+                destination.write_text(source, encoding="utf-8")
+
+
 class MalformedRegistryShapeTest(unittest.TestCase):
     def test_text_contracts_reports_malformed_entries_without_crashing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

@@ -129,7 +129,7 @@ Every issue it creates takes its priority from the audit's severity: Critical to
 
 When the specification describes one coherent change that fits a single XS–L task, `generate-phases` plans exactly one General issue (`G-NNN`) and no phases. Larger coherent changes still use the normal phase decomposition. To add work to an existing issue set before transfer, record it in the specification and rerun `generate-phases` with **Append**, which drafts issues only for work no existing issue covers. The single-issue SIW definition command was removed on 2026-10-21; refine an existing local issue by editing its file directly and keep its `siw/OPEN_ISSUES_OVERVIEW.md` row and `siw/LOG.md` entry in sync.
 
-Issue IDs are stable after publication. Preserve gaps rather than renumbering; Linear identifiers become authoritative after transfer.
+Issue IDs are stable after publication. Phase generation, bug triage, QA intake, audit resolution, and spec audit share one reservation and publication procedure. Concurrent creators reserve distinct IDs and verify the issue files, overview, and log before releasing publication ownership. Preserve numbering gaps until transfer, when Linear identifiers become authoritative.
 
 The new workflow normally transfers issues while they are `READY`. Legacy `IN PROGRESS`, `IN REVIEW`, and `DONE` states remain readable so existing SIW projects can still migrate safely.
 

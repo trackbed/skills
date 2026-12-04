@@ -31,7 +31,7 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `risk_classification.py` | `pr:triage-risk`, `pr:review-convergence`, `pr:github-review`, `conductor:showtime` | `tests/python/test_risk_signals.py` |
 | `risk_patterns.py` | `risk-signals.py`, `pr:triage-risk`, `pr:review-convergence`, `pr:github-review`, `conductor:showtime` | `tests/python/test_risk_signals.py` |
 | `risk_report.py` | `risk-signals.py`, `pr:generate-description`, `pr:review-convergence` | `tests/python/test_risk_signals.py` |
-| `siw-issue-reservation.sh` | `siw:generate-phases`, `debug:triage-to-issue` | `tests/siw-issue-reservation.bats` |
+| `siw-issue-reservation.sh` | `siw:generate-phases`, `debug:triage-to-issue`, `qa:intake`, `siw:resolve-audit`, `siw:spec-audit` | `tests/siw-issue-reservation.bats` |
 | `skill-usage.js` | `skill-usage-stats` hook, `session:automate-repeats` | `tests/node/skill-usage.test.js` |
 | `validate-archive-scope.py` | `code:plan-to-pr`, `pr:fix-ci`, `pr:review-convergence` | `tests/plan-to-pr-validation.bats` |
 | `verify-rewrite-state.sh` | `git:recreate-commits` | `tests/resolve-base.bats` |

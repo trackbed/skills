@@ -121,7 +121,7 @@ If the parsed arguments include finding ids (example: `DIV-002 EXT-001 SPEC-003`
 - The finding is marked `**Status:** [Contested]` and the arguments do not name its id. Naming the id reopens it at Step 4.0.
 - A file matching `siw/issues/ISSUE-G-*-{finding-id}-*.md` exists.
 
-Drop skipped findings from the queue and report each skip with the matched verified issue file, status marker, or issue file in the Step 7 summary under "Skipped - already handled". If an `Existing issue:` annotation points to no file on disk, treat it as stale metadata, keep the finding in the queue, and mention the stale annotation in the summary. This keeps re-runs idempotent across resolve-audit, spec-audit apply, and auto-fix without suppressing unresolved findings.
+Before dropping a finding based on a matching issue file, confirm the match using the early duplicate check in the shared procedure from Step 5. Drop skipped findings from the queue and report each skip with its verified issue file or status marker under "Skipped - already handled" in Step 7. If an `Existing issue:` annotation points to no file on disk, treat it as stale metadata, keep the finding in the queue, and mention the stale annotation in the summary. This keeps re-runs idempotent across resolve-audit, spec-audit apply, and auto-fix without suppressing unresolved findings.
 
 **Unknown finding ids.** For each `DIV-*`/`EXT-*`/`SPEC-*`/`PROD-*`/legacy id passed in `$ARGUMENTS` that does not appear in the active report, list it in the Step 7 summary under "Skipped — not in report". If none of the requested ids match any finding, stop before Step 4 with a clear error naming the missing ids and the report path.
 
@@ -298,18 +298,16 @@ With `--auto`:
 Prerequisites:
 
 - `siw/OPEN_ISSUES_OVERVIEW.md` exists. If missing, stop with: "SIW workflow not initialized. Run `/trackbed:siw:init` before resolving audit findings." Do not create issues without it.
-- `siw/issues/` exists (create if missing)
-- `siw/LOG.md` exists (create minimal file with a `## Current Progress` section if missing)
+- `siw/issues/` and `siw/LOG.md` exist or can be created during publication.
 
 Synced SIW issue-state contract (keep aligned across SIW issue creators): every SIW issue creation or tracker-visible issue update keeps the issue file, siw/OPEN_ISSUES_OVERVIEW.md, and siw/LOG.md synchronized as one issue-state change; partial write failures must be surfaced instead of accepted silently.
 
 Issue creation:
 
-1. Re-check the standard handled-finding skip rule for this finding. If it now matches, do not create an issue; report the matched artifact in the completion message and Step 7 summary.
-2. Determine the next `G-` issue number: parse `siw/OPEN_ISSUES_OVERVIEW.md` for the highest `G-` number, compute candidate = highest + 1 (padded to 3 digits), then verify no on-disk collision by globbing `siw/issues/ISSUE-G-{candidate}-*.md`. If any file matches, the tracker is out of sync with `siw/issues/`; increment the candidate and re-check until no file matches, then warn that the numbering gap will be preserved through transfer.
-3. Create file:
+1. Follow `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/issue-publication.md` with `${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh` as the helper. Repeat the handled-finding check under the publication lock. If it matches, release ownership and report the matched artifact in the completion message and Step 7 summary. Otherwise reserve a `G` ID and use it for `G-{NNN}` below.
+2. Create file:
    - `siw/issues/ISSUE-G-{NNN}-resolve-{finding-id}-{slug}.md`
-4. Use the matching template based on finding type (read the template file and substitute placeholders):
+3. Use the matching template based on finding type (read the template file and substitute placeholders):
    - DIV-_/EXT-_ (and legacy DISC-_/MISS-_): `assets/issue-div-ext.md.template`
    - SPEC-\*: `assets/issue-spec.md.template`
    - PROD-\*: `assets/issue-prod.md.template`
@@ -318,7 +316,7 @@ Issue creation:
    - When Step 4.0 accepted the finding as over-rated, fill `Resolver's Rating Evidence` with the evidence from the executive summary. Otherwise delete that line.
    - Set the `Mode` field. **Default `AUTO`.** Most resolutions an autonomous agent can implement and verify are AUTO. Set `HITL — <one-line reason>` only when the chosen option carries a concrete human-input requirement: an unsettled architectural/product decision, design review, a judgment call, manual testing that can't be automated, or external-system access. When unclear, choose `AUTO`. (A finding's severity does not by itself make it HITL.)
 
-5. Add row to `siw/OPEN_ISSUES_OVERVIEW.md` with status `READY`.
+4. Add row to `siw/OPEN_ISSUES_OVERVIEW.md` with status `READY`.
    - For a brand-new modern section, use the 7-column modern schema including the `Mode` column; the `Mode` cell is `AUTO` or `HITL` (the reason lives in the issue body, not the table):
 
      ```markdown
@@ -334,21 +332,20 @@ Issue creation:
    - If the General section is still in its empty placeholder state (`_None_` row / no real issues yet), replace the default summary from `siw:init` with the first real issue's category.
    - If an existing legacy General section has no `**Parallelization:**` line, preserve that absence instead of inserting one.
 
-6. Annotate the source report entry for this finding with the created issue:
+5. Append a one-line entry to `siw/LOG.md` under `## Current Progress`, in `### Last Completed` if present. Include the finding ID, selected option, and reserved issue ID. Use an ID-free summary if the option name contains an SIW issue ID. Example:
+
+   ```markdown
+   - {YYYY-MM-DD} G-{NNN}: resolved {finding_id} via Option {X} ({one-line option name})
+   ```
+
+6. Complete the shared verification, receipt, and release. If publication fails, stop and surface the partial state in the completion summary, following the shared recovery steps.
+7. After publication, annotate the source report entry for this finding with the created issue:
 
    ```markdown
    Existing issue: G-{NNN}
    ```
 
    Add the annotation in the finding block after any status or severity metadata. If the active source is inline content or the report cannot be edited, do not fail the run; include a warning in the final summary naming the finding and created issue.
-
-7. Append a one-line entry to `siw/LOG.md` under the `## Current Progress` section (in `### Last Completed`). Include finding id, selected option, and created issue id. Example:
-
-   ```markdown
-   - {YYYY-MM-DD} G-{NNN}: resolved {finding_id} via Option {X} ({one-line option name})
-   ```
-
-If any issue file, overview, source-report annotation, or log write fails after issue creation starts, surface the partial state in the completion summary and offer rollback guidance instead of reporting the issue as cleanly created.
 
 ## Step 6: Continue Until Done
 

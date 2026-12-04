@@ -339,6 +339,8 @@ If `APPLY_MODE=true`, read and follow the After-Audit Entry of `references/apply
 
 Product findings (`PROD-NNN`) are never auto-applied. Apply now leaves them in the report for `/trackbed:siw:resolve-audit`; issue creation handles them alongside spec findings.
 
+For either Step 6 path that creates SIW issues, read `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/issue-publication.md` and use `${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh` when `references/issue-creation.md` calls for the shared procedure.
+
 If `AUTO_MODE=true`, apply the "Issue-Eligible Findings" section of `references/post-processing-rules.md` (already loaded in Step 4.1), then read and follow `references/issue-creation.md` using the standard auto-mode behavior.
 
 Before prompting, determine whether SIW issue creation is available:

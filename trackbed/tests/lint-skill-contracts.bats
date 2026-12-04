@@ -1311,10 +1311,10 @@ EOF
 }
 
 @test "siw issue creation keeps one reservation protocol after the single-issue skill removal" {
-  local generate_phases_text publication_recovery_text generate_phases_contract_text tracker_schema_text triage_text
+  local generate_phases_text publication_recovery_text publication_text tracker_schema_text triage_text
   generate_phases_text="$(cat "$BATS_TEST_DIRNAME/../skills/siw:generate-phases/SKILL.md")"
   publication_recovery_text="$(cat "$BATS_TEST_DIRNAME/../skills/siw:generate-phases/references/publication-recovery.md")"
-  generate_phases_contract_text="${generate_phases_text}"$'\n'"${publication_recovery_text}"
+  publication_text="$(cat "$BATS_TEST_DIRNAME/../shared/siw/references/issue-publication.md")"
   tracker_schema_text="$(cat "$BATS_TEST_DIRNAME/../shared/siw/references/tracker-schema.md")"
   triage_text="$(cat "$BATS_TEST_DIRNAME/../skills/debug:triage-to-issue/SKILL.md")"
 
@@ -1332,35 +1332,22 @@ EOF
   [[ "$triage_text" == *'never reuse or overwrite an existing issue number'* ]] || false
   [[ "$triage_text" == *'normalized form'*'existing open issue headings'* ]] || false
   [[ "$triage_text" == *'scripts/siw-issue-reservation.sh'* ]] || false
-  [[ "$triage_text" == *'new-owner'*'acquire siw'*'reserve siw'* ]] || false
-  [[ "$triage_text" == *'publish-receipt siw'*'release siw'*'release-publication siw'* ]] || false
+  [[ "$triage_text" == *'shared/siw/references/issue-publication.md'*'Repeat the duplicate check under the publication lock'* ]] || false
   [[ "$triage_text" == *'preserving its existing 5-, 6-, or 7-column schema'* ]] || false
   [[ "$triage_text" == *'Mixed — see issue files for exact guidance'* ]] || false
 
-  [[ "$generate_phases_contract_text" == *'scripts/siw-issue-reservation.sh'* ]] || false
-  [[ "$generate_phases_contract_text" == *'serializes its own invocations'* ]] || false
-  [[ "$generate_phases_contract_text" == *'operation claim is reclaimed only after its recorded process no longer exists'* ]] || false
-  [[ "$generate_phases_contract_text" == *'Immediately before the first mutation'* ]] || false
-  [[ "$generate_phases_contract_text" == *'owner-bound baseline manifest'* ]] || false
-  [[ "$generate_phases_contract_text" == *'collision-resistant owner token'* ]] || false
-  [[ "$generate_phases_contract_text" == *'sh <helper> new-owner'* ]] || false
-  [[ "$generate_phases_contract_text" == *'publish-receipt siw <owner-token>'* ]] || false
-  [[ "$generate_phases_contract_text" == *'verify-receipt siw <owner-token>'* ]] || false
-  [[ "$generate_phases_contract_text" == *'legacy-only zero-ID recovery receipt'* ]] || false
-  [[ "$generate_phases_contract_text" == *'legacy lock with an owned reservation'*'reject'* ]] || false
-  [[ "$generate_phases_contract_text" == *'every ID whose issue file, overview row, or log entry changed since acquisition'* ]] || false
-  [[ "$generate_phases_contract_text" == *'separate normal-path `verify-receipt`'*'unnecessary'* ]] || false
-  [[ "$generate_phases_contract_text" == *"During normal contention, never copy or reuse a token"* ]] || false
-  [[ "$generate_phases_contract_text" == *"A later recovery session may use the retained token only after the user explicitly confirms"* ]] || false
-  [[ "$generate_phases_contract_text" == *'without exposing its token'* ]] || false
-  [[ "$generate_phases_contract_text" == *'Never publish from the'*'snapshot'* ]] || false
-  [[ "$generate_phases_contract_text" == *'retries collisions with exclusive atomic claims'* ]] || false
-  [[ "$generate_phases_contract_text" == *'Never delete a reservation based on age or filename'* ]] || false
-  [[ "$generate_phases_contract_text" == *"never clean up a different owner's token"* ]] || false
+  [[ "$publication_text" == *'new-owner'*'Immediately before the first publication write'*'acquire siw'*'owner-bound baseline manifest'* ]] || false
+  [[ "$publication_text" == *'stop without exposing, reusing, or cleaning up its token'* ]] || false
+  [[ "$publication_text" == *'Under the lock, re-read'*'release publication before asking'*'reserve siw'* ]] || false
+  [[ "$publication_text" == *'publish-receipt siw'*'release siw'*'release-batch siw'*'release-publication siw'* ]] || false
+  [[ "$publication_text" == *'every ID whose issue file, overview row, or log entry changed since acquisition'* ]] || false
+  [[ "$publication_text" == *'separate normal-path `verify-receipt`'*'unnecessary'* ]] || false
+  [[ "$publication_text" == *"A later recovery session may use the retained token only after the user explicitly confirms"* ]] || false
+  [[ "$publication_text" == *'Never delete claims based on age or filename'*"never clean up a different owner's token"* ]] || false
 
   [[ "$publication_recovery_text" == *'Build the complete provisional-to-final map'* ]] || false
   [[ "$publication_recovery_text" == *'reserve-batch siw <prefix> <owner-token> 100 <provisional-id>...'* ]] || false
-  [[ "$publication_recovery_text" == *'release-batch siw <owner-token> <final-issue-id>...'* ]] || false
+  [[ "$publication_recovery_text" == *'retries collisions with exclusive atomic claims'* ]] || false
   [[ "$publication_recovery_text" == *'update filenames, headings, dependencies, related IDs, overview rows, and log ranges before writing'* ]] || false
   [[ "$publication_recovery_text" == *'REPLACE_APPROVED_SNAPSHOT'*'git hash-object'* ]] || false
   [[ "$publication_recovery_text" == *'compare it with `REPLACE_APPROVED_SNAPSHOT`, regardless of `git status`'* ]] || false
@@ -1371,13 +1358,38 @@ EOF
   [[ "$publication_recovery_text" == *'reacquire with the retained token'*'recompute the snapshot'* ]] || false
   [[ "$publication_recovery_text" == *'REMOVED_ISSUE_IDS'* ]] || false
   [[ "$publication_recovery_text" == *'append every `REMOVED_ISSUE_IDS` value after the final IDs'* ]] || false
-  [[ "$publication_recovery_text" == *'release only the completed final-ID reservations'* ]] || false
+  [[ "$publication_recovery_text" == *'Release only the completed final-ID reservations'* ]] || false
   [[ "$publication_recovery_text" == *'failed multi-ID reservation attempt must unwind every exact reservation created by that attempt'* ]] || false
   [[ "$publication_recovery_text" == *'Once replacement deletion starts, never abandon any replacement reservation'* ]] || false
-  [[ "$publication_recovery_text" == *'batches all issue-file digests within each immutable operation snapshot'* ]] || false
+  [[ "$publication_recovery_text" == *'verify-receipt siw <owner-token>'*'legacy-only zero-ID recovery receipt'* ]] || false
+  [[ "$publication_recovery_text" == *'legacy lock with an owned reservation'*'reject'* ]] || false
   [[ "$generate_phases_text" == *'Read `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/tracker-schema.md`'* ]] || false
   [[ "$tracker_schema_text" == *'Phase 6.2'* ]] || false
   [[ "$tracker_schema_text" != *'ask the user whether'* ]] || false
+}
+
+@test "siw issue creators finish shared publication after writing the log" {
+  local skills="$BATS_TEST_DIRNAME/../skills"
+
+  assert_text_order "$skills/debug:triage-to-issue/SKILL.md" \
+    'Add the created ID, date, and title or ID-free summary' \
+    'Complete the shared verification, receipt, and release steps before post-create verification.'
+  assert_text_order "$skills/qa:intake/SKILL.md" \
+    'Log entry: update `siw/LOG.md` Current Progress' \
+    'Complete shared verification, receipt, and release before reporting the SIW ticket as filed or starting the next child.'
+  assert_text_order "$skills/siw:generate-phases/SKILL.md" \
+    '### 6.3 Update siw/LOG.md' \
+    'Complete shared verification, receipt, and release using the phase-specific rules'
+  assert_text_order "$skills/siw:resolve-audit/SKILL.md" \
+    'Append a one-line entry to `siw/LOG.md`' \
+    'Complete the shared verification, receipt, and release.'
+  assert_text_order "$skills/siw:spec-audit/references/issue-creation.md" \
+    'Follow the shared `issue-publication.md` procedure' 'Reserve a `G` ID'
+  assert_text_order "$skills/siw:spec-audit/references/issue-creation.md" \
+    'Reserve a `G` ID' 'Create issue file `siw/issues/ISSUE-G-'
+  assert_text_order "$skills/siw:spec-audit/references/issue-creation.md" \
+    'Append `- Spec quality audit: created G-{NNN} for {finding-id}`' \
+    'Complete the shared verification, receipt, and release before processing the next finding.'
 }
 
 @test "ordered heading drift fails" {

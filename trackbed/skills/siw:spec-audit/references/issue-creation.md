@@ -45,14 +45,7 @@ options:
 
 ## 6.2 Preflight SIW Paths
 
-Before creating any issues:
-
-1. Ensure `siw/issues/` exists.
-   - If missing, create it.
-   - If creation fails, warn and skip Step 6 (report-only mode).
-2. Ensure `siw/LOG.md` exists.
-   - If missing, create it with a minimal "Current Progress" section.
-   - If creation fails, warn and skip Step 6 (report-only mode).
+Confirm `siw/issues/` and `siw/LOG.md` exist or can be created during publication. If either cannot be created, warn and skip Step 6 (report-only mode).
 
 ## 6.2.5 Determine Issue-Eligible Findings
 
@@ -62,8 +55,8 @@ Use the issue-eligible finding set selected from Step 6 in `SKILL.md`; do not cr
 
 For each selected finding:
 
-1. For a `PROD-NNN` finding, apply the standard handled-finding skip rule first: skip it and report the matched artifact if it carries an `Existing issue:` annotation that resolves to an existing `siw/issues/ISSUE-G-*.md` file, or a file matching `siw/issues/ISSUE-G-*-{finding-id}-*.md` exists. Treat an unresolved `Existing issue:` annotation as stale metadata: warn in the final summary, but do not skip the finding.
-2. Determine the next available `G-` issue number from `siw/issues/`. Before creating a `PROD-NNN` issue, also verify no on-disk collision by globbing `siw/issues/ISSUE-G-{candidate}-*.md`; if any file matches, increment and re-check, then warn that the numbering gap will be preserved through transfer.
+1. Follow the shared `issue-publication.md` procedure with the helper path supplied by `SKILL.md`. For a `PROD-NNN` finding, apply the standard handled-finding skip rule under the publication lock: skip it and report the matched artifact if it carries an `Existing issue:` annotation that resolves to an existing `siw/issues/ISSUE-G-*.md` file, or a file matching `siw/issues/ISSUE-G-*-{finding-id}-*.md` exists. Treat an unresolved `Existing issue:` annotation as stale metadata: warn in the final summary, but do not skip the finding.
+2. Reserve a `G` ID and use it for `G-{NNN}` below.
 3. Create issue file `siw/issues/ISSUE-G-{NNN}-spec-{slugified-title}.md` using `assets/spec-issue-template.md`.
    - For a `PROD-NNN` finding, name the file `siw/issues/ISSUE-G-{NNN}-product-{finding-id}-{slugified-title}.md` and adapt the template: title prefix `Product:`, `**Related:** Spec Audit Report (Product)`, a Problem line naming the product sub-dimension and `PROD-{id}`, the finding's Product Impact in Context, and acceptance criterion `Follow-up spec audit with --product no longer reports PROD-{id}`.
    - If the finding carries `**Severity Note:** [Deprioritized — capped at Minor from Critical]`, set the issue priority to `High` and copy the `Severity Note` into the issue body.
@@ -78,7 +71,6 @@ For each selected finding:
    - Recompute it from all real `G-*` issue files after adding the new issue: if every issue shares the same section-level category/gating note, keep that shared summary; otherwise set it to `Mixed — see issue files for exact guidance`.
    - If the General section is still in its empty placeholder state (`_None_` row / no real issues yet), replace the default summary from `siw:init` with the first real issue's category.
    - If an existing legacy General section has no `**Parallelization:**` line, preserve that absence instead of inserting one.
-5. For a `PROD-NNN` finding, annotate its report entry with `Existing issue: G-{NNN}` immediately after the issue is created. If the report cannot be edited, warn in the final summary and include the finding id plus created issue id.
-6. Update `siw/LOG.md` Current Progress section using `assets/spec-log-last-completed.md`.
-
-If any issue file, overview, source-report annotation, or log write fails after issue creation starts, surface the partial state in the completion summary and offer rollback guidance instead of reporting the issue as cleanly created.
+5. Append `- Spec quality audit: created G-{NNN} for {finding-id}` under `## Current Progress` in `siw/LOG.md`, in `### Last Completed` if present.
+6. Complete the shared verification, receipt, and release before processing the next finding. If publication fails, stop and surface the partial state in the completion summary, following the shared recovery steps.
+7. After publication, annotate a `PROD-NNN` finding's report entry with `Existing issue: G-{NNN}`. If the report cannot be edited, warn in the final summary and include the finding id plus created issue id.
