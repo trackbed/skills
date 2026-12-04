@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from lint_skill_contracts.frontmatter import frontmatter_block, frontmatter_values
+from lint_skill_contracts.frontmatter import frontmatter_block, frontmatter_values, read_frontmatter_source
 
 MANIFEST_RELATIVE_PATH = Path("docs/frontmatter-manifest.json")
 GENERATOR = "trackbed/scripts/generate-frontmatter-manifest.py"
@@ -70,8 +70,7 @@ def render_manifest(plugin_root: Path, components: list[str]) -> str:
     entries = {}
     for relative in sorted(set(components)):
         try:
-            with (plugin_root / relative).open(encoding="utf-8", newline="") as source:
-                entries[relative] = manifest_entry(source.read())
+            entries[relative] = manifest_entry(read_frontmatter_source(plugin_root / relative))
         except ValueError as error:
             raise ValueError(f"{relative}: {error}") from error
     document = {"generated_by": GENERATOR, "components": entries}

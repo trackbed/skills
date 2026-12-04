@@ -1417,7 +1417,7 @@ EOF
       "path": "trackbed/skills/a/SKILL.md",
       "frontmatter": {
         "name": "test-skill",
-        "user-invocable": "true"
+        "user-invocable": true
       },
       "contains": [
         "PLAN ROUTE:",
@@ -2594,6 +2594,50 @@ EOF
   [[ "$output" == *"skill contract lint passed."* ]] || false
 }
 
+@test "single-skill lint checks decoded keys and rejects a scalar in an array field" {
+  write_file "$TMP_ROOT/trackbed/skills/a/SKILL.md" <<'EOF'
+---
+  "name": test-skill
+  description: Test skill
+  disable-model-invocation: false
+  user-invocable: true
+  trackbed-platforms:
+    -codex
+---
+EOF
+  write_file "$TMP_ROOT/registry.yaml" <<'EOF'
+{}
+EOF
+
+  run python3 "$SCRIPT" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml" \
+    --skill "$TMP_ROOT/trackbed/skills/a/SKILL.md"
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"frontmatter field 'trackbed-platforms' must be a non-empty array of non-empty strings"* ]] || false
+  [[ "$output" != *"missing frontmatter field"* ]] || false
+}
+
+@test "single-skill lint reports duplicate frontmatter keys as a parse failure" {
+  write_file "$TMP_ROOT/trackbed/skills/a/SKILL.md" <<'EOF'
+---
+name: test-skill
+description: Test skill
+"description": Duplicate field
+disable-model-invocation: false
+user-invocable: true
+---
+EOF
+  write_file "$TMP_ROOT/registry.yaml" <<'EOF'
+{}
+EOF
+
+  run python3 "$SCRIPT" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml" \
+    --skill "$TMP_ROOT/trackbed/skills/a/SKILL.md"
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error::mechanical: trackbed/skills/a/SKILL.md: Invalid frontmatter YAML: duplicate key 'description'"* ]] || false
+}
+
 @test "mechanical frontmatter rejects empty block scalar strings" {
   write_file "$TMP_ROOT/trackbed/skills/a/SKILL.md" <<'EOF'
 ---
@@ -2951,7 +2995,7 @@ write_routing_skill() {
   write_file "$TMP_ROOT/trackbed/skills/$name/SKILL.md" <<EOF
 ---
 name: $name
-description: $description
+"description": $description
 disable-model-invocation: $disable_model_invocation
 user-invocable: true
 ---

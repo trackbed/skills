@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from .schema import schema_skill_frontmatter_fields
@@ -63,35 +64,23 @@ def parse_frontmatter(text: str) -> dict[str, str] | None:
     return frontmatter
 
 
-def parse_frontmatter_bool(frontmatter: Mapping[str, object], field: str) -> bool:
+def frontmatter_boolean_value(frontmatter: Mapping[str, object], field: str) -> bool | None:
+    """Return a decoded flag, allowing case-insensitive boolean strings."""
+    return _frontmatter_boolean(frontmatter.get(field))
+
+
+def frontmatter_string_value(frontmatter: Mapping[str, object], field: str) -> str | None:
     value = frontmatter.get(field)
-    return value is True or (isinstance(value, str) and strip_quotes(value).strip().lower() == "true")
-
-
-def frontmatter_boolean_value(text: str, field: str) -> bool | None:
-    """Decode a source scalar with the same rules as boolean type validation."""
-    return _decode_yaml_boolean(_raw_frontmatter_values(text).get(field, ""))
-
-
-def frontmatter_string_value(text: str, field: str) -> str | None:
-    """Return a scalar field's decoded value, including multiline YAML forms."""
-    value = _raw_frontmatter_values(text).get(field)
-    if not isinstance(value, str):
-        return None
-    if isinstance(value, _BlockScalar):
-        return str(value)
-    decoded = _decode_yaml_quoted_string(value.strip())
-    return decoded if decoded is not None else value
+    return value if isinstance(value, str) else None
 
 
 def frontmatter_type_errors(
-    text: str,
+    values: Mapping[str, object],
     schema: dict[str, Any] | None = None,
     *,
     component: str = "skill",
 ) -> list[tuple[str, str]]:
-    """Return schema type errors without changing the linter's string parser."""
-    values = _raw_frontmatter_values(text)
+    """Validate the decoded values written to the frontmatter manifest."""
     errors: list[tuple[str, str]] = []
     from .schema import DEFAULT_CONTRACT_SCHEMA
 
@@ -105,43 +94,40 @@ def frontmatter_type_errors(
             continue
         expected_type = contract.get("type")
         value = values[field]
-        if (
-            component == "agent"
-            and expected_type in {"string", "text"}
-            and (
-                not isinstance(value, str)
-                or (
-                    not isinstance(value, _BlockScalar)
-                    and field not in {"name", "description", "model"}
-                    and value.strip().startswith(("[", "{"))
-                )
-            )
-        ):
-            errors.append((field, "a string" if expected_type == "text" else "a non-empty string"))
-        elif expected_type == "string" and not _is_non_empty_yaml_string(value):
+        if expected_type == "string" and not _is_non_empty_string(value):
             errors.append((field, "a non-empty string"))
-        elif expected_type == "boolean" and not _is_yaml_boolean(value):
+        elif expected_type == "boolean" and _frontmatter_boolean(value) is None:
             errors.append((field, "a boolean ('true' or 'false')"))
-        elif expected_type == "text" and (
-            not isinstance(value, str)
-            or not (
-                isinstance(value, _BlockScalar)
-                or _is_non_empty_yaml_string(value)
-                or _decode_yaml_quoted_string(value.strip()) is not None
-            )
-        ):
+        elif expected_type == "text" and not isinstance(value, str):
             errors.append((field, "a string"))
-        elif expected_type == "text_array" and not _is_text_array(value):
-            errors.append((field, "an array of strings"))
-        elif expected_type == "tool_list" and not (
-            _is_non_empty_yaml_string(value)
-            and (isinstance(value, _BlockScalar) or not str(value).strip().startswith(("[", "{")))
-            or _is_non_empty_string_array(value)
+        elif expected_type == "text_array" and not (
+            isinstance(value, list) and all(isinstance(item, str) for item in value)
         ):
+            errors.append((field, "an array of strings"))
+        elif expected_type == "tool_list" and not (_is_non_empty_string(value) or _is_non_empty_string_array(value)):
             errors.append((field, "a non-empty string or array of non-empty strings"))
         elif expected_type == "string_array" and not _is_non_empty_string_array(value):
             errors.append((field, "a non-empty array of non-empty strings"))
     return errors
+
+
+def read_frontmatter_source(path: Path) -> str:
+    """Preserve the source's line endings for manifest-compatible decoding."""
+    with path.open(encoding="utf-8", newline="") as source:
+        return source.read()
+
+
+def lint_frontmatter(text: str, location: str, failures: list[str], *, required: bool = True) -> dict[str, Any] | None:
+    """Decode source frontmatter and report parse failures in the lint output."""
+    if frontmatter_block(text) is None:
+        if required:
+            failures.append(f"{location} is missing YAML frontmatter")
+        return None
+    try:
+        return frontmatter_values(text)
+    except ValueError as error:
+        failures.append(f"{location}: {error}")
+        return None
 
 
 def frontmatter_block(text: str) -> str | None:
@@ -570,146 +556,22 @@ def _continued_plain_scalar(lines: list[str], start: int, end: int) -> str:
     return "\n".join(scalar_lines)
 
 
-def _is_yaml_boolean(value: str | list[str]) -> bool:
-    return _decode_yaml_boolean(value) is not None
+def _frontmatter_boolean(value: object) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in _YAML_BOOLEAN_VALUES:
+            return normalized == "true"
+    return None
 
 
-def _decode_yaml_boolean(value: str | list[str]) -> bool | None:
-    if isinstance(value, list):
-        return None
-    decoded = str(value) if isinstance(value, _BlockScalar) else _decode_yaml_quoted_string(value.strip())
-    normalized = (decoded if decoded is not None else strip_quotes(value)).strip().lower()
-    return normalized == "true" if normalized in _YAML_BOOLEAN_VALUES else None
+def _is_non_empty_string(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
 
 
-def _is_non_empty_yaml_string(value: str | list[str]) -> bool:
-    return _is_non_empty_yaml_scalar_string(value, case_insensitive=False)
-
-
-def _is_non_empty_yaml_scalar_string(
-    value: str | list[str],
-    *,
-    case_insensitive: bool,
-) -> bool:
-    if isinstance(value, list):
-        return False
-    if isinstance(value, _BlockScalar):
-        return bool(value.strip())
-    normalized = value.strip()
-    decoded = _decode_yaml_quoted_string(normalized)
-    if decoded is not None:
-        return bool(decoded.strip())
-    keyword = normalized.lower() if case_insensitive else normalized
-    if keyword in _YAML_NULL_VALUES or keyword in _YAML_BOOLEAN_VALUES:
-        return False
-    if _YAML_NUMBER_PATTERN.fullmatch(normalized):
-        return False
-    return bool(normalized)
-
-
-def _is_text_array(value: str | list[str]) -> bool:
-    if isinstance(value, _BlockScalar):
-        return False
-    if isinstance(value, list):
-        return all(
-            isinstance(item, _BlockScalar)
-            or _is_non_empty_yaml_block_string(item)
-            or _decode_yaml_quoted_string(item.strip()) is not None
-            for item in value
-        )
-    if value.strip() == "[]":
-        return True
-    items = _parse_inline_array(value)
-    return bool(items) and all(
-        _is_non_empty_yaml_flow_string(item) or _decode_yaml_quoted_string(item.strip()) is not None for item in items
-    )
-
-
-def _is_non_empty_string_array(value: str | list[str]) -> bool:
-    if isinstance(value, _BlockScalar):
-        return False
-    items = value if isinstance(value, list) else _parse_inline_array(value)
-    if isinstance(value, list):
-        return bool(items) and all(_is_non_empty_yaml_block_string(item) for item in items)
-    return bool(items) and all(_is_non_empty_yaml_flow_string(item) for item in items)
-
-
-def _is_non_empty_yaml_block_string(value: str) -> bool:
-    if isinstance(value, _BlockScalar):
-        return bool(value.strip())
-    if value.strip().startswith(("[", "{")):
-        return False
-    return _is_non_empty_yaml_scalar_string(value, case_insensitive=False)
-
-
-def _is_non_empty_yaml_flow_string(value: str) -> bool:
-    normalized = value.strip()
-    if normalized.startswith("*"):
-        return False
-    anchor = re.match(r"^&[^\s,\[\]{}]+\s+(.+)$", normalized, re.DOTALL)
-    if anchor:
-        return _is_non_empty_yaml_flow_string(anchor.group(1))
-    tag = re.match(r"^!!([^\s,\[\]{}]+)(?:\s+(.+))?$", normalized, re.DOTALL)
-    if tag:
-        if tag.group(1) != "str" or tag.group(2) is None:
-            return False
-        tagged_value = tag.group(2).strip()
-        decoded_tagged_value = _decode_yaml_quoted_string(tagged_value)
-        normalized_tagged_value = decoded_tagged_value if decoded_tagged_value is not None else tagged_value
-        return bool(normalized_tagged_value.strip())
-    decoded = _decode_yaml_quoted_string(normalized)
-    if decoded is not None:
-        return bool(decoded.strip())
-    if normalized.startswith(("[", "{")):
-        return False
-    if re.match(r"^[^\[\]{},]+:(?:\s|$)", normalized):
-        return False
-    if _YAML_FLOW_NUMBER_PATTERN.fullmatch(normalized):
-        return False
-    return _is_non_empty_yaml_scalar_string(normalized, case_insensitive=True)
-
-
-def _parse_inline_array(value: str) -> list[str]:
-    normalized = value.strip()
-    if not (normalized.startswith("[") and normalized.endswith("]")):
-        return []
-    inner = normalized[1:-1].strip()
-    if not inner:
-        return []
-
-    items: list[str] = []
-    current: list[str] = []
-    quote: str | None = None
-    index = 0
-    while index < len(inner):
-        character = inner[index]
-        if quote == '"' and character == "\\" and index + 1 < len(inner):
-            current.extend((character, inner[index + 1]))
-            index += 2
-            continue
-        if quote == "'" and character == "'" and index + 1 < len(inner):
-            if inner[index + 1] == "'":
-                current.extend((character, character))
-                index += 2
-                continue
-        if character in {'"', "'"}:
-            if quote is None:
-                quote = character
-            elif quote == character:
-                quote = None
-            current.append(character)
-        elif character == "," and quote is None:
-            items.append("".join(current).strip())
-            current = []
-        else:
-            current.append(character)
-        index += 1
-    if quote is not None:
-        return []
-    final_item = "".join(current).strip()
-    if final_item or not items or not inner.rstrip().endswith(","):
-        items.append(final_item)
-    return items
+def _is_non_empty_string_array(value: object) -> bool:
+    return isinstance(value, list) and bool(value) and all(_is_non_empty_string(item) for item in value)
 
 
 def _decode_yaml_quoted_string(value: str) -> str | None:
@@ -769,11 +631,8 @@ def expected_invocation(
         "disable-model-invocation",
         schema,
     )
-    user_invocable = parse_frontmatter_bool(frontmatter, user_invocable_field)
-    model_invocation_enabled = not parse_frontmatter_bool(
-        frontmatter,
-        disable_model_invocation_field,
-    )
+    user_invocable = frontmatter_boolean_value(frontmatter, user_invocable_field) is True
+    model_invocation_enabled = frontmatter_boolean_value(frontmatter, disable_model_invocation_field) is not True
     if user_invocable and model_invocation_enabled:
         return "User, Auto"
     if user_invocable:

@@ -1,14 +1,15 @@
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..frontmatter import parse_frontmatter
+from ..frontmatter import lint_frontmatter, read_frontmatter_source
 from ..io import JsonObject, read_text, rel, resolve, skill_paths
 from ..registry_types import Registry
-from ..strings import normalize_value, strip_quotes
+from ..strings import normalize_value
 from .types import CheckResult, LintContext, TextContract, TextContractInventory
 
 
@@ -288,16 +289,16 @@ def check_required_file_contracts(context: LintContext) -> CheckResult:
             if not isinstance(frontmatter_contract, dict):
                 result.failures.append(f"{name}: 'frontmatter' contract must be an object")
             else:
-                frontmatter = parse_frontmatter(text)
-                if frontmatter is None:
-                    result.failures.append(f"{name}: {copy} is missing YAML frontmatter")
-                else:
+                frontmatter = lint_frontmatter(read_frontmatter_source(path), f"{name}: {copy}", result.failures)
+                if frontmatter is not None:
                     for field, expected in frontmatter_contract.items():
-                        actual = frontmatter.get(field)
-                        expected_text = strip_quotes(str(expected))
-                        if actual != expected_text:
+                        if field not in frontmatter:
+                            result.failures.append(f"{name}: {copy} is missing frontmatter field {field!r}")
+                            continue
+                        actual = frontmatter[field]
+                        if json.dumps(actual, sort_keys=True) != json.dumps(expected, sort_keys=True):
                             result.failures.append(
-                                f"{name}: {copy} frontmatter field {field!r} expected {expected_text!r}, got {actual!r}"
+                                f"{name}: {copy} frontmatter field {field!r} expected {expected!r}, got {actual!r}"
                             )
 
         contains = contract.get("contains", [])

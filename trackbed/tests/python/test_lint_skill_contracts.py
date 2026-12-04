@@ -22,6 +22,7 @@ from lint_skill_contracts.catalog import (  # noqa: E402
     skill_catalog_entries,
 )
 from lint_skill_contracts.checks.base_diff_scope import check_base_diff_scope  # noqa: E402
+from lint_skill_contracts.checks.basic import check_required_file_contracts  # noqa: E402
 from lint_skill_contracts.checks.component_catalog import check_component_catalog  # noqa: E402
 from lint_skill_contracts.checks.marker_manifest import parse_sources_manifest  # noqa: E402
 from lint_skill_contracts.checks.mechanical import check_mechanical  # noqa: E402
@@ -34,6 +35,7 @@ from lint_skill_contracts.frontmatter import (  # noqa: E402
     expected_invocation,
     frontmatter_boolean_value,
     frontmatter_type_errors,
+    frontmatter_values,
     parse_frontmatter,
 )
 from lint_skill_contracts.io import load_registry  # noqa: E402
@@ -172,11 +174,36 @@ class FrontmatterTypeContractTest(unittest.TestCase):
     def test_type_errors_match_shared_converter_fixtures(self) -> None:
         for case in FRONTMATTER_TYPE_CASES:
             with self.subTest(case=case["name"]):
-                fields = sorted(field for field, _ in frontmatter_type_errors(case["text"]))
+                fields = sorted(field for field, _ in frontmatter_type_errors(frontmatter_values(case["text"])))
                 self.assertEqual(fields, sorted(case["invalidFields"]))
 
 
 class FrontmatterContractHelpersTest(unittest.TestCase):
+    def test_required_file_contract_preserves_newlines_and_json_types(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            (root / "skill.md").write_bytes(
+                b'---\ndescription: "first\rsecond"\nuser-invocable: "true"\noptions: [true, {enabled: true}]\n---\n'
+            )
+            expected = {
+                "description": "first\rsecond",
+                "user-invocable": "true",
+                "options": [True, {"enabled": True}],
+            }
+            context = LintContext(
+                root,
+                {"required_file_contracts": [{"name": "parity", "path": "skill.md", "frontmatter": expected}]},
+                {},
+            )
+            self.assertEqual(check_required_file_contracts(context).failures, [])
+
+            expected.update(description="first second", options=[1, {"enabled": 1}])
+            expected["user-invocable"] = True
+            failures = check_required_file_contracts(context).failures
+            self.assertEqual(len(failures), 3)
+            for field in expected:
+                self.assertTrue(any(f"frontmatter field {field!r} expected" in failure for failure in failures))
+
     def test_decoded_boolean_distinguishes_false_from_missing_or_invalid(self) -> None:
         for value, expected in [
             ('"true" # enabled', True),
@@ -185,8 +212,10 @@ class FrontmatterContractHelpersTest(unittest.TestCase):
             ("[true]", None),
         ]:
             with self.subTest(value=value):
-                self.assertIs(frontmatter_boolean_value(f"---\nflag: {value}\n---\n", "flag"), expected)
-        self.assertIsNone(frontmatter_boolean_value("---\n---\n", "flag"))
+                self.assertIs(
+                    frontmatter_boolean_value(frontmatter_values(f"---\nflag: {value}\n---\n"), "flag"), expected
+                )
+        self.assertIsNone(frontmatter_boolean_value(frontmatter_values("---\n---\n"), "flag"))
 
     def test_invocation_scalar_forms_reach_readme_and_catalog(self) -> None:
         forms = [
@@ -215,7 +244,7 @@ class FrontmatterContractHelpersTest(unittest.TestCase):
 
     def assert_generated_invocation(self, fields, invocation, user_invocable, schema=None) -> None:
         text = f"---\nname: test\ndescription: Test skill\nargument-hint: '[path]'\n{fields}---\nBody.\n"
-        self.assertEqual(frontmatter_type_errors(text, schema), [])
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(text), schema), [])
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             skill_path = root / "skills/test/SKILL.md"
@@ -262,11 +291,11 @@ class FrontmatterContractHelpersTest(unittest.TestCase):
         self.assertEqual(expected_invocation(raw), "Background")
 
     def test_invalid_invocation_scalars_still_fail_type_validation(self) -> None:
-        for value in ['"maybe" # invalid', r'"\qtrue"', "[true]", "\n  - true", "null", '"true" trailing']:
+        for value in ['"maybe" # invalid', "[true]", "\n  - true", "null", '|-\n  "true"']:
             with self.subTest(value=value):
                 text = f"---\nuser-invocable: {value}\ndisable-model-invocation: {value}\n---\n"
                 self.assertEqual(
-                    {field for field, _ in frontmatter_type_errors(text)},
+                    {field for field, _ in frontmatter_type_errors(frontmatter_values(text))},
                     {"user-invocable", "disable-model-invocation"},
                 )
 
@@ -292,7 +321,7 @@ trackbed-platforms:
 """
 
         self.assertEqual(
-            frontmatter_type_errors(empty_item_with_comment),
+            frontmatter_type_errors(frontmatter_values(empty_item_with_comment)),
             [
                 (
                     "trackbed-platforms",
@@ -300,7 +329,7 @@ trackbed-platforms:
                 )
             ],
         )
-        self.assertEqual(frontmatter_type_errors(valid_items_with_comment), [])
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(valid_items_with_comment)), [])
 
     def test_type_errors_match_converter_legacy_numeric_strings(self) -> None:
         text = """---
@@ -313,7 +342,7 @@ trackbed-platforms:
 ---
 """
 
-        self.assertEqual(frontmatter_type_errors(text), [])
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(text)), [])
 
     def test_type_errors_decode_quoted_yaml_before_checking_emptiness(self) -> None:
         text = r"""---
@@ -326,7 +355,7 @@ trackbed-platforms: [codex, "\x20"]
 """
 
         self.assertEqual(
-            frontmatter_type_errors(text),
+            frontmatter_type_errors(frontmatter_values(text)),
             [
                 ("description", "a non-empty string"),
                 (
@@ -346,7 +375,7 @@ trackbed-platforms: ["claude\",code", codex]
 ---
 """
 
-        self.assertEqual(frontmatter_type_errors(text), [])
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(text)), [])
 
     def test_type_errors_read_complete_multiline_quoted_scalars(self) -> None:
         whitespace_string = """---
@@ -367,10 +396,10 @@ user-invocable: "true
 """
 
         self.assertEqual(
-            frontmatter_type_errors(whitespace_string),
+            frontmatter_type_errors(frontmatter_values(whitespace_string)),
             [("description", "a non-empty string")],
         )
-        self.assertEqual(frontmatter_type_errors(multiline_boolean), [])
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(multiline_boolean)), [])
 
         quoted_boolean_with_comment = """---
 name: test-skill
@@ -379,7 +408,7 @@ disable-model-invocation: false
 user-invocable: "true" # Remains user invocable
 ---
 """
-        self.assertEqual(frontmatter_type_errors(quoted_boolean_with_comment), [])
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(quoted_boolean_with_comment)), [])
 
     def test_type_errors_accept_a_trailing_flow_array_comma(self) -> None:
         text = """---
@@ -391,10 +420,10 @@ trackbed-platforms: [codex,]
 ---
 """
 
-        self.assertEqual(frontmatter_type_errors(text), [])
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(text)), [])
 
-    def test_type_errors_reject_non_string_flow_tags_and_aliases(self) -> None:
-        invalid_values = ['!!int "1"', "*target", "&target 1"]
+    def test_type_errors_reject_aliases_and_numeric_flow_items(self) -> None:
+        invalid_values = ["*target", "&target 1"]
 
         for value in invalid_values:
             with self.subTest(value=value):
@@ -407,7 +436,7 @@ trackbed-platforms: [codex, {value}]
 ---
 """
                 self.assertEqual(
-                    frontmatter_type_errors(text),
+                    frontmatter_type_errors(frontmatter_values(text)),
                     [
                         (
                             "trackbed-platforms",
@@ -424,7 +453,7 @@ user-invocable: true
 trackbed-platforms: [!!str 1, &target codex]
 ---
 """
-        self.assertEqual(frontmatter_type_errors(explicitly_tagged_string), [])
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(explicitly_tagged_string)), [])
 
     def test_type_errors_reject_nested_and_empty_block_array_values(self) -> None:
         nested_mapping = """---
@@ -453,8 +482,8 @@ trackbed-platforms:
             )
         ]
 
-        self.assertEqual(frontmatter_type_errors(nested_mapping), expected)
-        self.assertEqual(frontmatter_type_errors(empty_block_scalar), expected)
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(nested_mapping)), expected)
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(empty_block_scalar)), expected)
 
     def test_type_errors_accepts_an_indented_continued_string(self) -> None:
         text = """---
@@ -466,7 +495,7 @@ user-invocable: true
 ---
 """
 
-        self.assertEqual(frontmatter_type_errors(text), [])
+        self.assertEqual(frontmatter_type_errors(frontmatter_values(text)), [])
 
     def test_type_errors_rejects_a_leading_dot_number_in_a_string_array(self) -> None:
         text = """---
@@ -479,7 +508,7 @@ trackbed-platforms: [codex, .5]
 """
 
         self.assertEqual(
-            frontmatter_type_errors(text),
+            frontmatter_type_errors(frontmatter_values(text)),
             [
                 (
                     "trackbed-platforms",

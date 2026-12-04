@@ -8,7 +8,8 @@ from typing import Any
 from ..frontmatter import (
     frontmatter_string_value,
     frontmatter_type_errors,
-    parse_frontmatter,
+    lint_frontmatter,
+    read_frontmatter_source,
 )
 from ..io import read_text, rel, skill_paths
 from ..schema import DEFAULT_CONTRACT_SCHEMA, skill_frontmatter_required_fields
@@ -71,7 +72,7 @@ def check_skill_file(
 ) -> tuple[int, int | None]:
     """Check one SKILL.md and return its line count and description length."""
     relative = rel(path, context.root)
-    text = read_text(path)
+    text = read_frontmatter_source(path)
     line_count = len(text.splitlines())
     if line_count > limits.max_lines and relative not in limits.line_allowlist:
         result.failures.append(
@@ -79,16 +80,15 @@ def check_skill_file(
             "move reference material out of SKILL.md or add a registry burndown entry"
         )
 
-    frontmatter = parse_frontmatter(text)
+    frontmatter = lint_frontmatter(text, f"mechanical: {relative}", result.failures)
     if frontmatter is None:
-        result.failures.append(f"mechanical: {relative} is missing YAML frontmatter")
         return line_count, None
     for field in limits.required_fields:
         if field not in frontmatter:
             result.failures.append(f"mechanical: {relative} is missing frontmatter field {field!r}")
-    for field, expected_type in frontmatter_type_errors(text, context.schema):
+    for field, expected_type in frontmatter_type_errors(frontmatter, context.schema):
         result.failures.append(f"mechanical: {relative} frontmatter field {field!r} must be {expected_type}")
-    description = frontmatter_string_value(text, "description")
+    description = frontmatter_string_value(frontmatter, "description")
     if description is None:
         return line_count, None
     if len(description) > limits.max_description:
@@ -352,33 +352,29 @@ def check_agent_frontmatter(context: LintContext) -> CheckResult:
 
     for path in skill_paths(context.root, pattern):
         relative = rel(path, context.root)
-        text = read_text(path)
-        frontmatter = parse_frontmatter(text)
+        text = read_frontmatter_source(path)
+        frontmatter = lint_frontmatter(text, f"mechanical: {relative}", result.failures)
         if frontmatter is None:
-            result.failures.append(f"mechanical: {relative} is missing YAML frontmatter")
             continue
 
-        for field, expected_type in frontmatter_type_errors(text, context.schema, component="agent"):
+        for field, expected_type in frontmatter_type_errors(frontmatter, context.schema, component="agent"):
             result.failures.append(f"mechanical: {relative} frontmatter field {field!r} must be {expected_type}")
 
         fields = (context.schema or DEFAULT_CONTRACT_SCHEMA).get("agent_frontmatter", {}).get("fields", {})
         for field, contract in fields.items():
-            if contract.get("required") and field not in frontmatter and field not in {"name", "description"}:
+            if contract.get("required") and field not in frontmatter and field != "description":
                 result.failures.append(f"mechanical: {relative} is missing frontmatter field {field!r}")
         expected_name = path.stem
-        actual_name = frontmatter_string_value(text, "name")
-        if actual_name is None:
-            result.failures.append(f"mechanical: {relative} is missing frontmatter field 'name'")
-            continue
-        if actual_name != expected_name:
+        actual_name = frontmatter_string_value(frontmatter, "name")
+        if actual_name is not None and actual_name != expected_name:
             result.failures.append(
                 f"mechanical: {relative} frontmatter name {actual_name!r} "
                 f"does not match agent filename {expected_name!r}"
             )
-        description = frontmatter_string_value(text, "description")
-        if not isinstance(description, str) or not description.strip():
+        description = frontmatter_string_value(frontmatter, "description")
+        if "description" not in frontmatter or description is not None and not description.strip():
             result.failures.append(f"mechanical: {relative} is missing frontmatter field 'description'")
-        elif len(description) > max_description:
+        elif description is not None and len(description) > max_description:
             result.failures.append(
                 f"mechanical: {relative} description is {len(description)} chars, exceeds {max_description}"
             )

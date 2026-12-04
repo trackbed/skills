@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..frontmatter import frontmatter_boolean_value, frontmatter_string_value
+from ..frontmatter import frontmatter_boolean_value, frontmatter_string_value, lint_frontmatter, read_frontmatter_source
 from ..io import read_text, rel, skill_paths
 from ..naming import PLUGIN_NAMESPACE, qualified_name
 from .types import CheckResult, LintContext
@@ -89,16 +89,21 @@ class Finding:
     message: str
 
 
-def skill_inventory(root: Path, pattern: str) -> tuple[dict[str, SkillInfo], dict[str, str]]:
+def skill_inventory(root: Path, pattern: str, failures: list[str]) -> tuple[dict[str, SkillInfo], dict[str, str]]:
     skills: dict[str, SkillInfo] = {}
     owners: dict[str, str] = {}
     for path in skill_paths(root, pattern):
-        text = read_text(path)
-        name = qualified_name(frontmatter_string_value(text, "name") or path.parent.name)
+        frontmatter = (
+            lint_frontmatter(
+                read_frontmatter_source(path), f"invocation graph: {rel(path, root)}", failures, required=False
+            )
+            or {}
+        )
+        name = qualified_name(frontmatter_string_value(frontmatter, "name") or path.parent.name)
         directory = rel(path.parent, root)
         skills[name] = SkillInfo(
-            model_disabled=frontmatter_boolean_value(text, "disable-model-invocation") is True,
-            user_invocable=frontmatter_boolean_value(text, "user-invocable") is not False,
+            model_disabled=frontmatter_boolean_value(frontmatter, "disable-model-invocation") is True,
+            user_invocable=frontmatter_boolean_value(frontmatter, "user-invocable") is not False,
             directory=directory,
         )
         owners[directory] = name
@@ -248,7 +253,7 @@ def check_invocation_graph(context: LintContext) -> CheckResult:
     if not config:
         return result
 
-    skills, owners = skill_inventory(context.root, config.get("skill_glob", DEFAULT_SKILL_GLOB))
+    skills, owners = skill_inventory(context.root, config.get("skill_glob", DEFAULT_SKILL_GLOB), result.failures)
     allowlist = parse_allowlist(config, result)
 
     paths: set[Path] = set()
