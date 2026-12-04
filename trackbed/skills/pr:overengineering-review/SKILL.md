@@ -47,7 +47,7 @@ Use the shared plugin script to resolve the base branch and build the unified ch
 
 Two opt-in flags keep this review's deterministic preparation inside the tested helper:
 
-- `--exclude-review-artifacts` drops every repository-root path matching the plugin's canonical review-artifact list (`hooks/confirm-review-artifacts.txt`) from the returned scope. Generated review reports are workflow state, never implementation input.
+- `--exclude-review-artifacts` drops root and nested paths matching the plugin's canonical review-artifact list (`hooks/confirm-review-artifacts.txt`) from the returned scope.
 - `--require-local-artifact OVERENGINEERING_REVIEW_OVERVIEW.md` stops the run unless that path is absent or an untracked, regular, non-symlink local file. A tracked, staged, or otherwise changed copy is branch-controlled input and must not be trusted as previous-review state. This check is fail-closed and runs before any scope is returned.
 
 ```bash

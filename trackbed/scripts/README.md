@@ -39,6 +39,12 @@ Each file below is listed in `sharedRuntimeFor` and ships in the converted Codex
 | `visual_evidence_images.py` | `discovery:interview`, `visual:decisions` | `tests/python/test_visual_decisions_build.py` |
 | `worktree-tree-id.sh` | `verify:run`, `code:refactor-opportunities`, `code:outside-view`, `code:agent-readiness` | `tests/worktree-tree-id.bats` |
 
+### Protected review artifact filter
+
+`review-artifact-patterns.sh --without-protected-artifacts` reads NUL-delimited repository-relative paths and writes the paths that survive the filter, in input order and with NUL delimiters. It fails if the protected list is missing or empty, or if the last input path lacks its NUL terminator.
+
+The commit hook, review collector, and refactor pass use the bundled list by default. `CONFIRM_REVIEW_ARTIFACT_LIST_FILE` overrides the commit hook's list. All three use Bash `case` glob matching. A pattern without a slash matches the basename in any directory. A pattern with a slash matches the entire path or a suffix starting after a directory separator.
+
 ## Maintainer Tools
 
 Each file below stays out of `sharedRuntimeFor`. No shipped skill, agent, or hook may depend on it.

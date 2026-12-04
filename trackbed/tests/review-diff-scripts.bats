@@ -402,15 +402,15 @@ PY
 @test "collect-review-diff excludes canonical review artifacts only when asked" {
 	local expected
 	printf 'committed\n' >committed.txt
-	git add committed.txt
+	mkdir -p docs
+	printf 'nested\n' >docs/REVIEW_OVERVIEW.md
+	git add committed.txt docs/REVIEW_OVERVIEW.md
 	git commit -m "feature commit" >/dev/null
 
 	printf 'report\n' >REVIEW_OVERVIEW.md
 	printf 'plan\n' >PR_PLAN_W03A_EXAMPLE.md
 	printf 'baseline\n' >QA_BASELINE.json
 	printf 'source\n' >REVIEW_OVERVIEW_helper.md
-	mkdir -p docs
-	printf 'nested\n' >docs/REVIEW_OVERVIEW.md
 
 	run "$SCRIPT_DIR/collect-review-diff.sh"
 	[ "$status" -eq 0 ]
@@ -423,11 +423,19 @@ PY
 	run "$SCRIPT_DIR/collect-review-diff.sh" --exclude-review-artifacts
 	[ "$status" -eq 0 ]
 	eval "$output"
-	# Exact entries and glob entries drop; a near-miss name and a same-named
-	# file nested below the root stay in scope as ordinary changed content.
-	expected="$(printf '%s\n' committed.txt docs/REVIEW_OVERVIEW.md \
-		REVIEW_OVERVIEW_helper.md | sort)"
+	expected="$(printf '%s\n' committed.txt REVIEW_OVERVIEW_helper.md | sort)"
 	[ "$CHANGED_FILES" = "$expected" ]
+}
+
+@test "collect-review-diff retains a rename source when its destination is protected" {
+	mkdir docs
+	git mv tracked.txt docs/REVIEW_OVERVIEW.md
+	git commit -m "Move tracked file" >/dev/null
+
+	run "$SCRIPT_DIR/collect-review-diff.sh" --exclude-review-artifacts
+	[ "$status" -eq 0 ]
+	eval "$output"
+	[ "$CHANGED_FILES" = tracked.txt ]
 }
 
 @test "collect-review-diff never lists an untracked visual report page" {
@@ -781,7 +789,7 @@ for name in untracked:
 for name in ["REVIEW_OVERVIEW.md", "REVIEW_OVERVIEW.html", "sibling/REVIEW_OVERVIEW.md"]:
     (root / name).write_text("report\n")
 
-expected = {committed, staged, unstaged, *untracked, "sibling/REVIEW_OVERVIEW.md"}
+expected = {committed, staged, unstaged, *untracked}
 for flags in [[], ["--exclude-review-artifacts"],
               ["--exclude-review-artifacts", "--require-local-artifact", "REVIEW_OVERVIEW.md"]]:
     results = []
@@ -789,7 +797,7 @@ for flags in [[], ["--exclude-review-artifacts"],
         result = subprocess.run([collector, "--format", "json", *flags], cwd=cwd,
                                 capture_output=True, check=True)
         data = json.loads(result.stdout)
-        want = expected if flags else expected | {"REVIEW_OVERVIEW.md"}
+        want = expected if flags else expected | {"REVIEW_OVERVIEW.md", "sibling/REVIEW_OVERVIEW.md"}
         assert set(data["changed_files"]) == want, data
         assert len(data["changed_files"]) == len(want), data
         results.append(data)

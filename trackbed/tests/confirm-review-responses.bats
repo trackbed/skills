@@ -817,10 +817,13 @@ REVIEW_SUMMARY.md"
 }
 
 @test "blocks git commit when PR plan artifact matching glob is staged" {
-	mock_git_staged "PR_PLAN_ADD_API_ERROR_HANDLING.md"
-	run run_hook "git commit -m 'plan staged'"
-	is_blocked
-	[[ "$output" == *"PR_PLAN_ADD_API_ERROR_HANDLING.md"* ]] || false
+	local artifact
+	for artifact in PR_PLAN_ADD_API_ERROR_HANDLING.md docs/review/PR_PLAN_NESTED.md; do
+		mock_git_staged "$artifact"
+		run run_hook "git commit -m 'plan staged'"
+		is_blocked
+		[[ "$output" == *"$artifact"* ]] || false
+	done
 }
 
 @test "blocks git commit when QA_REPORT.md is staged" {
@@ -1590,11 +1593,13 @@ CUSTOM_REVIEW.md
 siw/CUSTOM_LOG.md
 EOF
 	export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$custom_list"
-	mock_git_staged "siw/CUSTOM_LOG.md"
-
-	run run_hook "git commit -m 'custom artifact'"
-	is_blocked
-	[[ "$output" == *"siw/CUSTOM_LOG.md"* ]] || false
+	local artifact
+	for artifact in siw/CUSTOM_LOG.md docs/siw/CUSTOM_LOG.md; do
+		mock_git_staged "$artifact"
+		run run_hook "git commit -m 'custom artifact'"
+		is_blocked
+		[[ "$output" == *"$artifact"* ]] || false
+	done
 }
 
 @test "falls back to REVIEW_OVERVIEW.md when configured list file is missing" {
