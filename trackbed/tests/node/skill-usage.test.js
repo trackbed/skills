@@ -14,9 +14,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * @param {string[]} args
  * @param {NodeJS.ProcessEnv} [env]
+ * @param {string} [cwd]
  */
-function runUsage(args, env) {
+function runUsage(args, env, cwd) {
   return spawnSync(process.execPath, [SCRIPT, ...args], {
+    cwd,
     encoding: "utf8",
     env: env ? { ...process.env, ...env } : process.env,
     maxBuffer: 5 * MIB,
@@ -197,6 +199,14 @@ test("rejects invalid CLI arguments with usage before producing output", () => {
       error: /scan requires at least one file or directory path/,
     },
     {
+      args: ["scan", "--file", "--", "transcript.jsonl"],
+      error: /Unknown option for scan: --file/,
+    },
+    {
+      args: ["report", "--file", "--json"],
+      error: /Missing value for --file/,
+    },
+    {
       args: ["report", "--json=true"],
       error: /Unknown option for report: --json/,
     },
@@ -217,6 +227,46 @@ test("rejects invalid CLI arguments with usage before producing output", () => {
     assert.match(result.stderr, error);
     assert.match(result.stderr, /^Usage:/m);
   }
+});
+
+test("scan treats arguments after -- as literal paths", async (t) => {
+  const root = await tempDir(t);
+  const files = ["-export.jsonl", "--file=transcript.jsonl"];
+  const content = "<command-name>/trackbed:qa</command-name>";
+  for (const [index, file] of files.entries()) {
+    await writeUsageLines(path.join(root, file), [
+      { type: "user", session_id: `s${index}`, message: { content } },
+    ]);
+  }
+
+  const result = runUsage(["scan", "--json", "--", ...files], undefined, root);
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  const [row] = JSON.parse(result.stdout);
+  assert.equal(row.skill, "trackbed:qa");
+  assert.equal(row.total, 2);
+});
+
+test("report accepts a dash-prefixed path as a split --file value", async (t) => {
+  const root = await tempDir(t);
+  const file = "-usage.jsonl";
+  await writeUsageLines(path.join(root, file), [
+    {
+      recordedAt: "2026-07-01T10:00:00.000Z",
+      sessionId: "s1",
+      skill: "trackbed:qa",
+      kind: "explicit",
+    },
+  ]);
+
+  const result = runUsage(
+    ["report", "--file", file, "--json"],
+    undefined,
+    root,
+  );
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  const [row] = JSON.parse(result.stdout);
+  assert.equal(row.skill, "trackbed:qa");
+  assert.equal(row.total, 1);
 });
 
 test("escapes control characters in CLI usage errors", () => {

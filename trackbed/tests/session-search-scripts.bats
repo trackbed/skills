@@ -107,6 +107,17 @@ JSONL
   [[ "$output" == *'"session": "codex-test-session"'* ]] || false
 }
 
+@test "extract-metadata accepts dash-prefixed cwd and keyword values" {
+  write_codex_session
+  sed 's/demo-repo/-archive repo/g; s/Please debug/Please -debug/' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/archive.jsonl"
+
+  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter '-archive repo' --keyword -debug "$TEST_DIR/archive.jsonl"
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'"session": "codex-test-session"'* ]] || false
+  [[ "$output" == *'"match_count": 1'* ]] || false
+}
+
 @test "extract-metadata validates arguments before displaying help" {
   run python3 "$SCRIPTS/extract-metadata.py" --help
   [ "$status" -eq 0 ]

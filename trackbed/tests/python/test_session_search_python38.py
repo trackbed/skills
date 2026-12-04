@@ -1,7 +1,9 @@
 """Minimum-runtime smoke tests for the session-search extractors."""
 
+import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -26,6 +28,23 @@ class SessionSearchPython38Tests(unittest.TestCase):
                     check=False,
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_metadata_treats_arguments_after_delimiter_as_files(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            filenames = ["--cwd-filter=unmatched.jsonl", "session.jsonl"]
+            for filename in filenames:
+                (Path(tmp_dir) / filename).write_text("", encoding="utf-8")
+
+            result = subprocess.run(
+                [sys.executable, "-B", str(SCRIPTS / "extract-metadata.py"), "--", *filenames],
+                cwd=tmp_dir,
+                input="",
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["files_processed"], 2)
 
     def test_shared_transcript_interfaces(self):
         result = subprocess.run(

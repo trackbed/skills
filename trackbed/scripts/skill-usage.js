@@ -201,7 +201,7 @@ function printHelp(exitCode) {
   const help = `Usage:
   scripts/skill-usage.js record [--file <path>]
   scripts/skill-usage.js report [--file <path>] [--since <duration|date>] [--kind <explicit|tool|all>] [--platform <claude-code|codex|unknown|all>] [--plugin-version <version|unknown|all>] [--json] [--limit <n>] [--strict]
-  scripts/skill-usage.js scan <file-or-dir...> [--since <duration|date>] [--json] [--limit <n>] [--strict]
+  scripts/skill-usage.js scan [--since <duration|date>] [--json] [--limit <n>] [--strict] [--] <file-or-dir...>
   scripts/skill-usage.js cost [--file <path>] [--projects <dir>] [--since <duration|date>] [--json] [--limit <n>] [--strict]
   scripts/skill-usage.js decisions [--file <path>] [--projects <dir>] [--since <duration|date>] [--until <duration|date>] [--plugin-version <version|unknown|all>] [--json] [--strict]
 
@@ -213,6 +213,8 @@ counters. Use --strict to return a non-zero status when diagnostics occur.
 JSONL inputs stream incrementally with individual records limited to 1 MiB.
 Whole-document JSON and plaintext compatibility input is limited to 1 MiB
 per file.
+
+Pass -- before scan paths that start with a dash.
 
 Report warns on stderr when the last 7 days hold under a quarter of the
 weekly median of the 8 weeks before them: recording may have stopped.
@@ -253,9 +255,14 @@ Examples:
 function parseArgs(command, args, options) {
   /** @type {ParsedArgs} */
   const parsed = { paths: [] };
+  let pathsOnly = false;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
-    if (!arg.startsWith("-")) {
+    if (command === "scan" && arg === "--" && !pathsOnly) {
+      pathsOnly = true;
+      continue;
+    }
+    if (pathsOnly || !arg.startsWith("-")) {
       if (command !== "scan" || !arg) {
         throw new Error(`Unexpected argument for ${command}: ${arg}`);
       }
@@ -276,7 +283,12 @@ function parseArgs(command, args, options) {
     }
 
     const value = separator === -1 ? args[++i] : arg.slice(separator + 1);
-    if (!value || (separator === -1 && value.startsWith("-"))) {
+    const isPathOption = option === "file" || option === "projects";
+    const optionPrefix = isPathOption ? "--" : "-";
+    if (
+      !value ||
+      (separator === -1 && (value.startsWith(optionPrefix) || value === "-h"))
+    ) {
       throw new Error(`Missing value for ${name}`);
     }
     if (
