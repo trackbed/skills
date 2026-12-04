@@ -145,6 +145,7 @@ assert_text_row() {
 	assert_json_query '.required[] | select(.name == "jq" and .status == "ok" and .version == "jq-1.7")'
 	assert_json_query '.required[] | select(.name == "python3" and .status == "ok" and .version == "Python 3.12.0")'
 	assert_json_query '.required[] | select(.name == "node" and .status == "ok" and .version == "v22.0.0")'
+	assert_json_query '.recommended[] | select(.name == "Python helpers" and .status == "ok" and .version == "Python 3.12.0")'
 	assert_json_query '.recommended[] | select(.name == "npm" and .status == "ok" and .version == "10.0.0")'
 	assert_json_query '.optional[] | select(.name == "bats" and .status == "ok" and .version == "Bats 1.11.0")'
 	assert_json_query '.integrations[] | select(.name == "Linear" and .status == "manual-check")'
@@ -276,9 +277,10 @@ assert_text_row() {
 	[[ "$output" == *"[ok]      git"* ]] || false
 	[[ "$output" == *"[missing] jq"* ]] || false
 	[[ "$output" == *"[missing] python3"* ]] || false
-	[[ "$output" == *"install: Install Python 3.10+"* ]] || false
+	[[ "$output" == *"install: Install Python 3.8+ for hooks"* ]] || false
 	[[ "$output" == *"[missing] node"* ]] || false
-	[[ "$output" == *"install: Install Node.js 18+"* ]] || false
+	[[ "$output" == *"install: Install Node.js 20+"* ]] || false
+	[[ "$output" == *"[missing] Python helpers"*"install: Install Python 3.10+ for helpers that require it"* ]] || false
 	[[ "$output" == *"[missing] gh"* ]] || false
 	[[ "$output" == *"install: brew install gh"* ]] || false
 	[[ "$output" == *"Branch:                  test-branch"* ]] || false
@@ -288,27 +290,38 @@ assert_text_row() {
 @test "reports required runtimes below their minimum versions" {
 	setup_core_path
 	create_fake_tool "jq" "jq-1.7"
-	create_fake_tool "python3" "Python 3.9.0"
-	create_fake_tool "node" "v17.0.0"
+	create_fake_tool "python3" "Python 3.7.0"
+	create_fake_tool "node" "v19.0.0"
 
 	run env PATH="$FAKE_BIN" "$BASH_PATH" "$SCRIPT" --json
 
 	[ "$status" -eq 0 ]
-	assert_json_query '.required[] | select(.name == "python3" and .status == "outdated" and .version == "Python 3.9.0")'
-	assert_json_query '.required[] | select(.name == "node" and .status == "outdated" and .version == "v17.0.0")'
+	assert_json_query '.required[] | select(.name == "python3" and .status == "outdated" and .version == "Python 3.7.0")'
+	assert_json_query '.required[] | select(.name == "node" and .status == "outdated" and .version == "v19.0.0")'
 }
 
 @test "accepts runtimes at their exact minimum versions" {
 	setup_core_path
 	create_fake_tool "jq" "jq-1.7"
-	create_fake_tool "python3" "Python 3.10.0"
-	create_fake_tool "node" "v18.0.0"
+	create_fake_tool "python3" "Python 3.8.0"
+	create_fake_tool "node" "v20.0.0"
 
 	run env PATH="$FAKE_BIN" "$BASH_PATH" "$SCRIPT" --json
 
 	[ "$status" -eq 0 ]
-	assert_json_query '.required[] | select(.name == "python3" and .status == "ok" and .version == "Python 3.10.0")'
-	assert_json_query '.required[] | select(.name == "node" and .status == "ok" and .version == "v18.0.0")'
+	assert_json_query '.required[] | select(.name == "python3" and .status == "ok" and .version == "Python 3.8.0")'
+	assert_json_query '.required[] | select(.name == "node" and .status == "ok" and .version == "v20.0.0")'
+	assert_json_query '.recommended[] | select(.name == "Python helpers" and .status == "outdated" and .version == "Python 3.8.0")'
+}
+
+@test "accepts Python helpers at their exact minimum version" {
+	setup_core_path
+	create_fake_tool "python3" "Python 3.10.0"
+
+	run env PATH="$FAKE_BIN" "$BASH_PATH" "$SCRIPT" --json
+
+	[ "$status" -eq 0 ]
+	assert_json_query '.recommended[] | select(.name == "Python helpers" and .status == "ok" and .version == "Python 3.10.0")'
 }
 
 @test "reports runtime probe failures separately from outdated versions" {

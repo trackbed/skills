@@ -5,7 +5,7 @@ on:
 
 jobs:
   hooks:
-    name: Run hook tests (${{ matrix.os }}, ${{ matrix.bash }})
+    name: Run hook tests (${{ matrix.os }}, ${{ matrix.bash }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -13,12 +13,19 @@ jobs:
         include:
           - os: ubuntu-latest
             bash: system
+            node: 20
+            bats_jobs: 4
+          - os: ubuntu-latest
+            bash: system
+            node: 26
             bats_jobs: 4
           - os: macos-latest
             bash: system
+            node: 20
             bats_jobs: 3
           - os: macos-latest
             bash: modern
+            node: 20
             bats_jobs: 3
     steps:
       - name: Checkout
@@ -32,7 +39,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 20
+          node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: package-lock.json
 

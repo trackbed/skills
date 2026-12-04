@@ -93,8 +93,8 @@ The plugin needs no other plugin and no MCP server for basic use. Use a current 
 | `bash` | Hook runtime | Pre-installed on macOS and Linux. On native Windows, use Git Bash; PowerShell alone cannot run the hooks. |
 | `git` | Version control | Pre-installed on most systems |
 | `jq` | Auto-format hook JSON parsing | `brew install jq` (macOS) / `apt install jq` (Linux) |
-| `python3` | The safety, update-check, skill-usage-stats, and Conductor slash-command hooks; finalizing `--visual` report pages | Install Python 3.10+ |
-| `node` | Local skill-usage recording; running a command typed at the start of a Conductor chat | Install Node.js 18+ |
+| `python3` | The safety, update-check, skill-usage-stats, and Conductor slash-command hooks. Some helpers also use Python, including `--visual` report finalization. | System Python 3.8+ for hooks. Use Python 3.10+ for helpers that require it. |
+| `node` | Code review completion, local skill-usage recording, and running commands typed at the start of a Conductor chat | Install Node.js 20+ |
 
 The enabled safety hooks block Bash tool calls when Python is unavailable. Without Python, the `update-check`, usage-recording, and `conductor-slash-command` hooks stay silent. Without Node.js, the usage-recording hook records a diagnostic and otherwise stays silent, and `conductor-slash-command` does nothing. The `update-check` hook uses Python file locking and uses `curl` only to check for available updates. If hooks cannot run in your environment, disable them with `/trackbed:hooks:toggle`.
 
@@ -106,7 +106,7 @@ The enabled safety hooks block Bash tool calls when Python is unavailable. Witho
 | Linear workflows | Authenticated Linear MCP server |
 | Browser QA and live product review | Claude in Chrome, Chrome DevTools, or Playwright MCP |
 | Recoverable cleanup in autonomous workflows, and the `trash` alternative that `block-rm-rf` recommends | `brew install trash` (macOS) / `apt install trash-cli` (Linux) |
-| Codex checkout installs | Node.js 18+, npm, and the Codex CLI (`npm install -g @openai/codex`). Python 3.10+ only when the plugin's committed frontmatter manifest is missing or out of date, such as after editing skill or agent frontmatter in a checkout |
+| Codex checkout installs | Node.js 20+, npm, and the Codex CLI (`npm install -g @openai/codex`). Python 3.10+ only when the plugin's committed frontmatter manifest is missing or out of date, such as after editing skill or agent frontmatter in a checkout |
 | Project verification and formatting | The target project's own build, test, type-check, and formatter tools, such as `nx`, `dotnet`, `prettier`, `eslint`, or `tsc` |
 | Nx workspace tools in `/trackbed:verify:run` | Nx MCP |
 | Up-to-date library documentation | Context7 MCP |

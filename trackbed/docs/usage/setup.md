@@ -22,7 +22,7 @@ Use it after you install the plugin, when a skill fails because a tool may be mi
 ## What you get
 
 - The first line tells you whether the environment is `Ready`, `Ready with optional gaps`, or `Blocked`, and why. If blocked, it names the required tool to fix first.
-- A report in four groups. `Required` covers Bash, Git, `jq`, Python 3.10+, and Node.js 18+. `Recommended` covers tools for common Pull Request, verification, and conversion workflows, such as `gh`. `Optional` covers tools that only some skills need. `Context` covers the repository, the Conductor workspace, the cached plugin versions, the auto-update setting, and whether a newer release has been recorded.
+- `Required` covers Bash, Git, `jq`, system `python3` 3.8+ for hooks, and Node.js 20+. `Recommended` covers tools for common Pull Request, verification, and conversion workflows, such as `gh`. Its `Python helpers` row checks for Python 3.10+ for helpers that require it. `Optional` covers tools that only some skills need. `Context` covers the repository, the Conductor workspace, the cached plugin versions, the auto-update setting, and whether a newer release has been recorded.
 - An install command for each missing tool, as a suggestion. The skill does not run it.
 - `manual-check` for integrations it cannot inspect from the shell, such as the Linear and Figma connectors.
 - Cleanup notes after the tool results, such as a `.context/` folder that Git does not ignore, or an available plugin update with the commands to install it. The skill does not act on them.
