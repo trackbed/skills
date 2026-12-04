@@ -26,6 +26,7 @@ LABEL_TOKEN_RE = re.compile(
 )
 ATTACHMENT_PATH_RE = re.compile(r"^[A-Za-z0-9._/ -]+$")
 ACTIVE_STATUSES = {"TODO", "READY", "IN_PROGRESS", "BLOCKED", "DRIFTED", "STALE"}
+CLAIM_PRIOR_STATUSES = {"TODO", "READY", "BLOCKED"}
 ALL_STATUSES = ACTIVE_STATUSES | {"MISSING", "DONE", "SUPERSEDED"}
 RECOVERY_STATUSES = {"DRIFTED", "STALE"}
 TERMINAL_WORKFLOW_STAGES = {"COMPLETE", "PUBLISHED_BLOCKED"}
@@ -69,6 +70,15 @@ CHECKPOINT_FIELDS = (
     "Checkpoint head",
     "Checkpoint tree",
     "Scope paths",
+)
+PULL_REQUEST_RESULT_FIELDS = (
+    "Pull Request number",
+    "Pull Request URL",
+    "Pull Request repository",
+    "Pull Request state",
+    "Pull Request base ref",
+    "Pull Request head branch",
+    "Pull Request head OID",
 )
 
 
@@ -924,16 +934,12 @@ def classify_archive_status_repair(plan_status: str, index_status: str, text: st
     if plan_status == index_status:
         return None
 
-    if (
-        plan_status in ACTIVE_STATUSES
-        and index_status in ACTIVE_STATUSES
-        and workflow_state is None
-        and execution_result is None
-    ):
-        if index_status == "IN_PROGRESS" and plan_status in {"TODO", "READY", "BLOCKED"}:
+    if workflow_state is None and execution_result is None:
+        if plan_status == "IN_PROGRESS" and index_status in CLAIM_PRIOR_STATUSES:
+            return "plan_from_index"
+        if index_status == "IN_PROGRESS" and plan_status in CLAIM_PRIOR_STATUSES:
             # The previous workflow wrote the plan first when rolling back a claim.
             return "index_from_plan"
-        return "plan_from_index"
     if (
         plan_status == "DONE"
         and index_status == "IN_PROGRESS"
@@ -942,11 +948,15 @@ def classify_archive_status_repair(plan_status: str, index_status: str, text: st
         and execution_result
     ):
         return "index_from_plan"
-    raise ValidationError("INDEX_PLAN_MISMATCH", "Archived plan and index statuses disagree.")
+    raise ValidationError(
+        "INDEX_PLAN_MISMATCH",
+        "Archived plan and index statuses disagree and do not identify an interrupted executor transition.",
+        {"plan_status": plan_status, "index_status": index_status},
+    )
 
 
 def validate_completion_repair(
-    context: GitContext, metadata: PlanMetadata, text: str, validated: ValidatedInput
+    context: GitContext, metadata: PlanMetadata, text: str, validated: ValidatedInput, scope_paths: list[str]
 ) -> dict[str, object]:
     workflow_state = section(text, "## Workflow State")
     execution_result = section(text, "## Execution Result")
@@ -967,7 +977,6 @@ def validate_completion_repair(
         "Branch": branch,
         "Checkpoint head": completion_commit,
     }
-    scope_paths, _ = validate_scope(context, text, validated.scope_mode)
     if (
         not all(checkpoint.values())
         or any(checkpoint[field] != value for field, value in expected.items())
@@ -987,6 +996,20 @@ def validate_completion_repair(
             "COMPLETION_RECORD_INVALID",
             "Terminal workflow state must match the archive, scope, and completion commit.",
         )
+    if publication == "open Pull Request":
+        pr = {field: workflow_field(result_fields, field) for field in PULL_REQUEST_RESULT_FIELDS}
+        if (
+            not all(pr.values())
+            or not re.fullmatch(r"[1-9][0-9]*", pr["Pull Request number"] or "")
+            or pr["Pull Request state"] not in {"OPEN", "MERGED"}
+            or pr["Pull Request base ref"] != checkpoint["Base branch"]
+            or pr["Pull Request head branch"] != branch
+            or pr["Pull Request head OID"] != completion_commit
+        ):
+            raise ValidationError(
+                "COMPLETION_RECORD_INVALID",
+                "Terminal repair requires a complete Pull Request identity matching the checkpoint.",
+            )
     base = checkpoint["Base commit"]
     tree = checkpoint["Checkpoint tree"]
     assert base is not None and tree is not None and completion_commit is not None
@@ -1451,6 +1474,18 @@ def read_validated_plan(
         validated = validate_archive(context, state, metadata, text, check_prerequisites=not archive_only)
     if validated.status_repair is not None:
         assert validated.index_row is not None
+        if archive_only:
+            raise ValidationError("INDEX_PLAN_MISMATCH", "Archive scope requires matching plan and index statuses.")
+        index_path = state.absolute_path.with_name("PR_PLAN_INDEX.md").relative_to(context.repo_root).as_posix()
+        for path in (state.relative_path, index_path):
+            ignored = git_run(context, ["check-ignore", "-q", "--", path], check=False)
+            if ignored.returncode == 1:
+                raise ValidationError(
+                    "ARCHIVE_NOT_IGNORED", "Status repair requires ignored archive files.", {"path": path}
+                )
+            if ignored.returncode != 0:
+                raise ValidationError("CHECK_IGNORE_FAILED", "Git could not verify that the archive is ignored.")
+        scope_paths, _ = validate_scope(context, text, validated.scope_mode)
         details: dict[str, object] = {
             "verified": True,
             "plan_status": metadata.status,
@@ -1458,7 +1493,7 @@ def read_validated_plan(
             "repair": validated.status_repair,
         }
         if metadata.status == "DONE":
-            details["completion"] = validate_completion_repair(context, metadata, text, validated)
+            details["completion"] = validate_completion_repair(context, metadata, text, validated, scope_paths)
         raise ValidationError(
             "STATUS_REPAIR_REQUIRED",
             "Archived plan has a verified status mismatch; skill-owned atomic repair is required.",
@@ -1522,6 +1557,8 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
     terminal_execution_result = section(text, "## Execution Result") if terminal_retry_required else None
     if terminal_retry_required and not terminal_execution_result:
         raise ValidationError("TERMINAL_RESULT_MISSING", "A DONE plan requires one non-empty Execution Result.")
+    terminal_workflow = section(text, "## Workflow State") if terminal_retry_required else None
+    terminal_stage = workflow_field(mask_fenced_blocks(terminal_workflow), "Stage") if terminal_workflow else None
     if terminal_retry_required:
         completion_resume, checkpoint = False, None
     else:
@@ -1604,6 +1641,7 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
         "ship_mode": bool(args.ship),
         "terminal_retry_required": terminal_retry_required,
         "terminal_execution_result": terminal_execution_result,
+        "terminal_workflow_stage": terminal_stage if terminal_stage in TERMINAL_WORKFLOW_STAGES else None,
         "prerequisites": list(metadata.blocked_by),
         "prerequisite_records": [record.as_json() for record in prerequisite_records],
         "prerequisite_evidence": [record.as_json() for record in prerequisite_evidence],

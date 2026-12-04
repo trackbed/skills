@@ -264,7 +264,7 @@ Exit `0` proves the selected scope retains the landed state. Exit `1` means late
    - status update
    - verification-result update
 
-   An exact-tier **Merged Plan Branch Evidence** `DONE` on a plan that is not `IN_PROGRESS`, with its Execution Result write, is a status update. Merged-branch candidates and `IN_PROGRESS` transitions always require confirmation. So does every move to `SUPERSEDED`, including a **Resolved Outside the Plan** proposal. Leaving `DONE` or `SUPERSEDED` always requires explicit confirmation to reopen the named plan and move it to the proposed status.
+   An exact-tier **Merged Plan Branch Evidence** `DONE` on a plan that is not `IN_PROGRESS`, with its Execution Result write, is a status update. Merged-branch candidates and `IN_PROGRESS` transitions always require confirmation. So does every move to `SUPERSEDED`, including a **Resolved Outside the Plan** proposal. Apply the terminal reopening rule in **Apply the status lifecycle** even with `--auto`.
 
 5. `--auto` must never bypass confirmation for any of these six exclusions:
    - scope expansion
@@ -277,9 +277,9 @@ Exit `0` proves the selected scope retains the landed state. Exit `1` means late
 
 ## 5. Update and Verify Planning Artifacts
 
-1. When auto-allowed or confirmed, update only planning artifacts:
+1. When auto-allowed or confirmed, update only planning artifacts. For a plan-to-PR archive, take the executor's archive directory lock in the single Python process that writes the files. Open `PLAN_ROOT` without following symlinks and take an exclusive nonblocking `fcntl.flock` on its directory descriptor. Hold it from the final starting-hash and status checks through all replacements and read-back. If the lock is held or a target changed, stop and reclassify the current plan set before proposing another write.
    - Update `PR_PLAN_INDEX.md` with status, drift, dependency, impact/leverage, and recommended-order changes.
-   - Whenever an update-scoped index row changes lifecycle status, update the matching existing plan header's `Status:` field in the same write. `MISSING` remains index-only. Never update an unscoped plan header, and update a `DONE` or `SUPERSEDED` header only after the explicit reopening or annotation required above.
+   - Whenever an update-scoped index row changes lifecycle status, update the matching existing plan header's `Status:` field in the same write. `MISSING` remains index-only. Never update an unscoped plan header. A terminal status change requires explicit reopening even when the user separately approved an annotation.
    - For an explicitly confirmed reopen into an active status, move any prior `## Workflow State` and `## Execution Result` out of the plan as part of the status change. Preserve their contents as history in the index's reconcile notes and verify the plan no longer carries the previous execution as active state.
    - Refresh current-state excerpts and other evidence content only in `DRIFTED` or `STALE` plan files whose live evidence can be safely re-read and whose scope remains valid.
    - Add review-fix notes only where they make the existing implementation, verification, completion, or maintenance guidance accurate.

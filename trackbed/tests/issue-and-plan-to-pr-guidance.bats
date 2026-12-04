@@ -143,9 +143,6 @@ load 'test_helper/common'
     grep -qF "\`{proven-base-commit}..{checkpoint-head}\`" "$attachment"
     grep -qF "Prove the terminal head from at least one authoritative ref" "$attachment"
     grep -qF "exactly one \`Recovery\` payload" "$attachment"
-    grep -qF "With only a remote branch, require a manual Pull Request creation payload" "$attachment"
-    grep -qF "When exactly one same-repository open Pull Request now exists" "$attachment"
-    grep -qF "atomically update only the archived publication state and execution-result Pull Request number" "$attachment"
     grep -qF "No companion rejection data was supplied with this attached plan." "$rejections_asset"
     grep -qF "**Input mode:** standalone attachment" "$index_asset"
 	    grep -qF "for a detached generated attachment, defer runtime readiness to Step 4" "$skill"
@@ -305,10 +302,23 @@ load 'test_helper/common'
   assert_required_text "$skill" 'replace `{active-plan}` first, and replace `{active-index}` last as the authoritative commit point'
   assert_required_text "$skill" 'replace the authoritative index first, then replace the plan.'
   assert_required_text "$skill" 'Put the header, Execution Result, and terminal Workflow State in the same plan sibling.'
+  assert_required_text "$skill" 'Set the selected plan header and matching index row to `DONE`.'
   assert_required_text "$skill" 'Replace the plan first as the completion commit point, then replace the index.'
   assert_required_text "$skill" 'For `details.repair: plan_from_index`, change only the selected plan header to `details.index_status`.'
   assert_required_text "$skill" 'For `details.repair: index_from_plan`, change only the matching index row to `details.plan_status`.'
   assert_required_text "$skill" 'pass its validated archive identity, checkpoint, result, and scope to the read-only terminal retry proofs in `references/attachment-input.md` before updating the index.'
+}
+
+@test "terminal repair checks live publication and binds open pull requests consistently" {
+  local skill="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/SKILL.md"
+  local attachment="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/references/attachment-input.md"
+
+  assert_required_text "$skill" 'For generated input with a non-null `terminal_workflow_stage`, use the same terminal proofs and Pull Request binding rules'
+  assert_required_text "$attachment" 'independently prove the exact remote branch and all Pull Requests for the exact plan branch are absent before repairing the index'
+  assert_required_text "$attachment" 'allowing only a recorded `OPEN` Pull Request to advance to `MERGED` with all identity fields intact'
+  assert_required_text "$attachment" 'verify the manual creation URL from the validated repository and branch'
+  assert_required_text "$attachment" 'In a normal terminal retry, atomically bind the proven open Pull Request in the archived publication and execution-result fields under the Archive Status Write Lock.'
+  assert_required_text "$attachment" 'During pre-repair validation, keep the proof read-only.'
 }
 
 @test "breakdown findings loads intake and generation detail at the owning phases" {
@@ -701,7 +711,8 @@ load 'test_helper/common'
   assert_required_text "$breakdown/SKILL.md" 'changes that always require confirmation, including reopening a terminal plan'
   assert_required_text "$breakdown/assets/index-template.md" "$reopen_rule"
   assert_required_text "$breakdown/references/reconcile-workflow.md" "$reopen_rule"
-  assert_required_text "$breakdown/references/reconcile-workflow.md" 'Leaving `DONE` or `SUPERSEDED` always requires explicit confirmation to reopen the named plan and move it to the proposed status.'
+  assert_required_text "$breakdown/references/reconcile-workflow.md" 'Apply the terminal reopening rule in **Apply the status lifecycle** even with `--auto`.'
+  assert_required_text "$breakdown/references/reconcile-workflow.md" 'Hold it from the final starting-hash and status checks through all replacements and read-back.'
 }
 
 @test "breakdown plans pin current behavior before restructuring untested code" {

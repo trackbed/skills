@@ -1073,20 +1073,14 @@ EOF
 
 @test "validator reports an archived status-only mismatch for skill-owned repair" {
 	write_plan "$REPO/source.md" A01A TODO
-	archive="$(write_archive "$REPO/source.md" READY)"
-	python3 - "$archive/PR_PLAN_INDEX.md" <<'PY'
-from pathlib import Path
-import sys
-
-path = Path(sys.argv[1])
-path.write_text(path.read_text().replace("| `A01A` | READY |", "| `A01A` | TODO |", 1))
-PY
+	archive="$(write_archive "$REPO/source.md" IN_PROGRESS)"
+	sed -i.bak 's/| IN_PROGRESS |/| TODO |/' "$archive/PR_PLAN_INDEX.md"
 
 	run python3 "$VALIDATOR" --repo-root "$REPO" "$archive/PR_PLAN_A01A_VALIDATE_PLAN_STATE.md"
 
 	assert_error STATUS_REPAIR_REQUIRED
 	[ "$(json_get error.details.verified)" = "true" ]
-	[ "$(json_get error.details.plan_status)" = "READY" ]
+	[ "$(json_get error.details.plan_status)" = "IN_PROGRESS" ]
 	[ "$(json_get error.details.index_status)" = "TODO" ]
 }
 
@@ -1161,7 +1155,20 @@ EOF
 					fi
 					printf '\n- **Completion commit:** `%s`\n' "$result_head" >>"$plan"
 					printf -- '- **Final branch:** `%s`\n' "$branch" >>"$plan"
-					if [ "$stage" = PUBLISHED_BLOCKED ]; then
+					if [ "$result" = open_pr ]; then
+						cat >>"$plan" <<EOF
+- **Publication state:** open Pull Request
+- **Pull Request number:** 12
+- **Pull Request URL:** https://github.com/example/plans/pull/12
+- **Pull Request repository:** example/plans
+- **Pull Request state:** OPEN
+- **Pull Request base ref:** main
+- **Pull Request head branch:** $branch
+- **Pull Request head OID:** $result_head
+EOF
+					elif [ "$result" = missing_pr ]; then
+						printf -- '- **Publication state:** open Pull Request\n' >>"$plan"
+					elif [ "$stage" = PUBLISHED_BLOCKED ]; then
 						cat >>"$plan" <<'EOF'
 - **Publication state:** remote branch only
 - **Blocker:** Pull Request creation failed.
@@ -1195,7 +1202,13 @@ EOF
 			if [ "$expected" = index_from_plan ]; then
 				if [ "$plan_status" = DONE ]; then
 					[ "$(json_get error.details.completion.plan_branch)" = "$branch" ]
+					[ "$(json_get error.details.completion.plan_set_id)" = "$set_id" ]
+					[ "$(json_get error.details.completion.selected_basename)" = "$(basename "$plan")" ]
+					[ "$(json_get error.details.completion.scope_mode)" = exact-files ]
 					[ "$(json_get error.details.completion.scope_paths.0)" = tracked.txt ]
+					[ "$(printf '%s' "$output" | jq -r '.error.details.completion.checkpoint["Checkpoint head"]')" = "$completion_head" ]
+					[ "$(printf '%s' "$output" | jq -r '.error.details.completion.checkpoint["Checkpoint tree"]')" = "$completion_tree" ]
+					[[ "$(json_get error.details.completion.execution_result)" == *"$completion_head"* ]] || false
 				fi
 				sed -i.bak "s/| $index_status |/| $plan_status |/" "$archive/PR_PLAN_INDEX.md"
 				run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
@@ -1204,6 +1217,7 @@ EOF
 				[ "$(json_get facts.index_status)" = "$plan_status" ]
 				if [ "$plan_status" = DONE ]; then
 					[ "$(json_get facts.terminal_retry_required)" = true ]
+					[ "$(json_get facts.terminal_workflow_stage)" = "$stage" ]
 				fi
 			fi
 		done <<'CASES'
@@ -1211,11 +1225,13 @@ IN_PROGRESS READY none none absent plan_from_index
 READY IN_PROGRESS none none absent index_from_plan
 TODO IN_PROGRESS none none absent index_from_plan
 DONE IN_PROGRESS COMPLETE full present index_from_plan
+DONE IN_PROGRESS COMPLETE full open_pr index_from_plan
 DONE IN_PROGRESS PUBLISHED_BLOCKED full present index_from_plan
 DONE IN_PROGRESS COMPLETE full absent INDEX_PLAN_MISMATCH
 DONE IN_PROGRESS COMPLETE full empty INDEX_PLAN_MISMATCH
 DONE IN_PROGRESS COMPLETE partial present COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE full mismatched COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS COMPLETE full missing_pr COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE scope_mismatch present COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE nonexistent present COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS PUBLISHED_BLOCKED wrong_tree present COMPLETION_RECORD_INVALID
@@ -1229,6 +1245,10 @@ READY DONE none none absent INDEX_PLAN_MISMATCH
 READY MISSING none none absent INDEX_PLAN_MISMATCH
 IN_PROGRESS READY IMPLEMENTED full absent INDEX_PLAN_MISMATCH
 IN_PROGRESS READY none none empty INDEX_PLAN_MISMATCH
+STALE IN_PROGRESS none none absent INDEX_PLAN_MISMATCH
+STALE READY none none absent INDEX_PLAN_MISMATCH
+IN_PROGRESS DRIFTED none none absent INDEX_PLAN_MISMATCH
+READY TODO none none absent INDEX_PLAN_MISMATCH
 CASES
 	done
 }
@@ -1275,15 +1295,56 @@ CASES
 	assert_error PREREQUISITE_NOT_DONE
 }
 
+@test "generated archive requires scope and ignored files before returning a repair" {
+	local archive="$REPO/.context/code-plan-to-pr/ps-$BASE_COMMIT/plans"
+	local plan="$archive/PR_PLAN_W01A_VALIDATE_PLAN_STATE.md"
+	mkdir -p "$archive"
+	write_root_index READY
+	mv "$REPO/PR_PLAN_INDEX.md" "$REPO/PR_PLAN_REJECTIONS.md" "$archive/"
+	write_plan "$plan" W01A IN_PROGRESS ../outside.txt
+
+	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_error SCOPE_PATH_INVALID
+
+	write_plan "$plan" W01A IN_PROGRESS
+	run python3 "$ARCHIVE_VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_error INDEX_PLAN_MISMATCH
+
+	git -C "$REPO" add -f "$archive/PR_PLAN_INDEX.md"
+	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_error ARCHIVE_NOT_IGNORED
+}
+
+@test "generated archive recovers both sides of a blocked plan claim" {
+	local archive="$REPO/.context/code-plan-to-pr/ps-$BASE_COMMIT/plans"
+	local plan="$archive/PR_PLAN_W02A_VALIDATE_PLAN_STATE.md"
+	mkdir -p "$archive"
+	write_plan "$archive/PR_PLAN_W01A_VALIDATE_PLAN_STATE.md" W01A READY
+
+	write_dependent_root_index READY BLOCKED
+	mv "$REPO/PR_PLAN_INDEX.md" "$REPO/PR_PLAN_REJECTIONS.md" "$archive/"
+	write_plan "$plan" W02A IN_PROGRESS tracked.txt W01A
+	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_error STATUS_REPAIR_REQUIRED
+	[ "$(json_get error.details.repair)" = plan_from_index ]
+
+	write_dependent_root_index READY IN_PROGRESS
+	mv "$REPO/PR_PLAN_INDEX.md" "$archive/"
+	write_plan "$plan" W02A BLOCKED tracked.txt W01A
+	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_error STATUS_REPAIR_REQUIRED
+	[ "$(json_get error.details.repair)" = index_from_plan ]
+}
+
 @test "status repair is withheld until archive source binding passes" {
 	write_plan "$REPO/source.md" A01A TODO
-	archive="$(write_archive "$REPO/source.md" READY)"
+	archive="$(write_archive "$REPO/source.md" IN_PROGRESS)"
 	python3 - "$archive/PR_PLAN_INDEX.md" "$archive/PR_PLAN_A01A_VALIDATE_PLAN_STATE.md" <<'PY'
 from pathlib import Path
 import sys
 
 index = Path(sys.argv[1])
-index.write_text(index.read_text().replace("| `A01A` | READY |", "| `A01A` | TODO |", 1))
+index.write_text(index.read_text().replace("| `A01A` | IN_PROGRESS |", "| `A01A` | TODO |", 1))
 plan = Path(sys.argv[2])
 plan.write_text(plan.read_text().replace("- Everything else.", "- Counterfeit archive boundary.", 1))
 PY
