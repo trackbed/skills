@@ -41,29 +41,52 @@ JSONL
 }
 
 @test "extract-metadata rejects unknown and abbreviated options" {
-	run python3 "$SCRIPTS/extract-metadata.py" --key debug
-	[ "$status" -eq 2 ]
-	[[ "$output" == *"usage:"*"unrecognized arguments:"*"--key"* ]] || false
+  run python3 "$SCRIPTS/extract-metadata.py" --key debug
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"unrecognized arguments:"*"--key"* ]] || false
+}
+
+@test "extract-metadata accepts repeated filters between transcript paths" {
+  write_codex_session
+  sed 's/demo-repo/other-repo/g; s/codex-test-session/other-session/g' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/other.jsonl"
+
+  run python3 "$SCRIPTS/extract-metadata.py" "$TEST_DIR/codex.jsonl" \
+    --cwd-filter demo-repo --cwd-filter other-repo "$TEST_DIR/other.jsonl"
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'"session": "codex-test-session"'* ]] || false
+  [[ "$output" == *'"session": "other-session"'* ]] || false
+  [[ "$output" == *'"files_processed": 2'* ]] || false
 }
 
 @test "extract-metadata rejects stray positionals" {
-	run python3 "$SCRIPTS/extract-metadata.py" --keyword debug extra
-	[ "$status" -eq 2 ]
-	[[ "$output" == *"usage:"*"expected a .jsonl file"* ]] || false
+  run python3 "$SCRIPTS/extract-metadata.py" --keyword debug extra
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"expected a .jsonl file"* ]] || false
+}
+
+@test "extract-metadata validates arguments before displaying help" {
+  run python3 "$SCRIPTS/extract-metadata.py" --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"usage:"* ]] || false
+
+  run python3 "$SCRIPTS/extract-metadata.py" --help --key
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"unrecognized arguments: --key"* ]] || false
 }
 
 @test "extract-metadata rejects missing option values" {
-	run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter --keyword debug
-	[ "$status" -eq 2 ]
-	[[ "$output" == *"usage:"*"--cwd-filter: expected one argument"* ]] || false
+  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter --keyword debug
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"--cwd-filter: expected one argument"* ]] || false
 
-	run python3 "$SCRIPTS/extract-metadata.py" --keyword
-	[ "$status" -eq 2 ]
-	[[ "$output" == *"usage:"*"--keyword: expected one argument"* ]] || false
+  run python3 "$SCRIPTS/extract-metadata.py" --keyword
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"--keyword: expected one argument"* ]] || false
 
-	run python3 "$SCRIPTS/extract-metadata.py" --keyword=
-	[ "$status" -eq 2 ]
-	[[ "$output" == *"usage:"*"--keyword: expected a non-empty value"* ]] || false
+  run python3 "$SCRIPTS/extract-metadata.py" --keyword=
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"--keyword: expected a non-empty value"* ]] || false
 }
 
 @test "extract-skeleton writes redacted scratch output" {

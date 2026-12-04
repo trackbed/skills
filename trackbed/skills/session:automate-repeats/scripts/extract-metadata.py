@@ -440,7 +440,10 @@ def non_empty(value: str) -> str:
     return value
 
 
-parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
+parser = argparse.ArgumentParser(
+    description="Extract session metadata from JSONL transcripts.", allow_abbrev=False, add_help=False
+)
+parser.add_argument("-h", "--help", action="store_true", help="show this help message and exit")
 parser.add_argument("--cwd-filter", action="append", type=non_empty, default=[], help="filter by working directory")
 parser.add_argument("--keyword", type=non_empty, help="match comma-separated keywords")
 parser.add_argument("files", nargs="*", help="JSONL transcript files (default: read stdin)")
@@ -448,12 +451,15 @@ args = parser.parse_intermixed_args()
 for filepath in args.files:
     if not filepath.endswith(".jsonl"):
         parser.error(f"expected a .jsonl file, got {filepath!r}")
+if args.help:
+    parser.print_help()
+    sys.exit(0)
 
 cwd_filters = expand_cwd_filters(args.cwd_filter)
 keywords = [keyword for keyword in args.keyword.split(",") if keyword] if args.keyword else []
 
 if args.files:
-    # Batch mode: isolate every file so later valid sessions always survive.
+    # Continue processing the batch after individual transcript read or parse errors.
     processed = 0
     parse_errors = 0
     read_errors = 0

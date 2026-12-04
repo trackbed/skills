@@ -68,33 +68,40 @@ const SCAN_PRUNED_DIRS = new Set([
   "node_modules",
 ]);
 
-/** @type {Record<"record" | "report" | "scan" | "cost" | "decisions", Exclude<keyof ParsedArgs, "paths">[]>} */
-const COMMAND_OPTIONS = {
-  record: ["file"],
-  report: [
-    "file",
-    "since",
-    "kind",
-    "platform",
-    "plugin-version",
-    "json",
-    "limit",
-    "strict",
-  ],
-  scan: ["since", "json", "limit", "strict"],
-  cost: ["file", "projects", "since", "json", "limit", "strict"],
-  decisions: [
-    "file",
-    "projects",
-    "since",
-    "until",
-    "plugin-version",
-    "json",
-    "strict",
-  ],
+/** @satisfies {Record<string, {options: Exclude<keyof ParsedArgs, "paths">[], run: (args: ParsedArgs) => void | Promise<void>}>} */
+const COMMANDS = {
+  record: { options: ["file"], run: record },
+  report: {
+    options: [
+      "file",
+      "since",
+      "kind",
+      "platform",
+      "plugin-version",
+      "json",
+      "limit",
+      "strict",
+    ],
+    run: report,
+  },
+  scan: { options: ["since", "json", "limit", "strict"], run: scan },
+  cost: {
+    options: ["file", "projects", "since", "json", "limit", "strict"],
+    run: cost,
+  },
+  decisions: {
+    options: [
+      "file",
+      "projects",
+      "since",
+      "until",
+      "plugin-version",
+      "json",
+      "strict",
+    ],
+    run: decisions,
+  },
 };
-
-class UsageError extends Error {}
 
 /**
  * @typedef {Object} ParsedArgs
@@ -154,39 +161,32 @@ async function main() {
     command === "-h"
   ) {
     if (args.length > 0) {
-      throw new UsageError(`Unexpected argument for ${command}: ${args[0]}`);
+      console.error(`Unexpected argument for ${command}: ${args[0]}`);
+      printHelp(1);
+      return;
     }
     printHelp(0);
     return;
   }
 
-  if (command === "record") {
-    record(args);
+  const selected = Object.entries(COMMANDS).find(
+    ([name]) => name === command,
+  )?.[1];
+  if (!selected) {
+    console.error(`Unknown command: ${command}`);
+    printHelp(1);
     return;
   }
 
-  if (command === "report") {
-    await report(args);
+  let parsed;
+  try {
+    parsed = parseArgs(command, args, selected.options);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    printHelp(1);
     return;
   }
-
-  if (command === "scan") {
-    await scan(args);
-    return;
-  }
-
-  if (command === "cost") {
-    await cost(args);
-    return;
-  }
-
-  if (command === "decisions") {
-    await decisions(args);
-    return;
-  }
-
-  console.error(`Unknown command: ${command}`);
-  printHelp(1);
+  await selected.run(parsed);
 }
 
 /** @param {number} exitCode */
@@ -234,22 +234,23 @@ Examples:
 `;
   const stream = exitCode === 0 ? process.stdout : process.stderr;
   stream.write(help);
-  process.exit(exitCode);
+  process.exitCode = exitCode;
 }
 
 /**
- * @param {keyof typeof COMMAND_OPTIONS} command
+ * @param {string} command
  * @param {string[]} args
+ * @param {Exclude<keyof ParsedArgs, "paths">[]} options
  * @returns {ParsedArgs}
  */
-function parseArgs(command, args) {
+function parseArgs(command, args, options) {
   /** @type {ParsedArgs} */
   const parsed = { paths: [] };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (!arg.startsWith("-")) {
       if (command !== "scan" || !arg) {
-        throw new UsageError(`Unexpected argument for ${command}: ${arg}`);
+        throw new Error(`Unexpected argument for ${command}: ${arg}`);
       }
       parsed.paths.push(arg);
       continue;
@@ -257,23 +258,30 @@ function parseArgs(command, args) {
 
     const separator = arg.indexOf("=");
     const name = separator === -1 ? arg : arg.slice(0, separator);
-    const option = COMMAND_OPTIONS[command].find((key) => `--${key}` === name);
-    if (!option) {
-      throw new UsageError(`Unknown option for ${command}: ${name}`);
+    const option = options.find((key) => `--${key}` === name);
+    const isSwitch = option === "json" || option === "strict";
+    if (!option || (isSwitch && separator !== -1)) {
+      throw new Error(`Unknown option for ${command}: ${name}`);
     }
-    if (option === "json" || option === "strict") {
-      if (separator !== -1) {
-        throw new UsageError(`${name} does not take a value`);
-      }
+    if (isSwitch) {
       parsed[option] = true;
       continue;
     }
 
     const value = separator === -1 ? args[++i] : arg.slice(separator + 1);
     if (!value || (separator === -1 && value.startsWith("-"))) {
-      throw new UsageError(`Missing value for ${name}`);
+      throw new Error(`Missing value for ${name}`);
+    }
+    if (
+      option === "platform" &&
+      !["all", "unknown", PLATFORM_CLAUDE_CODE, PLATFORM_CODEX].includes(value)
+    ) {
+      throw new Error(`Unknown platform: ${value}`);
     }
     parsed[option] = value;
+  }
+  if (command === "scan" && parsed.paths.length === 0) {
+    throw new Error("scan requires at least one file or directory path");
   }
   return parsed;
 }
@@ -297,9 +305,8 @@ function readStdin() {
   return fs.readFileSync(0, "utf8");
 }
 
-/** @param {string[]} args */
-function record(args) {
-  const parsed = parseArgs("record", args);
+/** @param {ParsedArgs} parsed */
+function record(parsed) {
   let inputText;
   try {
     inputText = readStdin();
@@ -701,15 +708,9 @@ function appendJsonLines(file, records) {
   fs.appendFileSync(file, lines, { mode: 0o600 });
 }
 
-/** @param {string[]} args */
-async function report(args) {
-  const parsed = parseArgs("report", args);
+/** @param {ParsedArgs} parsed */
+async function report(parsed) {
   const platform = parsed.platform ?? "all";
-  if (
-    !["all", "unknown", PLATFORM_CLAUDE_CODE, PLATFORM_CODEX].includes(platform)
-  ) {
-    throw new UsageError(`Unknown platform: ${platform}`);
-  }
   const file = usageFile(parsed);
   const since = parseSince(parsed.since);
   const kind = parsed.kind || "all";
@@ -788,15 +789,11 @@ async function report(args) {
   applyStrictMode(parsed, diagnostics);
 }
 
-/** @param {string[]} args */
-async function scan(args) {
-  const parsed = parseArgs("scan", args);
+/** @param {ParsedArgs} parsed */
+async function scan(parsed) {
   const since = parseSince(parsed.since);
   const limit = parsed.limit == null ? null : Number(parsed.limit);
 
-  if (parsed.paths.length === 0) {
-    throw new UsageError("scan requires at least one file or directory path");
-  }
   if (limit != null && (!Number.isInteger(limit) || limit < 1)) {
     throw new Error(`Invalid --limit value: ${parsed.limit}`);
   }
@@ -836,11 +833,10 @@ async function scan(args) {
   applyStrictMode(parsed, diagnostics);
 }
 
-/** @param {string[]} args */
-async function cost(args) {
+/** @param {ParsedArgs} parsed */
+async function cost(parsed) {
   // Loaded here so the per-prompt `record` hook path never pays for it.
   const costReport = require("./lib/skill-usage-cost");
-  const parsed = parseArgs("cost", args);
   const file = usageFile(parsed);
   const since = parseSince(parsed.since);
   const limit = parsed.limit == null ? null : Number(parsed.limit);
@@ -887,12 +883,11 @@ async function cost(args) {
   applyStrictMode(parsed, diagnostics);
 }
 
-/** @param {string[]} args */
-async function decisions(args) {
+/** @param {ParsedArgs} parsed */
+async function decisions(parsed) {
   // Loaded here so the per-prompt `record` hook path never pays for them.
   const decisionReport = require("./lib/skill-usage-decision-requests");
   const { indexTranscripts } = require("./lib/skill-usage-cost");
-  const parsed = parseArgs("decisions", args);
   const file = usageFile(parsed);
   const filters = {
     since: parseSince(parsed.since),
@@ -1779,7 +1774,6 @@ async function runCli() {
     await main();
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
-    if (error instanceof UsageError) printHelp(1);
     process.exitCode = 1;
   }
 }

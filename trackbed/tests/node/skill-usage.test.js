@@ -174,8 +174,8 @@ test("rejects invalid CLI arguments with usage before producing output", () => {
       error: /Unknown option for report: --sine/,
     },
     {
-      args: ["scan", "--sine", "transcript.jsonl"],
-      error: /Unknown option for scan: --sine/,
+      args: ["scan", "transcript.jsonl", "--file=usage.jsonl"],
+      error: /Unknown option for scan: --file/,
     },
     {
       args: ["cost", "--platform=codex"],
@@ -196,9 +196,16 @@ test("rejects invalid CLI arguments with usage before producing output", () => {
       args: ["scan", "--json"],
       error: /scan requires at least one file or directory path/,
     },
-    { args: ["report", "--json=true"], error: /--json does not take a value/ },
+    {
+      args: ["report", "--json=true"],
+      error: /Unknown option for report: --json/,
+    },
     {
       args: ["report", "--platform", "cursor"],
+      error: /Unknown platform: cursor/,
+    },
+    {
+      args: ["report", "--platform=cursor", "--platform=codex", "--json"],
       error: /Unknown platform: cursor/,
     },
   ];
