@@ -50,7 +50,8 @@
    ```bash
    DEFAULT_BRANCH=$(env GH_PROMPT_DISABLED=1 gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name' 2> /dev/null || true)
    if [ -n "$DEFAULT_BRANCH" ]; then
-     NONINTERACTIVE_GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes"
+     . "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+     NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1
      env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never GIT_SSH_COMMAND="$NONINTERACTIVE_GIT_SSH_COMMAND" \
        git fetch origin "refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/$DEFAULT_BRANCH" 2> /dev/null || true
      DEFAULT_TEMPLATE_REF="origin/$DEFAULT_BRANCH"

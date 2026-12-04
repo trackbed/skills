@@ -102,7 +102,7 @@ Read the guideline keyword glossary from `references/guideline-keywords.md`.
 Read the context-gathering procedure from `references/context-gathering.md` and apply every step in that document before continuing. It covers:
 
 - **2.1 Git Changes Analysis** — diff between current branch and `origin/$BASE_BRANCH`, file categorization, optional GitHub tool use.
-- **2.1.5 GitHub PR Template Analysis** — supported GitHub template locations, template selection, and template-following constraints.
+- **2.1.5 GitHub PR Template Analysis** — supported GitHub template locations, template selection, and template-following constraints. Run the lookup in Bash with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh`.
 - **2.2 Commit History Analysis** — commit log and message bodies, narrative arc extraction.
 - **2.3 Linear Issue Context** — branch-name parsing, optional Linear integration lookup, divergence tracking.
 - **2.4 Code Structure Analysis** — scope (frontend/backend/full-stack), change characteristics, breaking-change indicators, runtime dependencies, revert effects.
