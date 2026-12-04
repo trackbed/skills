@@ -313,6 +313,7 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
         "---",
         '"${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh" --strict',
         '[ -x "${CLAUDE_PLUGIN_ROOT:-}/skills/demo:run/scripts/run.sh" ]',
+        "Run /build-plugin:item-2.",
         "Use AskUserQuestion to ask about scope.",
         "",
       ].join("\n"),
@@ -343,6 +344,22 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
     await writeFile(
       path.join(pluginRoot, "commands", "demo-command.md"),
       "---\nname: Demo Command\ndescription: Runs a demo command.\n---\nRun it.\n",
+    );
+    await writeFile(
+      path.join(pluginRoot, "commands", "00-extra-demo.md"),
+      "---\nname: 工具\n---\nRun the extra demo.\n",
+    );
+    await writeFile(
+      path.join(pluginRoot, "commands", "item-2.md"),
+      "Run the existing second item.\n",
+    );
+    await writeFile(
+      path.join(pluginRoot, "skills", "item", "SKILL.md"),
+      "---\nname: item\ndescription: Runs the first item.\n---\nRun the first item.\n",
+    );
+    await writeFile(
+      path.join(pluginRoot, "agents", "extra-reviewer.md"),
+      "---\nname: 審査\ndescription: Reviews the extra demo.\n---\nReview it.\n",
     );
     await writeFile(
       path.join(pluginRoot, "scripts", "collect-review-diff.sh"),
@@ -405,7 +422,7 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
       built.pluginRoot,
       path.join(outputRoot, "plugins", "build-plugin"),
     );
-    assert.equal(built.skillCount, 3);
+    assert.equal(built.skillCount, 7);
     assert.deepEqual(
       JSON.parse(await readText(path.join(outputRoot, MARKETPLACE_MANIFEST))),
       {
@@ -438,9 +455,7 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
     const skillsRoot = path.join(built.pluginRoot, "skills");
     const rootExpression =
       "${CODEX_HOME:-$HOME/.codex}/plugins/cache/build-plugin/build-plugin/3.1.4";
-    const skill = await readText(
-      path.join(skillsRoot, "build-plugin:demo:run", "SKILL.md"),
-    );
+    const skill = await readText(path.join(skillsRoot, "demo:run", "SKILL.md"));
     assert.match(
       skill,
       new RegExp(
@@ -449,12 +464,13 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
     );
     assert.ok(
       skill.includes(
-        `[ -x "${rootExpression}/skills/build-plugin:demo:run/scripts/run.sh" ]`,
+        `[ -x "${rootExpression}/skills/demo:run/scripts/run.sh" ]`,
       ),
     );
     assert.doesNotMatch(skill, /AskUserQuestion|CLAUDE_PLUGIN_ROOT/);
+    assert.match(skill, /Run \$build-plugin:item-2\./);
     const notes = await readText(
-      path.join(skillsRoot, "build-plugin:demo:run", "references", "notes.md"),
+      path.join(skillsRoot, "demo:run", "references", "notes.md"),
     );
     assert.equal(
       notes,
@@ -462,33 +478,34 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
     );
     assert.equal(
       await pathExists(
-        path.join(
-          skillsRoot,
-          "build-plugin:demo:run",
-          "references",
-          "sources-snapshot",
-        ),
+        path.join(skillsRoot, "demo:run", "references", "sources-snapshot"),
       ),
       false,
       "fetched source snapshots never ship",
     );
     assert.equal(
-      await readText(
-        path.join(skillsRoot, "build-plugin:demo:run", "scripts", "run.sh"),
-      ),
+      await readText(path.join(skillsRoot, "demo:run", "scripts", "run.sh")),
       "#!/bin/sh\necho run\n",
     );
     assert.match(
-      await readText(
-        path.join(skillsRoot, "build-plugin:demo-reviewer", "SKILL.md"),
-      ),
-      /^---\nname: build-plugin:demo-reviewer\n/,
+      await readText(path.join(skillsRoot, "demo-reviewer", "SKILL.md")),
+      /^---\nname: demo-reviewer\n/,
     );
     assert.match(
-      await readText(
-        path.join(skillsRoot, "build-plugin:demo-command", "SKILL.md"),
-      ),
-      /^---\nname: build-plugin:demo-command\n/,
+      await readText(path.join(skillsRoot, "demo-command", "SKILL.md")),
+      /^---\nname: demo-command\n/,
+    );
+    assert.match(
+      await readText(path.join(skillsRoot, "item-2", "SKILL.md")),
+      /Run the existing second item\./,
+    );
+    assert.match(
+      await readText(path.join(skillsRoot, "item-3", "SKILL.md")),
+      /Run the extra demo\./,
+    );
+    assert.match(
+      await readText(path.join(skillsRoot, "item-4", "SKILL.md")),
+      /Review it\./,
     );
 
     const executable = async (/** @type {string} */ relativePath) =>
@@ -506,7 +523,7 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
       {
         entrypoint: path.join(
           "skills",
-          "build-plugin:demo:run",
+          "demo:run",
           "scripts",
           "validate-plan-state.py",
         ),
@@ -590,10 +607,7 @@ test("build marks manual-only skills and commands explicit-only for Codex", asyn
       .filter((skill) => skill.allowImplicitInvocation === false)
       .map((skill) => skill.name)
       .sort();
-    assert.deepEqual(explicitOnly, [
-      "policy-plugin:kramme:demo:manual",
-      "policy-plugin:manual-command",
-    ]);
+    assert.deepEqual(explicitOnly, ["kramme:demo:manual", "manual-command"]);
 
     const built = await buildCodexMarketplace(
       path.join(root, "marketplace"),
@@ -608,11 +622,7 @@ test("build marks manual-only skills and commands explicit-only for Codex", asyn
         name,
       );
     }
-    for (const name of [
-      "policy-plugin:kramme:demo:auto",
-      "policy-plugin:auto-command",
-      "policy-plugin:demo-reviewer",
-    ]) {
+    for (const name of ["kramme:demo:auto", "auto-command", "demo-reviewer"]) {
       assert.equal(
         await pathExists(path.join(skillsRoot, name, "SKILL.md")),
         true,
@@ -625,9 +635,7 @@ test("build marks manual-only skills and commands explicit-only for Codex", asyn
       );
     }
     assert.match(
-      await readText(
-        path.join(skillsRoot, "policy-plugin:kramme:demo:manual", "SKILL.md"),
-      ),
+      await readText(path.join(skillsRoot, "kramme:demo:manual", "SKILL.md")),
       /^disable-model-invocation: true$/m,
       "the Claude frontmatter key is still preserved",
     );

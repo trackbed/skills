@@ -1061,14 +1061,14 @@ test("conversion preserves skill and generated command frontmatter contracts", (
   });
 
   const skill = parseGeneratedSkill(bundle.skillDirs[0].content).data;
-  assert.equal(skill.name, "contract-plugin:demo-skill");
+  assert.equal(skill.name, "demo-skill");
   assert.deepEqual(skill["allowed-tools"], ["Read", "Edit(src/**)"]);
   assert.equal(skill["disable-model-invocation"], false);
   assert.equal(skill["user-invocable"], true);
   assert.deepEqual(skill["trackbed-platforms"], ["codex"]);
 
   const generated = parseGeneratedSkill(bundle.generatedSkills[0].content).data;
-  assert.equal(generated.name, "contract-plugin:kramme:demo-command");
+  assert.equal(generated.name, "kramme:demo-command");
   assert.deepEqual(generated["allowed-tools"], ["Read", "Edit(src/**)"]);
   assert.equal(generated["disable-model-invocation"], true);
   assert.equal(generated["user-invocable"], true);
@@ -1142,11 +1142,11 @@ test("transformer filters non-codex skills and paired commands before conversion
 
   assert.deepEqual(
     bundle.skillDirs.map((skill) => skill.name),
-    ["demo-plugin:Codex Tool"],
+    ["Codex Tool"],
   );
   assert.deepEqual(
     bundle.generatedSkills.map((skill) => skill.name),
-    ["demo-plugin:extra-command"],
+    ["extra-command"],
   );
   assert.equal(bundle.knownCommands.has("demo-plugin:codex-tool"), true);
   assert.equal(bundle.knownCommands.has("demo-plugin:extra-command"), true);
@@ -1249,12 +1249,38 @@ test("transformer exposes documented Codex generated surface fields", () => {
   assert.deepEqual(bundle.codexPlugin.manifest.mcpServers, mcpServers);
   assert.deepEqual(
     bundle.generatedSkills.map((skill) => skill.name),
-    ["demo-plugin:extra-command"],
+    ["extra-command"],
   );
   assert.deepEqual(
     bundle.agentSkills.map((skill) => skill.name),
-    ["demo-plugin:reviewer"],
+    ["reviewer"],
   );
+});
+
+test("a leading hyphen in a copied skill name does not hide a legacy command", () => {
+  const bundle = convertClaudeToCodex({
+    agents: [],
+    commands: [
+      {
+        body: "Run the legacy check.",
+        name: "check",
+        sourcePath: "/plugin/commands/check.md",
+      },
+    ],
+    manifest: { name: "fixture-plugin", version: "1.0.0" },
+    root: "/plugin",
+    skills: [
+      {
+        body: "Run /fixture-plugin:check.",
+        name: "-check",
+        sourceDir: "/plugin/skills/-check",
+      },
+    ],
+  });
+
+  assert.equal(bundle.skillDirs[0].name, "-check");
+  assert.equal(bundle.generatedSkills[0]?.name, "check");
+  assert.match(bundle.skillDirs[0].content, /\$fixture-plugin:check\./);
 });
 
 test("agent transformations use collision-resolved skill names", () => {
@@ -1292,7 +1318,7 @@ test("agent transformations use collision-resolved skill names", () => {
 
   assert.deepEqual(
     bundle.agentSkills.map((skill) => skill.name),
-    ["fixture-plugin:support-reviewer-2", "fixture-plugin:review-coordinator"],
+    ["support-reviewer-2", "review-coordinator"],
   );
   assert.match(
     bundle.agentSkills[1].content,
