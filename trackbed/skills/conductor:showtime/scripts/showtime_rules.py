@@ -8,9 +8,13 @@ repository, a network, or Conductor.
 from __future__ import annotations
 
 import re
+import sys
 from collections.abc import Callable, Iterable
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from review_threads import classify_thread, login  # noqa: E402
 
 Json = dict[str, Any]
 
@@ -131,16 +135,6 @@ def driving_chat(chats: list[Json]) -> Json | None:
     return ranked[0] if ranked else None
 
 
-def _login(node: Json) -> str | None:
-    author = node.get("author")
-    return author.get("login") if isinstance(author, dict) else None
-
-
-def _is_bot(node: Json) -> bool:
-    author = node.get("author")
-    return isinstance(author, dict) and author.get("__typename") == "Bot"
-
-
 def summarize_threads(threads: list[Json], pr_author: str | None) -> Json:
     """Count the unresolved review threads by who must act, as `trackbed:pr:shape-up` sorts them.
 
@@ -150,21 +144,9 @@ def summarize_threads(threads: list[Json], pr_author: str | None) -> Json:
     """
     counts = {"ai": 0, "human": 0, "answered": 0, "unclassified": 0}
     for thread in threads:
-        if thread.get("isResolved"):
-            continue
-        connection = thread.get("comments") or {}
-        comments = [node for node in connection.get("nodes") or [] if isinstance(node, dict)]
-        feedback = [node for node in comments if _login(node) != pr_author and not node.get("isMinimized")]
-        if not feedback:
-            counts["unclassified"] += 1
-            continue
-        if not all(_is_bot(node) for node in feedback):
-            counts["human"] += 1
-            continue
-        latest = max(str(node.get("createdAt")) for node in feedback)
-        truncated = bool((connection.get("pageInfo") or {}).get("hasNextPage"))
-        answered = any(_login(node) == pr_author and str(node.get("createdAt")) > latest for node in comments)
-        counts["answered" if answered and not truncated else "ai"] += 1
+        kind, _ = classify_thread(thread, pr_author)
+        if kind != "resolved":
+            counts[kind] += 1
     return counts
 
 
@@ -183,31 +165,31 @@ def feedback_facts(decision: str | None, comments: list[Json], reviews: list[Jso
         return isinstance(author, dict) and author.get("__typename") == "User" and author.get("login") != pr_author
 
     answered_at = max(
-        [str(node["createdAt"]) for node in comments if _login(node) == pr_author and node.get("createdAt")]
+        [str(node["createdAt"]) for node in comments if login(node) == pr_author and node.get("createdAt")]
         + [
             str(node["submittedAt"])
             for node in reviews
-            if _login(node) == pr_author and node.get("submittedAt") and str(node.get("body") or "").strip()
+            if login(node) == pr_author and node.get("submittedAt") and str(node.get("body") or "").strip()
         ],
         default="",
     )
     latest: dict[str, tuple[str, str]] = {}
     for node in reviews:
         if is_person(node) and node.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
-            login, at = str(_login(node)), str(node.get("submittedAt"))
-            if at >= latest.get(login, ("", ""))[0]:
-                latest[login] = (at, str(node["state"]))
+            reviewer, at = str(login(node)), str(node.get("submittedAt"))
+            if at >= latest.get(reviewer, ("", ""))[0]:
+                latest[reviewer] = (at, str(node["state"]))
     requesting = sorted(login for login, (_, state) in latest.items() if state == "CHANGES_REQUESTED")
     people: set[str] = set()
     for node in comments:
         if is_person(node) and not node.get("isMinimized") and str(node.get("createdAt")) > answered_at:
-            people.add(str(_login(node)))
+            people.add(str(login(node)))
     for node in reviews:
         asks = node.get("state") == "CHANGES_REQUESTED" or (
             node.get("state") in ("APPROVED", "COMMENTED") and str(node.get("body") or "").strip()
         )
         if is_person(node) and asks and str(node.get("submittedAt")) > answered_at:
-            people.add(str(_login(node)))
+            people.add(str(login(node)))
     return {
         "changes_requested": decision == "CHANGES_REQUESTED" or bool(requesting),
         "requested_by": requesting,

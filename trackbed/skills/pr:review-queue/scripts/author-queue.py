@@ -34,6 +34,7 @@ PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 import review_process  # noqa: E402
 from review_process import run, tail  # noqa: E402
+from review_threads import THREAD_PAGE_FRAGMENT, classify_thread, login, read_review_threads  # noqa: E402
 
 SCHEMA_VERSION = 1
 LOCAL_TIMEOUT = 30
@@ -83,7 +84,8 @@ query($q: String!, $after: String) {
     % SEARCH_PAGE
 )
 # One request reads up to READ_BATCH Pull Requests, one aliased `repository` field per line; see `read_prs`.
-PR_FRAGMENT = """
+PR_FRAGMENT = (
+    """
 fragment PR on PullRequest {
   number title url isDraft state
   baseRefName headRefName headRefOid isCrossRepository
@@ -93,18 +95,15 @@ fragment PR on PullRequest {
     refUpdateRule { pattern } rules(first: 1) { totalCount }
   }
   mergeable mergeStateStatus reviewDecision
-  reviewThreads(first: 100) {
-    pageInfo { hasNextPage }
-    nodes { isResolved comments(first: 100) {
-      nodes { createdAt isMinimized author { login __typename } }
-    } }
-  }
+  reviewThreads(first: 100) { ...ReviewThreadPage }
   commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { totalCount nodes {
     ... on CheckRun { name status conclusion checkSuite { workflowRun { databaseId } } }
     ... on StatusContext { context state }
   } } } } } }
 }
 """
+    + THREAD_PAGE_FRAGMENT
+)
 
 Json = dict[str, Any]
 
@@ -235,34 +234,19 @@ def ci_state(node: Json, slug: str, warnings: list[str]) -> Json:
     return {"state": state, "failing": failing, "running": running, "superseded": len(every) - len(checks)}
 
 
-def open_threads(node: Json, author: str | None, slug: str, warnings: list[str]) -> Json:
-    """Unresolved threads the author has not answered since the latest reviewer comment, by who left the feedback.
-
-    Feedback is every visible comment the author did not write. A thread with feedback from a person counts as
-    human.
-    """
-    connection = node.get("reviewThreads") or {}
-    if (connection.get("pageInfo") or {}).get("hasNextPage"):
-        warnings.append(f"only the first 100 review threads read for {slug}#{node['number']}")
+def open_threads(node: Json, slug: str) -> Json:
+    """Count the unresolved threads that still need a reply from the author."""
+    page = node.get("reviewThreads")
+    if not isinstance(page, dict):
+        raise QueueError(f"could not parse the review threads of {slug}#{node['number']}")
+    threads = read_review_threads(slug, node["number"], timeout=NETWORK_TIMEOUT, error=QueueError, first_page=page)
+    author = login(node)
     counts = {"ai": 0, "human": 0}
-    for thread in connection.get("nodes") or []:
-        if not isinstance(thread, dict) or thread.get("isResolved"):
-            continue
-        comments = [c for c in (thread.get("comments") or {}).get("nodes") or [] if isinstance(c, dict)]
-        feedback = [c for c in comments if login(c) != author and not c.get("isMinimized")]
-        if not feedback:
-            continue
-        latest = max(str(c.get("createdAt")) for c in feedback)
-        if any(login(c) == author and str(c.get("createdAt")) > latest for c in comments):
-            continue
-        bots = all(((c.get("author") or {}).get("__typename")) == "Bot" for c in feedback)
-        counts["ai" if bots else "human"] += 1
+    for thread in threads:
+        kind, _ = classify_thread(thread, author, author_reply_answers_human=True)
+        if kind in counts:
+            counts[kind] += 1
     return counts
-
-
-def login(comment: Json) -> str | None:
-    author = comment.get("author")
-    return author.get("login") if isinstance(author, dict) else None
 
 
 def stacked_on(node: Json, slug: str, default_branch: str | None) -> int | None:
@@ -498,9 +482,8 @@ def current_repository() -> tuple[str | None, str]:
 
 
 def report(node: Json, slug: str, default_branch: str | None, worktrees: Worktrees, warnings: list[str]) -> Json:
-    author = login(node)
     ci = ci_state(node, slug, warnings)
-    threads = open_threads(node, author, slug, warnings)
+    threads = open_threads(node, slug)
     state = classify(node, ci, threads)
     base_pr = stacked_on(node, slug, default_branch)
     worktree = worktrees.eligibility(slug, node, base_pr)

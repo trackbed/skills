@@ -21,8 +21,10 @@ from typing import Any
 from unittest import mock
 
 if __package__:
+    from .review_thread_fixtures import comment, connection, thread
     from .script_loader import load_script
 else:
+    from review_thread_fixtures import comment, connection, thread
     from script_loader import load_script
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "conductor:showtime" / "scripts"
@@ -40,13 +42,15 @@ def oid(letter: str) -> str:
     return letter * 40
 
 
-def review_page(threads: Sequence[Json] = (), decision: str | None = None, comments: Sequence[Json] = ()) -> Json:
+def review_page(
+    threads: Sequence[Json] = (), decision: str | None = None, comments: Sequence[Json] = (), cursor: str | None = None
+) -> Json:
     node = {
         "reviewDecision": decision,
         "author": {"login": "me"},
         "comments": {"nodes": list(comments)},
         "reviews": {"nodes": []},
-        "reviewThreads": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": list(threads)},
+        "reviewThreads": connection(list(threads), cursor),
     }
     return {"data": {"repository": {"pullRequest": node}}}
 
@@ -76,6 +80,8 @@ class FakeHost:
         self.checks: dict[str, list[Json]] = {}
         self.required: dict[str, list[Json]] = {}
         self.reviews: dict[str, Any] = {}
+        self.thread_pages: dict[str, Json] = {}
+        self.comment_pages: dict[str, Json] = {}
         self.risk: dict[str, Any] = {}
         self.rules: list[Json] = []
         self.protection: Json | None = None
@@ -281,10 +287,13 @@ class FakeHost:
             ]:
                 return self.check_answer(self.required[number])
             case ["gh", "api", "graphql", "--hostname", "github.com", *fields]:
+                cursor = next((field.removeprefix("cursor=") for field in fields if field.startswith("cursor=")), None)
+                if "thread=T_1" in fields:
+                    return 0, json.dumps({"data": {"node": {"comments": self.comment_pages[cursor or ""]}}}), ""
                 assert "owner=acme" in fields and "name=demo" in fields
                 assert not any("mutation" in field for field in fields)
                 number = next(field.removeprefix("number=") for field in fields if field.startswith("number="))
-                page = self.reviews[number]
+                page = self.thread_pages[cursor] if cursor else self.reviews[number]
                 return (1, "", "graphql failed") if page is None else (0, json.dumps(page), "")
             case ["git", "merge-base", base, _] if base == BASE:
                 return 0, oid("0") + "\n", ""
@@ -543,6 +552,19 @@ class BoardTests(ShowtimeCase):
             self.host.pull_request(number, f"me/{name}", oid(letter), files=files)
         train = self.board()["train"]
         self.assertEqual([(entry["number"], entry["shared_with"]) for entry in train], [(8, []), (3, [5]), (5, [3])])
+
+    def test_later_thread_and_comment_pages_hold_the_pull_request(self) -> None:
+        first = comment("coderabbitai", "2026-04-01T10:00:00Z", "Bot")
+        reply = comment("me", "2026-04-01T11:00:00Z")
+        reviewer = comment("ana", "2026-04-01T12:00:00Z")
+        self.host.workspace("perth")
+        self.host.pull_request(12, "me/perth", reviews=review_page(cursor="threads-2"))
+        self.host.thread_pages["threads-2"] = review_page([thread(first, reply, cursor="comments-2")])
+        self.host.comment_pages["comments-2"] = connection([reviewer])
+
+        row = self.row(self.board(), "perth")
+
+        self.assertEqual(row["stage"], "human_review")
 
     def test_a_pull_request_that_cannot_be_read_blocks_only_its_own_workspace(self) -> None:
         self.host.workspace("hanoi")

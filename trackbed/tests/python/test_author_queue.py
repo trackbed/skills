@@ -22,8 +22,10 @@ from typing import Any
 from unittest import mock
 
 if __package__:
+    from .review_thread_fixtures import comment, connection, thread
     from .script_loader import load_script
 else:
+    from review_thread_fixtures import comment, connection, thread
     from script_loader import load_script
 
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "skills" / "pr:review-queue" / "scripts" / "author-queue.py"
@@ -44,18 +46,6 @@ def check(name: str, conclusion: str | None, run: int = 7001, status: str = "COM
         "conclusion": conclusion,
         "checkSuite": {"workflowRun": {"databaseId": run}},
     }
-
-
-def comment(login: str | None, at: str, kind: str = "User") -> Json:
-    return {
-        "createdAt": at,
-        "isMinimized": False,
-        "author": None if login is None else {"login": login, "__typename": kind},
-    }
-
-
-def thread(*comments: Json, resolved: bool = False) -> Json:
-    return {"isResolved": resolved, "comments": {"nodes": list(comments)}}
 
 
 def bot_thread(*replies: Json) -> Json:
@@ -83,14 +73,13 @@ def pr_node(number: int, **fields: Any) -> Json:
         "mergeable": "MERGEABLE",
         "mergeStateStatus": "CLEAN",
         "reviewDecision": "APPROVED",
-        "reviewThreads": {"pageInfo": {"hasNextPage": False}, "nodes": []},
         "commits": {"nodes": [{"commit": {"statusCheckRollup": None}}]},
     }
     checks = fields.pop("checks", [check("test", "SUCCESS")])
     threads = fields.pop("threads", [])
     node.update(fields)
     set_checks(node, checks)
-    node["reviewThreads"]["nodes"] = threads
+    node["reviewThreads"] = connection(threads)
     return node
 
 
@@ -115,6 +104,8 @@ class FakeHost:
         self.root = root
         self.repo: str | None = REPO
         self.prs: dict[tuple[str, int], list[Json]] = {}
+        self.thread_pages: dict[str, Json] = {}
+        self.comment_pages: dict[tuple[str, str], Json] = {}
         self.closed: list[Json] = []
         self.runs: dict[str, list[Json]] = {}
         self.worktrees: list[tuple[str, str | None, list[str]]] = []
@@ -173,6 +164,12 @@ class FakeHost:
                     return self.graphql_exit, "", "HTTP 502"
                 if "q" in values:
                     return 0, json.dumps(self.search(values["q"])), ""
+                if "thread" in values:
+                    page = self.comment_pages[(values["thread"], values["cursor"])]
+                    return 0, json.dumps({"data": {"node": {"comments": page}}}), ""
+                if "cursor" in values:
+                    page = self.thread_pages[values["cursor"]]
+                    return 0, json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": page}}}}), ""
                 if error := self.invalid_read(query, fields):
                     return 1, "", error
                 return 0, json.dumps(self.read(query, values)), ""
@@ -466,6 +463,18 @@ class StateTests(QueueCase):
     def test_an_answered_human_thread_does_not_count(self) -> None:
         reply = comment(ME, "2026-04-01T11:00:00Z")
         self.assertEqual(self.only(pr_node(1, threads=[human_thread(reply)]))["state"], "ready")
+
+    def test_the_author_queue_reads_later_thread_and_comment_pages(self) -> None:
+        first = comment("coderabbitai", "2026-04-01T10:00:00Z", "Bot")
+        reply = comment(ME, "2026-04-01T11:00:00Z")
+        node = pr_node(1)
+        node["reviewThreads"] = connection([], cursor="threads-2")
+        self.host.thread_pages["threads-2"] = connection([thread(first, cursor="comments-2"), thread(first, id="T_2")])
+        self.host.comment_pages[("T_1", "comments-2")] = connection([reply])
+
+        row = self.only(node)
+
+        self.assertEqual((row["state"], row["threads"]), ("ai-feedback", {"ai": 1, "human": 0}))
 
     def test_a_reply_before_the_latest_reviewer_comment_does_not_answer_it(self) -> None:
         for kind, login in (("Bot", "coderabbitai"), ("User", "riley-reviewer")):
@@ -848,6 +857,16 @@ class ScopeTests(QueueCase):
         code, document = self.invoke()
         self.assertEqual((code, document["status"]), (1, "error"))
         self.assertIn(f"{REPO}#2", document["message"])
+
+    def test_a_batched_read_missing_review_threads_reports_the_pull_request(self) -> None:
+        node = pr_node(1)
+        del node["reviewThreads"]
+        self.host.add(node)
+
+        code, document = self.invoke()
+
+        self.assertEqual((code, document["status"]), (1, "error"))
+        self.assertIn(f"could not parse the review threads of {REPO}#1", document["message"])
 
     def test_a_failed_read_is_an_error_document(self) -> None:
         self.host.add(pr_node(1))

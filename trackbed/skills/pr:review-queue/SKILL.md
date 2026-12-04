@@ -25,7 +25,7 @@ Answer "what is waiting on my review, where does each PR stand, and is it ready 
 
 ## Author Mode
 
-If `$ARGUMENTS` contains `--mine`, the user wants their own open Pull Requests instead of the ones that wait on their review. Stop with a usage error when Pull Request refs accompany it. Otherwise read `references/author-mode.md` and follow it instead of Steps 1-7, passing the other arguments on, with `{author-script}` = `${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/author-queue.py`.
+If `$ARGUMENTS` contains `--mine`, the user wants their own open Pull Requests instead of the ones that wait on their review. Stop with a usage error when Pull Request refs accompany it. Otherwise read `references/author-mode.md` and follow it instead of Steps 1-7, passing the other arguments on, with `{author-script}` = `${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/author-queue.py`. The author script reads and classifies inline threads with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_threads.py`.
 
 ## Step 1: Take a Snapshot
 
