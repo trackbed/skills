@@ -547,10 +547,10 @@ def load_runtime(assets: Path = ASSETS) -> tuple[str, str]:
     """Return the runtime stylesheet and script as they are written into a page."""
     # The palette and fonts are a separate file because the decision document shares them.
     css = "".join(
-        "\n" + read_inline_asset(assets / name, "</style").strip("\n") + "\n"
+        read_inline_asset(assets / name, "</style", pad_newlines=True)
         for name in ("report-tokens.css", "report-runtime.css")
     )
-    script = "\n" + read_inline_asset(assets / "report-runtime.js", "</script").strip("\n") + "\n"
+    script = read_inline_asset(assets / "report-runtime.js", "</script", pad_newlines=True)
     return css, script
 
 

@@ -6,13 +6,16 @@ import base64
 import html
 import re
 import sys
+from functools import partial
 from pathlib import Path
 from typing import Any, Optional
 from xml.etree import ElementTree
 
 from interview_ui_fields import Problems, _integer, _keys, _objects, text_of
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+sys.path[:0] = [str(PLUGIN_SCRIPTS / "lib"), str(PLUGIN_SCRIPTS)]
+from inline_page import escape_html as esc, escape_inline  # noqa: E402
 from visual_evidence_images import ImageProblem, embed_image  # noqa: E402
 
 FIGURE_KINDS = ("steps", "sketch", "bars", "code", "table", "chart", "screenshot")
@@ -205,17 +208,7 @@ def _figure(raw: Any, where: str, problems: Problems, media: RoundImages) -> Opt
     return figure
 
 
-CODE_RE = re.compile(r"`([^`\n]+)`")
-BOLD_RE = re.compile(r"\*\*([^*\n]+)\*\*")
-
-
-def esc(value: Any) -> str:
-    return html.escape(str(value), quote=True)
-
-
-def inline(value: str) -> str:
-    """Escaped text, with `code` and **bold** as the only markup."""
-    return BOLD_RE.sub(r"<strong>\1</strong>", CODE_RE.sub(r"<code>\1</code>", esc(value)))
+inline = partial(escape_inline, allow_bold=True)
 
 
 def _render_chart(figure: dict[str, Any]) -> str:

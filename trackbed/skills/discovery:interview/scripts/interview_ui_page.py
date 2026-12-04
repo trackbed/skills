@@ -7,22 +7,15 @@ the person enters, sends it back, and shows the submission result.
 
 from __future__ import annotations
 
-import base64
-import hashlib
-import json
 from typing import Any, Optional
 
-from interview_ui_figures import esc, inline, render_figures
+from interview_ui_figures import inline, render_figures
+from inline_page import csp_meta_tag, csp_policy, escape_html as esc, json_script
 
 LIVE = "live"
 OFFLINE = "offline"
 # The value a "Something else" control carries; never an option id, which cannot start with an underscore.
 OTHER = "__other"
-
-
-def safe_json(value: Any) -> str:
-    """JSON for a data block: no `<`, so nothing in it can close the element."""
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
 def _described(entry: dict[str, Any]) -> str:
@@ -293,17 +286,9 @@ def catalog_of(round_: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def content_policy(script: str, mode: str) -> str:
-    """Only the runtime may run, and it may reach only the helper that served the page."""
-    script_hash = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
-    connect = " connect-src 'self';" if mode == LIVE else ""
-    return (
-        f"default-src 'none'; script-src 'sha256-{script_hash}'; style-src 'unsafe-inline'; img-src data:;"
-        f"{connect} base-uri 'none'; form-action 'none'"
-    )
-
-
-def render_page(round_: dict[str, Any], css: str, script: str, *, mode: str, key: str = "", expires_at: int = 0) -> str:
+def render_page(
+    round_: dict[str, Any], css: str, script: str, *, mode: str, key: str = "", expires_at: int = 0
+) -> tuple[str, str]:
     session = round_["session"]
     number = round_["number"]
     questions = "".join(render_question(question, index) for index, question in enumerate(round_["questions"], 1))
@@ -329,12 +314,13 @@ def render_page(round_: dict[str, Any], css: str, script: str, *, mode: str, key
     copy = '<button type="button" class="ti-button" data-copy>Copy answers</button>' if mode == LIVE else ""
     config = {"mode": mode, "key": key, "expiresAt": expires_at}
     title = f"Round {number} · {session['title']}"
-    return (
+    policy = csp_policy(script, connect_sources="'self'" if mode == LIVE else "")
+    page = (
         "<!doctype html>\n"
         f'<html lang="en" class="no-js" data-session="{esc(session["id"])}">\n<head>\n<meta charset="utf-8">\n'
         "<!-- Interview round built by trackbed:discovery:interview (scripts/interview-ui.py). A working artifact, "
         "not project source: do not review it as code, edit it by hand, or commit it. -->\n"
-        f'<meta http-equiv="Content-Security-Policy" content="{content_policy(script, mode)}">\n'
+        f"{csp_meta_tag(policy)}\n"
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         '<meta name="color-scheme" content="light dark">\n'
         '<meta name="referrer" content="no-referrer">\n'
@@ -375,7 +361,8 @@ def render_page(round_: dict[str, Any], css: str, script: str, *, mode: str, key
         '<button type="button" class="ti-button ti-dismiss" autofocus>Close</button></header>'
         '<div class="ti-inspect-scroll" tabindex="0"></div></dialog>\n'
         '<p class="ti-toast" data-toast role="status" hidden></p>\n'
-        f'<script type="application/json" id="trackbed-interview-round">{safe_json(catalog_of(round_))}</script>\n'
-        f'<script type="application/json" id="trackbed-interview-config">{safe_json(config)}</script>\n'
+        f'<script type="application/json" id="trackbed-interview-round">{json_script(catalog_of(round_))}</script>\n'
+        f'<script type="application/json" id="trackbed-interview-config">{json_script(config)}</script>\n'
         f"<script>{script}</script>\n</body>\n</html>\n"
     )
+    return page, policy

@@ -16,20 +16,21 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import secrets
 import sys
-import tempfile
 import time
 import webbrowser
+from functools import partial
 from pathlib import Path
 from typing import Any, Optional
 
 # Running the helper must leave the installed plugin as it was: no bytecode beside these modules.
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 
+from inline_page import InlinePageError, read_inline_asset, write_page  # noqa: E402
 from interview_ui_answers import describe_answers, read_answers  # noqa: E402
-from interview_ui_page import LIVE, OFFLINE, content_policy, render_page  # noqa: E402
+from interview_ui_page import LIVE, OFFLINE, render_page  # noqa: E402
 from interview_ui_round import read_round  # noqa: E402
 from interview_ui_server import RoundServer, serve  # noqa: E402
 
@@ -38,34 +39,11 @@ ASSETS = SKILL_DIR / "assets"
 # The palette and fonts are shared with visual reports and decision documents.
 TOKENS = SKILL_DIR.parents[1] / "shared" / "visual" / "assets" / "report-tokens.css"
 DEFAULT_WAIT_SECONDS = 1500.0
+write_private = partial(write_page, mode=0o600, parent_mode=0o700)
 
 
 class HelperError(Exception):
     """A usage or file problem: the helper could not do what was asked."""
-
-
-def read_asset(path: Path, closing: str) -> str:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as error:
-        raise HelperError(f"{path}: cannot read a file this helper ships with: {error}") from error
-    if closing in text.lower():
-        raise HelperError(f"{path}: must not contain {closing}")
-    return "\n" + text.strip("\n") + "\n"
-
-
-def write_private(path: Path, text: str) -> None:
-    """Write a session file atomically, readable by this user only."""
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    handle, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as stream:
-            stream.write(text)
-        os.chmod(temp_name, 0o600)
-        os.replace(temp_name, path)
-    except BaseException:
-        Path(temp_name).unlink(missing_ok=True)
-        raise
 
 
 def load_json(path: Path, what: str) -> Any:
@@ -98,13 +76,19 @@ def session_dir(given: Optional[Path], session_id: str) -> Path:
 
 
 def build_page(round_: dict[str, Any], mode: str, key: str = "", expires_at: int = 0) -> tuple[str, str]:
-    css = read_asset(TOKENS, "</style") + read_asset(ASSETS / "interview-ui.css", "</style")
-    script = read_asset(ASSETS / "interview-ui.js", "</script")
-    return render_page(round_, css, script, mode=mode, key=key, expires_at=expires_at), content_policy(script, mode)
+    css = read_inline_asset(TOKENS, "</style", pad_newlines=True) + read_inline_asset(
+        ASSETS / "interview-ui.css", "</style", pad_newlines=True
+    )
+    script = read_inline_asset(ASSETS / "interview-ui.js", "</script", pad_newlines=True)
+    return render_page(round_, css, script, mode=mode, key=key, expires_at=expires_at)
 
 
 def record_answers(path: Path, answers: dict[str, Any]) -> None:
-    write_private(path, json.dumps(answers, indent=2, ensure_ascii=False) + "\n")
+    try:
+        write_private(path, json.dumps(answers, indent=2, ensure_ascii=False) + "\n")
+    except InlinePageError as error:
+        # The loopback listener handles persistence failures as I/O errors.
+        raise OSError(str(error)) from error
 
 
 def emit(value: dict[str, Any]) -> None:
@@ -244,7 +228,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.run(args))
-    except (HelperError, OSError) as error:
+    except (HelperError, InlinePageError, OSError) as error:
         print(f"interview-ui: {error}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

@@ -8,7 +8,7 @@ scripts and hooks. Calling scripts own command behavior.
 | File | Responsibility |
 | --- | --- |
 | `branch-roles.sh` | Selects the workbench branch and decides which branches are protected, from `trackbed.baseBranch`, Conductor’s default branch, and the remote default branch; used by `resolve-base.sh` and `pr:rebase` batch mode. |
-| `inline_page.py` | Builds self-contained HTML pages: reads inline assets that cannot close their element, encodes JSON script data, pins scripts with a hash-based Content Security Policy, fills templates, and writes the page; used by the visual report, decisions, and walkthrough generators. |
+| `inline_page.py` | Reads inline assets, escapes page text and JSON script data, pins scripts with a hash-based Content Security Policy, fills templates, and writes pages atomically. Used by the visual report, decisions, walkthrough, and discovery interview builders. |
 | `pr_staging.py` | Opens run directories below `.trackbed/` that Git's local exclude file hides, and reads, writes, and locates their manifests, for the helpers that stage Pull Request files; callers own what a staged file may be. |
 | `review_process.py` | Runs bounded Python review commands with noninteractive environments and process-group cleanup, and provides the `run`, `tail`, `git`, `gh_json`, `is_ancestor`, and `valid_branch` helpers; callers supply deadlines, and `git` and `gh_json` raise the caller's exception type. |
 | `review-artifacts.sh` | Loads protected report patterns, filters NUL-delimited paths for the review-response hook and review scopes, and excludes generated visual report pages from untracked path lists. |
