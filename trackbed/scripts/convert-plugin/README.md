@@ -32,7 +32,7 @@ This directory contains the implementation behind `scripts/convert-plugin.js`. T
 
 ## CLI Contract
 
-`build <plugin-name|path> --out <dir>` loads and converts the plugin and writes the marketplace to `<dir>`. Codex has no plugin prefix, so every converted skill, command skill, and agent skill is named `<plugin>:<name>`, as Claude Code shows it, and plugin-root paths to a skill's own files follow its folder. `install` builds under `<codex-home>/.trackbed-plugin-marketplaces/<plugin>` (or `--marketplace-dir`), then runs `codex plugin marketplace add` and `codex plugin add --json`. `uninstall` runs `codex plugin remove` and `codex plugin marketplace remove` and deletes the generated marketplace. The Codex home defaults to `$CODEX_HOME` or `~/.codex`.
+`build <plugin-name|path> --out <dir>` loads and converts the plugin and writes the marketplace to `<dir>`. Converted skills, command skills, and agent skills use their unqualified names in the package. Codex adds the plugin namespace at load time, so users invoke them as `$<plugin>:<name>`. Plugin-root paths to a skill's own files use the folder name. `install` builds under `<codex-home>/.trackbed-plugin-marketplaces/<plugin>` (or `--marketplace-dir`), then runs `codex plugin marketplace add` and `codex plugin add --json`. `uninstall` runs `codex plugin remove` and `codex plugin marketplace remove` and deletes the generated marketplace. The Codex home defaults to `$CODEX_HOME` or `~/.codex`.
 
 `stats <plugin-name|path>` loads and converts the plugin in memory without building it. Its default text output is two `key=value` lines in this order:
 

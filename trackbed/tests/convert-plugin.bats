@@ -277,9 +277,9 @@ MD
 	[[ "$output" == "Usage:"* ]] || false
 	cmp "$REPO_ROOT/scripts/lib/EveryInc-LICENSE" "$plugin_root/scripts/lib/EveryInc-LICENSE"
 	[ -f "$plugin_root/scripts/code-outline.py" ]
-	[ -f "$plugin_root/skills/trackbed:pr:create/SKILL.md" ]
-	[ -x "$plugin_root/skills/trackbed:pr:adversarial-review/scripts/run-adversarial-review.sh" ]
-	[ -f "$plugin_root/skills/trackbed:a11y-auditor/SKILL.md" ]
+	[ -f "$plugin_root/skills/pr:create/SKILL.md" ]
+	[ -x "$plugin_root/skills/pr:adversarial-review/scripts/run-adversarial-review.sh" ]
+	[ -f "$plugin_root/skills/a11y-auditor/SKILL.md" ]
 
 	local stats expected_skill_count skill_count
 	stats="$(node "$SCRIPT" stats "$REPO_ROOT" --json)"
@@ -289,7 +289,7 @@ MD
 
 	run grep -rl '\${CLAUDE_PLUGIN_ROOT' "$plugin_root/skills" --include='*.md'
 	[ "$status" -eq 1 ]
-	run grep -c 'plugins/cache/trackbed/trackbed/'"$PLUGIN_VERSION"'/scripts/collect-review-diff.sh' "$plugin_root/skills/trackbed:pr:code-review/SKILL.md"
+	run grep -c 'plugins/cache/trackbed/trackbed/'"$PLUGIN_VERSION"'/scripts/collect-review-diff.sh' "$plugin_root/skills/pr:code-review/SKILL.md"
 	[ "$status" -eq 0 ]
 	[ ! -e "$out/AGENTS.md" ]
 }
@@ -408,7 +408,7 @@ MD
 
 	[ -f "$MARKETPLACE_ROOT/.agents/plugins/marketplace.json" ]
 	[ -f "$MARKETPLACE_ROOT/plugins/trackbed/.codex-plugin/plugin.json" ]
-	[ -f "$CACHE_ROOT/skills/trackbed:pr:create/SKILL.md" ]
+	[ -f "$CACHE_ROOT/skills/pr:create/SKILL.md" ]
 	[ ! -e "$CODEX_HOME_DIR/skills" ]
 	[ ! -e "$CODEX_HOME_DIR/AGENTS.md" ]
 	for build_dir in "${MARKETPLACE_ROOT%/*}"/.trackbed-build-*; do

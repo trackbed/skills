@@ -1,8 +1,8 @@
 """Invocable names for shipped components.
 
-Skill and agent frontmatter names carry no prefix; Claude Code puts the plugin name
-in front of them, and the Codex converter adds the same prefix, so users and
-models invoke every shipped skill and agent as ``trackbed:<name>``.
+Skill and agent frontmatter use unqualified names. Claude Code and Codex add
+the plugin name at load time, so users and models invoke shipped skills and
+agents as ``trackbed:<name>``.
 """
 
 from __future__ import annotations

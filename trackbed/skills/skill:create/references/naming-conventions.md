@@ -6,7 +6,7 @@
 {domain}:{action}
 ```
 
-This is the frontmatter `name` and the skill directory name. Users and models invoke the skill as `/trackbed:{domain}:{action}`: Claude Code puts the plugin name in front, and the Codex converter adds the same prefix. Never write the `trackbed:` prefix into the frontmatter name.
+This is the frontmatter `name` and the skill directory name. Both hosts add the plugin name when loading the skill. Invoke it as `/trackbed:{domain}:{action}` in Claude Code or `$trackbed:{domain}:{action}` in Codex. Never write the `trackbed:` prefix into the frontmatter name.
 
 - **domain** — category grouping related skills
 - **action** — what the skill does, following word-order patterns below

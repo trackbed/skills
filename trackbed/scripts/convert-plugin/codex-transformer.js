@@ -54,8 +54,7 @@ const PLATFORMS_FIELD = skillFrontmatterFieldByLoaderProperty(
   "trackbed-platforms",
 );
 const REQUIRED_HOOK_CONTROL_SKILLS = ["hooks:toggle"];
-// Skill Markdown reaches its own files through the plugin root; Codex skill
-// folders carry the plugin-qualified name, so those paths are rewritten too.
+// A copied skill's source directory can differ from its frontmatter name.
 const PLUGIN_ROOT_SKILL_DIRECTORY_PATTERN =
   /(\$\{CLAUDE_PLUGIN_ROOT(?::-[^}]*)?\}\/skills\/|\$CLAUDE_PLUGIN_ROOT\/skills\/)([A-Za-z0-9:_-]+)(?![A-Za-z0-9_.-])/g;
 
@@ -94,58 +93,61 @@ function convertClaudeToCodex(
     plugin.commands,
     "codex",
   );
-  const namespace = normalizeName(plugin.manifest.name);
-  // Copied skills keep their source spelling behind the plugin prefix; lookups
-  // use the normalized Codex form.
-  /** @param {ClaudeSkill} skill */
-  const copiedSkillName = (skill) => `${namespace}:${skill.name}`;
+  const namespacePrefix = `${normalizeName(plugin.manifest.name)}:`;
+  // Keep normalization at the namespace boundary so leading hyphens in names
+  // survive. Codex adds the prefix when it loads the packaged skill.
+  /** @param {unknown} name */
+  const normalizeSkillName = (name) =>
+    codexName(`${namespacePrefix}${String(name ?? "")}`).slice(
+      namespacePrefix.length,
+    );
   const copiedSkillNames = new Set(
-    skills.map((skill) => qualifiedCodexName(namespace, skill.name)),
+    skills.map((skill) => normalizeSkillName(skill.name)),
   );
-  const usedSkillNames = new Set(copiedSkillNames);
-  const knownCommandNames = new Set(copiedSkillNames);
   const commandSkillDefinitions = commands
     // Skill-backed commands already exist as copied skill directories.
     .filter((command) => path.basename(command.sourcePath ?? "") !== "SKILL.md")
-    .filter(
-      (command) =>
-        !copiedSkillNames.has(qualifiedCodexName(namespace, command.name)),
-    )
-    .map((command) => {
-      const skillName = uniqueName(
-        qualifiedCodexName(namespace, command.name),
-        usedSkillNames,
-      );
-      knownCommandNames.add(skillName);
-      return { command, skillName };
-    });
-
+    .map((command) => ({ command, name: normalizeSkillName(command.name) }))
+    .filter(({ name }) => !copiedSkillNames.has(name));
   const agentSkillDefinitions = plugin.agents.map((agent) => ({
     agent,
-    name: uniqueName(qualifiedCodexName(namespace, agent.name), usedSkillNames),
+    name: normalizeSkillName(agent.name),
   }));
-  const knownAgentSkills = buildKnownAgentSkillNames(agentSkillDefinitions);
+  const generatedSkillDefinitions = [
+    ...commandSkillDefinitions,
+    ...agentSkillDefinitions,
+  ];
+  const usedSkillNames = new Set(copiedSkillNames);
+  // Allocate existing names before fallbacks so established invocations keep
+  // pointing to the same skills.
+  for (const skill of generatedSkillDefinitions) {
+    if (skill.name) skill.name = uniqueName(skill.name, usedSkillNames);
+  }
+  for (const skill of generatedSkillDefinitions) {
+    if (!skill.name) skill.name = uniqueName("item", usedSkillNames);
+  }
+  const knownCommandNames = new Set(
+    [
+      ...copiedSkillNames,
+      ...commandSkillDefinitions.map(({ name }) => name),
+    ].map((name) => `${namespacePrefix}${name}`),
+  );
+  const knownAgentSkills = buildKnownAgentSkillNames(
+    namespacePrefix,
+    agentSkillDefinitions,
+  );
   const agentSkills = agentSkillDefinitions.map(({ agent, name }) =>
     convertAgentSkill(agent, name, knownCommandNames, knownAgentSkills),
   );
-  const commandSkills = commandSkillDefinitions.map(({ command, skillName }) =>
-    convertCommandSkill(
-      command,
-      knownCommandNames,
-      skillName,
-      knownAgentSkills,
-    ),
+  const commandSkills = commandSkillDefinitions.map(({ command, name }) =>
+    convertCommandSkill(command, knownCommandNames, name, knownAgentSkills),
   );
   const skillDirectoryNames = new Map(
-    skills.map((skill) => [
-      path.basename(skill.sourceDir),
-      copiedSkillName(skill),
-    ]),
+    skills.map((skill) => [path.basename(skill.sourceDir), skill.name]),
   );
   const skillDirs = skills.map((skill) =>
     convertExistingSkillForCodex(
       skill,
-      copiedSkillName(skill),
       knownCommandNames,
       knownAgentSkills,
       skillDirectoryNames,
@@ -346,21 +348,22 @@ function convertAgentSkill(agent, name, knownCommands, knownAgentSkills) {
 }
 
 /**
+ * @param {string} namespacePrefix
  * @param {Array<{ agent: ClaudeAgent, name: string }>} agentSkillDefinitions
  * @returns {Map<string, string>}
  */
-function buildKnownAgentSkillNames(agentSkillDefinitions) {
+function buildKnownAgentSkillNames(namespacePrefix, agentSkillDefinitions) {
   const knownAgentSkills = new Map();
   for (const { agent, name } of agentSkillDefinitions) {
     if (agent.sourcePath) {
       knownAgentSkills.set(
         codexName(path.basename(agent.sourcePath, ".md")),
-        name,
+        `${namespacePrefix}${name}`,
       );
     }
   }
   for (const { agent, name } of agentSkillDefinitions) {
-    knownAgentSkills.set(codexName(agent.name), name);
+    knownAgentSkills.set(codexName(agent.name), `${namespacePrefix}${name}`);
   }
   return knownAgentSkills;
 }
@@ -418,7 +421,6 @@ function convertCommandSkill(command, knownCommands, name, knownAgentSkills) {
 
 /**
  * @param {ClaudeSkill} skill
- * @param {string} name
  * @param {Set<string>} knownCommands
  * @param {Map<string, string>} knownAgentSkills
  * @param {Map<string, string>} skillDirectoryNames
@@ -426,13 +428,12 @@ function convertCommandSkill(command, knownCommands, name, knownAgentSkills) {
  */
 function convertExistingSkillForCodex(
   skill,
-  name,
   knownCommands,
   knownAgentSkills,
   skillDirectoryNames,
 ) {
   const frontmatter = {
-    name,
+    name: skill.name,
     description: sanitizeDescription(
       skill.description ?? `Converted from Claude skill ${skill.name}`,
     ),
@@ -458,7 +459,7 @@ function convertExistingSkillForCodex(
     body.length > 0 ? body : skill.body,
   );
   return {
-    name,
+    name: skill.name,
     sourceDir: skill.sourceDir,
     content,
     ...codexInvocationPolicy(skill.disableModelInvocation),
@@ -514,16 +515,6 @@ function transformAgentContentForCodex(body, options) {
       }
     },
   );
-}
-
-/**
- * Claude Code invokes plugin skills and agents as `<plugin>:<name>`. Codex has
- * no plugin prefix, so converted skills carry the same qualified name and users
- * type `$<plugin>:<name>` on both hosts.
- * @param {string} namespace @param {unknown} name
- */
-function qualifiedCodexName(namespace, name) {
-  return codexName(`${namespace}:${String(name ?? "")}`);
 }
 
 /** @param {string} text @param {Map<string, string> | undefined} skillDirectoryNames */

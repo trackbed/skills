@@ -6,7 +6,7 @@
 
 ## Context
 
-The repository moved from `Abildtoft/kramme-cc-workflow` to `trackbed/skills`. Every shipped skill and agent carried its own `kramme:` prefix, and the plugin was named `kramme-cc-workflow`. Codex invokes a skill by its own name, so Codex users typed `$kramme:pr:code-review`. Claude Code always puts the plugin name in front of a plugin skill, so Claude Code users typed `/kramme-cc-workflow:kramme:pr:code-review`: two namespaces for one component.
+The repository moved from `Abildtoft/kramme-cc-workflow` to `trackbed/skills`. Every shipped skill and agent carried its own `kramme:` prefix, and the plugin was named `kramme-cc-workflow`. At the time, Codex invoked a skill by its own name, so Codex users typed `$kramme:pr:code-review`. Claude Code always puts the plugin name in front of a plugin skill, so Claude Code users typed `/kramme-cc-workflow:kramme:pr:code-review`: two namespaces for one component.
 
 A throwaway plugin on Claude Code 2.1.318 confirmed the mechanism. A plugin named `trackbed` with a skill named `pr:code-review` runs as `/trackbed:pr:code-review`, and `/pr:code-review` alone does not resolve. The plugin name cannot be omitted, so the only way to shorten the Claude Code name is to make the plugin name the namespace.
 
@@ -14,7 +14,7 @@ A throwaway plugin on Claude Code 2.1.318 confirmed the mechanism. A plugin name
 
 - Name the plugin and its marketplace `trackbed`. Users install `trackbed@trackbed` in both hosts.
 - Drop the `kramme:` prefix from every shipped skill and agent frontmatter name and folder: `skills/pr:code-review/` with `name: pr:code-review`, and `agents/code-reviewer.md` with `name: code-reviewer`. Claude Code invokes them as `trackbed:pr:code-review` and `trackbed:code-reviewer`.
-- Have the Codex converter add the same prefix. Converted skills and agent skills carry `trackbed:<name>` as their name and folder, and plugin-root paths to a skill's own files follow the folder rename, so Codex users type `$trackbed:pr:code-review`.
+- Let each host add the prefix. The original converter wrote the prefix into the Codex package. SKILLS-262 removed it after Codex began qualifying plugin skills at load time. Converted skills, command skills, and agent skills use `<name>` as their frontmatter name and folder, so Codex users type `$trackbed:pr:code-review`.
 - Write every reference to a shipped component, in skills, agents, shared files, docs, and tests, as the qualified `trackbed:<name>`. That string is the real name on both hosts, so one text serves both.
 - Give the local maintenance skill the full name `trackbed:skill:audit-sources` in its frontmatter and folder. Project skills get no plugin prefix, so their own name is what users type.
 - Replace the naming rule in [2026-07-29-skill-catalog-shape.md](2026-07-29-skill-catalog-shape.md): new and renamed skills use exactly `<domain>:<skill-name>` in frontmatter and folder, invoked as `trackbed:<domain>:<skill-name>`. Frontmatter names stay within 55 characters, so the qualified Codex name stays within 64.
@@ -34,4 +34,4 @@ A throwaway plugin on Claude Code 2.1.318 confirmed the mechanism. A plugin name
 - **Name the plugin `kramme`.** Claude Code would show `/kramme:pr:code-review`, Codex names and most prose references would not change, and the migration would be much smaller. Rejected because the repository now belongs to the `trackbed` organization, and the namespace should match it.
 - **Keep the `kramme:` prefix and rename only the plugin.** Claude Code would show `/trackbed:kramme:pr:code-review`, which keeps the double namespace this decision removes.
 - **Prefix the source names with `trackbed:`.** Claude Code would show `/trackbed:trackbed:pr:code-review`.
-- **Keep Codex folders unprefixed and change only the Codex frontmatter name.** Skill-local paths would need no rewrite, but each folder name would no longer match its skill name, which the repository's naming rules require.
+- **Prefix only the Codex frontmatter name.** The original decision rejected this because the folder and frontmatter names would differ.
