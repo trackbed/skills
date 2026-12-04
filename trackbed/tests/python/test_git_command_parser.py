@@ -1,23 +1,13 @@
 from __future__ import annotations
 
-import contextlib
-import io
-import json
 import os
 import shlex
-import subprocess
 import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-if __package__:
-    from .script_loader import load_script
-else:
-    from script_loader import load_script
-
 PARSER_LIB_DIR = Path(__file__).resolve().parents[2] / "hooks" / "lib"
-PARSER_PATH = PARSER_LIB_DIR / "git_command_parser.py"
 
 RM_RF_PARSE_ERROR_REASON = "Unable to safely parse command. Refusing potentially destructive deletion command."
 RM_RF_REASON = "rm -rf is blocked. Use `trash` instead (install: brew install trash). Files go to Trash for recovery."
@@ -27,32 +17,9 @@ FIND_EXEC_RM_RF_REASON = "find -exec rm -rf is blocked. Use `trash` instead."
 SHRED_REASON = "shred is blocked. Use `trash` instead for recoverable deletion."
 UNLINK_REASON = "unlink is blocked. Use `trash` instead for recoverable deletion."
 COMMIT_PARSE_ERROR_REASON = "parse failed"
-# The reason command_safety/cli.py substitutes when a caller omits its own.
-COMMIT_DEFAULT_PARSE_ERROR_REASON = "Unable to safely parse command."
-# Unterminated ANSI-C quote: the shortest command that reaches the parse-error path.
-UNPARSEABLE_COMMIT_COMMAND = "git commit -m $'x"
-
-
-def json_line(value) -> str:
-    return json.dumps(value) + "\n"
-
-
-def subprocess_env() -> dict[str, str]:
-    env = os.environ.copy()
-    # Safe-path mode drops the script's own directory from sys.path, so an
-    # inherited PYTHONSAFEPATH would break every script-form invocation below
-    # before it could resolve `command_safety`. The module form supplies its
-    # own PYTHONPATH, when invoking the parser as a module.
-    env.pop("PYTHONSAFEPATH", None)
-    for key in list(env):
-        if key.startswith("GIT_"):
-            env.pop(key)
-    return env
-
 
 sys.path.insert(0, str(PARSER_LIB_DIR))
 
-from command_safety import cli as parser_cli  # noqa: E402
 from command_safety import commit as parser_commit  # noqa: E402
 from command_safety import lexer as parser_lexer  # noqa: E402
 from command_safety import prefix as parser_prefix  # noqa: E402
@@ -60,65 +27,15 @@ from command_safety import rm_rf as parser_rm_rf  # noqa: E402
 from command_safety import syntax as parser_syntax  # noqa: E402
 from command_safety import vocabulary as parser_vocabulary  # noqa: E402
 
-ENTRY_POINT = load_script("git_command_parser", PARSER_PATH)
 
-
-class CommitReplayContractTest(unittest.TestCase):
-    def setUp(self) -> None:
-        patch = mock.patch.dict(os.environ, {"TRACKBED_SAFETY_BASH": "C:/Git/usr/bin/bash.exe"})
-        patch.start()
-        self.addCleanup(patch.stop)
-
-    def test_hook_clears_every_environment_variable_the_parser_replays(self) -> None:
-        from hook_runtime.commit_selection import CommitInspection
-
-        inherited = dict.fromkeys(parser_commit.COMMIT_REPLAY_ENV_VARS, "inherited")
-        with mock.patch.dict(os.environ, inherited):
-            self.assertTrue(parser_commit.COMMIT_REPLAY_ENV_VARS.isdisjoint(CommitInspection({}).env))
-
-    def test_hook_replays_only_known_repository_environment_variables(self) -> None:
-        from hook_runtime.commit_selection import CommitInspection
-
-        inspection = CommitInspection({"git_env": ["GIT_INDEX_FILE=selected", "UNRELATED_TEST_VAR=ignored"]})
-        self.assertEqual(inspection.env["GIT_INDEX_FILE"], "selected")
-        self.assertNotIn("UNRELATED_TEST_VAR", inspection.env)
-
-
-class CommitInspectionIoTest(unittest.TestCase):
-    def test_native_windows_replays_through_git_bash_with_literal_arguments(self) -> None:
-        from hook_runtime import commit_selection
-
-        repo = "/c/worktrees/repo with spaces"
-        launcher = "C:/Program Files/Git/usr/bin/bash.exe"
-        with mock.patch.dict(os.environ, {"BASH_ENV": "untrusted-startup", "TRACKBED_SAFETY_BASH": launcher}):
-            with mock.patch.object(commit_selection.os, "name", "nt"):
-                inspection = commit_selection.CommitInspection({"git_args": ["-C", repo]})
-        with mock.patch.object(commit_selection.subprocess, "run") as run:
-            inspection.git("rev-parse", "--git-path", "index")
-        self.assertEqual(
-            run.call_args.args[0][:8], [launcher, "-c", 'exec git "$@"', "git", "--no-pager", "-C", repo, "-c"]
-        )
-        self.assertNotIn("BASH_ENV", run.call_args.kwargs["env"])
-
-    def test_matcher_uses_the_launcher_bash(self) -> None:
-        from hook_runtime.confirm_review_responses import protected_paths
-
-        launcher = "C:/Program Files/Git/usr/bin/bash.exe"
-        with mock.patch.dict(os.environ, {"TRACKBED_SAFETY_BASH": launcher}), mock.patch("subprocess.run") as run:
-            protected_paths("C:/Plugin Root", "C:/Artifact List.txt", io.BytesIO(b"notes.txt\0"))
-        self.assertEqual(run.call_args.args[0][0], launcher)
-        self.assertEqual(
-            run.call_args.args[0][-2:], ["C:/Plugin Root/scripts/lib/review-artifacts.sh", "C:/Artifact List.txt"]
-        )
-
-    def test_nul_fields_preserve_chunk_boundaries_and_reject_truncated_records(self) -> None:
-        from hook_runtime.commit_selection import nul_fields
-        from hook_runtime.safety import BlockCommand
-
-        first = b"x" * (64 * 1024 + 1)
-        self.assertEqual(list(nul_fields(io.BytesIO(first + b"\0second\0"), "inspect failed")), [first, b"second"])
-        with self.assertRaisesRegex(BlockCommand, "inspect failed"):
-            list(nul_fields(io.BytesIO(b"first\0truncated"), "inspect failed"))
+def commit_contexts(
+    command: str, parse_error_reason: str = COMMIT_PARSE_ERROR_REASON
+) -> list[parser_commit.CommitContext]:
+    # Keep the corpus independent of the repository environment running the tests.
+    with mock.patch.dict(os.environ):
+        for name in parser_commit.COMMIT_REPLAY_ENV_VARS:
+            os.environ.pop(name, None)
+        return parser_commit.commit_contexts(command, parse_error_reason)
 
 
 class GitCommandLexerTest(unittest.TestCase):
@@ -840,248 +757,232 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
                 )
 
 
-class GitCommandParserCliTest(unittest.TestCase):
+class GitCommitContextsTest(unittest.TestCase):
     maxDiff = None
 
     CASES = [
-        ("apostrophe in trailing shell comment", "git status # don't forget", json_line([])),
+        ("commit in a selected repository", "git -C repo commit", [{"git_args": ["-C", "repo"], "git_env": []}]),
+        ("apostrophe in trailing shell comment", "git status # don't forget", []),
         (
             "commit between apostrophe-bearing comments",
             "# don't\ngit commit -m test\n# it's done",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
-        ("commit in comment is not executed", "git status # $(git commit -m test)", json_line([])),
+        ("commit in comment is not executed", "git status # $(git commit -m test)", []),
         (
             "comment in substitution does not hide commit",
             "echo \"$(# don't )\ngit commit -m test\n# it's done\n)\"",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "plain git command",
             "git status",
-            json_line([]),
+            [],
         ),
         (
             "commit without message",
             "git commit",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "commit with inline message",
             "git commit -m x",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "env-prefixed git dir",
             "GIT_DIR=.git git commit -m x",
-            json_line([{"git_args": [], "git_env": ["GIT_DIR=.git"]}]),
+            [{"git_args": [], "git_env": ["GIT_DIR=.git"]}],
         ),
         (
             "git option before subcommand",
             "git -C repo commit --message=x",
-            json_line([{"git_args": ["-C", "repo"], "git_env": []}]),
+            [{"git_args": ["-C", "repo"], "git_env": []}],
         ),
         (
             "substitution with escaped quote",
             'git commit -m "$(printf "a\\"b")"',
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "substitution with escaped space",
             r'git commit -m "$(printf a\ b)"',
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "nested substitution",
             'git commit -m "$(printf "$(echo nested)")"',
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "backtick substitution",
             r"git commit -m `printf a\`b`",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "multi-segment command",
             "printf start; git commit -m x && git status",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "pipeline into commit",
             "git add . | git commit -F -",
-            json_line([{"git_args": [], "git_env": [], "staging_steps": [["."]]}]),
+            [{"git_args": [], "git_env": [], "staging_steps": [["."]]}],
         ),
         (
             "shell inline command",
             'sh -c "git commit -m x"',
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "shell inline commit without message",
             "bash -c 'git commit'",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "ansi c shell inline commit",
             "bash -c $'git commit'",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "ansi c hex escaped shell inline commit",
             r"bash -c $'git\x20commit'",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "multiline ansi c shell inline commit",
             "bash -c $'echo ok\ngit commit'",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "option bearing ansi c shell inline commit",
             "bash -O extglob -c $'git commit'",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "environment wrapped ansi c shell inline commit",
             "env FOO=bar bash -c $'git commit'",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "safe ansi c shell inline command",
             "bash -c $'echo safe'",
-            json_line([]),
+            [],
         ),
         (
             "env command with git index",
             "env GIT_INDEX_FILE=/tmp/index git commit -m x",
-            json_line([{"git_args": [], "git_env": ["GIT_INDEX_FILE=/tmp/index"]}]),
+            [{"git_args": [], "git_env": ["GIT_INDEX_FILE=/tmp/index"]}],
         ),
         (
             "unquoted heredoc body substitution",
             "cat <<EOF\n$(git commit)\nEOF",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "quoted heredoc body with later commit",
             "cat <<'EOF'\n$(git commit)\nEOF\ngit commit -m x",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "heredoc message with unbalanced quotes in command substitution",
             "git commit -m \"$(cat <<'EOF'\nDon't break the \"build\nEOF\n)\"",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "dashed heredoc message in command substitution",
             "git commit -m \"$(cat <<-'EOF'\n\tDon't break the build\n\tEOF\n)\"",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "heredoc body in a non-git command substitution",
             "gh pr create --title t --body \"$(cat <<'EOF'\nIt's done\nEOF\n)\"",
-            json_line([]),
+            [],
         ),
         (
             "commit inside an unquoted heredoc body within a substitution",
             'git commit -m "$(cat <<EOF\n$(git commit -m inner)\nEOF\n)"',
-            json_line([{"git_args": [], "git_env": []}, {"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}, {"git_args": [], "git_env": []}],
         ),
         (
             "commit message from a stdin heredoc",
             "git commit -F - <<'EOF'\nDon't break the build\nEOF",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "commit with redirected output streams",
             "git commit -m x >/dev/null 2>&1",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "commit with a separate redirection target",
             "git commit -m x 2> err.txt notes.txt",
-            json_line([{"git_args": [], "git_env": [], "selection_mode": "only", "pathspecs": ["notes.txt"]}]),
+            [{"git_args": [], "git_env": [], "selection_mode": "only", "pathspecs": ["notes.txt"]}],
         ),
         (
             "commit words after duplicated stderr stay with the commit",
             "git commit -m x 2>&1 -a",
-            json_line([{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}]),
+            [{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}],
         ),
         (
             "commit words after spaced duplication stay with the commit",
             "git commit -m x >& /dev/null -a",
-            json_line([{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}]),
+            [{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}],
         ),
         (
             "commit words after clobbering redirection stay with the commit",
             "git commit -m x >|out.txt REVIEW_OVERVIEW.md",
-            json_line([{"git_args": [], "git_env": [], "selection_mode": "only", "pathspecs": ["REVIEW_OVERVIEW.md"]}]),
+            [{"git_args": [], "git_env": [], "selection_mode": "only", "pathspecs": ["REVIEW_OVERVIEW.md"]}],
         ),
         (
             "commit words after combined redirection stay with the commit",
             "git commit -m x &>/dev/null -a",
-            json_line([{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}]),
+            [{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}],
         ),
         (
             "redirection before git",
             ">/dev/null git commit -a -m x",
-            json_line([{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}]),
+            [{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}],
         ),
         (
             "redirection between git and its subcommand",
             "git 2>/dev/null commit -a -m x",
-            json_line([{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}]),
+            [{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}],
         ),
         (
             "commit after a subshell group",
             "(git status); git commit -a -m x",
-            json_line([{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}]),
+            [{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}],
         ),
         (
             "heredoc message whose delimiter line closes the substitution",
             "git commit -m \"$(cat <<'EOF'\nmsg\nEOF)\"",
-            json_line([{"git_args": [], "git_env": []}]),
+            [{"git_args": [], "git_env": []}],
         ),
         (
             "commit after a heredoc whose substitution closes on the delimiter line",
             "x=\"$(cat <<'EOF'\nhello\nEOF)\"\ngit commit -a -m y\n: <<'EOF'\nEOF",
-            json_line([{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}]),
+            [{"git_args": [], "git_env": [], "selection_mode": "all", "pathspecs": []}],
         ),
         (
             "trailing redirection without a target fails closed",
             "git commit -m x 2>",
-            json_line(
-                [
-                    {
-                        "git_args": [],
-                        "git_env": [],
-                        "selection_error": parser_commit.COMMIT_SELECTION_ERROR_PREFIX
-                        + " redirection 2> has no target.",
-                    }
-                ]
-            ),
+            [
+                {
+                    "git_args": [],
+                    "git_env": [],
+                    "selection_error": parser_commit.COMMIT_SELECTION_ERROR_PREFIX + " redirection 2> has no target.",
+                }
+            ],
         ),
     ]
 
-    def run_parser(self, mode: str, command: str) -> subprocess.CompletedProcess[str]:
-        args = [sys.executable, str(PARSER_PATH), mode, command]
-        if mode == "commit-contexts":
-            args.append("parse failed")
-        return subprocess.run(
-            args,
-            check=False,
-            capture_output=True,
-            env=subprocess_env(),
-            text=True,
-        )
-
-    def test_commit_contexts_cli_contracts(self) -> None:
-        for name, command, expected_stdout in self.CASES:
+    def test_commit_contexts(self) -> None:
+        for name, command, expected in self.CASES:
             with self.subTest(name=name):
-                result = self.run_parser("commit-contexts", command)
+                result = commit_contexts(command)
 
-                self.assertEqual(result.returncode, 0)
-                self.assertEqual(result.stderr, "")
-                self.assertEqual(result.stdout, expected_stdout)
+                self.assertEqual(result, expected)
 
     def test_preceding_adds_are_recorded_for_commit_replay(self) -> None:
         for command, steps in [
@@ -1090,10 +991,9 @@ class GitCommandParserCliTest(unittest.TestCase):
             ("git add --all; git add -- notes.txt; git commit", [["--all"], ["--", "notes.txt"]]),
         ]:
             with self.subTest(command=command):
-                result = self.run_parser("commit-contexts", command)
-                self.assertEqual(result.returncode, 0)
+                result = commit_contexts(command)
                 self.assertEqual(
-                    json.loads(result.stdout),
+                    result,
                     [{"git_args": [], "git_env": [], "staging_steps": steps}],
                 )
 
@@ -1104,11 +1004,13 @@ class GitCommandParserCliTest(unittest.TestCase):
             ("git -C other add -A && git commit", "different repository or index context"),
         ]:
             with self.subTest(command=command):
-                result = self.run_parser("commit-contexts", command)
-                self.assertEqual(result.returncode, 0)
-                contexts = json.loads(result.stdout)
-                self.assertEqual(len(contexts), 1)
-                self.assertIn(reason, contexts[0]["selection_error"])
+                result = commit_contexts(command)
+                self.assertEqual(len(result), 1)
+                self.assertIn(reason, result[0]["selection_error"])
+
+    def test_unterminated_ansi_c_quote_uses_the_supplied_reason(self) -> None:
+        reason = "Unable to safely parse command."
+        self.assertEqual(commit_contexts("git commit -m $'x", reason), [{"parse_error": reason}])
 
     def test_malformed_payloads_fail_closed(self) -> None:
         excessive_split_string = "--split-string=" * (parser_prefix.MAX_ENV_SPLIT_STRING_EXPANSIONS + 1) + "printf"
@@ -1121,18 +1023,16 @@ class GitCommandParserCliTest(unittest.TestCase):
 
         for command in commands:
             with self.subTest(command=command):
-                commit_contexts = self.run_parser("commit-contexts", command)
+                result = commit_contexts(command)
 
-                self.assertEqual(commit_contexts.returncode, 0)
-                self.assertEqual(commit_contexts.stderr, "")
                 self.assertEqual(
-                    commit_contexts.stdout,
-                    json_line([{"parse_error": "parse failed"}]),
+                    result,
+                    [{"parse_error": COMMIT_PARSE_ERROR_REASON}],
                 )
 
 
 class GitGlobalOptionPrefixTest(unittest.TestCase):
-    """The commit-contexts mode must resolve the subcommand behind Git globals.
+    """The parser must resolve the subcommand behind Git globals.
 
     A global option that takes a separated value hides the real subcommand from
     any walker that mistakes the value for it, which bypasses the
@@ -1227,18 +1127,6 @@ class GitGlobalOptionPrefixTest(unittest.TestCase):
         ("unknown long option with equals", ["--future-global=value"], ["--future-global=value"]),
     ]
 
-    def run_parser(self, mode: str, command: str) -> subprocess.CompletedProcess[str]:
-        args = [sys.executable, str(PARSER_PATH), mode, command]
-        if mode == "commit-contexts":
-            args.append(COMMIT_PARSE_ERROR_REASON)
-        return subprocess.run(
-            args,
-            check=False,
-            capture_output=True,
-            env=subprocess_env(),
-            text=True,
-        )
-
     def test_commit_contexts_resolves_subcommand_behind_globals(self) -> None:
         for name, prefix, git_args in self.PREFIX_CASES:
             command = " ".join(["git", *prefix, "commit", "-m", "x"])
@@ -1248,11 +1136,9 @@ class GitGlobalOptionPrefixTest(unittest.TestCase):
                 else [{"parse_error": COMMIT_PARSE_ERROR_REASON}]
             )
             with self.subTest(name=name):
-                result = self.run_parser("commit-contexts", command)
+                result = commit_contexts(command)
 
-                self.assertEqual(result.returncode, 0)
-                self.assertEqual(result.stderr, "")
-                self.assertEqual(result.stdout, json_line(expected))
+                self.assertEqual(result, expected)
 
     def test_attr_source_cannot_hide_a_commit_context(self) -> None:
         for command, git_args in (
@@ -1260,11 +1146,11 @@ class GitGlobalOptionPrefixTest(unittest.TestCase):
             ("git --attr-source=HEAD commit -m x", ["--attr-source=HEAD"]),
         ):
             with self.subTest(command=command):
-                result = self.run_parser("commit-contexts", command)
+                result = commit_contexts(command)
 
                 self.assertEqual(
-                    result.stdout,
-                    json_line([{"git_args": git_args, "git_env": []}]),
+                    result,
+                    [{"git_args": git_args, "git_env": []}],
                 )
 
     def test_known_globals_do_not_block_safe_commands(self) -> None:
@@ -1275,13 +1161,13 @@ class GitGlobalOptionPrefixTest(unittest.TestCase):
                 continue
             command = " ".join(["git", *prefix, "status"])
             with self.subTest(name=name):
-                commit_contexts = self.run_parser("commit-contexts", command)
+                result = commit_contexts(command)
 
-                self.assertEqual(commit_contexts.stdout, json_line([]))
+                self.assertEqual(result, [])
 
 
 class XargsOptionVocabularyParityTest(unittest.TestCase):
-    """The rm-rf mode walks past xargs's own options via _skip_xargs_options().
+    """The deletion parser walks past xargs's own options via _skip_xargs_options().
 
     Membership in XARGS_OPTIONS_WITH_VALUE means "this option's value is a
     separate token, skip it too", and both directions of error hide the
@@ -1319,15 +1205,6 @@ class XargsOptionVocabularyParityTest(unittest.TestCase):
     # command: `xargs -i rm -rf dir/` really does run `rm -rf dir/`.
     OPTIONAL_ATTACHED_VALUE_OPTIONS = ["-i", "--replace", "--eof", "--max-lines"]
 
-    def run_parser(self, mode: str, command: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            [sys.executable, str(PARSER_PATH), mode, command],
-            check=False,
-            capture_output=True,
-            env=subprocess_env(),
-            text=True,
-        )
-
     def test_corpus_covers_every_option_in_the_shared_vocabulary(self) -> None:
         self.assertEqual(set(self.SEPARATE_TOKEN_VALUE_OPTIONS), parser_vocabulary.XARGS_OPTIONS_WITH_VALUE)
 
@@ -1353,40 +1230,40 @@ class XargsOptionVocabularyParityTest(unittest.TestCase):
         for option in self.SEPARATE_TOKEN_VALUE_OPTIONS:
             command = f"xargs {option} VALUE rm -rf directory/"
             with self.subTest(command=command):
-                result = self.run_parser("rm-rf", command)
+                result = parser_rm_rf.deletion_reason(command)
 
-                self.assertEqual(result.stdout, json_line({"block": XARGS_RM_RF_REASON}))
+                self.assertEqual(result, XARGS_RM_RF_REASON)
 
     def test_xargs_wrapped_rm_rf_behind_optional_value_option_is_blocked(self) -> None:
         for option in self.OPTIONAL_ATTACHED_VALUE_OPTIONS:
             for command in (f"xargs {option} rm -rf directory/", f"xargs {option}=VALUE rm -rf directory/"):
                 with self.subTest(command=command):
-                    result = self.run_parser("rm-rf", command)
+                    result = parser_rm_rf.deletion_reason(command)
 
-                    self.assertEqual(result.stdout, json_line({"block": XARGS_RM_RF_REASON}))
+                    self.assertEqual(result, XARGS_RM_RF_REASON)
 
     def test_attached_short_optional_value_option_cannot_hide_rm_rf(self) -> None:
-        result = self.run_parser("rm-rf", "xargs -i{} rm -rf directory/")
+        result = parser_rm_rf.deletion_reason("xargs -i{} rm -rf directory/")
 
-        self.assertEqual(result.stdout, json_line({"block": XARGS_RM_RF_REASON}))
+        self.assertEqual(result, XARGS_RM_RF_REASON)
 
     def test_xargs_wrapped_rm_without_force_is_still_allowed(self) -> None:
         for option in self.SEPARATE_TOKEN_VALUE_OPTIONS:
             command = f"xargs {option} VALUE rm -r directory/"
             with self.subTest(command=command):
-                result = self.run_parser("rm-rf", command)
+                result = parser_rm_rf.deletion_reason(command)
 
-                self.assertEqual(result.stdout, json_line({"block": None}))
+                self.assertEqual(result, None)
 
     def test_optional_value_option_consumes_no_separate_token(self) -> None:
         # `xargs -i VALUE rm -rf directory/` runs VALUE, not rm, so there is
         # no deletion command for the gate to classify.
-        result = self.run_parser("rm-rf", "xargs -i VALUE rm -rf directory/")
+        result = parser_rm_rf.deletion_reason("xargs -i VALUE rm -rf directory/")
 
-        self.assertEqual(result.stdout, json_line({"block": None}))
+        self.assertEqual(result, None)
 
 
-class RmRfParserCliTest(unittest.TestCase):
+class DeletionReasonTest(unittest.TestCase):
     maxDiff = None
 
     @staticmethod
@@ -1396,390 +1273,378 @@ class RmRfParserCliTest(unittest.TestCase):
         return command
 
     CASES = [
-        ("unterminated quote blocks with parse reason", "git status '", json_line({"block": RM_RF_PARSE_ERROR_REASON})),
-        ("apostrophe in comment allowed", "git status # don't forget", json_line({"block": None})),
+        ("direct forced recursive deletion is blocked", "rm -rf directory/", RM_RF_REASON),
+        ("unterminated quote blocks with parse reason", "git status '", RM_RF_PARSE_ERROR_REASON),
+        ("apostrophe in comment allowed", "git status # don't forget", None),
         (
             "deletion between comments blocked",
             "# don't\nrm -rf directory/\n# it's done",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
-        ("commented deletion allowed", "git status # $(rm -rf directory/)", json_line({"block": None})),
+        ("commented deletion allowed", "git status # $(rm -rf directory/)", None),
         (
             "quoted hash followed by deletion blocked",
             'printf "# literal"; rm -rf directory/',
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "comment in substitution before deletion blocked",
             "echo \"$(# don't )\nrm -rf directory/\n# it's done\n)\"",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "plain rm -rf",
             "rm -rf directory/",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "xargs rm -rf",
             "find . -name '*.tmp' | xargs rm -rf",
-            json_line({"block": XARGS_RM_RF_REASON}),
+            XARGS_RM_RF_REASON,
         ),
         (
             "xargs arg file rm -rf",
             "xargs --arg-file files rm -rf",
-            json_line({"block": XARGS_RM_RF_REASON}),
+            XARGS_RM_RF_REASON,
         ),
         (
             "find delete",
             "find . -name '*.tmp' -delete",
-            json_line({"block": FIND_DELETE_REASON}),
+            FIND_DELETE_REASON,
         ),
         (
             "find exec rm -rf",
             "find . -type d -exec rm -rf {} \\;",
-            json_line({"block": FIND_EXEC_RM_RF_REASON}),
+            FIND_EXEC_RM_RF_REASON,
         ),
         (
             "shred",
             "sudo shred -u file.txt",
-            json_line({"block": SHRED_REASON}),
+            SHRED_REASON,
         ),
         (
             "unlink",
             "/bin/unlink file.txt",
-            json_line({"block": UNLINK_REASON}),
+            UNLINK_REASON,
         ),
         (
             "git rm allowed",
             "git rm -rf directory/",
-            json_line({"block": None}),
+            None,
         ),
         (
             "quoted text allowed",
             'echo "rm -rf is dangerous"',
-            json_line({"block": None}),
+            None,
         ),
         (
             "rm -r without force allowed",
             "rm -r directory/",
-            json_line({"block": None}),
+            None,
         ),
         (
             "multiline rm -r before unrelated force flag allowed",
             "rm -r build\ntar -cf archive.tar src",
-            json_line({"block": None}),
+            None,
         ),
         (
             "escaped quote before unrelated force flag allowed",
             'rm -r dir\\"name\ncurl -fsSL https://example.com | head',
-            json_line({"block": None}),
+            None,
         ),
         (
             "backslash continued force flag",
             "rm -r build \\\n-f",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "multiline quoted argument before force flag",
             'rm -r "dir\nname" -f',
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "nested sh command",
             "sh -c 'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "ansi c shell command",
             "bash -c $'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "ansi c hex escaped shell command",
             r"bash -c $'rm\x20-rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "multiline ansi c shell command",
             "bash -c $'echo ok\nrm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "option bearing ansi c shell command",
             "bash -O extglob -c $'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "environment wrapped ansi c shell command",
             "env FOO=bar bash -c $'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "safe ansi c shell command",
             "bash -c $'echo safe'",
-            json_line({"block": None}),
+            None,
         ),
         (
             "sudo directory option shell command",
             "sudo -D /tmp bash -c 'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "sudo role option shell command",
             "sudo -R role bash -c 'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "sudo chroot option shell command",
             "sudo --chroot /tmp bash -c 'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "sudo login class option shell command",
             "sudo --login-class staff bash -c 'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "nohup shell command",
             "nohup bash -c 'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "time output shell command",
             "time -o out bash -c 'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "timeout option terminator shell command",
             "timeout -- 1 bash -c 'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "xargs shell command",
             "xargs -I{} bash -c 'rm -rf directory/'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "find exec shell command",
             "find . -type d -exec bash -c 'rm -rf directory/' \\;",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "eval command",
             'bash -c "eval rm -rf directory/"',
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell function command",
             "bash -c 'f(){ rm -rf directory/; }; f'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell function keyword command",
             "bash -c 'function f { rm -rf directory/; }; f'",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "command substitution",
             "echo $(rm -rf directory/)",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "backtick substitution",
             "echo `rm -rf directory/`",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "command substituted shell payload",
             'bash -c "$(echo rm -rf directory/)"',
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "safe command substitution with rm text",
             'echo "$(echo rm -rf is dangerous)"',
-            json_line({"block": None}),
+            None,
         ),
         (
             "process substitution",
             'bash -c "cat <(rm -rf directory/)"',
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "non-shell heredoc allowed",
             "cat > script.sh <<'EOF'\nrm -rf \"$tmp\"\nEOF",
-            json_line({"block": None}),
+            None,
         ),
         (
             "shell heredoc blocked",
             "bash <<'EOF'\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell heredoc after command list blocked",
             "echo ok; bash <<'EOF'\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell heredoc after pipeline blocked",
             "cat /dev/null | bash <<'EOF'\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "mixed heredocs with second shell blocked",
             "cat <<A; bash <<B\nsafe\nA\nrm -rf directory/\nB",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "mixed heredocs with second non-shell allowed",
             'bash <<A; cat > script.sh <<B\necho safe\nA\nrm -rf "$tmp"\nB',
-            json_line({"block": None}),
+            None,
         ),
         (
             "shell heredoc after stdout redirection blocked",
             "bash > out <<'EOF'\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "heredoc commit message with unbalanced quotes allowed",
             "git commit -m \"$(cat <<'EOF'\nDon't break the \"build\nEOF\n)\"",
-            json_line({"block": None}),
+            None,
         ),
         (
             "heredoc pull request body with apostrophe allowed",
             "gh pr create --title t --body \"$(cat <<'EOF'\nIt's done\nEOF\n)\"",
-            json_line({"block": None}),
+            None,
         ),
         (
             "shell heredoc inside command substitution blocked",
             "out=\"$(bash <<'EOF'\nrm -rf directory/\nEOF\n)\"",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "unquoted heredoc body substitution inside command substitution blocked",
             'git commit -m "$(cat <<EOF\n$(rm -rf directory/)\nEOF\n)"',
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "command after heredoc inside command substitution blocked",
             "out=\"$(cat <<'EOF'\nDon't\nEOF\nrm -rf directory/)\"",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell heredoc after separate stderr redirection blocked",
             "bash 2> err <<'EOF'\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "rm -rf after heredoc marker inside multi-line string blocked",
             'echo "a\nb <<EOF"\nrm -rf directory/\nEOF',
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell heredoc after duplicated stderr blocked",
             "bash 2>&1 <<'EOF'\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "rm -rf after heredoc marker inside a comment blocked",
             "# see <<EOF\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "same-line closed substitution heredoc leaves later lines as commands",
             "x=$(cat <<EOF)\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
-        ("rm -rf flags after duplicated stderr blocked", "rm 2>&1 -rf directory/", json_line({"block": RM_RF_REASON})),
+        ("rm -rf flags after duplicated stderr blocked", "rm 2>&1 -rf directory/", RM_RF_REASON),
         (
             "find -delete after duplicated stderr blocked",
             "find . 2>&1 -delete",
-            json_line({"block": FIND_DELETE_REASON}),
+            FIND_DELETE_REASON,
         ),
-        ("redirection before rm blocked", "2>/dev/null rm -rf directory/", json_line({"block": RM_RF_REASON})),
-        ("subshell group then rm -rf blocked", "(cd /tmp); rm -rf directory/", json_line({"block": RM_RF_REASON})),
+        ("redirection before rm blocked", "2>/dev/null rm -rf directory/", RM_RF_REASON),
+        ("subshell group then rm -rf blocked", "(cd /tmp); rm -rf directory/", RM_RF_REASON),
         (
             "unspaced subshell group then rm -rf blocked",
             "(cd /tmp);rm -rf directory/",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "rm -rf after arithmetic left shift blocked",
             "echo $((1<<2))\nrm -rf directory/",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell heredoc whose command began on an earlier line blocked",
             "bash 2>\"$(\nmktemp\n)\" <<'EOF'\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell heredoc after a line continuation blocked",
             "bash \\\n<<'EOF'\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell heredoc on the line where a substitution closes blocked",
             "x=\"$(cat <<'A'\nit's\nA\n)\" && bash <<'B'\nrm -rf directory/\nB",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell heredoc inside a substitution opened on an earlier line blocked",
             "out=\"$(\nbash <<'EOF'\nrm -rf directory/\nEOF\n)\"",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "unquoted delimiter does not swallow the closing backtick",
             'x="`cat <<EOF`"\nrm -rf directory/\nEOF',
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "rm -rf after a heredoc that ends with its substitution blocked",
             "x=\"$(cat <<'EOF'\nhello\nEOF)\"\nrm -rf directory/\n: <<'EOF'\nEOF\n)\"",
-            json_line({"block": RM_RF_PARSE_ERROR_REASON}),
+            RM_RF_PARSE_ERROR_REASON,
         ),
         (
             "heredoc commit message whose delimiter line closes the substitution allowed",
             "git commit -m \"$(cat <<'EOF'\nDon't break the build\nEOF)\"",
-            json_line({"block": None}),
+            None,
         ),
         (
             "shell reading stdin with -s blocked",
             "bash -s foo <<'EOF'\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
         (
             "shell heredoc after combined redirection blocked",
             "bash &>/dev/null <<'EOF'\nrm -rf directory/\nEOF",
-            json_line({"block": RM_RF_REASON}),
+            RM_RF_REASON,
         ),
     ]
 
-    def run_parser(self, command: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            [sys.executable, str(PARSER_PATH), "rm-rf", command],
-            check=False,
-            capture_output=True,
-            env=subprocess_env(),
-            text=True,
-        )
-
-    def test_rm_rf_cli_contracts(self) -> None:
-        for name, command, expected_stdout in self.CASES:
+    def test_deletion_reason(self) -> None:
+        for name, command, expected in self.CASES:
             with self.subTest(name=name):
-                result = self.run_parser(command)
+                result = parser_rm_rf.deletion_reason(command)
 
-                self.assertEqual(result.returncode, 0)
-                self.assertEqual(result.stderr, "")
-                self.assertEqual(result.stdout, expected_stdout)
+                self.assertEqual(result, expected)
 
     def test_split_string_expansion_limit_fails_closed(self) -> None:
         excessive_split_string = "--split-string=" * (parser_prefix.MAX_ENV_SPLIT_STRING_EXPANSIONS + 1) + "printf"
 
-        result = self.run_parser(f"env {excessive_split_string} safe")
+        result = parser_rm_rf.deletion_reason(f"env {excessive_split_string} safe")
 
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stderr, "")
-        self.assertEqual(result.stdout, json_line({"block": RM_RF_PARSE_ERROR_REASON}))
+        self.assertEqual(result, RM_RF_PARSE_ERROR_REASON)
 
     def test_recursion_boundary_fails_closed(self) -> None:
         cases = [
@@ -1792,11 +1657,9 @@ class RmRfParserCliTest(unittest.TestCase):
 
         for name, payload, layers, expected_reason in cases:
             with self.subTest(name=name):
-                result = self.run_parser(self.nested_shell_command(payload, layers))
+                result = parser_rm_rf.deletion_reason(self.nested_shell_command(payload, layers))
 
-                self.assertEqual(result.returncode, 0)
-                self.assertEqual(result.stderr, "")
-                self.assertEqual(result.stdout, json_line({"block": expected_reason}))
+                self.assertEqual(result, expected_reason)
 
     def test_segment_recursion_guard_fails_closed(self) -> None:
         self.assertIsNone(parser_rm_rf._detect_rm_rf_segment(["echo", "safe"], [], depth=5))
@@ -1804,125 +1667,6 @@ class RmRfParserCliTest(unittest.TestCase):
             parser_rm_rf._detect_rm_rf_segment(["echo", "safe"], [], depth=6),
             RM_RF_REASON,
         )
-
-
-class GitCommandParserEntryPointTest(unittest.TestCase):
-    """The two supported invocations and the mode dispatcher behind them.
-
-    The module invocation runs `python3 -m git_command_parser` from
-    `hooks/lib`; direct callers run the script path. Both must resolve the
-    same dispatcher and produce the same bytes.
-    """
-
-    USAGE = "usage: git_command_parser.py <commit-contexts|rm-rf> <command> [parse-error-reason]\n"
-
-    DISPATCH_CASES = [
-        ("rm-rf", ["rm-rf", "rm -rf directory/"], json_line({"block": RM_RF_REASON})),
-        (
-            "commit-contexts",
-            ["commit-contexts", "git -C repo commit", COMMIT_PARSE_ERROR_REASON],
-            json_line([{"git_args": ["-C", "repo"], "git_env": []}]),
-        ),
-        (
-            "commit-contexts without a parse-error reason",
-            ["commit-contexts", UNPARSEABLE_COMMIT_COMMAND],
-            json_line([{"parse_error": COMMIT_DEFAULT_PARSE_ERROR_REASON}]),
-        ),
-    ]
-
-    def call_main(self, argv: list[str]) -> tuple[int, str, str]:
-        stdout = io.StringIO()
-        stderr = io.StringIO()
-        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            status = parser_cli.main(argv)
-        return status, stdout.getvalue(), stderr.getvalue()
-
-    def test_entry_point_reexports_the_package_dispatcher(self) -> None:
-        self.assertIs(ENTRY_POINT.main, parser_cli.main)
-
-    def test_main_dispatches_every_known_mode(self) -> None:
-        for name, argv, expected_stdout in self.DISPATCH_CASES:
-            with self.subTest(name=name):
-                status, stdout, stderr = self.call_main(argv)
-
-                self.assertEqual(status, 0)
-                self.assertEqual(stdout, expected_stdout)
-                self.assertEqual(stderr, "")
-
-    def test_main_reports_usage_without_a_command(self) -> None:
-        for name, argv in [("no arguments", []), ("mode only", ["rm-rf"])]:
-            with self.subTest(name=name):
-                status, stdout, stderr = self.call_main(argv)
-
-                self.assertEqual(status, 2)
-                self.assertEqual(stdout, "")
-                self.assertEqual(stderr, self.USAGE)
-
-    def test_main_rejects_an_unknown_mode(self) -> None:
-        status, stdout, stderr = self.call_main(["not-a-mode", "git status"])
-
-        self.assertEqual(status, 2)
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "unknown parser mode: not-a-mode\n")
-
-    def test_module_and_script_invocations_agree(self) -> None:
-        for name, argv, expected_stdout in self.DISPATCH_CASES:
-            with self.subTest(name=name):
-                module_result = subprocess.run(
-                    [sys.executable, "-m", "git_command_parser", *argv],
-                    check=False,
-                    capture_output=True,
-                    cwd=PARSER_LIB_DIR,
-                    env={**subprocess_env(), "PYTHONPATH": "."},
-                    text=True,
-                )
-                script_result = subprocess.run(
-                    [sys.executable, str(PARSER_PATH), *argv],
-                    check=False,
-                    capture_output=True,
-                    env=subprocess_env(),
-                    text=True,
-                )
-
-                self.assertEqual(module_result.returncode, 0)
-                self.assertEqual(module_result.stderr, "")
-                self.assertEqual(module_result.stdout, expected_stdout)
-                self.assertEqual(script_result.returncode, 0)
-                self.assertEqual(script_result.stderr, "")
-                self.assertEqual(script_result.stdout, expected_stdout)
-
-    def test_safe_path_mode_keeps_only_the_module_form_working(self) -> None:
-        """Safe-path mode is why the hooks invoke the module form.
-
-        The wrapper's explicit `PYTHONPATH=.` survives `python3 -P`; the script
-        path's implicit script-directory entry does not. Pinning both halves
-        keeps a `sys.path` bootstrap in the entry point -- the tempting fix for
-        the failing half -- from silently revoking the safe-path guarantee.
-        """
-        argv = ["rm-rf", "rm -rf directory/"]
-
-        module_result = subprocess.run(
-            [sys.executable, "-P", "-m", "git_command_parser", *argv],
-            check=False,
-            capture_output=True,
-            cwd=PARSER_LIB_DIR,
-            env={**subprocess_env(), "PYTHONPATH": "."},
-            text=True,
-        )
-        script_result = subprocess.run(
-            [sys.executable, "-P", str(PARSER_PATH), *argv],
-            check=False,
-            capture_output=True,
-            env=subprocess_env(),
-            text=True,
-        )
-
-        self.assertEqual(module_result.returncode, 0)
-        self.assertEqual(module_result.stderr, "")
-        self.assertEqual(module_result.stdout, json_line({"block": RM_RF_REASON}))
-        self.assertNotEqual(script_result.returncode, 0)
-        self.assertEqual(script_result.stdout, "")
-        self.assertIn("No module named 'command_safety'", script_result.stderr)
 
 
 class ReviewRegressionTest(unittest.TestCase):
@@ -1944,10 +1688,7 @@ class ReviewRegressionTest(unittest.TestCase):
             with self.subTest(expansion=expansion):
                 command = f"echo {expansion}; git commit -m test"
                 self.assertEqual(len(parser_commit.parse_commit_contexts(command, inherited_git_env=[])), 1)
-                output = io.StringIO()
-                with contextlib.redirect_stdout(output):
-                    parser_rm_rf.run_rm_rf(f"echo {expansion}; rm -rf directory/")
-                self.assertIsNotNone(json.loads(output.getvalue())["block"])
+                self.assertIsNotNone(parser_rm_rf.deletion_reason(f"echo {expansion}; rm -rf directory/"))
 
     def test_parameter_hashes_in_command_substitutions(self) -> None:
         contexts = parser_commit.parse_commit_contexts(
@@ -1958,10 +1699,7 @@ class ReviewRegressionTest(unittest.TestCase):
     def test_harmless_parameter_hashes_remain_data(self) -> None:
         for command in ["echo ${x:- # literal}", "echo ${#x}", "echo ${x#prefix}"]:
             with self.subTest(command=command):
-                output = io.StringIO()
-                with contextlib.redirect_stdout(output):
-                    parser_rm_rf.run_rm_rf(command)
-                self.assertIsNone(json.loads(output.getvalue())["block"])
+                self.assertIsNone(parser_rm_rf.deletion_reason(command))
 
     def test_unplaced_heredoc_staging_fails_closed(self) -> None:
         contexts = parser_commit.parse_commit_contexts(

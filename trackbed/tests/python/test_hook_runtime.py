@@ -34,9 +34,11 @@ HOOK_PAYLOADS = {
 }
 
 sys.path.insert(0, str(HOOK_LIB))
+from command_safety.commit import COMMIT_REPLAY_ENV_VARS  # noqa: E402
 from hook_runtime import (  # noqa: E402
     block_rm_rf,
     cli,
+    commit_selection,
     conductor_slash_command,
     confirm_review_responses,
     core,
@@ -224,6 +226,59 @@ class SafetyHandlerTest(unittest.TestCase):
     def test_review_handler_rejects_parser_error(self) -> None:
         with self.assertRaisesRegex(safety.BlockCommand, "Unable to safely parse command"):
             confirm_review_responses.check("git commit '", cli.SAFETY_HOOKS["confirm-review-responses"][1])
+
+
+class CommitReplayContractTest(unittest.TestCase):
+    def setUp(self) -> None:
+        patch = mock.patch.dict(os.environ, {"TRACKBED_SAFETY_BASH": "C:/Git/usr/bin/bash.exe"})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_hook_clears_every_environment_variable_the_parser_replays(self) -> None:
+        inherited = dict.fromkeys(COMMIT_REPLAY_ENV_VARS, "inherited")
+        with mock.patch.dict(os.environ, inherited):
+            self.assertTrue(COMMIT_REPLAY_ENV_VARS.isdisjoint(commit_selection.CommitInspection({}).env))
+
+    def test_hook_replays_only_known_repository_environment_variables(self) -> None:
+        inspection = commit_selection.CommitInspection(
+            {"git_env": ["GIT_INDEX_FILE=selected", "UNRELATED_TEST_VAR=ignored"]}
+        )
+        self.assertEqual(inspection.env["GIT_INDEX_FILE"], "selected")
+        self.assertNotIn("UNRELATED_TEST_VAR", inspection.env)
+
+
+class CommitInspectionIoTest(unittest.TestCase):
+    def test_native_windows_replays_through_git_bash_with_literal_arguments(self) -> None:
+        repo = "/c/worktrees/repo with spaces"
+        launcher = "C:/Program Files/Git/usr/bin/bash.exe"
+        with mock.patch.dict(os.environ, {"BASH_ENV": "untrusted-startup", "TRACKBED_SAFETY_BASH": launcher}):
+            with mock.patch.object(commit_selection.os, "name", "nt"):
+                inspection = commit_selection.CommitInspection({"git_args": ["-C", repo]})
+        with mock.patch.object(commit_selection.subprocess, "run") as run:
+            inspection.git("rev-parse", "--git-path", "index")
+        self.assertEqual(
+            run.call_args.args[0][:8], [launcher, "-c", 'exec git "$@"', "git", "--no-pager", "-C", repo, "-c"]
+        )
+        self.assertNotIn("BASH_ENV", run.call_args.kwargs["env"])
+
+    def test_matcher_uses_the_launcher_bash(self) -> None:
+        launcher = "C:/Program Files/Git/usr/bin/bash.exe"
+        with mock.patch.dict(os.environ, {"TRACKBED_SAFETY_BASH": launcher}), mock.patch("subprocess.run") as run:
+            confirm_review_responses.protected_paths(
+                "C:/Plugin Root", "C:/Artifact List.txt", io.BytesIO(b"notes.txt\0")
+            )
+        self.assertEqual(run.call_args.args[0][0], launcher)
+        self.assertEqual(
+            run.call_args.args[0][-2:], ["C:/Plugin Root/scripts/lib/review-artifacts.sh", "C:/Artifact List.txt"]
+        )
+
+    def test_nul_fields_preserve_chunk_boundaries_and_reject_truncated_records(self) -> None:
+        first = b"x" * (64 * 1024 + 1)
+        self.assertEqual(
+            list(commit_selection.nul_fields(io.BytesIO(first + b"\0second\0"), "inspect failed")), [first, b"second"]
+        )
+        with self.assertRaisesRegex(safety.BlockCommand, "inspect failed"):
+            list(commit_selection.nul_fields(io.BytesIO(b"first\0truncated"), "inspect failed"))
 
 
 class ConductorSlashCommandTest(unittest.TestCase):
