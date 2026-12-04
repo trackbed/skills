@@ -46,12 +46,14 @@ jobs:
       - name: Install Node dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Install BATS
+      - name: Install BATS and select Chrome on Linux
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
             sudo apt-get update
             sudo apt-get install -y bats jq zsh parallel
+            chrome="$(command -v google-chrome)"
+            echo "TRACKBED_BROWSER_SMOKE_CHROME=$chrome" >> "$GITHUB_ENV"
           elif [ "$RUNNER_OS" = "macOS" ]; then
             brew install bats-core jq bash parallel
           else
