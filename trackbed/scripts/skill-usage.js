@@ -161,8 +161,7 @@ async function main() {
     command === "-h"
   ) {
     if (args.length > 0) {
-      console.error(`Unexpected argument for ${command}: ${args[0]}`);
-      printHelp(1);
+      printUsageError(`Unexpected argument for ${command}: ${args[0]}`);
       return;
     }
     printHelp(0);
@@ -173,8 +172,7 @@ async function main() {
     ([name]) => name === command,
   )?.[1];
   if (!selected) {
-    console.error(`Unknown command: ${command}`);
-    printHelp(1);
+    printUsageError(`Unknown command: ${command}`);
     return;
   }
 
@@ -182,11 +180,20 @@ async function main() {
   try {
     parsed = parseArgs(command, args, selected.options);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    printHelp(1);
+    printUsageError(error instanceof Error ? error.message : String(error));
     return;
   }
   await selected.run(parsed);
+}
+
+/** @param {string} message */
+function printUsageError(message) {
+  // Keep rejected arguments readable without letting them control the terminal.
+  const printable = message.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (character) => {
+    return "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0");
+  });
+  console.error(printable);
+  printHelp(1);
 }
 
 /** @param {number} exitCode */

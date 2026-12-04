@@ -37,7 +37,7 @@ import json
 import os
 import sys
 from datetime import datetime, timezone
-from typing import Dict, Iterable, Iterator, Optional, Sequence
+from typing import Dict, Iterable, Iterator, NoReturn, Optional, Sequence
 
 from pathlib import Path
 
@@ -440,7 +440,13 @@ def non_empty(value: str) -> str:
     return value
 
 
-parser = argparse.ArgumentParser(
+class MetadataArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        printable = "".join(char if char.isprintable() else ascii(char)[1:-1] for char in message)
+        super().error(printable)
+
+
+parser = MetadataArgumentParser(
     description="Extract session metadata from JSONL transcripts.", allow_abbrev=False, add_help=False
 )
 parser.add_argument("-h", "--help", action="store_true", help="show this help message and exit")

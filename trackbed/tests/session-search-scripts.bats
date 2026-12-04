@@ -60,6 +60,17 @@ JSONL
   [[ "$stderr" == *"usage:"*"unrecognized arguments: --keywrod"* ]] || false
 }
 
+@test "extract-metadata escapes control characters in argument errors" {
+  local argument
+  for argument in $'-export\r\033.jsonl' $'-export\r\033 copy.jsonl'; do
+    run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" "$argument"
+    [ "$status" -eq 2 ]
+    [ -z "$output" ]
+    [[ "$stderr" == *"usage:"*"unrecognized arguments: -export\r\x1b"* ]] || false
+    [[ "$stderr" != *$'\r'* && "$stderr" != *$'\033'* ]] || false
+  done
+}
+
 @test "extract-metadata accepts repeated filters between transcript paths" {
   write_codex_session
   sed 's/demo-repo/other repo/g; s/codex-test-session/other-session/g' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/other repo.jsonl"

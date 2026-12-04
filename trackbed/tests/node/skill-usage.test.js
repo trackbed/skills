@@ -219,6 +219,20 @@ test("rejects invalid CLI arguments with usage before producing output", () => {
   }
 });
 
+test("escapes control characters in CLI usage errors", () => {
+  const invalidPath = "-export\r\u001b\u009b.jsonl";
+  const result = runUsage(["scan", invalidPath, "--json"]);
+
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.match(
+    result.stderr,
+    /Unknown option for scan: -export\\u000d\\u001b\\u009b\.jsonl/,
+  );
+  assert.match(result.stderr, /^Usage:/m);
+  assert.ok(!result.stderr.includes(invalidPath));
+});
+
 test("report accepts the documented platform filters", async (t) => {
   const root = await tempDir(t);
   const usageFile = path.join(root, "usage.jsonl");
