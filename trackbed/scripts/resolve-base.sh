@@ -37,11 +37,11 @@ RESOLVE_BASE_GH_LOOKUP_TIMEOUT_SECONDS="${RESOLVE_BASE_GH_LOOKUP_TIMEOUT_SECONDS
 usage() {
   cat >&2 << 'USAGE'
 Usage: resolve-base.sh --branch-roles [--protect-develop]
-       resolve-base.sh [--base <branch-or-40-hex-oid>] [--workbench] [--base-only] [--base-commit <40-hex-oid>] [--strict|--tolerate-fetch-failure] [--backup] [--backup-ref <branch>] [--after <commit>] [--force-backup] [--format shell|json]
+       resolve-base.sh [--base <branch-or-full-oid>] [--workbench] [--base-only] [--base-commit <full-oid>] [--strict|--tolerate-fetch-failure] [--backup] [--backup-ref <branch>] [--after <commit>] [--force-backup] [--format shell|json]
 
 --workbench skips the current Pull Request target when starting independent work.
 --base-only selects a base for independent work without comparing it with HEAD; MERGE_BASE is empty.
---base with a full 40-character lowercase commit OID uses that local commit without fetching; BASE_BRANCH is empty.
+--base with a full lowercase commit OID in the repository's object format uses that local commit without fetching; BASE_BRANCH is empty.
 
 --branch-roles [--protect-develop] prints repository branch roles as JSON without fetching.
 It returns base_branch, configured_base, configured_base_key, conductor_default, remote_default,
@@ -196,24 +196,26 @@ if [ -n "$BACKUP_REF_FLAG" ]; then
     exit 1
   fi
 fi
-if [ -n "$BASE_COMMIT_FLAG" ] && [[ ! "$BASE_COMMIT_FLAG" =~ ^[0-9a-f]{40}$ ]]; then
-  echo "--base-commit must be a full 40-character lowercase commit OID" >&2
-  exit 1
-fi
-BASE_IS_COMMIT=0
-if [[ "$BASE_FLAG" =~ ^[0-9a-f]{40}$ ]]; then
-  BASE_IS_COMMIT=1
-fi
-if [ "$BASE_IS_COMMIT" -eq 1 ] && [ -n "$BASE_COMMIT_FLAG" ]; then
-  echo "--base-commit pins a branch base; it cannot be combined with a commit OID --base" >&2
-  exit 1
-fi
-
 if ! REPO_ROOT=$(git rev-parse --show-toplevel 2> /dev/null); then
   echo "Not inside a git repository" >&2
   exit 1
 fi
 REPO_ROOT=$(cd "$REPO_ROOT" && pwd -P)
+BASE_IS_COMMIT=0
+if [ -n "$BASE_FLAG$BASE_COMMIT_FLAG" ]; then
+  OID_LENGTH=$(git_object_id_length)
+  if [ -n "$BASE_COMMIT_FLAG" ] && ! is_git_object_id "$BASE_COMMIT_FLAG" "$OID_LENGTH"; then
+    echo "--base-commit must be a full $OID_LENGTH-character lowercase commit OID" >&2
+    exit 1
+  fi
+  if is_git_object_id "$BASE_FLAG" "$OID_LENGTH"; then
+    BASE_IS_COMMIT=1
+    if [ -n "$BASE_COMMIT_FLAG" ]; then
+      echo "--base-commit pins a branch base; it cannot be combined with a commit OID --base" >&2
+      exit 1
+    fi
+  fi
+fi
 if [ "$BRANCH_ROLES_MODE" -eq 1 ]; then
   load_branch_roles "$PROTECT_DEVELOP"
   PROTECTED_LINES=$(printf '%s\n' "${PROTECTED_BRANCHES[@]}")

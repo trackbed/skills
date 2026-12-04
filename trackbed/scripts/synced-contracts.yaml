@@ -233,14 +233,6 @@
         "trackbed/skills/git:fixup/SKILL.md",
         "trackbed/skills/pr:github-review/SKILL.md"
       ]
-    },
-    {
-      "name": "standalone-quote-assignment-helper",
-      "extract_regex": "Synced quote_assignment helper \\(keep aligned across standalone shell scripts\\):\\s*(quote_assignment\\(\\)\\s*\\{\\s*local name=\"\\$1\"\\s*local value=\"\\$\\{2-\\}\"\\s*printf '%s=%q\\\\n' \\\"\\$name\\\" \\\"\\$value\\\"\\s*\\})",
-      "paths": [
-        "trackbed/scripts/lib/shell-helpers.sh",
-        "trackbed/skills/git:recreate-commits/scripts/resolve-push-target.sh"
-      ]
     }
   ],
   "base_diff_scope": {
@@ -1055,7 +1047,6 @@
       "path": "trackbed/scripts/resolve-base.sh",
       "contains": [
         "--base-commit",
-        "--base-commit must be a full 40-character lowercase commit OID",
         "if [ -z \"$BASE_COMMIT_FLAG\" ]; then",
         "Pinned base commit '$BASE_COMMIT_FLAG' does not resolve locally",
         "BASE_REF=\"$BASE_COMMIT_FLAG\"",

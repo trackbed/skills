@@ -264,6 +264,25 @@ delete_origin_head() {
 	[[ "$output" == *"Pinned base commit '0000000000000000000000000000000000000000' does not resolve locally"* ]] || false
 }
 
+@test "pinned SHA-1 base works with Git that predates object format discovery" {
+  local base real_git
+  base="$(git rev-parse main)"
+  real_git="${CONDUCTOR_REAL_GIT_PATH:-$(command -v git)}"
+  cat >"$BIN_DIR/git" <<'GIT'
+#!/bin/sh
+if [ "$*" = 'rev-parse --show-object-format' ]; then
+  printf '%s\n' '--show-object-format'
+  exit 0
+fi
+exec "$REAL_GIT" "$@"
+GIT
+  chmod +x "$BIN_DIR/git"
+
+  run env REAL_GIT="$real_git" "$SCRIPT_DIR/resolve-base.sh" --base main --base-commit "$base" --format json
+  [ "$status" -eq 0 ]
+  [ "$(json_value base_ref)" = "$base" ]
+}
+
 @test "explicit commit OID base resolves locally without fetching a branch" {
 	commit_file "first.txt" "first" "first feature commit"
 	local pre_batch_commit

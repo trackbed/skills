@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -145,6 +146,31 @@ def gh_json(*args: str, what: str, error: type[Exception], timeout: float, verb:
 
 def is_ancestor(ancestor: str, descendant: str, *, timeout: float) -> bool:
     return run(["git", "merge-base", "--is-ancestor", ancestor, descendant], timeout).returncode == 0
+
+
+def object_id_pattern(object_format: str) -> re.Pattern[str]:
+    """Return a pattern to use with fullmatch() for lowercase IDs in Git's storage format."""
+    length = {"sha1": 40, "sha256": 64}.get(object_format)
+    if length is None:
+        raise ValueError(f"Unsupported Git object format {object_format!r}.")
+    return re.compile(f"[0-9a-f]{{{length}}}")
+
+
+def parse_ls_remote_ref(output: bytes, ref: str, object_id: re.Pattern[str]) -> str | None:
+    """Parse stdout from a successful ls-remote call.
+
+    Return None for empty stdout or the object ID from one exact ref line.
+    Raise ValueError for malformed or ambiguous output.
+    """
+    if not output:
+        return None
+    if output.endswith(b"\n") and output.count(b"\n") == 1:
+        fields = output[:-1].split(b"\t")
+        if len(fields) == 2 and fields[1] == ref.encode("utf-8"):
+            oid = fields[0].decode("ascii", errors="replace")
+            if object_id.fullmatch(oid):
+                return oid
+    raise ValueError("git ls-remote returned malformed or ambiguous output.")
 
 
 def valid_branch(name: object, *, timeout: float) -> bool:
