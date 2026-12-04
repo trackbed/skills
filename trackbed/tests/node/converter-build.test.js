@@ -188,6 +188,112 @@ test("plugin package describes the native Codex plugin manifest", () => {
   );
 });
 
+test("conversion rejects overlapping and absolute shared runtime paths", () => {
+  const plugin = {
+    agents: [],
+    commands: [],
+    manifest: { name: "fixture", version: "1.0.0" },
+    root: "/plugin",
+    skills: [],
+  };
+  assert.doesNotThrow(() =>
+    convertClaudeToCodex({ ...plugin, root: path.parse(process.cwd()).root }),
+  );
+
+  assert.throws(
+    () =>
+      convertClaudeToCodex(plugin, {
+        sharedRuntime: {
+          directories: [{ path: "scripts/lib" }],
+          files: [{ path: "scripts/lib/helper.sh" }],
+        },
+      }),
+    /Shared runtime file scripts\/lib\/helper\.sh overlaps shared runtime directory scripts\/lib/,
+  );
+  for (const kind of ["directories", "files"]) {
+    assert.throws(
+      () =>
+        convertClaudeToCodex(plugin, {
+          sharedRuntime: {
+            directories: [],
+            files: [],
+            [kind]: [{ path: path.join(plugin.root, "scripts") }],
+          },
+        }),
+      /Codex runtime path must be relative/,
+    );
+  }
+  assert.throws(
+    () =>
+      convertClaudeToCodex(plugin, {
+        sharedRuntime: {
+          directories: [],
+          files: [{ path: "../plugin/scripts/helper.sh" }],
+        },
+      }),
+    /Codex runtime path escapes its root/,
+  );
+});
+
+test("build reports renamed runtime sources before writing the marketplace", async () => {
+  await withTempDir(async (root) => {
+    const plugin = {
+      agents: [],
+      commands: [],
+      manifest: { name: "fixture", version: "1.0.0" },
+      root: path.join(root, "plugin"),
+      skills: [],
+    };
+    const outputRoot = path.join(root, "marketplace");
+    const bundle = convertClaudeToCodex(plugin, {
+      sharedRuntime: {
+        directories: [{ path: "shared", executableFiles: ["tools/nested.sh"] }],
+        files: [{ path: "scripts/helper.sh" }],
+      },
+    });
+    await writeFile(
+      path.join(plugin.root, "shared/tools/nested.sh"),
+      "#!/bin/sh\n",
+    );
+    await writeFile(path.join(plugin.root, "scripts/helper.sh"), "#!/bin/sh\n");
+
+    for (const [kind, entry] of [
+      ["file", "scripts/helper.sh"],
+      ["file", "shared/tools/nested.sh"],
+      ["directory", "shared"],
+    ]) {
+      const source = path.join(plugin.root, entry);
+      const renamed = source + ".moved";
+      await fs.rename(source, renamed);
+      await assert.rejects(buildCodexMarketplace(outputRoot, bundle), {
+        message: `Missing Codex runtime ${kind}: ${source}`,
+      });
+      assert.equal(await pathExists(outputRoot), false);
+      await fs.rename(renamed, source);
+    }
+
+    const executable = path.join(plugin.root, "shared/tools/nested.sh");
+    const linkedTarget = path.join(plugin.root, "target.sh");
+    await fs.rename(executable, linkedTarget);
+    await fs.symlink(linkedTarget, executable);
+    await assert.rejects(buildCodexMarketplace(outputRoot, bundle), {
+      message: `Expected a Codex runtime file at ${executable}`,
+    });
+    assert.equal(await pathExists(outputRoot), false);
+
+    const toolsDir = path.join(plugin.root, "shared/tools");
+    const movedTools = path.join(plugin.root, "tools");
+    await fs.rename(toolsDir, movedTools);
+    await fs.unlink(path.join(movedTools, "nested.sh"));
+    await fs.rename(linkedTarget, path.join(movedTools, "nested.sh"));
+    await fs.symlink(movedTools, toolsDir, "dir");
+    await assert.rejects(buildCodexMarketplace(outputRoot, bundle), {
+      message: `Expected a Codex runtime directory at ${toolsDir}`,
+    });
+    assert.equal(await pathExists(outputRoot), false);
+  });
+});
+
 test("build writes a marketplace with skills, shared runtime, and rewritten plugin root references", async () => {
   await withTempDir(async (root) => {
     const pluginRoot = path.join(root, "plugin");
@@ -278,7 +384,20 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
     );
 
     const plugin = await loadClaudePlugin(pluginRoot);
-    const bundle = convertClaudeToCodex(plugin);
+    const bundle = convertClaudeToCodex(plugin, {
+      sharedRuntime: {
+        directories: [
+          { path: "scripts/dev-server", executableFiles: ["./detect-url.sh"] },
+          { path: "scripts/lib" },
+        ],
+        files: [
+          { path: "scripts/collect-review-diff.sh", executable: true },
+          { path: "scripts/risk_classification.py" },
+          { path: "scripts/plan_archive.py" },
+          { path: "scripts/validate-archive-scope.py" },
+        ],
+      },
+    });
     const built = await buildCodexMarketplace(outputRoot, bundle);
 
     assert.equal(built.marketplaceRoot, outputRoot);
@@ -460,7 +579,9 @@ test("build marks manual-only skills and commands explicit-only for Codex", asyn
       "---\nname: Demo Reviewer\ndescription: Reviews demos.\n---\nReview the demo.\n",
     );
 
-    const bundle = convertClaudeToCodex(await loadClaudePlugin(pluginRoot));
+    const bundle = convertClaudeToCodex(await loadClaudePlugin(pluginRoot), {
+      sharedRuntime: { directories: [], files: [] },
+    });
     const explicitOnly = [
       ...bundle.skillDirs,
       ...bundle.generatedSkills,

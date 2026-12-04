@@ -265,5 +265,5 @@ setup() {
 	grep -qF 'read `folders.tsv` for the folders where findings cluster' "$skill"
 	grep -qF 'to the Architecture & boundaries reviewer as dependency signals' "$ranked"
 	grep -qF 'scripted skeleton without function bodies and a scripted import map' "skills/code:refactor-opportunities/references/sources.yaml"
-	grep -qF 'sourceFile: path.join(plugin.root, "scripts", "code-outline.py")' scripts/convert-plugin/codex-transformer.js
+	jq -e 'any(.files[]; .path == "scripts/code-outline.py")' scripts/convert-plugin/codex-runtime.json >/dev/null
 }

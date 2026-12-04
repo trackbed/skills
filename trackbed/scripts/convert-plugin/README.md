@@ -10,6 +10,7 @@ This directory contains the implementation behind `scripts/convert-plugin.js`. T
 | `loader.js` | Resolves plugin input, reads manifests, loads agents, skills, legacy commands, hooks, and MCP servers. |
 | `codex-transformer.js` | Converts Claude skills, invocable commands, agents, and instruction text into a Codex bundle and describes the native plugin package (manifest, hook eligibility, cache path, plugin root expression). |
 | `ask-user-question-parser.js` | Parses and rewrites structured `AskUserQuestion` prompt blocks into direct-chat instructions. |
+| `codex-runtime.json` | Lists the shared runtime files and directories to package. `executableFiles` and `dereferenceFiles` are relative to their listed directory. The converter follows symlinks at `dereferenceFiles` paths. |
 | `codex-plugin-builder.js` | Writes the marketplace tree: `marketplace.json`, `.codex-plugin/plugin.json`, skills, shared runtime helpers, and bootstrapped hooks. |
 | `codex-shared-scripts.js` | Builds the plugin cache root expression and rewrites `CLAUDE_PLUGIN_ROOT` references in converted Markdown. |
 | `codex-markdown-resources.js` | Rewrites copied Markdown resource files with Codex instruction text and the plugin root expression. |
@@ -27,6 +28,7 @@ This directory contains the implementation behind `scripts/convert-plugin.js`. T
 - Codex owns the plugin cache and `config.toml`; the converter never edits them. `install` fails if `codex plugin add` reports an install path other than `codexPlugin.cacheRelativePath`, because converted Markdown references that directory.
 - Keep platform filtering in the transformer so `trackbed-platforms` has one conversion meaning.
 - Build shared runtime metadata independently of hook eligibility. The main `CodexBundle` owns `sharedScriptDirs` and `sharedScriptFiles`; hook packaging only adds `hooks/` when the plugin declares hooks and ships the hook control skills.
+- The transformer reads `codex-runtime.json` by default. Fixtures can pass `{ sharedRuntime: { directories, files } }` to `convertClaudeToCodex`. Use one entry for an entire copied directory and omit separate file entries inside it. The builder checks that listed sources exist before writing the marketplace. For other plugin names, the CLI selects the runtime sources present in the input tree, preserving the optional copies those builds have historically received.
 
 ## CLI Contract
 

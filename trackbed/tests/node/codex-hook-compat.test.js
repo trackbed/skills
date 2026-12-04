@@ -180,7 +180,8 @@ test("fixture SubagentStart hook events are preserved in generated hook config",
       root: sourceRoot,
       skills: controlSkills,
     };
-    const bundle = convertClaudeToCodex(plugin);
+    const options = { sharedRuntime: { directories: [], files: [] } };
+    const bundle = convertClaudeToCodex(plugin, options);
     assert.deepEqual(bundle.codexPlugin.hooks, sourceHookConfig);
 
     await writeFile(
@@ -199,7 +200,10 @@ test("fixture SubagentStart hook events are preserved in generated hook config",
       sourceHookConfig.SubagentStart,
     );
 
-    const withoutControls = convertClaudeToCodex({ ...plugin, skills: [] });
+    const withoutControls = convertClaudeToCodex(
+      { ...plugin, skills: [] },
+      options,
+    );
     const unhooked = await buildCodexMarketplace(
       path.join(root, "marketplace-without-hooks"),
       withoutControls,

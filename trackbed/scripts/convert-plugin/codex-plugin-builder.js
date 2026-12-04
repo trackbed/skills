@@ -63,6 +63,7 @@ const OWNERSHIP_MARKER_VERSION = 1;
  */
 async function buildCodexMarketplace(outputRoot, bundle) {
   await assertEmptyOutputRoot(outputRoot);
+  await validateSharedRuntimeSources(bundle);
   const codexPlugin = bundle.codexPlugin;
   const pluginRoot = resolveManagedChild(
     path.join(outputRoot, "plugins"),
@@ -159,43 +160,94 @@ async function writeSkillFile(targetDir, skill, rootExpression) {
   }
 }
 
-/** @param {string} pluginRoot @param {CodexBundle} bundle */
-async function writeSharedRuntime(pluginRoot, bundle) {
-  for (const sharedScriptDir of bundle.sharedScriptDirs) {
-    if (await pathExists(sharedScriptDir.sourceDir)) {
-      const targetDir = resolveManagedChild(
-        pluginRoot,
-        sharedScriptDir.targetDir,
-        "shared script directory",
-      );
-      await copyDir(sharedScriptDir.sourceDir, targetDir, {
-        executableFiles: sharedScriptDir.executableFiles,
-      });
-      if (sharedScriptDir.rewriteMarkdown) {
-        await rewriteCodexMarkdownResourcesFromSource(
-          sharedScriptDir.sourceDir,
-          targetDir,
-          {
-            knownAgentSkills: bundle.knownAgentSkills,
-            knownCommands: bundle.knownCommands,
-            pluginRootExpression: bundle.codexPlugin.rootExpression,
-          },
-        );
+/** @param {CodexBundle} bundle */
+async function validateSharedRuntimeSources(bundle) {
+  for (const {
+    sourceDir,
+    dereferenceFiles,
+    executableFiles,
+  } of bundle.sharedScriptDirs) {
+    await requireSharedRuntimeSource(sourceDir, "directory");
+    const fileLinks = new Set(dereferenceFiles ?? []);
+    const requiredFiles = new Set([...(executableFiles ?? []), ...fileLinks]);
+    for (const file of requiredFiles) {
+      const segments = file.split("/");
+      let source = sourceDir;
+      for (const [index, segment] of segments.entries()) {
+        source = path.join(source, segment);
+        const kind = index === segments.length - 1 ? "file" : "directory";
+        const stat =
+          kind === "file" && fileLinks.has(file) ? fs.stat : fs.lstat;
+        await requireSharedRuntimeSource(source, kind, stat);
       }
     }
   }
-  for (const sharedScriptFile of bundle.sharedScriptFiles) {
-    if (await pathExists(sharedScriptFile.sourceFile)) {
+  for (const { sourceFile } of bundle.sharedScriptFiles) {
+    await requireSharedRuntimeSource(sourceFile, "file");
+  }
+}
+
+/**
+ * @param {string} source
+ * @param {"directory" | "file"} kind
+ * @param {typeof fs.stat} [stat]
+ */
+async function requireSharedRuntimeSource(source, kind, stat = fs.stat) {
+  const stats = await stat(source).catch((error) => {
+    if (filesystemErrorCode(error) !== "ENOENT") throw error;
+    throw new Error(`Missing Codex runtime ${kind}: ${source}`);
+  });
+  if (!(kind === "directory" ? stats.isDirectory() : stats.isFile())) {
+    throw new Error(`Expected a Codex runtime ${kind} at ${source}`);
+  }
+}
+
+/** @param {string} pluginRoot @param {CodexBundle} bundle */
+async function writeSharedRuntime(pluginRoot, bundle) {
+  for (const sharedScriptDir of bundle.sharedScriptDirs) {
+    const targetDir = resolveManagedChild(
+      pluginRoot,
+      sharedScriptDir.targetDir,
+      "shared script directory",
+    );
+    const dereferenceFiles = new Set(sharedScriptDir.dereferenceFiles ?? []);
+    await copyDir(sharedScriptDir.sourceDir, targetDir, {
+      executableFiles: sharedScriptDir.executableFiles,
+      filter: ({ relativePath }) => !dereferenceFiles.has(relativePath),
+    });
+    for (const file of dereferenceFiles) {
       await copyFile(
-        sharedScriptFile.sourceFile,
-        resolveManagedChild(
-          pluginRoot,
-          sharedScriptFile.targetPath,
-          "shared script file",
-        ),
-        { mode: sharedScriptFile.executable ? 0o755 : undefined },
+        path.join(sharedScriptDir.sourceDir, file),
+        resolveManagedChild(targetDir, file, "shared script file"),
+        {
+          mode: sharedScriptDir.executableFiles?.includes(file)
+            ? 0o755
+            : undefined,
+        },
       );
     }
+    if (sharedScriptDir.rewriteMarkdown) {
+      await rewriteCodexMarkdownResourcesFromSource(
+        sharedScriptDir.sourceDir,
+        targetDir,
+        {
+          knownAgentSkills: bundle.knownAgentSkills,
+          knownCommands: bundle.knownCommands,
+          pluginRootExpression: bundle.codexPlugin.rootExpression,
+        },
+      );
+    }
+  }
+  for (const sharedScriptFile of bundle.sharedScriptFiles) {
+    await copyFile(
+      sharedScriptFile.sourceFile,
+      resolveManagedChild(
+        pluginRoot,
+        sharedScriptFile.targetPath,
+        "shared script file",
+      ),
+      { mode: sharedScriptFile.executable ? 0o755 : undefined },
+    );
   }
 }
 

@@ -1,0 +1,109 @@
+{
+  "directories": [
+    {
+      "path": "scripts/git-rewrite"
+    },
+    {
+      "path": "scripts/dev-server",
+      "executableFiles": [
+        "detect-project-type.sh",
+        "detect-url.sh",
+        "read-launch-json.sh",
+        "resolve-package-manager.sh",
+        "resolve-port.sh"
+      ]
+    },
+    {
+      "path": "scripts/lib",
+      "dereferenceFiles": ["review-artifacts.sh"]
+    },
+    {
+      "path": "shared",
+      "rewriteMarkdown": true
+    }
+  ],
+  "files": [
+    {
+      "path": "scripts/resolve-base.sh",
+      "executable": true
+    },
+    {
+      "path": "scripts/resolve-stack-membership.sh",
+      "executable": true
+    },
+    {
+      "path": "scripts/list-stack-worktrees.sh",
+      "executable": true
+    },
+    {
+      "path": "scripts/verify-rewrite-state.sh",
+      "executable": true
+    },
+    {
+      "path": "scripts/collect-review-diff.sh",
+      "executable": true
+    },
+    {
+      "path": "scripts/resolve-stack-context.py"
+    },
+    {
+      "path": "hooks/confirm-review-artifacts.txt"
+    },
+    {
+      "path": "scripts/review-artifact-patterns.sh",
+      "executable": true
+    },
+    {
+      "path": "scripts/report-dir.sh",
+      "executable": true
+    },
+    {
+      "path": "scripts/review-tree-fingerprint.sh",
+      "executable": true
+    },
+    {
+      "path": "scripts/worktree-tree-id.sh",
+      "executable": true
+    },
+    {
+      "path": "scripts/plan_archive.py"
+    },
+    {
+      "path": "scripts/validate-archive-scope.py"
+    },
+    {
+      "path": "scripts/code-outline.py"
+    },
+    {
+      "path": "scripts/pr-artifacts.py"
+    },
+    {
+      "path": "scripts/pr-evidence.py"
+    },
+    {
+      "path": "scripts/risk-signals.py"
+    },
+    {
+      "path": "scripts/risk_classification.py"
+    },
+    {
+      "path": "scripts/risk_patterns.py"
+    },
+    {
+      "path": "scripts/risk_report.py"
+    },
+    {
+      "path": "scripts/skill-usage.js"
+    },
+    {
+      "path": "scripts/visual_evidence_images.py"
+    },
+    {
+      "path": "scripts/visual-report.py"
+    },
+    {
+      "path": "scripts/siw-issue-reservation.sh",
+      "executable": true
+    }
+  ]
+}

@@ -486,8 +486,7 @@ PY
 	grep -qxF 'REVIEW_OVERVIEW.html' hooks/confirm-review-artifacts.txt
 	grep -qF 'the untracked visual pages at the root or directly under `siw/` named in the plugin'"'"'s protected-report list' \
 		skills/pr:code-review/references/execution-contract.md
-	grep -qF 'path.join(plugin.root, "scripts", "visual-report.py")' scripts/convert-plugin/codex-transformer.js
-	grep -qF '`scripts/visual-report.py`' docs/agent-portability.md
+	jq -e 'any(.files[]; .path == "scripts/visual-report.py")' scripts/convert-plugin/codex-runtime.json >/dev/null
 }
 
 @test "every default page name is registered for cleanup and for commit confirmation" {
