@@ -85,6 +85,17 @@ JSONL
   [[ "$stderr" == *"usage:"*"expected a .jsonl file"* ]] || false
 }
 
+@test "extract-metadata accepts a literal dash followed by a space" {
+  write_codex_session
+  cd "$TEST_DIR"
+  sed 's/demo-repo/- project/g' codex.jsonl >"./- transcript.jsonl"
+
+  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter '- project' '- transcript.jsonl'
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'"session": "codex-test-session"'* ]] || false
+}
+
 @test "extract-metadata validates arguments before displaying help" {
   run python3 "$SCRIPTS/extract-metadata.py" --help
   [ "$status" -eq 0 ]

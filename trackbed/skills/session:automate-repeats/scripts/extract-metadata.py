@@ -454,7 +454,7 @@ parser.add_argument("files", nargs="*", help="JSONL transcript files (default: r
 for arg in sys.argv[1:]:
     if arg == "--":
         break
-    if arg.startswith("-") and " " in arg:
+    if arg.startswith("-") and " " in arg and not arg.startswith(("- ", "-- ")):
         option = arg.partition("=")[0]
         if option not in {"--cwd-filter", "--keyword"}:
             parser.error(f"unrecognized arguments: {option}")
