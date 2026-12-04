@@ -89,9 +89,14 @@
       "invalidFields": ["trackbed-platforms"]
     },
     {
-      "name": "flow array alias and non-string tag rejected",
+      "name": "flow array alias rejected",
       "text": "---\nname: s\ndescription: d\ndisable-model-invocation: false\nuser-invocable: true\ntrackbed-platforms: [codex, *target]\n---\n# Body\n",
       "invalidFields": ["trackbed-platforms"]
+    },
+    {
+      "name": "legacy flow int tag stays a string",
+      "text": "---\ntrackbed-platforms: [codex, !!int \"1\"]\n---\n",
+      "invalidFields": []
     },
     {
       "name": "boolean field given a number",
@@ -106,6 +111,11 @@
     {
       "name": "bare string for platforms rejected",
       "text": "---\nname: s\ndescription: d\ndisable-model-invocation: false\nuser-invocable: true\ntrackbed-platforms: codex\n---\n# Body\n",
+      "invalidFields": ["trackbed-platforms"]
+    },
+    {
+      "name": "indented dash without separating space is a scalar",
+      "text": "---\ntrackbed-platforms:\n  -codex\n---\n",
       "invalidFields": ["trackbed-platforms"]
     },
     {

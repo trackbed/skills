@@ -16,8 +16,8 @@ import re
 from itertools import combinations
 from typing import Any
 
-from ..frontmatter import frontmatter_boolean_value, frontmatter_string_value, parse_frontmatter
-from ..io import read_text, rel, skill_paths
+from ..frontmatter import frontmatter_boolean_value, frontmatter_string_value, lint_frontmatter, read_frontmatter_source
+from ..io import rel, skill_paths
 from ..naming import qualified_name
 from .types import CheckResult, LintContext
 
@@ -119,15 +119,15 @@ def check_routing_distinctness(context: LintContext) -> CheckResult:
     skills: list[tuple[str, set[str], bool]] = []
     for path in skill_paths(context.root, pattern):
         relative = rel(path, context.root)
-        text = read_text(path)
-        frontmatter = parse_frontmatter(text)
+        text = read_frontmatter_source(path)
+        frontmatter = lint_frontmatter(text, f"routing distinctness: {relative}", result.failures, required=False)
         if frontmatter is None:
             continue
-        description = frontmatter_string_value(text, "description")
+        description = frontmatter_string_value(frontmatter, "description")
         if not description:
             continue
-        name = qualified_name(frontmatter_string_value(text, "name") or path.parent.name)
-        auto_invocable = not frontmatter_boolean_value(text, "disable-model-invocation")
+        name = qualified_name(frontmatter_string_value(frontmatter, "name") or path.parent.name)
+        auto_invocable = not frontmatter_boolean_value(frontmatter, "disable-model-invocation")
         skills.append((relative, description_tokens(description, name, stopwords), auto_invocable))
 
     recorded = recorded_boundary_pairs(config, {relative for relative, _tokens, _auto in skills}, result)

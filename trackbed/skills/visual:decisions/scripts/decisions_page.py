@@ -10,9 +10,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from decisions_item import esc, inline, item_href, label_chips, paragraphs, render_item
+from decisions_item import item_href, label_chips, paragraphs, render_item
 from decisions_model import STATUSES, Document, Item, Model, squash
-from inline_page import csp_meta, json_script
+from inline_page import csp_meta, escape_html as esc, escape_inline as inline, json_script
 
 
 STATUS_OPTIONS = "".join(f'<option value="{value}">{label}</option>' for value, label in STATUSES.items())

@@ -60,22 +60,38 @@ untracked_paths_without_visual_pages() {
   done
 }
 
-# Read effective commit paths and emit those matching the protected list.
+# Filter NUL-delimited repository-relative paths using the loaded list.
 # Shell case patterns preserve escapes and POSIX bracket expressions.
-protected_review_artifact_paths() {
-  local path pattern
-  local REVIEW_ARTIFACT_PATTERNS=()
-  load_review_artifact_patterns "$1" fallback all REVIEW_OVERVIEW.md || return 1
+filter_protected_review_artifact_paths() {
+  local selection="$1" path pattern candidate classification
   while IFS= read -r -d '' path; do
     [ -n "$path" ] || continue
+    classification=unprotected
     for pattern in "${REVIEW_ARTIFACT_PATTERNS[@]}"; do
+      case "$pattern" in
+        */*) candidate="$path" ;;
+        *) candidate="${path##*/}" ;;
+      esac
       # shellcheck disable=SC2254
-      case "$path" in
+      case "$candidate" in
         $pattern | */$pattern)
-          printf '%s\0' "$path" || return 1
+          classification=protected
           break
           ;;
       esac
     done
+    if [ "$classification" = "$selection" ]; then
+      printf '%s\0' "$path" || return 1
+    fi
   done
+  if [ -n "$path" ]; then
+    echo "Incomplete review artifact path list. Expected a trailing NUL delimiter." >&2
+    return 1
+  fi
+}
+
+protected_review_artifact_paths() {
+  local REVIEW_ARTIFACT_PATTERNS=()
+  load_review_artifact_patterns "$1" fallback all REVIEW_OVERVIEW.md || return
+  filter_protected_review_artifact_paths protected
 }

@@ -90,6 +90,7 @@ tool_status() {
   local version_cmd="${3:-}"
   local minimum_version="${4:-}"
   local version_probe_cmd="${5:-}"
+  local label="${6:-$name}"
   local status="missing"
   local path=""
   local version=""
@@ -119,7 +120,7 @@ tool_status() {
     fi
   fi
 
-  "$render_tool" "$name" "$status" "$path" "$version" "$install"
+  "$render_tool" "$label" "$status" "$path" "$version" "$install"
 }
 
 json_tool() {
@@ -699,14 +700,17 @@ else
   printf 'trackbed setup health check\n'
 fi
 
+python_version_probe="python3 -c 'import sys; print(f\"{sys.version_info.major}.{sys.version_info.minor}\")'"
+
 "$render_section" required Required
 report_row tool_status "bash" "Install Bash (Git Bash on Windows)" "bash --version"
 report_row tool_status "git" "Install Xcode Command Line Tools or git" "git --version"
 report_row tool_status "jq" "brew install jq (macOS) or apt install jq (Linux)" "jq --version"
-report_row tool_status "python3" "Install Python 3.10+" "python3 --version" "3.10" "python3 -c 'import sys; print(f\"{sys.version_info.major}.{sys.version_info.minor}\")'"
-report_row tool_status "node" "Install Node.js 18+" "node --version" "18" "node -p 'process.versions.node'"
+report_row tool_status "python3" "Install Python 3.8+ for hooks" "python3 --version" "3.8" "$python_version_probe"
+report_row tool_status "node" "Install Node.js 20+" "node --version" "20" "node -p 'process.versions.node'"
 
 "$render_section" recommended Recommended
+report_row tool_status "python3" "Install Python 3.10+ for helpers that require it" "python3 --version" "3.10" "$python_version_probe" "Python helpers"
 report_row tool_status "gh" "brew install gh (macOS) or apt install gh (Linux)" "gh --version"
 report_row tool_status "npm" "bundled with Node.js" "npm --version"
 

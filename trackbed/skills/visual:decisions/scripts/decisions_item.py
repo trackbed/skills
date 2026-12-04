@@ -6,21 +6,8 @@ renaming one means changing `assets/decisions.js` with it.
 
 from __future__ import annotations
 
-import html
-import re
-
 from decisions_model import CUSTOM, MAX_NOTES_CHARS, NO_CHANGE, STATUSES, Evidence, Item
-
-CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
-
-
-def esc(value: object) -> str:
-    return html.escape(str(value), quote=True)
-
-
-def inline(value: str) -> str:
-    """Escaped text, with `code spans` kept as code. Content is data: no other markup passes."""
-    return CODE_SPAN_RE.sub(lambda match: f"<code>{match.group(1)}</code>", esc(value))
+from inline_page import escape_html as esc, escape_inline as inline
 
 
 def paragraphs(lines: list[str], class_name: str = "") -> str:

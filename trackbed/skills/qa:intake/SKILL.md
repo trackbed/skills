@@ -67,7 +67,7 @@ Updating a parent ticket created earlier in the same intake run to add its just-
 Run sink detection silently at session start and emit a single `STACK DETECTED` line announcing the chosen sink. Ask a setup question only when required metadata, such as a Linear team, cannot be inferred.
 
 1. **Linear** — if a Linear issue creation tool is available in the tool surface, use Linear. This is `save_issue` without an `id` (Claude Code `mcp__linear__save_issue`; Codex `save_issue`). Resolve a `LINEAR_TEAM` before the first issue is filed: use an obvious default if the workspace exposes one, use the only team if there is exactly one, otherwise ask one short session-level question for the team and reuse that answer for every issue in the intake run. If no team can be resolved, treat Linear as unavailable and continue to the next sink. (`STACK DETECTED: Linear`)
-2. **SIW fallback** — else, if `siw/OPEN_ISSUES_OVERVIEW.md` and `siw/issues/` exist at the project root, and `siw/LOG.md` exists or can be created, file each issue as a normal General SIW issue: `siw/issues/ISSUE-G-{NNN}-qa-{slug}.md`, where `{NNN}` is the next free real `G-` issue number across both `siw/issues/ISSUE-G-*.md` and `siw/OPEN_ISSUES_OVERVIEW.md`. When scanning the overview, count only real issue rows and ignore placeholder/example text such as the `_None_` row's `(G-001)` hint. Add a matching row to the `## General` section in `siw/OPEN_ISSUES_OVERVIEW.md`, preserving the existing table schema and any section-level metadata rules below. (`STACK DETECTED: SIW (siw/issues/)`)
+2. **SIW fallback** — else, if `siw/OPEN_ISSUES_OVERVIEW.md` and `siw/issues/` exist at the project root, and `siw/LOG.md` exists or can be created, file each issue as a General SIW issue using Step 3d. (`STACK DETECTED: SIW (siw/issues/)`)
 3. **Local fallback** — else, file each issue as `intake-issues/{NNN}-{slug}.md` at the project root, creating the `intake-issues/` directory if it does not exist. `{NNN}` is the next free number across existing `intake-issues/*.md` files; pad to 3 digits. (`STACK DETECTED: local intake-issues/`)
 
 If none of the three sinks is writable (no Linear MCP with a resolved team, no complete SIW tracker, working tree is read-only), stop and emit `MISSING REQUIREMENT: no writable ticket sink — Linear MCP unavailable or no Linear team, no complete siw/ tracker, and project root is read-only`.
@@ -106,6 +106,8 @@ Keep the opening prompt narrow: ask for one issue at a time rather than a full l
 Run this loop until the user says they are done.
 
 Before filing each ticket, compare the proposed title and user-visible symptom with the prior-artifact probe results and tickets created earlier in this run. If there is an exact match, do not create another ticket; report `Skipped - already logged: {ticket-id-or-path}` and ask for the next issue. If there is a probable but not exact match, ask one short confirmation question before filing. Do not rely on the user's memory alone when a concrete probe is available.
+
+For an SIW issue-file match, use the shared publication procedure from Step 3d to confirm it under the lock before skipping or asking about the duplicate.
 
 ### 3a. Listen and lightly clarify
 
@@ -160,21 +162,21 @@ Once confirmed, file the parent container first, then file child issues in **dep
 
 Apply the **Durability Rule** and the **Domain-Language Rule** (below) when composing each body.
 
-Before any Linear create call or local/SIW file write, re-apply the prior-artifact skip rule against the current sink. For Linear, use an exact normalized title match against both `{title}` and `QA: {title}` in the resolved team; for SIW/local sinks, also skip if the derived target slug already exists on disk.
+Re-apply the prior-artifact skip rule before each create. For Linear, use an exact normalized title match against both `{title}` and `QA: {title}` in the resolved team. For local or SIW tickets, also check for the derived slug. For SIW, confirm skips using the locked check below.
 
 Derive `{slug}` from the issue title: lowercase, kebab-case, ASCII alphanumerics and hyphens only — strip path separators, dots, and whitespace so the slug is always a safe single path segment.
 
 - **Linear**: call the available Linear issue creation tool with `title: QA: {title}` (unless the title already starts with `QA:`), `description` (the markdown body from the templates below), `team: LINEAR_TEAM`, and any priority suggested by the user (`low`, `medium`, `high`, `urgent`). Create with `save_issue` without `id`, update the just-created parent with `save_issue` plus `id` (Claude Code prefixes both as `mcp__linear__save_issue`), and map priority names to the numeric `priority` field: `urgent` = 1, `high` = 2, `medium`/`normal` = 3, `low`/`minor`/`not urgent` = 4. Use `labels` only for real Linear labels. If the user said the issue is "minor" or "not urgent" and did not give an explicit priority, set low priority or attach an explicit low-priority marker — do not file unlabeled. For a breakdown, after all child IDs exist, update only the just-created parent to add the final `## Child issues` list.
-- **SIW**: write `siw/issues/ISSUE-G-{NNN}-qa-{slug}.md` using a SIW-compatible wrapper around the body:
+- **SIW**: for each actionable ticket, follow `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/issue-publication.md` with `${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh` as the helper. Repeat the prior-artifact skip check under the lock and reserve a `G` ID. Use that ID to write `siw/issues/ISSUE-G-{NNN}-qa-{slug}.md` with a SIW-compatible wrapper:
   - Header: `# ISSUE-G-{NNN}: QA: {title}`
-  - Status line: `**Status:** Ready | **Priority:** {Low|Medium|High|Urgent} | **Size:** XS | **Phase:** General | **Parallelization:** {Safe to parallelize | Must be sequential after <ticket-id> | Needs coordination} | **Related:** QA intake`. Use `Safe to parallelize` only when the ticket can start without blockers; dependent child issues with a `Blocked by` line must use `Must be sequential after <ticket-id>`.
+  - Status line: `**Status:** READY | **Priority:** {Low|Medium|High|Urgent} | **Size:** XS | **Phase:** General | **Parallelization:** {Safe to parallelize | Must be sequential after <ticket-id> | Needs coordination} | **Related:** QA intake`. Use `Safe to parallelize` only when the ticket can start without blockers; dependent child issues with a `Blocked by` line must use `Must be sequential after <ticket-id>`.
   - Sections: include the user-visible intake body under `## Problem`, and add acceptance criteria only when they follow directly from the user's expected behavior.
-  - Overview row: add `G-{NNN}` to the `## General` table in `siw/OPEN_ISSUES_OVERVIEW.md` for every actionable SIW issue; if the existing General section is the empty placeholder, replace it. If the section has a `**Parallelization:**` summary, recompute it from all non-placeholder `G-*` issue files: use the shared guidance when they agree, or `Mixed — see issue files for exact guidance` when they differ. If a legacy General section has no summary line, keep it absent.
-  - Log entry: update `siw/LOG.md` Current Progress for every actionable SIW issue with the created issue ID, title, date, and whether it is standalone or part of a breakdown.
+  - Overview row: add `G-{NNN}` with status `READY` to the `## General` table in `siw/OPEN_ISSUES_OVERVIEW.md` for every actionable SIW issue. Preserve the table schema and replace the empty placeholder row if present. If the section has a `**Parallelization:**` summary, recompute it from all non-placeholder `G-*` issue files: use the shared guidance when they agree, or `Mixed — see issue files for exact guidance` when they differ. If a legacy General section has no summary line, keep it absent.
+  - Log entry: update `siw/LOG.md` Current Progress for every actionable SIW issue with the created issue ID, date, and whether it is standalone or part of a breakdown. Use the title or an ID-free summary as required by the shared publication procedure.
   - Breakdown parent: create `siw/qa-intake/` if needed, then write a non-actionable parent summary as `siw/qa-intake/QA-INTAKE-{NNN}-{slug}.md`, where `{NNN}` is the next free number across existing `siw/qa-intake/QA-INTAKE-*.md`; use `QA-INTAKE-{NNN}` as the parent report ID in child issue bodies. Do not create a `G-*` issue file or overview row for the parent. After child files are written, update the newly-created parent summary so it contains the final `## Child issues` list.
 - **Local**: write `intake-issues/{NNN}-{slug}.md`. For a breakdown, update the newly-created local parent file after child files are written so it contains the final `## Child issues` list.
 
-If an SIW issue file, overview row, or log write fails after SIW issue creation starts, stop the SIW create path, surface the partial state in the completion summary, and offer rollback guidance instead of reporting the issue as cleanly created.
+Complete shared verification, receipt, and release before reporting the SIW ticket as filed or starting the next child. If publication fails, stop the SIW create path, surface the partial state in the completion summary, and follow the shared recovery steps.
 
 If a create/write call fails partway through a breakdown, stop the breakdown immediately. Report which tickets were filed and which were not, and leave the parent's `## Child issues` list pointing only at children that actually exist — omit the missing links rather than inventing IDs. Do not silently retry into a duplicate.
 
@@ -246,7 +248,7 @@ This intake report covers N independent failure modes. Each is filed as a separa
 - <ticket-id-or-url>: [one-line summary of failure mode 3]
 ```
 
-Fill in `## Child issues` only once the child IDs exist — either reserve the IDs up front or add the list afterward. See the per-sink mechanics in Step 3d for how each sink creates the parent and adds the final child list.
+Fill in `## Child issues` after the children are filed. See Step 3d for how each sink creates the parent and adds its final child list.
 
 For each child issue (file these **after** the parent so the parent ID is known):
 

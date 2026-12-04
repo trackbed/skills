@@ -36,6 +36,25 @@ setup() {
 	[ "$status" -eq 2 ]
 }
 
+@test "protected filter matches basenames and slash-delimited path suffixes" {
+	printf 'PR_PLAN_*.md\nreports/CUSTOM_?.md\n' >"$FAKE_ROOT/hooks/confirm-review-artifacts.txt"
+	printf '%s\0' PR_PLAN_root.md 'nested dir/PR_PLAN_nested.md' reports/CUSTOM_1.md \
+		'nested dir/reports/CUSTOM_2.md' other-reports/CUSTOM_3.md CUSTOM_4.md \
+		PR_PLAN_dir/source.md 'nested dir/source.md' >"$BATS_TEST_TMPDIR/paths"
+	"$FAKE_ROOT/scripts/review-artifact-patterns.sh" --without-protected-artifacts <"$BATS_TEST_TMPDIR/paths" >"$BATS_TEST_TMPDIR/actual"
+	printf '%s\0' other-reports/CUSTOM_3.md CUSTOM_4.md PR_PLAN_dir/source.md \
+		'nested dir/source.md' >"$BATS_TEST_TMPDIR/expected"
+	cmp "$BATS_TEST_TMPDIR/expected" "$BATS_TEST_TMPDIR/actual"
+}
+
+@test "protected filter rejects a path missing its NUL terminator" {
+	printf 'REVIEW_OVERVIEW.md\n' >"$FAKE_ROOT/hooks/confirm-review-artifacts.txt"
+	printf '%s\0%s' docs/REVIEW_OVERVIEW.md src/file.sh >"$BATS_TEST_TMPDIR/paths"
+	run "$FAKE_ROOT/scripts/review-artifact-patterns.sh" --without-protected-artifacts <"$BATS_TEST_TMPDIR/paths"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Expected a trailing NUL delimiter"* ]] || false
+}
+
 @test "visual query drops root and direct siw pages and preserves other paths" {
 	printf '  REVIEW_*.html # generated page\nREVIEW_OVERVIEW.md' >"$FAKE_ROOT/hooks/confirm-review-artifacts.txt"
 	printf '%s\0' REVIEW_OVERVIEW.html siw/REVIEW_OVERVIEW.html siw/REVIEW_OVERVIEW.md src/REVIEW_OVERVIEW.html siw/nested/REVIEW_OVERVIEW.html >"$BATS_TEST_TMPDIR/paths"

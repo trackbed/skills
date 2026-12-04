@@ -15,6 +15,7 @@ import hashlib
 import importlib
 import io
 import json
+import os
 import re
 import sys
 import tempfile
@@ -628,6 +629,17 @@ class Page(unittest.TestCase):
             options=[{"id": "a", "label": "<img src=x onerror=1>"}, {"id": "b", "label": "B", "gives": "</script>"}],
             recommendation={"pick": None, "reason": "</style><b>no</b>"},
         )
+        raw["questions"].extend(
+            minimal_round(
+                id="budget",
+                kind="allocate",
+                items=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+                total=100,
+                step=10,
+                unit="<credits>",
+                recommendation={"pick": None, "reason": "Your call."},
+            )["questions"]
+        )
         raw["session"]["title"] = '"><svg onload=1>'
         round_, problems = rounds.read_round(raw)
         self.assertEqual(problems, [])
@@ -640,8 +652,9 @@ class Page(unittest.TestCase):
         self.assertIn(
             "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; <strong>bold</strong> <code>code</code>", html
         )
-        # The data block cannot be closed from inside either.
-        self.assertNotIn("</script>", CATALOG_RE.findall(html)[0])
+        catalog = CATALOG_RE.findall(html)[0]
+        self.assertNotIn("<", catalog)
+        self.assertEqual(json.loads(catalog)["questions"][1]["unit"], "<credits>")
 
     def test_figures_render_and_a_sketch_is_only_ever_an_image(self) -> None:
         html, _ = helper.build_page(self.round, page.OFFLINE)
@@ -784,6 +797,12 @@ class Command(unittest.TestCase):
         def answer(url: str) -> bool:
             opened.append(url)
             base, key = url.split("/?k=")
+            status, response_headers, page_bytes = request(url)
+            self.assertEqual(status, 200)
+            policy = POLICY_RE.search(page_bytes.decode("utf-8"))
+            assert policy is not None
+            self.assertIn("connect-src 'self';", policy[1])
+            self.assertEqual(response_headers["Content-Security-Policy"], f"{policy[1]}; frame-ancestors 'none'")
             headers = {server.KEY_HEADER: key, "Content-Type": "application/json", "Origin": base}
             body = json.dumps(CASES["cases"][0]["payload"]).encode("utf-8")
             threading.Thread(
@@ -875,17 +894,32 @@ class Command(unittest.TestCase):
     def test_ask_reports_failed_save_and_accepts_retry(self) -> None:
         answers_path = self.session / "round-2.answers.json"
         answers_path.mkdir(parents=True)
+        submitted = CASES["cases"][0]["payload"]
+        round_, problems = rounds.read_round(fixture_round())
+        self.assertEqual(problems, [])
+        assert round_ is not None
+        expected, problems = answers_module.read_answers(round_, submitted)
+        self.assertEqual(problems, [])
+        assert expected is not None
 
         def answer(url: str) -> bool:
             base, key = url.split("/?k=")
             headers = {server.KEY_HEADER: key, "Content-Type": "application/json"}
-            payload = json.dumps(CASES["cases"][0]["payload"]).encode()
+            payload = json.dumps(submitted).encode()
             status, _, body = request(f"{base}/answers", headers=headers, body=payload)
             self.assertEqual(status, 500)
             self.assertIn("Could not save your answers", json.loads(body)["problems"][0])
             answers_path.rmdir()
+            previous_answers = '{"status": "previous answers"}'
+            answers_path.write_text(previous_answers, encoding="utf-8")
+            with mock.patch.object(os, "replace", side_effect=OSError("could not replace answers")):
+                status, _, body = request(f"{base}/answers", headers=headers, body=payload)
+            self.assertEqual(status, 500)
+            self.assertIn("Could not save your answers", json.loads(body)["problems"][0])
+            self.assertEqual(answers_path.read_text(encoding="utf-8"), previous_answers)
+            self.assertEqual({path.name for path in self.session.iterdir()}, {"round-2.html", answers_path.name})
             self.assertEqual(request(f"{base}/answers", headers=headers, body=payload)[0], 200)
-            self.assertTrue(answers_path.is_file())
+            self.assertEqual(json.loads(answers_path.read_text(encoding="utf-8")), expected)
             return True
 
         with mock.patch.object(helper.webbrowser, "open_new_tab", side_effect=answer):
@@ -980,6 +1014,22 @@ class Command(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("the output must be an .html file path", err)
 
+    def test_build_replaces_regular_files_privately_and_refuses_fifos(self) -> None:
+        output = self.directory / "round.html"
+        args = ("build", "--round", str(ROUND_FIXTURE), "--output", str(output))
+        os.mkfifo(output)
+        code, _, err = run(*args)
+        self.assertEqual(code, 2)
+        self.assertIn("the output must be a regular file path", err)
+        self.assertTrue(output.is_fifo())
+
+        output.unlink()
+        output.touch()
+        output.chmod(0o644)
+        code, _, err = run(*args)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+
     def test_pasted_answers_are_checked_against_their_round(self) -> None:
         payload = CASES["cases"][0]["payload"]
         pasted = "Here are my answers:\n```json\n" + json.dumps(payload, indent=2) + "\n```\n"
@@ -1015,12 +1065,18 @@ class Command(unittest.TestCase):
                 helper.seconds(value)
 
     def test_a_shipped_asset_that_could_close_its_element_is_refused(self) -> None:
-        hostile = self.directory / "runtime.js"
+        hostile = self.directory / "interview-ui.js"
         hostile.write_text("var x = '</SCRIPT>';", encoding="utf-8")
-        with self.assertRaises(helper.HelperError):
-            helper.read_asset(hostile, "</script")
-        with self.assertRaises(helper.HelperError):
-            helper.read_asset(self.directory / "missing.css", "</style")
+        (self.directory / "interview-ui.css").touch()
+        args = ("build", "--round", str(ROUND_FIXTURE), "--output", str(self.directory / "round.html"))
+        with mock.patch.object(helper, "ASSETS", self.directory):
+            code, _, err = run(*args)
+            self.assertEqual(code, 2)
+            self.assertIn("must not contain </script", err)
+            hostile.unlink()
+            code, _, err = run(*args)
+            self.assertEqual(code, 2)
+            self.assertIn("cannot read a shipped asset", err)
 
 
 if __name__ == "__main__":

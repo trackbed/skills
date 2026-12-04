@@ -23,7 +23,6 @@ STACK_CONTEXT_MODE=false
 COMMITTED_ONLY=false
 STACK_CONTEXT=""
 REVIEW_ARTIFACT_LIST_FILE="$SCRIPT_DIR/../hooks/confirm-review-artifacts.txt"
-REVIEW_ARTIFACT_PATTERNS=()
 
 usage() {
   cat >&2 << 'USAGE'
@@ -39,8 +38,8 @@ JSON output fields:
 NUL output emits the collected fields directly in this order:
   BASE_REF BASE_BRANCH MERGE_BASE CHANGED_FILES STACK_CONTEXT
 Each field has a trailing NUL byte; changed_files remains newline-delimited.
-Paths are repository-relative and unquoted. Paths containing newline bytes
-are refused because this scope contract cannot represent them.
+Paths in scope are repository-relative and unquoted. A path remaining after
+exclusions is refused if it contains a newline byte.
 STACK_CONTEXT is empty unless --stack-context was given.
 This supports one-invocation, non-evaluating reads with shell read -d ''.
 
@@ -48,7 +47,7 @@ Review-preparation options are opt-in; without them the collected scope and
 legacy output formats are unchanged. One exclusion always applies: an untracked
 visual report page (an .html entry of hooks/confirm-review-artifacts.txt at the
 repository root or directly under siw/) never enters the scope.
-  --exclude-review-artifacts     Drop repository-root paths matching
+  --exclude-review-artifacts     Drop root and nested paths matching
                                  hooks/confirm-review-artifacts.txt from the
                                  collected scope.
   --require-local-artifact PATH  Fail unless PATH is absent or an untracked,
@@ -220,33 +219,6 @@ require_local_review_artifact() {
   fi
 }
 
-# Entries are matched against the repository-root path only, so a same-named
-# file nested in a directory stays in review scope as ordinary changed content.
-# This is deliberately narrower than hooks/confirm-review-responses.sh, the list's
-# other consumer, which also matches basenames in any directory: review skills
-# write their reports to the project root, and matching nested paths here would
-# silently drop real implementation files from the reviewed scope.
-filter_review_artifacts() {
-  local changed_file pattern
-  local kept=""
-
-  while IFS= read -r changed_file; do
-    [ -n "$changed_file" ] || continue
-    for pattern in "${REVIEW_ARTIFACT_PATTERNS[@]}"; do
-      # shellcheck disable=SC2254
-      # Artifact entries intentionally support shell-style globs.
-      case "$changed_file" in
-        $pattern)
-          continue 2
-          ;;
-      esac
-    done
-    kept+="${changed_file}"$'\n'
-  done <<< "$CHANGED_FILES"
-
-  CHANGED_FILES=${kept%$'\n'}
-}
-
 # A visual report page is review output that a skill writes beside its report
 # with --visual, never review scope: read as a new file it would be reviewed as
 # changed UI. Drop every untracked page from the untracked listing whether or
@@ -387,20 +359,29 @@ if [ -n "$LOCAL_ARTIFACT" ]; then
   require_local_review_artifact "$LOCAL_ARTIFACT"
 fi
 
-CHANGED_FILES=$({
-  git diff --no-ext-diff --no-textconv --no-relative --name-only -z "$MERGE_BASE"...HEAD \
+collect_paths() {
+  local diff_options=(--no-ext-diff --no-textconv --no-relative --name-only -z)
+  # Keep the source deletion in scope when a rename moves it to a protected name.
+  if [ "$EXCLUDE_REVIEW_ARTIFACTS" = true ]; then
+    diff_options+=(--no-renames)
+  fi
+  git diff "${diff_options[@]}" "$MERGE_BASE"...HEAD \
     && if [ "$COMMITTED_ONLY" = false ]; then
-      git diff --no-ext-diff --no-textconv --no-relative --name-only -z --cached \
-        && git diff --no-ext-diff --no-textconv --no-relative --name-only -z \
+      git diff "${diff_options[@]}" --cached \
+        && git diff "${diff_options[@]}" \
         && untracked_without_visual_pages
     fi
-} | paths_as_lines | sort -u) || {
+}
+
+CHANGED_FILES=$(
+  if [ "$EXCLUDE_REVIEW_ARTIFACTS" = true ]; then
+    collect_paths | filter_protected_review_artifact_paths unprotected
+  else
+    collect_paths
+  fi | paths_as_lines | sort -u
+) || {
   echo "Review scope collection failed; stop." >&2
   exit 1
 }
-
-if [ "$EXCLUDE_REVIEW_ARTIFACTS" = true ]; then
-  filter_review_artifacts
-fi
 
 emit_output

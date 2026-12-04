@@ -31,13 +31,19 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `risk_classification.py` | `pr:triage-risk`, `pr:review-convergence`, `pr:github-review`, `conductor:showtime` | `tests/python/test_risk_signals.py` |
 | `risk_patterns.py` | `risk-signals.py`, `pr:triage-risk`, `pr:review-convergence`, `pr:github-review`, `conductor:showtime` | `tests/python/test_risk_signals.py` |
 | `risk_report.py` | `risk-signals.py`, `pr:generate-description`, `pr:review-convergence` | `tests/python/test_risk_signals.py` |
-| `siw-issue-reservation.sh` | `siw:generate-phases`, `debug:triage-to-issue` | `tests/siw-issue-reservation.bats` |
+| `siw-issue-reservation.sh` | `siw:generate-phases`, `debug:triage-to-issue`, `qa:intake`, `siw:resolve-audit`, `siw:spec-audit` | `tests/siw-issue-reservation.bats` |
 | `skill-usage.js` | `skill-usage-stats` hook, `session:automate-repeats` | `tests/node/skill-usage.test.js` |
 | `validate-archive-scope.py` | `code:plan-to-pr`, `pr:fix-ci`, `pr:review-convergence` | `tests/plan-to-pr-validation.bats` |
 | `verify-rewrite-state.sh` | `git:recreate-commits` | `tests/resolve-base.bats` |
 | `visual-report.py` | Review and audit skills that render HTML reports, such as `pr:code-review` and `code:refactor-opportunities` | `tests/python/test_visual_report.py` |
 | `visual_evidence_images.py` | `discovery:interview`, `visual:decisions` | `tests/python/test_visual_decisions_build.py` |
 | `worktree-tree-id.sh` | `verify:run`, `code:refactor-opportunities`, `code:outside-view`, `code:agent-readiness` | `tests/worktree-tree-id.bats` |
+
+### Protected review artifact filter
+
+`review-artifact-patterns.sh --without-protected-artifacts` reads NUL-delimited repository-relative paths and writes the paths that survive the filter, in input order and with NUL delimiters. It fails if the protected list is missing or empty, or if the last input path lacks its NUL terminator.
+
+The commit hook, review collector, and refactor pass use the bundled list by default. `CONFIRM_REVIEW_ARTIFACT_LIST_FILE` overrides the commit hook's list. All three use Bash `case` glob matching. A pattern without a slash matches the basename in any directory. A pattern with a slash matches the entire path or a suffix starting after a directory separator.
 
 ## Maintainer Tools
 

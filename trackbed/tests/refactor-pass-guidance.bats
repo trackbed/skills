@@ -103,7 +103,6 @@ setup() {
   local checkpoint_line
 
   grep -qF 'Run `trackbed:verify:run` on the unchanged starting tree.' "$skill"
-  grep -qF '"${CLAUDE_PLUGIN_ROOT}/scripts/review-artifact-patterns.sh"' "$skill"
   grep -qF 'instead of recording an unfiltered scope' "$skill"
   grep -qF "must never enter the checkpoint path set" "$skill"
   grep -qF 'Create one clearly labeled recovery checkpoint commit containing the exact pre-existing changes in `REFACTOR_SCOPE_PATHS` and no cleanup.' "$skill"
@@ -178,8 +177,15 @@ PYTEST
 }
 
 @test "refactor pass reads the commit guard's protected list without keeping a copy" {
+  local skill="skills/code:refactor-pass/SKILL.md"
+
   [ ! -e "skills/code:refactor-pass/references/protected-workflow-artifacts.txt" ]
-  diff <(scripts/review-artifact-patterns.sh) <(grep -v '^#' "$PROTECTED_REGISTRY" | grep -v '^[[:space:]]*$')
+  grep -qF '"${CLAUDE_PLUGIN_ROOT}/scripts/review-artifact-patterns.sh" --without-protected-artifacts' "$skill"
+
+  printf '%s\0' REVIEW_OVERVIEW.md docs/reviews/PR_PLAN_W03A.md 'docs/keep me.md' >"$BATS_TEST_TMPDIR/paths"
+  scripts/review-artifact-patterns.sh --without-protected-artifacts <"$BATS_TEST_TMPDIR/paths" >"$BATS_TEST_TMPDIR/actual"
+  printf '%s\0' 'docs/keep me.md' >"$BATS_TEST_TMPDIR/expected"
+  cmp "$BATS_TEST_TMPDIR/expected" "$BATS_TEST_TMPDIR/actual"
 }
 
 @test "protected workflow artifacts include the workflow output names the commit guard must block" {

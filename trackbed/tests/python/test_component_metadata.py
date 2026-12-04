@@ -78,7 +78,7 @@ class ComponentMetadataTest(unittest.TestCase):
                 "---\nname: reviewer\nmodel: inherit\ncolor: blue\ndescription: Reviews code\n"
                 f"capabilities: []\ntools: {tools}\nomitClaudeMd: true\n---\n"
             )
-            self.assertEqual(frontmatter_type_errors(text, component="agent"), [])
+            self.assertEqual(frontmatter_type_errors(frontmatter_values(text), component="agent"), [])
         for field in [
             "name",
             "description",
@@ -89,13 +89,15 @@ class ComponentMetadataTest(unittest.TestCase):
             "capabilities",
             "omitClaudeMd",
         ]:
-            errors = frontmatter_type_errors(f"---\n{field}:\n  bad: value\n---\n", component="agent")
+            errors = frontmatter_type_errors(
+                frontmatter_values(f"---\n{field}:\n  bad: value\n---\n"), component="agent"
+            )
             self.assertIn(field, [key for key, _ in errors])
 
     def test_array_fields_reject_a_literal_scalar_that_looks_like_a_list(self):
         self.assertIn(
             ("capabilities", "an array of strings"),
-            frontmatter_type_errors("---\ncapabilities: |\n  []\n---\n", component="agent"),
+            frontmatter_type_errors(frontmatter_values("---\ncapabilities: |\n  []\n---\n"), component="agent"),
         )
 
     def test_shared_valid_agent_forms(self):
@@ -103,7 +105,7 @@ class ComponentMetadataTest(unittest.TestCase):
         for case in fixtures:
             with self.subTest(case=case["name"]):
                 text = "---\n" + case["frontmatter"] + "\n---\n"
-                self.assertEqual(frontmatter_type_errors(text, component="agent"), [])
+                self.assertEqual(frontmatter_type_errors(frontmatter_values(text), component="agent"), [])
 
     def test_decoded_identity_invocation_and_argument_consumers(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -128,7 +130,9 @@ class ComponentMetadataTest(unittest.TestCase):
                 "---\nname: parent\ndescription: Parent\nuser-invocable: true\n"
                 'argument-hint: |-\n  "literal"\n---\nInvoke `trackbed:target`.\n'
             )
-            inventory, _ = skill_inventory(root, "skills/*/SKILL.md")
+            failures: list[str] = []
+            inventory, _ = skill_inventory(root, "skills/*/SKILL.md", failures)
+            self.assertEqual(failures, [])
             self.assertTrue(inventory["trackbed:target"].model_disabled)
             self.assertFalse(inventory["trackbed:target"].user_invocable)
             context = LintContext(
@@ -151,8 +155,8 @@ class ComponentMetadataTest(unittest.TestCase):
                     + case["source"]
                     + "\n---\n"
                 )
-                self.assertEqual(frontmatter_string_value(text, "description"), case["expected"])
-                self.assertEqual(frontmatter_type_errors(text), [])
+                self.assertEqual(frontmatter_string_value(frontmatter_values(text), "description"), case["expected"])
+                self.assertEqual(frontmatter_type_errors(frontmatter_values(text)), [])
                 (root / "skills/example").mkdir(parents=True)
                 (root / "skills/example/SKILL.md").write_text(text)
                 (root / "agents").mkdir()

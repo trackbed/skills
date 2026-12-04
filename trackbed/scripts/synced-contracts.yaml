@@ -206,6 +206,21 @@
       ]
     },
     {
+      "name": "siw-issue-creator-reservation-helper",
+      "extract_regex": "(?s)\\A(?=.*\\$\\{CLAUDE_PLUGIN_ROOT\\}/shared/siw/references/issue-publication\\.md).*?(\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/siw-issue-reservation\\.sh)",
+      "inventory": {
+        "glob": "trackbed/skills/*/SKILL.md",
+        "marker": "${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh"
+      },
+      "paths": [
+        "trackbed/skills/debug:triage-to-issue/SKILL.md",
+        "trackbed/skills/qa:intake/SKILL.md",
+        "trackbed/skills/siw:generate-phases/SKILL.md",
+        "trackbed/skills/siw:resolve-audit/SKILL.md",
+        "trackbed/skills/siw:spec-audit/SKILL.md"
+      ]
+    },
+    {
       "name": "pr-review-collect-review-diff-nul-block",
       "extract_regex": "(?m)(source \"\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/lib/review-scope\\.sh\" \\|\\| exit 1\\s*collect_review_scope \"\\$\\{COLLECT_ARGS\\[@\\]\\}\" \\|\\| exit 1)",
       "normalizer": "linewise",
@@ -525,8 +540,8 @@
       "frontmatter": {
         "name": "code:work-from-plan",
         "argument-hint": "[plan path | inline plan]",
-        "disable-model-invocation": "false",
-        "user-invocable": "true"
+        "disable-model-invocation": false,
+        "user-invocable": true
       },
       "contains": [
         "`PR_PLAN_*.md` file, pasted plan, or one-off implementation checklist",
@@ -544,8 +559,8 @@
       "frontmatter": {
         "name": "code:refactor-pass",
         "argument-hint": "[scope ... | --rewrite]",
-        "disable-model-invocation": "true",
-        "user-invocable": "true"
+        "disable-model-invocation": true,
+        "user-invocable": true
       },
       "contains": [
         "Parse `$ARGUMENTS` before selecting a mode.",
@@ -593,8 +608,8 @@
       "frontmatter": {
         "name": "pr:code-review",
         "argument-hint": "[--subagent-model <model>] [aspects] [--emphasize <dim>...] [--base <branch>] [--previous-review <path>] [--no-cleanup] [--parallel] [parallel] [--team] [--inline] [--visual] [--loop] [--no-diff-comments]",
-        "disable-model-invocation": "false",
-        "user-invocable": "true"
+        "disable-model-invocation": false,
+        "user-invocable": true
       },
       "contains": [
         "Outputs REVIEW_OVERVIEW.md with actionable findings, or replies inline with --inline.",
@@ -629,8 +644,8 @@
       "frontmatter": {
         "name": "pr:convention-review",
         "argument-hint": "[--subagent-model <model>] [--base <branch>] [--threshold 0-100] [--baseline <path>] [--inline] [--visual] [--no-diff-comments]",
-        "disable-model-invocation": "false",
-        "user-invocable": "true"
+        "disable-model-invocation": false,
+        "user-invocable": true
       },
       "contains": [
         "Reject duplicate flags, unknown flags, positional arguments, missing values, and invalid thresholds",
@@ -1400,7 +1415,8 @@
         "DEFAULT_TEMPLATE_REF=\"origin/$DEFAULT_BRANCH\"",
         "env GH_PROMPT_DISABLED=1 gh repo view",
         "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never",
-        "NONINTERACTIVE_GIT_SSH_COMMAND=\"${GIT_SSH_COMMAND:-${GIT_SSH:-ssh}} -oBatchMode=yes\"",
+        ". \"${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh\" || exit 1",
+        "NONINTERACTIVE_GIT_SSH_COMMAND=\"$(noninteractive_git_ssh_command)\" || exit 1",
         "GIT_SSH_COMMAND=\"$NONINTERACTIVE_GIT_SSH_COMMAND\"",
         "GitHub treats template file names as case-insensitive",
         "git ls-tree --full-tree \"$DEFAULT_TEMPLATE_REF\" docs/ .github/",
@@ -1583,8 +1599,8 @@
       "frontmatter": {
         "name": "code:breakdown-findings",
         "argument-hint": "[--auto] [--resume|--reconcile|--split] [--visual] [--all | plan-file ...] [--worktree <path>] [--source <ref>] [--base <ref>] [--] [source ...]",
-        "disable-model-invocation": "true",
-        "user-invocable": "true"
+        "disable-model-invocation": true,
+        "user-invocable": true
       },
       "contains": [
         "`PR_PLAN_INDEX.md`, `PR_PLAN_REJECTIONS.md`, and `PR_PLAN_{EXECUTION_LABEL}_{SLUG}.md`",
@@ -1675,8 +1691,8 @@
       "frontmatter": {
         "name": "workflow:cleanup-artifacts",
         "argument-hint": "[--auto | --siw]",
-        "disable-model-invocation": "false",
-        "user-invocable": "true"
+        "disable-model-invocation": false,
+        "user-invocable": true
       },
       "contains": [
         "references/disposable-artifacts.yaml",

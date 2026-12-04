@@ -355,7 +355,7 @@ class ContentChecksTests(BuilderCase):
         html = self.built(
             content(
                 title=f"Title {hostile}",
-                summary=f"Run `npm test --watch` then {hostile}",
+                summary=f"Run `npm test --watch` **first** then {hostile}",
                 evidence=[{"type": "excerpt", "caption": "Log", "text": f"line one\n{hostile}", "source": hostile}],
                 options=[{"id": "do-it", "name": hostile, "summary": hostile}],
             )
@@ -364,6 +364,7 @@ class ContentChecksTests(BuilderCase):
         self.assertNotIn("<script>alert", html)
         self.assertEqual(len(SCRIPT_RE.findall(html)), 1)
         self.assertIn("<code>npm test --watch</code>", html)
+        self.assertIn("</code> **first** then", html)
         self.assertIn("&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &lt;/script&gt;", html)
         catalog = CATALOG_RE.search(html)
         assert catalog is not None
@@ -822,11 +823,12 @@ class CommandTests(BuilderCase):
     def test_shipped_assets_cannot_close_their_own_element(self) -> None:
         for name, closing in (("decisions.css", "</style"), ("decisions.js", "</script")):
             self.assertNotIn(closing, (SKILL_DIR / "assets" / name).read_text(encoding="utf-8").lower())
-        with tempfile.TemporaryDirectory() as tmp:
-            bad = Path(tmp) / "bad.js"
-            bad.write_text("const x = '</script>';", encoding="utf-8")
-            with self.assertRaises(builder.BuildError):
-                builder.read_asset(bad, "</script")
+        (self.dir / "decisions.css").touch()
+        (self.dir / "decisions.js").write_text("const x = '</script>';", encoding="utf-8")
+        with mock.patch.object(builder, "ASSETS", self.dir):
+            code, _, err = self.build(content())
+        self.assertEqual(code, 2)
+        self.assertIn("must not contain </script", err)
 
 
 if __name__ == "__main__":

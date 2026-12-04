@@ -79,7 +79,7 @@ PY
     assert_required_text "$skill/assets/section-templates.md" "intelligent ten-year-old who does not know the codebase"
     assert_required_text "$skill/references/context-gathering.md" "env GH_PROMPT_DISABLED=1 gh repo view"
     assert_required_text "$skill/references/context-gathering.md" "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never"
-    assert_required_text "$skill/references/context-gathering.md" "NONINTERACTIVE_GIT_SSH_COMMAND=\"\${GIT_SSH_COMMAND:-\${GIT_SSH:-ssh}} -oBatchMode=yes\""
+    assert_required_text "$skill/references/context-gathering.md" "NONINTERACTIVE_GIT_SSH_COMMAND=\"\$(noninteractive_git_ssh_command)\" || exit 1"
     assert_required_text "$skill/references/context-gathering.md" "GIT_SSH_COMMAND=\"\$NONINTERACTIVE_GIT_SSH_COMMAND\""
     assert_required_text "$skill/references/context-gathering.md" "credential or timeout failures must return control without asking for terminal input"
     assert_required_text "$skill/SKILL.md" "[--base-commit <oid>]"
@@ -801,7 +801,19 @@ EOF
 
 	mkdir -p "$tmp/bin"
 	printf '#!/bin/sh\nprintf "%%s\\n" "$TEST_DEFAULT_BRANCH"\n' > "$tmp/bin/gh"
-	chmod +x "$tmp/bin/gh"
+	cat > "$tmp/bin/git" <<'EOF'
+#!/bin/sh
+if [ "$1" = fetch ]; then
+  printf '%s\n' "$GIT_SSH_COMMAND" > "$TEST_SSH_LOG"
+  exit 128
+else
+  exec "$TEST_REAL_GIT" "$@"
+fi
+EOF
+	chmod +x "$tmp/bin/gh" "$tmp/bin/git"
+	export TEST_REAL_GIT TEST_SSH_LOG="$tmp/ssh-command"
+	TEST_REAL_GIT=$(command -v git)
+	unset GIT_SSH_COMMAND
 	discover_templates() {
 		PATH="$tmp/bin:$PATH" TEST_DEFAULT_BRANCH="$1" bash "$tmp/lookup.sh"
 	}
@@ -809,11 +821,13 @@ EOF
 	init_empty_test_git_repo "$tmp/repo" -b main
 	cd "$tmp/repo"
 	git config user.name Test
+	git config --local core.sshCommand 'ssh -i "repo key"'
 	git commit --allow-empty -q -m init
 	git branch release
 	git update-ref refs/remotes/origin/main main
 	git update-ref refs/remotes/origin/release release
 	[ -z "$(discover_templates main)" ]
+	[ "$(cat "$TEST_SSH_LOG")" = 'ssh -i "repo key" -oBatchMode=yes' ]
 
 	mkdir -p .github
 	printf 'Default\n' > .github/PULL_REQUEST_TEMPLATE.md

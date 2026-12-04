@@ -45,7 +45,7 @@ Issue IDs are stable once issue files are written. Preserve existing append-mode
 
 Synced SIW issue-state contract (keep aligned across SIW issue creators): every SIW issue creation or tracker-visible issue update keeps the issue file, siw/OPEN_ISSUES_OVERVIEW.md, and siw/LOG.md synchronized as one issue-state change; partial write failures must be surfaced instead of accepted silently.
 
-All final issue creation and tracker publication use the shared `${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh` helper. The helper serializes its own invocations, provides new ownership-tokened publication locks with a baseline state hash, creates exclusive per-ID reservations using portable atomic hard-link claims, and atomically publishes a final receipt that binds the owner and all three SIW views. A killed invocation's operation claim is reclaimed only after its recorded process no longer exists. Keep the locked critical section short. Draft IDs remain provisional until Phase 6 acquires publication ownership and reserves final IDs.
+All final issue creation and tracker publication follow `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/issue-publication.md` using `${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh`. Draft IDs remain provisional until Phase 6 acquires publication ownership and reserves final IDs.
 
 ## Process Overview
 
@@ -171,7 +171,7 @@ options:
 
 **If "Abort":** Stop the workflow.
 
-**If "Append":** preserve all existing issue IDs exactly as written. New issues use the next unused number within their prefix group based on both `siw/OPEN_ISSUES_OVERVIEW.md` and on-disk `siw/issues/ISSUE-{prefix}-*.md` files. Do not backfill gaps. Read every existing issue file before Phase 3 and decompose only specification work that no existing issue already covers; never draft a second issue for covered work, and list the covered sections under THINGS I DIDN'T TOUCH in Phase 7.
+**If "Append":** preserve all existing issue IDs exactly as written. Draft new issues with provisional IDs using `references/issue-numbering.md`. Phase 6 reserves the final IDs. Read every existing issue file before Phase 3 and decompose only specification work that no existing issue already covers; never draft a second issue for covered work, and list the covered sections under THINGS I DIDN'T TOUCH in Phase 7.
 
 **If "Replace":** Verify nothing is at risk, but defer deletion to Phase 6 so no mutation happens before the final serialized publication boundary.
 
@@ -338,9 +338,7 @@ If `AUTO_MODE=true`, do not ask for approval. Print the same `PLAN:` block, add 
 
 ### 6.0 Acquire Publication Ownership and Finalize IDs
 
-Before Phase 6 performs its first mutation, read `references/publication-recovery.md` and execute its final publication preparation protocol exactly. Resolve the reservation helper relative to this `SKILL.md`, generate and retain one owner token for the full publication/recovery lifetime, acquire publication ownership, re-read all three SIW views, and finalize append or replacement IDs before writing.
-
-If another writer owns publication, preserve its lock and reservations and stop without exposing or reusing its token. Surface malformed-state and operational diagnostics exactly. Hold publication ownership only through Phase 6.1-6.3 and the verification/release step; never hold it during analysis, review, or user approval.
+Before Phase 6 performs its first mutation, read `references/publication-recovery.md` and follow its append or replacement rules alongside the shared publication procedure. Use the resolved shared reference and helper paths above.
 
 ### 6.1 Create Issue Files
 
@@ -370,9 +368,7 @@ If any issue file, overview, or log write fails after issue creation starts, sur
 
 ### 6.4 Verify and Release Publication Ownership
 
-Execute the verification, receipt, release, and recovery protocol in `references/publication-recovery.md`. Re-read every created issue and all three SIW views, verify the final mapping and preservation of concurrent work, publish the complete receipt, then release only the completed reservations and publication ownership.
-
-Do not report success until receipt publication and both release steps complete. On any failure, preserve or unwind state exactly as the reference requires. Once replacement deletion starts, never abandon a replacement reservation; a later session may use the retained token only after the user explicitly confirms it is resuming that interrupted workflow.
+Complete shared verification, receipt, and release using the phase-specific rules in `references/publication-recovery.md`. On failure, apply its replacement and legacy recovery rules where applicable.
 
 ## Phase 7: Summary
 
