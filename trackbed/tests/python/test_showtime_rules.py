@@ -10,8 +10,10 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
+    from .review_thread_fixtures import comment, thread
     from .script_loader import load_script
 else:
+    from review_thread_fixtures import comment, thread
     from script_loader import load_script
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "conductor:showtime" / "scripts"
@@ -61,14 +63,6 @@ def pace(idle_minutes: int = 10, nudge: Json | None = None, now: int = NOW) -> J
 
 def stage(ws: Json, pr: Json | None = None, past: Json | None = None, **pacing: Any) -> Json:
     return rules.workspace_stage(ws, pr, past, "main", pace(**pacing))
-
-
-def comment(login: str, at: str, kind: str = "User", **fields: Any) -> Json:
-    return {"author": {"login": login, "__typename": kind}, "createdAt": at, "isMinimized": False} | fields
-
-
-def thread(*comments: Json, resolved: bool = False, more: bool = False) -> Json:
-    return {"isResolved": resolved, "comments": {"pageInfo": {"hasNextPage": more}, "nodes": list(comments)}}
 
 
 class WorkspaceStageTests(unittest.TestCase):
@@ -252,13 +246,16 @@ class ReviewFactTests(unittest.TestCase):
         threads = [
             thread(comment("coderabbitai", "2026-01-01T10:00:00Z", "Bot")),
             thread(comment("coderabbitai", "2026-01-01T10:00:00Z", "Bot"), comment("me", "2026-01-01T11:00:00Z")),
-            thread(comment("ana", "2026-01-01T10:00:00Z"), comment("coderabbitai", "2026-01-01T10:05:00Z", "Bot")),
+            thread(
+                comment("ana", "2026-01-01T10:00:00Z"),
+                comment("coderabbitai", "2026-01-01T10:05:00Z", "Bot"),
+                comment("me", "2026-01-01T11:00:00Z"),
+            ),
             thread(comment("ana", "2026-01-01T10:00:00Z"), resolved=True),
             thread(comment("me", "2026-01-01T10:00:00Z")),
-            thread(comment("copilot", "2026-01-01T10:00:00Z", "Bot"), comment("me", "2026-01-01T11:00:00Z"), more=True),
         ]
         self.assertEqual(
-            rules.summarize_threads(threads, "me"), {"ai": 2, "human": 1, "answered": 1, "unclassified": 1}
+            rules.summarize_threads(threads, "me"), {"ai": 1, "human": 1, "answered": 1, "unclassified": 1}
         )
 
     def test_feedback_counts_until_the_author_answers(self) -> None:

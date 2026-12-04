@@ -27,10 +27,10 @@ import risk_classification  # noqa: E402
 import risk_patterns  # noqa: E402
 import showtime_rules as rules  # noqa: E402
 from review_process import run as run, tail as tail  # noqa: E402  # re-exported for showtime.py
+from review_threads import THREAD_PAGE_FRAGMENT, read_review_threads  # noqa: E402
 
 LOCAL_TIMEOUT = 60
 NETWORK_TIMEOUT = 120
-MAX_THREAD_PAGES = 10
 MAX_PULL_REQUESTS = 100
 MAX_BRANCH_PULL_REQUESTS = 30
 RISK_SCRIPT = PLUGIN_SCRIPTS / "risk-signals.py"
@@ -52,28 +52,22 @@ REMOTE_RE = re.compile(
     r"(?:(?:https?|ssh|git)://(?:[^/@]+@)?|[^/@]+@)(?P<host>[\w.-]+)"
     r"(?::\d+/|[:/])(?P<repo>[\w.-]+/[\w.-]+?)(?:\.git)?/?"
 )
-DETAILS_QUERY = """
-query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
+DETAILS_QUERY = (
+    """
+query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       reviewDecision
       author { login }
       comments(last: 100) { nodes { createdAt isMinimized author { login __typename } } }
       reviews(last: 100) { nodes { submittedAt state body author { login __typename } } }
-      reviewThreads(first: 100, after: $cursor) {
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          isResolved
-          comments(first: 100) {
-            pageInfo { hasNextPage }
-            nodes { createdAt isMinimized author { login __typename } }
-          }
-        }
-      }
+      reviewThreads(first: 100) { ...ReviewThreadPage }
     }
   }
 }
 """
+    + THREAD_PAGE_FRAGMENT
+)
 
 Json = dict[str, Any]
 
@@ -392,35 +386,41 @@ def checks_facts(number: int, name: str, required_names: Sequence[str] = ()) -> 
 
 def review_facts(pr: Json, repo: Json) -> Json:
     """The Pull Request's open review threads and the feedback people left outside them."""
-    owner, _, name = repo["name_with_owner"].partition("/")
-    threads: list[Json] = []
-    first: Json | None = None
-    cursor: str | None = None
-    for _ in range(MAX_THREAD_PAGES):
-        argv = ["api", "graphql", "--hostname", pr["host"], "-f", f"owner={owner}", "-f", f"name={name}"]
-        argv += ["-F", f"number={pr['number']}", "-f", f"query={DETAILS_QUERY}"]
-        if cursor:
-            argv += ["-f", f"cursor={cursor}"]
-        data = gh(*argv, what=f"the reviews of Pull Request #{pr['number']}")
-        try:
-            node = data["data"]["repository"]["pullRequest"]
-            page = node["reviewThreads"]
-            threads += [thread for thread in page["nodes"] if isinstance(thread, dict)]
-            more, cursor = bool(page["pageInfo"]["hasNextPage"]), page["pageInfo"]["endCursor"]
-        except (KeyError, TypeError) as error:
-            raise ShowtimeError(f"could not parse the reviews of Pull Request #{pr['number']}") from error
-        first = first or node
-        if not more:
-            break
-    else:
-        raise ShowtimeError(f"Pull Request #{pr['number']} has too many pages of review threads to read")
-    author = (first.get("author") or {}).get("login") if first else None
+    slug = repo["name_with_owner"]
+    owner, name = slug.split("/", 1)
+    label = f"the reviews of Pull Request #{pr['number']}"
+    data = gh(
+        "api",
+        "graphql",
+        "--hostname",
+        pr["host"],
+        "-f",
+        f"owner={owner}",
+        "-f",
+        f"name={name}",
+        "-F",
+        f"number={pr['number']}",
+        "-f",
+        f"query={DETAILS_QUERY}",
+        what=label,
+    )
+    try:
+        node = data["data"]["repository"]["pullRequest"]
+        page = node["reviewThreads"]
+        if not isinstance(page, dict):
+            raise TypeError
+    except (KeyError, TypeError) as error:
+        raise ShowtimeError(f"could not parse {label}") from error
+    threads = read_review_threads(
+        slug, pr["number"], host=pr["host"], timeout=NETWORK_TIMEOUT, error=ShowtimeError, first_page=page
+    )
+    author = (node.get("author") or {}).get("login")
 
     def nodes(key: str) -> list[Json]:
-        connection = (first or {}).get(key) or {}
+        connection = node.get(key) or {}
         return [node for node in connection.get("nodes") or [] if isinstance(node, dict)]
 
-    decision = first.get("reviewDecision") if first else None
+    decision = node.get("reviewDecision")
     return {
         "threads": rules.summarize_threads(threads, author),
         "feedback": rules.feedback_facts(decision, nodes("comments"), nodes("reviews"), author),

@@ -38,7 +38,7 @@ The top level:
 | `localRepository` | The GitHub repository of the current directory, or null. Only its worktrees are inspected. |
 | `prs` | One entry per open Pull Request you authored, in report order (below). |
 | `closed` | With `--since`: your Pull Requests that closed since then, each with `pr`, `url`, `title`, `state` (`MERGED` or `CLOSED`), and `at`. Empty without it. |
-| `warnings` | Searches capped at 1,000 results, Pull Requests with more than 100 checks or review threads, workflow runs that could not be listed, and a current repository, local worktrees, or protected branches that could not be read. |
+| `warnings` | Searches capped at 1,000 results, Pull Requests with more than 100 checks, workflow runs that could not be listed, and a current repository, local worktrees, or protected branches that could not be read. |
 
 Each entry of `prs`:
 
@@ -71,7 +71,7 @@ Rules apply in this order, and the first match wins.
 | 9 | `ready` | The merge state is `CLEAN`, `HAS_HOOKS`, or `UNSTABLE`: mergeable, green, and approved or not requiring review. `UNSTABLE` lands here only after rule 3 and rule 6 found nothing, which happens when the check GitHub counts was superseded. |
 | 10 | `unknown` | GitHub still reports the merge state as `UNKNOWN` after one re-read a few seconds later, or reports a value this list does not name. |
 
-Feedback is every visible comment you did not write; a minimized comment does not count. A thread with any comment from a person counts as `human`, even if a bot also commented.
+Feedback is every visible comment you did not write; a minimized comment does not count. A thread with any feedback from a person counts as `human`, even if a bot also commented. When a review thread or comment page cannot be read, the queue reports the read error.
 
 Rules 3 to 6 do not depend on the merge state, so they still apply while it is `UNKNOWN`.
 

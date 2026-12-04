@@ -35,40 +35,17 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
 from review_process import run, tail  # noqa: E402
+from review_threads import classify_thread, read_review_threads  # noqa: E402
 
 SCHEMA_VERSION = 1
 LOCAL_TIMEOUT = 60
 NETWORK_TIMEOUT = 120
-MAX_THREAD_PAGES = 20
 PR_FIELDS = "number,url,state,isDraft,baseRefName,headRefName,headRefOid,author"
 CHECK_FIELDS = "name,state,bucket,link,workflow"
 PASSING_BUCKETS = frozenset({"pass", "skipping"})
 FAILING_BUCKETS = frozenset({"fail", "cancel"})
 OID_RE = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 PR_URL_RE = re.compile(r"https://(?P<host>[^/\s]+)/(?P<owner>[^/\s]+)/(?P<name>[^/\s]+)/pull/(?P<number>\d+)")
-THREADS_QUERY = """
-query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
-  repository(owner: $owner, name: $name) {
-    pullRequest(number: $number) {
-      reviewThreads(first: 100, after: $cursor) {
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          id
-          isResolved
-          isOutdated
-          path
-          line
-          comments(first: 100) {
-            pageInfo { hasNextPage }
-            nodes { url createdAt isMinimized author { login __typename } }
-          }
-        }
-      }
-    }
-  }
-}
-"""
-
 Json = dict[str, Any]
 
 
@@ -189,82 +166,15 @@ def checks_state() -> Json:
     return classify_checks(rows)
 
 
-def login(comment: Json) -> str | None:
-    author = comment.get("author")
-    return author.get("login") if isinstance(author, dict) else None
-
-
-def is_bot(comment: Json) -> bool:
-    author = comment.get("author")
-    return isinstance(author, dict) and author.get("__typename") == "Bot"
-
-
-def classify_thread(thread: Json, pr_author: str | None) -> tuple[str, Json | None]:
-    """Sort one unresolved thread into `ai`, `human`, `answered`, or `none`; an `ai` thread carries its entry.
-
-    Reviewer feedback is every visible comment the Pull Request author did not write. A thread with any
-    feedback from a person is `human`. A thread with more comments than one page holds is treated as open,
-    so the reply pass, which reads every comment, makes the final call.
-    """
-    connection = thread.get("comments") or {}
-    comments = [comment for comment in connection.get("nodes") or [] if isinstance(comment, dict)]
-    feedback = [c for c in comments if login(c) != pr_author and not c.get("isMinimized")]
-    if not feedback:
-        return "none", None
-    if not all(is_bot(comment) for comment in feedback):
-        return "human", None
-    latest = max(feedback, key=lambda comment: str(comment.get("createdAt")))
-    truncated = bool((connection.get("pageInfo") or {}).get("hasNextPage"))
-    answered = any(login(c) == pr_author and str(c.get("createdAt")) > str(latest.get("createdAt")) for c in comments)
-    if answered and not truncated:
-        return "answered", None
-    return "ai", {
-        "id": thread.get("id"),
-        "path": thread.get("path"),
-        "line": thread.get("line"),
-        "outdated": bool(thread.get("isOutdated")),
-        "reviewer": login(feedback[0]),
-        "url": latest.get("url"),
-    }
-
-
 def summarize_threads(threads: list[Json], pr_author: str | None) -> Json:
     summary: Json = {"ai_threads": [], "human_threads": 0, "answered_threads": 0}
     for thread in threads:
-        if thread.get("isResolved"):
-            continue
         kind, entry = classify_thread(thread, pr_author)
         if entry is not None:
             summary["ai_threads"].append(entry)
-        elif kind != "none":
+        elif kind in ("human", "answered"):
             summary[f"{kind}_threads"] += 1
     return summary
-
-
-def review_threads(pr: Json) -> list[Json]:
-    """Every review thread of the Pull Request, across pages."""
-    threads: list[Json] = []
-    cursor: str | None = None
-    for _ in range(MAX_THREAD_PAGES):
-        argv = ["gh", "api", "graphql", "--hostname", pr["host"], "-f", f"owner={pr['owner']}"]
-        argv += ["-f", f"name={pr['name']}", "-F", f"number={pr['number']}", "-f", f"query={THREADS_QUERY}"]
-        if cursor:
-            argv += ["-f", f"cursor={cursor}"]
-        result = run(argv, LOCAL_TIMEOUT)
-        if result.returncode != 0:
-            reason = tail(result.stderr) or f"gh exited {result.returncode}"
-            raise ShapeError(f"could not read the review threads: {reason}")
-        try:
-            page = json.loads(result.stdout)["data"]["repository"]["pullRequest"]["reviewThreads"]
-            threads += [node for node in page["nodes"] if isinstance(node, dict)]
-            more, cursor = bool(page["pageInfo"]["hasNextPage"]), page["pageInfo"]["endCursor"]
-        except (ValueError, KeyError, TypeError) as error:
-            raise ShapeError("could not parse the review threads") from error
-        if not more:
-            return threads
-        if not cursor:
-            break
-    raise ShapeError("could not read every review thread: the Pull Request has too many pages of them")
 
 
 def snapshot() -> Json:
@@ -272,7 +182,9 @@ def snapshot() -> Json:
     local = local_state(pr["head_oid"])
     base = base_state(pr["base"])
     checks = checks_state()
-    review = summarize_threads(review_threads(pr), pr["author"])
+    repo = f"{pr['owner']}/{pr['name']}"
+    threads = read_review_threads(repo, pr["number"], host=pr["host"], timeout=LOCAL_TIMEOUT, error=ShapeError)
+    review = summarize_threads(threads, pr["author"])
     needs = {
         "rebase": base["behind"] > 0,
         "ci": checks["state"] in ("failing", "pending"),

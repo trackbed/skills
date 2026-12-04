@@ -18,8 +18,10 @@ from typing import Any
 from unittest import mock
 
 if __package__:
+    from .review_thread_fixtures import comment, connection, thread
     from .script_loader import load_script
 else:
+    from review_thread_fixtures import comment, connection, thread
     from script_loader import load_script
 
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "skills" / "pr:shape-up" / "scripts" / "shape-snapshot.py"
@@ -30,29 +32,8 @@ OTHER = "b" * 40
 AUTHOR = "octocat"
 
 
-def comment(login: str | None, at: str, *, kind: str = "User", minimized: bool = False) -> dict[str, Any]:
-    author = None if login is None else {"login": login, "__typename": kind}
-    return {
-        "url": f"https://github.com/acme/demo/pull/7#discussion_{at}",
-        "createdAt": at,
-        "isMinimized": minimized,
-        "author": author,
-    }
-
-
 def bot(at: str, login: str = "coderabbitai", **kwargs: Any) -> dict[str, Any]:
     return comment(login, at, kind="Bot", **kwargs)
-
-
-def thread(*comments: dict[str, Any], resolved: bool = False, more: bool = False, **fields: Any) -> dict[str, Any]:
-    return {
-        "id": fields.get("id", "T_1"),
-        "isResolved": resolved,
-        "isOutdated": fields.get("outdated", False),
-        "path": fields.get("path", "src/app.py"),
-        "line": fields.get("line", 12),
-        "comments": {"pageInfo": {"hasNextPage": more}, "nodes": list(comments)},
-    }
 
 
 def check(name: str, bucket: str) -> dict[str, Any]:
@@ -83,13 +64,13 @@ class FakeHost:
         self.behind = "0"
         self.checks: tuple[int, str, str] = (0, json.dumps([check("test", "pass")]), "")
         self.pages: list[Any] = [self.page([])]
+        self.comment_pages: dict[str, Any] = {}
         self.graphql_exit = 0
         self.calls: list[list[str]] = []
 
     @staticmethod
     def page(threads: list[dict[str, Any]], cursor: str | None = None) -> dict[str, Any]:
-        info = {"hasNextPage": cursor is not None, "endCursor": cursor}
-        return {"data": {"repository": {"pullRequest": {"reviewThreads": {"pageInfo": info, "nodes": threads}}}}}
+        return {"data": {"repository": {"pullRequest": {"reviewThreads": connection(threads, cursor)}}}}
 
     def __call__(
         self, argv: Sequence[str], timeout: int, input: bytes | None = None
@@ -106,9 +87,12 @@ class FakeHost:
             case ["gh", "pr", "checks", "--json", _]:
                 return self.checks
             case ["gh", "api", "graphql", "--hostname", _, *fields]:
+                cursors = [field.removeprefix("cursor=") for field in fields if field.startswith("cursor=")]
+                if "thread=T_1" in fields:
+                    page = self.comment_pages[cursors[0]]
+                    return 0, json.dumps({"data": {"node": {"comments": page}}}), ""
                 assert "owner=acme" in fields and "name=demo" in fields and "number=7" in fields
                 assert not any("mutation" in field for field in fields)
-                cursors = [field.removeprefix("cursor=") for field in fields if field.startswith("cursor=")]
                 index = int(cursors[0]) if cursors else 0
                 page = self.pages[index]
                 return self.graphql_exit, page if isinstance(page, str) else json.dumps(page), "graphql failed"
@@ -326,12 +310,15 @@ class ThreadTests(SnapshotCase):
         self.assertEqual((review["human_threads"], review["answered_threads"]), (0, 0))
 
     def test_a_resolved_thread_is_ignored(self) -> None:
-        review = self.review(thread(bot("2026-11-10T10:00:00Z"), resolved=True))
+        self.host.comment_pages = {"comments-2": connection([comment(AUTHOR, "2026-11-10T11:00:00Z")])}
+        review = self.review(thread(bot("2026-11-10T10:00:00Z"), resolved=True, cursor="comments-2"))
+
         self.assertEqual(review, {"ai_threads": [], "human_threads": 0, "answered_threads": 0})
+        self.assertTrue(any("cursor=comments-2" in call for call in self.host.calls))
 
     def test_any_feedback_from_a_person_makes_the_thread_human(self) -> None:
         review = self.review(
-            thread(comment("reviewer", "2026-11-10T10:00:00Z")),
+            thread(comment("reviewer", "2026-11-10T10:00:00Z"), comment(AUTHOR, "2026-11-10T11:00:00Z")),
             thread(bot("2026-11-10T10:00:00Z"), comment("reviewer", "2026-11-10T11:00:00Z")),
             thread(comment(None, "2026-11-10T10:00:00Z")),
         )
@@ -364,11 +351,36 @@ class ThreadTests(SnapshotCase):
         )
         self.assertEqual(review, {"ai_threads": [], "human_threads": 0, "answered_threads": 0})
 
-    def test_a_thread_longer_than_one_page_stays_open_for_the_reply_pass(self) -> None:
-        review = self.review(thread(bot("2026-11-10T10:00:00Z"), comment(AUTHOR, "2026-11-10T11:00:00Z"), more=True))
+    def test_the_latest_reviewer_comment_can_be_on_a_later_page(self) -> None:
+        follow_up = bot("2026-11-10T12:00:00Z", login="copilot")
+        self.host.comment_pages = {"comments-2": connection([follow_up])}
+        review = self.review(
+            thread(bot("2026-11-10T10:00:00Z"), comment(AUTHOR, "2026-11-10T11:00:00Z"), cursor="comments-2")
+        )
+
+        self.assertEqual(
+            [(entry["reviewer"], entry["url"]) for entry in review["ai_threads"]], [("coderabbitai", follow_up["url"])]
+        )
+        self.assertEqual(review["answered_threads"], 0)
+
+    def test_a_pending_author_reply_on_a_later_page_leaves_the_thread_open(self) -> None:
+        reply = {**comment(AUTHOR, "2026-11-10T11:00:00Z"), "state": "PENDING"}
+        self.host.comment_pages = {"comments-2": connection([reply])}
+
+        review = self.review(thread(bot("2026-11-10T10:00:00Z"), cursor="comments-2"))
 
         self.assertEqual(len(review["ai_threads"]), 1)
         self.assertEqual(review["answered_threads"], 0)
+
+    def test_an_unavailable_comment_page_is_reported_with_its_thread(self) -> None:
+        self.host.pages = [FakeHost.page([thread(bot("2026-11-10T10:00:00Z"), cursor="comments-2")])]
+        self.host.comment_pages = {"comments-2": None}
+        self.assertIn("could not parse the comments on review thread T_1 of acme/demo#7", self.error())
+
+    def test_repeating_comment_cursor_is_reported(self) -> None:
+        self.host.pages = [FakeHost.page([thread(bot("2026-11-10T10:00:00Z"), cursor="comments-2")])]
+        self.host.comment_pages = {"comments-2": connection([], cursor="comments-2")}
+        self.assertIn("missing or repeated page cursor", self.error())
 
     def test_a_bot_authored_pull_request_keeps_other_bots_feedback(self) -> None:
         self.host.view["author"] = {"login": "coderabbitai"}
@@ -377,6 +389,13 @@ class ThreadTests(SnapshotCase):
             thread(bot("2026-11-10T10:00:00Z", login="copilot"), id="T_2"),
         )
         self.assertEqual([entry["id"] for entry in review["ai_threads"]], ["T_2"])
+
+    def test_deleted_reviewer_feedback_counts_when_the_pull_request_author_is_missing(self) -> None:
+        self.host.view["author"] = None
+
+        review = self.review(thread(comment(None, "2026-11-10T10:00:00Z")))
+
+        self.assertEqual(review["human_threads"], 1)
 
     def test_threads_are_read_across_pages(self) -> None:
         self.host.pages = [
@@ -391,8 +410,8 @@ class ThreadTests(SnapshotCase):
         self.assertEqual(["cursor=1" in call for call in graphql], [False, True])
 
     def test_pages_that_never_end_stop_the_snapshot(self) -> None:
-        self.host.pages = [FakeHost.page([], cursor="0")]
-        with mock.patch.object(shape_snapshot, "MAX_THREAD_PAGES", 3):
+        self.host.pages = [FakeHost.page([], cursor="1"), FakeHost.page([], cursor="2"), FakeHost.page([], cursor="3")]
+        with mock.patch("review_threads.MAX_PAGES", 3):
             self.assertIn("too many pages", self.error())
         self.assertEqual(len([call for call in self.host.calls if call[:3] == ["gh", "api", "graphql"]]), 3)
 
@@ -403,11 +422,11 @@ class ThreadTests(SnapshotCase):
             "endCursor": None,
         }
         self.host.pages = [page]
-        self.assertIn("could not read every review thread", self.error())
+        self.assertIn("missing or repeated page cursor", self.error())
 
     def test_unreadable_threads_stop_the_snapshot(self) -> None:
         self.host.graphql_exit = 1
-        self.assertIn("could not read the review threads: graphql failed", self.error())
+        self.assertIn("could not read the review threads of acme/demo#7: graphql failed", self.error())
 
         self.host.graphql_exit = 0
         for page in ("not json", {"data": {"repository": None}}, {"errors": [{"message": "nope"}]}):

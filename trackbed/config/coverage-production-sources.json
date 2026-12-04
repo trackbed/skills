@@ -152,6 +152,7 @@
       "trackbed/scripts/lib/inline_page.py",
       "trackbed/scripts/lib/pr_staging.py",
       "trackbed/scripts/lib/review_process.py",
+      "trackbed/scripts/lib/review_threads.py",
       "trackbed/scripts/lib/transcripts.py",
       "trackbed/scripts/lint-skill-contracts.py",
       "trackbed/scripts/lint_skill_contracts/catalog.py",
