@@ -540,8 +540,8 @@
       "frontmatter": {
         "name": "code:work-from-plan",
         "argument-hint": "[plan path | inline plan]",
-        "disable-model-invocation": "false",
-        "user-invocable": "true"
+        "disable-model-invocation": false,
+        "user-invocable": true
       },
       "contains": [
         "`PR_PLAN_*.md` file, pasted plan, or one-off implementation checklist",
@@ -559,8 +559,8 @@
       "frontmatter": {
         "name": "code:refactor-pass",
         "argument-hint": "[scope ... | --rewrite]",
-        "disable-model-invocation": "true",
-        "user-invocable": "true"
+        "disable-model-invocation": true,
+        "user-invocable": true
       },
       "contains": [
         "Parse `$ARGUMENTS` before selecting a mode.",
@@ -608,8 +608,8 @@
       "frontmatter": {
         "name": "pr:code-review",
         "argument-hint": "[--subagent-model <model>] [aspects] [--emphasize <dim>...] [--base <branch>] [--previous-review <path>] [--no-cleanup] [--parallel] [parallel] [--team] [--inline] [--visual] [--loop] [--no-diff-comments]",
-        "disable-model-invocation": "false",
-        "user-invocable": "true"
+        "disable-model-invocation": false,
+        "user-invocable": true
       },
       "contains": [
         "Outputs REVIEW_OVERVIEW.md with actionable findings, or replies inline with --inline.",
@@ -644,8 +644,8 @@
       "frontmatter": {
         "name": "pr:convention-review",
         "argument-hint": "[--subagent-model <model>] [--base <branch>] [--threshold 0-100] [--baseline <path>] [--inline] [--visual] [--no-diff-comments]",
-        "disable-model-invocation": "false",
-        "user-invocable": "true"
+        "disable-model-invocation": false,
+        "user-invocable": true
       },
       "contains": [
         "Reject duplicate flags, unknown flags, positional arguments, missing values, and invalid thresholds",
@@ -1599,8 +1599,8 @@
       "frontmatter": {
         "name": "code:breakdown-findings",
         "argument-hint": "[--auto] [--resume|--reconcile|--split] [--visual] [--all | plan-file ...] [--worktree <path>] [--source <ref>] [--base <ref>] [--] [source ...]",
-        "disable-model-invocation": "true",
-        "user-invocable": "true"
+        "disable-model-invocation": true,
+        "user-invocable": true
       },
       "contains": [
         "`PR_PLAN_INDEX.md`, `PR_PLAN_REJECTIONS.md`, and `PR_PLAN_{EXECUTION_LABEL}_{SLUG}.md`",
@@ -1691,8 +1691,8 @@
       "frontmatter": {
         "name": "workflow:cleanup-artifacts",
         "argument-hint": "[--auto | --siw]",
-        "disable-model-invocation": "false",
-        "user-invocable": "true"
+        "disable-model-invocation": false,
+        "user-invocable": true
       },
       "contains": [
         "references/disposable-artifacts.yaml",

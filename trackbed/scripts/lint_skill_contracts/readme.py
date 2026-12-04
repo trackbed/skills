@@ -10,9 +10,8 @@ from typing import Any, cast
 from .frontmatter import (
     expected_invocation,
     frontmatter_boolean_value,
-    frontmatter_string_value,
-    parse_frontmatter,
-    parse_frontmatter_bool,
+    lint_frontmatter,
+    read_frontmatter_source,
 )
 from .io import read_text, rel, resolve
 from .markdown import (
@@ -65,7 +64,7 @@ def skill_reference_from_frontmatter(
         schema,
     )
     invocable_name = qualified_name(name)
-    user_invocable = parse_frontmatter_bool(frontmatter, user_invocable_field)
+    user_invocable = frontmatter_boolean_value(frontmatter, user_invocable_field) is True
     description = frontmatter.get("description")
     hint = frontmatter.get(skill_frontmatter_field_by_loader_property("argumentHint", "argument-hint", schema))
     return SkillReference(
@@ -190,9 +189,6 @@ def reference_frontmatter(
     label: str,
     failures: list[str],
     manifest: FrontmatterEntries | None,
-    *,
-    text_fields: tuple[str, ...] = ("name", "description"),
-    boolean_fields: tuple[str, ...] = (),
 ) -> Mapping[str, object] | None:
     relative = rel(path, root)
     if manifest is not None:
@@ -206,16 +202,7 @@ def reference_frontmatter(
         )
         return None
 
-    text = read_text(path)
-    frontmatter = parse_frontmatter(text)
-    if frontmatter is None:
-        failures.append(f"{label}: {relative} is missing YAML frontmatter")
-        return None
-    decoded: dict[str, object] = {field: frontmatter_string_value(text, field) for field in text_fields}
-    for field in boolean_fields:
-        value = frontmatter_boolean_value(text, field)
-        decoded[field] = value if value is not None else frontmatter.get(field)
-    return decoded
+    return lint_frontmatter(read_frontmatter_source(path), f"{label}: {relative}", failures)
 
 
 def load_skill_references(
@@ -231,11 +218,6 @@ def load_skill_references(
         failures.append(f"readme skill sync: registered path is missing: {skills_relative}")
         return {}
 
-    hint_field = skill_frontmatter_field_by_loader_property("argumentHint", "argument-hint", schema)
-    user_field = skill_frontmatter_field_by_loader_property("userInvocable", "user-invocable", schema)
-    disable_field = skill_frontmatter_field_by_loader_property(
-        "disableModelInvocation", "disable-model-invocation", schema
-    )
     references: dict[str, SkillReference] = {}
     for path in sorted(skills_dir.iterdir()):
         skill_path = path / "SKILL.md"
@@ -247,8 +229,6 @@ def load_skill_references(
             "readme skill sync",
             failures,
             manifest,
-            text_fields=("name", "description", hint_field),
-            boolean_fields=(user_field, disable_field),
         )
         if frontmatter is None:
             continue
@@ -292,7 +272,7 @@ def load_agent_references(
             )
             continue
         description = frontmatter.get("description")
-        if not isinstance(description, str) or is_empty_value(description):
+        if not isinstance(description, str) or not description.strip():
             failures.append(f"readme agent sync: {relative} is missing frontmatter description")
             continue
         references[qualified_name(name)] = AgentReference(

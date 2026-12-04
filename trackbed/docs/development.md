@@ -2,7 +2,7 @@
 
 Contributor reference for testing, verification, skill security scanning, skill-change evals, and the SkillOpt eval pilot. For the contribution workflow see [CONTRIBUTING.md](../../CONTRIBUTING.md); for component conventions see the repo-root [AGENTS.md](../../AGENTS.md).
 
-Component scalar consumers (the converter, README/catalog generator, linter and site) fold `>` text and retain `|` line breaks, blank paragraphs and extra indentation. They trim trailing block-scalar whitespace, including `+` chomping. Shared fixtures in `trackbed/tests/fixtures/component-scalars.json` pin these semantics. The Python raw frontmatter dictionary remains a compatibility surface; decoded consumers use scalar helpers.
+Component scalar consumers (the converter, README/catalog generator, linter and site) fold `>` text and retain `|` line breaks, blank paragraphs and extra indentation. They trim trailing block-scalar whitespace, including `+` chomping. Shared fixtures in `trackbed/tests/fixtures/component-scalars.json` pin these semantics. The linter validates the same decoded values that the frontmatter manifest generator writes. Use JSON value types for `required_file_contracts` expectations in `synced-contracts.yaml`, such as `true` for a boolean.
 
 Agent field types live in `trackbed/scripts/schemas/skill-contracts.json`. Repository lint requires name, description, model and color; the converter preserves optional public fields and filename fallback. Model names remain open strings, including `inherit`; tool fields accept comma-delimited strings or string arrays. Capabilities retain empty-array support.
 
