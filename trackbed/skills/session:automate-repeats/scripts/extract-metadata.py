@@ -5,8 +5,8 @@
 # License: MIT, Copyright (c) 2025 Every.
 # Full notice: ../../../scripts/lib/EveryInc-LICENSE
 # Local changes: a Claude cwd, a longer header window that stops once the
-# metadata is complete, path-aware --cwd-filter matching, and a separate count
-# for files without recognizable metadata.
+# metadata is complete, path-aware --cwd-filter matching, strict argument
+# parsing, and a separate count for files without recognizable metadata.
 #
 """Extract session metadata from Claude Code, Codex, and Cursor JSONL files.
 
@@ -31,6 +31,7 @@ discovery already scopes them to the repository's project folders.
 
 from __future__ import annotations
 
+import argparse
 import itertools
 import json
 import os
@@ -433,29 +434,25 @@ def process_file(
     return result, diagnostics, "kept"
 
 
-# Parse arguments: files and optional --cwd-filter / --keyword
-files: list[str] = []
-raw_cwd_filters: list[str] = []
-keywords: Optional[list[str]] = None
-args = sys.argv[1:]
-i = 0
-while i < len(args):
-    if args[i] == "--cwd-filter" and i + 1 < len(args):
-        if args[i + 1]:
-            raw_cwd_filters.append(args[i + 1])
-        i += 2
-    elif args[i] == "--keyword" and i + 1 < len(args):
-        keywords = [keyword for keyword in args[i + 1].split(",") if keyword]
-        i += 2
-    elif not args[i].startswith("-"):
-        files.append(args[i])
-        i += 1
-    else:
-        i += 1
+def non_empty(value: str) -> str:
+    if not value:
+        raise argparse.ArgumentTypeError("expected a non-empty value")
+    return value
 
-cwd_filters = expand_cwd_filters(raw_cwd_filters)
 
-if files:
+parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
+parser.add_argument("--cwd-filter", action="append", type=non_empty, default=[], help="filter by working directory")
+parser.add_argument("--keyword", type=non_empty, help="match comma-separated keywords")
+parser.add_argument("files", nargs="*", help="JSONL transcript files (default: read stdin)")
+args = parser.parse_intermixed_args()
+for filepath in args.files:
+    if not filepath.endswith(".jsonl"):
+        parser.error(f"expected a .jsonl file, got {filepath!r}")
+
+cwd_filters = expand_cwd_filters(args.cwd_filter)
+keywords = [keyword for keyword in args.keyword.split(",") if keyword] if args.keyword else []
+
+if args.files:
     # Batch mode: isolate every file so later valid sessions always survive.
     processed = 0
     parse_errors = 0
@@ -463,9 +460,7 @@ if files:
     filtered = 0
     matched = 0
     without_metadata = 0
-    for filepath in files:
-        if not filepath.endswith(".jsonl"):
-            continue
+    for filepath in args.files:
         result, diagnostics, status = process_file(filepath, cwd_filters)
         processed += 1
         if status == "filtered":

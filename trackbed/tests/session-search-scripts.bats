@@ -40,6 +40,32 @@ JSONL
 	! grep -qF 'sk-abcdefghijklmnopqrstuvwxyz123456' <<<"$output" || false
 }
 
+@test "extract-metadata rejects unknown and abbreviated options" {
+	run python3 "$SCRIPTS/extract-metadata.py" --key debug
+	[ "$status" -eq 2 ]
+	[[ "$output" == *"usage:"*"unrecognized arguments:"*"--key"* ]] || false
+}
+
+@test "extract-metadata rejects stray positionals" {
+	run python3 "$SCRIPTS/extract-metadata.py" --keyword debug extra
+	[ "$status" -eq 2 ]
+	[[ "$output" == *"usage:"*"expected a .jsonl file"* ]] || false
+}
+
+@test "extract-metadata rejects missing option values" {
+	run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter --keyword debug
+	[ "$status" -eq 2 ]
+	[[ "$output" == *"usage:"*"--cwd-filter: expected one argument"* ]] || false
+
+	run python3 "$SCRIPTS/extract-metadata.py" --keyword
+	[ "$status" -eq 2 ]
+	[[ "$output" == *"usage:"*"--keyword: expected one argument"* ]] || false
+
+	run python3 "$SCRIPTS/extract-metadata.py" --keyword=
+	[ "$status" -eq 2 ]
+	[[ "$output" == *"usage:"*"--keyword: expected a non-empty value"* ]] || false
+}
+
 @test "extract-skeleton writes redacted scratch output" {
 	write_codex_session
 	out="$TEST_DIR/skeleton.txt"

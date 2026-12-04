@@ -166,6 +166,79 @@ function assertBoundedRss(result, expectedStatus = 0) {
   );
 }
 
+test("rejects invalid CLI arguments with usage before producing output", () => {
+  const cases = [
+    { args: ["record", "--json"], error: /Unknown option for record: --json/ },
+    {
+      args: ["report", "--sine", "30d"],
+      error: /Unknown option for report: --sine/,
+    },
+    {
+      args: ["scan", "--sine", "transcript.jsonl"],
+      error: /Unknown option for scan: --sine/,
+    },
+    {
+      args: ["cost", "--platform=codex"],
+      error: /Unknown option for cost: --platform/,
+    },
+    {
+      args: ["decisions", "--limit", "1"],
+      error: /Unknown option for decisions: --limit/,
+    },
+    { args: ["report", "30d"], error: /Unexpected argument for report: 30d/ },
+    { args: ["record", "--file"], error: /Missing value for --file/ },
+    {
+      args: ["report", "--since", "--json"],
+      error: /Missing value for --since/,
+    },
+    { args: ["report", "--since="], error: /Missing value for --since/ },
+    {
+      args: ["scan", "--json"],
+      error: /scan requires at least one file or directory path/,
+    },
+    { args: ["report", "--json=true"], error: /--json does not take a value/ },
+    {
+      args: ["report", "--platform", "cursor"],
+      error: /Unknown platform: cursor/,
+    },
+  ];
+
+  for (const { args, error } of cases) {
+    const result = runUsage(args);
+    assert.equal(result.status, 1, args.join(" "));
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, error);
+    assert.match(result.stderr, /^Usage:/m);
+  }
+});
+
+test("report accepts the documented platform filters", async (t) => {
+  const root = await tempDir(t);
+  const usageFile = path.join(root, "usage.jsonl");
+  await writeUsageLines(
+    usageFile,
+    ["claude-code", "codex", ""].map((platform, index) => ({
+      recordedAt: "2026-07-01T10:00:00.000Z",
+      sessionId: `session-${index}`,
+      skill: "trackbed:qa",
+      kind: "explicit",
+      platform,
+    })),
+  );
+
+  for (const platform of ["claude-code", "codex", "unknown", "all"]) {
+    const result = runUsage([
+      "report",
+      `--file=${usageFile}`,
+      `--platform=${platform}`,
+      "--json",
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const [row] = JSON.parse(result.stdout);
+    assert.equal(row.total, platform === "all" ? 3 : 1, platform);
+  }
+});
+
 test("report preserves valid JSON output byte-for-byte", async (t) => {
   const root = await tempDir(t);
   const usageFile = path.join(root, "usage.jsonl");
