@@ -6,7 +6,6 @@ const path = require("path");
 const {
   rewriteCodexMarkdownResourcesFromSource,
 } = require("./codex-markdown-resources");
-const { rewriteCodexPluginRootReferences } = require("./codex-shared-scripts");
 const {
   copyDir,
   copyFile,
@@ -21,6 +20,7 @@ const {
 
 /**
  * @typedef {import("./contracts").CodexBundle} CodexBundle
+ * @typedef {import("./contracts").CodexMarkdownRewriter} CodexMarkdownRewriter
  * @typedef {import("./contracts").CodexPluginPackage} CodexPluginPackage
  * @typedef {import("./contracts").CodexSkillFile} CodexSkillFile
  * @typedef {{ marketplaceRoot: string, pluginRoot: string, skillCount: number }} BuiltCodexMarketplace
@@ -115,7 +115,7 @@ async function assertEmptyOutputRoot(outputRoot) {
 async function writeSkills(pluginRoot, bundle) {
   const skillsRoot = path.join(pluginRoot, "skills");
   await ensureDir(skillsRoot);
-  const rootExpression = bundle.codexPlugin.rootExpression;
+  const { rewriteMarkdown } = bundle;
   /** @type {Set<string>} */
   const written = new Set();
   /** @param {CodexSkillFile} skill */
@@ -132,25 +132,24 @@ async function writeSkills(pluginRoot, bundle) {
     await copyDir(skill.sourceDir, targetDir, {
       filter: ({ relativePath }) => relativePath !== SOURCE_SNAPSHOT_DIR,
     });
-    await writeSkillFile(targetDir, skill, rootExpression);
-    await rewriteCodexMarkdownResourcesFromSource(skill.sourceDir, targetDir, {
-      knownAgentSkills: bundle.knownAgentSkills,
-      knownCommands: bundle.knownCommands,
-      skillDirectoryNames: bundle.skillDirectoryNames,
-      pluginRootExpression: rootExpression,
-    });
+    await writeSkillFile(targetDir, skill, rewriteMarkdown);
+    await rewriteCodexMarkdownResourcesFromSource(
+      skill.sourceDir,
+      targetDir,
+      rewriteMarkdown,
+    );
   }
   for (const skill of [...bundle.generatedSkills, ...bundle.agentSkills]) {
-    await writeSkillFile(targetDirFor(skill), skill, rootExpression);
+    await writeSkillFile(targetDirFor(skill), skill, rewriteMarkdown);
   }
   return written.size;
 }
 
-/** @param {string} targetDir @param {CodexSkillFile} skill @param {string} rootExpression */
-async function writeSkillFile(targetDir, skill, rootExpression) {
+/** @param {string} targetDir @param {CodexSkillFile} skill @param {CodexMarkdownRewriter} rewriteMarkdown */
+async function writeSkillFile(targetDir, skill, rewriteMarkdown) {
   await writeText(
     path.join(targetDir, "SKILL.md"),
-    rewriteCodexPluginRootReferences(skill.content, rootExpression) + "\n",
+    rewriteMarkdown(skill) + "\n",
   );
   if (skill.allowImplicitInvocation === false) {
     await writeText(
@@ -230,11 +229,7 @@ async function writeSharedRuntime(pluginRoot, bundle) {
       await rewriteCodexMarkdownResourcesFromSource(
         sharedScriptDir.sourceDir,
         targetDir,
-        {
-          knownAgentSkills: bundle.knownAgentSkills,
-          knownCommands: bundle.knownCommands,
-          pluginRootExpression: bundle.codexPlugin.rootExpression,
-        },
+        bundle.rewriteMarkdown,
       );
     }
   }

@@ -8,9 +8,6 @@ const path = require("path");
 const YAML = require("yaml");
 
 const {
-  codexPluginRootExpression,
-} = require("../../scripts/convert-plugin/codex-shared-scripts");
-const {
   splitFrontmatter,
 } = require("../../scripts/convert-plugin/frontmatter");
 const {
@@ -42,7 +39,6 @@ function fixtureCodexPluginPackage(overrides = {}) {
     },
     marketplaceName,
     name,
-    rootExpression: codexPluginRootExpression(cacheRelativePath),
     version,
     ...overrides,
   };
@@ -57,10 +53,8 @@ function emptyCodexBundle(overrides = {}) {
     agentSkills: [],
     codexPlugin: fixtureCodexPluginPackage(),
     generatedSkills: [],
-    knownAgentSkills: new Map(),
-    knownCommands: new Set(),
     mcpServers: {},
-    skillDirectoryNames: new Map(),
+    rewriteMarkdown: () => "",
     sharedScriptDirs: [],
     sharedScriptFiles: [],
     skillDirs: [],

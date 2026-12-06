@@ -3,25 +3,17 @@
 
 const fs = require("fs/promises");
 const path = require("path");
-const { transformContentForCodex } = require("./codex-transformer");
-const { rewriteCodexPluginRootReferences } = require("./codex-shared-scripts");
 const { pathExists, readText, writeText } = require("./filesystem");
 
 /**
- * @typedef {import("./contracts").CodexTransformOptions} CodexTransformOptions
- * @typedef {CodexTransformOptions & { pluginRootExpression: string }} MarkdownRewriteOptions
- */
-
-/**
- * Rewrite the Markdown resources copied beside a converted `SKILL.md` so they
- * carry Codex instruction text and the installed plugin root.
+ * Apply the bundle's Markdown rewrite to copied resource files.
  *
- * @param {string} sourceDir @param {string} targetDir @param {MarkdownRewriteOptions} options
+ * @param {string} sourceDir @param {string} targetDir @param {(markdown: string) => string} rewriteMarkdown
  */
 async function rewriteCodexMarkdownResourcesFromSource(
   sourceDir,
   targetDir,
-  options,
+  rewriteMarkdown,
 ) {
   const entries = await fs.readdir(sourceDir, { withFileTypes: true });
   for (const entry of entries) {
@@ -34,7 +26,7 @@ async function rewriteCodexMarkdownResourcesFromSource(
       await rewriteCodexMarkdownResourcesFromSource(
         sourcePath,
         targetPath,
-        options,
+        rewriteMarkdown,
       );
       continue;
     }
@@ -46,10 +38,7 @@ async function rewriteCodexMarkdownResourcesFromSource(
       continue;
     }
     const source = await readText(targetPath);
-    const transformed = rewriteCodexPluginRootReferences(
-      transformContentForCodex(source, options),
-      options.pluginRootExpression,
-    );
+    const transformed = rewriteMarkdown(source);
     if (transformed !== source) {
       await writeText(targetPath, transformed);
     }
