@@ -21,6 +21,7 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `plan_archive.py` | `code:plan-to-pr` (through its `validate-plan-state.py`) | `tests/plan-to-pr-validation.bats` |
 | `pr-artifacts.py` | `pr:create` | `tests/python/test_pr_artifacts.py` |
 | `pr-evidence.py` | `pr:create`, `pr:generate-description` | `tests/python/test_pr_evidence.py` |
+| `pr-publish-guard.py` | `pr:create`, and `linear:issue-to-pr` and `code:plan-to-pr` through the PR shipping contract; the `guard-pr-create` hook reads its state | `tests/python/test_pr_publish_guard.py` |
 | `report-dir.sh` | Code review, audit, and QA report workflows | `tests/report-dir.bats` |
 | `resolve-base.sh` | Branch-aware skills such as `pr:generate-description`, `git:recreate-commits`, `code:plan-to-pr`, and `linear:issue-implement` | `tests/resolve-base.bats` |
 | `resolve-stack-context.py` | `pr:github-review`, `pr:review-convergence`, `collect-review-diff.sh` | `tests/python/test_resolve_stack_context.py` |

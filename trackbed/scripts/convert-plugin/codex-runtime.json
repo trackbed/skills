@@ -81,6 +81,9 @@
       "path": "scripts/pr-evidence.py"
     },
     {
+      "path": "scripts/pr-publish-guard.py"
+    },
+    {
       "path": "scripts/risk-signals.py"
     },
     {
