@@ -576,6 +576,11 @@
       "path": "trackbed/hooks/confirm-review-responses.sh"
     },
     {
+      "name": "guard-pr-create",
+      "event": "PreToolUse (Bash)",
+      "path": "trackbed/hooks/guard-pr-create.sh"
+    },
+    {
       "name": "skill-usage-stats",
       "event": "PreToolUse (Skill), UserPromptSubmit",
       "path": "trackbed/hooks/skill-usage-stats.sh"

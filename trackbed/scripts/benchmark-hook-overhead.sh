@@ -27,6 +27,7 @@ from pathlib import Path
 HOOKS = (
     ("block-rm-rf", "block-rm-rf.sh"),
     ("confirm-review-responses", "confirm-review-responses.sh"),
+    ("guard-pr-create", "guard-pr-create.sh"),
 )
 COMMANDS = (
     ("trivial", "echo hi"),

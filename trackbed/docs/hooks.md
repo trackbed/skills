@@ -1,11 +1,12 @@
 # Hook Reference
 
-Hooks run on their own around the host's work: before a shell command, after a file edit, when a session starts. The [hook table](../../README.md#hooks) lists all six with the event each one listens to. This page covers how to switch a hook off and what each one does in detail.
+Hooks run on their own around the host's work: before a shell command, after a file edit, when a session starts. The [hook table](../../README.md#hooks) lists all seven with the event each one listens to. This page covers how to switch a hook off and what each one does in detail.
 
 | Hook | What it does for you |
 | --- | --- |
 | [`block-rm-rf`](#block-rm-rf) | Stops destructive deletion commands before they run. |
 | [`confirm-review-responses`](#confirm-review-responses) | Blocks commits that include protected review artifacts. |
+| [`guard-pr-create`](#guard-pr-create) | Keeps a `--ship` run from opening its Pull Request outside `trackbed:pr:create`. |
 | [`auto-format`](#auto-format) | Formats a file after the agent edits it, with your project's formatter. |
 | [`update-check`](#update-check) | Tells you when a newer plugin version is out. |
 | [`skill-usage-stats`](#skill-usage-stats) | Records which skills you use, locally. |
@@ -40,7 +41,7 @@ The shared path resolver (`scripts/lib/trackbed-paths.sh`, and `hooks/lib/hook_r
 
 ## block-rm-rf
 
-`block-rm-rf` and `confirm-review-responses` require `python3` at runtime. If Python is missing, an enabled safety hook blocks the Bash tool call until Python is installed or the hook is explicitly disabled.
+`block-rm-rf`, `confirm-review-responses`, and `guard-pr-create` require `python3` at runtime. If Python is missing, an enabled safety hook blocks the Bash tool call until Python is installed or the hook is explicitly disabled.
 
 ### Blocked Patterns
 
@@ -97,6 +98,17 @@ Install: `brew install trash`
 Unstage the protected files or select commit paths that exclude them. To intentionally allow a file, edit `hooks/confirm-review-artifacts.txt` before retrying. There is no interactive confirmation bypass. Entries support shell-style glob patterns, so generated artifacts like `PR_PLAN_*.md` can be guarded without listing every file explicitly.
 
 The hook includes files selected by earlier `git add` commands in the same command list. It inspects them in a private index and object store, then applies the commit selection, including `--only` exclusions. Unsupported add arguments, differing repository/index contexts, or uncertain staging order in a heredoc expansion block inspection with a reason.
+
+## guard-pr-create
+
+`guard-pr-create` makes `trackbed:linear:issue-to-pr --ship` and `trackbed:code:plan-to-pr --ship` publish through `trackbed:pr:create`, which generates and checks the Pull Request title and body. Without it, an agent deep in a long run can skip that skill, write a body by hand, and run `gh pr create` itself.
+
+The hook does nothing outside a ship run. The shared PR shipping contract starts the run's publish guard with `scripts/pr-publish-guard.py begin` just before it calls `trackbed:pr:create`, and ends it once the created Pull Request is verified. While the guard names the current branch, the hook blocks a command that creates a Pull Request unless `trackbed:pr:create` recorded a description receipt for the current `HEAD` in the same run. It records that receipt with `scripts/pr-publish-guard.py record` after it checks the title and body, just before it runs `gh pr create`.
+
+- **What counts as creating a Pull Request:** `gh pr create` or `gh pr new`, a `gh api` write to a repository's `pulls` collection, a GraphQL `createPullRequest` mutation, and a `gh api graphql` request read from a file or stdin (`--input`, `query=@file`), which the hook cannot inspect. The standalone `gh pr create --help` probe that `trackbed:pr:create` runs is allowed. The hook matches command text after joining Bash line continuations, ignores `;`, `&`, and `|` inside quotes, and looks up the worktree from the shell working directory and every literal `cd` or `pushd` that runs before the creation command.
+- **Where the state lives:** `trackbed/pr-publish-guard.json` and `trackbed/pr-description-receipt.json` in the worktree's Git directory. Each worktree permits one active ship run. The guard assigns that run an ID for recording, verification, and cleanup.
+- **Clearing a stuck guard:** an abandoned guard expires after 24 hours. To clear it sooner, run `python3 <plugin-root>/scripts/pr-publish-guard.py end --run-id <run-id>` in that worktree with the ID from the blocked run. The hook diagnostic also shows the command.
+- **After creation:** the shipping contract runs `scripts/pr-publish-guard.py verify` and stops unless the Pull Request is ready for review and its branch, head, title, and body match the receipt. The body check allows prepared fallback content and GitHub's attachment rewrites. This check also runs on hosts without the hook.
 
 ## auto-format
 
@@ -247,7 +259,7 @@ node scripts/skill-usage.js report --platform codex --since 30d
 node scripts/skill-usage.js report --plugin-version 0.89.0
 ```
 
-`--platform` accepts `claude-code`, `codex`, `unknown` (records with an empty `platform`), or `all` (the default). `--plugin-version` accepts a version, `unknown` (records without one), or `all` (the default); use it to compare how a skill was used before and after a release.
+`--platform` accepts `claude-code`, `codex`, `unknown` (records with an empty `platform`), `all` (the default), and labels set by `TRACKBED_AGENT_PLATFORM` or found in the selected usage file. A label outside those sources is a usage error. `--plugin-version` accepts a version, `unknown` (records without one), or `all` (the default); use it to compare how a skill was used before and after a release.
 
 Every report also checks whether recording has stalled. It compares the records of the last 7 days with the median weekly count of the 8 weeks before them, across the whole usage file and regardless of report filters. When that median is at least 20 and the last 7 days hold under a quarter of it, the report writes a warning to stderr: recording may have stopped, or usage fell. Because the baseline follows the data, the warning catches the start of a gap; after about a month of low counts it stops. The warning never changes the exit status, even with `--strict`. `unrecognizedSkill` records count toward neither side; the skipped-line diagnostics below report them.
 
@@ -262,6 +274,8 @@ Scan Codex sessions the same way:
 ```bash
 node scripts/skill-usage.js scan ~/.codex/sessions --since 30d --json
 ```
+
+For paths beginning with a dash, put all options before `--`, as in `node scripts/skill-usage.js scan --json -- -export.jsonl`.
 
 Scan treats a file whose first line is a Codex `session_meta` record as a Codex rollout and streams it line by line. Only the first `session_meta` classifies the file, because forked threads replay parent history after a second one. Subagent threads (`thread_source` `subagent`, or a `source` object with a `subagent` key) are skipped without reading further. In top-level threads, scan counts explicit invocations in user messages only. It skips injected `# AGENTS.md instructions for` and `<environment_context>` messages and ignores text before the last Conductor `</system_instruction>`. It also ignores developer and assistant messages and the user text that `event_msg` and `compacted` records repeat. Each thread id is one session, and `--since` filters by message timestamp. Large tool output can exceed the 1 MiB line limit, so whole-history Codex scans usually report a few overlong-line diagnostics. Once the Codex hook records events, do not add `scan` totals to `report --platform codex` totals for the same period; both count the same sessions.
 

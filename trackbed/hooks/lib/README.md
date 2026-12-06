@@ -57,13 +57,14 @@ where a hook first needs them, because two of these hooks run on every prompt.
 | `safety.py` | Validates command metadata and defines the blocking response. |
 | `block_rm_rf.py` | Applies the deletion parser result. |
 | `confirm_review_responses.py` | Validates commit contexts and matches the selected paths against the shared protected report patterns. |
+| `guard_pr_create.py` | During a `--ship` run's publish guard, blocks a Pull Request creation command unless the description receipt from [`scripts/pr-publish-guard.py`](../../scripts/pr-publish-guard.py) matches `HEAD`. Matches command text and resolves the worktree from the payload's `cwd` and any leading literal `cd`. |
 | `commit_selection.py` | Replays commit selections in a private index and object store with Git hooks and external filters guarded. |
 | `update_check.py` | The `update-check` hook: daily manifest fetch through `curl`, the installed-version notice, and the `fcntl` lock around the state read, check, and write. |
 | `skill_usage_stats.py` | The `skill-usage-stats` hook: passes the payload to [`scripts/skill-usage.js`](../../scripts/skill-usage.js) `record` and keeps a bounded diagnostic log when the recorder cannot run. |
 | `conductor_slash_command.py` | The `conductor-slash-command` hook: skips Node unless `/trackbed:` follows a `</system_instruction>` marker, then passes the payload to `conductor-slash-command.js`. |
 
 To move another hook onto the runtime, add its module and an entry in
-`cli.HOOK_MODULES` for informational hooks or `cli.SAFETY_HOOKS` for command safety. Use the matching launcher and response contract.
+`cli.HOOK_MODULES` for informational hooks or `cli.SAFETY_HOOKS` for command safety. Use the matching launcher and response contract. A safety entry that sets its third field receives the payload's `cwd` as a third `check` argument.
 
 ## Git command parser mode contracts
 
