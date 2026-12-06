@@ -284,13 +284,18 @@ run_safety_hook_with_parser_output() {
     cat >>"$plugin_root/hooks/lib/command_safety/rm_rf.py" <<'PYTHON'
 
 def deletion_reason(command):
+    import json
     import os
+
     return json.loads(os.environ["SAFETY_HOOK_TEST_PARSER_OUTPUT"])
 PYTHON
   else
     cat >>"$plugin_root/hooks/lib/command_safety/commit.py" <<'PYTHON'
 
 def commit_contexts(command, parse_error_reason):
+    import json
+    import os
+
     return json.loads(os.environ["SAFETY_HOOK_TEST_PARSER_OUTPUT"])
 PYTHON
   fi
