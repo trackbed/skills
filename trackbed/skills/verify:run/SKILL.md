@@ -17,7 +17,7 @@ Before step 1, run `"${CLAUDE_PLUGIN_ROOT}/skills/verify:run/scripts/discovery-c
 - **Hit** (exit 0): the record's checks, tiers, base branch, and skipped notes replace steps 1-3, the root-file base lookups in step 5, and the static suite list from Test Suite Discovery. Still read nested instruction files for the affected paths, resolve the base (step 5), and run Nx affected discovery, target-existence checks, and Skill Security Scan Discovery every run.
 - **Miss** (exit 3, or exit 4 for a rejected record, which you report): run steps 1-3, then save the result with `write <key> <record-file>` before running checks. `--force` also discovers fresh and saves.
 
-Report one line: `Discovery: cached (<first 12 key characters>)`, `Discovery: fresh (saved)`, `Discovery: fresh (cache disabled: <reason>)`, or `Discovery: fresh (not saved: <reason>)` when `write` refuses the record. Read `references/discovery-cache.md` for the record format and trust rule before writing a record.
+Report one line: `Discovery: cached (<first 12 key characters>)`, `Discovery: fresh (saved)`, `Discovery: fresh (cache disabled: <reason>)`, or `Discovery: fresh (not saved: <reason>)` when `write` refuses the record. Read `references/discovery-cache.md` for the record format and trust rule before writing a record. Without jq, the disabled-cache response uses the Bash escaper in `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh`.
 
 ## Instructions
 
