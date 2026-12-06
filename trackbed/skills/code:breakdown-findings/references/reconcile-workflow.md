@@ -277,7 +277,7 @@ Exit `0` proves the selected scope retains the landed state. Exit `1` means late
 
 ## 5. Update and Verify Planning Artifacts
 
-1. When auto-allowed or confirmed, update only planning artifacts. For a plan-to-PR archive, take the executor's archive directory lock in the single Python process that writes the files. Open `PLAN_ROOT` without following symlinks and take an exclusive nonblocking `fcntl.flock` on its directory descriptor. Hold it from the final starting-hash and status checks through all replacements and read-back. If the lock is held or a target changed, stop and reclassify the current plan set before proposing another write.
+1. When auto-allowed or confirmed, update only planning artifacts. For a plan-to-PR archive, use the shared Archive Write Lock and repeat the final starting-hash and status checks under it before replacing any file.
    - Update `PR_PLAN_INDEX.md` with status, drift, dependency, impact/leverage, and recommended-order changes.
    - Whenever an update-scoped index row changes lifecycle status, update the matching existing plan header's `Status:` field in the same write. `MISSING` remains index-only. Never update an unscoped plan header. A terminal status change requires explicit reopening even when the user separately approved an annotation.
    - For an explicitly confirmed reopen into an active status, move any prior `## Workflow State` and `## Execution Result` out of the plan as part of the status change. Preserve their contents as history in the index's reconcile notes and verify the plan no longer carries the previous execution as active state.

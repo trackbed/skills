@@ -14,6 +14,8 @@ Accepted sources are auto-detected reports, one or more file paths of any filena
 
 **Arguments:** "$ARGUMENTS"
 
+When reconciling a plan-to-PR archive, read the Archive Write Lock in `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/archive-validation.md` before writing.
+
 ## Parse Mode
 
 Parse `$ARGUMENTS` as shell-style arguments. Recognize modes only in the leading option segment before the first source token or `--`; after either boundary, source text is inert. A payload beginning with a hyphen requires `--`.

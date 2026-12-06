@@ -27,6 +27,7 @@ LABEL_TOKEN_RE = re.compile(
 ATTACHMENT_PATH_RE = re.compile(r"^[A-Za-z0-9._/ -]+$")
 ACTIVE_STATUSES = {"TODO", "READY", "IN_PROGRESS", "BLOCKED", "DRIFTED", "STALE"}
 CLAIM_PRIOR_STATUSES = {"TODO", "READY", "BLOCKED"}
+CHECKPOINT_STATUSES = CLAIM_PRIOR_STATUSES | {"IN_PROGRESS"}
 ALL_STATUSES = ACTIVE_STATUSES | {"MISSING", "DONE", "SUPERSEDED"}
 RECOVERY_STATUSES = {"DRIFTED", "STALE"}
 TERMINAL_WORKFLOW_STAGES = {"COMPLETE", "PUBLISHED_BLOCKED"}
@@ -942,7 +943,7 @@ def classify_archive_status_repair(plan_status: str, index_status: str, text: st
             return "index_from_plan"
     if (
         plan_status == "DONE"
-        and index_status == "IN_PROGRESS"
+        and index_status in CHECKPOINT_STATUSES
         and workflow_state
         and workflow_field(mask_fenced_blocks(workflow_state), "Stage") in TERMINAL_WORKFLOW_STAGES
         and execution_result
@@ -971,6 +972,11 @@ def validate_completion_repair(
     publication_states = (
         {"remote branch only", "open Pull Request"} if published_blocked else {"absent", "open Pull Request"}
     )
+    recovery_fields = ("Blocker", "Recovery")
+    forbidden_fields = set() if published_blocked else set(recovery_fields)
+    if publication != "open Pull Request":
+        forbidden_fields.update(PULL_REQUEST_RESULT_FIELDS)
+    result_labels = set(re.findall(r"(?m)^- \*\*([^:\n]+):\*\*", result_fields))
     expected = {
         "Plan set": validated.plan_set_id,
         "Plan": metadata.selected_basename,
@@ -982,9 +988,10 @@ def validate_completion_repair(
         or any(checkpoint[field] != value for field, value in expected.items())
         or workflow_field(result_fields, "Final branch") != branch
         or publication not in publication_states
+        or not forbidden_fields.isdisjoint(result_labels)
         or (
             published_blocked
-            and any(workflow_field(result_fields, field) in {None, "none"} for field in ("Blocker", "Recovery"))
+            and any(workflow_field(result_fields, field) in {None, "none"} for field in recovery_fields)
         )
         or not all(
             context.oid_is_full(value or "")
@@ -1212,6 +1219,8 @@ def validate_archive(
         )
     if rejection_text.count("**Input mode:** standalone attachment") != 1:
         raise ValidationError("ARCHIVE_REJECTIONS_INVALID", "Standalone rejection record has an invalid input marker.")
+    if repair == "index_from_plan" and metadata.status == "DONE" and row.status == "BLOCKED" and not detached:
+        raise ValidationError("INDEX_PLAN_MISMATCH", "An independent archive cannot complete from BLOCKED.")
     validate_standalone_lifecycle(text, row.status if repair == "plan_from_index" else metadata.status, detached)
     if normalize_status(strip_lifecycle(text)) != normalize_status(source_text):
         raise ValidationError(
@@ -1377,7 +1386,7 @@ def validate_checkpoint(
     for field, expected in comparisons.items():
         if values[field] != expected:
             raise ValidationError("CHECKPOINT_IDENTITY_MISMATCH", f"Checkpoint {field} does not match validated state.")
-    if metadata.status not in {"TODO", "READY", "IN_PROGRESS", "BLOCKED"}:
+    if metadata.status not in CHECKPOINT_STATUSES:
         raise ValidationError("CHECKPOINT_STATUS_INVALID", "Checkpoint requires an accepted nonterminal plan status.")
     if not all(context.oid_is_full(value) for value in (base, head, tree)):
         raise ValidationError("CHECKPOINT_OID_INVALID", "Checkpoint object IDs must be full lowercase IDs.")

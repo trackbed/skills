@@ -1177,11 +1177,25 @@ EOF
 					else
 						printf -- '- **Publication state:** absent\n' >>"$plan"
 					fi
+					case "$result" in
+						stale_pr)
+							printf -- '- **Pull Request number:** 12\n' >>"$plan"
+							;;
+						stale_blocker)
+							printf -- '- **Blocker:** Old failure\n' >>"$plan"
+							;;
+						stale_recovery)
+							printf -- '- **Recovery:** Retry\n- **Recovery:** Try again\n' >>"$plan"
+							;;
+					esac
 				fi
 			fi
 			before="$(git -C "$REPO" hash-object "$plan" "$archive/PR_PLAN_INDEX.md")"
 			run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
 			echo "$kind $plan_status $index_status $stage $checkpoint $result: $output"
+			if [ "$index_status" = BLOCKED ] && [ "$kind" = independent ]; then
+				expected=INDEX_PLAN_MISMATCH
+			fi
 			if [[ "$expected" == *_from_* ]]; then
 				assert_error STATUS_REPAIR_REQUIRED
 				[ "$(json_get error.details.verified)" = true ]
@@ -1227,17 +1241,27 @@ TODO IN_PROGRESS none none absent index_from_plan
 DONE IN_PROGRESS COMPLETE full present index_from_plan
 DONE IN_PROGRESS COMPLETE full open_pr index_from_plan
 DONE IN_PROGRESS PUBLISHED_BLOCKED full present index_from_plan
+DONE TODO COMPLETE full present index_from_plan
+DONE READY COMPLETE full present index_from_plan
+DONE BLOCKED COMPLETE full present index_from_plan
+DONE DRIFTED COMPLETE full present INDEX_PLAN_MISMATCH
+DONE STALE COMPLETE full present INDEX_PLAN_MISMATCH
+DONE SUPERSEDED COMPLETE full present INDEX_PLAN_MISMATCH
+DONE MISSING COMPLETE full present INDEX_PLAN_MISMATCH
 DONE IN_PROGRESS COMPLETE full absent INDEX_PLAN_MISMATCH
 DONE IN_PROGRESS COMPLETE full empty INDEX_PLAN_MISMATCH
 DONE IN_PROGRESS COMPLETE partial present COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE full mismatched COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE full missing_pr COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS COMPLETE full stale_pr COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS PUBLISHED_BLOCKED full stale_pr COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS COMPLETE full stale_blocker COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS COMPLETE full stale_recovery COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE scope_mismatch present COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE nonexistent present COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS PUBLISHED_BLOCKED wrong_tree present COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS IMPLEMENTED full present INDEX_PLAN_MISMATCH
 DONE IN_PROGRESS none none present INDEX_PLAN_MISMATCH
-DONE READY COMPLETE full present INDEX_PLAN_MISMATCH
 DONE IN_PROGRESS none none absent INDEX_PLAN_MISMATCH
 SUPERSEDED READY none none absent INDEX_PLAN_MISMATCH
 READY SUPERSEDED none none absent INDEX_PLAN_MISMATCH

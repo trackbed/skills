@@ -33,7 +33,7 @@ Before each edit, validate every intended path. Before staging, require every di
 
 Synced scoped recovery payload contract (keep aligned across plan recovery): `$trackbed:pr:fix-ci --no-consolidate --scope-plan {validated-scope-plan}`.
 
-Synced atomic scoped archive update contract (keep aligned across plan recovery): write the complete updated selected plan to a non-symlink temporary sibling in its `plans/` directory, re-read and fully validate the staged bytes, then atomically rename that sibling over the selected plan; on any write, validation, or rename failure, leave the previous plan intact and treat the already-published mutation as interrupted.
+For every atomic archive update above and below, follow the Archive Write Lock in `{archive-validation-reference}`, including its final plan and index input check.
 
 In initial lifecycle mode, immediately after every proven push use the atomic archive update contract above to replace only the archived workflow-state checkpoint head/tree with the new local head/tree, preserving its nonterminal status, stage, plan set, plan, branch, base, and scope and never adding an execution result. Re-read the archive and repeat the provenance, Pull Request identity, and committed-path proofs before continuing or returning. This keeps the nonterminal checkpoint recoverable if control never returns to `trackbed:code:plan-to-pr`.
 

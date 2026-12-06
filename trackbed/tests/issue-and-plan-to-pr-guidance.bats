@@ -224,10 +224,12 @@ load 'test_helper/common'
     grep -qF "Run \`RECHECK_STANDALONE_SCOPE\` when \`PLAN_SCOPE_ACTIVE=true\` and \`PLAN_SCOPE_MODE=exact-files\`, then stage only" "$review"
     grep -qF "Before every fix commit or push" "$shipping"
     grep -qF "under its scoped-plan mutation contract" "$shipping"
-    grep -qF "Synced atomic scoped archive update contract (keep aligned across plan recovery)" "$shipping"
-    grep -qF "write the complete updated selected plan to a non-symlink temporary sibling" "$shipping"
-    grep -qF "atomically rename that sibling over the selected plan" "$shipping"
-    grep -qF "leave the previous plan intact and treat the already-published mutation as interrupted" "$shipping"
+    grep -qF "exclusive nonblocking \`fcntl.flock\` on its directory descriptor" "$archive_contract"
+    grep -qF "including both the plan and index even for a one-file update" "$archive_contract"
+    grep -qF "Atomically rename each sibling over its target in the caller'\''s specified order" "$archive_contract"
+    grep -qF "Read its Archive Write Lock before any update to an existing archive" "$skill"
+    grep -qF "Apply the Archive Write Lock and its final plan and index input check" "$shipping"
+    grep -qF "For every atomic archive update above and below, follow the Archive Write Lock" "$fix_ci_scope"
     grep -qF "Use that atomic replacement to update only the archived workflow-state checkpoint head/tree" "$shipping"
     grep -qF "A later session resumes with that exact invocation" "$shipping"
     grep -qF "Recovery: {fix-ci-invocation}" "$shipping"
@@ -253,10 +255,6 @@ load 'test_helper/common'
     grep -qF "pass \`git check-ref-format --branch\`" "$fix_ci_scope"
     grep -qF "require the current and recorded branches to equal \`{validated-plan-branch}\`" "$fix_ci_scope"
     grep -qF "Before every push, revalidate all committed paths" "$fix_ci_scope"
-    grep -qF "Synced atomic scoped archive update contract (keep aligned across plan recovery)" "$fix_ci_scope"
-    grep -qF "write the complete updated selected plan to a non-symlink temporary sibling" "$fix_ci_scope"
-    grep -qF "atomically rename that sibling over the selected plan" "$fix_ci_scope"
-    grep -qF "leave the previous plan intact and treat the already-published mutation as interrupted" "$fix_ci_scope"
     grep -qF "immediately after every proven push use the atomic archive update contract above to replace only the archived workflow-state checkpoint head/tree" "$fix_ci_scope"
     grep -qF "immediately after every proven push use the same atomic archive update contract to replace the archived checkpoint head/tree" "$fix_ci_scope"
     grep -qF "Ancestor-only scoped push" "$fix_ci_scope"
@@ -303,7 +301,7 @@ load 'test_helper/common'
   assert_required_text "$skill" 'replace the authoritative index first, then replace the plan.'
   assert_required_text "$skill" 'Put the header, Execution Result, and terminal Workflow State in the same plan sibling.'
   assert_required_text "$skill" 'Set the selected plan header and matching index row to `DONE`.'
-  assert_required_text "$skill" 'Replace the plan first as the completion commit point, then replace the index.'
+  assert_required_text "$skill" 'Under the Archive Write Lock, replace the plan first as the completion commit point, then replace the index.'
   assert_required_text "$skill" 'For `details.repair: plan_from_index`, change only the selected plan header to `details.index_status`.'
   assert_required_text "$skill" 'For `details.repair: index_from_plan`, change only the matching index row to `details.plan_status`.'
   assert_required_text "$skill" 'pass its validated archive identity, checkpoint, result, and scope to the read-only terminal retry proofs in `references/attachment-input.md` before updating the index.'
@@ -317,7 +315,7 @@ load 'test_helper/common'
   assert_required_text "$attachment" 'independently prove the exact remote branch and all Pull Requests for the exact plan branch are absent before repairing the index'
   assert_required_text "$attachment" 'allowing only a recorded `OPEN` Pull Request to advance to `MERGED` with all identity fields intact'
   assert_required_text "$attachment" 'verify the manual creation URL from the validated repository and branch'
-  assert_required_text "$attachment" 'In a normal terminal retry, atomically bind the proven open Pull Request in the archived publication and execution-result fields under the Archive Status Write Lock.'
+  assert_required_text "$attachment" 'In a normal terminal retry, atomically bind the proven open Pull Request in the archived publication and execution-result fields under the Archive Write Lock.'
   assert_required_text "$attachment" 'During pre-repair validation, keep the proof read-only.'
 }
 
@@ -632,6 +630,7 @@ load 'test_helper/common'
     reconcile="skills/code:breakdown-findings/references/reconcile-workflow.md"
     index_template="skills/code:breakdown-findings/assets/index-template.md"
 
+    grep -qF "use the shared Archive Write Lock and repeat the final starting-hash and status checks under it" "$reconcile"
     grep -qFx "### Merged Plan Branch Evidence" "$reconcile"
     grep -qF "This is the only evidence from which reconcile may infer \`DONE\`." "$reconcile"
     grep -qF "Reconcile never infers or assigns \`IN_PROGRESS\` from Pull Request state." "$reconcile"
@@ -712,7 +711,7 @@ load 'test_helper/common'
   assert_required_text "$breakdown/assets/index-template.md" "$reopen_rule"
   assert_required_text "$breakdown/references/reconcile-workflow.md" "$reopen_rule"
   assert_required_text "$breakdown/references/reconcile-workflow.md" 'Apply the terminal reopening rule in **Apply the status lifecycle** even with `--auto`.'
-  assert_required_text "$breakdown/references/reconcile-workflow.md" 'Hold it from the final starting-hash and status checks through all replacements and read-back.'
+	assert_required_text "$breakdown/references/reconcile-workflow.md" 'repeat the final starting-hash and status checks under it before replacing any file.'
 }
 
 @test "breakdown plans pin current behavior before restructuring untested code" {
