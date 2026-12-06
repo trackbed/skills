@@ -33,7 +33,10 @@ _HOST_WRAPPER_TAGS = (
     "task-notification",
 )
 _HOST_WRAPPER_OPEN = re.compile(rf"<({'|'.join(_HOST_WRAPPER_TAGS)})(?:\s[^<>]*)?>", re.IGNORECASE | re.ASCII)
-_HOST_WRAPPER_CLOSE = {tag: re.compile(f"</{tag}>", re.IGNORECASE | re.ASCII) for tag in _HOST_WRAPPER_TAGS}
+_HOST_WRAPPER_CLOSE = {
+    tag: re.compile(f"</{tag}>", re.IGNORECASE | re.ASCII) for tag in _HOST_WRAPPER_TAGS if tag != _CONDUCTOR_TAG
+}
+_CONDUCTOR_BOUNDARY = re.compile(rf"</?{_CONDUCTOR_TAG}>", re.IGNORECASE | re.ASCII)
 
 
 class TranscriptShapeError(ValueError):
@@ -239,36 +242,79 @@ def user_text(event: JsonObject, platform: Platform, *, strict: bool = True) -> 
     return text_blocks(message_payload(event, platform, strict=strict).get("content", ""), strict=strict)
 
 
-def strip_host_wrappers(text: str, *, user_prompt: bool = True) -> str:
-    """Remove host blocks, applying the Conductor preamble rule only to prompts."""
-    parts: list[str] = []
+def _conductor_end(text: str, start: int) -> int | None:
+    depth = 1
+    for boundary in _CONDUCTOR_BOUNDARY.finditer(text, start):
+        depth += -1 if boundary[0].startswith("</") else 1
+        if depth == 0:
+            return boundary.end()
+    return None
+
+
+def _prompt_ranges(text: str, *, user_prompt: bool) -> list[tuple[int, int]]:
+    """Identify the spans to keep before formatting them as text or blocks."""
+    ranges: list[tuple[int, int]] = []
     end = 0
     saw_prompt_text = False
-    closers: dict[str, re.Match[str] | None] = {}
+    unmatched: set[str] = set()
     for opener in _HOST_WRAPPER_OPEN.finditer(text):
         if opener.start() < end:
             continue
         tag = opener[1].lower()
-        if tag == _CONDUCTOR_TAG and (not user_prompt or saw_prompt_text):
+        if tag in unmatched:
             continue
-        closer = closers.get(tag)
-        # Cache failed searches too so unmatched openers do not rescan the suffix.
-        if tag not in closers or (closer is not None and closer.start() < opener.end()):
-            closer = closers[tag] = _HOST_WRAPPER_CLOSE[tag].search(text, opener.end())
-        if closer is not None:
-            prefix = text[end : opener.start()]
-            if tag == _CONDUCTOR_TAG:
-                # Conductor prepends its instructions. Keep literal tags in the user's text.
-                if prefix.strip():
-                    saw_prompt_text = True
-                    continue
-                parts.clear()
-            else:
-                parts.append(prefix)
-                saw_prompt_text = saw_prompt_text or bool(prefix.strip())
-            end = closer.end()
-    parts.append(text[end:])
-    return (" " if user_prompt else "").join(parts)
+        if tag == _CONDUCTOR_TAG:
+            if not user_prompt or saw_prompt_text:
+                continue
+            # Only treat complete leading Conductor blocks as preambles.
+            if text[end : opener.start()].strip():
+                saw_prompt_text = True
+                continue
+            close = _conductor_end(text, opener.end())
+        else:
+            closer = _HOST_WRAPPER_CLOSE[tag].search(text, opener.end())
+            close = closer.end() if closer is not None else None
+        if close is None:
+            # An unclosed wrapper stays as text. Skip further searches for this tag.
+            unmatched.add(tag)
+            continue
+        if tag == _CONDUCTOR_TAG:
+            ranges.clear()
+        else:
+            ranges.append((end, opener.start()))
+            saw_prompt_text = saw_prompt_text or bool(text[end : opener.start()].strip())
+        end = close
+    ranges.append((end, len(text)))
+    return ranges
+
+
+def strip_host_wrappers(text: str, *, user_prompt: bool = True) -> str:
+    """Remove host blocks, applying the Conductor preamble rule only to prompts."""
+    separator = " " if user_prompt else ""
+    return separator.join(text[start:end] for start, end in _prompt_ranges(text, user_prompt=user_prompt))
+
+
+def strip_host_wrappers_from_blocks(blocks: list[str]) -> list[str]:
+    """Clean a full user prompt while preserving blocks used for command detection."""
+    text = "\n".join(blocks)
+    ranges = _prompt_ranges(text, user_prompt=True)
+    cleaned = []
+    block_start = range_index = 0
+    for block in blocks:
+        block_end = block_start + len(block)
+        pieces = []
+        while range_index < len(ranges):
+            start, end = ranges[range_index]
+            if start >= block_end:
+                break
+            if end > block_start:
+                pieces.append(text[max(start, block_start) : min(end, block_end)])
+            if end >= block_end:
+                break
+            range_index += 1
+        cleaned.append(" ".join(pieces))
+        block_start = block_end + 1
+    return cleaned
 
 
 class ToolCall(NamedTuple):

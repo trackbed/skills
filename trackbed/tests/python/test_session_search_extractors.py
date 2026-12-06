@@ -359,7 +359,11 @@ runpy.run_path(script_path, run_name="__main__")
 
     def test_extractors_use_the_same_conductor_prompt_for_claude_and_codex(self):
         prompt = "/trackbed:qa Check the revised page and explain </system_instruction>."
-        preamble = "<system-reminder>Earlier context</system-reminder><system_instruction>Workspace setup\n"
+        preamble = (
+            "<system-reminder>Earlier context</system-reminder>"
+            "<system_instruction>Workspace setup\n"
+            "<system_instruction>Example instructions</system_instruction>\n"
+        )
         tail = "/trackbed:ignored\n</system_instruction>\n" + prompt
         for platform, events in (
             (
@@ -400,6 +404,17 @@ runpy.run_path(script_path, run_name="__main__")
 
                 _, usage = self.run_skill_usage(session, "trackbed:qa", "trackbed:ignored")
                 self.assertEqual(usage["skills"], ["trackbed:qa"])
+
+    def test_skill_usage_keeps_commands_in_separate_text_blocks(self):
+        blocks = (
+            "Review the revised page.",
+            "<command-name>/trackbed:qa</command-name>",
+            "<system-reminder>Background context</system-reminder>",
+        )
+        event = {"type": "user", "message": {"content": [{"type": "text", "text": text} for text in blocks]}}
+        _, usage = self.run_skill_usage(json.dumps(event) + "\n", "trackbed:qa")
+        self.assertEqual(usage["skills"], ["trackbed:qa"])
+        self.assertEqual(usage["skill_events"], 1)
 
     def test_skeleton_preserves_conductor_markup_in_assistant_text(self):
         quoted_markup = "<system_instruction>Use the workspace instructions.</system_instruction>"
@@ -864,6 +879,27 @@ runpy.run_path(script_path, run_name="__main__")
             )
             self.assertEqual(records[-1]["files_matched"], 3)
             self.assertNotIn("CAFÉ", result.stdout)
+
+    def test_metadata_keeps_keyword_matches_before_malformed_claude_text(self):
+        event = {
+            "type": "user",
+            "gitBranch": "main",
+            "sessionId": "claude-malformed-text",
+            "message": {
+                "content": [
+                    {"type": "text", "text": "<system_instruction>host context</system_instruction>\nneedle"},
+                    {"type": "text", "text": 42},
+                ]
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "session.jsonl"
+            path.write_text(json.dumps(event) + "\n", encoding="utf-8")
+            result = self.run_script("extract-metadata.py", "", "--keyword", "needle,host context", path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        session, summary = map(json.loads, result.stdout.splitlines())
+        self.assertEqual(session["keyword_matches"], {"needle": 1, "host context": 0})
+        self.assertEqual(summary["parse_errors"], 1)
 
     def test_metadata_finds_resumed_claude_sessions_past_a_long_preamble(self):
         preamble = "".join(
