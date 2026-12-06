@@ -19,6 +19,8 @@ case "$SCRIPT_PATH" in
 esac
 PLUGIN_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 
+# shellcheck source=../../../scripts/lib/shell-helpers.sh
+source "$PLUGIN_ROOT/scripts/lib/shell-helpers.sh"
 source "$PLUGIN_ROOT/scripts/lib/trackbed-paths.sh"
 
 OUTPUT_FORMAT="text"
@@ -53,10 +55,6 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-
-json_escape() {
-  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
-}
 
 version_at_least() {
   local actual="$1"
