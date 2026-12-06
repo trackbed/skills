@@ -23,6 +23,7 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `pr-evidence.py` | `pr:create`, `pr:generate-description` | `tests/python/test_pr_evidence.py` |
 | `report-dir.sh` | Code review, audit, and QA report workflows | `tests/report-dir.bats` |
 | `resolve-base.sh` | Branch-aware skills such as `pr:generate-description`, `git:recreate-commits`, `code:plan-to-pr`, and `linear:issue-implement` | `tests/resolve-base.bats` |
+| `resolve-branch-roles.sh` | PR creation preflight, author queue, and stack-context resolution | `tests/resolve-branch-roles.bats` |
 | `resolve-stack-context.py` | `pr:github-review`, `pr:review-convergence`, `collect-review-diff.sh` | `tests/python/test_resolve_stack_context.py` |
 | `resolve-stack-membership.sh` | `pr:create`, `pr:fix-ci`, `pr:rebase`, `pr:review-queue`, `pr:stack`, `git:recreate-commits` | `tests/resolve-stack-membership.bats` |
 | `review-artifact-patterns.sh` | `pr:code-review`, `code:refactor-pass` | `tests/review-artifact-patterns.bats` |
@@ -34,7 +35,7 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `siw-issue-reservation.sh` | `siw:generate-phases`, `debug:triage-to-issue`, `qa:intake`, `siw:resolve-audit`, `siw:spec-audit` | `tests/siw-issue-reservation.bats` |
 | `skill-usage.js` | `skill-usage-stats` hook, `session:automate-repeats` | `tests/node/skill-usage.test.js` |
 | `validate-archive-scope.py` | `code:plan-to-pr`, `pr:fix-ci`, `pr:review-convergence` | `tests/plan-to-pr-validation.bats` |
-| `verify-rewrite-state.sh` | `git:recreate-commits` | `tests/resolve-base.bats` |
+| `verify-rewrite-state.sh` | `git:recreate-commits` | `tests/recreate-commits-base.bats` |
 | `visual-report.py` | Review and audit skills that render HTML reports, such as `pr:code-review` and `code:refactor-opportunities` | `tests/python/test_visual_report.py` |
 | `visual_evidence_images.py` | `discovery:interview`, `visual:decisions` | `tests/python/test_visual_decisions_build.py` |
 | `worktree-tree-id.sh` | `verify:run`, `code:refactor-opportunities`, `code:outside-view`, `code:agent-readiness` | `tests/worktree-tree-id.bats` |

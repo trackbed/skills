@@ -28,6 +28,10 @@
       "executable": true
     },
     {
+      "path": "scripts/resolve-branch-roles.sh",
+      "executable": true
+    },
+    {
       "path": "scripts/resolve-stack-membership.sh",
       "executable": true
     },

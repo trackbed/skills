@@ -184,7 +184,7 @@ class FakeHost:
                     if self.listing_exit
                     else (0, self.listing(), "")
                 )
-            case [script, "--branch-roles", "--protect-develop"] if script.endswith("/scripts/resolve-base.sh"):
+            case [script, "--protect-develop"] if script.endswith("/scripts/resolve-branch-roles.sh"):
                 if self.protected is None:
                     return 1, "", "no origin remote"
                 return 0, json.dumps({"protected_branches": self.protected}), ""
@@ -932,7 +932,8 @@ class ReadOnlyTests(QueueCase):
                     self.assertIn(call[5], ("update-index", "diff-files"))
                 else:
                     self.assertTrue(
-                        call[0].endswith("/resolve-base.sh") or call[-1].endswith("/resolve-stack-membership.sh")
+                        call[0].endswith("/resolve-branch-roles.sh")
+                        or call[-1].endswith("/resolve-stack-membership.sh")
                     )
 
 

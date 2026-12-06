@@ -69,7 +69,6 @@ assert_in_retained_prefix() {
 	grep -qF "Recover the Step 1 assignments, the selected granularity, and the \`PLAN\` storyline" "$RECREATE"
 	grep -qF "If the \`PARSED ARGS:\` line, the selected granularity, or another Step 1 value cannot be recovered" "$RECREATE"
 	grep -qF 'stop and report `git reset --hard "$BACKUP_REF"` as the recovery' "$RECREATE"
-	grep -qF 'BACKUP_REF="${ORIGINAL_BRANCH}-recreate-backup"' scripts/resolve-base.sh
 }
 
 @test "recreate-commits checks each rebuilt commit against its plan" {
