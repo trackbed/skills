@@ -22,6 +22,7 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `pr-artifacts.py` | `pr:create` | `tests/python/test_pr_artifacts.py` |
 | `pr-evidence.py` | `pr:create`, `pr:generate-description` | `tests/python/test_pr_evidence.py` |
 | `pr-publish-guard.py` | `pr:create`, and `linear:issue-to-pr` and `code:plan-to-pr` through the PR shipping contract; the `guard-pr-create` hook reads its state | `tests/python/test_pr_publish_guard.py` |
+| `pr-review-feedback.py` | `pr:github-review`, `pr:github-review-reply`, `pr:resolve-review`, shared PR shipping contract | `tests/python/test_pr_review_feedback.py` |
 | `report-dir.sh` | Code review, audit, and QA report workflows | `tests/report-dir.bats` |
 | `resolve-base.sh` | Branch-aware skills such as `pr:generate-description`, `git:recreate-commits`, `code:plan-to-pr`, and `linear:issue-implement` | `tests/resolve-base.bats` |
 | `resolve-branch-roles.sh` | PR creation preflight, author queue, and stack-context resolution | `tests/resolve-branch-roles.bats` |

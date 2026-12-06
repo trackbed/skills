@@ -109,7 +109,7 @@ done
 
 When parsing these files, accept the structured `- Location:` field, `**Location:**`, and legacy `**File:**` labels.
 
-**Fetching from GitHub** (treated as **external reviews**): read and follow `references/github-source.md`.
+**Fetching from GitHub** (treated as **external reviews**): read and follow `references/github-source.md`, which runs `${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py`.
 
 **Fetching from Conductor** (treated as **external reviews**): when `CONDUCTOR_WORKSPACE_ID` is set and `mcp__conductor__GetDiffComments` is present, detect the tool by presence without probing it, then read and follow `references/conductor-source.md`. Use the runtime-exposed schema instead of hard-coding tool parameters.
 

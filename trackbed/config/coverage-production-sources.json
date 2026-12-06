@@ -205,6 +205,7 @@
       "trackbed/scripts/risk_classification.py",
       "trackbed/scripts/risk_patterns.py",
       "trackbed/scripts/risk_report.py",
+      "trackbed/scripts/pr-review-feedback.py",
       "trackbed/scripts/resolve-stack-context.py",
       "trackbed/scripts/pr-artifacts.py",
       "trackbed/scripts/pr-evidence.py",

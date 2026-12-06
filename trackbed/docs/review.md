@@ -264,6 +264,8 @@ The queue never messages, cancels, or archives a chat or a workspace. The [propo
 
 Both `trackbed:pr:github-review` and `trackbed:pr:github-review-reply` inspect deleted lines at the merge base, full multi-line ranges, and whole files for file-level comments. They relocate outdated anchors before judging the current code and exclude unsubmitted feedback. The reply skill skips dismissed review summaries unless `--all` is set.
 
+GitHub review, reply, and resolution workflows read every page of feedback, including replies within long threads. If the helper cannot complete the thread read, each workflow reports that resolution state is unknown before using REST-only feedback.
+
 ### Linked Linear Issues
 
 `pr:github-review` also checks linked Linear issues discovered in the PR title, description, branch, and linking comments, including integration comments. It runs `linear:review-pr` for each in-scope issue and merges requirement findings into the normal review, deduplicating existing conversations.

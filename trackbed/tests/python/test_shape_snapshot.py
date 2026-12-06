@@ -415,6 +415,16 @@ class ThreadTests(SnapshotCase):
             self.assertIn("too many pages", self.error())
         self.assertEqual(len([call for call in self.host.calls if call[:3] == ["gh", "api", "graphql"]]), 3)
 
+    def test_nullable_nodes_do_not_interrupt_a_status_snapshot(self) -> None:
+        thread_page = FakeHost.page([thread(bot("2026-11-10T10:00:00Z"), cursor="comments-2")])
+        thread_page["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"].insert(0, None)
+        self.host.pages = [thread_page]
+        self.host.comment_pages = {"comments-2": {"nodes": [None], "pageInfo": {"hasNextPage": False}}}
+
+        review = self.snapshot()["review"]
+
+        self.assertEqual([entry["id"] for entry in review["ai_threads"]], ["T_1"])
+
     def test_a_page_without_a_cursor_stops_the_snapshot(self) -> None:
         page = FakeHost.page([])
         page["data"]["repository"]["pullRequest"]["reviewThreads"]["pageInfo"] = {

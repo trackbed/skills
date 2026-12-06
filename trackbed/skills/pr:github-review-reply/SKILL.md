@@ -67,7 +67,7 @@ If `--auto` is present, set `AUTO=true`, `IMPLEMENT=implement`, `POST=true`, and
 
 ## Step 1: Identify the PR
 
-1. Confirm required tooling before any GitHub call. `gh` must be installed and authenticated, and `jq` must be available because every step below parses `gh` output with it:
+1. Confirm that `gh` is installed and authenticated, `jq` is available for parsing JSON, and `python3` is available to run the feedback helper.
 
    ```bash
    if ! command -v gh > /dev/null; then
@@ -78,13 +78,17 @@ If `--auto` is present, set `AUTO=true`, `IMPLEMENT=implement`, `POST=true`, and
      echo "jq not installed. Install it first (e.g. \`brew install jq\` or \`apt-get install jq\`)." >&2
      exit 1
    fi
+   if ! command -v python3 > /dev/null; then
+     echo "Python 3 is required to read PR feedback." >&2
+     exit 1
+   fi
    ```
 
 2. If the payload contains a GitHub PR URL or number, set `PR_SELECTOR` to that value. Otherwise leave `PR_SELECTOR` empty so `gh pr view` uses the current branch.
 3. Capture the PR context:
 
    ```bash
-   PR_CONTEXT_JSON=$(gh pr view ${PR_SELECTOR:+"$PR_SELECTOR"} --json number,url,title,body,baseRefName,headRefName,headRefOid,reviewDecision,author,isCrossRepository)
+   PR_CONTEXT_JSON=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py" --context-only -- ${PR_SELECTOR:+"$PR_SELECTOR"} | jq -e .pr)
    PR_NUMBER=$(printf '%s\n' "$PR_CONTEXT_JSON" | jq -r '.number // empty')
    PR_TITLE=$(printf '%s\n' "$PR_CONTEXT_JSON" | jq -r '.title // empty')
    PR_URL=$(printf '%s\n' "$PR_CONTEXT_JSON" | jq -r '.url // empty')
@@ -128,67 +132,9 @@ If `--auto` is present, set `AUTO=true`, `IMPLEMENT=implement`, `POST=true`, and
 
 ## Step 2: Fetch Review Feedback
 
-Read `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/review-thread-location.md` for the shared anchor fields, submission filter, and locating rules. Fetch inline review comments, GraphQL review thread metadata, review-summary comments, and general PR comments; retain the shared REST anchor fields and review IDs for fallback.
+Read `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/review-thread-location.md` for the shared anchor fields, submission filter, and locating rules. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py" -- "$PR_URL"` and use `.inline_comments` for REST anchors, `.reviews` for review summaries, `.issue_comments` for general comments, and `.threads` for complete GraphQL threads.
 
-**REST comments** - use this for stable comment IDs, node IDs, paths, line numbers, diff hunks, URLs, and `in_reply_to_id`:
-
-```bash
-gh api --paginate "repos/$OWNER/$REPO/pulls/$PR_NUMBER/comments"
-```
-
-**Review summaries** - use this for summary-level review bodies, reviewer verdicts, review IDs, and HTML URLs that are not anchored to a line:
-
-```bash
-gh api --paginate "repos/$OWNER/$REPO/pulls/$PR_NUMBER/reviews"
-```
-
-**General PR comments** - use this for top-level PR discussion, comment IDs, and HTML URLs that may contain review feedback outside the review API:
-
-```bash
-gh api --paginate "repos/$OWNER/$REPO/issues/$PR_NUMBER/comments"
-```
-
-**GraphQL threads** - use this for thread IDs, resolution state, and the complete anchor:
-
-```bash
-gh api graphql -f owner="$OWNER" -f name="$REPO" -F number="$PR_NUMBER" -f query='
-query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
-  repository(owner: $owner, name: $name) {
-    pullRequest(number: $number) {
-      reviewThreads(first: 100, after: $cursor) {
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          id
-          isResolved
-          isOutdated
-          path
-          diffSide
-          startDiffSide
-          line
-          startLine
-          originalLine
-          originalStartLine
-          subjectType
-          comments(first: 100) {
-            nodes {
-              id
-              body
-              url
-              createdAt
-              state
-              isMinimized
-              minimizedReason
-              author { login __typename }
-            }
-          }
-        }
-      }
-    }
-  }
-}'
-```
-
-If `hasNextPage=true`, repeat the query with the returned `endCursor` until all review threads are fetched.
+If the helper exits 3, rerun it with `--rest-only` before the `--` separator and apply the fallback below. Stop on any context or REST failure and report the error. Use only successful output, and compare `.pr.headRefOid` with `PR_HEAD` before inspecting the anchors. Refresh from Step 1 if the head moved.
 
 If GraphQL fails but REST succeeds, resolution state is unknown for inline threads. If `--all` is not set, exclude inline threads from the default filtered set, continue with review-summary and general PR comments, and report that inline threads were skipped because the unresolved-thread filter could not be applied. If `--all` is set, include REST-only inline threads, mark them `Thread ID: unavailable` and `Resolution state: unknown`, and do not resolve threads automatically. Review-summary and general PR comments can still be mapped and answered, but they never have a review-thread ID and are never resolved.
 

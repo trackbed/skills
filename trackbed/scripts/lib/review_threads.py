@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from itertools import count
 from typing import Any, Literal
 
 from review_process import gh_json
@@ -11,26 +12,38 @@ Json = dict[str, Any]
 ThreadKind = Literal["resolved", "unclassified", "ai", "human", "answered"]
 MAX_PAGES = 20
 
-COMMENT_PAGE_FRAGMENT = """
-fragment ReviewCommentPage on PullRequestReviewCommentConnection {
-  pageInfo { hasNextPage endCursor }
-  nodes { url createdAt isMinimized state author { login __typename } }
-}
+
+def _review_page_fragments(*, feedback: bool = False) -> tuple[str, str]:
+    comment_fields = "id body minimizedReason" if feedback else ""
+    comments = f"""
+fragment ReviewCommentPage on PullRequestReviewCommentConnection {{
+  pageInfo {{ hasNextPage endCursor }}
+  nodes {{ url createdAt isMinimized state author {{ login __typename }} {comment_fields} }}
+}}
 """
-THREAD_PAGE_FRAGMENT = (
+    thread_fields = (
+        """
+    resolvedBy { login }
+    diffSide startDiffSide startLine originalLine originalStartLine subjectType
     """
-fragment ReviewThreadPage on PullRequestReviewThreadConnection {
-  pageInfo { hasNextPage endCursor }
-  nodes {
+        if feedback
+        else ""
+    )
+    threads = f"""
+fragment ReviewThreadPage on PullRequestReviewThreadConnection {{
+  pageInfo {{ hasNextPage endCursor }}
+  nodes {{
     id isResolved isOutdated path line
-    comments(first: 100) { ...ReviewCommentPage }
-  }
-}
+    {thread_fields}
+    comments(first: 100) {{ ...ReviewCommentPage }}
+  }}
+}}
 """
-    + COMMENT_PAGE_FRAGMENT
-)
-THREADS_QUERY = (
-    """
+    return threads + comments, comments
+
+
+THREAD_PAGE_FRAGMENT, COMMENT_PAGE_FRAGMENT = _review_page_fragments()
+THREADS_QUERY = """
 query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
@@ -39,10 +52,7 @@ query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
   }
 }
 """
-    + THREAD_PAGE_FRAGMENT
-)
-COMMENTS_QUERY = (
-    """
+COMMENTS_QUERY = """
 query($thread: ID!, $cursor: String!) {
   node(id: $thread) {
     ... on PullRequestReviewThread {
@@ -51,23 +61,30 @@ query($thread: ID!, $cursor: String!) {
   }
 }
 """
-    + COMMENT_PAGE_FRAGMENT
-)
 
 
 def _read_pages(
-    fetch: Callable[[str | None], Json], what: str, error: type[Exception], first_page: Json | None = None
+    fetch: Callable[[str | None], Json],
+    what: str,
+    error: type[Exception],
+    first_page: Json | None = None,
+    *,
+    feedback: bool,
 ) -> list[Json]:
     nodes: list[Json] = []
     seen: set[str] = set()
     cursor: str | None = None
-    for _ in range(MAX_PAGES):
+    for _ in count() if feedback else range(MAX_PAGES):
         page = first_page if cursor is None and first_page is not None else fetch(cursor)
         try:
             rows = page["nodes"]
             info = page["pageInfo"]
             more = info["hasNextPage"]
-            if not isinstance(rows, list) or not isinstance(more, bool):
+            if (
+                not isinstance(rows, list)
+                or (feedback and not all(isinstance(node, dict) for node in rows))
+                or not isinstance(more, bool)
+            ):
                 raise TypeError
         except (KeyError, TypeError) as problem:
             raise error(f"could not parse {what}") from problem
@@ -89,11 +106,17 @@ def read_review_threads(
     error: type[Exception],
     host: str | None = None,
     first_page: Json | None = None,
+    feedback: bool = False,
 ) -> list[Json]:
-    """Read all thread and comment pages, or raise a read error."""
+    """Read complete feedback, or use the capped status projection by default."""
     owner, name = repo.split("/", 1)
     argv = ["api", "graphql", *(["--hostname", host] if host else [])]
     what = f"the review threads of {repo}#{number}"
+    thread_fragment, comment_fragment = (
+        _review_page_fragments(feedback=True) if feedback else (THREAD_PAGE_FRAGMENT, COMMENT_PAGE_FRAGMENT)
+    )
+    threads_query = THREADS_QUERY + thread_fragment
+    comments_query = COMMENTS_QUERY + comment_fragment
 
     def read(query: str, cursor: str | None, what: str, *fields: str) -> Json:
         args = [*argv, "-f", f"query={query}", *fields]
@@ -106,7 +129,7 @@ def read_review_threads(
         return payload
 
     def fetch_threads(cursor: str | None) -> Json:
-        data = read(THREADS_QUERY, cursor, what, "-f", f"owner={owner}", "-f", f"name={name}", "-F", f"number={number}")
+        data = read(threads_query, cursor, what, "-f", f"owner={owner}", "-f", f"name={name}", "-F", f"number={number}")
         try:
             page: Json = data["repository"]["pullRequest"]["reviewThreads"]
         except (KeyError, TypeError) as problem:
@@ -123,19 +146,19 @@ def read_review_threads(
         def fetch_comments(cursor: str | None) -> Json:
             if not isinstance(thread_id, str) or not thread_id:
                 raise error(f"could not read all {comments_label}: missing thread ID")
-            data = read(COMMENTS_QUERY, cursor, comments_label, "-f", f"thread={thread_id}")
+            data = read(comments_query, cursor, comments_label, "-f", f"thread={thread_id}")
             try:
                 page: Json = data["node"]["comments"]
             except (KeyError, TypeError) as problem:
                 raise error(f"could not parse {comments_label}") from problem
             return page
 
-        return _read_pages(fetch_comments, comments_label, error, comments)
+        return _read_pages(fetch_comments, comments_label, error, comments, feedback=feedback)
 
-    return [
-        {**thread, "comments": {"nodes": read_comments(thread)}}
-        for thread in _read_pages(fetch_threads, what, error, first_page)
-    ]
+    threads = _read_pages(fetch_threads, what, error, first_page, feedback=feedback)
+    if feedback and any(not isinstance(thread.get("isResolved"), bool) for thread in threads):
+        raise error(f"could not parse {what}: invalid resolution state")
+    return [{**thread, "comments": {"nodes": read_comments(thread)}} for thread in threads]
 
 
 def login(comment: Json) -> str | None:

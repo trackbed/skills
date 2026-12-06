@@ -88,6 +88,9 @@
       "path": "scripts/pr-publish-guard.py"
     },
     {
+      "path": "scripts/pr-review-feedback.py"
+    },
+    {
       "path": "scripts/risk-signals.py"
     },
     {
