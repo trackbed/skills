@@ -68,7 +68,8 @@ Before parsing the review arguments, take the flags that belong to fixing:
 2. Read any repo-root project instruction files if present (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, markdown instruction files in repo-root `.claude/`, or equivalents).
 3. Extract initial UI stack, component library, design system, target audience, and content strategy conventions from those repo-root instruction files and the surrounding UI code.
 4. Pass the rubric and merged conventions to the reviewer agent, and instruct it to prioritize documented conventions over generic best practices.
-5. From the previous report selected under Report Location, when present, read its `## Reverted by Request` section and any earlier finding marked `Action taken: Acknowledged — change reverted at the user's request`. In either mode, match decisions by file, enclosing component, and original text. Carry the `acknowledged` status and action into matching findings so Step 10 leaves them alone.
+5. In diff mode, read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` and apply the local report check under **Product review and copy diff review** before reading prior findings or revert decisions. For file output, apply the same check to the Markdown destination. Use only the verified report for the rest of this step and Step 4.
+6. From the previous report selected under Report Location, when present, read its `## Reverted by Request` section and any earlier finding marked `Action taken: Acknowledged — change reverted at the user's request`. Keep any source evidence from the original revert with its decision for Step 9. In codebase scan mode, match by file, enclosing component, and original text and carry the `acknowledged` status and action into matching findings. In diff mode, use **Copy revert matching** for Steps 8 and 10. A scan's carry-forward by file, component, and text alone does not establish the occurrence.
 
 ### Step 3: PR/Local Diff Mode — Resolve Base Branch and Identify UI-Relevant Changed Files
 
@@ -102,10 +103,7 @@ No UI copy to review.
 
 ### Step 4: Check for Previous Review
 
-In diff review mode, if a previous `COPY_REVIEW_OVERVIEW.md` was found:
-
-- Parse previously addressed findings (file path, line number, issue description, action taken)
-- Store for filtering in Step 8
+In diff review mode, parse the report verified in Step 2 for Step 8, including entries kept outside the active sections. Capture each ID, location, enclosing block (`Component` or `Enclosing block`), root cause, severity, status, action taken, evidence, and any `Selected resolution`. Keep the full record for any finding retained in history. Infer missing statuses using the shared Statuses section and apply the legacy severity-filter exception in the producer notes.
 
 In codebase scan mode, do not use an existing overview to filter audit findings. The new report represents the latest requested scan and replaces the prior overview unless `INLINE_MODE=true`.
 
@@ -166,26 +164,18 @@ When `SCAN_MODE=false`:
 - Filter pre-existing issues and out-of-scope problems
 - Return only findings caused by this combined scope
 
-### Step 8: Filter Previously Addressed Findings
+### Step 8: Apply Previous Review Context
 
-In diff review mode, if Step 4 found a previous `COPY_REVIEW_OVERVIEW.md`:
+In codebase scan mode, skip this step. The audit reports all qualifying issues in the requested scope.
 
-- Cross-reference validated findings against previously addressed findings
-- **Only filter** if the finding is essentially the same issue:
-  - Same file
-  - Same enclosing function, component, or block (do not rely on raw line distance; refactors and formatters shift line numbers)
-  - Same underlying issue (semantic match on root cause)
-- **Do NOT filter** (keep as active finding) if:
-  - The issue description is substantively different (different root cause)
-  - The severity escalated (was suggestion, now critical)
-  - The finding identifies a problem with the previous fix
-  - The previous action was "No action" or a deferral
-- When uncertain, err on the side of keeping the finding active
-- Add filtered findings to "Previously Addressed" section
+In diff review mode, apply the shared Previous-review rules and copy review's producer notes to the validated findings and the prior records from Steps 2 and 4. Revalidate unmatched prior findings within the current diff scope and confidence threshold.
 
-In codebase scan mode, do not filter findings as previously addressed; an audit intentionally reports all issues in the requested scope.
+- Keep settled findings out of the active sections. Retain prior records in `Previous Review Context` only when their IDs are absent from the active and previously addressed sections.
+- List addressed matches under `Filtered (Previously Addressed)` and report the shared counts in `Previous Review Context`.
 
 ### Step 9: Aggregate and Write Results
+
+In diff review mode, preserve matching finding IDs. Assign new IDs using the next unused `COPY-NNN` numbers in report order above all IDs from Step 4 and the last number recorded in `Previous Review Context`. Start at `COPY-001` on the first run. Set `Resolution status: open` on active findings.
 
 After validation and filtering, organize findings into severity tiers:
 
@@ -198,18 +188,18 @@ After validation and filtering, organize findings into severity tiers:
 
 For codebase scan mode, also group findings by rubric category, summarize systemic patterns, and order recommended actions by impact and effort.
 
+Include every applicable section from the format even if empty (with a count of 0).
+
 If `INLINE_MODE=true`:
 
 - Reply with the full report inline using the report format from `assets/copy-review-report-format.md`.
 - In codebase scan mode, replace the report's base-branch metadata with the requested scope and file count, and include a "Patterns & Themes" section.
-- Include all sections even if empty (with count of 0)
 - Do **not** create or update `COPY_REVIEW_OVERVIEW.md`
 
 Otherwise:
 
 - Write to `COPY_REVIEW_OVERVIEW.md` in `REPORT_DIR` using the report format from `assets/copy-review-report-format.md`.
 - In codebase scan mode, replace the report's base-branch metadata with the requested scope and file count, include a "Patterns & Themes" section, and overwrite any prior overview because the file represents the latest scan.
-- Include all sections even if empty (with count of 0)
 - Treat the file as a working artifact that should **not** be committed and can be cleaned up by `/trackbed:workflow:cleanup-artifacts`
 - Preserve every decision from Step 2 in `## Reverted by Request`, using `assets/applied-changes-format.md`, even when the new scope or threshold omits the finding. These records are separate from the active findings and have no finding IDs.
 

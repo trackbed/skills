@@ -85,16 +85,25 @@ write_screenshot_preparation() {
   done
   # A rerun must not undo the user's revert. The decision is read in Step 2, which both modes run before the
   # report is replaced, and is carried into every new report under one unchanged marker.
-  grep -qF '5. From the previous report selected under Report Location, when present, read its `## Reverted by Request` section' "$SKILL"
+  grep -qF 'From the previous report selected under Report Location, when present, read its `## Reverted by Request` section' "$SKILL"
   grep -qF 'Preserve every decision from Step 2 in `## Reverted by Request`, using `assets/applied-changes-format.md`, even when the new scope or threshold omits the finding.' "$SKILL"
-  grep -qF 'match decisions by file, enclosing component, and original text' "$SKILL"
-  [ "$(grep -n '^5. From the previous report selected under Report Location' "$SKILL" | cut -d: -f1)" -lt "$(grep -n '^### Step 3:' "$SKILL" | cut -d: -f1)" ]
-  grep -qF 'A finding Step 2 carried forward as reverted by the user keeps its `acknowledged` status and is never edited again.' "$APPLY"
+  assert_text_order "$SKILL" 'apply the local report check under **Product review and copy diff review**' 'read its `## Reverted by Request` section'
+  assert_required_text "$APPLY" 'use the shared **Copy revert matching** rules to exclude edits that could undo a Step 2 revert decision'
+  local lifecycle="$REPO_DIR/shared/findings/references/finding-lifecycle.md"
+  assert_required_text "$lifecycle" 'An active finding that could undo a user revert has `Action class: manual`'
+  assert_required_text "$lifecycle" 'Use the saved source span and surrounding context, from the decision or the original reverted finding'
+  assert_required_text "$lifecycle" 'Confirmed different occurrence: evaluate it independently, even when the same text appears in the same component.'
+  assert_required_text "$lifecycle" 'Copy diff `--apply` skips both confirmed and possible matches.'
+  assert_required_text "$FORMAT" 'Record each reverted occurrence separately, including when identical text appears twice in one component.'
+  assert_required_text "$FORMAT" 'carry the original evidence forward with the decision.'
+  assert_required_text "$SKILL" 'Use only the verified report for the rest of this step and Step 4.'
+  assert_required_text "$SKILL" 'In diff mode, use **Copy revert matching** for Steps 8 and 10.'
   grep -qF '| Carried forward as reverted by the user | `acknowledged` | unchanged: `Acknowledged — change reverted at the user'"'"'s request` |' "$APPLY"
 }
 
 @test "every outcome is recorded with a shared status and the text needed to revert" {
   grep -qF 'Statuses and their meanings come from `{finding-lifecycle}`; write no other value.' "$APPLY"
+  assert_required_text "$FORMAT" 'Replace the existing **Resolution status** in place.'
   local status
   for status in '`addressed` | `Applied —`' '`addressed` | `Already gone —`' '`acknowledged` | `Acknowledged — no change:`' '`deferred` | `Deferred —`' '`open` | `Open — reversed after`'; do
     grep -qF -- "$status" "$APPLY" || {

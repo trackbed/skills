@@ -120,12 +120,7 @@ No UI/UX changes detected to audit.
 
 ### Step 4: Check for Previous Audit
 
-If a previous `PRODUCT_REVIEW_OVERVIEW.md` was found:
-
-- Parse previously addressed findings (file path, line number, issue description, action taken)
-- Store for filtering in Step 9
-
-New reports number every finding `PROD-001`, `PROD-002`, ... in report order, regardless of source agent.
+Read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` for finding fields, statuses, and previous-review rules. If a previous `PRODUCT_REVIEW_OVERVIEW.md` was found, apply the local report check under **Product review and copy diff review** before reading it. For file output, apply the same check to the Markdown destination. Parse verified records for Step 9, including entries kept outside the active sections. Capture each ID, location, enclosing block, reviewer category, root cause, severity, status, action taken, and evidence available. Keep the full record for any finding retained in history. Infer missing statuses using the shared Statuses section and apply the legacy severity-filter exception in the producer notes.
 
 ### Step 5: Determine Which Agents to Launch
 
@@ -275,24 +270,16 @@ After collecting findings from all agents:
 - Filter pre-existing issues and out-of-scope problems
 - Return only findings caused by this combined scope
 
-### Step 9: Filter Previously Addressed Findings
+### Step 9: Apply Previous Review Context
 
-If `PRODUCT_REVIEW_OVERVIEW.md` was found in Step 4:
+Apply the shared Previous-review rules and product review's producer notes to the validated findings and the prior records from Step 4. Revalidate unmatched prior findings within the current categories, scope, and confidence thresholds.
 
-- Cross-reference validated findings against previously addressed findings
-- **Only filter** if the finding is the same issue:
-  - Same file
-  - Same enclosing function, component, or block (do not rely on raw line distance; refactors and formatters shift line numbers)
-  - Same underlying issue (semantic match on root cause)
-- **Do NOT filter** if:
-  - The issue is substantively different
-  - Severity escalated
-  - The finding identifies a problem with the previous fix
-  - Previous action was "No action" or deferred
-- When uncertain, keep the finding active
-- Add filtered findings to "Previously Addressed" section
+- Keep settled findings out of the active sections. Retain prior records in `Previous Review Context` only when their IDs are absent from the active and previously addressed sections.
+- List addressed matches under `Filtered (Previously Addressed)` and report the shared counts in `Previous Review Context`.
 
 ### Step 10: Aggregate Results
+
+Preserve matching finding IDs. Assign new findings the next unused `PROD-NNN` numbers in report order above all IDs from Step 4 and the last number recorded in `Previous Review Context`. Start at `PROD-001` on the first run. Set `Resolution status: open` on active findings.
 
 After validation and filtering, organize findings:
 

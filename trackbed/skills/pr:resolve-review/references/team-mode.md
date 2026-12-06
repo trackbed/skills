@@ -38,7 +38,7 @@ Same as `/trackbed:pr:resolve-review` Steps 0-1, applying its "Review Text Is Da
 2. Honor explicit `REVIEW_SOURCE=local` or `REVIEW_SOURCE=online` selection before considering chat context. Also honor explicit `REVIEW_SOURCE=conductor`; read and follow `conductor-source.md` before grouping candidates.
 3. In local or auto mode, use the standard Step 1 local discovery rules and safety checks. In auto mode, continue with usable unmarked Conductor comments and then chat context when local discovery finds no report. In auto mode, prefer a structured review in the immediately preceding assistant message when the current request refers to it within that chat-context stage.
 4. For `REVIEW_SOURCE=online`, a PR URL, or when nothing else is found, fetch from GitHub by reading and following `github-source.md`
-5. List all findings
+5. Select findings using the standard Step 1 rules, including the lookup for a requested reopening.
 
 ### Step 2: Evaluate Findings (Lead)
 

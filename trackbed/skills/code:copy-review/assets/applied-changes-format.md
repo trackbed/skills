@@ -21,7 +21,7 @@ To undo a change, run: `/trackbed:code:copy-review --revert COPY-NNN`
 
 ## Fields
 
-Add to each processed finding, after its **Recommendation**:
+Replace the existing **Resolution status** in place. Add it after the **Recommendation** only if it is missing. Record the remaining outcome fields with the status:
 
 ```markdown
 **Resolution status:** addressed | open | deferred | acknowledged
@@ -43,6 +43,7 @@ Add to each processed finding, after its **Recommendation**:
 **Screenshots:** before `.trackbed/copy-review/{run-id}/{pair-id}-before.png`, after `.trackbed/copy-review/{run-id}/{pair-id}-after.png` | none ({reason})
 ```
 
+- Reuse a finding's existing `Component` or `Enclosing block` field when it identifies the same block.
 - A finding that was not edited has only **Resolution status** and, unless it is a Suggestion the user did not ask for, **Action taken**.
 - **Shown at** and **Screenshots** appear only when the run was asked for a walkthrough with `--visual`.
 - `pair-id` is the representative finding ID for the screenshot pair. Findings sharing a pair cite the same paths.
@@ -52,3 +53,5 @@ Add to each processed finding, after its **Recommendation**:
 ## Revert decisions
 
 When at least one finding has been reverted, keep a `## Reverted by Request` section after the regular report sections. Write one list item per decision with the repository-relative file, enclosing component or block, exact original text, and user reason when given. Do not use finding IDs here. Preserve existing decisions even when they are outside a later review's scope.
+
+Include the restored source span and enough surrounding source from the verified reversal to identify the occurrence. Record each reverted occurrence separately, including when identical text appears twice in one component. When rerunning a review, carry the original evidence forward with the decision. Add evidence to a legacy decision only when it can be recovered from the original reverted finding.
