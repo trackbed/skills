@@ -53,7 +53,9 @@ Resolve the remaining source arguments in this order:
 
 ## Normalize findings
 
-For product and copy review reports, including inline reports and Product Team Mode, extract findings only from the producer's active `##` severity sections. For product reports these are `Critical Product Issues`, `Important Product Issues`, and `Product Suggestions`. For copy reports they are `Critical Copy Issues`, `Important Copy Issues`, and `Copy Suggestions`. A heading may include a finding count. Exclude entries under `Previous Review Context`, `Reverted by Request`, and the filtered sections, even when they have IDs and complete finding fields. A report with empty active sections contributes zero findings. Do not fall back to its history or summary counts.
+For product and copy review reports, including inline reports and Product Team Mode, extract findings only from the producer's active `##` severity sections. For product reports these are `Critical Product Issues`, `Important Product Issues`, and `Product Suggestions`. For copy reports they are `Critical Copy Issues`, `Important Copy Issues`, and `Copy Suggestions`. A heading may include a finding count. Exclude entries under `Previous Review Context`, `Reverted by Request`, and the filtered sections, even when they have IDs and complete finding fields.
+
+Within the severity sections, read each finding's `Resolution status:` field with or without bold. Use `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/finding-lifecycle.md` for missing statuses and the legacy severity-filter exception in **Product review and copy diff review**. Include `open` and `deferred` findings. Exclude `addressed`, `acknowledged`, and `skipped` findings. Apply these rules before normalization so summary tables and breakdown-ready data cannot reintroduce excluded findings. A report with no eligible findings contributes zero findings.
 
 For every findings-mode item, extract one normalized entry containing:
 

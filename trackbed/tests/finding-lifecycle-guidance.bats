@@ -137,7 +137,7 @@ setup() {
   assert_required_text "$RESOLVE_REVIEW" 'Apply **Copy revert matching**'
 }
 
-@test "breakdown intake accepts only active product and copy review sections" {
+@test "breakdown intake takes eligible findings from product and copy severity sections" {
   local intake="shared/findings/references/findings-intake.md"
   local section
   for section in 'Critical Product Issues' 'Important Product Issues' 'Product Suggestions' 'Critical Copy Issues' 'Important Copy Issues' 'Copy Suggestions'; do
@@ -145,7 +145,10 @@ setup() {
   done
   assert_required_text "$intake" 'including inline reports and Product Team Mode'
   assert_required_text "$intake" 'Exclude entries under `Previous Review Context`, `Reverted by Request`, and the filtered sections'
-  assert_required_text "$intake" 'A report with empty active sections contributes zero findings'
+  assert_required_text "$intake" 'Include `open` and `deferred` findings. Exclude `addressed`, `acknowledged`, and `skipped` findings.'
+  assert_required_text "$intake" 'the legacy severity-filter exception in **Product review and copy diff review**'
+  assert_required_text "$intake" 'summary tables and breakdown-ready data cannot reintroduce excluded findings'
+  assert_required_text "$intake" 'A report with no eligible findings contributes zero findings'
 }
 
 @test "convention and overengineering reviews apply the settled rule" {
