@@ -8,6 +8,8 @@ Run a single product-reviewer pass, in parallel with the readiness-dimension age
 
 No relevance validation step is needed because the entire spec is the scope.
 
+When the resolved profile has reviewer adjustments under `product-review` in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md`, fill `{Work Context Adjustments block}` with the work type and those adjustments. Otherwise omit the heading and placeholder.
+
 ## Prompt
 
 ```
@@ -32,17 +34,7 @@ Pulse figures carry no verdicts: the reports apply no thresholds, so a figure al
 
 ## Work Context Adjustments
 
-{Include this block ONLY if work_context is not Production Feature and not absent:}
-
-This spec has Work Type: {work_context.work_type}
-
-{If Internal Tool:}
-- For "Target User Clarity": The target user is the development team. Assess whether the spec makes this clear, but do NOT flag the absence of market segmentation or persona research.
-- For "Problem/Solution Fit": Internal tools are justified by team productivity needs. Do NOT flag the absence of competitive analysis or market alternatives.
-
-{If Documentation / Process:}
-- Focus primarily on "Scope Correctness" and "Success Criteria Quality".
-- Cap "User State Modeling" and "Critical Moments Coverage" findings at Minor severity.
+{Work Context Adjustments block}
 
 ## Product Dimensions to Evaluate
 

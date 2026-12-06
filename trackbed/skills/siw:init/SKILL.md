@@ -163,9 +163,9 @@ Set `strategy_status` to `used` when `STRATEGY.md` was read and none of its cont
 
 Select a work context profile that tells downstream tools (spec-audit, product-review, discovery, generate-phases) how to adapt their rigor and focus.
 
-Read the profile definitions and auto-detection heuristics from `references/work-context-profiles.md`.
+Read the profile definitions and auto-detection heuristics from `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md`.
 
-Based on `project_description` or `discovered_content` topic, use the keyword heuristics from the reference file to suggest a profile. If `AUTO_MODE=true`, choose the auto-detected profile; otherwise read the Phase 2.8 work-context template from `references/interviews.md`, deduplicate options as documented there, and use AskUserQuestion.
+Based on `project_description` or `discovered_content` topic, use the keyword heuristics from the reference file to suggest a profile. If `AUTO_MODE=true`, choose the auto-detected profile. Otherwise use AskUserQuestion with the Phase 2.8 work-context template from `references/interviews.md`.
 
 Store the selected profile as `work_context_profile` with all attribute values from the reference file (work_type, maturity, priority_dimensions, deprioritized, notes).
 

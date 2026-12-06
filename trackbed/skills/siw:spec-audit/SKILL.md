@@ -100,15 +100,9 @@ For each element, capture:
 
 ### 2.2.5 Extract Work Context
 
-After reading all spec files, look for a `## Work Context` section in the spec files:
+Follow the Parsing Instructions in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md` and store the result as `work_context`. If multiple specs define Work Context, prefer a top-level `siw/*.md` candidate (specs in `siw/supporting-specs/` are auxiliary). If more than one top-level spec defines Work Context, use the lexicographically first one and emit a one-line warning that names the ignored files.
 
-1. Parse the markdown table to extract: Work Type, Priority Dimensions, Deprioritized dimensions
-   - If multiple spec files define Work Context, prefer the top-level `siw/*.md` candidate (specs in `siw/supporting-specs/` are auxiliary). If more than one top-level spec defines Work Context, use the lexicographically first one and emit a one-line warning that names the ignored files.
-   - Ignore the legacy dimension name `Value Proposition` in priority and deprioritized lists before applying dimension routing or severity caps. It described product judgment that now belongs to the opt-in Product dimension (`--product`), which takes no priority or deprioritization from these lists; do not reinterpret it as the implementation-facing Rationale Documentation dimension.
-2. If not found or malformed, default to Production Feature (all dimensions equally weighted, no caps)
-3. Store as `work_context`
-
-**Work Context drives severity adjustments in Steps 3 and 4.** See downstream behavior rules below.
+Ignore the legacy dimension name `Value Proposition` in priority and deprioritized lists before applying dimension routing or severity caps. It described product judgment that now belongs to the opt-in Product dimension (`--product`), which takes no priority or deprioritization from these lists; do not reinterpret it as the implementation-facing Rationale Documentation dimension.
 
 ### 2.3 Present Extraction Summary
 
@@ -187,7 +181,7 @@ For each agent group, launch an Explore agent using the Task tool (`subagent_typ
 
 ### 3.3 Explore Agent Prompt Structure
 
-Each agent receives the full spec text and analysis instructions for its assigned dimensions. Read `references/audit-agent-prompt.md`, populate the placeholders for the assigned dimension group, and omit the Work Context Adjustments block when the work context is Production Feature or unspecified.
+Each agent receives the full spec text and analysis instructions for its assigned dimensions. Read `references/audit-agent-prompt.md` and populate the placeholders for the assigned dimension group.
 
 When a previous report exists at the Step 5.1 target path, fill the group that audits Scope with its Previously Resolved Findings block: every finding in the previous report's active run marked `**Status:** [Auto-fixed]` or `**Status:** [Applied directly]`, or carrying an `Existing issue:` note for an issue that is `DONE` in `siw/OPEN_ISSUES_OVERVIEW.md`. Otherwise omit the block.
 
@@ -243,16 +237,7 @@ For each finding:
 
 ### 4.3.5 Apply Work Context Severity Caps
 
-If `work_context` specifies deprioritized dimensions:
-
-For each finding whose affected dimensions are all deprioritized:
-
-- If severity was assigned as Critical or Major, record `original_severity={severity}`, then downgrade to Minor
-- Annotate capped findings with: `**Severity Note:** [Deprioritized — capped at Minor from {original_severity}]`
-
-If a merged finding also affects any non-deprioritized dimension, do **not** apply the cap. Keep the normally assigned severity and note all affected dimensions in the finding body.
-
-This ensures purely deprioritized dimensions never produce Critical or Major findings, while still preserving blockers that also affect prioritized or neutral dimensions.
+Apply the shared Work Context reference's `spec-audit` severity caps to the readiness findings.
 
 ### 4.3.6 Normalize Final Fix Confidence
 

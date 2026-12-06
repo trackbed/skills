@@ -81,27 +81,19 @@ defaultValue: "{inferred from file titles}"
 
 ## Phase 2.8: Work Context Selection
 
-Use this question after reading `references/work-context-profiles.md` and auto-detecting the suggested profile.
+Use this question after reading `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md` and auto-detecting the suggested profile. Build the options from Profile Definitions. Summarize the priority and deprioritized dimensions in each option description.
 
 ```yaml
 header: "Work Context"
 question: "What type of work is this? This adjusts how spec audits, product reviews, and phase generation behave."
 options:
-  - label: "{auto-detected profile} (Recommended)"
-    description: "{one-line description from profile}"
-  - label: "Production Feature"
-    description: "Full rigor across all quality dimensions"
-  - label: "Prototype / Spike"
-    description: "Focus on actionability and technical design; deprioritize completeness and testability"
-  - label: "Internal Tool"
-    description: "Focus on actionability and clarity; keep other dimensions at normal rigor"
-  - label: "Tech Debt / Refactor"
-    description: "Focus on technical design and testability; deprioritize scope"
-  - label: "Documentation / Process"
-    description: "Focus on clarity and completeness; skip technical design"
+  - label: "{auto-detected Profile} (Recommended)"
+    description: "{summary from that profile row}"
+  - label: "{each remaining Profile, in table order}"
+    description: "{summary from that profile row}"
 ```
 
-Deduplicate the options. If the auto-detected profile is Production Feature, show one "Production Feature (Recommended)" option instead.
+Show each profile once, with the recommended profile first.
 
 ## Phase 3: Specification Document
 

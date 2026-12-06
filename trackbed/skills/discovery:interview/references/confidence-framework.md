@@ -129,31 +129,7 @@ Score each dimension based on section quality: missing → Low, present but vagu
 
 ## Work Context Adjustments
 
-First normalize the profile name from the SIW spec's Work Context table:
-
-| Work Context value in spec | Normalized profile      |
-| -------------------------- | ----------------------- |
-| `Production`               | Production Feature      |
-| `Prototype`                | Prototype / Spike       |
-| `Internal Tool`            | Internal Tool           |
-| `Refactor`                 | Tech Debt / Refactor    |
-| `Documentation`            | Documentation / Process |
-
-If the spec already uses the normalized profile names directly, use them as-is.
-
-Treat legacy `Priority Dimensions` and `Deprioritized` fields as hints for interview ordering only. If those labels came from an older dimension model, do not let them control the 7-dimension discovery stop thresholds directly.
-
-When a normalized Work Context profile exists, adjust which dimensions are critical:
-
-| Profile | Critical Dimensions | Can Deprioritize |
-| --- | --- | --- |
-| Production Feature | All | None |
-| Prototype / Spike | Problem Understanding, Outcome Vision, Scope Boundaries | Risk Awareness, Constraint Awareness |
-| Internal Tool | Problem Understanding, Scope Boundaries, Priority Alignment | Stakeholder Clarity (beyond immediate team) |
-| Tech Debt / Refactor | Scope Boundaries, Constraint Awareness, Risk Awareness | Stakeholder Clarity, Priority Alignment |
-| Documentation / Process | Problem Understanding, Outcome Vision, Scope Boundaries | Constraint Awareness, Risk Awareness |
-
-**Critical dimensions** must reach Confident (90%+) for overall confidence to hit the target. **Deprioritized dimensions** only need Medium (40%+). Skip interview rounds for them unless they're at Low. **Normal dimensions** (neither critical nor deprioritized) must reach High (70%+).
+Use the resolved SIW profile and Discovery interview confidence in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md` to classify the seven dimensions and decide when to probe deprioritized dimensions. Apply the thresholds under When to Stop below.
 
 ## Confidence Dashboard Format
 

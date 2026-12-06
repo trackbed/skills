@@ -93,6 +93,24 @@ write_plugin_fixture() {
 	[[ "$output" == *"references/steps.md:1: scripts/helper.sh is not named in SKILL.md"* ]] || false
 }
 
+@test "SIW Work Context consumers name the shared profile reference" {
+	local skills="$BATS_TEST_DIRNAME/../skills"
+	local shared_path='${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md'
+
+	for skill in siw:init siw:generate-phases siw:spec-audit discovery:interview; do
+		grep -qF "$shared_path" "$skills/$skill/SKILL.md" || return 1
+	done
+
+	[ ! -e "$skills/siw:init/references/work-context-profiles.md" ]
+
+	local profiles="$skills/../shared/siw/references/work-context-profiles.md"
+	grep -qF 'Match attribute names with or without bold formatting.' "$profiles"
+	grep -qF 'cap Critical or Major findings at Minor when all affected dimensions are deprioritized.' "$profiles"
+	grep -qF 'Record `original_severity` and place `**Severity Note:** [Deprioritized — capped at Minor from {original_severity}]`' "$profiles"
+	grep -qF 'If a merged finding affects any non-deprioritized dimension, keep its normally assigned severity' "$profiles"
+	grep -qF 'Work Types `Prototype` and `Refactor`' "$profiles"
+}
+
 @test "SIW spec audit keeps product judgment in the opt-in Product dimension" {
 	local skills="$BATS_TEST_DIRNAME/../skills"
 	local spec_skill="$skills/siw:spec-audit/SKILL.md"
@@ -101,7 +119,7 @@ write_plugin_fixture() {
 	local dimensions="$skills/siw:spec-audit/references/dimension-instructions.md"
 	local team_mode="$skills/siw:spec-audit/references/team-mode.md"
 	local apply_now="$skills/siw:spec-audit/references/apply-now.md"
-	local work_contexts="$skills/siw:init/references/work-context-profiles.md"
+	local work_contexts="$skills/../shared/siw/references/work-context-profiles.md"
 
 	[ ! -e "$skills/kramme:siw:product-audit" ]
 	! grep -rqF --exclude=disposable-artifacts.yaml "siw:product-audit" "$skills" || false

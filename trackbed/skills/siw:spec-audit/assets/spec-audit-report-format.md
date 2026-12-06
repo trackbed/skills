@@ -14,7 +14,7 @@
 | Priority Dimensions      | {list}      |
 | Deprioritized Dimensions | {list}      |
 
-**Effect:** Findings in deprioritized dimensions are capped at Minor severity. If a deprioritized finding was originally Critical or Major, keep the final severity at Minor and record `**Severity Note:** [Deprioritized — capped at Minor from {original_severity}]` so downstream tools preserve the original urgency. Priority dimension findings are strictly evaluated.
+**Effect:** {Summarize severity adjustments from the shared Work Context reference's `spec-audit` rules.}
 
 {If no work_context found:} Not specified — all dimensions evaluated with equal weight.
 
@@ -113,7 +113,7 @@ Compare these with what the spec is meant to say. A wrong restatement means the 
 
 ## Minor Findings
 
-{Same format, without Impact field. If Work Context capped a higher-severity finding into Minor, include `**Severity Note:** [Deprioritized — capped at Minor from {original_severity}]` immediately after the Severity line.}
+{Same format, without Impact field. Include any Severity Note from Step 4.3.5.}
 
 ## Contested Findings
 
@@ -139,7 +139,7 @@ Compare these with what the spec is meant to say. A wrong restatement means the 
 
 {Include this section only when product mode ran. If product mode P1 skipped it, write only: `Product dimension: {PRODUCT_SKIP_REASON}.`}
 
-**Product adjustments:** {If Work Type is Internal Tool or Documentation / Process: the adjustments applied, e.g. "Internal Tool adjustments: market fit analysis skipped"} {Otherwise: None — full product review applied.}
+**Product adjustments:** {Summarize the Work Context adjustments applied in the Product reviewer prompt. If there were none, write "None — full product review applied."}
 
 ### Product Loop Context
 
