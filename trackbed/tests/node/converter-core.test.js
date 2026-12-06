@@ -1060,7 +1060,9 @@ test("conversion preserves skill and generated command frontmatter contracts", (
     ],
   });
 
-  const skill = parseGeneratedSkill(bundle.skillDirs[0].content).data;
+  const skill = parseGeneratedSkill(
+    bundle.rewriteMarkdown(bundle.skillDirs[0]),
+  ).data;
   assert.equal(skill.name, "demo-skill");
   assert.deepEqual(skill["allowed-tools"], ["Read", "Edit(src/**)"]);
   assert.equal(skill["disable-model-invocation"], false);
@@ -1148,9 +1150,12 @@ test("transformer filters non-codex skills and paired commands before conversion
     bundle.generatedSkills.map((skill) => skill.name),
     ["extra-command"],
   );
-  assert.equal(bundle.knownCommands.has("demo-plugin:codex-tool"), true);
-  assert.equal(bundle.knownCommands.has("demo-plugin:extra-command"), true);
-  assert.equal(bundle.knownCommands.has("demo-plugin:claude-only"), false);
+  assert.equal(
+    bundle.rewriteMarkdown(
+      "/demo-plugin:codex-tool /demo-plugin:extra-command /demo-plugin:claude-only",
+    ),
+    "$demo-plugin:codex-tool $demo-plugin:extra-command /demo-plugin:claude-only",
+  );
   assert.match(bundle.generatedSkills[0].content, /\$demo-plugin:codex-tool/);
 });
 
@@ -1280,7 +1285,10 @@ test("a leading hyphen in a copied skill name does not hide a legacy command", (
 
   assert.equal(bundle.skillDirs[0].name, "-check");
   assert.equal(bundle.generatedSkills[0]?.name, "check");
-  assert.match(bundle.skillDirs[0].content, /\$fixture-plugin:check\./);
+  assert.match(
+    bundle.rewriteMarkdown(bundle.skillDirs[0]),
+    /\$fixture-plugin:check\./,
+  );
 });
 
 test("agent transformations use collision-resolved skill names", () => {

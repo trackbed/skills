@@ -16,7 +16,10 @@ const {
 const {
   skillFrontmatterFieldByLoaderProperty,
 } = require("../schemas/skill-contracts");
-const { codexPluginRootExpression } = require("./codex-shared-scripts");
+const {
+  codexPluginRootExpression,
+  rewriteCodexPluginRootReferences,
+} = require("./codex-shared-scripts");
 const { resolveManagedChild } = require("./filesystem");
 
 /** @type {SharedRuntimeManifest} */
@@ -27,14 +30,18 @@ const defaultSharedRuntime = require("./codex-runtime.json");
  * @typedef {import("./contracts").ClaudeCommand} ClaudeCommand
  * @typedef {import("./contracts").ClaudeSkill} ClaudeSkill
  * @typedef {import("./contracts").ClaudePlugin} ClaudePlugin
- * @typedef {import("./contracts").CodexSkillFile} CodexSkillFile
+ * @typedef {import("./contracts").CodexGeneratedSkillFile} CodexGeneratedSkillFile
+ * @typedef {import("./contracts").CodexMarkdownRewriter} CodexMarkdownRewriter
  * @typedef {import("./contracts").CodexSourceSkillFile} CodexSourceSkillFile
  * @typedef {import("./contracts").CodexBundle} CodexBundle
  * @typedef {import("./contracts").CodexPluginManifest} CodexPluginManifest
  * @typedef {import("./contracts").CodexPluginPackage} CodexPluginPackage
- * @typedef {import("./contracts").CodexTransformOptions} CodexTransformOptions
  * @typedef {import("./contracts").JsonObject} JsonObject
  * @typedef {import("./contracts").SharedRuntimeManifest} SharedRuntimeManifest
+ * @typedef {object} CodexTransformOptions
+ * @property {Set<string>} [knownCommands]
+ * @property {Map<string, string>} [knownAgentSkills]
+ * @property {Map<string, string>} [skillDirectoryNames] Source skill folder to Codex skill folder.
  */
 
 const ARGUMENT_HINT_FIELD = skillFrontmatterFieldByLoaderProperty(
@@ -145,25 +152,43 @@ function convertClaudeToCodex(
   const skillDirectoryNames = new Map(
     skills.map((skill) => [path.basename(skill.sourceDir), skill.name]),
   );
-  const skillDirs = skills.map((skill) =>
-    convertExistingSkillForCodex(
-      skill,
-      knownCommandNames,
-      knownAgentSkills,
-      skillDirectoryNames,
-    ),
-  );
+  const codexPlugin = codexPluginPackageFor(plugin, skills);
 
   return {
-    skillDirs,
+    skillDirs: skills.map(describeSourceSkill),
     generatedSkills: commandSkills,
     agentSkills,
-    knownCommands: knownCommandNames,
-    knownAgentSkills,
-    skillDirectoryNames,
+    rewriteMarkdown: createMarkdownRewriter(
+      {
+        knownCommands: knownCommandNames,
+        knownAgentSkills,
+        skillDirectoryNames,
+      },
+      codexPluginRootExpression(codexPlugin.cacheRelativePath),
+    ),
     mcpServers: plugin.mcpServers,
     ...resolveSharedRuntime(plugin.root, sharedRuntime),
-    codexPlugin: codexPluginPackageFor(plugin, skills),
+    codexPlugin,
+  };
+}
+
+/**
+ * @param {CodexTransformOptions} context
+ * @param {string} rootExpression
+ * @returns {CodexMarkdownRewriter}
+ */
+function createMarkdownRewriter(context, rootExpression) {
+  return (markdown) => {
+    let content;
+    if (typeof markdown === "string") {
+      content = transformContentForCodex(markdown, context);
+    } else if (markdown.kind === "source") {
+      const body = transformContentForCodex(markdown.body.trim(), context);
+      content = formatFrontmatter(markdown.frontmatter, body || markdown.body);
+    } else {
+      content = markdown.content;
+    }
+    return rewriteCodexPluginRootReferences(content, rootExpression);
   };
 }
 
@@ -226,7 +251,6 @@ function codexPluginPackageFor(plugin, codexSkills) {
     ...(hooksEligible ? { hooks: cloneJson(plugin.hooks ?? {}) } : {}),
     hookSourceDir: path.join(plugin.root, "hooks"),
     cacheRelativePath,
-    rootExpression: codexPluginRootExpression(cacheRelativePath),
   };
 }
 
@@ -314,7 +338,7 @@ function resolveRuntimeSource(root, entry) {
  * @param {string} name
  * @param {Set<string>} knownCommands
  * @param {Map<string, string>} knownAgentSkills
- * @returns {CodexSkillFile}
+ * @returns {CodexGeneratedSkillFile}
  */
 function convertAgentSkill(agent, name, knownCommands, knownAgentSkills) {
   const descriptionSource =
@@ -344,7 +368,7 @@ function convertAgentSkill(agent, name, knownCommands, knownAgentSkills) {
   }
 
   const content = formatFrontmatter(frontmatter, body);
-  return { name, content };
+  return { kind: "generated", name, content };
 }
 
 /**
@@ -374,7 +398,7 @@ function buildKnownAgentSkillNames(namespacePrefix, agentSkillDefinitions) {
  * `agents/openai.yaml`, which the builder writes for entries marked here.
  *
  * @param {unknown} disableModelInvocation
- * @returns {Pick<CodexSkillFile, "allowImplicitInvocation">}
+ * @returns {Pick<CodexGeneratedSkillFile, "allowImplicitInvocation">}
  */
 function codexInvocationPolicy(disableModelInvocation) {
   return disableModelInvocation === true
@@ -387,7 +411,7 @@ function codexInvocationPolicy(disableModelInvocation) {
  * @param {Set<string>} knownCommands
  * @param {string} name
  * @param {Map<string, string>} knownAgentSkills
- * @returns {CodexSkillFile}
+ * @returns {CodexGeneratedSkillFile}
  */
 function convertCommandSkill(command, knownCommands, name, knownAgentSkills) {
   const frontmatter = {
@@ -413,6 +437,7 @@ function convertCommandSkill(command, knownCommands, name, knownAgentSkills) {
     body.length > 0 ? body : command.body,
   );
   return {
+    kind: "generated",
     name,
     content,
     ...codexInvocationPolicy(command.disableModelInvocation),
@@ -421,17 +446,9 @@ function convertCommandSkill(command, knownCommands, name, knownAgentSkills) {
 
 /**
  * @param {ClaudeSkill} skill
- * @param {Set<string>} knownCommands
- * @param {Map<string, string>} knownAgentSkills
- * @param {Map<string, string>} skillDirectoryNames
  * @returns {CodexSourceSkillFile}
  */
-function convertExistingSkillForCodex(
-  skill,
-  knownCommands,
-  knownAgentSkills,
-  skillDirectoryNames,
-) {
+function describeSourceSkill(skill) {
   const frontmatter = {
     name: skill.name,
     description: sanitizeDescription(
@@ -449,19 +466,12 @@ function convertExistingSkillForCodex(
         ? skill.platforms
         : undefined,
   };
-  const body = transformContentForCodex(skill.body.trim(), {
-    knownCommands,
-    knownAgentSkills,
-    skillDirectoryNames,
-  });
-  const content = formatFrontmatter(
-    frontmatter,
-    body.length > 0 ? body : skill.body,
-  );
   return {
+    kind: "source",
     name: skill.name,
     sourceDir: skill.sourceDir,
-    content,
+    body: skill.body,
+    frontmatter,
     ...codexInvocationPolicy(skill.disableModelInvocation),
   };
 }

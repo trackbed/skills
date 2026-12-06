@@ -56,10 +56,8 @@ export interface ClaudePlugin {
   mcpServers?: CodexMcpServers;
 }
 
-export interface CodexSkillFile {
+interface CodexSkillMetadata {
   name: string;
-  content: string;
-  sourceDir?: string;
   /**
    * `false` when the source sets `disable-model-invocation: true`. Codex
    * ignores that frontmatter key, so the builder writes the skill's
@@ -70,9 +68,20 @@ export interface CodexSkillFile {
   allowImplicitInvocation?: boolean;
 }
 
-export interface CodexSourceSkillFile extends CodexSkillFile {
+export interface CodexSourceSkillFile extends CodexSkillMetadata {
+  kind: "source";
+  body: string;
+  frontmatter: Record<string, unknown>;
   sourceDir: string;
 }
+
+export interface CodexGeneratedSkillFile extends CodexSkillMetadata {
+  kind: "generated";
+  content: string;
+}
+
+export type CodexSkillFile = CodexSourceSkillFile | CodexGeneratedSkillFile;
+export type CodexMarkdownRewriter = (markdown: string | CodexSkillFile) => string;
 
 /** The `.codex-plugin/plugin.json` manifest Codex reads from the built plugin. */
 export interface CodexPluginManifest extends JsonObject {
@@ -88,8 +97,7 @@ export interface CodexPluginManifest extends JsonObject {
 /**
  * The native Codex plugin package produced from one Claude plugin. Codex
  * installs it from the generated marketplace into
- * `<codex-home>/<cacheRelativePath>`; `rootExpression` is the shell expression
- * converted skills use to reach that directory.
+ * `<codex-home>/<cacheRelativePath>`.
  */
 export interface CodexPluginPackage {
   name: string;
@@ -100,7 +108,6 @@ export interface CodexPluginPackage {
   hooks?: JsonObject;
   hookSourceDir: string;
   cacheRelativePath: string;
-  rootExpression: string;
 }
 
 /** Plugin-relative paths used for both the source and the packaged runtime. */
@@ -143,18 +150,9 @@ export interface CodexBundle {
   sharedScriptDirs: SharedScriptDir[];
   sharedScriptFiles: SharedScriptFile[];
   skillDirs: CodexSourceSkillFile[];
-  generatedSkills: CodexSkillFile[];
-  agentSkills: CodexSkillFile[];
-  knownCommands: Set<string>;
-  knownAgentSkills: Map<string, string>;
-  skillDirectoryNames: Map<string, string>;
+  generatedSkills: CodexGeneratedSkillFile[];
+  agentSkills: CodexGeneratedSkillFile[];
+  rewriteMarkdown: CodexMarkdownRewriter;
   mcpServers?: CodexMcpServers;
   codexPlugin: CodexPluginPackage;
-}
-
-export interface CodexTransformOptions {
-  knownCommands?: Set<string>;
-  knownAgentSkills?: Map<string, string>;
-  /** Source skill folder name to Codex skill folder name. */
-  skillDirectoryNames?: Map<string, string>;
 }

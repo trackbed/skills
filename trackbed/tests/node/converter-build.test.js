@@ -115,7 +115,7 @@ test("plugin package describes the native Codex plugin manifest", () => {
     skills: [hookControlSkill("hooks:toggle")],
   };
 
-  const { codexPlugin } = convertClaudeToCodex(plugin);
+  const { codexPlugin, rewriteMarkdown } = convertClaudeToCodex(plugin);
   assert.equal(codexPlugin.name, "demo-plugin");
   assert.equal(codexPlugin.marketplaceName, "demo-plugin");
   assert.equal(codexPlugin.version, "1.0.0");
@@ -124,7 +124,7 @@ test("plugin package describes the native Codex plugin manifest", () => {
     "plugins/cache/demo-plugin/demo-plugin/1.0.0",
   );
   assert.equal(
-    codexPlugin.rootExpression,
+    rewriteMarkdown("${CLAUDE_PLUGIN_ROOT}"),
     "${CODEX_HOME:-$HOME/.codex}/plugins/cache/demo-plugin/demo-plugin/1.0.0",
   );
   assert.equal(codexPlugin.hookSourceDir, path.join("/plugin", "hooks"));
@@ -298,12 +298,18 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
   await withTempDir(async (root) => {
     const pluginRoot = path.join(root, "plugin");
     const outputRoot = path.join(root, "marketplace");
+    const demoSource = path.join(pluginRoot, "skills", "demo-source");
+    const referenceMarkdown =
+      "Run /build-plugin:item-2.\n" +
+      "Task demo-reviewer(check the output)\n" +
+      "Helper lives at ${CLAUDE_PLUGIN_ROOT}/skills/demo-source/scripts/run.sh.\n" +
+      "Use AskUserQuestion to confirm.\n";
     await writeJson(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
       name: "build-plugin",
       version: "3.1.4",
     });
     await writeFile(
-      path.join(pluginRoot, "skills", "demo:run", "SKILL.md"),
+      path.join(demoSource, "SKILL.md"),
       [
         "---",
         "name: demo:run",
@@ -312,38 +318,35 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
         "user-invocable: true",
         "---",
         '"${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh" --strict',
-        '[ -x "${CLAUDE_PLUGIN_ROOT:-}/skills/demo:run/scripts/run.sh" ]',
+        '[ -x "${CLAUDE_PLUGIN_ROOT:-}/skills/demo-source/scripts/run.sh" ]',
         "Run /build-plugin:item-2.",
         "Use AskUserQuestion to ask about scope.",
         "",
       ].join("\n"),
     );
     await writeFile(
-      path.join(pluginRoot, "skills", "demo:run", "references", "notes.md"),
-      "Helper lives at ${CLAUDE_PLUGIN_ROOT}/scripts/dev-server/detect-url.sh.\nUse AskUserQuestion to confirm.\n",
+      path.join(demoSource, "references", "notes.md"),
+      referenceMarkdown,
     );
     await writeFile(
-      path.join(
-        pluginRoot,
-        "skills",
-        "demo:run",
-        "references",
-        "sources-snapshot",
-        "fetched.txt",
-      ),
+      path.join(pluginRoot, "shared", "demo", "references", "notes.md"),
+      referenceMarkdown,
+    );
+    await writeFile(
+      path.join(demoSource, "references", "sources-snapshot", "fetched.txt"),
       "fetched upstream body\n",
     );
     await writeFile(
-      path.join(pluginRoot, "skills", "demo:run", "scripts", "run.sh"),
+      path.join(demoSource, "scripts", "run.sh"),
       "#!/bin/sh\necho run\n",
     );
     await writeFile(
       path.join(pluginRoot, "agents", "demo-reviewer.md"),
-      "---\nname: Demo Reviewer\ndescription: Reviews demos.\n---\nReview the demo.\n",
+      "---\nname: Demo Reviewer\ndescription: Reviews demos.\n---\nReview the demo with ${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh.\n",
     );
     await writeFile(
       path.join(pluginRoot, "commands", "demo-command.md"),
-      "---\nname: Demo Command\ndescription: Runs a demo command.\n---\nRun it.\n",
+      "---\nname: Demo Command\ndescription: Runs a demo command.\n---\nRun ${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh.\n",
     );
     await writeFile(
       path.join(pluginRoot, "commands", "00-extra-demo.md"),
@@ -385,13 +388,7 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
       );
     }
     await writeFile(
-      path.join(
-        pluginRoot,
-        "skills",
-        "demo:run",
-        "scripts",
-        "validate-plan-state.py",
-      ),
+      path.join(demoSource, "scripts", "validate-plan-state.py"),
       await readText(
         path.join(
           __dirname,
@@ -406,6 +403,7 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
         directories: [
           { path: "scripts/dev-server", executableFiles: ["./detect-url.sh"] },
           { path: "scripts/lib" },
+          { path: "shared", rewriteMarkdown: true },
         ],
         files: [
           { path: "scripts/collect-review-diff.sh", executable: true },
@@ -474,7 +472,16 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
     );
     assert.equal(
       notes,
-      `Helper lives at ${rootExpression}/scripts/dev-server/detect-url.sh.\nAsk the user directly in chat to confirm.\n`,
+      "Run $build-plugin:item-2.\n" +
+        "Use the $build-plugin:demo-reviewer skill to: check the output\n" +
+        `Helper lives at ${rootExpression}/skills/demo:run/scripts/run.sh.\n` +
+        "Ask the user directly in chat to confirm.\n",
+    );
+    assert.equal(
+      await readText(
+        path.join(built.pluginRoot, "shared", "demo", "references", "notes.md"),
+      ),
+      notes,
     );
     assert.equal(
       await pathExists(
@@ -487,14 +494,14 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
       await readText(path.join(skillsRoot, "demo:run", "scripts", "run.sh")),
       "#!/bin/sh\necho run\n",
     );
-    assert.match(
-      await readText(path.join(skillsRoot, "demo-reviewer", "SKILL.md")),
-      /^---\nname: demo-reviewer\n/,
-    );
-    assert.match(
-      await readText(path.join(skillsRoot, "demo-command", "SKILL.md")),
-      /^---\nname: demo-command\n/,
-    );
+    for (const name of ["demo-reviewer", "demo-command"]) {
+      const content = await readText(path.join(skillsRoot, name, "SKILL.md"));
+      assert.ok(content.startsWith(`---\nname: ${name}\n`));
+      assert.ok(
+        content.includes(`${rootExpression}/scripts/collect-review-diff.sh`),
+      );
+      assert.equal(hasClaudePluginRootReference(content), false);
+    }
     assert.match(
       await readText(path.join(skillsRoot, "item-2", "SKILL.md")),
       /Run the existing second item\./,
@@ -661,8 +668,18 @@ test("build refuses non-empty output roots and duplicate skill names", async () 
       buildCodexMarketplace(
         path.join(root, "duplicate"),
         emptyCodexBundle({
-          generatedSkills: [{ content: "generated", name: "same-name" }],
-          skillDirs: [{ content: "copied", name: "same-name", sourceDir }],
+          generatedSkills: [
+            { kind: "generated", content: "generated", name: "same-name" },
+          ],
+          skillDirs: [
+            {
+              kind: "source",
+              body: "copied",
+              frontmatter: {},
+              name: "same-name",
+              sourceDir,
+            },
+          ],
         }),
       ),
       /Duplicate Codex skill name: same-name/,
@@ -672,7 +689,9 @@ test("build refuses non-empty output roots and duplicate skill names", async () 
       buildCodexMarketplace(
         path.join(root, "escape"),
         emptyCodexBundle({
-          generatedSkills: [{ content: "generated", name: "../escape" }],
+          generatedSkills: [
+            { kind: "generated", content: "generated", name: "../escape" },
+          ],
         }),
       ),
       /Invalid skill name/,
