@@ -391,6 +391,16 @@
         ]
       }
     },
+    "skills/code:prune-instructions/SKILL.md": {
+      "frontmatter_sha256": "e77227fc66b8331552abd242b1fad447210712fcfbf87f10239f025230e44635",
+      "frontmatter": {
+        "name": "code:prune-instructions",
+        "description": "Shrinks a repository's agent instructions (AGENTS.md, CLAUDE.md, skills, rules, architecture and spec docs) to what earns its context. Deletes prose that restates code, turns enforceable rules into lints, types, or tests, then runs a pre-registered, blinded ablation eval and deletes text that fails its rule. Not for read-only verdicts (trackbed:code:audit-agent-config) or one mistake (trackbed:code:encode-constraint).",
+        "argument-hint": "[scope-path] [--no-eval] [--eval-dir <path>]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
     "skills/code:rebuild-assessment/SKILL.md": {
       "frontmatter_sha256": "18bff1f85bea09a2b61aea712106effa012551709e80bbf30d7b169767c2ae3a",
       "frontmatter": {

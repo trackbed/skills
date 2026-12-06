@@ -280,6 +280,26 @@
       ]
     },
     {
+      "id": "prune-instructions-report",
+      "paths": [".context/prune-instructions/*/REPORT.md"],
+      "produced_by": "code:prune-instructions",
+      "stage": "An instruction prune left uncommitted checks and deletions, with a report of what the ablation kept and dropped.",
+      "next": [
+        {
+          "skill": "verify:run",
+          "when": "confirm the new checks and the pruned text pass the full verification"
+        },
+        {
+          "skill": "pr:create",
+          "when": "publish the pruning as a Pull Request"
+        },
+        {
+          "skill": "code:encode-constraint",
+          "when": "give a blocked rule the full constraint treatment"
+        }
+      ]
+    },
+    {
       "id": "wayfinder-map",
       "paths": [".context/wayfinder/*/MAP.md"],
       "produced_by": "discovery:wayfinder",
