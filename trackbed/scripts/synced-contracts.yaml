@@ -1825,6 +1825,7 @@
       "trackbed:code:optimize": "(experimental) Run repeatable, metric-driven optimization experiments when a measurable outcome needs variants instead of guess-and-check.",
       "trackbed:code:outside-view": "Rate a codebase with unprimed raters to surface unknown-unknown quality problems, especially in AI-engineered code.",
       "trackbed:code:plan-to-pr": "Implement one self-contained `PR_PLAN_*.md` on a fresh branch, then review, verify, and optionally ship it as a PR.",
+      "trackbed:code:prune-instructions": "Turn enforceable agent rules into checks, then delete instruction text that a pre-registered, blinded ablation eval shows does not help.",
       "trackbed:code:rebuild-assessment": "Ask whether the product would be built the same way today: research each implementation decision on the web and get a keep, refactor, or rebuild verdict.",
       "trackbed:code:refactor-opportunities": "Find refactoring candidates, tech debt, and implicit state machines in a repo, PR, path, or feature, or before a change (`--for`); `--ranked` ranks weaknesses.",
       "trackbed:code:refactor-pass": "Simplify recent changes and clean up AI slop slice by slice without changing behavior; `--rewrite` redoes mediocre recent work properly.",

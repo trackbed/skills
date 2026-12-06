@@ -83,6 +83,11 @@
       "path": "trackbed/skills/code:plan-to-pr/SKILL.md"
     },
     {
+      "name": "trackbed:code:prune-instructions",
+      "invocation": "User",
+      "path": "trackbed/skills/code:prune-instructions/SKILL.md"
+    },
+    {
       "name": "trackbed:code:rebuild-assessment",
       "invocation": "User",
       "path": "trackbed/skills/code:rebuild-assessment/SKILL.md"

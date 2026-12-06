@@ -469,6 +469,7 @@ Each row gives a one-line summary. The full description lives in the skill's `SK
 | Find refactoring candidates or tech debt | `/trackbed:code:refactor-opportunities`, or add `--for <spec>` before building a planned change |
 | Decide whether to keep, refactor, or rebuild a product, with web research on what you would choose today | `/trackbed:code:rebuild-assessment` |
 | Stop agents from repeating a mistake by turning it into a type, lint rule, or check | `/trackbed:code:encode-constraint` |
+| Cut agent instructions to the text that measurably helps, turning enforceable rules into checks first | `/trackbed:code:prune-instructions` |
 | Upgrade a framework or library | `/trackbed:code:migrate` |
 | Explain a system or change visually | `/trackbed:visual:explain` |
 | Decide on findings, tradeoffs, or whatever is still waiting on me, in a document that records my choices | `/trackbed:visual:decisions` |
@@ -573,6 +574,7 @@ Plan-driven implementation, migrations, deprecations, design and security guidan
 | `/trackbed:code:optimize` | User | `[spec.yaml \| optimization goal] [--auto]` | (experimental) Run repeatable, metric-driven optimization experiments when a measurable outcome needs variants instead of guess-and-check. |
 | `/trackbed:code:refactor-pass` | User | `[scope ... \| --rewrite]` | Simplify recent changes and clean up AI slop slice by slice without changing behavior; `--rewrite` redoes mediocre recent work properly. |
 | `/trackbed:code:encode-constraint` | User | `[mistake description \| path:line example \| review comment]` | Turn an observed agent mistake or review nit into a type, lint rule, or check that rejects it, proven to fail on the mistake and pass on the repository. |
+| `/trackbed:code:prune-instructions` | User | `[scope-path] [--no-eval] [--eval-dir <path>]` | Turn enforceable agent rules into checks, then delete instruction text that a pre-registered, blinded ablation eval shows does not help. |
 
 #### Audits
 
