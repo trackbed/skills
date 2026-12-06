@@ -1099,13 +1099,10 @@
         "auto mode carries the invocation through the backup-protected local reset without prompting",
         "has no invocation-owned creation provenance",
         "invoke `trackbed:verify:run`",
-        "gh pr view --json reviewDecision",
-        "gh api --paginate \"repos/{owner}/{repo}/pulls/{pr-number}/reviews\"",
-        "gh api --paginate \"repos/{owner}/{repo}/pulls/{pr-number}/comments\"",
-        "gh api --paginate \"repos/{owner}/{repo}/issues/{pr-number}/comments\"",
-        "reviewThreads(first: 100, after: $endCursor)",
-        "include each thread's `id` and `isResolved`",
-        "pageInfo { hasNextPage endCursor }",
+        "python3 \"{review-feedback-helper}\" -- \"{pull-request-url}\"",
+        "Require a successful full read with `.pr.reviewDecision`, `.reviews`, `.inline_comments`, `.issue_comments`, and `.threads`.",
+        "Join all thread comment IDs from `.threads[].comments.nodes[].id` to REST inline comments' `node_id`",
+        "Treat a helper failure, missing page, malformed response, duplicate or unmatched inline comment",
         "unavailable `isResolved`",
         "no `CHANGES_REQUESTED`",
         "direct the next invocation to `{fix-ci-invocation}`",
@@ -1113,6 +1110,20 @@
         "## Caller Hooks",
         "an unbound hook is a blocker",
         "git ls-remote --heads origin \"refs/heads/{work-branch}\""
+      ]
+    },
+    {
+      "name": "linear-issue-to-pr-feedback-helper-path",
+      "path": "trackbed/skills/linear:issue-to-pr/SKILL.md",
+      "contains": [
+        "`${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py` as `{review-feedback-helper}`"
+      ]
+    },
+    {
+      "name": "code-plan-to-pr-feedback-helper-path",
+      "path": "trackbed/skills/code:plan-to-pr/SKILL.md",
+      "contains": [
+        "`${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py` as `{review-feedback-helper}`"
       ]
     },
     {

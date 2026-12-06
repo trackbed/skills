@@ -70,7 +70,7 @@ Defaults: `CREATE_DRAFT_REVIEW=false`, `CLARITY_CHECK=on`, `CODE_ONLY=false`, `P
 
 ## Step 1: Preflight
 
-Confirm tooling before any GitHub call.
+Confirm tooling before any GitHub call. Use Python 3 for the shared helper `${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py`.
 
 ```bash
 command -v gh > /dev/null || {
@@ -107,9 +107,7 @@ PR_JSON=""
 CURRENT_BRANCH=$(git branch --show-current 2> /dev/null || true)
 
 if [ -z "${PR_SELECTOR:-}" ] && [ -n "$CURRENT_BRANCH" ]; then
-  BRANCH_PR_JSON=$(gh pr view \
-    --json number,url,title,body,author,state,baseRefName,baseRefOid,headRefName,headRefOid,additions,deletions,changedFiles,reviewDecision,reviewRequests \
-    2> /dev/null || true)
+  BRANCH_PR_JSON=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py" --context-only --include-base-oid 2> /dev/null | jq -r '.pr // empty' || true)
 
   if [ -n "$BRANCH_PR_JSON" ]; then
     BRANCH_AUTHOR=$(printf '%s' "$BRANCH_PR_JSON" | jq -r '.author.login')
@@ -141,12 +139,10 @@ Fetch the PR context unless it was already resolved from the current branch:
 
 ```bash
 if [ -z "$PR_JSON" ]; then
-  PR_JSON=$(gh pr view ${PR_SELECTOR:+"$PR_SELECTOR"} \
-    --json number,url,title,body,author,baseRefName,baseRefOid,headRefName,headRefOid,additions,deletions,changedFiles,reviewDecision) \
-    || {
-      echo "PR not found. Pass a PR number or URL." >&2
-      exit 1
-    }
+  PR_JSON=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py" --context-only --include-base-oid -- "$PR_SELECTOR" | jq -e .pr) || {
+    echo "PR not found. Pass a PR number or URL." >&2
+    exit 1
+  }
 fi
 
 PR_NUMBER=$(printf '%s' "$PR_JSON" | jq -r '.number')

@@ -4,56 +4,13 @@ Use this adapter only after the standard or team-mode workflow selects the onlin
 
 ## Fetch every page
 
-Resolve the PR from the URL in the arguments or chat when present, otherwise from the current branch, then set `OWNER`, `REPO`, and `PR_NUMBER`. All calls are reads.
+Set `PR_URL` from the selected URL in the arguments or chat. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py" -- "$PR_URL"`, or omit the selector to use the current branch. Read `.inline_comments` for REST anchors and reply IDs, `.reviews` for review summaries and states, `.issue_comments` for general feedback, and `.threads` for GraphQL comment nodes and thread state.
 
-**Inline review comments (REST)** — comment IDs, node IDs, `path`, `line`, `original_line`, `in_reply_to_id`, `body`, `user.login`, and `html_url`:
-
-```bash
-gh api --paginate --slurp "repos/$OWNER/$REPO/pulls/$PR_NUMBER/comments"
-```
-
-**Review summaries (REST)** — review bodies and states that are not anchored to a line:
-
-```bash
-gh api --paginate --slurp "repos/$OWNER/$REPO/pulls/$PR_NUMBER/reviews"
-```
-
-**General PR comments (REST)** — top-level discussion outside the review API:
-
-```bash
-gh api --paginate --slurp "repos/$OWNER/$REPO/issues/$PR_NUMBER/comments"
-```
-
-`--slurp` wraps every page in one outer array; flatten it into one list, for example with `jq 'add // []'`, so no page is read on its own. Check each `gh` exit status before flattening: a failed call still prints a JSON error array, so a non-zero exit, or a flattened result that is not an array, is a failed call.
-
-**Review threads (GraphQL)** — thread IDs, resolution state, and outdated state:
-
-```bash
-gh api graphql -f owner="$OWNER" -f name="$REPO" -F number="$PR_NUMBER" -f query='
-query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
-  repository(owner: $owner, name: $name) {
-    pullRequest(number: $number) {
-      reviewThreads(first: 100, after: $cursor) {
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          id
-          isResolved
-          isOutdated
-          comments(first: 1) { nodes { id } }
-        }
-      }
-    }
-  }
-}'
-```
-
-While `hasNextPage` is true, repeat the query with `-f cursor="<endCursor>"` until every thread is fetched. Every page must succeed; a failed GraphQL page triggers **Resolution state unavailable** below.
-
-A failed, truncated, or unparsable REST call is a blocker, not an empty result. Stop and report which call failed; never resolve a partial comment set as if it were complete.
+If the helper exits 3, rerun it with `--rest-only` before the `--` separator and apply **Resolution state unavailable** below. A context or REST failure is a blocker, not an empty result. Stop and report the error. Use only successful output.
 
 ## Group comments into threads
 
-1. Group REST inline comments by `in_reply_to_id`: a root comment has none, and each reply points to its root. The query above fetches only each thread's first comment, so replies come from REST.
+1. Group REST inline comments by `in_reply_to_id`: a root comment has none, and each reply points to its root.
 2. Match each root comment to its GraphQL thread by node ID: the root's REST `node_id` equals the ID of the thread's first comment.
 3. Treat each review summary with a non-empty body as its own item, and each general PR comment as its own item. Skip empty approval or comment shells.
 

@@ -198,7 +198,7 @@ Capture the returned gut-check counts, review profile, active and skipped gates,
 
 If `SHIP_MODE=false`, stop without invoking artifact cleanup or `trackbed:pr:create`. Report that implementation, review, and verification are complete with the Step 5 report, whose review-ready status block carries the exact handoff commands on its `Next:` and `Then:` lines.
 
-If `SHIP_MODE=true`, resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/pr-shipping-contract.md` as `{pr-shipping-contract}`, read `references/shipping-contract.md` for this workflow's hook bindings, then read `{pr-shipping-contract}` and follow it completely with those bindings. That contract owns the complete order; in summary:
+If `SHIP_MODE=true`, resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/pr-shipping-contract.md` as `{pr-shipping-contract}` and `${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py` as `{review-feedback-helper}`. Read `references/shipping-contract.md` for this workflow's hook bindings, then read `{pr-shipping-contract}` and follow it with those bindings and the resolved helper path. That contract owns the complete order; in summary:
 
 1. Recheck that no Pull Request appeared for the issue branch and that the remote branch is still absent.
 2. Invoke `trackbed:workflow:cleanup-artifacts --auto` to retire current-project disposable workflow artifacts.

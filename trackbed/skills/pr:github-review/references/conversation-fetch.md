@@ -2,69 +2,11 @@
 
 How to pull the existing comments on a PR and classify them from the **reviewer's seat** (you are reviewing someone else's PR, not authoring it). All operations in this reference are reads. `gh` and `jq` were confirmed in Preflight.
 
-Set the repository and actor context from values already resolved earlier:
-
-```bash
-OWNER="${PR_NWO%%/*}"
-REPO="${PR_NWO#*/}"
-# SELF (your login) and AUTHOR (the PR author's login) are already set.
-```
-
 ## 1. Fetch the data
 
-Use the shared review-thread location reference resolved in Step 7 for the required anchor fields, submission filter, and code reads.
+Use the shared review-thread location reference resolved in Step 7 for the anchor fields, submission filter, and code reads. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py" -- "$PR_URL"`. Use `.inline_comments` for REST anchors and reply IDs, `.threads` for GraphQL comment nodes and resolution metadata (including `resolvedBy.login`), `.issue_comments` for general discussion (including `minimized`), and `.reviews` for prior reviews and their states.
 
-**Inline review comments (REST)** — retain the shared anchor fields, stable IDs, node IDs, `in_reply_to_id`, `user.login`, `user.type`, and `html_url`:
-
-```bash
-gh api --paginate "repos/$OWNER/$REPO/pulls/$PR_NUMBER/comments"
-```
-
-**Review threads (GraphQL)** — thread IDs, resolution state, and per-comment authors. Match to REST comments by node ID (`REST.node_id` == `GraphQL.id`):
-
-```bash
-gh api graphql -f owner="$OWNER" -f name="$REPO" -F number="$PR_NUMBER" -f query='
-query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
-  repository(owner: $owner, name: $name) {
-    pullRequest(number: $number) {
-      reviewThreads(first: 100, after: $cursor) {
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          id
-          isResolved
-          resolvedBy { login }
-          isOutdated
-          path
-          diffSide
-          startDiffSide
-          line
-          startLine
-          originalLine
-          originalStartLine
-          subjectType
-          comments(first: 100) {
-            nodes { id url body createdAt state author { login __typename } }
-          }
-        }
-      }
-    }
-  }
-}'
-```
-
-Repeat with the returned `endCursor` while `hasNextPage` is true.
-
-**General PR comments (REST)** — top-level discussion not anchored to a line. Retain `id`, `user.login`, `user.type`, `html_url`, and `minimized`, which is `null` for a visible comment and an object with a `reason` for a comment GitHub hides:
-
-```bash
-gh api --paginate "repos/$OWNER/$REPO/issues/$PR_NUMBER/comments"
-```
-
-**Prior reviews (REST)** — summary-level review verdicts, including your own standing decision:
-
-```bash
-gh api --paginate "repos/$OWNER/$REPO/pulls/$PR_NUMBER/reviews"
-```
+If the helper exits 3, rerun it with `--rest-only` before the `--` separator. Stop on any context or REST failure and use the Step 8 cleanup path. Use only successful output.
 
 **GraphQL fallback.** If GraphQL fails but REST succeeds, resolution state is unknown. Continue REST-only: group inline comments by `in_reply_to_id` (root comments have none), mark each thread `Resolution: unknown — GraphQL unavailable`, and never assume a thread is resolved. If `--all-threads` was not set, say plainly that the resolved-thread filter cannot be applied without GraphQL and include all threads; still drop hidden general comments, which REST reports.
 

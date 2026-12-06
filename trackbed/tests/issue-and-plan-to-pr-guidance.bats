@@ -443,7 +443,7 @@
     grep -qF "headRefOid" "$shared_contract"
     grep -qF "gh pr checks --json name,state,bucket,link,workflow" "$shared_contract"
     grep -qF "no checks reported" "$shared_contract"
-    grep -qF "reviewThreads(first: 100, after: \$endCursor)" "$shared_contract"
+    grep -qF "python3 \"{review-feedback-helper}\" -- \"{pull-request-url}\"" "$shared_contract"
     grep -qF "trackbed:verify:run" "$shared_contract"
     grep -qF "exact frozen sentinel-last \`--requirements {work-requirements}\` block" "$shared_contract"
     grep -qF "JSON-decode the returned \`Requirements JSON\` field" "$shared_contract"
