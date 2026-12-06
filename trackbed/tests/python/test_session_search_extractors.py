@@ -362,7 +362,7 @@ runpy.run_path(script_path, run_name="__main__")
         preamble = (
             "<system-reminder>Earlier context</system-reminder>"
             "<system_instruction>Workspace setup\n"
-            "<system_instruction>Example instructions</system_instruction>\n"
+            '<system_instruction source="example">Example instructions</system_instruction>\n'
         )
         tail = "/trackbed:ignored\n</system_instruction>\n" + prompt
         for platform, events in (
@@ -395,11 +395,13 @@ runpy.run_path(script_path, run_name="__main__")
                 self.assertIn(f"[user] {prompt}\n", skeleton.stdout)
                 self.assertNotIn("Workspace setup", skeleton.stdout)
 
-                metadata = self.run_script("extract-metadata.py", "", "--keyword", "revised page,workspace setup", path)
+                metadata = self.run_script(
+                    "extract-metadata.py", "", "--keyword", "revised page,workspace setup,trackbed:ignored", path
+                )
                 self.assertEqual(metadata.returncode, 0, metadata.stderr)
                 self.assertEqual(
                     json.loads(metadata.stdout.splitlines()[0])["keyword_matches"],
-                    {"revised page": 1, "workspace setup": 0},
+                    {"revised page": 1, "workspace setup": 0, "trackbed:ignored": 0},
                 )
 
                 _, usage = self.run_skill_usage(session, "trackbed:qa", "trackbed:ignored")
@@ -880,26 +882,25 @@ runpy.run_path(script_path, run_name="__main__")
             self.assertEqual(records[-1]["files_matched"], 3)
             self.assertNotIn("CAFÉ", result.stdout)
 
-    def test_metadata_keeps_keyword_matches_before_malformed_claude_text(self):
-        event = {
-            "type": "user",
-            "gitBranch": "main",
-            "sessionId": "claude-malformed-text",
-            "message": {
-                "content": [
-                    {"type": "text", "text": "<system_instruction>host context</system_instruction>\nneedle"},
-                    {"type": "text", "text": 42},
-                ]
-            },
-        }
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "session.jsonl"
-            path.write_text(json.dumps(event) + "\n", encoding="utf-8")
-            result = self.run_script("extract-metadata.py", "", "--keyword", "needle,host context", path)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        session, summary = map(json.loads, result.stdout.splitlines())
-        self.assertEqual(session["keyword_matches"], {"needle": 1, "host context": 0})
-        self.assertEqual(summary["parse_errors"], 1)
+    def test_metadata_counts_only_checked_user_text_before_malformed_claude_blocks(self):
+        for text, expected_matches in (
+            ("<system_instruction>host context</system_instruction>\nneedle", [{"needle": 1, "host context": 0}]),
+            ("<system_instruction>host context", []),
+        ):
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as directory:
+                event = {
+                    "type": "user",
+                    "gitBranch": "main",
+                    "sessionId": "claude-malformed-text",
+                    "message": {"content": [{"type": "text", "text": text}, {"type": "text", "text": 42}]},
+                }
+                path = Path(directory) / "session.jsonl"
+                path.write_text(json.dumps(event) + "\n", encoding="utf-8")
+                result = self.run_script("extract-metadata.py", "", "--keyword", "needle,host context", path)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                *sessions, summary = map(json.loads, result.stdout.splitlines())
+                self.assertEqual([session["keyword_matches"] for session in sessions], expected_matches)
+                self.assertEqual(summary["parse_errors"], 1)
 
     def test_metadata_finds_resumed_claude_sessions_past_a_long_preamble(self):
         preamble = "".join(

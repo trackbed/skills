@@ -36,7 +36,7 @@ _HOST_WRAPPER_OPEN = re.compile(rf"<({'|'.join(_HOST_WRAPPER_TAGS)})(?:\s[^<>]*)
 _HOST_WRAPPER_CLOSE = {
     tag: re.compile(f"</{tag}>", re.IGNORECASE | re.ASCII) for tag in _HOST_WRAPPER_TAGS if tag != _CONDUCTOR_TAG
 }
-_CONDUCTOR_BOUNDARY = re.compile(rf"</?{_CONDUCTOR_TAG}>", re.IGNORECASE | re.ASCII)
+_CONDUCTOR_BOUNDARY = re.compile(rf"<{_CONDUCTOR_TAG}(?:\s[^<>]*)?>|</{_CONDUCTOR_TAG}>", re.IGNORECASE | re.ASCII)
 
 
 class TranscriptShapeError(ValueError):
@@ -244,14 +244,22 @@ def user_text(event: JsonObject, platform: Platform, *, strict: bool = True) -> 
 
 def _conductor_end(text: str, start: int) -> int | None:
     depth = 1
+    last_close = None
     for boundary in _CONDUCTOR_BOUNDARY.finditer(text, start):
-        depth += -1 if boundary[0].startswith("</") else 1
-        if depth == 0:
-            return boundary.end()
-    return None
+        if text[boundary.start() - 1] == "`" and text.startswith("`", boundary.end()):
+            continue
+        if boundary[0].startswith("</"):
+            last_close = boundary.end()
+            depth -= 1
+            if depth == 0:
+                return last_close
+        else:
+            depth += 1
+    # Fall back to the runtime's final-marker rule for an unpaired opener in the preamble.
+    return last_close
 
 
-def _prompt_ranges(text: str, *, user_prompt: bool) -> list[tuple[int, int]]:
+def _prompt_ranges(text: str, *, user_prompt: bool, truncated: bool = False) -> list[tuple[int, int]]:
     """Identify the spans to keep before formatting them as text or blocks."""
     ranges: list[tuple[int, int]] = []
     end = 0
@@ -275,6 +283,8 @@ def _prompt_ranges(text: str, *, user_prompt: bool) -> list[tuple[int, int]]:
             closer = _HOST_WRAPPER_CLOSE[tag].search(text, opener.end())
             close = closer.end() if closer is not None else None
         if close is None:
+            if tag == _CONDUCTOR_TAG and truncated:
+                return []
             # An unclosed wrapper stays as text. Skip further searches for this tag.
             unmatched.add(tag)
             continue
@@ -288,10 +298,11 @@ def _prompt_ranges(text: str, *, user_prompt: bool) -> list[tuple[int, int]]:
     return ranges
 
 
-def strip_host_wrappers(text: str, *, user_prompt: bool = True) -> str:
-    """Remove host blocks, applying the Conductor preamble rule only to prompts."""
+def strip_host_wrappers(text: str, *, user_prompt: bool = True, truncated: bool = False) -> str:
+    """Remove host blocks, including a partial preamble when the prompt was truncated."""
     separator = " " if user_prompt else ""
-    return separator.join(text[start:end] for start, end in _prompt_ranges(text, user_prompt=user_prompt))
+    ranges = _prompt_ranges(text, user_prompt=user_prompt, truncated=truncated)
+    return separator.join(text[start:end] for start, end in ranges)
 
 
 def strip_host_wrappers_from_blocks(blocks: list[str]) -> list[str]:

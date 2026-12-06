@@ -82,6 +82,19 @@ class TranscriptsTests(unittest.TestCase):
         self.assertEqual(transcripts.strip_host_wrappers(prompt), prompt)
         self.assertEqual(
             transcripts.strip_host_wrappers(
+                "<system_instruction>Conductor quotes <system_instruction> here.</system_instruction>" + prompt
+            ),
+            prompt,
+        )
+        quoted_prompt = prompt + " Explain `</system_instruction>`."
+        self.assertEqual(
+            transcripts.strip_host_wrappers(
+                "<system_instruction>Conductor quotes `<system_instruction>` here.</system_instruction>" + quoted_prompt
+            ),
+            quoted_prompt,
+        )
+        self.assertEqual(
+            transcripts.strip_host_wrappers(
                 "Keep <system-reminder> literal. <task-notification>Noise</task-notification>"
             ),
             "Keep <system-reminder> literal.  ",

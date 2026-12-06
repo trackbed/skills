@@ -242,15 +242,17 @@ def _iter_user_assistant_text(
                             yield strip_host_wrappers(content)
                         elif content is not None:
                             texts = []
+                            truncated = False
                             for block in object_list_field(message, "content"):
                                 if block.get("type") == "text":
                                     try:
                                         texts.append(string_field(block, "text"))
                                     except TranscriptShapeError:
                                         diagnostics.record_parse_error()
+                                        truncated = True
                                         break
                             if texts:
-                                yield strip_host_wrappers("\n".join(texts))
+                                yield strip_host_wrappers("\n".join(texts), truncated=truncated)
                         continue
                     if event_type == "assistant":
                         message = object_field(obj, "message")
