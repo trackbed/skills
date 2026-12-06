@@ -31,7 +31,7 @@ Rebase every open Pull Request of the current user whose head branch is checked 
 
    Shell state does not persist between tool calls, so carry the printed `PLAN_FILE` path into the later steps.
 
-2. **Show the plan.** Print `BATCH PLAN` on its own line, then one Markdown table with PR, branch, base, worktree, action, and reason for every row. If no row has action `rebase`, report that nothing needs rebasing, remove the plan file, and stop.
+2. **Show the plan.** Print `BATCH PLAN` on its own line, then one Markdown table with PR, branch, base, worktree, action, and reason for every row. If no row has action `rebase`, report that the plan contains no eligible worktrees and name any worktrees whose Git state could not be checked (`operation check failed`). In that case, remove the plan file and stop.
 
 3. **Confirm once.** Unless `FORCE_PUSH_MODE=true`, use `AskUserQuestion` once:
 

@@ -7,6 +7,7 @@ setup() {
 	SHARED="$REPO_ROOT/shared/git/references/stack-operations.md"
 	STACK_SKILL="$REPO_ROOT/skills/pr:stack/SKILL.md"
 	REBASE_SKILL="$REPO_ROOT/skills/pr:rebase/SKILL.md"
+	IN_PROGRESS_CHECK="$REPO_ROOT/scripts/lib/git_operations.py"
 	TMP_DIR="$(mktemp -d)"
 	BIN_DIR="$TMP_DIR/bin"
 	mkdir -p "$BIN_DIR"
@@ -161,15 +162,6 @@ prepare_linked_worktree() {
 	init_test_git_repo "$TMP_DIR/main"
 	cd "$TMP_DIR/main"
 	git worktree add -q -b topic "$TMP_DIR/linked" >/dev/null 2>&1
-	IN_PROGRESS_CHECK="$TMP_DIR/in-progress.sh"
-	python3 - "$REBASE_SKILL" "$IN_PROGRESS_CHECK" <<'PY'
-from pathlib import Path
-import sys
-text = Path(sys.argv[1]).read_text()
-section = text.split("**Check for rebase/merge in progress:**", 1)[1]
-block = section.split("```bash\n", 1)[1].split("```", 1)[0]
-Path(sys.argv[2]).write_text("\n".join(line.removeprefix("   ") for line in block.splitlines()) + "\n")
-PY
 }
 
 @test "pr:rebase detects a paused rebase inside a linked worktree" {
@@ -177,7 +169,7 @@ PY
 	cd "$TMP_DIR/linked"
 	[ -f .git ]
 
-	run bash "$IN_PROGRESS_CHECK"
+	run python3 "$IN_PROGRESS_CHECK"
 	[ "$status" -eq 0 ]
 
 	printf 'topic\n' >tracked.txt
@@ -188,16 +180,16 @@ PY
 	run git rebase other
 	[ "$status" -ne 0 ]
 
-	run bash "$IN_PROGRESS_CHECK"
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"In progress: rebase-merge"* ]] || false
+	run python3 "$IN_PROGRESS_CHECK"
+	[ "$status" -eq 3 ]
+	[[ "$output" == *"Git operation in progress (rebase)"* ]] || false
 
 	cd "$TMP_DIR"
-	run bash "$IN_PROGRESS_CHECK"
-	[ "$status" -eq 1 ]
-	[[ "$output" != *"In progress"* ]] || false
-	grep -qF "If it exits 1, stop. When it printed \`In progress\`, use this error; otherwise report Git's message:" "$REBASE_SKILL"
-	! grep -qF 'ls -d .git/' "$REBASE_SKILL" || false
+	run python3 "$IN_PROGRESS_CHECK"
+	[ "$status" -eq 2 ]
+	[[ "$output" == *"rev-parse --git-path failed"* ]] || false
+	grep -qF 'Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/git_operations.py"`' "$REBASE_SKILL"
+	grep -qF 'On any nonzero exit, stop' "$REBASE_SKILL"
 }
 
 @test "pr:rebase detects a paused merge inside a linked worktree" {
@@ -211,9 +203,9 @@ PY
 	run git merge other
 	[ "$status" -ne 0 ]
 
-	run bash "$IN_PROGRESS_CHECK"
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"In progress: MERGE_HEAD"* ]] || false
+	run python3 "$IN_PROGRESS_CHECK"
+	[ "$status" -eq 3 ]
+	[[ "$output" == *"Git operation in progress (merge)"* ]] || false
 }
 
 @test "pr:rebase stack path stops with a reason on every other gh-stack failure" {

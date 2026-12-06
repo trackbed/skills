@@ -378,6 +378,8 @@ New work starts from the repository's workbench branch. Set it with `git config 
 
 Before a stack `rebase` or `sync` changes a branch checked out in another Conductor workspace, `/trackbed:pr:stack` and `/trackbed:pr:rebase` name that workspace and wait for your confirmation. They resolve conflicts where gh-stack paused them and pass `--accept-base-change` only when you approve it.
 
+PR creation and rebasing check for unfinished Git operations in the worktree. See [the shipping guide](trackbed/docs/shipping.md#unattended-by-default).
+
 ### Inspect and test a live app
 
 ```bash

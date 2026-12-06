@@ -6,7 +6,7 @@ Use it when your branch is ready and has no Pull Request yet. It commits your un
 
 - `gh` is installed and authenticated, and the repository has an `origin` remote.
 - The branch has changes compared with the base branch, committed or not. It has no open Pull Request and is not part of a stack.
-- No merge, rebase, cherry-pick, or revert is in progress.
+- Finish or abort any unfinished Git operation before creating the Pull Request. Use `git bisect reset` to end a bisect.
 
 ## Options
 

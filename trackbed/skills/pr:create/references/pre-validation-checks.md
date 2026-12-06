@@ -80,27 +80,9 @@ Then run /trackbed:pr:create again.
 
 **Action:** Abort.
 
-## 1.4 Rebase/Merge In Progress Check
+## 1.4 Unfinished Git Operation Check
 
-Resolve each marker through Git, because `.git` is a file in a linked worktree such as a Conductor workspace and the markers live under `.git/worktrees/<name>/`:
-
-```bash
-git rev-parse --git-path rebase-merge --git-path rebase-apply --git-path MERGE_HEAD \
-  --git-path CHERRY_PICK_HEAD --git-path REVERT_HEAD
-```
-
-**If any returned path exists:**
-
-```
-Error: [Rebase/Merge/Cherry-pick/Revert] operation in progress.
-
-To continue: git [rebase/merge/cherry-pick/revert] --continue
-To abort: git [rebase/merge/cherry-pick/revert] --abort
-
-Resolve the in-progress operation, then run /trackbed:pr:create again.
-```
-
-**Action:** Abort.
+On `operation_in_progress`, name the operations in `details.operations` and ask the user to finish or abort the operation before running `/trackbed:pr:create` again. Use `git <operation> --continue` or `git <operation> --abort` for merge, rebase, cherry-pick, revert, and am. For a bisect, use `git bisect reset`. If the check reports only `sequencer`, use `git status --long`. If Git gives no operation name, report that the sequencer is still present.
 
 ## 1.5 Remote Configuration Check
 

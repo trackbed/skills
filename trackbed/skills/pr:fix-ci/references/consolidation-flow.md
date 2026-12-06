@@ -11,7 +11,7 @@ If `AUTO_MODE=true`, do not offer "Keep separate". Before any automated rebase, 
 
 If neither can be confirmed safely, stop with `MISSING REQUIREMENT: automated consolidation rewrites history; confirm collaborator coordination or rerun with --no-consolidate`. Do not rebase, force-push, or silently preserve separate fix commits.
 
-For stacks, capture and prepare a fresh frozen snapshot under `stack-rewrite-safety.md` before this phase's fetches or history edits, after the existing cross-worktree confirmation. Never reuse a snapshot from an earlier published iteration.
+For stacks, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/git_operations.py"` in the current worktree. On any nonzero exit, stop and report its message. Then capture and prepare a fresh frozen snapshot under `stack-rewrite-safety.md` before this phase's fetches or history edits, after the existing cross-worktree confirmation. Never reuse a snapshot from an earlier published iteration.
 
 Before any fetch or rewrite in this phase, capture the single-branch publication precondition below when `IN_STACK=false`. Keep these values unchanged through the push, including after later fetches; never refresh the lease to make a rejected push succeed. A lookup failure, absent remote branch, or ambiguous response stops before rewriting.
 

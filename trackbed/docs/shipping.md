@@ -145,6 +145,9 @@ These five skills run in auto mode when you type them. Pass `--manual` to keep t
 - During conflict resolution, rebase tries the owning generator in a scratch copy of the staged inputs. It imports verified outputs and checks that lockfile resolutions preserve the branch's intended changes. Conflicts that cannot be regenerated safely follow the usual red-flag rules.
 - `/trackbed:pr:fix-ci --no-consolidate` also turns off auto mode, so `--ship` never rebases an open Pull Request without your `--rebase` flag or your answer; `--manual` asks every time.
 - `--check`, `--all-open`, and `--scope-plan` keep their own gates.
+
+PR creation, single and batch rebases, issue-to-PR preflight, and CI-fix rewrites check the worktree for an unfinished merge, rebase, cherry-pick, revert, bisect, or `git am`. Finish or abort the operation before retrying. Batch rebase skips only the affected worktree.
+
 - The default covers only the message being answered: a slash command or `$` mention at its start, or the skill's name later in it when your wording asks for a run. A saved prompt your host sends as your message counts too. The parent delegations each skill names keep the gates their own flags select.
 - A mention that only discusses the skill, a request from an earlier message, and a request that arrives through another agent, including a subagent that preloads the skill or a Conductor message that another chat sent, do not. In those cases, and when the model picks one of these skills for a request that does not name it, the skill behaves as `--manual`, or as `--no-update` for `trackbed:pr:generate-description`.
 

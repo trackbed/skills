@@ -53,6 +53,16 @@
   [ "$skip_line" -lt "$watch_line" ]
 }
 
+@test "fix-ci checks the current worktree before staging a stack fix" {
+  local step
+  local guard
+  local stage
+  step="$(sed -n '/^### Step 8:/,/^### Step 8b:/p' "$BATS_TEST_DIRNAME/../skills/pr:fix-ci/SKILL.md")"
+  guard="$(grep -n 'git_operations\.py' <<<"$step" | cut -d: -f1)"
+  stage="$(grep -n '^git add ' <<<"$step" | cut -d: -f1)"
+  [ "$guard" -lt "$stage" ]
+}
+
 @test "fix-ci --rebase and auto mode settle the rebase question without asking by default" {
   local skill_text
   local rebase_line
@@ -141,6 +151,7 @@
 @test "fixup and consolidation call the packaged rewrite helper" {
   for flow in fixup-flow consolidation-flow; do
     local reference="$BATS_TEST_DIRNAME/../skills/pr:fix-ci/references/$flow.md"
+    grep -F 'git_operations.py"` in the current worktree. On any nonzero exit, stop and report its message. Then capture and prepare' "$reference"
     grep -F 'rewrite.py" prepare --mode' "$reference"
     grep -F 'rewrite.py" publish --state "$REWRITE_STATE"' "$reference"
     ! grep -E '^```(bash|sh|shell|zsh)' "$reference" || false

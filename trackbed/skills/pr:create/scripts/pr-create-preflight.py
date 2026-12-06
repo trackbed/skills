@@ -33,6 +33,7 @@ JsonDict = Dict[str, Any]
 Codes = Tuple[int, ...]
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from git_operations import git_operations  # noqa: E402
 from review_process import noninteractive_environment, object_id_pattern, parse_ls_remote_ref, run_bounded  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -50,13 +51,6 @@ HOST_RE = re.compile(r"[A-Za-z0-9.-]+(:[0-9]+)?")
 LINEAR_OVERRIDE_RE = re.compile(r"[A-Za-z0-9]+-[0-9]+")
 # Match a complete alphanumeric team token with a letter; exclude dotted numeric version suffixes.
 LINEAR_BRANCH_RE = re.compile(r"(?<![A-Z0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]+-[0-9]+(?![A-Z0-9]|\.[0-9])", re.IGNORECASE)
-GIT_OPERATIONS = (
-    ("rebase-merge", "rebase"),
-    ("rebase-apply", "rebase"),
-    ("MERGE_HEAD", "merge"),
-    ("CHERRY_PICK_HEAD", "cherry-pick"),
-    ("REVERT_HEAD", "revert"),
-)
 PR_FIELDS = "number,url,state,headRefName"
 COMMIT_LIMIT = 100
 INCLUDE_COMMIT_SUBJECT = "Include uncommitted changes for PR creation"
@@ -173,11 +167,10 @@ def step_1(facts: JsonDict) -> Path:
     unmerged = sorted({line.split("\t", 1)[-1] for line in text(git(root, "ls-files", "-u")).splitlines()})
     if unmerged:
         raise blocked("merge_conflict", "Merge conflict detected.", {"conflicted_paths": unmerged})
-    query = [part for marker, _ in GIT_OPERATIONS for part in ("--git-path", marker)]
-    locations = text(git(root, "rev-parse", *query)).splitlines()
-    if len(locations) != len(GIT_OPERATIONS):
-        raise blocked("git_failed", "git rev-parse --git-path returned an unexpected number of paths.")
-    in_progress = sorted({op for (_, op), path in zip(GIT_OPERATIONS, locations) if os.path.lexists(root / path)})
+    try:
+        in_progress = git_operations(root)
+    except ValueError as error:
+        raise blocked("git_failed", str(error)) from error
     if in_progress:
         raise blocked("operation_in_progress", "A Git operation is in progress.", {"operations": in_progress})
     return root

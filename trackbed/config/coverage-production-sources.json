@@ -150,6 +150,7 @@
       "trackbed/scripts/lib/atomic_write.py",
       "trackbed/scripts/lib/inline_page.py",
       "trackbed/scripts/lib/pr_staging.py",
+      "trackbed/scripts/lib/git_operations.py",
       "trackbed/scripts/lib/review_process.py",
       "trackbed/scripts/lib/review_threads.py",
       "trackbed/scripts/lib/transcripts.py",

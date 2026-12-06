@@ -6,6 +6,7 @@ Use it to hand one Linear issue to the agent and get back a reviewed, verified b
 
 - The Linear MCP server is connected and `gh` is authenticated.
 - The working tree is clean, unless you resume with `--continue`.
+- Finish or abort any unfinished Git operation before starting or resuming.
 - The issue has no Pull Request and no remote branch yet.
 
 ## Arguments

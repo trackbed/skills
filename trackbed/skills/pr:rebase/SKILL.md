@@ -70,25 +70,9 @@ If `$ARGUMENTS` contains `--all-open`, set `ALL_OPEN_MODE=true`. Stop with a usa
 
 ### Step 1: Validate Prerequisites
 
-1. **Check for rebase/merge in progress:**
+1. **Check for an unfinished Git operation.**
 
-   Ask Git where each marker lives, because `.git` is a file in a linked worktree such as a Conductor workspace:
-
-   ```bash
-   IN_PROGRESS=""
-   for MARKER in rebase-merge rebase-apply MERGE_HEAD; do
-     MARKER_PATH=$(git rev-parse --git-path "$MARKER") || exit 1
-     [ ! -e "$MARKER_PATH" ] || IN_PROGRESS="$IN_PROGRESS $MARKER"
-   done
-   [ -z "$IN_PROGRESS" ] || {
-     echo "In progress:$IN_PROGRESS" >&2
-     exit 1
-   }
-   ```
-
-   If it exits 1, stop. When it printed `In progress`, use this error; otherwise report Git's message:
-
-   > "A rebase or merge is already in progress. Complete or abort it first with `git rebase --abort` or `git merge --abort`."
+   Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/git_operations.py"`. The helper finds operation markers for the current worktree, including linked worktrees. On any nonzero exit, stop and report its message. If it reports an unfinished operation, ask the user to finish or abort it before retrying. For a bisect, the command is `git bisect reset`.
 
 2. **Resolve base branch:**
 

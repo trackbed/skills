@@ -9,6 +9,7 @@ scripts and hooks. Calling scripts own command behavior.
 | --- | --- |
 | `atomic_write.py` | Replaces UTF-8 text files through unique temporary files, applies file modes, and cleans up after failed writes. |
 | `branch-roles.sh` | Selects the workbench branch and decides which branches are protected, from `trackbed.baseBranch`, Conductor’s default branch, and the remote default branch; used by `resolve-base.sh` and `pr:rebase` batch mode. |
+| `git_operations.py` | Detects unfinished Git operations in a worktree. The CLI exits 0 when clear, 3 when an operation is found, and 2 when the check fails. |
 | `inline_page.py` | Reads inline assets, escapes page text and JSON script data, pins scripts with a hash-based Content Security Policy, fills templates, and writes pages atomically. Used by the visual report, decisions, walkthrough, and discovery interview builders. |
 | `pr_staging.py` | Opens run directories below `.trackbed/` that Git's local exclude file hides, and reads, writes, and locates their manifests, for the helpers that stage Pull Request files; callers own what a staged file may be. |
 | `review_process.py` | Runs bounded Python review commands with noninteractive environments and process-group cleanup, and provides the `run`, `tail`, `git`, `gh_json`, `is_ancestor`, and `valid_branch` helpers; callers supply deadlines, and `git` and `gh_json` raise the caller's exception type. |

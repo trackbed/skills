@@ -241,6 +241,32 @@ class RewriteTests(unittest.TestCase):
                 self.assertEqual(self.git("status", "--porcelain"), "")
                 self.state.unlink()
 
+    def test_rewrites_stop_before_committing_during_an_unfinished_cherry_pick(self):
+        self.commit("Original", "first", "one")
+        self.git("push", "origin", "HEAD")
+        original = self.git("rev-parse", "HEAD")
+        self.write("first", "pending fix")
+        marker = self.repo / self.git("rev-parse", "--git-path", "CHERRY_PICK_HEAD")
+        for mode, options in (("fixup", ("--orphan-message", "Add fix")), ("consolidation", ())):
+            with self.subTest(mode=mode):
+                self.prepare("bash", mode)
+                marker.write_text(original + "\n")
+                self.assertIn("cherry-pick", self.step("bash", mode, *options, status="stopped")["message"])
+                self.assertEqual(self.git("rev-parse", "HEAD"), original)
+                self.assertEqual((self.repo / "first").read_text(), "pending fix\n")
+                self.assertTrue(marker.exists())
+                marker.unlink()
+                self.state.unlink()
+
+    def test_stack_publication_stops_before_restacking_during_an_unfinished_revert(self):
+        stack_state = self.root / "stack.json"
+        self.prepare("bash", "fixup", "--stack-state", str(stack_state))
+        marker = self.repo / self.git("rev-parse", "--git-path", "REVERT_HEAD")
+        marker.write_text(self.git("rev-parse", "HEAD") + "\n")
+        self.fake_gh("exit 99\n")
+        self.assertIn("revert", self.step("bash", "publish", status="stopped")["message"])
+        self.assertTrue(marker.exists())
+
     def test_rebase_that_cannot_start_reports_git_error(self):
         self.git("config", "rebase.autoStash", "false")
         self.commit("Original", "first", "one")
