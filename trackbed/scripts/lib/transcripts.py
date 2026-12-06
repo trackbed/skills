@@ -23,16 +23,17 @@ JsonObject = Dict[str, object]  # noqa: UP006 - evaluated at runtime on Python 3
 DiscoveryPlatform = Literal["claude", "codex"]
 Platform = Literal[DiscoveryPlatform, "cursor"]
 
-_CONDUCTOR_OPEN = "<system_instruction>"
-_CONDUCTOR_CLOSE = "</system_instruction>"
+_CONDUCTOR_TAG = "system_instruction"
 _HOST_WRAPPER_TAGS = (
+    _CONDUCTOR_TAG,
     "local-command-caveat",
     "local-command-stderr",
     "local-command-stdout",
     "system-reminder",
     "task-notification",
 )
-_HOST_WRAPPER_BLOCK = re.compile(rf"<({'|'.join(_HOST_WRAPPER_TAGS)})(?:\s[^>]*)?>.*?</\1>", re.DOTALL | re.IGNORECASE)
+_HOST_WRAPPER_OPEN = re.compile(rf"<({'|'.join(_HOST_WRAPPER_TAGS)})(?:\s[^<>]*)?>", re.IGNORECASE | re.ASCII)
+_HOST_WRAPPER_CLOSE = {tag: re.compile(f"</{tag}>", re.IGNORECASE | re.ASCII) for tag in _HOST_WRAPPER_TAGS}
 
 
 class TranscriptShapeError(ValueError):
@@ -238,14 +239,36 @@ def user_text(event: JsonObject, platform: Platform, *, strict: bool = True) -> 
     return text_blocks(message_payload(event, platform, strict=strict).get("content", ""), strict=strict)
 
 
-def strip_host_wrappers(text: str) -> str:
-    """Remove injected blocks from prompt text, preserving the caller's text format."""
-    if text.lstrip().startswith(_CONDUCTOR_OPEN):
-        # Like the JavaScript runtime, use the last closing marker in a Conductor preamble.
-        _, close, prompt = text.rpartition(_CONDUCTOR_CLOSE)
-        if close:
-            text = prompt
-    return _HOST_WRAPPER_BLOCK.sub(" ", text)
+def strip_host_wrappers(text: str, *, user_prompt: bool = True) -> str:
+    """Remove host blocks, applying the Conductor preamble rule only to prompts."""
+    parts: list[str] = []
+    end = 0
+    saw_prompt_text = False
+    closers: dict[str, re.Match[str] | None] = {}
+    for opener in _HOST_WRAPPER_OPEN.finditer(text):
+        if opener.start() < end:
+            continue
+        tag = opener[1].lower()
+        if tag == _CONDUCTOR_TAG and (not user_prompt or saw_prompt_text):
+            continue
+        closer = closers.get(tag)
+        # Cache failed searches too so unmatched openers do not rescan the suffix.
+        if tag not in closers or (closer is not None and closer.start() < opener.end()):
+            closer = closers[tag] = _HOST_WRAPPER_CLOSE[tag].search(text, opener.end())
+        if closer is not None:
+            prefix = text[end : opener.start()]
+            if tag == _CONDUCTOR_TAG:
+                # Conductor prepends its instructions. Keep literal tags in the user's text.
+                if prefix.strip():
+                    saw_prompt_text = True
+                    continue
+                parts.clear()
+            else:
+                parts.append(prefix)
+                saw_prompt_text = saw_prompt_text or bool(prefix.strip())
+            end = closer.end()
+    parts.append(text[end:])
+    return (" " if user_prompt else "").join(parts)
 
 
 class ToolCall(NamedTuple):

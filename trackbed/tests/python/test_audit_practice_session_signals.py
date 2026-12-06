@@ -87,7 +87,17 @@ class SessionSignalsTests(unittest.TestCase):
                 user("continue"),
                 user("No, I meant the signup form"),
                 user("[Request interrupted by user for tool use]"),
-                user("<system_instruction>workspace rules</system_instruction>\nok, go ahead"),
+                user(
+                    [
+                        {"type": "text", "text": "<system-reminder>Background details</system-reminder>"},
+                        {
+                            "type": "text",
+                            "text": "<system_instruction>workspace rules</system_instruction>\nok, go ahead",
+                        },
+                    ]
+                ),
+                user("<system_instruction>workspace rules</system_instruction>\nCaveat: Keep the current design"),
+                user("Caveat: Host notice"),
                 user("<command-name>/trackbed:pr:create</command-name><command-args></command-args>"),
                 user("<local-command-stdout>done</local-command-stdout>"),
                 user("injected context", isMeta=True),
@@ -97,7 +107,7 @@ class SessionSignalsTests(unittest.TestCase):
             ]
         )
         prompts = self.run_signals()[0]["prompts"]
-        self.assertEqual(prompts["total"], 5)
+        self.assertEqual(prompts["total"], 6)
         self.assertEqual(prompts["short_nudges"], 2)
         self.assertEqual(prompts["corrections"], 1)
         self.assertEqual(prompts["interrupts"], 1)

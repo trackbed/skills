@@ -358,21 +358,38 @@ runpy.run_path(script_path, run_name="__main__")
                 self.assertEqual(evidence["unknown_skill_events"], 0)
 
     def test_extractors_use_the_same_conductor_prompt_for_claude_and_codex(self):
-        prompt = "/trackbed:qa Check the revised page."
-        wrapped = "<system_instruction>/trackbed:ignored workspace setup</system_instruction>\n" + prompt
-        for platform, fixture, original in (
-            ("claude", CLAUDE_SESSION, "Please inspect the synthetic Claude session."),
-            ("codex", CODEX_SESSION, "Please debug the authentication script carefully."),
+        prompt = "/trackbed:qa Check the revised page and explain </system_instruction>."
+        preamble = "<system-reminder>Earlier context</system-reminder><system_instruction>Workspace setup\n"
+        tail = "/trackbed:ignored\n</system_instruction>\n" + prompt
+        for platform, events in (
+            (
+                "claude",
+                [
+                    {
+                        "type": "user",
+                        "gitBranch": "main",
+                        "sessionId": "conductor-claude",
+                        "message": {"content": [{"type": "text", "text": text} for text in (preamble, tail)]},
+                    }
+                ],
+            ),
+            (
+                "codex",
+                [
+                    {"type": "session_meta", "payload": {"id": "conductor-codex", "cwd": "/work/demo"}},
+                    {"type": "event_msg", "payload": {"type": "user_message", "message": preamble + tail}},
+                ],
+            ),
         ):
             with self.subTest(platform=platform), tempfile.TemporaryDirectory() as directory:
-                session = fixture.replace(json.dumps(original), json.dumps(wrapped))
+                session = "".join(json.dumps({"timestamp": "2026-06-06T10:00:00Z", **event}) + "\n" for event in events)
                 path = Path(directory) / "session.jsonl"
                 path.write_text(session, encoding="utf-8")
 
                 skeleton = self.run_script("extract-skeleton.py", session)
                 self.assertEqual(skeleton.returncode, 0, skeleton.stderr)
                 self.assertIn(f"[user] {prompt}\n", skeleton.stdout)
-                self.assertNotIn("workspace setup", skeleton.stdout)
+                self.assertNotIn("Workspace setup", skeleton.stdout)
 
                 metadata = self.run_script("extract-metadata.py", "", "--keyword", "revised page,workspace setup", path)
                 self.assertEqual(metadata.returncode, 0, metadata.stderr)
@@ -383,6 +400,15 @@ runpy.run_path(script_path, run_name="__main__")
 
                 _, usage = self.run_skill_usage(session, "trackbed:qa", "trackbed:ignored")
                 self.assertEqual(usage["skills"], ["trackbed:qa"])
+
+    def test_skeleton_preserves_conductor_markup_in_assistant_text(self):
+        quoted_markup = "<system_instruction>Use the workspace instructions.</system_instruction>"
+        session = (
+            json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": quoted_markup}]}}) + "\n"
+        )
+        result = self.run_script("extract-skeleton.py", session)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"[assistant] {quoted_markup}\n", result.stdout)
 
     def test_skill_usage_redacts_unknown_direct_skill_candidates(self):
         secret = "sk-abcdefghijklmnopqrstuvwxyz123456"

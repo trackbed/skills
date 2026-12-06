@@ -241,10 +241,13 @@ def _iter_user_assistant_text(
                         if isinstance(content, str):
                             yield strip_host_wrappers(content)
                         elif content is not None:
-                            for block in object_list_field(message, "content"):
-                                if block.get("type") == "text":
-                                    yield strip_host_wrappers(string_field(block, "text"))
-                                # Tool results are intentionally excluded.
+                            text = "\n".join(
+                                string_field(block, "text")
+                                for block in object_list_field(message, "content")
+                                if block.get("type") == "text"
+                            )
+                            if text:
+                                yield strip_host_wrappers(text)
                         continue
                     if event_type == "assistant":
                         message = object_field(obj, "message")
@@ -273,8 +276,7 @@ def _iter_user_assistant_text(
                         message = object_field(obj, "message")
                         for block in object_list_field(message, "content"):
                             if block.get("type") == "text":
-                                text = string_field(block, "text")
-                                yield strip_host_wrappers(text) if obj.get("role") == "user" else text
+                                yield string_field(block, "text")
                 except TranscriptShapeError:
                     diagnostics.record_parse_error()
     except (OSError, IOError):

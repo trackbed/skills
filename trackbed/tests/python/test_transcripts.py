@@ -51,6 +51,7 @@ class TranscriptsTests(unittest.TestCase):
     def test_strip_host_wrappers_from_user_text(self):
         prompt = "/trackbed:qa Please check the revised page."
         wrapped = (
+            "<system-reminder>Earlier context</system-reminder>"
             "<system_instruction>Conductor setup\n</system_instruction>\n"
             "<system_instruction>More setup</system_instruction>"
             '<system-reminder source="host">Background context</system-reminder>'
@@ -78,9 +79,13 @@ class TranscriptsTests(unittest.TestCase):
                 [text] = transcripts.user_text(event, platform)
                 self.assertEqual(transcripts.strip_host_wrappers(text).strip(), prompt)
 
-        for text in (prompt, "Explain the literal </system_instruction> marker."):
-            with self.subTest(text=text):
-                self.assertEqual(transcripts.strip_host_wrappers(text), text)
+        self.assertEqual(transcripts.strip_host_wrappers(prompt), prompt)
+        self.assertEqual(
+            transcripts.strip_host_wrappers(
+                "Keep <system-reminder> literal. <task-notification>Noise</task-notification>"
+            ),
+            "Keep <system-reminder> literal.  ",
+        )
 
     def test_tool_calls_keep_names_inputs_and_ids(self):
         arguments = {"file_path": "src/example.py"}
