@@ -151,12 +151,15 @@ def is_ancestor(ancestor: str, descendant: str, *, timeout: float) -> bool:
     return run(["git", "merge-base", "--is-ancestor", ancestor, descendant], timeout).returncode == 0
 
 
-def object_id_pattern(object_format: str) -> re.Pattern[str]:
-    """Return a pattern to use with fullmatch() for lowercase IDs in Git's storage format."""
-    length = {"sha1": 40, "sha256": 64}.get(object_format)
-    if length is None:
-        raise ValueError(f"Unsupported Git object format {object_format!r}.")
-    return re.compile(f"[0-9a-f]{{{length}}}")
+def object_id_pattern(object_format: str | None = None) -> re.Pattern[str]:
+    """Use with fullmatch() for lowercase Git IDs in the given format or either supported format."""
+    patterns = {name: f"[0-9a-f]{{{length}}}" for name, length in (("sha1", 40), ("sha256", 64))}
+    if object_format is None:
+        return re.compile("|".join(patterns.values()))
+    try:
+        return re.compile(patterns[object_format])
+    except KeyError as error:
+        raise ValueError(f"Unsupported Git object format {object_format!r}.") from error
 
 
 def parse_ls_remote_ref(output: bytes, ref: str, object_id: re.Pattern[str]) -> str | None:

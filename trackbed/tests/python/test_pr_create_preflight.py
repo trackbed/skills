@@ -68,14 +68,14 @@ def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def template() -> Path:
+def template(object_format: str) -> Path:
     """One committed repository plus bare `origin`, copied into each test; the clone reaches `../origin.git`."""
-    if "main" not in TEMPLATES:
+    if object_format not in TEMPLATES:
         holder = tempfile.TemporaryDirectory(dir=SYSTEM_TMP)
         TEMPLATE_DIRECTORIES.append(holder)
         root = Path(holder.name).resolve()
-        git(root, "init", "-q", "--bare", "-b", "main", "origin.git")
-        git(root, "init", "-q", "-b", "main", "work")
+        git(root, "init", "-q", f"--object-format={object_format}", "--bare", "-b", "main", "origin.git")
+        git(root, "init", "-q", f"--object-format={object_format}", "-b", "main", "work")
         work = root / "work"
         for key, value in (("user.email", "test@example.com"), ("user.name", "Test"), ("commit.gpgsign", "false")):
             git(work, "config", key, value)
@@ -85,11 +85,13 @@ def template() -> Path:
         git(work, "remote", "add", "origin", "../origin.git")
         git(work, "push", "-q", "-u", "origin", "main")
         git(work, "remote", "set-head", "origin", "main")
-        TEMPLATES["main"] = root
-    return TEMPLATES["main"]
+        TEMPLATES[object_format] = root
+    return TEMPLATES[object_format]
 
 
 class PreflightCase(unittest.TestCase):
+    object_format = "sha1"
+
     def setUp(self) -> None:
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
@@ -115,7 +117,7 @@ class PreflightCase(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(os.chdir, os.getcwd())
-        shutil.copytree(template(), self.tmp / "repo", symlinks=True)
+        shutil.copytree(template(self.object_format), self.tmp / "repo", symlinks=True)
         self.repo = self.tmp / "repo" / "work"
         self.origin = self.tmp / "repo" / "origin.git"
         os.chdir(self.repo)
@@ -375,7 +377,7 @@ class BranchTests(PreflightCase):
         head = self.feature()
         base = git(self.repo, "rev-parse", "refs/remotes/origin/main")
         facts: dict[str, Any] = {}
-        preflight.step_2(self.repo, "main", facts)
+        preflight.step_2(self.repo, "main", facts, preflight.object_id_pattern(self.object_format))
 
         git(self.repo, "update-ref", "refs/remotes/origin/main", head)
         preflight.step_4_local(self.repo, facts)
@@ -454,6 +456,28 @@ class BranchTests(PreflightCase):
         git(self.repo, "push", "-q", "origin", "HEAD:refs/heads/elsewhere")
         git(self.repo, "checkout", "-q", "--detach")
         self.assert_status(self.invoke("--feature-branch", "elsewhere"), "blocked", "remote_branch_not_current")
+
+
+class Sha256RemoteModeTests(PreflightCase):
+    object_format = "sha256"
+
+    def test_existing_remote_ref_uses_sha256_ids(self) -> None:
+        head = self.feature()
+        base = git(self.repo, "rev-parse", "main")
+        self.assertEqual((len(head), len(base)), (64, 64))
+        git(self.repo, "push", "-q", "origin", BRANCH)
+
+        payload = self.invoke()
+        self.assert_status(payload, "ok")
+        facts = payload["facts"]
+        self.assertEqual((facts["entry_commit"], facts["base_ref"], facts["observed_origin_oid"]), (head, base, head))
+        self.assertEqual((facts["branch_action"], facts["remote_mode"]), ("reuse-existing-exact-tip", "recovery"))
+
+    def test_ambiguous_ls_remote_output_blocks(self) -> None:
+        self.feature()
+        git(self.repo, "push", "-q", "origin", BRANCH, f"HEAD:refs/heads/refs/heads/{BRANCH}")
+
+        self.assert_status(self.invoke(), "blocked", "ls_remote_malformed")
 
 
 class RemoteModeTests(PreflightCase):

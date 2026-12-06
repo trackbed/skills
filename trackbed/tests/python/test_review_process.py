@@ -266,6 +266,12 @@ class CommandHelperTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported Git object format"):
             review_process.object_id_pattern("unknown")
 
+    def test_object_id_pattern_without_a_format_accepts_both_lengths(self):
+        pattern = review_process.object_id_pattern()
+        for length in (39, 40, 41, 63, 64, 65):
+            with self.subTest(length=length):
+                self.assertEqual(bool(pattern.fullmatch("a" * length)), length in (40, 64))
+
     def test_ls_remote_ref_parser_accepts_only_absence_or_one_exact_line(self):
         ref = "refs/heads/feature"
         for object_format, length, wrong_length in (("sha1", 40, 64), ("sha256", 64, 40)):
