@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
 	cd "$BATS_TEST_DIRNAME/.."
 	SKILL_DIR="skills/siw:generate-phases"
@@ -27,4 +29,12 @@ setup() {
 @test "generate-phases issues state test limits and list only needed blockers" {
 	grep -qF -- "- Test limits: {what the named tests catch, and what they can't catch" "$SKILL_DIR/references/issue-template.md"
 	grep -qF "flag any the task could start without, because each unneeded edge keeps ready work waiting." "$SKILL_DIR/references/breakdown-review-prompt.md"
+}
+
+@test "the breakdown reviewer receives sizing and Work Context rules inline" {
+	local prompt="$SKILL_DIR/references/breakdown-review-prompt.md"
+	assert_required_text "$prompt" '${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md'
+	assert_required_text "$prompt" 'Fill `{phase_profile_rules}` with the selected profile'
+	assert_text_order "$prompt" 'Task Sizing Grammar:' '{task_sizing_grammar}' 1 1 '```text'
+	assert_text_order "$prompt" 'Work Context: {work_context.work_type}' '{phase_profile_rules}' 1 1 '```text'
 }

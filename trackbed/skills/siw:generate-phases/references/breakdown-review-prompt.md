@@ -1,6 +1,6 @@
 # Breakdown Review Prompt
 
-Before running the review pass, read `references/task-sizing.md` and substitute its full contents for the `{task_sizing_grammar}` placeholder. The reviewer must receive the grammar inline; it cannot rely on a working-directory-relative read.
+Before running the review pass, substitute the full contents of `references/task-sizing.md` for `{task_sizing_grammar}`. Fill `{phase_profile_rules}` with the selected profile's phase guidance and the Breakdown review rules under `generate-phases` in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md`. The reviewer receives both inline.
 
 ```text
 Review this phase/task breakdown for a software project or adjacent documentation/process deliverable.
@@ -12,11 +12,9 @@ Task Sizing Grammar:
 {task_sizing_grammar}
 
 Work Context: {work_context.work_type}
+{phase_profile_rules}
 - Verify phase count and granularity match the work type
 - A plan with exactly one General issue and no phases is valid when the spec describes one coherent change; do not flag the missing phases
-- For prototypes, do not flag broad task scope or missing test tasks
-- For refactors, verify each task has rollback safety
-- For documentation/process work, interpret "end-to-end" as the smallest reviewable deliverable for that workflow rather than schema + API + UI
 
 Evaluate:
 

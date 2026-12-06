@@ -32,8 +32,9 @@ Same as `/trackbed:siw:spec-audit` Steps 1-2:
 1. Read and follow `references/spec-resolution.md` to parse `$ARGUMENTS` and validate modes before resolving spec files or auto-detecting from `siw/`. Reject `--dry-run` here: it requires an existing report path, and `--apply <report>` cannot combine with `--team`. Keep the standard `--inline` / `--apply` incompatibility and all other flag validation.
 2. Read every spec file end-to-end
 3. Extract structural elements (overview, scope, success criteria, requirements, design decisions, tasks, testing, edge cases, out of scope, technical architecture)
-4. If `PRODUCT_MODE=true`, read `references/product-mode.md` and run P1-P3
-5. Present extraction summary
+4. Follow Step 2.2.5 to resolve `work_context`
+5. If `PRODUCT_MODE=true`, read `references/product-mode.md` and run P1-P3
+6. Present extraction summary
 
 ### Step 2: Spawn Dimension Auditors
 
@@ -78,6 +79,8 @@ Each dimension auditor receives the full spec text and analysis instructions for
 
 Read `references/dimension-instructions.md` in this skill folder and paste the relevant blocks (Coherence, Completeness, Clarity, Scope, Actionability, Testability, Rationale Documentation, Technical Design) into each agent's prompt.
 
+Fill `{Work Context Adjustments block}` here and in Step 7 using the prompt block under `spec-audit` in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md`.
+
 **Base prompt for each auditor:**
 
 ```
@@ -116,23 +119,7 @@ For each finding, report:
 - Be specific in recommendations. "Add more detail" is not enough — say what detail is missing.
 - Score provisional fix confidence on every finding using the rubric at `{fix-confidence rubric path}`. Sum the four 0-25 sub-scores, then apply the tier boundaries, the sub-score guardrail, and the safety caps documented in that file before writing the provisional `Fix Confidence`.
 
-## Work Context Adjustments
-
-This spec has Work Type: {work_context.work_type}
-
-Priority dimensions (flag even minor issues): {work_context.priority_dimensions}
-Deprioritized dimensions (cap at Minor severity): {work_context.deprioritized}
-
-When evaluating **deprioritized dimensions**:
-- Assess severity normally and keep that original severity in the finding data
-- Tag each finding with: **[Deprioritized — cap to Minor during aggregation]**
-- Do NOT downgrade the severity yourself; the lead applies the Minor cap during aggregation after recording `original_severity`
-
-When evaluating **priority dimensions**:
-- Apply strict scrutiny. Even small gaps should be flagged.
-- Tag priority findings with: **[Priority dimension]**
-
-{If work_context is Production Feature or not specified, omit this entire section from the agent prompt.}
+{Work Context Adjustments block}
 
 ## Cross-Validation Protocol
 
@@ -241,23 +228,7 @@ merge PROD findings into SPEC findings; recommend `Related:` links instead.}
 
 {List of spec file paths — read them for context when challenging findings}
 
-## Work Context Adjustments
-
-This spec has Work Type: {work_context.work_type}
-
-Priority dimensions (flag even minor issues): {work_context.priority_dimensions}
-Deprioritized dimensions (cap at Minor severity): {work_context.deprioritized}
-
-When evaluating **deprioritized dimensions**:
-- Assess severity normally and keep that original severity in the finding data
-- Tag each finding with: **[Deprioritized — cap to Minor during aggregation]**
-- Do NOT downgrade the severity yourself; the lead applies the Minor cap during aggregation after recording `original_severity`
-
-When evaluating **priority dimensions**:
-- Apply strict scrutiny. Even small gaps should be flagged.
-- Tag priority findings with: **[Priority dimension]**
-
-{If work_context is Production Feature or not specified, omit this entire section from the agent prompt.}
+{Work Context Adjustments block}
 
 ## Mission 1: Cross-Dimension Pattern Detection
 

@@ -2,7 +2,6 @@
 
 ## Merged Findings
 
-- When a merged finding spans both deprioritized and non-deprioritized dimensions, treat the non-deprioritized dimension as authoritative for severity capping. Only findings whose affected dimensions are entirely deprioritized may be capped to Minor in `Step 4.3.5`.
 - When you merge duplicate findings, keep a single `Fix Confidence` field for the merged entry. Re-score the merged finding using `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/fix-confidence-rubric.md` against the consolidated details and recommendation. Do not average the original agent scores.
 
 ## Final Fix Confidence

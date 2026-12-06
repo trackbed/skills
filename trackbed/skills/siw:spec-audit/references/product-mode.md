@@ -8,7 +8,7 @@ Product findings use `PROD-NNN` IDs in the same report as `SPEC-NNN` findings. T
 
 ## P1: Work Context Gate (Step 2.3)
 
-If `work_context.work_type` is **Prototype** or **Refactor**, the Product dimension evaluates user-facing concerns that may not apply.
+When the skip rule under `product-review` in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md` applies:
 
 - If `AUTO_MODE=true`, set `PRODUCT_MODE=false`, record `PRODUCT_SKIP_REASON="Skipped — {work_type} Work Context"`, and continue the readiness audit.
 - Otherwise use AskUserQuestion:
@@ -66,7 +66,7 @@ If the spec has no clear product elements, proceed anyway; the absence of produc
 ## P4: Launch the Product Reviewer (Step 3)
 
 1. Compute `previous_max_prod_id` as the highest `PROD-NNN` number found in either the previous report at the Step 5.1 target path (every appended run) or a `siw/issues/` filename containing `PROD-NNN`. IDs are never reused, even when a report replace dropped the finding that first used one. If a previous report exists, parse its active run's `### PROD-NNN:` findings and note which findings are resolved (marked addressed, linked to an existing `siw/issues/` file through `Existing issue:`, or no longer applicable) versus still open. Pass the resolved ones as `{previous findings}` so the reviewer does not re-report them; use `None - first audit` when there are none.
-2. Read `references/product-reviewer-prompt.md` and fill its placeholders, including `PRODUCT_LOOP_CONTEXT` and the work-context block (include it only for Internal Tool or Documentation / Process work types).
+2. Read `references/product-reviewer-prompt.md` and fill its placeholders, including `PRODUCT_LOOP_CONTEXT` and any Work Context adjustments.
 3. Launch one product-reviewer pass in the same message as the Step 3 readiness agents so it runs in parallel. Use the host runtime's subagent mechanism when it exposes the `trackbed:product-reviewer` reviewer; otherwise perform the same review inline in the main thread after the readiness agents return.
 
 ## P5: Classify Product Findings (Step 4)

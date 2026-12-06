@@ -41,7 +41,7 @@ The Work Context section appears in the spec after `## Overview` and before `## 
 Downstream tools that consume Work Context should:
 
 1. Look for a `## Work Context` heading in the spec file(s)
-2. Parse the markdown table for attribute values (match on bold attribute names)
+2. Parse the Markdown table for attribute values. Match attribute names with or without bold formatting.
 3. If the section is **not found**, default to Production Feature profile (all dimensions active, full rigor)
 4. If the section is found but malformed, warn and fall back to Production Feature defaults
 5. The Notes field is informational — it does not change tool behavior
@@ -50,21 +50,35 @@ Downstream tools that consume Work Context should:
 
 ### spec-audit
 
-- For **deprioritized dimensions**: assess severity normally, then cap the final report severity at Minor during aggregation. Preserve the original severity in finding metadata and annotate capped report entries with: `**Severity Note:** [Deprioritized — capped at Minor from {original_severity}]`
-- For **priority dimensions**: apply strict evaluation — flag even small issues
-- For **normal dimensions** (neither priority nor deprioritized): evaluate as usual
+- During aggregation, cap Critical or Major findings at Minor when all affected dimensions are deprioritized. Record `original_severity` and place `**Severity Note:** [Deprioritized — capped at Minor from {original_severity}]` immediately after the Severity line in each capped report entry. If a merged finding affects any non-deprioritized dimension, keep its normally assigned severity and list all affected dimensions.
 - Add a "Work Context Applied" section at the top of `AUDIT_SPEC_REPORT.md` showing detected profile and severity adjustments
-- Pass Work Context to each Explore agent prompt so findings are tagged during analysis
+- Use the prompt block below for Explore agents, dimension auditors, and the cross-reviewer. Fill in the values from the spec. Omit the block when Work Context is Production Feature or unspecified.
+
+```text
+## Work Context Adjustments
+
+Work Type: {work_context.work_type}
+Priority dimensions: {work_context.priority_dimensions}
+Deprioritized dimensions: {work_context.deprioritized}
+
+For deprioritized dimensions, assess and report severity normally. Tag each finding with **[Deprioritized — cap to Minor during aggregation]** so the lead can apply the cap after recording the original severity.
+
+For priority dimensions, apply strict scrutiny and flag even small gaps. Tag each finding with **[Priority dimension]**.
+
+Evaluate the remaining dimensions as usual.
+```
 
 ### product-review
 
-- **Prototype / Spike** and **Refactor** work types: offer to skip product review entirely (suggest spec-audit instead). If user proceeds, run with full rigor.
-- **Internal Tool**: adjust agent prompt — skip "Target User Clarity" market segmentation and "Problem/Solution Fit" competitive analysis. Internal tools are justified by team need.
+- **Work Types `Prototype` and `Refactor`**: offer to skip Product and continue the readiness audit. If the user proceeds with Product, run it with full rigor.
+- **Internal Tool**: under "Target User Clarity," check that the spec identifies the development team as the target user. Skip market segmentation and persona research. Under "Problem/Solution Fit," judge the tool against team productivity needs and skip competitive analysis and market alternatives.
 - **Documentation / Process**: focus on Scope Correctness and Success Criteria Quality. Cap User State Modeling and Critical Moments Coverage findings at Minor.
 - **Production Feature**: no adjustments.
 - Add a "Work Context" note at the top of the report.
 
 ### discovery
+
+#### Quality gap map
 
 - When building the quality gap map, order gaps using Work Context priority:
   1. Critical gaps in priority dimensions (always first)
@@ -74,7 +88,21 @@ Downstream tools that consume Work Context should:
   5. Critical gaps in deprioritized dimensions (include only if Critical)
   6. Skip Major/Minor gaps in deprioritized dimensions unless all other gaps are resolved
 - Select the top 3-5 gaps from this ordered list for interview focus
-- Skip deprioritized dimensions in interview unless a Critical-severity gap exists
+- When choosing interview topics from this gap map, skip deprioritized dimensions unless a Critical-severity gap exists.
+
+#### Discovery interview confidence
+
+Match the Work Type value to the closest profile in Profile Definitions, accepting values from either the Work Type or Profile column. Default to Production Feature. Treat legacy `Priority Dimensions` and `Deprioritized` values as interview ordering hints only. Use the normalized profile to classify the seven discovery dimensions:
+
+| Profile | Critical Dimensions | Can Deprioritize |
+| --- | --- | --- |
+| Production Feature | All | None |
+| Prototype / Spike | Problem Understanding, Outcome Vision, Scope Boundaries | Risk Awareness, Constraint Awareness |
+| Internal Tool | Problem Understanding, Scope Boundaries, Priority Alignment | Stakeholder Clarity (beyond immediate team) |
+| Tech Debt / Refactor | Scope Boundaries, Constraint Awareness, Risk Awareness | Stakeholder Clarity, Priority Alignment |
+| Documentation / Process | Problem Understanding, Outcome Vision, Scope Boundaries | Constraint Awareness, Risk Awareness |
+
+When choosing interview topics by confidence, skip deprioritized dimensions unless they're at Low.
 
 ### generate-phases
 
@@ -87,6 +115,11 @@ Phase count and task sizing by profile:
 - **Documentation / Process**: Phases map to document sections or workflow stages. Each phase produces a reviewable deliverable.
 
 Pass Work Context to the review subagent so it can validate phase count and task sizing appropriateness.
+
+#### Breakdown review
+
+- For prototypes, do not flag broad task scope or missing test tasks.
+- For refactors, verify each task has rollback safety.
 
 ## Auto-detection Heuristics
 

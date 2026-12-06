@@ -181,12 +181,7 @@ Before approving replacement, read `references/publication-recovery.md` and exec
 
 ### 2.1 Extract Work Context
 
-After finding spec files, look for a `## Work Context` section in the spec files:
-
-1. Parse the markdown table to extract: Work Type, Priority Dimensions, Deprioritized dimensions
-   - If multiple spec files define Work Context, use the selected main spec from Phase 1.2. If Phase 1.2 cannot select one deterministically, it must stop or ask before Phase 2; do not use the first found as a fallback.
-2. If not found or malformed, default to Production Feature (3-5 phases, standard sizing)
-3. Store as `work_context`
+Follow the Parsing Instructions in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md` and store the result as `work_context`. If multiple specs define Work Context, use the selected main spec from Phase 1.2. If Phase 1.2 cannot select one deterministically, it must stop or ask before Phase 2.
 
 ### 2.2 Read Spec Content
 
@@ -215,13 +210,8 @@ Analyze the spec to find natural phase boundaries:
 
 - Look for milestones, logical groupings, or dependency chains
 - Each phase should result in a **demoable or reviewable outcome** appropriate to the work type
-- Default phase count depends on Work Context:
-  - **Production Feature** (default): 3-5 phases. Each phase results in demoable, tested software.
-  - **Prototype / Spike**: 2-3 phases. Larger, more exploratory phases. Phase 1 proves the core concept. Acceptance criteria focus on "does it work" over "is it production-ready." Skip polish and documentation phases.
-  - **Internal Tool**: 3-4 phases. Prioritize getting to a working tool fast. Phase 1 is the happy-path core workflow.
-  - **Tech Debt / Refactor**: 2-4 phases ordered by risk. Phase 1 tackles the highest-risk transformation with rollback capability. Include explicit rollback verification in phase acceptance criteria.
-  - **Documentation / Process**: Phases map to document sections or workflow stages. Each phase produces a reviewable deliverable.
-- When the selected spec set describes one coherent change that fits a single XS-L task, plan exactly one General issue (`G-NNN`) and no phases instead of applying the default phase counts above.
+- Use the `generate-phases` rules in the shared Work Context reference to choose the phase count and granularity.
+- When the selected spec set describes one coherent change that fits a single XS-L task, plan exactly one General issue (`G-NNN`) and no phases.
 - Identify cross-cutting concerns for the "General" category (setup, tooling, docs)
 
 ### 3.1.5 Detect Prefactoring Needs
@@ -296,7 +286,7 @@ Record the chosen category per group (e.g., "Phase 1 tasks: Safe to parallelize 
 
 Run a host-neutral review pass over the proposed breakdown. Use the current host runtime's subagent mechanism when available; if no subagent mechanism is available, perform the same review inline in the main thread:
 
-Before running the review pass, read `references/breakdown-review-prompt.md`. It contains the prompt template and the required substitution rule for inlining `references/task-sizing.md` into `{task_sizing_grammar}`.
+Before running the review pass, read `references/breakdown-review-prompt.md` and fill its task sizing and Work Context placeholders.
 
 **Incorporate feedback:** Update the phase plan based on subagent suggestions.
 
