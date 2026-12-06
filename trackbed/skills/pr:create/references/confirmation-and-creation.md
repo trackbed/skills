@@ -287,6 +287,8 @@ Create the PR body through a temporary file. Do not pass generated Markdown thro
 
    A failing `strip` means the body could show broken images or local paths. Remove the temporary files and directory, then handle it as a `gh pr create` failure under Step 8.5, which keeps the manual-creation path and runs Step 9.0.
 
+   When `{publish-guard-run-id}` is set, record the description receipt from `{repo-root}` with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-publish-guard.py" record --run-id "{publish-guard-run-id}" --title-file "{pr-title-file}" --body-file "{pr-publish-body-file}"`. Add `--linear-issue "{linear-issue-id}"` when set. When attachments are prepared, add `--attach-file "{pr-attach-file}" --fallback-body-file "{pr-fallback-body-file}"` so verification accepts the planned fallback and GitHub's attachment rewrites. Require `PR_DESCRIPTION_RECEIPT=recorded` before the creation command. On failure, remove the temporary files and directory, run Step 9.0 on the fresh-remote path, and report the pushed branch, the helper's diagnostic, and that no Pull Request was created. Return to the shipping caller for guard cleanup.
+
 4. Emit the command below with the shell tool's bounded timeout, under `bash`: it reads NUL-delimited values. `GH_PROMPT_DISABLED=1` makes authentication or other interaction requirements fail closed. Include `--draft` only when `DRAFT_MODE=true`; otherwise omit it entirely (do not emit an empty flag). Substitute the validated paths set in step 3, and an empty string for `{pr-evidence-dir}` when none was allocated. Run it from `{repo-root}` because attachment paths are relative to it. The trap removes every temporary file on success, failure, or interruption; the staged evidence stays under `.trackbed/pr-evidence/`.
 
 ```bash

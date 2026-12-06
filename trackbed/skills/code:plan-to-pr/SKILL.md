@@ -231,7 +231,7 @@ Next: $trackbed:pr:create --require-generated-description
 Then: $trackbed:pr:fix-ci --no-consolidate --scope-plan {validated-scope-plan}
 ```
 
-If `SHIP_MODE=true`, resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/pr-shipping-contract.md` as `{pr-shipping-contract}`, read `references/shipping-contract.md` for this workflow's hook bindings, then read `{pr-shipping-contract}` and follow it completely with those bindings. On success, produce this structured completion result:
+If `SHIP_MODE=true`, resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/pr-shipping-contract.md` as `{pr-shipping-contract}`, read `references/shipping-contract.md` for this workflow's hook bindings, then read `{pr-shipping-contract}` and follow it completely with those bindings. It starts and verifies the publish guard with `${CLAUDE_PLUGIN_ROOT}/scripts/pr-publish-guard.py`, so only `trackbed:pr:create` may create the Pull Request; never run `gh pr create` yourself. On success, produce this structured completion result:
 
 ```text
 Completion disposition: success
