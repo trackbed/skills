@@ -84,13 +84,15 @@ Unsure which skill to run? Describe your task in your own words. For example, `/
 
 ## Requirements
 
-The plugin needs no other plugin and no MCP server for basic use. Use a current release of [Claude Code](https://code.claude.com/docs/en/installation#system-requirements) or the Codex CLI; the plugin does not pin a minimum host version. Prefer macOS, Linux, or WSL.
+The plugin needs no other plugin and no MCP server for basic use. Use a current release of [Claude Code](https://code.claude.com/docs/en/installation#system-requirements) or the Codex CLI; the plugin does not pin a minimum host version.
+
+Trackbed supports macOS, Linux, and WSL. Native Windows is unsupported. On Windows, install and run your host inside WSL. See [Windows installation troubleshooting](trackbed/docs/troubleshooting.md#a-marketplace-install-fails-on-windows).
 
 ### Core Tools
 
 | Tool | Used for | Install |
 | --- | --- | --- |
-| `bash` | Hook runtime | Pre-installed on macOS and Linux. On native Windows, use Git Bash; PowerShell alone cannot run the hooks. |
+| `bash` | Hook runtime | Pre-installed on macOS and most Linux distributions, including common WSL distributions. |
 | `git` | Version control | Pre-installed on most systems |
 | `jq` | Auto-format hook JSON parsing | `brew install jq` (macOS) / `apt install jq` (Linux) |
 | `python3` | The safety, update-check, skill-usage-stats, and Conductor slash-command hooks. Some helpers also use Python, including `--visual` report finalization. | System Python 3.8+ for hooks. Use Python 3.10+ for helpers that require it. |
@@ -114,7 +116,7 @@ The enabled safety hooks block Bash tool calls when Python is unavailable. Witho
 | Security scans of local skill directories | [SkillSpector](https://github.com/NVIDIA/SkillSpector) |
 | AI-generated illustrations in visual diagrams | [surf-cli](https://github.com/nicobailon/surf-cli) |
 
-The Claude Code marketplace install does not need Node.js, and Codex marketplace installs need no checkout. The [MCP server guide](trackbed/docs/mcp-servers.md) covers MCP server setup. After installing on either host, run `/trackbed:setup` for a read-only environment check. Contributors need the broader toolchain described in [Development](#development).
+The Claude Code marketplace install does not need Node.js, and Codex marketplace installs need no manual Git checkout. The [MCP server guide](trackbed/docs/mcp-servers.md) covers MCP server setup. After installing on either host, run `/trackbed:setup` for a read-only environment check. Contributors need the broader toolchain described in [Development](#development).
 
 ## Installation & Updating
 
