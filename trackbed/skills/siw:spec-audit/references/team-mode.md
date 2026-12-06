@@ -97,7 +97,7 @@ Read these files completely:
 
 {Paste the relevant blocks from references/dimension-instructions.md}
 
-{For the auditor that owns Scope, when a previous report lists resolved findings, add the Previously Resolved Findings block from references/audit-agent-prompt.md here.}
+{For the auditor that owns Scope, add the Previously Resolved Findings block from references/audit-agent-prompt.md when standard Step 3.3 selects findings for it.}
 
 ## Finding Format
 

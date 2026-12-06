@@ -74,7 +74,7 @@ setup() {
 }
 
 @test "only findings that were really addressed count as previously resolved" {
-  grep -qF 'carrying an `Existing issue:` note for an issue that is `DONE` in `siw/OPEN_ISSUES_OVERVIEW.md`' "$SKILL"
+  grep -qF 'include only findings fixed in the spec or linked to an issue that is `DONE` in `siw/OPEN_ISSUES_OVERVIEW.md`' "$SKILL"
   grep -qF 'If a listed gap still exists, report it as usual.' "$AUDIT_PROMPT"
   ! grep -qF 'Do not re-raise the findings themselves' "$AUDIT_PROMPT" || false
 }

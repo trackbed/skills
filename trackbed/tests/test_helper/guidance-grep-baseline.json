@@ -23,7 +23,7 @@
   "feature-spec-guidance.bats": 26,
   "final-report-guidance.bats": 34,
   "find-sibling-bugs-guidance.bats": 45,
-  "finding-disputes-guidance.bats": 81,
+  "finding-disputes-guidance.bats": 77,
   "finding-lifecycle-guidance.bats": 23,
   "forward-progress-guidance.bats": 31,
   "github-review-guidance.bats": 101,

@@ -117,6 +117,8 @@ These flags change what runs:
 
 Use `/trackbed:siw:spec-audit --apply <report>` for deterministic report findings such as broken cross-references, terminology inconsistencies, numbering mistakes, formatting problems, and wording whose specific replacement already exists in the spec.
 
+Spec audit follow-up, audit resolution, and SIW discovery skip handled findings. A finding is handled when it was auto-fixed, applied directly in an older run, contested, or covered by a verified local SIW issue.
+
 Use `/trackbed:siw:resolve-audit` for findings requiring a choice. It checks each finding first. A finding it can disprove with evidence the auditor could have read is marked `[Contested]` and gets no issue once you agree, or straight away with `--auto`; name its ID on a later run to reopen it. A finding that looks wrong only because of something no file records always waits for you, and so does a Critical finding under `--auto`, including one capped from Critical. For the rest, it presents an executive summary, alternatives, and a recommendation before creating the selected local SIW issue. Explicitly supplied legacy implementation-audit reports remain readable for migration recovery, but SIW no longer produces new implementation-audit reports.
 
 Every issue it creates takes its priority from the audit's severity: Critical to High, Major to Medium, Minor to Low, using the original severity when the audit capped a finding. The issue shows that severity. When the resolver thinks a real finding is rated too high, it still accepts it, and the issue records its evidence beside the audit's rating. The final summary lists findings waiting on your decision first.

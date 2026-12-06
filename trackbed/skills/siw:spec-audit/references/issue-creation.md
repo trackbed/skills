@@ -49,13 +49,13 @@ Confirm `siw/issues/` and `siw/LOG.md` exist or can be created during publicatio
 
 ## 6.2.5 Determine Issue-Eligible Findings
 
-Use the issue-eligible finding set selected from Step 6 in `SKILL.md`; do not create issues for findings that fail those selection rules.
+Apply the final selection from §6.1 to the actionable findings from Step 6 using the Issue-Eligible Findings rules in `references/post-processing-rules.md`. Use that result for publication. The default Critical and Major count in Step 6 only governs the automatic choice.
 
 ## 6.3 Create Issue Files
 
 For each selected finding:
 
-1. Follow the shared `issue-publication.md` procedure with the helper path supplied by `SKILL.md`. For a `PROD-NNN` finding, apply the standard handled-finding skip rule under the publication lock: skip it and report the matched artifact if it carries an `Existing issue:` annotation that resolves to an existing `siw/issues/ISSUE-G-*.md` file, or a file matching `siw/issues/ISSUE-G-*-{finding-id}-*.md` exists. Treat an unresolved `Existing issue:` annotation as stale metadata: warn in the final summary, but do not skip the finding.
+1. Follow the shared `issue-publication.md` procedure with the helper path supplied by `SKILL.md`. Reapply the shared handled-finding rule under the publication lock for each selected finding. If it is handled, release ownership and report the matching status marker or issue file in the summary.
 2. Reserve a `G` ID and use it for `G-{NNN}` below.
 3. Create issue file `siw/issues/ISSUE-G-{NNN}-spec-{slugified-title}.md` using `assets/spec-issue-template.md`.
    - For a `PROD-NNN` finding, name the file `siw/issues/ISSUE-G-{NNN}-product-{finding-id}-{slugified-title}.md` and adapt the template: title prefix `Product:`, `**Related:** Spec Audit Report (Product)`, a Problem line naming the product sub-dimension and `PROD-{id}`, the finding's Product Impact in Context, and acceptance criterion `Follow-up spec audit with --product no longer reports PROD-{id}`.
@@ -73,4 +73,4 @@ For each selected finding:
    - If an existing legacy General section has no `**Parallelization:**` line, preserve that absence instead of inserting one.
 5. Append `- Spec quality audit: created G-{NNN} for {finding-id}` under `## Current Progress` in `siw/LOG.md`, in `### Last Completed` if present.
 6. Complete the shared verification, receipt, and release before processing the next finding. If publication fails, stop and surface the partial state in the completion summary, following the shared recovery steps.
-7. After publication, annotate a `PROD-NNN` finding's report entry with `Existing issue: G-{NNN}`. If the report cannot be edited, warn in the final summary and include the finding id plus created issue id.
+7. After publication, annotate the finding's report entry with `Existing issue: G-{NNN}`. If the report cannot be edited, warn in the final summary and include the finding ID and created issue ID.
