@@ -1,6 +1,12 @@
 // @ts-check
 "use strict";
 
+const {
+  asRecord,
+  createJsonlObjectReader,
+  stringValue,
+} = require("./trackbed-runtime");
+
 // The workflows whose runs are measured, in report order.
 const DECISION_WORKFLOW_SKILLS = [
   "trackbed:linear:issue-to-pr",
@@ -420,32 +426,20 @@ function blockText(content) {
 async function scanRunTranscript(file, skill, deps) {
   if (!file) return null;
   const scanner = createRunScanner(skill, deps);
-  let overlongLines = 0;
-  let malformedLines = 0;
+  const reader = createJsonlObjectReader();
   let readSucceeded = true;
 
   try {
     for await (const boundedLine of deps.readLines(file)) {
-      if (boundedLine.overlong) {
-        overlongLines += 1;
-        continue;
-      }
-      const line = boundedLine.line || "";
-      if (!line) continue;
-      const record = parseObject(line);
-      if (!record) {
-        malformedLines += 1;
-        continue;
-      }
-      scanner.read(record);
+      const record = reader.readLine(boundedLine);
+      if (record) scanner.read(record);
     }
   } catch (error) {
     readSucceeded = false;
     deps.readFailure(file, error);
   }
 
-  deps.skipped(file, overlongLines, "overlong JSONL");
-  deps.skipped(file, malformedLines, "malformed JSONL");
+  reader.reportSkipped((count, reason) => deps.skipped(file, count, reason));
   return readSucceeded ? scanner.finish() : null;
 }
 
@@ -593,27 +587,6 @@ function sum(items, pick) {
  */
 function countWhere(items, test) {
   return items.filter(test).length;
-}
-
-/** @param {unknown} value */
-function stringValue(value) {
-  return typeof value === "string" ? value : "";
-}
-
-/** @param {string} line @returns {Record<string, unknown> | null} */
-function parseObject(line) {
-  try {
-    return asRecord(JSON.parse(line));
-  } catch {
-    return null;
-  }
-}
-
-/** @param {unknown} value @returns {Record<string, unknown>} */
-function asRecord(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? /** @type {Record<string, unknown>} */ (value)
-    : {};
 }
 
 module.exports = {

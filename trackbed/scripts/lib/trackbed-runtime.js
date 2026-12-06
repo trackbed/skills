@@ -9,6 +9,8 @@ const path = require("path");
  */
 const PLATFORM_CODEX = "codex";
 const PLATFORM_CLAUDE_CODE = "claude-code";
+// Skill and agent names recorded before 1.0.0 can carry the old plugin name.
+const LEGACY_PLUGIN_PREFIX = "kramme-cc-workflow:";
 // A Claude Code plugin root carries `.claude-plugin/`; the converted Codex
 // plugin carries `.codex-plugin/` instead.
 const PLUGIN_MANIFESTS = [
@@ -171,6 +173,47 @@ function asRecord(value) {
 }
 
 /**
+ * Decode a JSON line for object consumers. Valid non-object JSON becomes an
+ * empty record so callers can still apply their own record validation.
+ * @param {string} line
+ * @returns {Record<string, unknown> | null} Null for malformed JSON.
+ */
+function parseJsonObject(line) {
+  try {
+    return asRecord(JSON.parse(line));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Read bounded JSONL lines from one file and report skip totals after reading.
+ * @param {(line: string) => boolean} [acceptLine] Filter before parsing.
+ */
+function createJsonlObjectReader(acceptLine) {
+  let overlongLines = 0;
+  let malformedLines = 0;
+  return {
+    /** @param {{ line: string | null, overlong: boolean }} boundedLine */
+    readLine({ line, overlong }) {
+      if (overlong) {
+        overlongLines += 1;
+        return null;
+      }
+      if (!line || (acceptLine && !acceptLine(line))) return null;
+      const record = parseJsonObject(line);
+      if (record === null) malformedLines += 1;
+      return record;
+    },
+    /** @param {(count: number, reason: string) => void} skipped */
+    reportSkipped(skipped) {
+      skipped(overlongLines, "overlong JSONL");
+      skipped(malformedLines, "malformed JSONL");
+    },
+  };
+}
+
+/**
  * Read the installed skill folders and return a resolver for that snapshot.
  * Exact names take precedence, and ambiguous aliases have no owner.
  * @param {string} skillsRoot
@@ -215,11 +258,15 @@ function trackbedStatePath(file, env = process.env) {
 }
 
 module.exports = {
+  LEGACY_PLUGIN_PREFIX,
   PLATFORM_CLAUDE_CODE,
   PLATFORM_CODEX,
   asRecord,
+  createJsonlObjectReader,
   detectPlatform,
+  isRecord,
   openCodexRollout,
+  parseJsonObject,
   readPluginVersion,
   readSkillFolderResolver,
   stringValue,

@@ -3,14 +3,18 @@
 
 const fs = require("fs");
 const path = require("path");
+const {
+  LEGACY_PLUGIN_PREFIX,
+  asRecord,
+  createJsonlObjectReader,
+  parseJsonObject,
+} = require("./trackbed-runtime");
 
 const TOOL_ONLY_ROW = "(tool only)";
 const UNKNOWN_AGENT_TYPE = "(unknown)";
 // Claude Code writes this phrase into the assistant API-error record it
 // appends when the subscription session limit stops a turn.
 const LIMIT_HIT_TEXT = "hit your session limit";
-// Agent types recorded before 1.0.0 carry the old plugin name.
-const LEGACY_PLUGIN_PREFIX = "kramme-cc-workflow:";
 const SUBAGENT_FILE_PATTERN = /^agent-(.+)\.jsonl$/;
 const TABLE_AGENT_TYPES = 3;
 
@@ -215,25 +219,15 @@ async function scanTranscript(file, deps) {
   const result = emptyFacts();
   /** @type {Set<string>} */
   const seenMessages = new Set();
-  let overlongLines = 0;
-  let malformedLines = 0;
+  const reader = createJsonlObjectReader(
+    (line) => line.includes('"cost-state"') || line.includes('"assistant"'),
+  );
   let readSucceeded = true;
 
   try {
     for await (const boundedLine of deps.readLines(file)) {
-      if (boundedLine.overlong) {
-        overlongLines += 1;
-        continue;
-      }
-      const line = boundedLine.line || "";
-      if (!line.includes('"cost-state"') && !line.includes('"assistant"')) {
-        continue;
-      }
-      const record = parseObject(line);
-      if (!record) {
-        malformedLines += 1;
-        continue;
-      }
+      const record = reader.readLine(boundedLine);
+      if (!record) continue;
       if (record.type === "cost-state") {
         // Snapshots are cumulative, so the last one is the session total.
         if (typeof record.totalCostUSD === "number") {
@@ -258,8 +252,7 @@ async function scanTranscript(file, deps) {
     deps.readFailure(file, error);
   }
 
-  deps.skipped(file, overlongLines, "overlong JSONL");
-  deps.skipped(file, malformedLines, "malformed JSONL");
+  reader.reportSkipped((count, reason) => deps.skipped(file, count, reason));
   return { ...result, readSucceeded };
 }
 
@@ -291,7 +284,7 @@ async function readSubagentMeta(file, deps) {
     deps.readFailure(file, error);
     return { agentType: UNKNOWN_AGENT_TYPE, modelOverride: false };
   }
-  const meta = parseObject(line) || {};
+  const meta = parseJsonObject(line) || {};
   if (typeof meta.agentType !== "string" || meta.agentType === "") {
     deps.skipped(file, 1, "invalid subagent meta");
     return { agentType: UNKNOWN_AGENT_TYPE, modelOverride: false };
@@ -488,22 +481,6 @@ function share(part, whole) {
 /** @param {number} value */
 function percent(value) {
   return `${(value * 100).toFixed(1)}%`;
-}
-
-/** @param {string} line @returns {Record<string, unknown> | null} */
-function parseObject(line) {
-  try {
-    return asRecord(JSON.parse(line));
-  } catch {
-    return null;
-  }
-}
-
-/** @param {unknown} value @returns {Record<string, unknown>} */
-function asRecord(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? /** @type {Record<string, unknown>} */ (value)
-    : {};
 }
 
 module.exports = {
