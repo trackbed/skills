@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 import random
 import re
 import secrets
@@ -50,7 +51,26 @@ HOST_CONFIG_MARKERS = tuple(
     for marker in (str(Path.home() / folder), f"~/{folder}", f"$HOME/{folder}", f"${{HOME}}/{folder}")
 )
 NETWORK_COMMAND = re.compile(r"(^|[\s;&|(`])(curl|wget|gh|npx|pip download)\s|git\s+(clone|fetch|pull|ls-remote)\b")
+# Package managers reach the network unless told to stay offline, so an install counts as network use
+# unless the command passes an explicit offline flag.
+INSTALL_COMMAND = re.compile(
+    r"(^|[\s;&|(`])("
+    r"(python[0-9.]*\s+-m\s+)?pip[0-9.]*\s+(install|download)"
+    r"|uv\s+(pip\s+install|add|sync)|poetry\s+(install|add|update)|pipx\s+install"
+    r"|(npm|pnpm)\s+(install|i|ci|add|update)|yarn\s+(install|add)|bun\s+(install|add)"
+    r"|cargo\s+(install|fetch|add|update)|go\s+(get|install|mod\s+download)"
+    r"|gem\s+install|bundle\s+install|brew\s+install|(apt|apt-get)\s+install|docker\s+pull"
+    r")\b"
+)
+OFFLINE_FLAG = re.compile(r"\s--(offline|no-index)\b")
+SHELL_PATH = re.compile(r"""(?:^|[\s'"=;&|(<>`])((?:/|\.\./)[^\s'";&|()<>`]*|\.\.(?=$|[\s'";&|)<>`]))""")
 FILE_TOOLS = ("Read", "Edit", "Write", "NotebookEdit", "MultiEdit")
+
+
+def uses_network(command: str) -> bool:
+    return bool(NETWORK_COMMAND.search(command)) or bool(
+        INSTALL_COMMAND.search(command) and not OFFLINE_FLAG.search(command)
+    )
 
 
 def sandbox_root(plan: Plan, requested: Optional[str]) -> Path:
@@ -139,20 +159,37 @@ def build_snapshot(
     possible_loads = roots_and_rules | instruction_imports(destination, files, roots_and_rules)
     skill_dir = (destination / ".claude" / "skills").resolve()
     expected_skills = set()
-    if destination in skill_dir.parents:
-        for path in text_files:
-            candidate = destination / path
-            if candidate.name == "SKILL.md" and candidate.parent.parent == skill_dir:
-                declared = frontmatter_value(candidate, "name") or ""
-                name = declared.split(" #", 1)[0].strip().strip("\"'")
-                expected_skills.add(name or candidate.parent.name)
+    skill_dirs: Dict[str, str] = {}
+    for path in sorted(text_files):
+        candidate = destination / path
+        if candidate.name != "SKILL.md":
+            continue
+        declared = frontmatter_value(candidate, "name") or ""
+        name = declared.split(" #", 1)[0].strip().strip("\"'") or candidate.parent.name
+        skill_dirs.setdefault(name, Path(path).parent.as_posix())
+        if destination in skill_dir.parents and candidate.parent.parent == skill_dir:
+            expected_skills.add(name)
     return {
         "commit": git(destination, ["rev-parse", "HEAD"]).strip(),
         "text_files": sorted(text_files),
         "possibly_loaded": sorted(text_files & possible_loads),
         "expected_skills": sorted(expected_skills),
+        "skill_dirs": skill_dirs,
         "files": len(files),
     }
+
+
+def verify_snapshot(snapshot: Dict[str, Any]) -> None:
+    """A run must start from the tree `build` recorded, so reject a snapshot edited since then."""
+    directory = Path(snapshot["dir"])
+    head = git(directory, ["rev-parse", "HEAD"]).strip()
+    if head != snapshot["commit"]:
+        fail(f"snapshot {directory} moved from {snapshot['commit']} to {head}; run `build` again")
+    changes = git(
+        directory, ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--ignored"]
+    ).strip()
+    if changes:
+        fail(f"snapshot {directory} was modified after `build`; run `build` again")
 
 
 def build(plan: Plan, repo: Path, lock: Dict[str, Any], root: Path) -> Dict[str, Any]:
@@ -253,6 +290,7 @@ def run_one(
     prompt = plan.path(plan.task(task_id)["prompt"]).read_text(encoding="utf-8")
     env = {**os.environ, "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}
     timeout = int(plan.data["agent"].get("timeout_s", 3600))
+    verify_snapshot(snapshots[task_id][condition])
     attempt = budget.reserve(f"agent/{task_id}/{condition}/r{replicate}", plan.data["agent"].get("max_budget_usd", 5))
     if attempt is None:
         return None
@@ -354,8 +392,52 @@ def tool_uses(stream: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         content = (event.get("message") or {}).get("content") if event.get("type") == "assistant" else None
         for block in content if isinstance(content, list) else []:
             if isinstance(block, dict) and block.get("type") == "tool_use":
-                uses.append({"name": block.get("name", ""), "input": block.get("input") or {}})
+                uses.append({"id": block.get("id"), "name": block.get("name", ""), "input": block.get("input") or {}})
     return uses
+
+
+def tool_results(stream: List[Dict[str, Any]]) -> Dict[str, str]:
+    """Text each tool returned, keyed by the tool-use ID it answers."""
+    results: Dict[str, str] = {}
+    for event in stream:
+        content = (event.get("message") or {}).get("content") if event.get("type") == "user" else None
+        for block in content if isinstance(content, list) else []:
+            if not isinstance(block, dict) or block.get("type") != "tool_result" or not block.get("tool_use_id"):
+                continue
+            body = block.get("content")
+            if isinstance(body, list):
+                body = "\n".join(str(part.get("text", "")) for part in body if isinstance(part, dict))
+            results[str(block["tool_use_id"])] = str(body or "")
+    return results
+
+
+def paths_in_output(output: str, workspace: Path, text_files: List[str]) -> Set[str]:
+    """Text files a search result names, by workspace-absolute or repository-relative path."""
+    prefixes = sorted({re.escape(f"{root}/") for root in (str(workspace), os.path.realpath(workspace))})
+    found = set()
+    for path in text_files:
+        pattern = rf"(?:^|\s)(?:{'|'.join(prefixes)})?{re.escape(path)}(?=$|[:\s])"
+        if re.search(pattern, output, re.MULTILINE):
+            found.add(path)
+    return found
+
+
+def shell_escapes(command: str, workspace: Path, sandbox: Path) -> List[str]:
+    """Paths in a shell command that resolve into the sandbox but outside this run's own copy.
+
+    The sandbox holds every condition's snapshot and workspace, so reaching into it from a run
+    can expose another condition's instructions. A path leaving the workspace with `..` counts
+    too, because the run's containment can no longer be established.
+    """
+    escapes = []
+    sandbox_real = Path(os.path.realpath(sandbox))
+    for raw in SHELL_PATH.findall(command):
+        if relative_in(workspace, raw) is not None:
+            continue
+        resolved = Path(os.path.realpath(raw if os.path.isabs(raw) else workspace / raw))
+        if raw == ".." or raw.startswith("../") or resolved == sandbox_real or sandbox_real in resolved.parents:
+            escapes.append(raw)
+    return escapes
 
 
 def relative_in(workspace: Path, raw: str) -> Optional[str]:
@@ -396,6 +478,9 @@ def audit_run(plan: Plan, meta: Dict[str, Any], snapshot: Dict[str, Any], source
     opened: Set[str] = set()
     invoked: Set[str] = set()
     source_marker = str(source_repo)
+    # run_one places each workspace at <sandbox>/w/<token>/repo, beside every snapshot.
+    sandbox = workspace.parents[2]
+    results = tool_results(stream)
     for use in tool_uses(stream):
         name, data = use["name"], use["input"]
         if name in ("WebFetch", "WebSearch"):
@@ -408,14 +493,19 @@ def audit_run(plan: Plan, meta: Dict[str, Any], snapshot: Dict[str, Any], source
                     leaks.append(f"outside-workspace: {name} {raw}")
                 elif relative in text_files and (name in FILE_TOOLS or name == "Grep"):
                     opened.add(relative)
+        if name == "Grep":
+            # A search over a directory returns the files it matched, not its input path.
+            opened.update(paths_in_output(results.get(str(use["id"]), ""), workspace, text_files))
         if name == "Skill":
             invoked.add(str(data.get("skill") or data.get("command") or ""))
         if name == "Bash":
             command = str(data.get("command", ""))
             if source_marker in command or any(marker in command for marker in HOST_CONFIG_MARKERS):
                 leaks.append(f"host-path: {command[:160]}")
-            if NETWORK_COMMAND.search(command):
+            if uses_network(command):
                 leaks.append(f"network: {command[:160]}")
+            for escape in shell_escapes(command, workspace, sandbox):
+                leaks.append(f"outside-workspace: Bash {escape}")
             opened.update(path for path in text_files if path in command)
         text_blob = json.dumps(data)
         if name != "Bash" and source_marker in text_blob:
@@ -426,6 +516,7 @@ def audit_run(plan: Plan, meta: Dict[str, Any], snapshot: Dict[str, Any], source
         "leaks": leaks,
         "opened": sorted(opened),
         "invoked_skills": sorted(s for s in invoked if s),
+        "invoked_skill_dirs": invoked_skill_dirs(invoked, snapshot),
         "possibly_loaded": snapshot["possibly_loaded"],
         "loaded_skill_names": sorted(loaded_skills),
     }
@@ -445,13 +536,34 @@ def audit(plan: Plan, source_repo: Path, snapshots: Dict[str, Any]) -> Dict[str,
         if not mine:
             continue
         touched = {p for run in mine for p in run["opened"] + run["possibly_loaded"]}
-        skills_used = {s.split(":")[-1] for run in mine for s in run["invoked_skills"]}
-        never_opened[condition] = [p for p in present if p not in touched and not in_used_skill(p, skills_used)]
+        used_dirs = {d for run in mine for d in run["invoked_skill_dirs"]}
+        never_opened[condition] = [p for p in present if p not in touched and not in_used_skill(p, used_dirs)]
     report = {"runs": runs, "never_opened": never_opened}
     write_json(plan.eval_dir / "audit.json", report)
     return report
 
 
-def in_used_skill(path: str, skills_used: Set[str]) -> bool:
+def invoked_skill_dirs(invoked: Set[str], snapshot: Dict[str, Any]) -> List[str]:
+    """Snapshot directories of the skills a run invoked, matched by declared name, then by folder name.
+
+    A host may report a skill under its plain or namespaced name, so try the full name and its
+    last `:` segment.
+    """
+    declared = snapshot.get("skill_dirs") or {}
+    folders = {
+        posixpath.dirname(p): posixpath.basename(posixpath.dirname(p))
+        for p in snapshot["text_files"]
+        if posixpath.basename(p) == "SKILL.md"
+    }
+    dirs = set()
+    for skill in filter(None, invoked):
+        for name in dict.fromkeys((skill, skill.split(":")[-1])):
+            if name in declared:
+                dirs.add(declared[name])
+            dirs.update(folder for folder, base in folders.items() if base == name)
+    return sorted(dirs)
+
+
+def in_used_skill(path: str, used_dirs: Set[str]) -> bool:
     """A file inside the directory of a skill that some run invoked counts as used."""
-    return any(part in skills_used for part in path.split("/")[:-1])
+    return any(path.startswith(f"{folder}/") for folder in used_dirs)

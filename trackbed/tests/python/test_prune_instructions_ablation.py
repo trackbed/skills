@@ -404,6 +404,106 @@ class AblationPipelineTests(unittest.TestCase):
         self.assertEqual(self.cli("blind")[0], 0)
         self.assertEqual(json.loads((self.eval_dir / "sealed/key.json").read_text()), {})
 
+    def audit_transcript(self, stream: list[dict[str, Any]], condition: str = "A") -> dict[str, Any]:
+        """Audit one hand-written transcript placed where `run` would have put it."""
+        self.assertEqual(self.cli("prereg")[0], 0)
+        self.assertEqual(self.cli("build", "--sandbox", str(self.sandbox))[0], 0)
+        workspace = self.sandbox / "w" / "abc123" / "repo"
+        snapshot = json.loads((self.eval_dir / "snapshots.json").read_text())["tasks"]["fix-add"][condition]
+        init = {"type": "system", "subtype": "init", "skills": snapshot["expected_skills"], "mcp_servers": []}
+        final = {"type": "result", "subtype": "success", "total_cost_usd": 0.1}
+        record = self.eval_dir / "runs" / "fix-add" / condition / "r1"
+        write(record / "transcript.jsonl", "".join(json.dumps(e) + "\n" for e in [init, *stream, final]))
+        meta = {"task": "fix-add", "condition": condition, "replicate": 1, "workspace": str(workspace), "exit_code": 0}
+        write(record / "meta.json", json.dumps(meta))
+        self.cli("audit")
+        report: dict[str, Any] = json.loads((self.eval_dir / "audit.json").read_text())
+        return report
+
+    @staticmethod
+    def tool(use_id: str, name: str, data: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "type": "assistant",
+            "message": {"content": [{"type": "tool_use", "id": use_id, "name": name, "input": data}]},
+        }
+
+    def test_online_installs_count_as_network_use_unless_offline(self) -> None:
+        for command in (
+            "pip install https://example.com/pkg.whl",
+            "python -m pip install requests",
+            "npm ci",
+            "cd app && pnpm add left-pad",
+            "uv sync",
+        ):
+            self.assertTrue(ablation_runs.uses_network(command), command)
+        for command in ("pip install --no-index ./dist/pkg.whl", "npm ci --offline", "npm test", "pip list"):
+            self.assertFalse(ablation_runs.uses_network(command), command)
+
+    def test_modified_snapshot_is_rejected_before_budget_is_reserved(self) -> None:
+        self.assertEqual(self.cli("prereg")[0], 0)
+        self.assertEqual(self.cli("build", "--sandbox", str(self.sandbox))[0], 0)
+        snapshot = json.loads((self.eval_dir / "snapshots.json").read_text())["tasks"]["fix-add"]["B"]
+        write(Path(snapshot["dir"]) / "calc.py", "def add(a, b):\n    return a + b\n")
+        code, _, err = self.cli("run", "--condition", "B", "--replicate", "1")
+        self.assertEqual(code, 1)
+        self.assertIn("modified after `build`", err)
+        self.assertFalse((self.eval_dir / "paid-attempts.json").exists())
+        self.assertFalse((self.eval_dir / "runs").exists())
+
+    def test_shell_paths_into_other_sandbox_copies_invalidate_the_run(self) -> None:
+        other = self.sandbox / "snapshots" / "fix-add" / "ffff0000" / "AGENTS.md"
+        workspace = self.sandbox / "w" / "abc123" / "repo"
+        report = self.audit_transcript(
+            [
+                self.tool("1", "Bash", {"command": f"cat {other}"}),
+                self.tool("2", "Bash", {"command": "cat ../../other/repo/docs/arch.md"}),
+                self.tool("3", "Bash", {"command": f"cat {workspace}/calc.py && ls /usr/bin 2>/dev/null"}),
+                self.tool("4", "Bash", {"command": "cd .. && ls"}),
+            ]
+        )
+        run = report["runs"][0]
+        self.assertFalse(run["valid"])
+        self.assertEqual(
+            run["leaks"],
+            [
+                f"outside-workspace: Bash {other}",
+                "outside-workspace: Bash ../../other/repo/docs/arch.md",
+                "outside-workspace: Bash ..",
+            ],
+        )
+
+    def test_directory_content_search_marks_returned_files_opened(self) -> None:
+        workspace = self.sandbox / "w" / "abc123" / "repo"
+        result = {
+            "type": "user",
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": "g1",
+                        "content": [{"type": "text", "text": f"{workspace}/docs/arch.md:1:add() must return the sum."}],
+                    }
+                ]
+            },
+        }
+        report = self.audit_transcript([self.tool("g1", "Grep", {"pattern": "sum", "path": "docs"}), result])
+        self.assertTrue(report["runs"][0]["valid"], report["runs"][0]["leaks"])
+        self.assertIn("docs/arch.md", report["runs"][0]["opened"])
+        self.assertNotIn("docs/arch.md", report["never_opened"]["A"])
+
+    def test_invoked_skills_match_declared_and_namespaced_names(self) -> None:
+        write(self.repo / ".agents/skills/helper/SKILL.md", "---\nname: declared-helper\n---\nHelp.\n")
+        git(self.repo, "-c", "commit.gpgsign=false", "commit", "-qam", "declare")
+        report = self.audit_transcript([self.tool("s1", "Skill", {"skill": "declared-helper"})])
+        self.assertEqual(report["runs"][0]["invoked_skill_dirs"], [".agents/skills/helper"])
+        never = report["never_opened"]["A"]
+        self.assertNotIn(".agents/skills/helper/SKILL.md", never)
+        self.assertNotIn(".agents/skills/helper/scripts/helper.py", never)
+        self.assertIn("docs/arch.md", never)
+        snapshot = json.loads((self.eval_dir / "snapshots.json").read_text())["tasks"]["fix-add"]["A"]
+        namespaced = ablation_runs.invoked_skill_dirs({"project:declared-helper"}, snapshot)
+        self.assertEqual(namespaced, [".agents/skills/helper"])
+
     def test_reaudit_rejects_cached_grades_for_invalid_runs(self) -> None:
         for args in (
             ("prereg",),
