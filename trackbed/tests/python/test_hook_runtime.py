@@ -294,6 +294,18 @@ class SkillUsageStatsTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, str(self.temp))
         self.log = self.temp / "logs" / "diagnostics.log"
 
+    def test_payload_without_a_skill_skips_node_lookup(self) -> None:
+        payloads = (
+            rb'{"prompt":"Summarize the changes.\nInclude test results."}',
+            rb'{"prompt":"Review the caf\u00e9 menu."}',
+            rb'{"prompt":"Example: \\u006bramme:review:legacy"}',
+            rb'{"tool_name":"Skill","tool_input":{"name":"caf\u00e9"}}',
+        )
+        with mock.patch.object(skill_usage_stats.shutil, "which", side_effect=AssertionError("unexpected Node lookup")):
+            for payload in payloads:
+                with self.subTest(payload=payload):
+                    self.assertEqual(skill_usage_stats.run(payload), core.EMPTY_RESPONSE)
+
     def test_diagnostics_keep_only_the_newest_lines(self) -> None:
         env = dict(base_env(), TRACKBED_SKILL_USAGE_DIAGNOSTIC_FILE=str(self.log))
         for max_lines, expected in (("2", 2), ("0", 3), ("x", 3)):

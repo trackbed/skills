@@ -58,6 +58,17 @@ create_usage_plugin_root() {
 	[ "$(echo "$output" | jq -r '.[0].total')" = "1" ]
 }
 
+@test "records a legacy skill name with a JSON Unicode escape" {
+	if ! command -v node >/dev/null 2>&1; then
+		skip "node is required for skill usage tests"
+	fi
+
+	run run_usage_hook '{"prompt":"Run /\u006bramme:review:legacy","session_id":"session-legacy"}'
+	[ "$status" -eq 0 ]
+	[ "$output" = "{}" ]
+	[ "$(jq -r '.skill' "$USAGE_FILE")" = "trackbed:review:legacy" ]
+}
+
 @test "does not count bare skill names in prompt text" {
 	if ! command -v node >/dev/null 2>&1; then
 		skip "node is required for skill usage tests"

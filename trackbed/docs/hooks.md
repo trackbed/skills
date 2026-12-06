@@ -209,6 +209,8 @@ See [the decision record](decisions/2026-10-28-plugin-update-notices.md) for the
 
 `skill-usage-stats` records local JSONL usage events when a prompt contains a `/trackbed:*` skill invocation or when a Skill tool event names a `trackbed:*` skill.
 
+Before looking up Node.js, the hook checks the payload for `trackbed` or `kramme`, including names encoded with JSON Unicode escapes.
+
 Releases before 1.0.0 named skills `kramme:*` under the plugin name `kramme-cc-workflow`. The recorder maps those spellings, and `report` maps stored `kramme:` records, to the matching `trackbed:` name, so usage from before the rename counts toward the current name.
 
 Each record's `platform` field names the host that produced the event. The recorder resolves it in this order:
