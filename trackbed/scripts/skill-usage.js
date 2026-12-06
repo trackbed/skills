@@ -111,7 +111,7 @@ const COMMANDS = {
  * @property {string} [since]
  * @property {string} [until]
  * @property {string} [kind]
- * @property {string} [platform]
+ * @property {string[]} [platform]
  * @property {string} [plugin-version]
  * @property {string} [limit]
  * @property {string} [projects]
@@ -186,13 +186,16 @@ async function main() {
   await selected.run(parsed);
 }
 
-/** @param {string} message */
-function printUsageError(message) {
-  // Keep rejected arguments readable without letting them control the terminal.
-  const printable = message.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (character) => {
+/** @param {string} value */
+function escapeControlCharacters(value) {
+  return value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (character) => {
     return "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0");
   });
-  console.error(printable);
+}
+
+/** @param {string} message */
+function printUsageError(message) {
+  console.error(escapeControlCharacters(message));
   printHelp(1);
 }
 
@@ -200,7 +203,7 @@ function printUsageError(message) {
 function printHelp(exitCode) {
   const help = `Usage:
   scripts/skill-usage.js record [--file <path>]
-  scripts/skill-usage.js report [--file <path>] [--since <duration|date>] [--kind <explicit|tool|all>] [--platform <claude-code|codex|unknown|all>] [--plugin-version <version|unknown|all>] [--json] [--limit <n>] [--strict]
+  scripts/skill-usage.js report [--file <path>] [--since <duration|date>] [--kind <explicit|tool|all>] [--platform <label>] [--plugin-version <version|unknown|all>] [--json] [--limit <n>] [--strict]
   scripts/skill-usage.js scan [--since <duration|date>] [--json] [--limit <n>] [--strict] [--] <file-or-dir...>
   scripts/skill-usage.js cost [--file <path>] [--projects <dir>] [--since <duration|date>] [--json] [--limit <n>] [--strict]
   scripts/skill-usage.js decisions [--file <path>] [--projects <dir>] [--since <duration|date>] [--until <duration|date>] [--plugin-version <version|unknown|all>] [--json] [--strict]
@@ -215,6 +218,9 @@ Whole-document JSON and plaintext compatibility input is limited to 1 MiB
 per file.
 
 Pass -- before scan paths that start with a dash.
+
+Report platform labels include claude-code, codex, unknown, all, and labels
+from TRACKBED_AGENT_PLATFORM or records in the selected usage file.
 
 Report warns on stderr when the last 7 days hold under a quarter of the
 weekly median of the 8 weeks before them: recording may have stopped.
@@ -291,11 +297,9 @@ function parseArgs(command, args, options) {
     ) {
       throw new Error(`Missing value for ${name}`);
     }
-    if (
-      option === "platform" &&
-      !["all", "unknown", PLATFORM_CLAUDE_CODE, PLATFORM_CODEX].includes(value)
-    ) {
-      throw new Error(`Unknown platform: ${value}`);
+    if (option === "platform") {
+      (parsed.platform ??= []).push(value);
+      continue;
     }
     parsed[option] = value;
   }
@@ -729,7 +733,7 @@ function appendJsonLines(file, records) {
 
 /** @param {ParsedArgs} parsed */
 async function report(parsed) {
-  const platform = parsed.platform ?? "all";
+  const platform = parsed.platform?.at(-1) ?? "all";
   const file = usageFile(parsed);
   const since = parseSince(parsed.since);
   const kind = parsed.kind || "all";
@@ -745,6 +749,17 @@ async function report(parsed) {
   if (limit != null && (!Number.isInteger(limit) || limit < 1)) {
     throw new Error(`Invalid --limit value: ${parsed.limit}`);
   }
+
+  const knownPlatforms = [
+    "all",
+    "unknown",
+    PLATFORM_CLAUDE_CODE,
+    PLATFORM_CODEX,
+    trackbedSetting(process.env, "TRACKBED_AGENT_PLATFORM"),
+  ];
+  const unseenPlatforms = new Set(
+    parsed.platform?.filter((label) => !knownPlatforms.includes(label)),
+  );
 
   /** @param {UsageRecord | UnrecognizedUsageRecord} record */
   const selected = (record) => {
@@ -775,17 +790,24 @@ async function report(parsed) {
     file,
     diagnostics,
     (record) => {
+      unseenPlatforms.delete(record.platform);
       countRecordWeek(weeklyCounts, now, record.recordedAt);
       if (selected(record)) addUsageRecord(accumulator, record);
     },
     !usesExplicitFile,
     (record) => {
+      unseenPlatforms.delete(record.platform);
       if (!selected(record)) return;
       unrecognizedEvents += 1;
       // The recorder appends in order, so the last match is the latest.
       latestUnrecognizedSkill = record.unrecognizedSkill;
     },
   );
+  const unknownPlatform = unseenPlatforms.values().next().value;
+  if (unknownPlatform !== undefined) {
+    printUsageError(`Unknown platform: ${unknownPlatform}`);
+    return;
+  }
   recordUnrecognizedSkillEvents(
     diagnostics,
     file,
@@ -1768,7 +1790,7 @@ function renderTable(rows, file, since, kind, platform, pluginVersion) {
     `file=${file}`,
     since ? `since=${since.toISOString()}` : null,
     kind !== "all" ? `kind=${kind}` : null,
-    platform !== "all" ? `platform=${platform}` : null,
+    platform !== "all" ? `platform=${escapeControlCharacters(platform)}` : null,
     pluginVersion !== "all" ? `pluginVersion=${pluginVersion}` : null,
   ].filter(Boolean);
 

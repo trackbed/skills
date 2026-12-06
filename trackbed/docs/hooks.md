@@ -247,7 +247,7 @@ node scripts/skill-usage.js report --platform codex --since 30d
 node scripts/skill-usage.js report --plugin-version 0.89.0
 ```
 
-`--platform` accepts `claude-code`, `codex`, `unknown` (records with an empty `platform`), or `all` (the default). `--plugin-version` accepts a version, `unknown` (records without one), or `all` (the default); use it to compare how a skill was used before and after a release.
+`--platform` accepts `claude-code`, `codex`, `unknown` (records with an empty `platform`), `all` (the default), and labels set by `TRACKBED_AGENT_PLATFORM` or found in the selected usage file. A label outside those sources is a usage error. `--plugin-version` accepts a version, `unknown` (records without one), or `all` (the default); use it to compare how a skill was used before and after a release.
 
 Every report also checks whether recording has stalled. It compares the records of the last 7 days with the median weekly count of the 8 weeks before them, across the whole usage file and regardless of report filters. When that median is at least 20 and the last 7 days hold under a quarter of it, the report writes a warning to stderr: recording may have stopped, or usage fell. Because the baseline follows the data, the warning catches the start of a gap; after about a month of low counts it stops. The warning never changes the exit status, even with `--strict`. `unrecognizedSkill` records count toward neither side; the skipped-line diagnostics below report them.
 

@@ -210,14 +210,6 @@ test("rejects invalid CLI arguments with usage before producing output", () => {
       args: ["report", "--json=true"],
       error: /Unknown option for report: --json/,
     },
-    {
-      args: ["report", "--platform", "cursor"],
-      error: /Unknown platform: cursor/,
-    },
-    {
-      args: ["report", "--platform=cursor", "--platform=codex", "--json"],
-      error: /Unknown platform: cursor/,
-    },
   ];
 
   for (const { args, error } of cases) {
@@ -308,6 +300,58 @@ test("report accepts the documented platform filters", async (t) => {
     const [row] = JSON.parse(result.stdout);
     assert.equal(row.total, platform === "all" ? 3 : 1, platform);
   }
+});
+
+test("report filters stored custom platforms and rejects unknown labels", async (t) => {
+  const root = await tempDir(t);
+  const usageFile = path.join(root, "usage.jsonl");
+  await writeUsageLines(
+    usageFile,
+    ["custom", "codex"].map((platform) => ({
+      recordedAt: "2026-07-01T10:00:00.000Z",
+      sessionId: platform,
+      skill: "trackbed:qa",
+      kind: "explicit",
+      platform,
+    })),
+  );
+  const report = ["report", "--file", usageFile, "--json"];
+  const env = { TRACKBED_AGENT_PLATFORM: "" };
+
+  const stored = runUsage([...report, "--platform", "custom"], env);
+  assert.equal(stored.status, 0, stored.stderr);
+  assert.equal(JSON.parse(stored.stdout)[0].total, 1);
+
+  const outsideWindow = runUsage(
+    [...report, "--platform=custom", "--since=2026-07-02"],
+    env,
+  );
+  assert.equal(outsideWindow.status, 0, outsideWindow.stderr);
+  assert.deepEqual(JSON.parse(outsideWindow.stdout), []);
+
+  for (const platformArgs of [
+    ["--platform", "cursor"],
+    ["--platform=cursor", "--platform=codex"],
+  ]) {
+    const unknown = runUsage([...report, ...platformArgs], env);
+    assert.equal(unknown.status, 1, unknown.stderr);
+    assert.equal(unknown.stdout, "");
+    assert.match(unknown.stderr, /Unknown platform: cursor/);
+    assert.match(unknown.stderr, /^Usage:/m);
+  }
+});
+
+test("report accepts the configured platform before any records use it", async (t) => {
+  const root = await tempDir(t);
+  const usageFile = path.join(root, "usage.jsonl");
+  await writeUsageLines(usageFile, []);
+
+  const result = runUsage(
+    ["report", "--file", usageFile, "--platform", "custom", "--json"],
+    { TRACKBED_AGENT_PLATFORM: "custom" },
+  );
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  assert.deepEqual(JSON.parse(result.stdout), []);
 });
 
 test("report preserves valid JSON output byte-for-byte", async (t) => {
