@@ -284,6 +284,39 @@ class PublishGuardTest(unittest.TestCase):
             with self.subTest(prefix), self.assertRaisesRegex(BlockCommand, "trackbed:pr:create"):
                 guard_pr_create.check(prefix + "gh \\\n  pr create", "", cwd)
 
+    def test_hook_follows_every_cd_before_the_creation_command(self) -> None:
+        self.begin()
+        for command in (
+            'set -e; cd "repo" && gh pr create',
+            f"cd /; cd -- '{self.repo}' && gh pr create",
+            "(pushd repo && gh pr create)",
+        ):
+            with self.subTest(command), self.assertRaisesRegex(BlockCommand, "trackbed:pr:create"):
+                guard_pr_create.check(command, "", self.tmp.name)
+        # A cd after the creation command, or one inside a quoted argument, does not count.
+        guard_pr_create.check("gh pr create; cd repo", "", self.tmp.name)
+        guard_pr_create.check("gh pr create --title 'x; cd repo'", "", self.tmp.name)
+
+    def test_hook_allows_the_standalone_help_probe(self) -> None:
+        self.begin()
+        for command in ("env GH_PROMPT_DISABLED=1 gh pr create --help", "gh pr create -h"):
+            with self.subTest(command):
+                guard_pr_create.check(command, "", str(self.repo))
+        for command in (
+            "gh pr create --help; gh pr create",
+            "gh pr create --help && gh pr create --title x",
+            "gh pr create --title x --body --help",
+            "env X=1; gh pr create --help",
+            "gh pr create --help\ngh pr create",
+        ):
+            with self.subTest(command), self.assertRaisesRegex(BlockCommand, "trackbed:pr:create"):
+                guard_pr_create.check(command, "", str(self.repo))
+
+    def test_block_message_names_the_run_id_for_pr_create(self) -> None:
+        self.begin()
+        with self.assertRaisesRegex(BlockCommand, "--publish-guard-run-id " + self.run_id):
+            guard_pr_create.check("gh pr create", "", str(self.repo))
+
     def test_hook_allows_outside_a_git_repository(self) -> None:
         guard_pr_create.check("gh pr create", "", self.tmp.name)
 
@@ -298,6 +331,12 @@ class CreationDetectionTest(unittest.TestCase):
         "gh api repos/acme/app/pulls -f title=x": True,
         "gh api repos/acme/app/pulls --method POST --input body.json": True,
         "gh api graphql -f query='mutation { createPullRequest(input: {}) { x } }'": True,
+        "gh api -X POST -f title='feat: support A & B' -f head=x -f base=main repos/acme/app/pulls": True,
+        'gh api -f body="a; b | c" --method POST repos/acme/app/pulls': True,
+        "gh pr create --title 'A & B'": True,
+        "gh api graphql --input /tmp/create-pr.json": True,
+        "gh api graphql -F query=@/tmp/create-pr.graphql": True,
+        "gh api graphql -f query='query { viewer { login } }'": False,
         "gh pr view": False,
         "gh pr view; echo pr create": False,
         "ghost pr create": False,

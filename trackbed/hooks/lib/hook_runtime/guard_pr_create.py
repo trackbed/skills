@@ -33,30 +33,78 @@ CREATE_PATTERNS = (
     + r"(?=[^\n;&|]*?\s(?:-[XfF]|--(?:method|field|raw-field|input)\b))",
     # GraphQL creation.
     r"\bcreatePullRequest\b",
+    # A GraphQL request read from a file or stdin cannot be inspected, so treat it as creation.
+    _GH + r"\s+api\b(?=[^\n;&|]*?\bgraphql\b)(?=[^\n;&|]*?(?:\s--input\b|=@))",
 )
+# `pr:create`'s read-only capability probe, only as a whole command.
+HELP_PROBE = r"\s*(?:env[ \t]+)?(?:\w+=[\w./:-]*[ \t]+)*" + _GH + r"[ \t]+pr[ \t]+(?:create|new)[ \t]+(?:--help|-h)\s*"
+
+
+def mask_quoted_separators(command: str) -> str:
+    """Blank `;`, `&`, `|`, and newlines that are quoted or escaped, keeping offsets.
+
+    A separator inside a quoted title or body does not end the shell command, so it
+    must not end the pattern's search either.
+    """
+    masked = []
+    quote = ""
+    escaped = False
+    for char in command:
+        if escaped:
+            escaped = False
+            if char in ";&|\n":
+                char = " "
+        elif char == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            if char == quote:
+                quote = ""
+            elif char in ";&|\n":
+                char = " "
+        elif char in "'\"":
+            quote = char
+        masked.append(char)
+    return "".join(masked)
+
+
+def creation_start(command: str) -> int | None:
+    """Return the offset of the first Pull Request creation in `command`, or None."""
+    # This hook sees every shell command, so skip the regex import for most of them.
+    if "gh" not in command and "createPullRequest" not in command:
+        return None
+    import re
+
+    masked = mask_quoted_separators(command)
+    starts = [match.start() for pattern in CREATE_PATTERNS if (match := re.search(pattern, masked))]
+    return min(starts, default=None)
 
 
 def creates_pull_request(command: str) -> bool:
-    # This hook sees every shell command, so skip the regex import for most of them.
-    if "gh" not in command and "createPullRequest" not in command:
-        return False
-    import re
-
-    return any(re.search(pattern, command) for pattern in CREATE_PATTERNS)
+    return creation_start(command) is not None
 
 
-def command_directory(command: str, cwd: str) -> str:
-    """Resolve the literal leading cd used by the publication command."""
+def command_directory(command: str, cwd: str, end: int | None = None) -> str:
+    """Apply each literal `cd` or `pushd` that runs before offset `end` in `command`."""
     import re
     import shlex
 
-    path_word = r"""(?:"(?:\\[^\n]|[^"\\\n])*"|'[^'\n]*'|\\[^\n]|[^\s;&|"'\\])+"""
-    match = re.match(rf"\s*cd[ \t]+(?:--[ \t]+)?({path_word})[ \t]*(?=\n|;|&&|\|\|)", command)
-    if match is None:
-        return cwd
-    path = shlex.split(match[1])[0]
-    directory = os.path.join(cwd, path)
-    return directory if os.path.isdir(directory) else cwd
+    path_word = r"""(?:"(?:\\[^\n]|[^"\\\n])*"|'[^'\n]*'|\\[^\n]|[^\s;&|()"'\\])+"""
+    change = re.compile(rf"(?:^|[\n;&|(])[ \t]*(?:cd|pushd)[ \t]+(?:--[ \t]+)?({path_word})[ \t]*(?=[\n;&|)])")
+    prefix = command[:end]
+    directory = cwd
+    # Match on the masked text so a quoted `; cd x` is not a directory change.
+    for match in change.finditer(mask_quoted_separators(prefix)):
+        try:
+            words = shlex.split(prefix[match.start(1) : match.end(1)])
+        except ValueError:
+            continue
+        if len(words) != 1:
+            continue
+        candidate = os.path.join(directory, os.path.expanduser(words[0]))
+        # A target the hook cannot resolve, such as `cd "$WORKTREE"`, keeps the last known directory.
+        if os.path.isdir(candidate):
+            directory = os.path.normpath(candidate)
+    return directory
 
 
 def git_state(cwd: str) -> tuple[str, str, str] | None:
@@ -99,9 +147,14 @@ def read_record(path: str) -> dict[str, object] | None:
 
 def check(command: str, parse_reason: str, cwd: str = "") -> None:  # noqa: ARG001 - shared handler signature
     command = command.replace("\\\n", "")
-    if not creates_pull_request(command):
+    start = creation_start(command)
+    if start is None:
         return
-    state = git_state(command_directory(command, cwd or os.getcwd()))
+    import re
+
+    if re.fullmatch(HELP_PROBE, command):
+        return
+    state = git_state(command_directory(command, cwd or os.getcwd(), start))
     if state is None:
         return
     git_dir, head, branch = state
@@ -130,8 +183,9 @@ def check(command: str, parse_reason: str, cwd: str = "") -> None:  # noqa: ARG0
     raise BlockCommand(
         f"Pull Request creation blocked: a trackbed ship run is publishing branch {branch}, "
         "and trackbed:pr:create has not recorded a description receipt for the current HEAD. "
-        "Publish through trackbed:pr:create with --require-generated-description, which "
-        "generates and validates the title and body before it creates the Pull Request. "
+        "Publish through trackbed:pr:create with --require-generated-description "
+        f"--publish-guard-run-id {run_id}, which generates and validates the title and body "
+        "and records the receipt before it creates the Pull Request. "
         "If no ship run should be active, end it with "
         f'`python3 "{root}/scripts/pr-publish-guard.py" end --run-id {run_id}`.'
     )

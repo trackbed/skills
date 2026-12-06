@@ -54,6 +54,25 @@ guard_file() {
 	is_blocked
 	run_hook "gh api graphql -f query='mutation { createPullRequest(input: {}) { pullRequest { url } } }'"
 	is_blocked
+	run_hook "gh api -X POST -f title='feat: support A & B' -f head=feat/x -f base=main repos/acme/app/pulls"
+	is_blocked
+	run_hook 'gh api graphql --input /tmp/create-pr.json'
+	is_blocked
+}
+
+@test "allows pr:create's standalone help probe during a ship run" {
+	begin_guard
+	run_hook 'env GH_PROMPT_DISABLED=1 gh pr create --help'
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+}
+
+@test "checks a creation command after a shell preamble in its cd worktree" {
+	begin_guard
+	cd "$BATS_TEST_TMPDIR" || return 1
+	command="set -e; cd \"$REPO\" && gh pr create --title x"
+	run bash "$HOOK" < <(jq -n --arg cwd "$PWD" --arg command "$command" '{tool_input:{command:$command},cwd:$cwd}')
+	is_blocked
 }
 
 @test "allows commands that do not create a Pull Request during a ship run" {
