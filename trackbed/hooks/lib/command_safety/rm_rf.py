@@ -1,12 +1,11 @@
 """`rm-rf` mode: block recoverable-deletion bypasses like `rm -rf` and `shred`.
 
 See README.md#git-command-parser-mode-contracts in the parent directory for
-the CLI contract this mode implements.
+the return contract.
 """
 
 from __future__ import annotations
 
-import json
 import re
 from typing import Optional
 
@@ -273,9 +272,3 @@ def deletion_reason(command: str) -> str | None:
         return _detect_rm_rf_command(command)
     except (RecursionError, ValueError):
         return PARSE_ERROR_REASON
-
-
-def run_rm_rf(command: str) -> int:
-    """Emit the `rm-rf` mode decision for CLI callers."""
-    print(json.dumps({"block": deletion_reason(command)}))
-    return 0

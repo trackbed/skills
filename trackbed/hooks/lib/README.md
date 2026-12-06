@@ -10,8 +10,7 @@ toggle behavior here.
 | File | Responsibility |
 | --- | --- |
 | `check-enabled.sh` | Reads the resolved hook state file, honors disabled hooks, drains stdin on disabled hooks, and optionally emits `{}` for JSON hook events. Loads the state and config path resolver from [`scripts/lib/trackbed-paths.sh`](../../scripts/lib/trackbed-paths.sh). |
-| `git_command_parser.py` | Executable entry point for the command-safety parser. Holds no parsing logic; it re-exports the dispatcher from `command_safety/` so both `python3 -m git_command_parser` and the direct script path keep working. The hook runtime calls the parser functions directly. CLI callers using safe-path mode can select the module form with an explicit module path. |
-| `command_safety/` | The parser itself. Handles shell wrappers, environment propagation, command substitutions, heredocs, and git subcommands, then emits JSON with allow/block details. See the module map below. |
+| `command_safety/` | Parser functions called directly by the Python hook runtime. They handle shell wrappers, environment propagation, command substitutions, heredocs, and Git subcommands. See the module map below. |
 | `run-safety-hook.sh` | Starts the isolated Python runtime for safety hooks. If Python is missing, checks the toggle in Bash and blocks enabled hooks with exit 2. |
 | `run_hook.py` | Entry point of the Python hook runtime: `python3 -I -S -B run_hook.py <hook-name>`. Informational launchers print `{}` if Python is missing. The safety launchers use the exit-status contract above. It adds its own directory to `sys.path`, which isolated mode leaves out, and calls `hook_runtime.cli.main`. See [Python hook runtime](#python-hook-runtime). |
 | `hook_runtime/` | The Python hook runtime: the enabled check, the state and config path lookup, hook input and output, and one module per hook it runs. See the module map below. |
@@ -25,16 +24,15 @@ here would break every gate at once.
 
 | Module | Responsibility |
 | --- | --- |
-| `__init__.py` | Package marker that documents this layering. It imports and re-exports nothing, because every gate executes it before loading its one mode. |
+| `__init__.py` | Import-free package marker that lets each hook load its parser mode independently. |
 | `structs.py` | `_StructValue`, the `__slots__` value-object base the result types share instead of `dataclasses`. |
 | `syntax.py` | Shell syntax primitives: quoting and ANSI-C decoding, command-substitution readers, token normalization (splitting shlex-joined operators such as `);` and rejoining redirections such as `2>&1`), redirection and heredoc-prefix helpers, basename and assignment helpers, and the shared shell keyword/executable/option sets. Imports nothing else in the package. |
 | `heredoc.py` | `HeredocScanner`: finds the `<<` operators that open a heredoc body. It carries quote, `$(...)`, backtick, `$'...'`, and arithmetic context across command lines, ignores `<<` in comments, and reports where the owning command's text starts on the operator's line and whether that command began on an earlier line. Imports nothing else in the package. |
 | `vocabulary.py` | Shared command-substitution placeholders and the options consumed by `xargs` (for `rm-rf`) and `git` (for `commit-contexts`). |
 | `prefix.py` | `normalize_command_prefix()` and one handler per execution wrapper (`env`, `sudo`, `nice`, `timeout`, `time`, `nohup`, `exec`, `command`/`builtin`). Reports what actually runs; applies no policy. |
 | `lexer.py` | Heredoc stripping, newline folding, tokenization, segment splitting, and command-substitution placeholders. Uses `prefix.py` to decide whether a heredoc body is executable. |
-| `rm_rf.py` | The `rm-rf` mode: recursive-deletion detection through wrappers, `find`/`xargs`, `eval`, and substitutions, plus `run_rm_rf()`. |
-| `commit.py` | The `commit-contexts` mode: `CommitContext`, replay environment, content-selection parsing, plus `run_commit_contexts()`. |
-| `cli.py` | `main()`, dispatching one mode per invocation. Imports the chosen mode inside its branch so a gate never pays the other mode's import cost. |
+| `rm_rf.py` | The `rm-rf` mode. `deletion_reason()` detects recursive deletion through wrappers, `find`/`xargs`, `eval`, and substitutions. |
+| `commit.py` | The `commit-contexts` mode. `commit_contexts()` returns the commit contexts, including replay environment and content selection. |
 
 ## Python hook runtime
 
@@ -69,21 +67,18 @@ To move another hook onto the runtime, add its module and an entry in
 
 ## Git command parser mode contracts
 
-The runtime extracts `.tool_input.command`, calls the selected parser
-function, and validates the result before applying the policy. The standalone
-CLI remains `git_command_parser.py <mode> <command> [parse-error-reason]`. Known
-modes emit one JSON value and exit 0. Missing or unknown modes exit 2.
+The runtime extracts `.tool_input.command` and passes it to the hook handler.
+Each handler calls its parser function directly and applies its result.
 
-| Mode and caller | Accepted command shapes | JSON stdout | Nested parsing | Failure posture |
+| Parser function and caller | Accepted command shapes | Return value | Nested parsing | Failure posture |
 | --- | --- | --- | --- | --- |
-| `commit-contexts` — [`confirm-review-responses.sh`](../confirm-review-responses.sh) | Command lists containing `git commit`, including normalized wrappers, repository-selection options and environment, inline shell commands, command substitutions, and index/worktree/pathspec selection forms. | An ordered array of commit-context objects; `[]` means no commit was found. See the field contract below. | Follows inline shell commands and command substitutions through depth 4 while carrying replayable repository state. | Parse ambiguity returns `[{"parse_error": "<reason>"}]`. Unsupported commit selection or dynamic repository selection adds `selection_error` to the context. the hook blocks on either error, malformed fields, a string carrying a NUL byte, or replay failure. |
-| `rm-rf` — [`block-rm-rf.sh`](../block-rm-rf.sh) | Command lists containing recursive-and-forced `rm`, `find -delete`, `find -exec`/`-execdir`, `xargs`, `shred`, or `unlink`, including normalized wrappers, inline shell commands, `eval`, shell functions, executable heredocs, and command/process substitutions. | `{"block": null}` to allow, or `{"block": "<reason>"}` to block. | Inspects supported destructive shapes through depth 5. If another nested command would require analysis beyond that bound, the parser blocks instead of classifying its contents. | Tokenization, prefix-normalization, or Python recursion failure returns an explicit parse-ambiguity block reason. Analysis-depth exhaustion retains the generic `rm -rf` block reason. Commands with no recognized destructive shape pass only when analysis completes within the bound. |
+| `commit_contexts()` — [`confirm-review-responses.sh`](../confirm-review-responses.sh) | Command lists containing `git commit`, including normalized wrappers, repository-selection options and environment, inline shell commands, command substitutions, and index/worktree/pathspec selection forms. | An ordered list of commit contexts. An empty list indicates that the parser found no commits. See the field contract below. | Follows inline shell commands and command substitutions through depth 4 while carrying replayable repository state. | Parse ambiguity returns `[{"parse_error": "<reason>"}]`. Unsupported commit selection or dynamic repository selection adds `selection_error` to the context. The hook blocks on either error, malformed fields, a string carrying a NUL byte, or replay failure. |
+| `deletion_reason()` — [`block-rm-rf.sh`](../block-rm-rf.sh) | Command lists containing recursive-and-forced `rm`, `find -delete`, `find -exec`/`-execdir`, `xargs`, `shred`, or `unlink`, including normalized wrappers, inline shell commands, `eval`, shell functions, executable heredocs, and command/process substitutions. | `None` to allow, or a nonempty blocking reason. | Inspects supported destructive shapes through depth 5. If another nested command would require analysis beyond that bound, the parser blocks instead of classifying its contents. | Tokenization, prefix-normalization, or Python recursion failure returns an explicit parse-ambiguity block reason. Analysis-depth exhaustion retains the generic `rm -rf` block reason. Commands with no recognized destructive shape pass only when analysis completes within the bound. |
 
 All modes bound recursive `env -S`/`--split-string` expansion to 64 expansions
 and 100,000 characters of expanded payload. Exceeding either bound is a parse
 failure and therefore blocks in every mode. The hooks also block on malformed
 metadata, missing Python, parser exceptions, or invalid parser results.
-The deletion parser returns a nonempty blocking reason or `None` to allow.
 An absent or empty command is allowed before parser invocation.
 
 ### Commit-context fields
@@ -124,10 +119,10 @@ replaying the selection:
 
 Representative wrapper cases for the `commit-contexts` consumer live in
 [`git-command-parser-cases.json`](../../tests/fixtures/git-command-parser-cases.json).
-The direct CLI contract tables live in
+The direct parser cases live in
 [`test_git_command_parser.py`](../../tests/python/test_git_command_parser.py):
-`GitCommandParserCliTest.CASES` covers `commit-contexts`, while
-`RmRfParserCliTest.CASES` covers `rm-rf`. The consuming-hook suites add policy
+`GitCommitContextsTest` covers `commit_contexts()`, while
+`DeletionReasonTest` covers `deletion_reason()`. The consuming-hook suites add policy
 fixtures for each mode:
 
 | Mode | Representative consuming fixtures |
@@ -150,7 +145,7 @@ make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_hook_runtim
 bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
 ```
 
-For parser or safety-hook contract changes, run the direct CLI
+For parser or safety-hook contract changes, run the parser
 suite and both consumers:
 
 ```bash
@@ -169,5 +164,5 @@ make -C trackbed test-bats-file BATS_TEST_FILE=tests/block-rm-rf.bats
 For documentation-only changes, also check the scoped diff:
 
 ```bash
-git diff --check -- trackbed/hooks/lib/README.md trackbed/hooks/lib/git_command_parser.py trackbed/hooks/lib/command_safety
+git diff --check -- trackbed/hooks/lib/README.md trackbed/hooks/lib/command_safety
 ```

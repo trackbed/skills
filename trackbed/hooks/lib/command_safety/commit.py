@@ -1,12 +1,11 @@
 """`commit-contexts` mode: model what a `git commit` in the command would stage.
 
 See README.md#git-command-parser-mode-contracts in the parent directory for
-the CLI contract and the commit-context field schema this mode implements.
+the return contract and commit-context field schema.
 """
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from typing import Literal, Optional, TypedDict
@@ -715,9 +714,3 @@ def commit_contexts(command: str, parse_error_reason: str) -> list[CommitContext
             ):
                 context["selection_error"] = UNSAFE_REPO_SELECTION_REASON
     return result
-
-
-def run_commit_contexts(command: str, parse_error_reason: str) -> int:
-    """Emit the `commit-contexts` array for CLI callers."""
-    print(json.dumps(commit_contexts(command, parse_error_reason)))
-    return 0
