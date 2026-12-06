@@ -16,6 +16,8 @@ import time
 from pathlib import Path
 from typing import Any, Literal
 
+from atomic_write import atomic_write
+
 EXCLUDE_ENTRY = "/.trackbed/"
 RUN_ID_PATTERN = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$")
 
@@ -132,9 +134,7 @@ def load_manifest(manifest: Path, schema_version: int) -> dict[str, Any]:
 
 
 def write_manifest(manifest: Path, payload: dict[str, Any]) -> None:
-    temporary = manifest.with_name("manifest.json.tmp")
-    temporary.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(temporary, manifest)
+    atomic_write(manifest, json.dumps(payload, indent=2, sort_keys=True) + "\n")
 
 
 def sha256(path: Path) -> str:

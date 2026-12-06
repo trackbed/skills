@@ -45,14 +45,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
+sys.path[:0] = [str(SCRIPTS_DIR), str(SCRIPTS_DIR / "lib")]
+from atomic_write import AtomicWriteError, atomic_write  # noqa: E402
 from risk_classification import TriageError  # noqa: E402
 from risk_report import run_risk_report  # noqa: E402
 
@@ -154,19 +155,13 @@ def _load_ledger(path: Path) -> dict[str, Any]:
 
 
 def _write_ledger(path: Path, data: dict[str, Any]) -> None:
-    temporary = path.with_suffix(".json.tmp")
-    with temporary.open("w", encoding="utf-8") as handle:
-        json.dump(data, handle, indent=2, sort_keys=True)
-        handle.write("\n")
-    os.replace(temporary, path)
+    atomic_write(path, json.dumps(data, indent=2, sort_keys=True) + "\n", mode=0o600)
 
 
 def ledger_init(key: str, work_id: str, max_cycles: int, resume: bool = False) -> dict[str, Any]:
     if max_cycles < 0:
         raise ValidationError("--max-cycles must be a nonnegative integer")
     path = ledger_path(key)
-    if path.is_symlink():
-        raise ValidationError(f"{path} is a symlink")
     if resume:
         existing = _load_ledger(path)
         if existing.get("work_id") != work_id:
@@ -561,7 +556,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.scope_mode,
                 args.scope_path,
             )
-    except ValidationError as error:
+    except (ValidationError, AtomicWriteError) as error:
         print(f"convergence-state: {error}", file=sys.stderr)
         return EXIT_VALIDATION
     json.dump(payload, sys.stdout, indent=2, sort_keys=True)

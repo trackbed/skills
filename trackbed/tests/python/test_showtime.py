@@ -797,6 +797,8 @@ class MergeTests(ShowtimeCase):
 
     def test_merges_a_cleared_pull_request_pinned_to_its_head(self) -> None:
         self.ready()
+        board = self.state / "board.json"
+        board.chmod(0o644)
         code, document = self.merge(12, oid("a"))
         self.assertEqual(
             (code, document["status"], document["outcome"], document["method"]), (0, "ok", "merged", "squash")
@@ -819,7 +821,8 @@ class MergeTests(ShowtimeCase):
                 ]
             ],
         )
-        self.assertEqual(json.loads((self.state / "board.json").read_text())["train"], [])
+        self.assertEqual(json.loads(board.read_text())["train"], [])
+        self.assertEqual(board.stat().st_mode & 0o777, 0o600)
         code, document = self.merge(12, oid("a"))
         self.assertEqual((code, document["status"]), (1, "refused"))
 
@@ -836,6 +839,21 @@ class MergeTests(ShowtimeCase):
             code, document = self.merge(12, oid("a"))
         self.assertIn("older than fifteen minutes", document["message"])
         self.assertFalse(self.merges())
+
+    def test_merge_replaces_symlinked_board_and_leaves_its_target_intact(self) -> None:
+        self.ready()
+        board = self.state / "board.json"
+        target = board.with_name("saved-board.json")
+        board.rename(target)
+        board.symlink_to(target)
+        original = target.read_bytes()
+
+        code, document = self.merge(12, oid("a"))
+
+        self.assertEqual((code, document.get("outcome")), (0, "merged"), document)
+        self.assertFalse(board.is_symlink())
+        self.assertEqual(json.loads(board.read_text())["train"], [])
+        self.assertEqual(target.read_bytes(), original)
 
     def test_refuses_when_the_pull_request_changed_after_the_board(self) -> None:
         self.ready()

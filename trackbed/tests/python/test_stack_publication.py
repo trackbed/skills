@@ -5,6 +5,7 @@ import json
 import os
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -205,7 +206,9 @@ class StackPublicationTests(unittest.TestCase):
     def test_preparation_integrates_behind_only_branch_in_its_worktree(self):
         remote = self.advance_remote_lower()
         self.run_helper("capture")
+        self.state.chmod(0o640)
         self.run_helper("prepare")
+        self.assertEqual(stat.S_IMODE(self.state.stat().st_mode), 0o600)
         self.assertEqual(self.git("rev-parse", "HEAD"), remote)
         snapshot = json.loads(self.state.read_text())
         self.assertEqual(snapshot["phase"], "prepared")
@@ -225,6 +228,23 @@ class StackPublicationTests(unittest.TestCase):
         self.assertIn("lower differed from the remote at capture", result.stderr)
         self.assertIn("phase: none", result.stderr)
         self.assert_remote_unchanged(remote, upper)
+
+    def test_prepare_replaces_symlinked_snapshot_and_leaves_target_intact(self):
+        remote = self.advance_remote_lower()
+        self.run_helper("capture")
+        target = self.state.with_name("captured.json")
+        self.state.rename(target)
+        self.state.symlink_to(target)
+        original = target.read_bytes()
+
+        self.run_helper("prepare")
+
+        self.assertFalse(self.state.is_symlink())
+        snapshot = json.loads(self.state.read_text())
+        self.assertEqual(snapshot["phase"], "prepared")
+        self.assertEqual(snapshot["prepared"]["lower"], remote)
+        self.assertEqual(stat.S_IMODE(self.state.stat().st_mode), 0o600)
+        self.assertEqual(target.read_bytes(), original)
 
     def test_preparation_refuses_divergence(self):
         self.git("commit", "--allow-empty", "-m", "Remote", cwd=self.other)

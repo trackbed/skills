@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from atomic_write import atomic_write  # noqa: E402
 from review_process import noninteractive_environment, run_bounded  # noqa: E402
 
 NETWORK_TIMEOUT = 120
@@ -127,11 +128,7 @@ def load(state_file: Path) -> dict[str, Any]:
 
 
 def save(state_file: Path, state: dict[str, Any]) -> None:
-    temporary = state_file.with_name(f".{state_file.name}.{os.getpid()}.tmp")
-    with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as output:
-        json.dump(state, output, indent=2)
-        output.write("\n")
-    os.replace(temporary, state_file)
+    atomic_write(state_file, json.dumps(state, indent=2) + "\n", mode=0o600, replace_symlink=True)
 
 
 def prepare(state_file: Path, state: dict[str, Any]) -> None:

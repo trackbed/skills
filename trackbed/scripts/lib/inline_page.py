@@ -6,12 +6,11 @@ import base64
 import hashlib
 import html
 import json
-import os
 import re
-import stat
-import tempfile
 from collections.abc import Mapping
 from pathlib import Path
+
+from atomic_write import AtomicWriteError, atomic_write
 
 CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
 BOLD_RE = re.compile(r"\*\*([^*\n]+)\*\*")
@@ -86,19 +85,6 @@ def write_page(path: Path, text: str, *, mode: int | None = None, parent_mode: i
     """Replace a page atomically and apply parent_mode if the immediate parent is created."""
     path.parent.mkdir(parents=True, exist_ok=True, mode=parent_mode)
     try:
-        existing = path.lstat()
-    except FileNotFoundError:
-        existing = None
-    if existing is not None and not stat.S_ISREG(existing.st_mode):
-        raise InlinePageError(f"{path}: the output must be a regular file path")
-    if mode is None:
-        mode = 0o600 if existing is None else stat.S_IMODE(existing.st_mode)
-    handle, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as stream:
-            stream.write(text)
-        os.chmod(temp_name, mode)
-        os.replace(temp_name, path)
-    except BaseException:
-        Path(temp_name).unlink(missing_ok=True)
-        raise
+        atomic_write(path, text, mode=mode)
+    except AtomicWriteError as error:
+        raise InlinePageError(str(error)) from error
