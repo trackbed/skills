@@ -9,6 +9,7 @@ recorder cannot run, a bounded diagnostic log records why.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -59,11 +60,22 @@ def failure_cause(stderr: bytes) -> str:
     return lines[0].replace("\r", "")[:MAX_CAUSE_LENGTH] if lines else ""
 
 
+def could_match(payload: bytes) -> bool:
+    if rb"\u00" in payload:
+        # Decode ASCII JSON escapes for the check and keep escaped backslashes intact.
+        payload = re.sub(
+            rb"\\\\|\\u00([0-7][0-9a-fA-F])",
+            lambda match: bytes([int(match[1], 16)]) if match[1] else match[0],
+            payload,
+        )
+    return b"trackbed" in payload or b"kramme" in payload
+
+
 def run(payload: bytes) -> str:
-    payload = strip_trailing_newlines(payload)
-    if not payload:
+    if not could_match(payload):
         return EMPTY_RESPONSE
 
+    payload = strip_trailing_newlines(payload)
     node = shutil.which("node")
     if node is None:
         record_diagnostic("node unavailable")
