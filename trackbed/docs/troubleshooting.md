@@ -2,6 +2,10 @@
 
 Start with `/trackbed:setup`. It reports missing tools, the installed plugin version, and whether an update is waiting, and it changes nothing. Then find your symptom below.
 
+## A marketplace install fails on Windows
+
+Git for Windows rejects directory names that contain colons. Both the Claude Code and Codex marketplace installs fail at checkout on native Windows, including from Git Bash. Install and run the Linux version of your host inside WSL and follow the [Trackbed installation steps](../../README.md#installation--updating) from that environment.
+
 ## A command is missing
 
 - **In Claude Code,** open `/plugin` to confirm the plugin is installed, then run `/reload-plugins` or restart the session. A new install or update is not active until you do.
@@ -14,7 +18,6 @@ Start with `/trackbed:setup`. It reports missing tools, the installed plugin ver
 
 - **A delete was refused.** The `block-rm-rf` hook stops destructive deletion and suggests `trash`. See [block-rm-rf](hooks.md#block-rm-rf) for what it blocks.
 - **Every shell command is refused.** Enabled safety hooks block shell commands if `python3` is missing. Install Python (see [Core Tools](../../README.md#core-tools)), or disable the safety hooks as [Toggling Hooks](hooks.md#toggling-hooks) describes.
-- **On native Windows,** run the host from Git Bash or WSL. PowerShell alone cannot run the hooks.
 - **In Codex, a hook does not run.** Codex asks you to review and trust a new or changed plugin hook before it runs it.
 
 ## A commit asks for confirmation
