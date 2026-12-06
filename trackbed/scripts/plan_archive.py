@@ -14,7 +14,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import NoReturn
+from typing import Literal, NoReturn
 
 SCHEMA_VERSION = 1
 ROOT_PLAN_RE = re.compile(r"^PR_PLAN_(W[0-9]{2}[A-Z])_([A-Z0-9_]+)\.md$")
@@ -26,8 +26,12 @@ LABEL_TOKEN_RE = re.compile(
 )
 ATTACHMENT_PATH_RE = re.compile(r"^[A-Za-z0-9._/ -]+$")
 ACTIVE_STATUSES = {"TODO", "READY", "IN_PROGRESS", "BLOCKED", "DRIFTED", "STALE"}
+CLAIM_PRIOR_STATUSES = {"TODO", "READY", "BLOCKED"}
+CHECKPOINT_STATUSES = CLAIM_PRIOR_STATUSES | {"IN_PROGRESS"}
 ALL_STATUSES = ACTIVE_STATUSES | {"MISSING", "DONE", "SUPERSEDED"}
 RECOVERY_STATUSES = {"DRIFTED", "STALE"}
+TERMINAL_WORKFLOW_STAGES = {"COMPLETE", "PUBLISHED_BLOCKED"}
+StatusRepair = Literal["plan_from_index", "index_from_plan"]
 FORBIDDEN_EVIDENCE_SOURCES = (
     "pr_plan_index.md",
     "sibling plan",
@@ -67,6 +71,15 @@ CHECKPOINT_FIELDS = (
     "Checkpoint head",
     "Checkpoint tree",
     "Scope paths",
+)
+PULL_REQUEST_RESULT_FIELDS = (
+    "Pull Request number",
+    "Pull Request URL",
+    "Pull Request repository",
+    "Pull Request state",
+    "Pull Request base ref",
+    "Pull Request head branch",
+    "Pull Request head OID",
 )
 
 
@@ -134,6 +147,7 @@ class ValidatedInput:
     index_row: IndexRow | None
     prerequisite_records: tuple[PrerequisiteRecord, ...]
     prerequisite_evidence: tuple[PrerequisiteEvidence, ...]
+    status_repair: StatusRepair | None = None
 
 
 @dataclass(frozen=True)
@@ -690,12 +704,16 @@ def validate_index_dependencies(row: IndexRow, metadata: PlanMetadata, rows: Seq
         )
 
 
-def validate_complete_set_rows(plan_root: Path, rows: Sequence[IndexRow], mode: str) -> None:
+def validate_complete_set_rows(
+    plan_root: Path, rows: Sequence[IndexRow], mode: str, *, repair_row: IndexRow | None = None
+) -> None:
     labels = [row.label for row in rows]
     filenames = [row.filename for row in rows]
     if len(labels) != len(set(labels)) or len(filenames) != len(set(filenames)):
         raise ValidationError("INDEX_PLAN_MISMATCH", "Plan index labels and filenames must be unique.")
     for row in rows:
+        if row is repair_row:
+            continue
         filename_match = ROOT_PLAN_RE.fullmatch(row.filename)
         if filename_match is None or filename_match.group(1) != row.label or row.status not in ALL_STATUSES:
             raise ValidationError(
@@ -911,6 +929,116 @@ def normalize_status(text: str) -> str:
     return text[: match.start()] + "**Status:** {status}" + text[match.end() :]
 
 
+def classify_archive_status_repair(plan_status: str, index_status: str, text: str) -> StatusRepair | None:
+    workflow_state = section(text, "## Workflow State")
+    execution_result = section(text, "## Execution Result")
+    if plan_status == index_status:
+        return None
+
+    if workflow_state is None and execution_result is None:
+        if plan_status == "IN_PROGRESS" and index_status in CLAIM_PRIOR_STATUSES:
+            return "plan_from_index"
+        if index_status == "IN_PROGRESS" and plan_status in CLAIM_PRIOR_STATUSES:
+            # The previous workflow wrote the plan first when rolling back a claim.
+            return "index_from_plan"
+    if (
+        plan_status == "DONE"
+        and index_status in CHECKPOINT_STATUSES
+        and workflow_state
+        and workflow_field(mask_fenced_blocks(workflow_state), "Stage") in TERMINAL_WORKFLOW_STAGES
+        and execution_result
+    ):
+        return "index_from_plan"
+    raise ValidationError(
+        "INDEX_PLAN_MISMATCH",
+        "Archived plan and index statuses disagree and do not identify an interrupted executor transition.",
+        {"plan_status": plan_status, "index_status": index_status},
+    )
+
+
+def validate_completion_repair(
+    context: GitContext, metadata: PlanMetadata, text: str, validated: ValidatedInput, scope_paths: list[str]
+) -> dict[str, object]:
+    workflow_state = section(text, "## Workflow State")
+    execution_result = section(text, "## Execution Result")
+    assert workflow_state and execution_result  # The repair classifier requires both sections.
+    workflow_fields = mask_fenced_blocks(workflow_state)
+    checkpoint = {field: workflow_field(workflow_fields, field) for field in (*CHECKPOINT_FIELDS, "Base branch")}
+    result_fields = mask_fenced_blocks(execution_result)
+    completion_commit = workflow_field(result_fields, "Completion commit")
+    publication = workflow_field(result_fields, "Publication state")
+    branch = derive_branch(validated.plan_set_id, metadata)
+    published_blocked = checkpoint["Stage"] == "PUBLISHED_BLOCKED"
+    publication_states = (
+        {"remote branch only", "open Pull Request"} if published_blocked else {"absent", "open Pull Request"}
+    )
+    recovery_fields = ("Blocker", "Recovery")
+    forbidden_fields = set() if published_blocked else set(recovery_fields)
+    if publication != "open Pull Request":
+        forbidden_fields.update(PULL_REQUEST_RESULT_FIELDS)
+    result_labels = set(re.findall(r"(?m)^- \*\*([^:\n]+):\*\*", result_fields))
+    expected = {
+        "Plan set": validated.plan_set_id,
+        "Plan": metadata.selected_basename,
+        "Branch": branch,
+        "Checkpoint head": completion_commit,
+    }
+    if (
+        not all(checkpoint.values())
+        or any(checkpoint[field] != value for field, value in expected.items())
+        or workflow_field(result_fields, "Final branch") != branch
+        or publication not in publication_states
+        or not forbidden_fields.isdisjoint(result_labels)
+        or (
+            published_blocked
+            and any(workflow_field(result_fields, field) in {None, "none"} for field in recovery_fields)
+        )
+        or not all(
+            context.oid_is_full(value or "")
+            for value in (completion_commit, checkpoint["Base commit"], checkpoint["Checkpoint tree"])
+        )
+        or re.findall(r"`([^`]+)`", checkpoint["Scope paths"] or "") != scope_paths
+    ):
+        raise ValidationError(
+            "COMPLETION_RECORD_INVALID",
+            "Terminal workflow state must match the archive, scope, and completion commit.",
+        )
+    if publication == "open Pull Request":
+        pr = {field: workflow_field(result_fields, field) for field in PULL_REQUEST_RESULT_FIELDS}
+        if (
+            not all(pr.values())
+            or not re.fullmatch(r"[1-9][0-9]*", pr["Pull Request number"] or "")
+            or pr["Pull Request state"] not in {"OPEN", "MERGED"}
+            or pr["Pull Request base ref"] != checkpoint["Base branch"]
+            or pr["Pull Request head branch"] != branch
+            or pr["Pull Request head OID"] != completion_commit
+        ):
+            raise ValidationError(
+                "COMPLETION_RECORD_INVALID",
+                "Terminal repair requires a complete Pull Request identity matching the checkpoint.",
+            )
+    base = checkpoint["Base commit"]
+    tree = checkpoint["Checkpoint tree"]
+    assert base is not None and tree is not None and completion_commit is not None
+    try:
+        validate_checkpoint_history(context, base, completion_commit, tree, validated.scope_mode, scope_paths)
+    except ValidationError as exc:
+        raise ValidationError(
+            "COMPLETION_RECORD_INVALID",
+            f"Cannot verify the recorded completion: {exc}",
+            {"check": exc.code, **exc.details},
+        ) from exc
+    return {
+        "plan_set_id": validated.plan_set_id,
+        "selected_basename": metadata.selected_basename,
+        "plan_branch": branch,
+        "scope_mode": validated.scope_mode,
+        "scope_paths": scope_paths,
+        "checkpoint": checkpoint,
+        "execution_result": execution_result,
+    }
+
+
 def validate_standalone_lifecycle(text: str, status_value: str, detached: bool) -> None:
     workflow_state = section(text, "## Workflow State")
     execution_result = section(text, "## Execution Result")
@@ -921,7 +1049,7 @@ def validate_standalone_lifecycle(text: str, status_value: str, detached: bool) 
                 "A DONE standalone archive requires non-empty Workflow State and Execution Result sections.",
             )
         stage = workflow_field(workflow_state, "Stage")
-        if stage not in {"COMPLETE", "PUBLISHED_BLOCKED"}:
+        if stage not in TERMINAL_WORKFLOW_STAGES:
             raise ValidationError(
                 "ARCHIVE_LIFECYCLE_INVALID",
                 "A DONE standalone archive requires a terminal workflow stage.",
@@ -1008,13 +1136,7 @@ def validate_archive(
     row = matching[0]
     if row.label != metadata.execution_label:
         raise ValidationError("INDEX_PLAN_MISMATCH", "Archived plan and index execution labels disagree.")
-    workflow_present = (
-        section(text, "## Workflow State") is not None or section(text, "## Execution Result") is not None
-    )
-    status_repair_required = row.status != metadata.status
-    if status_repair_required:
-        if workflow_present or row.status not in ALL_STATUSES or metadata.status not in ALL_STATUSES:
-            raise ValidationError("INDEX_PLAN_MISMATCH", "Archived plan and index statuses disagree.")
+    repair = classify_archive_status_repair(metadata.status, row.status, text)
     validate_index_dependencies(row, metadata, rows)
 
     standalone_evidence = (
@@ -1037,19 +1159,13 @@ def validate_archive(
             )
         prerequisite_records = (
             []
-            if not check_prerequisites or row.status in RECOVERY_STATUSES
+            if not check_prerequisites or repair is not None or row.status in RECOVERY_STATUSES
             else validate_complete_set_prerequisites(archive, metadata, rows, "archived")
         )
-        validate_complete_set_rows(archive, rows, "archived")
+        validate_complete_set_rows(archive, rows, "archived", repair_row=row if repair is not None else None)
         generated_scope_mode = classify_scope_contracts(
             [index_path, *(archive / filename for filename in implementation_files)], "Generated archive"
         )
-        if status_repair_required:
-            raise ValidationError(
-                "STATUS_REPAIR_REQUIRED",
-                "Archived plan has a verified status-only mismatch; skill-owned atomic repair is required.",
-                {"verified": True, "plan_status": metadata.status, "index_status": row.status},
-            )
         return ValidatedInput(
             plan_set_id=state.plan_set_id,
             scope_mode=generated_scope_mode,
@@ -1059,6 +1175,7 @@ def validate_archive(
             index_row=row,
             prerequisite_records=tuple(prerequisite_records),
             prerequisite_evidence=(),
+            status_repair=repair,
         )
     input_markers = index_text.count("**Input mode:** standalone attachment")
     if input_markers != 1:
@@ -1102,7 +1219,11 @@ def validate_archive(
         )
     if rejection_text.count("**Input mode:** standalone attachment") != 1:
         raise ValidationError("ARCHIVE_REJECTIONS_INVALID", "Standalone rejection record has an invalid input marker.")
-    validate_standalone_lifecycle(text, row.status if status_repair_required else metadata.status, detached)
+    if metadata.status == "DONE" and row.status == "BLOCKED" and (not detached or not metadata.blocked_by):
+        raise ValidationError(
+            "INDEX_PLAN_MISMATCH", "Only a detached archive with named blockers can complete from BLOCKED."
+        )
+    validate_standalone_lifecycle(text, row.status if repair == "plan_from_index" else metadata.status, detached)
     if normalize_status(strip_lifecycle(text)) != normalize_status(source_text):
         raise ValidationError(
             "ARCHIVE_SOURCE_DIVERGED", "Mutable archived plan contains changes outside lifecycle-owned fields."
@@ -1114,13 +1235,7 @@ def validate_archive(
     prerequisite_evidence = (
         parse_prerequisite_evidence(context, text, metadata.blocked_by) if detached and check_prerequisites else []
     )
-    if status_repair_required:
-        raise ValidationError(
-            "STATUS_REPAIR_REQUIRED",
-            "Archived plan has a verified status-only mismatch; skill-owned atomic repair is required.",
-            {"verified": True, "plan_status": metadata.status, "index_status": row.status},
-        )
-    if legacy_migration:
+    if legacy_migration and repair is None:
         raise ValidationError(
             "ARCHIVE_MIGRATION_REQUIRED",
             "Legacy independent archive passed read-only proofs and requires skill-owned index migration.",
@@ -1135,6 +1250,7 @@ def validate_archive(
         index_row=row,
         prerequisite_records=(),
         prerequisite_evidence=tuple(prerequisite_evidence),
+        status_repair=repair,
     )
 
 
@@ -1225,14 +1341,14 @@ def sequencing_summary(metadata: PlanMetadata) -> str:
 
 
 def workflow_field(block: str, name: str) -> str | None:
-    pattern = rf"(?m)^- \*\*{re.escape(name)}:\*\*\s*([^\n]+?)\s*$"
+    pattern = rf"(?m)^- \*\*{re.escape(name)}:\*\*([^\r\n]*)"
     matches: list[str] = re.findall(pattern, block)
     if len(matches) != 1:
         return None
     value = matches[0].strip()
     if name != "Scope paths" and value.startswith("`") and value.endswith("`") and value.count("`") == 2:
-        return value[1:-1]
-    return value
+        value = value[1:-1]
+    return value if value.strip() else None
 
 
 def validate_checkpoint(
@@ -1272,12 +1388,26 @@ def validate_checkpoint(
     for field, expected in comparisons.items():
         if values[field] != expected:
             raise ValidationError("CHECKPOINT_IDENTITY_MISMATCH", f"Checkpoint {field} does not match validated state.")
-    if metadata.status not in {"TODO", "READY", "IN_PROGRESS", "BLOCKED"}:
+    if metadata.status not in CHECKPOINT_STATUSES:
         raise ValidationError("CHECKPOINT_STATUS_INVALID", "Checkpoint requires an accepted nonterminal plan status.")
     if not all(context.oid_is_full(value) for value in (base, head, tree)):
         raise ValidationError("CHECKPOINT_OID_INVALID", "Checkpoint object IDs must be full lowercase IDs.")
     if recorded_scope != scope_paths:
         raise ValidationError("CHECKPOINT_SCOPE_MISMATCH", "Checkpoint scope does not match validated plan scope.")
+    validate_checkpoint_history(context, base, head, tree, scope_mode, scope_paths, branch=branch)
+    return True, {"verified": True, "stage": stage, "base_commit": base, "head": head, "tree": tree}
+
+
+def validate_checkpoint_history(
+    context: GitContext,
+    base: str,
+    head: str,
+    tree: str,
+    scope_mode: str,
+    scope_paths: list[str],
+    *,
+    branch: str | None = None,
+) -> None:
     resolved_base = git_text(context, ["rev-parse", "--verify", f"{base}^{{commit}}"])
     resolved_head = git_text(context, ["rev-parse", "--verify", f"{head}^{{commit}}"])
     if resolved_base != base or resolved_head != head:
@@ -1294,16 +1424,24 @@ def validate_checkpoint(
             "Git validation failed for merge-base.",
             {"command": "merge-base", "diagnostic": diagnostic[:600]},
         )
-    branch_tip = git_text(context, ["rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}"])
-    if branch_tip != head:
-        raise ValidationError("CHECKPOINT_BRANCH_MISMATCH", "Derived local branch tip does not match checkpoint head.")
-    committed = git_text(context, ["diff", "--no-renames", "--name-only", f"{base}..{head}"])
-    committed_paths = committed.splitlines() if committed else []
+    if branch is not None:
+        branch_tip = git_text(context, ["rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}"])
+        if branch_tip != head:
+            raise ValidationError(
+                "CHECKPOINT_BRANCH_MISMATCH", "Derived local branch tip does not match checkpoint head."
+            )
+    revision_range = f"{base}..{head}"
+    endpoint_changes = git_run(context, ["diff", "--no-renames", "--name-only", "-z", revision_range, "--"]).stdout
+    historical_changes = git_run(
+        context,
+        ["log", "--format=", "--name-only", "--no-renames", "--diff-merges=separate", "-z", revision_range, "--"],
+    ).stdout
+    committed_paths = sorted({os.fsdecode(path) for path in historical_changes.split(b"\0") if path})
     exact_mismatch = scope_mode == "exact-files" and (
-        not committed_paths or any(path not in scope_paths for path in committed_paths)
+        not endpoint_changes or any(path not in scope_paths for path in committed_paths)
     )
     containment_mismatch = scope_mode == "containment" and (
-        not committed_paths
+        not endpoint_changes
         or any(
             not any(path == allowed or path.startswith(f"{allowed.rstrip('/')}/") for allowed in scope_paths)
             for path in committed_paths
@@ -1319,7 +1457,6 @@ def validate_checkpoint(
                 "scope_paths": sorted(scope_paths),
             },
         )
-    return True, {"verified": True, "stage": stage, "base_commit": base, "head": head, "tree": tree}
 
 
 def validate_drift(context: GitContext, planned_commit: str, git_paths: list[str]) -> None:
@@ -1351,6 +1488,33 @@ def read_validated_plan(
         validated = validate_attachment(context, state, metadata, text)
     else:
         validated = validate_archive(context, state, metadata, text, check_prerequisites=not archive_only)
+    if validated.status_repair is not None:
+        assert validated.index_row is not None
+        if archive_only:
+            raise ValidationError("INDEX_PLAN_MISMATCH", "Archive scope requires matching plan and index statuses.")
+        index_path = state.absolute_path.with_name("PR_PLAN_INDEX.md").relative_to(context.repo_root).as_posix()
+        for path in (state.relative_path, index_path):
+            ignored = git_run(context, ["check-ignore", "-q", "--", path], check=False)
+            if ignored.returncode == 1:
+                raise ValidationError(
+                    "ARCHIVE_NOT_IGNORED", "Status repair requires ignored archive files.", {"path": path}
+                )
+            if ignored.returncode != 0:
+                raise ValidationError("CHECK_IGNORE_FAILED", "Git could not verify that the archive is ignored.")
+        scope_paths, _ = validate_scope(context, text, validated.scope_mode)
+        details: dict[str, object] = {
+            "verified": True,
+            "plan_status": metadata.status,
+            "index_status": validated.index_row.status,
+            "repair": validated.status_repair,
+        }
+        if metadata.status == "DONE":
+            details["completion"] = validate_completion_repair(context, metadata, text, validated, scope_paths)
+        raise ValidationError(
+            "STATUS_REPAIR_REQUIRED",
+            "Archived plan has a verified status mismatch; skill-owned atomic repair is required.",
+            details,
+        )
     return state, text, metadata, validated
 
 
@@ -1409,6 +1573,14 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
     terminal_execution_result = section(text, "## Execution Result") if terminal_retry_required else None
     if terminal_retry_required and not terminal_execution_result:
         raise ValidationError("TERMINAL_RESULT_MISSING", "A DONE plan requires one non-empty Execution Result.")
+    terminal_workflow = section(text, "## Workflow State") if terminal_retry_required else None
+    terminal_stage = None
+    if terminal_workflow is not None:
+        terminal_stage = workflow_field(mask_fenced_blocks(terminal_workflow), "Stage")
+        if terminal_stage not in TERMINAL_WORKFLOW_STAGES:
+            raise ValidationError(
+                "TERMINAL_STAGE_INVALID", "A DONE plan with Workflow State requires exactly one terminal Stage."
+            )
     if terminal_retry_required:
         completion_resume, checkpoint = False, None
     else:
@@ -1491,6 +1663,7 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
         "ship_mode": bool(args.ship),
         "terminal_retry_required": terminal_retry_required,
         "terminal_execution_result": terminal_execution_result,
+        "terminal_workflow_stage": terminal_stage,
         "prerequisites": list(metadata.blocked_by),
         "prerequisite_records": [record.as_json() for record in prerequisite_records],
         "prerequisite_evidence": [record.as_json() for record in prerequisite_evidence],

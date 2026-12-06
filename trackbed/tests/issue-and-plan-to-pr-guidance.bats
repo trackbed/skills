@@ -1,5 +1,6 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
 
 @test "generated plan-to-PR enforces dependency drift scope and artifact isolation" {
 	run bash -c '
@@ -142,9 +143,6 @@
     grep -qF "\`{proven-base-commit}..{checkpoint-head}\`" "$attachment"
     grep -qF "Prove the terminal head from at least one authoritative ref" "$attachment"
     grep -qF "exactly one \`Recovery\` payload" "$attachment"
-    grep -qF "With only a remote branch, require a manual Pull Request creation payload" "$attachment"
-    grep -qF "When exactly one same-repository open Pull Request now exists" "$attachment"
-    grep -qF "atomically update only the archived publication state and execution-result Pull Request number" "$attachment"
     grep -qF "No companion rejection data was supplied with this attached plan." "$rejections_asset"
     grep -qF "**Input mode:** standalone attachment" "$index_asset"
 	    grep -qF "for a detached generated attachment, defer runtime readiness to Step 4" "$skill"
@@ -188,7 +186,6 @@
     grep -qF -- "--scope-plan {validated-scope-plan}" "$skill"
     grep -qF "Require the work branch and local head/tree recorded by the completion result to equal the observed branch" "$skill"
     grep -qF "stop without advancing plan state on the first mismatch" "$skill"
-    grep -qF "Set the selected plan header and matching index row to \`DONE\`." "$skill"
     grep -qF "full completion commit OID" "$skill"
     grep -qF "the exact \`Publication state\` recorded by the completion result" "$skill"
     grep -qF "require the result to report both the remote branch and Pull Request absent" "$skill"
@@ -227,10 +224,12 @@
     grep -qF "Run \`RECHECK_STANDALONE_SCOPE\` when \`PLAN_SCOPE_ACTIVE=true\` and \`PLAN_SCOPE_MODE=exact-files\`, then stage only" "$review"
     grep -qF "Before every fix commit or push" "$shipping"
     grep -qF "under its scoped-plan mutation contract" "$shipping"
-    grep -qF "Synced atomic scoped archive update contract (keep aligned across plan recovery)" "$shipping"
-    grep -qF "write the complete updated selected plan to a non-symlink temporary sibling" "$shipping"
-    grep -qF "atomically rename that sibling over the selected plan" "$shipping"
-    grep -qF "leave the previous plan intact and treat the already-published mutation as interrupted" "$shipping"
+    grep -qF "exclusive nonblocking \`fcntl.flock\` on its directory descriptor" "$archive_contract"
+    grep -qF "including both the plan and index even for a one-file update" "$archive_contract"
+    grep -qF "Atomically rename each sibling over its target in the caller'\''s specified order" "$archive_contract"
+    grep -qF "Read its Archive Write Lock before any update to an existing archive" "$skill"
+    grep -qF "Apply the Archive Write Lock and its final plan and index input check" "$shipping"
+    grep -qF "For every atomic archive update above and below, follow the Archive Write Lock" "$fix_ci_scope"
     grep -qF "Use that atomic replacement to update only the archived workflow-state checkpoint head/tree" "$shipping"
     grep -qF "A later session resumes with that exact invocation" "$shipping"
     grep -qF "Recovery: {fix-ci-invocation}" "$shipping"
@@ -256,10 +255,6 @@
     grep -qF "pass \`git check-ref-format --branch\`" "$fix_ci_scope"
     grep -qF "require the current and recorded branches to equal \`{validated-plan-branch}\`" "$fix_ci_scope"
     grep -qF "Before every push, revalidate all committed paths" "$fix_ci_scope"
-    grep -qF "Synced atomic scoped archive update contract (keep aligned across plan recovery)" "$fix_ci_scope"
-    grep -qF "write the complete updated selected plan to a non-symlink temporary sibling" "$fix_ci_scope"
-    grep -qF "atomically rename that sibling over the selected plan" "$fix_ci_scope"
-    grep -qF "leave the previous plan intact and treat the already-published mutation as interrupted" "$fix_ci_scope"
     grep -qF "immediately after every proven push use the atomic archive update contract above to replace only the archived workflow-state checkpoint head/tree" "$fix_ci_scope"
     grep -qF "immediately after every proven push use the same atomic archive update contract to replace the archived checkpoint head/tree" "$fix_ci_scope"
     grep -qF "Ancestor-only scoped push" "$fix_ci_scope"
@@ -297,6 +292,32 @@
   '
 
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+@test "plan-to-PR orders archive writes for claim rollback and completion" {
+  local skill="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/SKILL.md"
+
+  assert_required_text "$skill" 'replace `{active-plan}` first, and replace `{active-index}` last as the authoritative commit point'
+  assert_required_text "$skill" 'replace the authoritative index first, then replace the plan.'
+  assert_required_text "$skill" 'Put the header, Execution Result, and terminal Workflow State in the same plan sibling.'
+  assert_required_text "$skill" 'Set the selected plan header and matching index row to `DONE`.'
+  assert_required_text "$skill" 'Under the Archive Write Lock, replace the plan first as the completion commit point, then replace the index.'
+  assert_required_text "$skill" 'Write `Base branch` from the verified `{base-branch}` resolved in Step 4'
+  assert_required_text "$skill" 'For `details.repair: plan_from_index`, change only the selected plan header to `details.index_status`.'
+  assert_required_text "$skill" 'For `details.repair: index_from_plan`, change only the matching index row to `details.plan_status`.'
+  assert_required_text "$skill" 'pass its validated archive identity, checkpoint, result, and scope to the read-only terminal retry proofs in `references/attachment-input.md` before updating the index.'
+}
+
+@test "terminal repair checks live publication and binds open pull requests consistently" {
+  local skill="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/SKILL.md"
+  local attachment="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/references/attachment-input.md"
+
+  assert_required_text "$skill" 'For generated input with a non-null `terminal_workflow_stage`, use the same terminal proofs and Pull Request binding rules'
+  assert_required_text "$attachment" 'independently prove the exact remote branch and all Pull Requests for the exact plan branch are absent before repairing the index'
+  assert_required_text "$attachment" 'allowing only a recorded `OPEN` Pull Request to advance to `MERGED` with all identity fields intact'
+  assert_required_text "$attachment" 'verify the manual creation URL from the validated repository and branch'
+  assert_required_text "$attachment" 'In a normal terminal retry, atomically bind the proven open Pull Request in the archived publication and execution-result fields under the Archive Write Lock.'
+  assert_required_text "$attachment" 'During pre-repair validation, keep the proof read-only.'
 }
 
 @test "breakdown findings loads intake and generation detail at the owning phases" {
@@ -610,6 +631,7 @@
     reconcile="skills/code:breakdown-findings/references/reconcile-workflow.md"
     index_template="skills/code:breakdown-findings/assets/index-template.md"
 
+    grep -qF "use the shared Archive Write Lock and repeat the final starting-hash and status checks under it" "$reconcile"
     grep -qFx "### Merged Plan Branch Evidence" "$reconcile"
     grep -qF "This is the only evidence from which reconcile may infer \`DONE\`." "$reconcile"
     grep -qF "Reconcile never infers or assigns \`IN_PROGRESS\` from Pull Request state." "$reconcile"
@@ -674,13 +696,41 @@
     grep -qF "So does every move to \`SUPERSEDED\`, including a **Resolved Outside the Plan** proposal." "$reconcile"
     grep -qF "RESOLVED OUTSIDE PLAN: W02B" "$reconcile"
     grep -qF "When its readiness decision passes, propose removing the blocker as a dependency change" "$reconcile"
-    grep -qF "resolved-outside-plan, or pre-existing-edit cases still require confirmation" "$skill"
     grep -qF "Reconcile proposes \`SUPERSEDED\` for a plan whose problem other work already fixed, and applies it only after confirmation." "$index_template"
 
     grep -qF "id: shadcn-improve-closing-the-loop" "$sources"
   '
 
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+@test "reconcile requires an explicit reopen for terminal plans in auto mode" {
+  local breakdown="$BATS_TEST_DIRNAME/../skills/code:breakdown-findings"
+  local reopen_rule='A plan leaves `DONE` or `SUPERSEDED` only when the user explicitly confirms reopening it, even with `--auto`.'
+
+  assert_required_text "$breakdown/SKILL.md" 'changes that always require confirmation, including reopening a terminal plan'
+  assert_required_text "$breakdown/assets/index-template.md" "$reopen_rule"
+  assert_required_text "$breakdown/references/reconcile-workflow.md" "$reopen_rule"
+  assert_required_text "$breakdown/references/reconcile-workflow.md" 'Apply the terminal reopening rule in **Apply the status lifecycle** even with `--auto`.'
+	assert_required_text "$breakdown/references/reconcile-workflow.md" 'repeat the final starting-hash and status checks under it before replacing any file.'
+}
+
+@test "archive write guidance rechecks siblings and makes an interrupted reopen distinct from completion" {
+  local trackbed="$BATS_TEST_DIRNAME/.."
+  local lock="$trackbed/shared/implementation/references/archive-validation.md"
+  local reconcile="$trackbed/skills/code:breakdown-findings/references/reconcile-workflow.md"
+
+  assert_required_text "$lock" 'Before the first replacement of a claim, rollback, or completion in a generated archive, rerun the read-only archive scope validator under the lock.'
+  assert_required_text "$lock" 'For an index-only reconcile update to `MISSING`, require that the plan path was absent when validated and is still absent'
+  assert_required_text "$lock" 'If read-back fails after a successful rename, report that the replacement was installed'
+  assert_required_text "$reconcile" 'Preserve the completed plan, its index row, and its execution records.'
+  assert_required_text "$reconcile" 'Require its plan-set ID and branch to differ from the previous execution'\''s.'
+  assert_required_text "$reconcile" 'For each confirmed `SUPERSEDED` reopen, prepare and validate three replacements under the Archive Write Lock.'
+  assert_required_text "$reconcile" 'Keep the matching index row terminal. Next install the reopened plan'
+  assert_required_text "$reconcile" 'Last install the index sibling that changes the row to the confirmed active status and retains the note.'
+  assert_required_text "$reconcile" "require a note matching the current filename, both statuses, and the current plan's content hash"
+  assert_required_text "$reconcile" 'Require explicit user confirmation of the exact reopen even with `--auto`.'
+  assert_required_text "$reconcile" 'Finish by replacing only the index under the lock.'
 }
 
 @test "breakdown plans pin current behavior before restructuring untested code" {

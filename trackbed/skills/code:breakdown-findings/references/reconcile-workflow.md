@@ -24,7 +24,7 @@ Load this only when `RECONCILE_MODE=true`.
    - With explicit paths, set the update scope to only those plans and their index rows.
    - Never update an unscoped row or plan. Loading every indexed plan read-only does not expand the update scope.
    - Load `PR_PLAN_REJECTIONS.md` when it exists. Update it only when the scoped evidence proves a stable rejection-status change.
-   - Before collecting source or review evidence, record the full starting content and a content hash for every possible update target: `PR_PLAN_INDEX.md`, `PR_PLAN_REJECTIONS.md` when present, and every update-scoped plan that exists.
+   - Before collecting source or review evidence, record the full starting content and a content hash for every possible update target: `PR_PLAN_INDEX.md`, `PR_PLAN_REJECTIONS.md` when present, and every update-scoped plan that exists. For an absent update-scoped plan record its absence for any index-only update to `MISSING`.
 4. Resolve `EVIDENCE_ROOT` and Git availability:
    - Set `EVIDENCE_ROOT` to `WORKTREE_OVERRIDE` when provided; otherwise use `PLAN_ROOT`.
    - When `WORKTREE_OVERRIDE` is provided, require it to exist and be a Git worktree, then set `GIT_EVIDENCE_AVAILABLE=true`. If it is invalid, stop with `MISSING REQUIREMENT: --worktree must point to a git worktree that contains the implementation evidence.`
@@ -137,12 +137,12 @@ Use only the working-tree commands when `SOURCE_REF` is unset. Use only the name
    - Treat files changed only because the base moved, a rebase replayed adjacent commits, generated artifacts refreshed, or a sibling slice landed as rebase noise. Preserve the lifecycle status, keep the files out of scope, and report the excluded noise instead of silently expanding the plan.
    - If evidence belongs to another execution label or would require moving, splitting, or merging slice work, treat it as conflicted evidence and stop for a boundary decision.
 4. Apply the status lifecycle:
-   - The index `Status` column is the source of truth. If a plan header has a conflicting status, preserve the index value and add a reconcile note describing the mismatch.
+   - The index `Status` column and plan header must agree. If they conflict, report both values and preserve them until the mismatch is resolved. Route interrupted executor transitions in an archived plan to `trackbed:code:plan-to-pr` for verified recovery. Inspect an active plan with a terminal index row for an interrupted reopen using **Reopen an Archived Plan** below.
    - Valid active statuses are `TODO`, `READY`, `IN_PROGRESS`, `BLOCKED`, `DRIFTED`, and `STALE`. `MISSING` is valid only in `PR_PLAN_INDEX.md` rows because an absent plan file has no header to update. Terminal statuses are `DONE` and `SUPERSEDED`.
    - Only an executor may move a plan to `IN_PROGRESS`, and it must update the selected plan header and matching index row together before implementation begins. Reconcile never infers or assigns `IN_PROGRESS` from source changes alone.
    - Reconcile may move `TODO` or `READY` to `BLOCKED`, `DRIFTED`, or `STALE` based on evidence. Preserve an explicit `IN_PROGRESS` claim when the evidence is consistent with active implementation: ordinary in-scope implementation changes after `Planned at` are expected and do not alone make the plan `DRIFTED`. Reconcile may move `IN_PROGRESS` to `BLOCKED`, `DRIFTED`, or `STALE` when evidence proves that state; use `DRIFTED` specifically for unexpected changes that are inconsistent with active implementation. Reset `IN_PROGRESS` for any other reason only when the user explicitly requests that transition. Reconcile must not mark a plan `DONE` unless the index, plan, or user already explicitly says it is done and validation does not contradict that claim, or **Merged Plan Branch Evidence** proves the plan merged. An `IN_PROGRESS` plan moves to `DONE` only after confirmation.
    - Executors, not this planning skill, mark implementation completion. They may mark `DONE` only after the plan's completion criteria and verification checks have passed.
-   - A terminal `DONE` or `SUPERSEDED` plan stays terminal unless the user explicitly reopens it or reconcile finds drift that contradicts the terminal state.
+   - A plan leaves `DONE` or `SUPERSEDED` only when the user explicitly confirms reopening it, even with `--auto`. If either the plan header or index row is terminal, report drift or a status mismatch without treating it as permission to reopen the plan.
 
 ### Merged Plan Branch Evidence
 
@@ -264,7 +264,7 @@ Exit `0` proves the selected scope retains the landed state. Exit `1` means late
    - status update
    - verification-result update
 
-   An exact-tier **Merged Plan Branch Evidence** `DONE` on a plan that is not `IN_PROGRESS`, with its Execution Result write, is a status update. Merged-branch candidates and `IN_PROGRESS` transitions always require confirmation. So does every move to `SUPERSEDED`, including a **Resolved Outside the Plan** proposal.
+   An exact-tier **Merged Plan Branch Evidence** `DONE` on a plan that is not `IN_PROGRESS`, with its Execution Result write, is a status update. Merged-branch candidates and `IN_PROGRESS` transitions always require confirmation. So does every move to `SUPERSEDED`, including a **Resolved Outside the Plan** proposal. Apply the terminal reopening rule in **Apply the status lifecycle** even with `--auto`.
 
 5. `--auto` must never bypass confirmation for any of these six exclusions:
    - scope expansion
@@ -277,19 +277,32 @@ Exit `0` proves the selected scope retains the landed state. Exit `1` means late
 
 ## 5. Update and Verify Planning Artifacts
 
-1. When auto-allowed or confirmed, update only planning artifacts:
+1. When auto-allowed or confirmed, update only planning artifacts. For a plan-to-PR archive, use the shared Archive Write Lock and repeat the final starting-hash and status checks under it before replacing any file.
    - Update `PR_PLAN_INDEX.md` with status, drift, dependency, impact/leverage, and recommended-order changes.
-   - Whenever an update-scoped index row changes lifecycle status, update the matching existing plan header's `Status:` field in the same write. `MISSING` remains index-only. Never update an unscoped plan header, and update a `DONE` or `SUPERSEDED` header only after the explicit reopening or annotation required above.
+   - Whenever an update-scoped index row changes lifecycle status, update the matching existing plan header's `Status:` field in the same write. `MISSING` remains index-only. Never update an unscoped plan header. A terminal status change requires explicit reopening even when the user separately approved an annotation.
+   - For an explicitly confirmed reopen into an active status, follow **Reopen an Archived Plan** for an existing archive. For plans outside an archive, move any prior `## Workflow State` and `## Execution Result` into the index's reconcile notes and verify the plan no longer carries the previous execution as active state.
    - Refresh current-state excerpts and other evidence content only in `DRIFTED` or `STALE` plan files whose live evidence can be safely re-read and whose scope remains valid.
    - Add review-fix notes only where they make the existing implementation, verification, completion, or maintenance guidance accurate.
    - Add newly required files to `In Scope` only after scope expansion is confirmed.
    - Record rebase noise in `Out of Scope` or a plan note without treating it as slice work.
    - Update dependency labels and order only after dependency changes are confirmed. In the same confirmed write, add, remove, or refresh the affected plan's **Prerequisite Readiness Evidence** so every blocker still has concrete required base state, exact evidence locations, and a repository-only pass/fail decision. Never leave a changed dependency that requires the index or a sibling plan to interpret.
    - When **Merged Plan Branch Evidence** moves a plan to `DONE`, append its `## Execution Result` section with the recorded Pull Request and `Landed commit` in that same transition write only. Never add or rewrite it on a plan already `DONE`.
-   - Keep `DONE` and `SUPERSEDED` plan files untouched unless the user explicitly asks to annotate them.
+   - Keep `DONE` and `SUPERSEDED` plan files untouched unless the user explicitly asks to annotate them or confirms reopening them.
    - Update `PR_PLAN_REJECTIONS.md` without renumbering existing rejection IDs.
 2. Never edit product source, tests, lockfiles, generated assets, or application config. Do not rename or delete plan files or execution labels. Mark obsolete plans `SUPERSEDED` only after confirmation and explain the replacement.
 3. Do not silently reset `Planned at` when uncommitted in-scope source changes exist. Preserve the prior baseline with a note, or ask whether the current source ref should become the new baseline.
 4. Re-read every modified planning artifact and confirm that status, dependencies, labels, and filenames agree with the index.
 5. Run the cheapest relevant markdown or repository verification. From `PLAN_ROOT`, compare the pre-write and post-write planning-artifact status and confirm that reconcile changed only the exact allowed target artifacts. When `PLAN_ROOT` is Git-backed, include staged, unstaged, and untracked paths in that comparison; when it is not Git-backed, report that Git-based write-scope verification was unavailable and re-read every allowed artifact directly.
 6. Stop instead of updating if evidence requires re-clustering or changing theme boundaries. Report the conflict and recommend cleanup plus a fresh run or a user-confirmed boundary decision.
+
+### Reopen an Archived Plan
+
+For an archived `DONE` plan, propose a follow-up plan for the remaining work. Preserve the completed plan, its index row, and its execution records. Use the archive-validation reference to capture the previous plan-set ID and branch. Verify the current workbench base and the evidence for remaining work, then show the fresh scope, dependency evidence, and intended output path for explicit confirmation.
+
+After confirmation, recheck the source hashes and the base commit. Write a lifecycle-free `TODO` or `READY` plan to an unused path under the repository's ignored `.context/attachments/` directory. Give it a fresh canonical filename and set `Planned at` to the verified base commit. Use a self-contained plan and retain any still-required prerequisites as concrete base-state evidence in a detached `W##L` plan. Validate the attachment with `${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py --repo-root <repo-root> <attachment-path>`. Require its plan-set ID and branch to differ from the previous execution's. Report the validated attachment path for `trackbed:code:plan-to-pr`, which normalizes it into its own archive.
+
+If an older in-place reopen has already left an active plan and a `DONE` row, preserve both and report the mismatch. Keep the original execution branch reserved for its previous run.
+
+For each confirmed `SUPERSEDED` reopen, prepare and validate three replacements under the Archive Write Lock. First install an index sibling that adds a reconcile note with the plan filename, both statuses, the content hash of the prepared reopened plan, and the prior lifecycle history. Keep the matching index row terminal. Next install the reopened plan with its active status and without the previous lifecycle sections. Last install the index sibling that changes the row to the confirmed active status and retains the note. Finish one archived reopen before starting another.
+
+If the write stops after the plan replacement, the plan is active and the index row is still terminal. On reconcile retry, require a note matching the current filename, both statuses, and the current plan's content hash. Require explicit user confirmation of the exact reopen even with `--auto`. Reuse confirmation from the current conversation when it covers this transition. A saved note supplies evidence and does not grant permission. Finish by replacing only the index under the lock. If those proofs fail, preserve the mismatch and report the missing proof. An interruption before the plan replacement leaves the terminal status in both files. A confirmed retry may reuse a matching note.

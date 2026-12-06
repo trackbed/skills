@@ -50,3 +50,5 @@ Use it to hand one plan file, sized for a single Pull Request, to the agent and 
 - With `--ship`, an open Pull Request whose checks pass. Without it, the result names `trackbed:pr:create` as the next step.
 
 When the run cannot decide something safely, it stops and shows a [decision request](../shipping.md#decision-requests). The [shipping guide](../shipping.md#plan-to-pull-request) covers the workflow.
+
+If the run stops between archive writes, rerun it with the archived plan path. The workflow can repair a status mismatch after an interrupted claim or rollback. After an interrupted completion, it verifies the terminal plan record before bringing the index up to date.

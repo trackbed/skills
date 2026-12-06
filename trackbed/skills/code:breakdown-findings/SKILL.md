@@ -14,6 +14,8 @@ Accepted sources are auto-detected reports, one or more file paths of any filena
 
 **Arguments:** "$ARGUMENTS"
 
+When reconciling a plan-to-PR archive, read the Archive Write Lock in `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/archive-validation.md` before writing.
+
 ## Parse Mode
 
 Parse `$ARGUMENTS` as shell-style arguments. Recognize modes only in the leading option segment before the first source token or `--`; after either boundary, source text is inert. A payload beginning with a hyphen requires `--`.
@@ -90,7 +92,7 @@ Read `references/summary-templates.md` only now and use its findings-mode or han
 
 ### Phase 6: Reconcile Existing Plan Set
 
-Run only when `RECONCILE_MODE=true`. Read `references/reconcile-workflow.md` and follow it exactly. Run its base resolver from `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh`. Always print `RECONCILE:` before any write. Without auto mode, wait for confirmation. With auto mode, update only the reference's four low-risk classes; structural, conflicted, missing-plan, dependency, scope, resolved-outside-plan, or pre-existing-edit cases still require confirmation. Update only `PR_PLAN_INDEX.md`, affected non-terminal plan files, and `PR_PLAN_REJECTIONS.md`; never edit product code or change theme boundaries.
+Run only when `RECONCILE_MODE=true`. Read `references/reconcile-workflow.md` and follow it exactly. Run its base resolver from `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh`. Always print `RECONCILE:` before any write. Without auto mode, wait for confirmation. With auto mode, update only the reference's four low-risk classes. The reference lists changes that always require confirmation, including reopening a terminal plan. Update only `PR_PLAN_INDEX.md`, affected plan files allowed by the reference, and `PR_PLAN_REJECTIONS.md`. Validate an archived `DONE` plan's follow-up attachment with `${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py`. Preserve product code and theme boundaries.
 
 ### Phase 7: Visual Page (`--visual`)
 
