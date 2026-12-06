@@ -32,6 +32,7 @@ from transcripts import (
     object_value,
     shell_command,
     shell_segments,
+    strip_host_wrappers,
     tool_calls,
     user_text,
 )
@@ -69,13 +70,6 @@ PATH_READ_TOOLS = {"open", "read", "read_file", "read_skill", "skill", "view"}
 SHELL_READ_TOOLS = {"bash", "exec_command", "local_shell_call", "shell"}
 SHELL_READ_COMMANDS = {"bat", "cat", "grep", "head", "less", "rg", "sed", "tail"}
 EVIDENCE_TOOLS = PATH_READ_TOOLS | SHELL_READ_TOOLS
-INJECTED_BLOCK = re.compile(
-    r"<(?:local-command-caveat|local-command-stderr|local-command-stdout|"
-    r"system-reminder|system_instruction|task-notification)[^>]*>.*?"
-    r"</(?:local-command-caveat|local-command-stderr|local-command-stdout|"
-    r"system-reminder|system_instruction|task-notification)>",
-    re.DOTALL | re.IGNORECASE,
-)
 
 
 def iter_strings(value: object, depth: int = 0) -> Iterator[str]:
@@ -247,7 +241,7 @@ def names_from_user_text(text: str) -> Set[str]:
     Claude Code's ``<command-name>`` record, or inside Cursor's leading
     ``<user_query>`` wrapper. Mentions later in the prose never count.
     """
-    checked_text = INJECTED_BLOCK.sub("", text)
+    checked_text = strip_host_wrappers(text)
     names = {match.group(1) for match in COMMAND_NAME_RECORD.finditer(checked_text)}
     unwrapped = LEADING_PROMPT_WRAPPER.sub("", checked_text, count=1)
     names.update(match.group(1) for match in SLASH_SKILL.finditer(unwrapped))

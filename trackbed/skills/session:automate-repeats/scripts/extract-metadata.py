@@ -51,6 +51,7 @@ from transcripts import (
     object_field,
     object_list_field,
     string_field,
+    strip_host_wrappers,
 )
 
 Metadata = Dict[str, object]
@@ -238,11 +239,11 @@ def _iter_user_assistant_text(
                         message = object_field(obj, "message")
                         content = message.get("content")
                         if isinstance(content, str):
-                            yield content
+                            yield strip_host_wrappers(content)
                         elif content is not None:
                             for block in object_list_field(message, "content"):
                                 if block.get("type") == "text":
-                                    yield string_field(block, "text")
+                                    yield strip_host_wrappers(string_field(block, "text"))
                                 # Tool results are intentionally excluded.
                         continue
                     if event_type == "assistant":
@@ -257,9 +258,7 @@ def _iter_user_assistant_text(
                     if event_type == "event_msg":
                         payload = object_field(obj, "payload")
                         if payload.get("type") == "user_message":
-                            codex_message = string_field(payload, "message")
-                            parts = codex_message.split("</system_instruction>")
-                            yield parts[-1] if parts else codex_message
+                            yield strip_host_wrappers(string_field(payload, "message"))
                         continue
                     if event_type == "response_item":
                         payload = object_field(obj, "payload")
@@ -274,7 +273,8 @@ def _iter_user_assistant_text(
                         message = object_field(obj, "message")
                         for block in object_list_field(message, "content"):
                             if block.get("type") == "text":
-                                yield string_field(block, "text")
+                                text = string_field(block, "text")
+                                yield strip_host_wrappers(text) if obj.get("role") == "user" else text
                 except TranscriptShapeError:
                     diagnostics.record_parse_error()
     except (OSError, IOError):

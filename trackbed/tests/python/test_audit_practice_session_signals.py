@@ -257,7 +257,12 @@ class SessionSignalsTests(unittest.TestCase):
                     "payload": {
                         "type": "message",
                         "role": "user",
-                        "content": [{"type": "input_text", "text": "Fix the flaky test"}],
+                        "content": [
+                            {
+                                "type": "input_text",
+                                "text": "<system_instruction>workspace rules</system_instruction>\nFix the flaky test",
+                            }
+                        ],
                     },
                 },
                 {
@@ -301,6 +306,7 @@ class SessionSignalsTests(unittest.TestCase):
         self.assertEqual(summary["effort"]["requests_by_level"], {"xhigh": 1})
         self.assertEqual(summary["permissions"]["codex_approval_policies"], {"on-request": 1})
         self.assertEqual(summary["prompts"]["total"], 1)
+        self.assertEqual(summary["prompts"]["median_first_prompt_chars"], len("Fix the flaky test"))
         self.assertEqual(summary["prompts"]["interrupts"], 1)
         self.assertEqual(summary["alignment"]["questions"], 1)
         self.assertEqual(summary["verification"]["sessions_with_edits_and_checks"], 1)

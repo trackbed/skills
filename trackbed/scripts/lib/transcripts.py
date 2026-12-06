@@ -23,6 +23,17 @@ JsonObject = Dict[str, object]  # noqa: UP006 - evaluated at runtime on Python 3
 DiscoveryPlatform = Literal["claude", "codex"]
 Platform = Literal[DiscoveryPlatform, "cursor"]
 
+_CONDUCTOR_OPEN = "<system_instruction>"
+_CONDUCTOR_CLOSE = "</system_instruction>"
+_HOST_WRAPPER_TAGS = (
+    "local-command-caveat",
+    "local-command-stderr",
+    "local-command-stdout",
+    "system-reminder",
+    "task-notification",
+)
+_HOST_WRAPPER_BLOCK = re.compile(rf"<({'|'.join(_HOST_WRAPPER_TAGS)})(?:\s[^>]*)?>.*?</\1>", re.DOTALL | re.IGNORECASE)
+
 
 class TranscriptShapeError(ValueError):
     """A decoded transcript value does not match a supported checked shape."""
@@ -225,6 +236,16 @@ def user_text(event: JsonObject, platform: Platform, *, strict: bool = True) -> 
     if role != "user":
         return []
     return text_blocks(message_payload(event, platform, strict=strict).get("content", ""), strict=strict)
+
+
+def strip_host_wrappers(text: str) -> str:
+    """Remove injected blocks from prompt text, preserving the caller's text format."""
+    if text.lstrip().startswith(_CONDUCTOR_OPEN):
+        # Like the JavaScript runtime, use the last closing marker in a Conductor preamble.
+        _, close, prompt = text.rpartition(_CONDUCTOR_CLOSE)
+        if close:
+            text = prompt
+    return _HOST_WRAPPER_BLOCK.sub(" ", text)
 
 
 class ToolCall(NamedTuple):

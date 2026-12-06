@@ -357,6 +357,33 @@ runpy.run_path(script_path, run_name="__main__")
                 self.assertEqual(evidence["skill_events"], 1)
                 self.assertEqual(evidence["unknown_skill_events"], 0)
 
+    def test_extractors_use_the_same_conductor_prompt_for_claude_and_codex(self):
+        prompt = "/trackbed:qa Check the revised page."
+        wrapped = "<system_instruction>/trackbed:ignored workspace setup</system_instruction>\n" + prompt
+        for platform, fixture, original in (
+            ("claude", CLAUDE_SESSION, "Please inspect the synthetic Claude session."),
+            ("codex", CODEX_SESSION, "Please debug the authentication script carefully."),
+        ):
+            with self.subTest(platform=platform), tempfile.TemporaryDirectory() as directory:
+                session = fixture.replace(json.dumps(original), json.dumps(wrapped))
+                path = Path(directory) / "session.jsonl"
+                path.write_text(session, encoding="utf-8")
+
+                skeleton = self.run_script("extract-skeleton.py", session)
+                self.assertEqual(skeleton.returncode, 0, skeleton.stderr)
+                self.assertIn(f"[user] {prompt}\n", skeleton.stdout)
+                self.assertNotIn("workspace setup", skeleton.stdout)
+
+                metadata = self.run_script("extract-metadata.py", "", "--keyword", "revised page,workspace setup", path)
+                self.assertEqual(metadata.returncode, 0, metadata.stderr)
+                self.assertEqual(
+                    json.loads(metadata.stdout.splitlines()[0])["keyword_matches"],
+                    {"revised page": 1, "workspace setup": 0},
+                )
+
+                _, usage = self.run_skill_usage(session, "trackbed:qa", "trackbed:ignored")
+                self.assertEqual(usage["skills"], ["trackbed:qa"])
+
     def test_skill_usage_redacts_unknown_direct_skill_candidates(self):
         secret = "sk-abcdefghijklmnopqrstuvwxyz123456"
         session = f'''\

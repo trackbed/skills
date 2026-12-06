@@ -53,6 +53,7 @@ from transcripts import (
     string_field,
     string_list_field,
     string_value,
+    strip_host_wrappers,
 )
 
 EventHandler = Callable[[JsonObject], None]
@@ -82,20 +83,13 @@ stats: dict[str, int] = {
     "tool": 0,
 }
 
-# Claude Code wrapper tags to strip from user message content.
-# Strip entirely (tag + content): framework noise and raw command output.
-# Strip tags only (keep content): command-message, command-name, command-args, user_query.
-_STRIP_BLOCK = re.compile(
-    r"<(?:task-notification|local-command-caveat|local-command-stdout|local-command-stderr|system-reminder)[^>]*>.*?</(?:task-notification|local-command-caveat|local-command-stdout|local-command-stderr|system-reminder)>",
-    re.DOTALL,
-)
+# Keep the typed command and query content in the skeleton.
 _STRIP_TAG = re.compile(r"</?(?:command-message|command-name|command-args|user_query)[^>]*>")
 
 
 def clean_text(text: str) -> str:
-    """Strip framework wrapper tags from message text (Claude and Cursor)."""
-    text = _STRIP_BLOCK.sub("", text)
-    text = _STRIP_TAG.sub("", text)
+    """Remove wrappers and format message text for display."""
+    text = _STRIP_TAG.sub("", strip_host_wrappers(text))
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     return redact_sensitive(text)
 
@@ -268,16 +262,12 @@ def handle_codex(obj: JsonObject) -> None:
     if msg_type == "event_msg":
         p = object_field(obj, "payload")
         if p.get("type") == "user_message":
-            text = string_field(p, "message")
+            text = clean_text(string_field(p, "message"))
             if len(text) > 15:
-                parts = text.split("</system_instruction>")
-                user_text = parts[-1].strip() if parts else text
-                user_text = clean_text(user_text)
-                if len(user_text) > 15:
-                    flush_tools()
-                    print(f"[{ts}] [user] {user_text[:800]}")
-                    print("---")
-                    stats["user"] += 1
+                flush_tools()
+                print(f"[{ts}] [user] {text[:800]}")
+                print("---")
+                stats["user"] += 1
 
         elif p.get("type") == "exec_command_end":
             # This is the deduplicated result — has status info

@@ -48,6 +48,40 @@ class TranscriptsTests(unittest.TestCase):
             transcripts.user_text(claude, "claude")
         self.assertEqual(transcripts.user_text(claude, "claude", strict=False), ["Proceed"])
 
+    def test_strip_host_wrappers_from_user_text(self):
+        prompt = "/trackbed:qa Please check the revised page."
+        wrapped = (
+            "<system_instruction>Conductor setup\n</system_instruction>\n"
+            "<system_instruction>More setup</system_instruction>"
+            '<system-reminder source="host">Background context</system-reminder>'
+            + prompt
+            + "<task-notification>Background result</task-notification>"
+        )
+        cases = (
+            ("claude", {"type": "user", "message": {"content": wrapped}}),
+            ("claude", {"type": "user", "message": {"content": [{"type": "text", "text": wrapped}]}}),
+            ("codex", {"type": "event_msg", "payload": {"type": "user_message", "message": wrapped}}),
+            (
+                "codex",
+                {
+                    "type": "response_item",
+                    "payload": {
+                        "type": "message",
+                        "role": "user",
+                        "content": [{"type": "input_text", "text": wrapped}],
+                    },
+                },
+            ),
+        )
+        for platform, event in cases:
+            with self.subTest(platform=platform, event=event):
+                [text] = transcripts.user_text(event, platform)
+                self.assertEqual(transcripts.strip_host_wrappers(text).strip(), prompt)
+
+        for text in (prompt, "Explain the literal </system_instruction> marker."):
+            with self.subTest(text=text):
+                self.assertEqual(transcripts.strip_host_wrappers(text), text)
+
     def test_tool_calls_keep_names_inputs_and_ids(self):
         arguments = {"file_path": "src/example.py"}
         block = {"type": "tool_use", "name": "Read", "id": "c1", "input": arguments}
