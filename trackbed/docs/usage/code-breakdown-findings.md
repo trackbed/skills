@@ -54,4 +54,4 @@ Use it after a review, audit, or QA run to turn validated findings into implemen
 
 Run each plan with `trackbed:code:plan-to-pr`. Plans from `--split` are implemented by hand, each in its own worktree, and then updated with `--reconcile`. See the [shipping guide](../shipping.md#plan-to-pull-request).
 
-If an archived reopen is interrupted, run `--reconcile` with the absolute path to the archived plan. Reconcile checks the saved reopen note and requires your explicit confirmation before updating the index.
+Reopening a completed archive creates a follow-up plan with a fresh branch identity and preserves the original completion record. If a `SUPERSEDED` archive's reopen is interrupted, run `--reconcile` with the absolute path to the archived plan. Reconcile checks the saved reopen note and requires your explicit confirmation before updating the index.

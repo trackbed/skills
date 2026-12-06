@@ -1430,13 +1430,18 @@ def validate_checkpoint_history(
             raise ValidationError(
                 "CHECKPOINT_BRANCH_MISMATCH", "Derived local branch tip does not match checkpoint head."
             )
-    committed = git_text(context, ["diff", "--no-renames", "--name-only", f"{base}..{head}"])
-    committed_paths = committed.splitlines() if committed else []
+    revision_range = f"{base}..{head}"
+    endpoint_changes = git_run(context, ["diff", "--no-renames", "--name-only", "-z", revision_range, "--"]).stdout
+    historical_changes = git_run(
+        context,
+        ["log", "--format=", "--name-only", "--no-renames", "--diff-merges=separate", "-z", revision_range, "--"],
+    ).stdout
+    committed_paths = sorted({os.fsdecode(path) for path in historical_changes.split(b"\0") if path})
     exact_mismatch = scope_mode == "exact-files" and (
-        not committed_paths or any(path not in scope_paths for path in committed_paths)
+        not endpoint_changes or any(path not in scope_paths for path in committed_paths)
     )
     containment_mismatch = scope_mode == "containment" and (
-        not committed_paths
+        not endpoint_changes
         or any(
             not any(path == allowed or path.startswith(f"{allowed.rstrip('/')}/") for allowed in scope_paths)
             for path in committed_paths
@@ -1569,7 +1574,13 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
     if terminal_retry_required and not terminal_execution_result:
         raise ValidationError("TERMINAL_RESULT_MISSING", "A DONE plan requires one non-empty Execution Result.")
     terminal_workflow = section(text, "## Workflow State") if terminal_retry_required else None
-    terminal_stage = workflow_field(mask_fenced_blocks(terminal_workflow), "Stage") if terminal_workflow else None
+    terminal_stage = None
+    if terminal_workflow is not None:
+        terminal_stage = workflow_field(mask_fenced_blocks(terminal_workflow), "Stage")
+        if terminal_stage not in TERMINAL_WORKFLOW_STAGES:
+            raise ValidationError(
+                "TERMINAL_STAGE_INVALID", "A DONE plan with Workflow State requires exactly one terminal Stage."
+            )
     if terminal_retry_required:
         completion_resume, checkpoint = False, None
     else:
@@ -1652,7 +1663,7 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
         "ship_mode": bool(args.ship),
         "terminal_retry_required": terminal_retry_required,
         "terminal_execution_result": terminal_execution_result,
-        "terminal_workflow_stage": terminal_stage if terminal_stage in TERMINAL_WORKFLOW_STAGES else None,
+        "terminal_workflow_stage": terminal_stage,
         "prerequisites": list(metadata.blocked_by),
         "prerequisite_records": [record.as_json() for record in prerequisite_records],
         "prerequisite_evidence": [record.as_json() for record in prerequisite_evidence],

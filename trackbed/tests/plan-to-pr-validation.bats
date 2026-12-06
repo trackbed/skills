@@ -1087,12 +1087,23 @@ EOF
 @test "archived status repair depends on both statuses and the lifecycle record across archive kinds" {
 	local kind label archive plan plan_status index_status stage checkpoint result expected before
 	local completion_head completion_tree result_head set_id short_id branch recorded_head recorded_path recorded_tree
+	local reverted_head merged_head
 	git -C "$REPO" switch -c completion-fixture
 	printf 'implemented\n' >"$REPO/tracked.txt"
 	git -C "$REPO" add tracked.txt
 	git -C "$REPO" commit -m "complete fixture"
 	completion_head="$(git -C "$REPO" rev-parse HEAD)"
 	completion_tree="$(git -C "$REPO" rev-parse 'HEAD^{tree}')"
+	printf 'outside scope\n' >"$REPO/outside.txt"
+	git -C "$REPO" add outside.txt
+	git -C "$REPO" commit -m "add outside scope"
+	git -C "$REPO" revert --no-edit HEAD
+	reverted_head="$(git -C "$REPO" rev-parse HEAD)"
+	git -C "$REPO" switch -c older-parent "$BASE_COMMIT^"
+	git -C "$REPO" commit --allow-empty -m "branch before workflow ignores"
+	git -C "$REPO" switch -c merge-fixture "$completion_head"
+	git -C "$REPO" merge --no-ff -s ours -m "retain the scoped tree" older-parent
+	merged_head="$(git -C "$REPO" rev-parse HEAD)"
 	git -C "$REPO" switch main
 
 	for kind in generated detached independent; do
@@ -1137,6 +1148,10 @@ EOF
 					if [ "$checkpoint" = nonexistent ]; then
 						recorded_head="0000000000000000000000000000000000000001"
 					fi
+					case "$checkpoint" in
+						reverted_path) recorded_head="$reverted_head" ;;
+						merge_parent) recorded_head="$merged_head" ;;
+					esac
 					if [ "$checkpoint" = wrong_tree ]; then
 						recorded_tree="$(git -C "$REPO" rev-parse 'HEAD^{tree}')"
 					fi
@@ -1156,6 +1171,9 @@ EOF
 				printf '\n## Execution Result\n' >>"$plan"
 				if [ "$result" != empty ]; then
 					result_head="$completion_head"
+					case "$checkpoint" in
+						reverted_path|merge_parent) result_head="$recorded_head" ;;
+					esac
 					if [ "$result" = mismatched ]; then
 						result_head="$BASE_COMMIT"
 					fi
@@ -1223,6 +1241,16 @@ EOF
 			else
 				assert_error "$expected"
 			fi
+			case "$checkpoint" in
+				reverted_path)
+					[ "$(json_get error.details.check)" = CHECKPOINT_COMMITTED_SCOPE_MISMATCH ]
+					[ "$(json_get error.details.committed_paths.0)" = outside.txt ]
+					;;
+				merge_parent)
+					[ "$(json_get error.details.check)" = CHECKPOINT_COMMITTED_SCOPE_MISMATCH ]
+					[ "$(json_get error.details.committed_paths.0)" = .gitignore ]
+					;;
+			esac
 			[ "$(git -C "$REPO" hash-object "$plan" "$archive/PR_PLAN_INDEX.md")" = "$before" ]
 			if [ "$expected" = plan_from_index ]; then
 				sed -i.bak "s/\*\*Status:\*\* $plan_status/**Status:** $index_status/" "$plan"
@@ -1279,6 +1307,8 @@ DONE IN_PROGRESS COMPLETE full blank_duplicate_publication COMPLETION_RECORD_INV
 DONE IN_PROGRESS COMPLETE full stale_blocker COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE full stale_recovery COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE scope_mismatch present COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS COMPLETE reverted_path present COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS COMPLETE merge_parent present COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE nonexistent present COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS PUBLISHED_BLOCKED wrong_tree present COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS IMPLEMENTED full present INDEX_PLAN_MISMATCH
@@ -1705,6 +1735,27 @@ EOF
 	[ "$(json_get facts.completion_resume)" = "false" ]
 	[ "$(json_get facts.drift_check_reason)" = "terminal-retry" ]
 	[[ "$(json_get facts.terminal_execution_result)" == *"Completion commit"* ]] || false
+}
+
+@test "generated DONE retries require one valid stage when Workflow State exists" {
+	local archive="$REPO/.context/code-plan-to-pr/ps-$BASE_COMMIT/plans"
+	local plan="$archive/PR_PLAN_W01A_VALIDATE_PLAN_STATE.md"
+	local legacy stage
+	mkdir -p "$archive"
+	write_root_index DONE
+	mv "$REPO/PR_PLAN_INDEX.md" "$REPO/PR_PLAN_REJECTIONS.md" "$archive/"
+	write_plan "$plan" W01A DONE
+	printf '\n## Execution Result\n\n- Recorded completion.\n' >>"$plan"
+	legacy="$(cat "$plan")"
+	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_success
+	printf '%s\n' "$output" | jq -e '.facts.terminal_workflow_stage == null' >/dev/null
+
+	for stage in '' '- **Stage:** IMPLEMENTED' $'- **Stage:** COMPLETE\n- **Stage:** COMPLETE'; do
+		printf '%s\n\n## Workflow State\n\n%s\n' "$legacy" "$stage" >"$plan"
+		run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+		assert_error TERMINAL_STAGE_INVALID
+	done
 }
 
 @test "validator rejects an execution result on an active standalone archive" {
