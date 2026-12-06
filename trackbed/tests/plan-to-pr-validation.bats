@@ -1100,7 +1100,13 @@ EOF
 		if [ "$kind" = independent ]; then
 			label=A01A
 		fi
-		write_plan "$REPO/source.md" "$label" TODO
+		if [ "$kind" = detached ]; then
+			label=W02A
+			write_plan "$REPO/source.md" "$label" TODO tracked.txt W01A
+			append_readiness_evidence "$REPO/source.md"
+		else
+			write_plan "$REPO/source.md" "$label" TODO
+		fi
 		while read -r plan_status index_status stage checkpoint result expected; do
 			if [ "$kind" = generated ]; then
 				archive="$REPO/.context/code-plan-to-pr/ps-$BASE_COMMIT/plans"
@@ -1111,6 +1117,9 @@ EOF
 			else
 				archive="$(write_archive "$REPO/source.md" "$plan_status" "$label")"
 				sed -i.bak "s/| $plan_status |/| $index_status |/" "$archive/PR_PLAN_INDEX.md"
+				if [ "$kind" = detached ]; then
+					sed -i.bak 's/| none | Fixture./| after W01A | Fixture./' "$archive/PR_PLAN_INDEX.md"
+				fi
 			fi
 			plan="$archive/PR_PLAN_${label}_VALIDATE_PLAN_STATE.md"
 			set_id="$(basename "$(dirname "$archive")")"
@@ -1187,6 +1196,15 @@ EOF
 						stale_recovery)
 							printf -- '- **Recovery:** Retry\n- **Recovery:** Try again\n' >>"$plan"
 							;;
+						blank_blocker)
+							sed -i.bak 's/^- \*\*Blocker:\*\*.*/- **Blocker:**/' "$plan"
+							;;
+						blank_duplicate_recovery)
+							printf -- '- **Recovery:**\n' >>"$plan"
+							;;
+						blank_duplicate_publication)
+							printf -- '- **Publication state:**\n' >>"$plan"
+							;;
 					esac
 				fi
 			fi
@@ -1255,6 +1273,9 @@ DONE IN_PROGRESS COMPLETE full mismatched COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE full missing_pr COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE full stale_pr COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS PUBLISHED_BLOCKED full stale_pr COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS PUBLISHED_BLOCKED full blank_blocker COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS PUBLISHED_BLOCKED full blank_duplicate_recovery COMPLETION_RECORD_INVALID
+DONE IN_PROGRESS COMPLETE full blank_duplicate_publication COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE full stale_blocker COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE full stale_recovery COMPLETION_RECORD_INVALID
 DONE IN_PROGRESS COMPLETE scope_mismatch present COMPLETION_RECORD_INVALID
@@ -1285,6 +1306,13 @@ CASES
 	write_parallel_root_index
 	mv "$REPO/PR_PLAN_INDEX.md" "$REPO/PR_PLAN_REJECTIONS.md" "$archive/"
 	write_plan "$plan" W01A IN_PROGRESS tracked.txt None W01B
+	write_plan "$sibling" W01B TODO tracked.txt None W01A
+
+	# The locked pre-write proof on the second plan detects the first plan-only write.
+	run python3 "$ARCHIVE_VALIDATOR" --repo-root "$REPO" "$sibling"
+	assert_error INDEX_PLAN_MISMATCH
+	[ "$(json_get error.details.filename)" = "$(basename "$plan")" ]
+
 	write_plan "$sibling" W01B READY tracked.txt None W01A
 
 	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
@@ -1378,7 +1406,7 @@ PY
 	assert_error ARCHIVE_SOURCE_DIVERGED
 }
 
-@test "validator accepts a nonempty exact-file checkpoint scope subset" {
+@test "legacy checkpoint accepts an exact-file scope subset and can complete with the verified base branch" {
 	write_plan "$REPO/source.md" A01A TODO
 	add_scope_path "$REPO/source.md" allowed-but-unchanged.txt
 	archive="$(write_archive "$REPO/source.md" IN_PROGRESS)"
@@ -1415,6 +1443,31 @@ EOF
 	[ "$(json_get facts.checkpoint.verified)" = "true" ]
 	[ "$(json_get facts.drift_check_reason)" = "checkpoint-resume" ]
 	[ "$(tree_digest)" = "$before" ]
+
+	# Completion records the independently resolved base branch before replacing the plan.
+	plan="$archive/PR_PLAN_A01A_VALIDATE_PLAN_STATE.md"
+	python3 - "$plan" <<'PY'
+from pathlib import Path
+import sys
+
+plan = Path(sys.argv[1])
+text = plan.read_text().replace("**Status:** IN_PROGRESS", "**Status:** DONE", 1)
+text = text.replace("- **Stage:** IMPLEMENTED", "- **Stage:** COMPLETE\n- **Base branch:** `main`", 1)
+plan.write_text(text)
+PY
+	cat >>"$plan" <<EOF
+
+## Execution Result
+
+- **Completion commit:** \`$head\`
+- **Final branch:** \`$branch\`
+- **Publication state:** absent
+EOF
+
+	run python3 "$VALIDATOR" --repo-root "$REPO" "$plan"
+	assert_error STATUS_REPAIR_REQUIRED
+	[ "$(json_get error.details.repair)" = index_from_plan ]
+	[ "$(printf '%s' "$output" | jq -r '.error.details.completion.checkpoint["Base branch"]')" = main ]
 }
 
 @test "exact-file checkpoints reject an empty committed path set" {

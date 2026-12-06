@@ -1219,8 +1219,10 @@ def validate_archive(
         )
     if rejection_text.count("**Input mode:** standalone attachment") != 1:
         raise ValidationError("ARCHIVE_REJECTIONS_INVALID", "Standalone rejection record has an invalid input marker.")
-    if repair == "index_from_plan" and metadata.status == "DONE" and row.status == "BLOCKED" and not detached:
-        raise ValidationError("INDEX_PLAN_MISMATCH", "An independent archive cannot complete from BLOCKED.")
+    if metadata.status == "DONE" and row.status == "BLOCKED" and (not detached or not metadata.blocked_by):
+        raise ValidationError(
+            "INDEX_PLAN_MISMATCH", "Only a detached archive with named blockers can complete from BLOCKED."
+        )
     validate_standalone_lifecycle(text, row.status if repair == "plan_from_index" else metadata.status, detached)
     if normalize_status(strip_lifecycle(text)) != normalize_status(source_text):
         raise ValidationError(
@@ -1339,14 +1341,14 @@ def sequencing_summary(metadata: PlanMetadata) -> str:
 
 
 def workflow_field(block: str, name: str) -> str | None:
-    pattern = rf"(?m)^- \*\*{re.escape(name)}:\*\*\s*([^\n]+?)\s*$"
+    pattern = rf"(?m)^- \*\*{re.escape(name)}:\*\*([^\r\n]*)"
     matches: list[str] = re.findall(pattern, block)
     if len(matches) != 1:
         return None
     value = matches[0].strip()
     if name != "Scope paths" and value.startswith("`") and value.endswith("`") and value.count("`") == 2:
-        return value[1:-1]
-    return value
+        value = value[1:-1]
+    return value if value.strip() else None
 
 
 def validate_checkpoint(

@@ -302,6 +302,7 @@ load 'test_helper/common'
   assert_required_text "$skill" 'Put the header, Execution Result, and terminal Workflow State in the same plan sibling.'
   assert_required_text "$skill" 'Set the selected plan header and matching index row to `DONE`.'
   assert_required_text "$skill" 'Under the Archive Write Lock, replace the plan first as the completion commit point, then replace the index.'
+  assert_required_text "$skill" 'Write `Base branch` from the verified `{base-branch}` resolved in Step 4'
   assert_required_text "$skill" 'For `details.repair: plan_from_index`, change only the selected plan header to `details.index_status`.'
   assert_required_text "$skill" 'For `details.repair: index_from_plan`, change only the matching index row to `details.plan_status`.'
   assert_required_text "$skill" 'pass its validated archive identity, checkpoint, result, and scope to the read-only terminal retry proofs in `references/attachment-input.md` before updating the index.'
@@ -712,6 +713,21 @@ load 'test_helper/common'
   assert_required_text "$breakdown/references/reconcile-workflow.md" "$reopen_rule"
   assert_required_text "$breakdown/references/reconcile-workflow.md" 'Apply the terminal reopening rule in **Apply the status lifecycle** even with `--auto`.'
 	assert_required_text "$breakdown/references/reconcile-workflow.md" 'repeat the final starting-hash and status checks under it before replacing any file.'
+}
+
+@test "archive write guidance rechecks siblings and makes an interrupted reopen distinct from completion" {
+  local trackbed="$BATS_TEST_DIRNAME/.."
+  local lock="$trackbed/shared/implementation/references/archive-validation.md"
+  local reconcile="$trackbed/skills/code:breakdown-findings/references/reconcile-workflow.md"
+
+  assert_required_text "$lock" 'Before the first replacement of a claim, rollback, or completion in a generated archive, rerun the read-only archive scope validator under the lock.'
+  assert_required_text "$lock" 'For an index-only reconcile update to `MISSING`, require that the plan path was absent when validated and is still absent'
+  assert_required_text "$lock" 'If read-back fails after a successful rename, report that the replacement was installed'
+  assert_required_text "$reconcile" 'Keep the matching index row terminal. Next install the reopened plan'
+  assert_required_text "$reconcile" 'Last install the index sibling that changes the row to the confirmed active status and retains the note.'
+  assert_required_text "$reconcile" "require a note matching the current filename, both statuses, and the current plan's content hash"
+  assert_required_text "$reconcile" 'Require explicit user confirmation of the exact reopen even with `--auto`.'
+  assert_required_text "$reconcile" 'Finish by replacing only the index under the lock.'
 }
 
 @test "breakdown plans pin current behavior before restructuring untested code" {
