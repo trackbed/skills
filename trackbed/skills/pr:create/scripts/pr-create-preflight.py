@@ -39,10 +39,11 @@ SCHEMA_VERSION = 1
 SKILL_SCRIPTS = Path(__file__).resolve().parent
 PLUGIN_SCRIPTS = SKILL_SCRIPTS.parents[2] / "scripts"
 RESOLVE_BASE = PLUGIN_SCRIPTS / "resolve-base.sh"
+RESOLVE_BRANCH_ROLES = PLUGIN_SCRIPTS / "resolve-branch-roles.sh"
 RESOLVE_STACK = PLUGIN_SCRIPTS / "resolve-stack-membership.sh"
 VALIDATE_BRANCH = SKILL_SCRIPTS / "validate-branch-name.sh"
 VERIFY_CLEAN = SKILL_SCRIPTS / "verify-clean-worktree.sh"
-REQUIRED_SCRIPTS = (RESOLVE_BASE, RESOLVE_STACK, VALIDATE_BRANCH, VERIFY_CLEAN)
+REQUIRED_SCRIPTS = (RESOLVE_BASE, RESOLVE_BRANCH_ROLES, RESOLVE_STACK, VALIDATE_BRANCH, VERIFY_CLEAN)
 
 REF_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 OID_RE = re.compile(r"[0-9a-f]{40}")
@@ -224,15 +225,15 @@ def step_4_local(root: Path, facts: JsonDict) -> None:
 
 
 def protected_branches(root: Path) -> list[str]:
-    result = run([str(RESOLVE_BASE), "--branch-roles"], root, "branch_roles_unresolved", NETWORK_TIMEOUT)
+    result = run([str(RESOLVE_BRANCH_ROLES)], root, "branch_roles_unresolved", NETWORK_TIMEOUT)
     if result.returncode != 0:
         raise blocked("branch_roles_unresolved", "Branch roles could not be resolved.", {"stderr": stderr_tail(result)})
     try:
         names = json.loads(text(result))["protected_branches"]
     except (ValueError, KeyError, TypeError) as error:
-        raise blocked("branch_roles_unresolved", "resolve-base.sh returned malformed branch roles.") from error
+        raise blocked("branch_roles_unresolved", "resolve-branch-roles.sh returned malformed branch roles.") from error
     if not isinstance(names, list) or not names or not all(isinstance(name, str) and name for name in names):
-        raise blocked("branch_roles_unresolved", "resolve-base.sh returned malformed protected branches.")
+        raise blocked("branch_roles_unresolved", "resolve-branch-roles.sh returned malformed protected branches.")
     return sorted(names)
 
 

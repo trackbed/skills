@@ -736,19 +736,6 @@ PY
 	[[ "$STACK_CONTEXT" == *'helper exploded'* ]] || false
 }
 
-@test "resolve-base backup mode creates recovery branch" {
-	printf 'committed\n' >committed.txt
-	git add committed.txt
-	git commit -m "feature commit" >/dev/null
-	feature_tip=$(git rev-parse HEAD)
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"BACKUP_REF=feature-recreate-backup"* ]] || false
-	[ "$(git rev-parse feature-recreate-backup)" = "$feature_tip" ]
-}
-
 @test "shared scripts parse as bash" {
 	run bash -n "$SCRIPT_DIR/resolve-base.sh"
 	[ "$status" -eq 0 ]

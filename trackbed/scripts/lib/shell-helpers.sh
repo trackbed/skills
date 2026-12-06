@@ -208,7 +208,7 @@ for spec in sys.argv[1:]:
 
 terminator = b"\0" if output_mode == "nul" else b"\n"
 for value in results:
-    sys.stdout.buffer.write(value.encode("utf-8") + terminator)
+    sys.stdout.buffer.write(value.encode("utf-8", "surrogateescape") + terminator)
 PY
 }
 

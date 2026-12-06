@@ -72,7 +72,7 @@ The fresh-remote and remote-append paths invoke Steps 6 and 7 via the Skill tool
 
 ## References
 
-- `scripts/pr-create-preflight.py` — Steps 1–4.5 in one read-only call; see `## Preflight Helper`.
+- `scripts/pr-create-preflight.py` runs Steps 1–4.5 and queries protected branches through `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh`. See `## Preflight Helper`.
 - `references/pre-validation-checks.md` — Step 1: repository safety checks the helper performs; read only to word a Step 1 blocker.
 - `references/branch-and-platform-handling.md` — Steps 2–3: entry-state capture, immutable-base resolution, ref validation, mutation-free feature-branch selection, and authoritative remote-tip classification. The helper performs the mechanical parts; read it to name a new feature branch, to classify a differing existing remote, or for the rebase-first branch guard.
 - `references/state-and-rollback.md` — Steps 5 and 9.0: state capture, stash handling, excluded-work restoration.

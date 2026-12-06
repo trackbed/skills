@@ -1041,20 +1041,20 @@
     },
     {
       "name": "recreate-commits-retry-safe-backup",
-      "path": "trackbed/scripts/resolve-base.sh",
+      "path": "trackbed/skills/git:recreate-commits/scripts/recreate.sh",
       "contains": [
         "--backup-ref",
         "--backup-ref must not name the current branch being rewritten",
-        "WORKTREE_STATUS=$(git status --porcelain --untracked-files=all)",
+        "worktree_status=$(git status --porcelain --untracked-files=all)",
         "Could not inspect the working tree",
         "git stash --include-untracked",
-        "ORIGINAL_BRANCH=\"$CURRENT_BRANCH\"",
+        "original_branch=$(git symbolic-ref --quiet --short HEAD)",
         "verify-rewrite-state.sh",
         "Working tree has uncommitted or untracked changes",
-        "if [ \"$EXISTING_BACKUP_TIP\" = \"$ORIGINAL_TIP\" ]; then",
-        "elif [ \"$FORCE_BACKUP\" -ne 1 ]; then",
+        "if [ \"$existing_backup_tip\" = \"$original_tip\" ]; then",
+        "elif [ \"$force_backup\" -ne 1 ]; then",
         "refusing to move it",
-        "git branch -f \"$BACKUP_REF\" \"$ORIGINAL_TIP\""
+        "git branch -f \"$backup_ref\" \"$original_tip\""
       ]
     },
     {

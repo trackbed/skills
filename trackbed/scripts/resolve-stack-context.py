@@ -17,7 +17,7 @@ Sources, in order:
 2. The open Pull Request chain on GitHub. A Pull Request's base is its parent layer when that base is
    itself the head of an open same-repository Pull Request, and open Pull Requests that target the head
    branch sit above it. This covers native GitHub stacks and manually chained Pull Requests alike. The
-   walk down stops at a protected branch reported by resolve-base.sh. Each walk follows at most
+   walk down stops at a protected branch reported by resolve-branch-roles.sh. Each walk follows at most
    `MAX_WALK` layers.
 
 Without `--head`, a detached HEAD is matched to the open Pull Request whose head commit it is.
@@ -49,7 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import review_process  # noqa: E402
 from review_process import run, tail  # noqa: E402
 
-RESOLVE_BASE = Path(__file__).resolve().with_name("resolve-base.sh")
+RESOLVE_BRANCH_ROLES = Path(__file__).resolve().with_name("resolve-branch-roles.sh")
 SCHEMA_VERSION = 1
 LOCAL_TIMEOUT = 30
 NETWORK_TIMEOUT = 20
@@ -285,15 +285,15 @@ def gh_stack_context(view: Json, head: str, head_oid: str, notes: list[str]) -> 
 
 
 def trunk_like() -> set[str]:
-    result = run([str(RESOLVE_BASE), "--branch-roles"], LOCAL_TIMEOUT)
+    result = run([str(RESOLVE_BRANCH_ROLES)], LOCAL_TIMEOUT)
     if result.returncode != 0:
         raise Unknown(f"branch roles could not be resolved: {tail(result.stderr)}")
     try:
         names = json.loads(result.stdout)["protected_branches"]
     except (ValueError, KeyError, TypeError) as error:
-        raise Unknown("resolve-base.sh returned malformed branch roles") from error
+        raise Unknown("resolve-branch-roles.sh returned malformed branch roles") from error
     if not isinstance(names, list) or not names or not all(isinstance(name, str) and name for name in names):
-        raise Unknown("resolve-base.sh returned malformed protected branches")
+        raise Unknown("resolve-branch-roles.sh returned malformed protected branches")
     return set(names)
 
 

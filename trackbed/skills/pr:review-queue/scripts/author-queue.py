@@ -313,7 +313,7 @@ class Worktrees:
             warnings.append(f"cannot list the local worktrees: {tail(listing.stderr)}")
             return
         self.listed = True
-        roles = run([str(PLUGIN_SCRIPTS / "resolve-base.sh"), "--branch-roles", "--protect-develop"], LOCAL_TIMEOUT)
+        roles = run([str(PLUGIN_SCRIPTS / "resolve-branch-roles.sh"), "--protect-develop"], LOCAL_TIMEOUT)
         try:
             names = json.loads(roles.stdout)["protected_branches"] if roles.returncode == 0 else None
         except (ValueError, KeyError, TypeError):
@@ -321,7 +321,10 @@ class Worktrees:
         if isinstance(names, list) and names and all(isinstance(name, str) for name in names):
             self.protected = frozenset(names)
         else:
-            why = tail(roles.stderr) or f"resolve-base.sh exited {roles.returncode} without a protected-branch list"
+            why = (
+                tail(roles.stderr)
+                or f"resolve-branch-roles.sh exited {roles.returncode} without a protected-branch list"
+            )
             warnings.append(f"cannot resolve the protected branches: {why}")
         path, branch, unavailable = "", "", False
         for field in listing.stdout.decode("utf-8", "replace").split("\0") + [""]:

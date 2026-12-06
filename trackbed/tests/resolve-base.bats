@@ -113,28 +113,9 @@ GIT
 	chmod +x "$BIN_DIR/git"
 }
 
-write_failing_git_ls_tree() {
-	local real_git
-	real_git="${CONDUCTOR_REAL_GIT_PATH:-$(command -v git)}"
-	cat >"$BIN_DIR/git" <<GIT
-#!/bin/sh
-if [ "\$1" = "ls-tree" ]; then
-  last_argument=""
-  for argument in "\$@"; do
-    last_argument="\$argument"
-  done
-  if [ "\$last_argument" = "\${MOCK_GIT_LS_TREE_PATH:-}" ]; then
-    exit 88
-  fi
-fi
-exec "$real_git" "\$@"
-GIT
-	chmod +x "$BIN_DIR/git"
-}
-
 load_assignments() {
 	local assignments
-	assignments=$(printf '%s\n' "$output" | grep -E '^(BASE_REF|BASE_BRANCH|MERGE_BASE|AFTER_COMMIT|RESET_POINT|ORIGINAL_BRANCH|ORIGINAL_TIP|BACKUP_REF)=' || true)
+	assignments=$(printf '%s\n' "$output" | grep -E '^(BASE_REF|BASE_BRANCH|MERGE_BASE)=' || true)
 	eval "$assignments"
 }
 
@@ -182,16 +163,11 @@ delete_origin_head() {
 	run "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	[ "$(printf '%s\n' "$output" | sed 's/=.*//')" = $'BASE_REF\nBASE_BRANCH\nMERGE_BASE\nAFTER_COMMIT\nRESET_POINT\nORIGINAL_BRANCH\nORIGINAL_TIP\nBACKUP_REF' ]
+	[ "$(printf '%s\n' "$output" | sed 's/=.*//')" = $'BASE_REF\nBASE_BRANCH\nMERGE_BASE' ]
 	load_assignments
 	[ "$BASE_REF" = "refs/remotes/origin/main" ]
 	[ "$BASE_BRANCH" = "main" ]
 	[ -n "$MERGE_BASE" ]
-	[ "$AFTER_COMMIT" = "" ]
-	[ "$RESET_POINT" = "" ]
-	[ "$ORIGINAL_BRANCH" = "" ]
-	[ "$ORIGINAL_TIP" = "" ]
-	[ "$BACKUP_REF" = "" ]
 }
 
 @test "json format exports structured fields matching shell compatibility output" {
@@ -202,24 +178,15 @@ delete_origin_head() {
 	local expected_base_ref="$BASE_REF"
 	local expected_base_branch="$BASE_BRANCH"
 	local expected_merge_base="$MERGE_BASE"
-	local expected_after_commit="$AFTER_COMMIT"
-	local expected_reset_point="$RESET_POINT"
-	local expected_original_branch="$ORIGINAL_BRANCH"
-	local expected_original_tip="$ORIGINAL_TIP"
-	local expected_backup_ref="$BACKUP_REF"
 
 	run "$SCRIPT_DIR/resolve-base.sh" --format json
 
 	[ "$status" -eq 0 ]
-	[ "$(json_keys)" = $'base_ref\nbase_branch\nmerge_base\nafter_commit\nreset_point\noriginal_branch\noriginal_tip\nbackup_ref' ]
+	[ "$(json_keys)" = $'base_ref\nbase_branch\nbase_remote\nmerge_base' ]
 	[ "$(json_value base_ref)" = "$expected_base_ref" ]
 	[ "$(json_value base_branch)" = "$expected_base_branch" ]
+	[ "$(json_value base_remote)" = origin ]
 	[ "$(json_value merge_base)" = "$expected_merge_base" ]
-	[ "$(json_value after_commit)" = "$expected_after_commit" ]
-	[ "$(json_value reset_point)" = "$expected_reset_point" ]
-	[ "$(json_value original_branch)" = "$expected_original_branch" ]
-	[ "$(json_value original_tip)" = "$expected_original_tip" ]
-	[ "$(json_value backup_ref)" = "$expected_backup_ref" ]
 }
 
 @test "json format treats shell metacharacters as data" {
@@ -354,18 +321,6 @@ GH
 	[[ "$output" == *"Could not determine whether the current branch has a Pull Request"* ]] || false
 }
 
-@test "backup mode does not create a recovery branch after GitHub lookup failure" {
-	create_remote_branch development
-	git config --local trackbed.baseBranch development
-	write_broken_gh
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Could not determine whether the current branch has a Pull Request"* ]] || false
-	! git show-ref --verify --quiet refs/heads/feature-recreate-backup || false
-}
-
 @test "GitHub PR base metadata wins over CONDUCTOR_DEFAULT_BRANCH" {
 	create_remote_branch "develop"
 	write_gh_base "develop"
@@ -376,68 +331,6 @@ GH
 	load_assignments
 	[ "$BASE_REF" = "refs/remotes/origin/develop" ]
 	[ "$BASE_BRANCH" = "develop" ]
-}
-
-@test "branch roles report the workbench and every protected role without fetching" {
-	create_remote_branch production
-	git remote set-head origin production
-	git config --local trackbed.baseBranch refs/heads/workbench
-	git config --local kramme.baseBranch legacy
-	git remote set-url origin "$TMP_DIR/missing.git"
-
-	run env CONDUCTOR_DEFAULT_BRANCH=workspace "$SCRIPT_DIR/resolve-base.sh" --branch-roles
-
-	[ "$status" -eq 0 ]
-	jq -e '
-		.base_branch == "workbench"
-		and .configured_base == "refs/heads/workbench"
-		and .configured_base_key == "trackbed.baseBranch"
-		and .conductor_default == "workspace"
-		and .remote_default == "production"
-		and (.protected_branches | sort) ==
-			["main", "master", "production", "refs/heads/workbench", "workbench", "workspace"]
-	' <<< "$output"
-}
-
-@test "branch roles ignore nonlocal config and explicitly opt into protecting develop" {
-	export GIT_CONFIG_GLOBAL="$TMP_DIR/global.gitconfig"
-	git config --global trackbed.baseBranch global-workbench
-
-	run env CONDUCTOR_DEFAULT_BRANCH=main "$SCRIPT_DIR/resolve-base.sh" --branch-roles --protect-develop
-
-	[ "$status" -eq 0 ]
-	jq -e '
-		.base_branch == "main"
-		and .configured_base_key == ""
-		and .protected_branches == ["main", "master", "develop"]
-	' <<< "$output"
-}
-
-@test "branch roles look up the remote default when origin HEAD is unavailable" {
-	create_remote_branch production
-	git --git-dir="$ORIGIN" symbolic-ref HEAD refs/heads/production
-	delete_origin_head
-	git update-ref -d refs/remotes/origin/production
-	write_broken_gh
-
-	run env CONDUCTOR_DEFAULT_BRANCH=missing GH_REPO=elsewhere/repo "$SCRIPT_DIR/resolve-base.sh" --branch-roles
-
-	[ "$status" -eq 0 ]
-	jq -e '
-		.base_branch == "production"
-		and .remote_default == "production"
-		and (.protected_branches | sort) == ["main", "master", "missing", "production"]
-	' <<< "$output"
-	! git show-ref --verify --quiet refs/remotes/origin/production || false
-}
-
-@test "branch roles reject an origin HEAD outside origin tracking refs" {
-	git symbolic-ref refs/remotes/origin/HEAD refs/heads/main
-
-	run "$SCRIPT_DIR/resolve-base.sh" --branch-roles
-
-	[ "$status" -ne 0 ]
-	[[ "$output" == *"refs/remotes/origin/HEAD does not point to a valid origin branch"* ]] || false
 }
 
 @test "repository base setting selects development while origin HEAD stays on main" {
@@ -659,12 +552,12 @@ GH
 	git remote add upstream "$upstream"
 	git push upstream main:release >/dev/null 2>&1
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base refs/remotes/upstream/release
+	run "$SCRIPT_DIR/resolve-base.sh" --base refs/remotes/upstream/release --format json
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/upstream/release" ]
-	[ "$BASE_BRANCH" = "release" ]
+	[ "$(json_value base_ref)" = "refs/remotes/upstream/release" ]
+	[ "$(json_value base_branch)" = release ]
+	[ "$(json_value base_remote)" = upstream ]
 }
 
 @test "explicit branch name with slash is treated as an origin branch when prefix is not a remote" {
@@ -780,15 +673,6 @@ GH
 	[ "$BASE_BRANCH" = "main" ]
 }
 
-@test "backup mode rejects detached HEAD" {
-	git checkout --detach HEAD >/dev/null 2>&1
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"HEAD is detached; switch to the feature branch first"* ]] || false
-}
-
 @test "normal mode allows running on the base branch itself" {
 	git switch main >/dev/null 2>&1
 
@@ -797,54 +681,6 @@ GH
 	[ "$status" -eq 0 ]
 	load_assignments
 	[ "$BASE_BRANCH" = "main" ]
-}
-
-@test "backup mode rejects running on the base branch itself" {
-	git switch main >/dev/null 2>&1
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Current branch is the base branch 'main'; switch to a feature branch first"* ]] || false
-}
-
-@test "backup mode rejects production main even when configured workbench is development" {
-	create_remote_branch development
-	git config --local trackbed.baseBranch development
-	git switch -q main
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup --base development
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"protected workbench or production branch"* ]] || false
-}
-
-@test "backup mode protects configured development when the explicit base is main" {
-	create_remote_branch development
-	git config --local trackbed.baseBranch development
-	git switch -q development
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup --base main
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"protected workbench or production branch"* ]] || false
-	! git show-ref --verify --quiet refs/heads/development-recreate-backup || false
-}
-
-@test "backup mode permits develop when it has no protected branch role" {
-	git switch -c develop >/dev/null 2>&1
-	commit_file "develop.txt" "feature work" "Work on develop"
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup --base main
-
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$ORIGINAL_BRANCH" = "develop" ]
-	[ "$ORIGINAL_TIP" = "$original_tip" ]
-	[ "$(git rev-parse develop-recreate-backup)" = "$original_tip" ]
-	[ "$(git rev-parse HEAD)" = "$original_tip" ]
 }
 
 @test "fails when histories are unrelated" {
@@ -873,339 +709,6 @@ GH
 	[ "$MERGE_BASE" = "" ]
 }
 
-@test "base-only mode cannot bypass backup ancestry checks" {
-	run "$SCRIPT_DIR/resolve-base.sh" --base-only --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"--base-only cannot be combined with --backup or --after"* ]] || false
-	! git show-ref --verify --quiet refs/heads/feature-recreate-backup || false
-}
-
-@test "after commit is resolved and exported when it is an ancestor of HEAD" {
-	commit_file "one.txt" "one" "feature one"
-	local after_commit
-	after_commit="$(git rev-parse HEAD)"
-	commit_file "two.txt" "two" "feature two"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --after "$after_commit"
-
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$AFTER_COMMIT" = "$after_commit" ]
-	[ "$RESET_POINT" = "" ]
-}
-
-@test "after commit fails when it does not resolve" {
-	run "$SCRIPT_DIR/resolve-base.sh" --after missing-commit
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"--after commit 'missing-commit' does not resolve"* ]] || false
-}
-
-@test "after commit fails when it is not an ancestor of HEAD" {
-	git switch -c sibling main >/dev/null 2>&1
-	commit_file "sibling.txt" "sibling" "sibling"
-	local sibling_commit
-	sibling_commit="$(git rev-parse HEAD)"
-	git switch feature >/dev/null 2>&1
-
-	run "$SCRIPT_DIR/resolve-base.sh" --after "$sibling_commit"
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"--after commit '$sibling_commit' is not an ancestor of HEAD"* ]] || false
-}
-
-@test "backup mode exports reset point original tip and creates recovery branch" {
-	commit_file "feature.txt" "feature" "feature commit"
-	local feature_tip
-	feature_tip="$(git rev-parse HEAD)"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$RESET_POINT" = "$MERGE_BASE" ]
-	[ "$ORIGINAL_BRANCH" = "feature" ]
-	[ "$ORIGINAL_TIP" = "$feature_tip" ]
-	[ "$BACKUP_REF" = "feature-recreate-backup" ]
-	[ "$(git rev-parse feature-recreate-backup)" = "$feature_tip" ]
-}
-
-@test "backup mode reuses an existing exact-tip recovery branch on retry" {
-	commit_file "feature.txt" "feature" "feature commit"
-	local feature_tip
-	feature_tip="$(git rev-parse HEAD)"
-	git branch feature-recreate-backup "$feature_tip"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$ORIGINAL_TIP" = "$feature_tip" ]
-	[ "$BACKUP_REF" = "feature-recreate-backup" ]
-	[ "$(git rev-parse feature-recreate-backup)" = "$feature_tip" ]
-}
-
-@test "backup mode honors a caller-selected retry-safe backup ref" {
-	commit_file "feature.txt" "feature" "feature commit"
-	local feature_tip
-	feature_tip="$(git rev-parse HEAD)"
-	local backup_ref="feature-recreate-backup-${feature_tip}"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup --backup-ref "$backup_ref"
-
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BACKUP_REF" = "$backup_ref" ]
-	[ "$(git rev-parse "$backup_ref")" = "$feature_tip" ]
-}
-
-@test "backup mode rejects a custom backup ref that aliases the current branch" {
-	commit_file "feature.txt" "feature" "feature commit"
-	local feature_tip
-	feature_tip="$(git rev-parse HEAD)"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup --backup-ref feature
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"--backup-ref must not name the current branch being rewritten"* ]] || false
-	[ "$(git rev-parse feature)" = "$feature_tip" ]
-}
-
-@test "backup mode uses after commit as reset point" {
-	commit_file "one.txt" "one" "feature one"
-	local after_commit
-	after_commit="$(git rev-parse HEAD)"
-	commit_file "two.txt" "two" "feature two"
-	local feature_tip
-	feature_tip="$(git rev-parse HEAD)"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup --after "$after_commit"
-
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$AFTER_COMMIT" = "$after_commit" ]
-	[ "$RESET_POINT" = "$after_commit" ]
-	[ "$ORIGINAL_TIP" = "$feature_tip" ]
-}
-
-@test "backup mode rejects dirty working tree" {
-	printf 'dirty\n' >>tracked.txt
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Working tree has uncommitted or untracked changes; commit them or use 'git stash --include-untracked' first"* ]] || false
-}
-
-@test "backup mode rejects untracked work that reset hard would overwrite" {
-	git rm tracked.txt >/dev/null
-	git commit -m "delete tracked file" >/dev/null
-	printf 'untracked replacement\n' >tracked.txt
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Working tree has uncommitted or untracked changes; commit them or use 'git stash --include-untracked' first"* ]] || false
-	! git show-ref --verify --quiet refs/heads/feature-recreate-backup || false
-}
-
-@test "backup mode rejects ignored work that overlaps the reset point" {
-	git rm tracked.txt >/dev/null
-	printf 'tracked.txt\n' >.gitignore
-	git add .gitignore
-	git commit -m "delete and ignore tracked file" >/dev/null
-	printf 'ignored replacement\n' >tracked.txt
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Ignored path 'tracked.txt' overlaps content restored by the reset"* ]] || false
-	! git show-ref --verify --quiet refs/heads/feature-recreate-backup || false
-}
-
-@test "backup mode rejects modified assume-unchanged tracked content" {
-	git update-index --assume-unchanged tracked.txt
-	printf 'hidden modification\n' >tracked.txt
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Assume-unchanged tracked content differs from the index"* ]] || false
-	[ "$(cat tracked.txt)" = "hidden modification" ]
-	! git show-ref --verify --quiet refs/heads/feature-recreate-backup || false
-}
-
-@test "backup mode permits clean assume-unchanged tracked content" {
-	git update-index --assume-unchanged tracked.txt
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$ORIGINAL_BRANCH" = "feature" ]
-	[[ "$(git ls-files -v tracked.txt)" == h* ]] || false
-}
-
-@test "backup mode fails closed when direct reset-tree inspection fails" {
-	git rm tracked.txt >/dev/null
-	printf 'tracked.txt\n' >.gitignore
-	git add .gitignore
-	git commit -m "delete and ignore tracked file" >/dev/null
-	printf 'ignored replacement\n' >tracked.txt
-	export MOCK_GIT_LS_TREE_PATH=tracked.txt
-	write_failing_git_ls_tree
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Could not inspect reset point path 'tracked.txt'"* ]] || false
-	! git show-ref --verify --quiet refs/heads/feature-recreate-backup || false
-}
-
-@test "backup mode fails closed when parent reset-tree inspection fails" {
-	git switch main >/dev/null 2>&1
-	commit_file "blocked" "base file" "add blocking base file"
-	git push origin main >/dev/null 2>&1
-	git switch feature >/dev/null 2>&1
-	git rebase main >/dev/null
-	git rm blocked >/dev/null
-	printf 'blocked/ignored.txt\n' >.gitignore
-	git add .gitignore
-	git commit -m "replace file with ignored directory" >/dev/null
-	mkdir -p blocked
-	printf 'ignored replacement\n' >blocked/ignored.txt
-	export MOCK_GIT_LS_TREE_PATH=blocked
-	write_failing_git_ls_tree
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Could not inspect reset point path 'blocked'"* ]] || false
-	! git show-ref --verify --quiet refs/heads/feature-recreate-backup || false
-}
-
-@test "backup mode fails closed when git status cannot inspect the worktree" {
-	printf 'broken' >.git/index
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Could not inspect the working tree; stop before creating a recovery backup"* ]] || false
-	! git show-ref --verify --quiet refs/heads/feature-recreate-backup || false
-}
-
-@test "rewrite-state verification rejects commits created after backup" {
-	commit_file "feature.txt" "feature" "feature commit"
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-	[ "$status" -eq 0 ]
-	load_assignments
-	local original_tip="$ORIGINAL_TIP"
-	local reset_point="$RESET_POINT"
-	commit_file "late.txt" "late" "late commit"
-
-	run "$SCRIPT_DIR/verify-rewrite-state.sh" \
-		--expected-branch "$ORIGINAL_BRANCH" \
-		--expected-tip "$original_tip" \
-		--reset-point "$reset_point"
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"current tip no longer matches the captured original tip"* ]] || false
-}
-
-@test "rewrite-state verification rejects a branch change after backup" {
-	commit_file "feature.txt" "feature" "feature commit"
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-	[ "$status" -eq 0 ]
-	load_assignments
-	local original_tip="$ORIGINAL_TIP"
-	local reset_point="$RESET_POINT"
-	git switch main >/dev/null 2>&1
-
-	run "$SCRIPT_DIR/verify-rewrite-state.sh" \
-		--expected-branch "$ORIGINAL_BRANCH" \
-		--expected-tip "$original_tip" \
-		--reset-point "$reset_point"
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"current branch changed from 'feature' to 'main'"* ]] || false
-}
-
-@test "backup mode fast-forwards matching local base branch to origin" {
-	git switch main >/dev/null 2>&1
-	local old_main
-	old_main="$(git rev-parse HEAD)"
-	commit_file "remote.txt" "remote" "remote main"
-	git push origin main >/dev/null 2>&1
-	git reset --hard "$old_main" >/dev/null
-	git switch feature >/dev/null 2>&1
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 0 ]
-	[ "$(git rev-parse main)" = "$(git rev-parse refs/remotes/origin/main)" ]
-}
-
-@test "backup mode rejects diverged local base branch" {
-	git switch main >/dev/null 2>&1
-	commit_file "local.txt" "local" "local main"
-	git switch feature >/dev/null 2>&1
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Local base branch 'main' has diverged from origin/main; resolve manually before retrying"* ]] || false
-}
-
-@test "backup mode refuses to replace existing backup branch without force" {
-	commit_file "one.txt" "one" "feature one"
-	local old_tip
-	old_tip="$(git rev-parse HEAD)"
-	git branch feature-recreate-backup "$old_tip"
-	commit_file "two.txt" "two" "feature two"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Backup branch 'feature-recreate-backup' already exists at $old_tip; refusing to move it."* ]] || false
-}
-
-@test "force backup moves existing backup branch to current tip" {
-	commit_file "one.txt" "one" "feature one"
-	git branch feature-recreate-backup HEAD
-	commit_file "two.txt" "two" "feature two"
-	local new_tip
-	new_tip="$(git rev-parse HEAD)"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup --force-backup
-
-	[ "$status" -eq 0 ]
-	[ "$(git rev-parse feature-recreate-backup)" = "$new_tip" ]
-}
-
-@test "force backup without backup mode is rejected" {
-	run "$SCRIPT_DIR/resolve-base.sh" --force-backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"--force-backup requires --backup"* ]] || false
-}
-
-@test "custom backup ref without backup mode is rejected" {
-	run "$SCRIPT_DIR/resolve-base.sh" --backup-ref feature-recovery
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"--backup-ref requires --backup"* ]] || false
-}
-
-@test "backup mode refuses to run from the plugin repository itself" {
-	cd "$SCRIPT_DIR/.."
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Refusing to run backup mode against the repository that contains this plugin script."* ]] || false
-}
-
 @test "fails outside a git repository" {
 	cd "$TMP_DIR"
 
@@ -1213,6 +716,26 @@ GH
 
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"Not inside a git repository"* ]] || false
+}
+
+@test "fetching a newer base updates the tracking ref without moving local branches" {
+	local local_refs main_tip pushed_tip
+	main_tip="$(git rev-parse main)"
+	clone_test_git_repo "$ORIGIN" "$TMP_DIR/advance" --branch main
+	(
+		cd "$TMP_DIR/advance"
+		commit_file "remote.txt" "remote" "remote main"
+		git push origin main >/dev/null 2>&1
+	)
+	pushed_tip="$(git -C "$TMP_DIR/advance" rev-parse main)"
+	[ "$(git rev-parse origin/main)" = "$main_tip" ]
+	local_refs="$(git for-each-ref --format='%(refname) %(objectname)' refs/heads)"
+
+	run "$SCRIPT_DIR/resolve-base.sh" --base main
+
+	[ "$status" -eq 0 ]
+	[ "$(git for-each-ref --format='%(refname) %(objectname)' refs/heads)" = "$local_refs" ]
+	[ "$(git rev-parse origin/main)" = "$pushed_tip" ]
 }
 
 @test "argument parser rejects missing values and unknown arguments" {
@@ -1223,14 +746,6 @@ GH
 	run "$SCRIPT_DIR/resolve-base.sh" --base-commit
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"--base-commit requires a value"* ]] || false
-
-	run "$SCRIPT_DIR/resolve-base.sh" --backup-ref
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"--backup-ref requires a value"* ]] || false
-
-	run "$SCRIPT_DIR/resolve-base.sh" --after --strict
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"--after requires a value"* ]] || false
 
 	run "$SCRIPT_DIR/resolve-base.sh" --format
 	[ "$status" -eq 1 ]
