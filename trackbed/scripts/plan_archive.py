@@ -11,7 +11,7 @@ import re
 import stat
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal, NoReturn
@@ -135,6 +135,18 @@ class InputState:
     absolute_path: Path
     relative_path: str
     plan_set_id: str | None
+
+
+@dataclass(frozen=True)
+class ArchiveRecords:
+    index_path: Path
+    source_path: Path
+    plan_set_id: str
+    index_text: str
+    rejection_text: str
+    rows: list[IndexRow]
+    selected_row: IndexRow
+    status_repair: StatusRepair | None
 
 
 @dataclass(frozen=True)
@@ -1112,13 +1124,33 @@ def validate_attachment(context: GitContext, state: InputState, metadata: PlanMe
     )
 
 
+@dataclass(frozen=True)
+class ArchivePrerequisiteChecks:
+    generated: Callable[[Path, PlanMetadata, list[IndexRow], str], Sequence[PrerequisiteRecord]]
+    detached: Callable[[GitContext, str, tuple[str, ...]], Sequence[PrerequisiteEvidence]]
+
+
+def skip_prerequisite_checks(*_args: object) -> tuple[()]:
+    return ()
+
+
+INTAKE_PREREQUISITE_CHECKS = ArchivePrerequisiteChecks(
+    generated=validate_complete_set_prerequisites,
+    detached=parse_prerequisite_evidence,
+)
+SCOPE_PREREQUISITE_CHECKS = ArchivePrerequisiteChecks(
+    generated=skip_prerequisite_checks,
+    detached=skip_prerequisite_checks,
+)
+
+
 def validate_archive(
     context: GitContext,
     state: InputState,
     metadata: PlanMetadata,
     text: str,
     *,
-    check_prerequisites: bool = True,
+    prerequisite_checks: ArchivePrerequisiteChecks,
 ) -> ValidatedInput:
     assert state.plan_set_id is not None
     archive = state.absolute_path.parent
@@ -1139,44 +1171,70 @@ def validate_archive(
     repair = classify_archive_status_repair(metadata.status, row.status, text)
     validate_index_dependencies(row, metadata, rows)
 
-    standalone_evidence = (
+    records = ArchiveRecords(index_path, source_path, state.plan_set_id, index_text, rejection_text, rows, row, repair)
+    if (
         "**Input mode:** standalone attachment" in index_text
         or "**Input mode:** standalone attachment" in rejection_text
         or "**Attachment contract:**" in index_text
         or os.path.lexists(source_path)
         or not metadata.execution_label.startswith("W")
+    ):
+        return validate_standalone_archive(context, metadata, text, records, prerequisite_checks)
+    return validate_generated_archive(metadata, records, prerequisite_checks)
+
+
+def validate_generated_archive(
+    metadata: PlanMetadata,
+    records: ArchiveRecords,
+    prerequisite_checks: ArchivePrerequisiteChecks,
+) -> ValidatedInput:
+    archive = records.index_path.parent
+    rows = records.rows
+    row = records.selected_row
+    repair = records.status_repair
+    if ROOT_PLAN_RE.fullmatch(metadata.selected_basename) is None:
+        raise ValidationError("ARCHIVE_KIND_INVALID", "Complete generated archive requires a W##L plan filename.")
+    implementation_files = sorted(path.name for path in archive.glob("PR_PLAN_W[0-9][0-9][A-Z]_*.md"))
+    indexed_files = sorted(index_row.filename for index_row in rows)
+    if implementation_files != indexed_files:
+        raise ValidationError(
+            "ARCHIVE_INVENTORY_MISMATCH",
+            "Generated archive plan inventory does not match its index.",
+            {"files": implementation_files, "index": indexed_files},
+        )
+    prerequisite_records = (
+        ()
+        if repair is not None or row.status in RECOVERY_STATUSES
+        else prerequisite_checks.generated(archive, metadata, rows, "archived")
     )
-    if not standalone_evidence:
-        if ROOT_PLAN_RE.fullmatch(metadata.selected_basename) is None:
-            raise ValidationError("ARCHIVE_KIND_INVALID", "Complete generated archive requires a W##L plan filename.")
-        implementation_files = sorted(path.name for path in archive.glob("PR_PLAN_W[0-9][0-9][A-Z]_*.md"))
-        indexed_files = sorted(index_row.filename for index_row in rows)
-        if implementation_files != indexed_files:
-            raise ValidationError(
-                "ARCHIVE_INVENTORY_MISMATCH",
-                "Generated archive plan inventory does not match its index.",
-                {"files": implementation_files, "index": indexed_files},
-            )
-        prerequisite_records = (
-            []
-            if not check_prerequisites or repair is not None or row.status in RECOVERY_STATUSES
-            else validate_complete_set_prerequisites(archive, metadata, rows, "archived")
-        )
-        validate_complete_set_rows(archive, rows, "archived", repair_row=row if repair is not None else None)
-        generated_scope_mode = classify_scope_contracts(
-            [index_path, *(archive / filename for filename in implementation_files)], "Generated archive"
-        )
-        return ValidatedInput(
-            plan_set_id=state.plan_set_id,
-            scope_mode=generated_scope_mode,
-            standalone=False,
-            detached=False,
-            source_oid=None,
-            index_row=row,
-            prerequisite_records=tuple(prerequisite_records),
-            prerequisite_evidence=(),
-            status_repair=repair,
-        )
+    validate_complete_set_rows(archive, rows, "archived", repair_row=row if repair is not None else None)
+    generated_scope_mode = classify_scope_contracts(
+        [records.index_path, *(archive / filename for filename in implementation_files)], "Generated archive"
+    )
+    return ValidatedInput(
+        plan_set_id=records.plan_set_id,
+        scope_mode=generated_scope_mode,
+        standalone=False,
+        detached=False,
+        source_oid=None,
+        index_row=row,
+        prerequisite_records=tuple(prerequisite_records),
+        prerequisite_evidence=(),
+        status_repair=repair,
+    )
+
+
+def validate_standalone_archive(
+    context: GitContext,
+    metadata: PlanMetadata,
+    text: str,
+    records: ArchiveRecords,
+    prerequisite_checks: ArchivePrerequisiteChecks,
+) -> ValidatedInput:
+    archive = records.index_path.parent
+    index_text = records.index_text
+    row = records.selected_row
+    repair = records.status_repair
     input_markers = index_text.count("**Input mode:** standalone attachment")
     if input_markers != 1:
         raise ValidationError(
@@ -1202,6 +1260,7 @@ def validate_archive(
         raise ValidationError(
             "ARCHIVE_SOURCE_SNAPSHOT_INVALID", "Archive index source snapshot is missing or duplicated."
         )
+    source_path = records.source_path
     require_regular_file(source_path, "ARCHIVE_SOURCE_MISSING")
     source_text = read_utf8(source_path)
     source_oid = hash_file(context, source_path)
@@ -1210,14 +1269,14 @@ def validate_archive(
             "ARCHIVE_SOURCE_HASH_MISMATCH", "Immutable archive source does not match its recorded object ID."
         )
     recomputed_id = standalone_manifest(context, metadata.selected_basename, source_oid)
-    if recomputed_id != state.plan_set_id:
+    if recomputed_id != records.plan_set_id:
         raise ValidationError("ARCHIVE_ID_MISMATCH", "Archive path does not match immutable source identity.")
     plans = list(archive.glob("PR_PLAN_[A-Z][0-9][0-9][A-Z]_*.md"))
-    if len(rows) != 1 or len(plans) != 1 or plans[0].name != metadata.selected_basename:
+    if len(records.rows) != 1 or len(plans) != 1 or plans[0].name != metadata.selected_basename:
         raise ValidationError(
             "ARCHIVE_INVENTORY_MISMATCH", "Standalone archive must contain exactly one indexed implementation plan."
         )
-    if rejection_text.count("**Input mode:** standalone attachment") != 1:
+    if records.rejection_text.count("**Input mode:** standalone attachment") != 1:
         raise ValidationError("ARCHIVE_REJECTIONS_INVALID", "Standalone rejection record has an invalid input marker.")
     if metadata.status == "DONE" and row.status == "BLOCKED" and (not detached or not metadata.blocked_by):
         raise ValidationError(
@@ -1232,17 +1291,15 @@ def validate_archive(
         raise ValidationError(
             "INDEPENDENT_ATTACHMENT_DEPENDENCY", "Independent archive cannot declare plan-set dependencies."
         )
-    prerequisite_evidence = (
-        parse_prerequisite_evidence(context, text, metadata.blocked_by) if detached and check_prerequisites else []
-    )
+    prerequisite_evidence = prerequisite_checks.detached(context, text, metadata.blocked_by) if detached else ()
     if legacy_migration and repair is None:
         raise ValidationError(
             "ARCHIVE_MIGRATION_REQUIRED",
             "Legacy independent archive passed read-only proofs and requires skill-owned index migration.",
-            {"verified": True, "index_path": index_path.relative_to(context.repo_root).as_posix()},
+            {"verified": True, "index_path": records.index_path.relative_to(context.repo_root).as_posix()},
         )
     return ValidatedInput(
-        plan_set_id=state.plan_set_id,
+        plan_set_id=records.plan_set_id,
         scope_mode="exact-files",
         standalone=True,
         detached=detached,
@@ -1472,26 +1529,24 @@ def validate_drift(context: GitContext, planned_commit: str, git_paths: list[str
         )
 
 
-def read_validated_plan(
-    context: GitContext, plan: str, *, archive_only: bool = False
-) -> tuple[InputState, str, PlanMetadata, ValidatedInput]:
-    state = classify_input(context, plan)
-    if archive_only and state.mode != "archived":
-        raise ValidationError("INPUT_LOCATION_UNSUPPORTED", "Archive scope requires an archived plan.")
+def read_plan(state: InputState) -> tuple[str, PlanMetadata]:
     text = read_utf8(state.absolute_path)
     metadata = parse_metadata(text, state.mode, state.absolute_path.name)
     validate_body(text)
+    return text, metadata
 
+
+def read_validated_plan(context: GitContext, plan: str) -> tuple[InputState, str, PlanMetadata, ValidatedInput]:
+    state = classify_input(context, plan)
+    text, metadata = read_plan(state)
     if state.mode == "root":
         validated = root_plan_identity(context, metadata)
     elif state.mode == "attachment":
         validated = validate_attachment(context, state, metadata, text)
     else:
-        validated = validate_archive(context, state, metadata, text, check_prerequisites=not archive_only)
+        validated = validate_archive(context, state, metadata, text, prerequisite_checks=INTAKE_PREREQUISITE_CHECKS)
     if validated.status_repair is not None:
         assert validated.index_row is not None
-        if archive_only:
-            raise ValidationError("INDEX_PLAN_MISMATCH", "Archive scope requires matching plan and index statuses.")
         index_path = state.absolute_path.with_name("PR_PLAN_INDEX.md").relative_to(context.repo_root).as_posix()
         for path in (state.relative_path, index_path):
             ignored = git_run(context, ["check-ignore", "-q", "--", path], check=False)
@@ -1525,7 +1580,13 @@ def validate_archive_scope(repo_root: str, plan: str) -> dict[str, object]:
     checks. These facts never authorize an edit, history adoption or publication.
     """
     context = build_git_context(repo_root)
-    state, text, metadata, validated = read_validated_plan(context, plan, archive_only=True)
+    state = classify_input(context, plan)
+    if state.mode != "archived":
+        raise ValidationError("INPUT_LOCATION_UNSUPPORTED", "Archive scope requires an archived plan.")
+    text, metadata = read_plan(state)
+    validated = validate_archive(context, state, metadata, text, prerequisite_checks=SCOPE_PREREQUISITE_CHECKS)
+    if validated.status_repair is not None:
+        raise ValidationError("INDEX_PLAN_MISMATCH", "Archive scope requires matching plan and index statuses.")
     scope_paths, git_paths = validate_scope(context, text, validated.scope_mode)
     facts: dict[str, object] = {
         "archive_source_verified": validated.source_oid is not None,
@@ -1691,23 +1752,10 @@ def emit(payload: dict[str, object]) -> None:
     print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
 
 
-def archive_scope_main(argv: Sequence[str] | None = None) -> int:
-    return main(argv, archive_scope=True)
-
-
-def main(argv: Sequence[str] | None = None, *, archive_scope: bool = False) -> int:
+def run_cli(argv: Sequence[str] | None, validate_arguments: Callable[[Sequence[str]], dict[str, object]]) -> int:
     try:
         arguments = sys.argv[1:] if argv is None else argv
-        if archive_scope:
-            parser = JsonArgumentParser(description="Read-only archive classification, provenance and scope facts.")
-            parser.add_argument("--repo-root", required=True)
-            parser.add_argument("plan")
-            args = parser.parse_args(arguments)
-            result = validate_archive_scope(args.repo_root, args.plan)
-        else:
-            args = parse_args(arguments)
-            result = validate(args)
-        emit(result)
+        emit(validate_arguments(arguments))
         return 0
     except ValidationError as exc:
         emit(
@@ -1731,6 +1779,21 @@ def main(argv: Sequence[str] | None = None, *, archive_scope: bool = False) -> i
             }
         )
         return 1
+
+
+def archive_scope_main(argv: Sequence[str] | None = None) -> int:
+    def validate_arguments(arguments: Sequence[str]) -> dict[str, object]:
+        parser = JsonArgumentParser(description="Read-only archive classification, provenance and scope facts.")
+        parser.add_argument("--repo-root", required=True)
+        parser.add_argument("plan")
+        args = parser.parse_args(arguments)
+        return validate_archive_scope(args.repo_root, args.plan)
+
+    return run_cli(argv, validate_arguments)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    return run_cli(argv, lambda arguments: validate(parse_args(arguments)))
 
 
 if __name__ == "__main__":
