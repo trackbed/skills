@@ -40,6 +40,15 @@ def read_command(payload: bytes) -> str:
     return command.rstrip("\n")
 
 
+def read_cwd(payload: bytes) -> str:
+    """Return the payload's `cwd`, or an empty string when the host sent none."""
+    metadata = json.loads(payload.decode("utf-8"))
+    cwd = metadata.get("cwd") if isinstance(metadata, dict) else None
+    if not isinstance(cwd, str) or "\0" in cwd or not os.path.isdir(cwd):
+        return ""
+    return cwd
+
+
 def block(reason: str) -> int:
     print(reason, file=sys.stderr)
     return 2

@@ -62,7 +62,7 @@ After implementation, `issue-to-pr` freezes the Linear issue's bounded requireme
 
 - With `--strict`, every review finding receives an evidence-based disposition rather than blind implementation.
 - With `--adversarial-review`, review includes a pass by the model provider opposite your host on medium- and high-risk work, and the final report gains an `Independent review` line.
-- With `--ship`, `issue-to-pr` opens the Pull Request against the validated base branch and runs `/trackbed:pr:fix-ci --no-consolidate` until CI and review feedback are clear.
+- With `--ship`, `issue-to-pr` opens the Pull Request against the validated base branch and runs `/trackbed:pr:fix-ci --no-consolidate` until CI and review feedback are clear. Only `/trackbed:pr:create` may open it: the [`guard-pr-create`](hooks.md#guard-pr-create) hook blocks a hand-made `gh pr create` during the run, and the run stops when the Pull Request lacks `pr:create`'s description receipt.
 - If the base moves after the Pull Request opens, `/trackbed:pr:fix-ci` keeps the pushed head without asking unless the movement touches the Pull Request's files, CI configuration, lockfiles, or shared build tooling. Then it asks whether to rebase.
 - Add `--rebase` or `--no-rebase` to `--ship` to answer in advance. `--rebase` rebases the Pull Request once through `/trackbed:pr:rebase --force-push`, and `--no-rebase` never rebases or asks. The final report's `Base drift` line says what happened.
 - Omit `--ship` to stop after implementation, review, and verification.

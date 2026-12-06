@@ -65,7 +65,9 @@ Store the result as `{verified-tree}`. This is the exact source tree covered by 
 
 ## Step 5: Create the Pull Request
 
-Invoke `{create-invocation}` using the platform's skill mechanism. `--require-generated-description` makes unusable generator output a rollback-triggering blocker instead of allowing a placeholder fallback body. The delegated skill's auto mode carries the invocation through the backup-protected local reset without prompting; the delegated workflow separately requires the remote branch to be absent and creates it with an exact absence lease.
+First start the publish guard with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-publish-guard.py" begin --branch "{work-branch}"`. Require `PR_PUBLISH_GUARD=active` and capture the 32-character lowercase hexadecimal `PR_PUBLISH_GUARD_RUN_ID` as `{publish-guard-run-id}`. A failure is a blocker before history rewriting or push. Leave any guard already owned by another run in place. Until Step 6 verifies the receipt, the `guard-pr-create` hook blocks Pull Request creation on `{work-branch}` without a description receipt for the current `HEAD` in this run. Never create the Pull Request yourself, record a receipt yourself, or end the guard to get past the hook.
+
+Then invoke `{create-invocation}` using the platform's skill mechanism and append `--publish-guard-run-id {publish-guard-run-id}`. Read and follow the delegated skill's whole workflow, including the references each step loads. `--require-generated-description` makes unusable generator output a rollback-triggering blocker instead of allowing a placeholder fallback body. The delegated skill's auto mode carries the invocation through the backup-protected local reset without prompting; the delegated workflow separately requires the remote branch to be absent and creates it with an exact absence lease.
 
 Pass `--no-artifacts` and omit `--artifact`. The `--ship` grant keeps workflow documents local.
 
@@ -83,6 +85,7 @@ After Pull Request creation succeeds:
 4. Record local `HEAD` as `{initial-shipped-head}` and require the Pull Request's `headRefOid` to equal it exactly. A missing or different remote OID means the Pull Request is not the locally shipped result.
 5. Record the shipped tree with `git rev-parse 'HEAD^{tree}'` as `{initial-shipped-tree}`.
 6. Compare `{initial-shipped-tree}` with `{verified-tree}` exactly.
+7. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-publish-guard.py" verify --pr {pr-number} --run-id "{publish-guard-run-id}"` and require `PR_PUBLISH_GUARD=verified`. The helper checks that the Pull Request is ready for review and its head, title, and body match the receipt before it ends the guard. On failure, report the diagnostic and the Pull Request URL, end the guard as described below, and stop through `{blocked-handoff}`. Do not edit, close, or republish the Pull Request in this run. Recovery starts by correcting the reported PR state or description before running `{fix-ci-invocation}`.
 
 If the remote head equals local `HEAD` and the tree identities match, the pre-rewrite verification evidence applies to the shipped result at the captured remote head.
 
@@ -127,6 +130,8 @@ After `trackbed:pr:fix-ci` succeeds:
 When `{final-tree}` equals `{verified-tree}`, the original quality-gate and verification evidence still applies. When it differs, report both identities plus the final validation-only quality evidence and the final-tree verification evidence, naming whether it came from CI on `{final-head}` or a fresh local run; do not claim that the CI-remediated tree is identical to the pre-PR verified tree. Return the validated `CI remediation JSON` and the merged initial/final `Reviewer handoff JSON`—initial `gut_check`, plus fingerprint-merged `findings` and `focus`—to the caller for its final report's review sections. In either case, report success only when the final remote OID equals `{final-head}`, the worktree is clean, and the checks and review-feedback obligations are clear.
 
 ## Failure and Resume Behavior
+
+- **Publish guard** — every stop after Step 5 started the guard and before Step 6 verified it, including a `trackbed:pr:create` rollback, ends it with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-publish-guard.py" end --run-id "{publish-guard-run-id}"` before the handoff. If cleanup fails, report its diagnostic. A resumed run starts a new guard at Step 5. An abandoned guard expires after 24 hours.
 
 - **Pre-publication hook failure** — no history rewrite or push has started; fix the hook's blocker and resume at Step 2.
 - **PR creation rollback** — preserve and display the recovery state supplied by `trackbed:pr:create`; resume only after confirming the branch and worktree match that recovery state.

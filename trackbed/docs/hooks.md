@@ -1,11 +1,12 @@
 # Hook Reference
 
-Hooks run on their own around the host's work: before a shell command, after a file edit, when a session starts. The [hook table](../../README.md#hooks) lists all six with the event each one listens to. This page covers how to switch a hook off and what each one does in detail.
+Hooks run on their own around the host's work: before a shell command, after a file edit, when a session starts. The [hook table](../../README.md#hooks) lists all seven with the event each one listens to. This page covers how to switch a hook off and what each one does in detail.
 
 | Hook | What it does for you |
 | --- | --- |
 | [`block-rm-rf`](#block-rm-rf) | Stops destructive deletion commands before they run. |
 | [`confirm-review-responses`](#confirm-review-responses) | Blocks commits that include protected review artifacts. |
+| [`guard-pr-create`](#guard-pr-create) | Keeps a `--ship` run from opening its Pull Request outside `trackbed:pr:create`. |
 | [`auto-format`](#auto-format) | Formats a file after the agent edits it, with your project's formatter. |
 | [`update-check`](#update-check) | Tells you when a newer plugin version is out. |
 | [`skill-usage-stats`](#skill-usage-stats) | Records which skills you use, locally. |
@@ -40,7 +41,7 @@ The shared path resolver (`scripts/lib/trackbed-paths.sh`, and `hooks/lib/hook_r
 
 ## block-rm-rf
 
-`block-rm-rf` and `confirm-review-responses` require `python3` at runtime. If Python is missing, an enabled safety hook blocks the Bash tool call until Python is installed or the hook is explicitly disabled.
+`block-rm-rf`, `confirm-review-responses`, and `guard-pr-create` require `python3` at runtime. If Python is missing, an enabled safety hook blocks the Bash tool call until Python is installed or the hook is explicitly disabled.
 
 ### Blocked Patterns
 
@@ -97,6 +98,17 @@ Install: `brew install trash`
 Unstage the protected files or select commit paths that exclude them. To intentionally allow a file, edit `hooks/confirm-review-artifacts.txt` before retrying. There is no interactive confirmation bypass. Entries support shell-style glob patterns, so generated artifacts like `PR_PLAN_*.md` can be guarded without listing every file explicitly.
 
 The hook includes files selected by earlier `git add` commands in the same command list. It inspects them in a private index and object store, then applies the commit selection, including `--only` exclusions. Unsupported add arguments, differing repository/index contexts, or uncertain staging order in a heredoc expansion block inspection with a reason.
+
+## guard-pr-create
+
+`guard-pr-create` makes `trackbed:linear:issue-to-pr --ship` and `trackbed:code:plan-to-pr --ship` publish through `trackbed:pr:create`, which generates and checks the Pull Request title and body. Without it, an agent deep in a long run can skip that skill, write a body by hand, and run `gh pr create` itself.
+
+The hook does nothing outside a ship run. The shared PR shipping contract starts the run's publish guard with `scripts/pr-publish-guard.py begin` just before it calls `trackbed:pr:create`, and ends it once the created Pull Request is verified. While the guard names the current branch, the hook blocks a command that creates a Pull Request unless `trackbed:pr:create` recorded a description receipt for the current `HEAD` in the same run. It records that receipt with `scripts/pr-publish-guard.py record` after it checks the title and body, just before it runs `gh pr create`.
+
+- **What counts as creating a Pull Request:** `gh pr create` or `gh pr new`, a `gh api` write to a repository's `pulls` collection, a GraphQL `createPullRequest` mutation, and a `gh api graphql` request read from a file or stdin (`--input`, `query=@file`), which the hook cannot inspect. The standalone `gh pr create --help` probe that `trackbed:pr:create` runs is allowed. The hook matches command text after joining Bash line continuations, ignores `;`, `&`, and `|` inside quotes, and looks up the worktree from the shell working directory and every literal `cd` or `pushd` that runs before the creation command.
+- **Where the state lives:** `trackbed/pr-publish-guard.json` and `trackbed/pr-description-receipt.json` in the worktree's Git directory. Each worktree permits one active ship run. The guard assigns that run an ID for recording, verification, and cleanup.
+- **Clearing a stuck guard:** an abandoned guard expires after 24 hours. To clear it sooner, run `python3 <plugin-root>/scripts/pr-publish-guard.py end --run-id <run-id>` in that worktree with the ID from the blocked run. The hook diagnostic also shows the command.
+- **After creation:** the shipping contract runs `scripts/pr-publish-guard.py verify` and stops unless the Pull Request is ready for review and its branch, head, title, and body match the receipt. The body check allows prepared fallback content and GitHub's attachment rewrites. This check also runs on hosts without the hook.
 
 ## auto-format
 

@@ -69,13 +69,13 @@ assert_resolved_state() {
 	assert_required_text "$SKILL" 'Write `{"disabled": []}` to the resolved state file'
 }
 
-@test "disabling either enabled guardrail requires confirmation before editing fixture state" {
+@test "disabling any enabled guardrail requires confirmation before editing fixture state" {
 	write_file "$CURRENT_STATE" <<< '{"disabled":["auto-format"]}'
 	assert_resolved_state "$CURRENT_STATE"
-	run_with_state bash -c 'source "$1"; is_hook_enabled block-rm-rf && is_hook_enabled confirm-review-responses' _ "$LIB"
+	run_with_state bash -c 'source "$1"; is_hook_enabled block-rm-rf && is_hook_enabled confirm-review-responses && is_hook_enabled guard-pr-create' _ "$LIB"
 	[ "$status" -eq 0 ]
 
-	local guardrails='If the change disables a safety guardrail (`block-rm-rf`, `confirm-review-responses`)'
+	local guardrails='If the change disables a safety guardrail (`block-rm-rf`, `confirm-review-responses`, `guard-pr-create`)'
 	assert_required_text "$SKILL" "$guardrails, warn the user which protection is being removed and confirm before writing"
 	assert_text_order "$SKILL" "$guardrails" 'Update the `disabled` array'
 	assert_text_order "$SKILL" "$guardrails" 'Write updated JSON back to file'

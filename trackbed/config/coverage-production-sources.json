@@ -137,6 +137,7 @@
       "trackbed/hooks/lib/hook_runtime/conductor_slash_command.py",
       "trackbed/hooks/lib/hook_runtime/confirm_review_responses.py",
       "trackbed/hooks/lib/hook_runtime/core.py",
+      "trackbed/hooks/lib/hook_runtime/guard_pr_create.py",
       "trackbed/hooks/lib/hook_runtime/safety.py",
       "trackbed/hooks/lib/hook_runtime/skill_usage_stats.py",
       "trackbed/hooks/lib/hook_runtime/update_check.py",
@@ -207,6 +208,7 @@
       "trackbed/scripts/resolve-stack-context.py",
       "trackbed/scripts/pr-artifacts.py",
       "trackbed/scripts/pr-evidence.py",
+      "trackbed/scripts/pr-publish-guard.py",
       "trackbed/scripts/summarize-semantic-scan.py",
       "trackbed/scripts/visual-report.py",
       "trackbed/skills/visual:decisions/scripts/build-decisions.py",
@@ -344,13 +346,17 @@
       "trackbed/hooks/confirm-review-responses.sh": [
         "trackbed/tests/confirm-review-responses.bats"
       ],
+      "trackbed/hooks/guard-pr-create.sh": [
+        "trackbed/tests/guard-pr-create.bats"
+      ],
       "trackbed/hooks/lib/check-enabled.sh": [
         "trackbed/tests/check-enabled.bats",
         "trackbed/tests/hooks-toggle-guidance.bats"
       ],
       "trackbed/hooks/lib/run-safety-hook.sh": [
         "trackbed/tests/block-rm-rf.bats",
-        "trackbed/tests/confirm-review-responses.bats"
+        "trackbed/tests/confirm-review-responses.bats",
+        "trackbed/tests/guard-pr-create.bats"
       ],
       "trackbed/hooks/conductor-slash-command.sh": [
         "trackbed/tests/conductor-slash-command.bats"
