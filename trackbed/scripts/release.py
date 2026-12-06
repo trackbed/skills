@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import shlex
 import stat
@@ -35,6 +34,9 @@ from changelog import (
     extract_release_section,
     generate_changelog,
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from atomic_write import atomic_write  # noqa: E402
 
 
 def get_repo_root() -> Path:
@@ -203,16 +205,7 @@ def restore_git_index(path: Path, contents: bytes | None, mode: int | None) -> N
         return
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
-        temporary.write(contents)
-        temporary_path = Path(temporary.name)
-    try:
-        if mode is not None:
-            temporary_path.chmod(mode)
-        os.replace(temporary_path, path)
-    finally:
-        if temporary_path.exists():
-            temporary_path.unlink()
+    atomic_write(path, contents, mode=0o600 if mode is None else mode, replace_symlink=True)
 
 
 def run_git_recovery_command(git_root: Path, args: list[str]) -> bool:

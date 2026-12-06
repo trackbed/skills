@@ -23,7 +23,7 @@ setup() {
 EOF
   : >"$GIT_CONFIG_SYSTEM"
   PLUGIN_ROOT="$TMP_ROOT/trackbed"
-  mkdir -p "$PLUGIN_ROOT/.claude-plugin" "$PLUGIN_ROOT/scripts"
+  mkdir -p "$PLUGIN_ROOT/.claude-plugin" "$PLUGIN_ROOT/scripts/lib"
   cat >"$PLUGIN_ROOT/.claude-plugin/plugin.json" <<'EOF'
 {
   "name": "trackbed",
@@ -41,6 +41,7 @@ EOF
 EOF
   cp "$BATS_TEST_DIRNAME/../scripts/release.py" "$PLUGIN_ROOT/scripts/release.py"
   cp "$BATS_TEST_DIRNAME/../scripts/changelog.py" "$PLUGIN_ROOT/scripts/changelog.py"
+  cp "$BATS_TEST_DIRNAME/../scripts/lib/atomic_write.py" "$PLUGIN_ROOT/scripts/lib/atomic_write.py"
   init_empty_test_git_repo "$TMP_ROOT"
   git -C "$TMP_ROOT" add .
   git -C "$TMP_ROOT" commit -m "initial" >/dev/null
@@ -877,15 +878,32 @@ if [ "$*" != "verify" ]; then
 fi
 
 grep -q '"version": "0.64.1"' .claude-plugin/plugin.json
-# Trigger the re-check, then make one release file impossible to restore.
+# Trigger the re-check after release files have changed.
 printf 'staged during verify\n' >"$RELEASE_RACE_ROOT/unrelated.txt"
 git -C "$RELEASE_RACE_ROOT" add unrelated.txt
-chmod 444 CHANGELOG.md
 SH
   chmod +x "$MOCK_BIN/make"
 
   run env PATH="$MOCK_BIN:$RELEASE_TEST_PATH" RELEASE_RACE_ROOT="$TMP_ROOT" \
-    python3 "$PLUGIN_ROOT/scripts/release.py" patch --ci
+    PYTHONPATH="$PLUGIN_ROOT/scripts" python3 - patch --ci <<'PY'
+import errno
+from pathlib import Path
+from unittest.mock import patch
+
+import release
+
+write_bytes = Path.write_bytes
+
+
+def fail_changelog_restore(path, contents):
+    if path == release.get_repo_root() / "CHANGELOG.md":
+        raise PermissionError(errno.EACCES, "Permission denied", path)
+    return write_bytes(path, contents)
+
+
+with patch.object(Path, "write_bytes", fail_changelog_restore):
+    raise SystemExit(release.main())
+PY
 
   [ "$status" -eq 2 ]
   [[ "$output" == *"Still holding this release's content: $PLUGIN_ROOT/CHANGELOG.md"* ]] || false
@@ -898,7 +916,6 @@ SH
   # The staged work that caused the refusal is still staged.
   [ "$(git -C "$TMP_ROOT" rev-parse :unrelated.txt)" = "$(git hash-object "$TMP_ROOT/unrelated.txt")" ]
   [ -z "$(git -C "$TMP_ROOT" branch --list release/v0.64.1)" ]
-  chmod 644 "$PLUGIN_ROOT/CHANGELOG.md"
 }
 
 @test "release workflow isolates SkillSpector from verification dependencies" {

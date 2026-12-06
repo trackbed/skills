@@ -37,6 +37,7 @@ Codes = Tuple[int, ...]
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 RESOLVE_BASE = PLUGIN_SCRIPTS / "resolve-base.sh"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
+from atomic_write import atomic_write  # noqa: E402
 from git_operations import git_operations  # noqa: E402
 from review_process import noninteractive_environment, object_id_pattern, parse_ls_remote_ref, run_bounded  # noqa: E402
 
@@ -278,10 +279,7 @@ def valid_args(args: Any) -> bool:
 
 def write_state(path: str, state: JsonDict) -> None:
     try:
-        handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".trackbed-issue-to-pr-", suffix=".tmp")
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            json.dump(state, stream, indent=2, sort_keys=True)
-        os.replace(temporary, path)
+        atomic_write(Path(path), json.dumps(state, indent=2, sort_keys=True), mode=0o600)
     except OSError as error:
         raise usage_error("state_write_failed", f"Could not write the state file {path!r}: {error}") from error
 
@@ -295,7 +293,12 @@ def create_state(args_state: JsonDict) -> str:
     if not SAFE_STATE_PATH_RE.fullmatch(path):
         os.unlink(path)
         raise usage_error("state_write_failed", "The state path has characters outside [A-Za-z0-9._/-]; set TMPDIR.")
-    write_state(path, {"schema_version": SCHEMA_VERSION, "tool": STATE_TOOL, "args": args_state})
+    try:
+        write_state(path, {"schema_version": SCHEMA_VERSION, "tool": STATE_TOOL, "args": args_state})
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(path)
+        raise
     return path
 
 

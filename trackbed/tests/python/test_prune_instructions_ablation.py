@@ -326,6 +326,21 @@ class AblationPipelineTests(unittest.TestCase):
             self.assertNotIn(str(self.sandbox), patch)
             self.assertNotIn(bundle_id, json.dumps(sorted(p.name for p in (self.eval_dir / "runs").rglob("*"))))
 
+    def test_prereg_leaves_existing_fixed_temp_name_alone(self) -> None:
+        lock_path = self.eval_dir / ablation_plan.LOCK_NAME
+        stale_temp = lock_path.with_name(lock_path.name + ".tmp")
+        write(stale_temp, "stale contents\n")
+
+        self.assertEqual(self.cli("prereg")[0], 0)
+
+        self.assertTrue(lock_path.is_file())
+        self.assertEqual(stale_temp.read_text(encoding="utf-8"), "stale contents\n")
+        expected_mode = stat.S_IMODE(stale_temp.stat().st_mode)
+        self.assertEqual(stat.S_IMODE(lock_path.stat().st_mode), expected_mode)
+        lock_path.chmod(0o600)
+        self.assertEqual(self.cli("prereg", "--replace")[0], 0)
+        self.assertEqual(stat.S_IMODE(lock_path.stat().st_mode), expected_mode)
+
     def test_changed_plan_after_preregistration_is_refused(self) -> None:
         self.assertEqual(self.cli("prereg")[0], 0)
         write(self.eval_dir / "rubric.md", "- fix (2 points): anything goes.\n")

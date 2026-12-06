@@ -31,9 +31,9 @@ import sys
 from typing import Callable
 
 from pathlib import Path
-from session_output import AtomicOutput, redact_sensitive
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from session_output import extracted_output, redact_sensitive
 from transcripts import (
     JsonObject,
     Platform,
@@ -55,8 +55,6 @@ parser.add_argument(
     help="Write extracted errors to PATH instead of stdout. Stdout receives a one-line _meta status.",
 )
 args = parser.parse_args()
-
-output = AtomicOutput(args.output)
 
 stats: dict[str, int] = {"lines": 0, "parse_errors": 0, "errors_found": 0}
 
@@ -125,17 +123,17 @@ handlers: dict[Platform, EventHandler] = {
     "cursor": handle_noop,
 }
 
-diagnostics = TranscriptDiagnostics()
-for platform, event in iter_events(sys.stdin, diagnostics):
-    try:
-        handlers[platform](event)
-    except TranscriptShapeError:
-        diagnostics.record_parse_error()
+with extracted_output(args.output) as output_status:
+    diagnostics = TranscriptDiagnostics()
+    for platform, event in iter_events(sys.stdin, diagnostics):
+        try:
+            handlers[platform](event)
+        except TranscriptShapeError:
+            diagnostics.record_parse_error()
 
-stats["lines"] = diagnostics.lines
-stats["parse_errors"] = diagnostics.partial_errors
-print(json.dumps({"_meta": True, **stats}))
+    stats["lines"] = diagnostics.lines
+    stats["parse_errors"] = diagnostics.partial_errors
+    print(json.dumps({"_meta": True, **stats}))
 
-if output.enabled:
-    output_status = output.commit()
+if output_status:
     print(json.dumps({"_meta": True, **output_status, **stats}))
