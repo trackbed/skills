@@ -227,6 +227,51 @@ run_apply() {
 	git -C "$TMP_DIR/wt-paused" rebase --abort
 }
 
+@test "skips an unfinished sequencer operation in both plan and apply" {
+	add_pr_branch pending
+	advance_main
+	pr_rows $'19\tpending\tmain\tfalse'
+	local worktree="$TMP_DIR/wt-pending" marker old_head
+	marker=$(git -C "$worktree" rev-parse --path-format=absolute --git-path sequencer)
+	old_head=$(git -C "$worktree" rev-parse HEAD)
+
+	run_plan
+	[ "$(plan_field pending 7)" = "rebase" ]
+	mkdir "$marker"
+	run_apply
+	[ "$(result_field pending 4)" = "skipped" ]
+	[ "$(result_field pending 7)" = "operation in progress" ]
+	[ "$(git -C "$worktree" rev-parse HEAD)" = "$old_head" ]
+	[ "$(remote_head pending)" = "$old_head" ]
+
+	run_plan
+	[ "$(plan_field pending 7)" = "skip" ]
+	[ "$(plan_field pending 8)" = "operation in progress" ]
+	[ -d "$marker" ]
+}
+
+@test "distinguishes a failed operation check from an unfinished operation" {
+	add_pr_branch pending
+	advance_main
+	pr_rows $'19\tpending\tmain\tfalse'
+	REAL_PYTHON="$(command -v python3)"
+	export REAL_PYTHON
+	cat >"$BIN_DIR/python3" <<'PYTHON'
+#!/bin/sh
+case "$1" in
+  */git_operations.py) echo "mock checker failure" >&2; exit 1 ;;
+esac
+exec "$REAL_PYTHON" "$@"
+PYTHON
+	chmod +x "$BIN_DIR/python3"
+
+	run run_plan
+	[ "$status" -eq 0 ]
+	[ "$(plan_field pending 7)" = "skip" ]
+	[ "$(plan_field pending 8)" = "operation check failed" ]
+	[[ "$output" == *"mock checker failure"* ]] || false
+}
+
 @test "skips a row whose rebase fails before starting without calling it a conflict" {
 	add_pr_branch hooked
 	advance_main

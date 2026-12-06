@@ -229,24 +229,17 @@ find_worktree() {
   return 1
 }
 
-# True when any named marker exists in the worktree's Git directory. Fails
-# closed: a marker that cannot be located counts as present.
-markers_present() {
+check_git_operations() {
+  python3 "$SCRIPT_LIB/git_operations.py" "$1"
+}
+
+rebase_in_progress() {
   local worktree="$1" marker path
-  shift
-  for marker in "$@"; do
+  for marker in rebase-merge rebase-apply; do
     path=$(git -C "$worktree" rev-parse --path-format=absolute --git-path "$marker" 2> /dev/null) || return 0
     [ -e "$path" ] && return 0
   done
   return 1
-}
-
-operation_in_progress() {
-  markers_present "$1" rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD BISECT_LOG
-}
-
-rebase_in_progress() {
-  markers_present "$1" rebase-merge rebase-apply
 }
 
 # Prints the skip reason for an agent isolation worktree or a protected
@@ -334,14 +327,22 @@ hidden_tracked_status() {
 # Prints the skip reason for worktree state shared by plan and apply, or
 # nothing when the worktree is checked out on the branch, clean, and unstacked.
 worktree_reason() {
-  local branch="$1" worktree="$2" status membership output
+  local branch="$1" worktree="$2" status membership output operation_check
   if [ ! -d "$worktree" ] \
     || [ "$(git -C "$worktree" symbolic-ref --quiet --short HEAD 2> /dev/null)" != "$branch" ]; then
     echo "worktree unavailable"
     return
   fi
-  if operation_in_progress "$worktree"; then
-    echo "operation in progress"
+  if operation_check=$(check_git_operations "$worktree" 2>&1); then
+    :
+  else
+    case "$?" in
+      3) echo "operation in progress" ;;
+      *)
+        printf '%s\n' "$operation_check" >&2
+        echo "operation check failed"
+        ;;
+    esac
     return
   fi
   if ! status=$(clean_status "$worktree"); then
@@ -583,7 +584,7 @@ restored() {
   local branch="$1" worktree="$2" head="$3" status
   [ "$(git -C "$worktree" symbolic-ref --quiet --short HEAD 2> /dev/null)" = "$branch" ] || return 1
   [ "$(git -C "$worktree" rev-parse --verify HEAD 2> /dev/null)" = "$head" ] || return 1
-  ! operation_in_progress "$worktree" || return 1
+  check_git_operations "$worktree" > /dev/null || return 1
   status=$(clean_status "$worktree") || return 1
   [ -z "$status" ]
 }
@@ -644,7 +645,7 @@ run_apply() {
         git -C "$worktree" rebase --abort >&2 || true
       fi
       if ! restored "$branch" "$worktree" "$head"; then
-        emit_result error - "abort did not restore the planned head; inspect this worktree"
+        emit_result error - "could not verify restoration after abort; inspect this worktree"
         halted=1
       elif [ "$started" -eq 1 ]; then
         emit_result conflict - "rebase stopped and was aborted; branch unchanged"

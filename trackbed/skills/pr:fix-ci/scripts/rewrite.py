@@ -16,6 +16,7 @@ from typing import Any
 
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
+from git_operations import git_operations  # noqa: E402
 from review_process import noninteractive_environment, run_bounded  # noqa: E402
 
 STACK_PUBLISHER = PLUGIN_SCRIPTS / "git-rewrite/stack-publication.py"
@@ -138,6 +139,12 @@ def paths(*args: str) -> list[str]:
     return command("git", *args).split("\0")[:-1]
 
 
+def require_no_git_operation() -> None:
+    operations = git_operations(Path.cwd())
+    if operations:
+        raise Stop(f"Git operation in progress ({', '.join(operations)}). Finish or abort it before rewriting commits.")
+
+
 def rebase_in_progress() -> bool:
     return any(
         Path(command("git", "rev-parse", "--git-path", directory).strip()).exists()
@@ -235,6 +242,7 @@ def consolidate(base: str, interactive: bool) -> dict[str, list[str]]:
 
 def publish(state: dict[str, Any]) -> dict[str, str]:
     if state["stack_state"]:
+        require_no_git_operation()
         command("gh", "stack", "rebase", "--upstack", "--no-trunk")
         command(sys.executable, str(STACK_PUBLISHER), "publish", "--state", state["stack_state"])
     else:
@@ -266,8 +274,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         return publish(state)
     if args.action != state["mode"]:
         raise Stop("The requested rewrite does not match the snapshot mode; stop.")
-    if rebase_in_progress():
-        raise Stop("A rebase is already in progress. Finish or abort it before rewriting commits.")
+    require_no_git_operation()
     if args.action == "fixup":
         return fixup(state["base"], args.orphan_message)
     return consolidate(state["base"], args.interactive)

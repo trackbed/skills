@@ -4,8 +4,9 @@ Use it when your branch has fallen behind the branch its Pull Request targets. I
 
 ## Before you run it
 
+- `python3` is available for the worktree check.
 - You are on a feature branch. The skill never rewrites the base branch or a protected branch such as `main`, `master`, or `develop`.
-- No rebase or merge is in progress.
+- Finish or abort any unfinished Git operation before rebasing. Batch mode skips worktrees with an unfinished operation.
 - Pull in commits that exist only on the remote branch first. The run stops when the two histories have diverged.
 
 ## Options

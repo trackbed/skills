@@ -218,28 +218,12 @@ class StepOneTests(PreflightCase):
         self.assert_status(payload, "blocked", "merge_conflict")
         self.assertEqual(payload["details"]["conflicted_paths"], ["src/feature.txt"])
 
-    def test_rebase_in_progress_inside_a_linked_worktree_blocks(self) -> None:
-        linked = self.tmp / "linked"
-        git(self.repo, "worktree", "add", "-q", "-b", BRANCH, str(linked))
-        self.assertTrue((linked / ".git").is_file())
-        os.chdir(linked)
-        marker = Path(git(linked, "rev-parse", "--path-format=absolute", "--git-path", "rebase-merge"))
-        self.assertIn("worktrees", marker.parts)
-        marker.mkdir()
-        payload = self.invoke()
-        self.assert_status(payload, "blocked", "operation_in_progress")
-        self.assertEqual(payload["details"]["operations"], ["rebase"])
-        marker.rmdir()
-        (Path(git(linked, "rev-parse", "--path-format=absolute", "--git-path", "CHERRY_PICK_HEAD"))).write_text(
-            git(linked, "rev-parse", "HEAD") + "\n", encoding="utf-8"
-        )
-        self.assertEqual(self.invoke()["details"]["operations"], ["cherry-pick"])
-
     def test_operation_marker_policy_inside_a_linked_worktree(self) -> None:
         self.feature()
         git(self.repo, "remote", "set-url", "origin", str(self.origin))
         linked = self.tmp / "operation-policy"
         git(self.repo, "worktree", "add", "-q", "-b", "operation-policy", str(linked), BRANCH)
+        self.assertTrue((linked / ".git").is_file())
         os.chdir(linked)
         cases = (
             ("rebase-merge", "rebase"),
@@ -247,14 +231,15 @@ class StepOneTests(PreflightCase):
             ("MERGE_HEAD", "merge"),
             ("CHERRY_PICK_HEAD", "cherry-pick"),
             ("REVERT_HEAD", "revert"),
-            ("rebase-apply/applying", "rebase"),
-            ("BISECT_START", None),
-            ("BISECT_LOG", None),
-            ("sequencer", None),
+            ("rebase-apply/applying", "am"),
+            ("BISECT_START", "bisect"),
+            ("BISECT_LOG", "bisect"),
+            ("sequencer", "sequencer"),
         )
         for marker, operation in cases:
             with self.subTest(marker=marker):
                 location = Path(git(linked, "rev-parse", "--path-format=absolute", "--git-path", marker))
+                self.assertIn("worktrees", location.parts)
                 location.parent.mkdir(parents=True, exist_ok=True)
                 directory = marker in {"rebase-merge", "rebase-apply", "sequencer"}
                 if directory:
@@ -263,11 +248,8 @@ class StepOneTests(PreflightCase):
                     location.write_text(git(linked, "rev-parse", "HEAD") + "\n", encoding="utf-8")
                 try:
                     payload = self.invoke("--base", "main")
-                    if operation is None:
-                        self.assert_status(payload, "ok")
-                    else:
-                        self.assert_status(payload, "blocked", "operation_in_progress")
-                        self.assertEqual(payload["details"]["operations"], [operation])
+                    self.assert_status(payload, "blocked", "operation_in_progress")
+                    self.assertEqual(payload["details"]["operations"], [operation])
                 finally:
                     if directory:
                         location.rmdir()

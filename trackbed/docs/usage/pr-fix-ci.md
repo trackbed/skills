@@ -6,6 +6,7 @@ Use it on a branch whose open Pull Request has failing checks or review feedback
 
 - `gh` is installed and authenticated.
 - The current branch has an open Pull Request.
+- Finish or abort any unfinished Git operation before using fixup, consolidation, or a stack rebase.
 
 ## Options
 

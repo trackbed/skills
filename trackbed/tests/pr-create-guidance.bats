@@ -1177,7 +1177,6 @@ EOF
     grep -qF "apply any protected, workbench, or production branch named in repository instructions" "$create"
     grep -qF "scripts/pr-create-preflight.py\` performs these checks" "$prevalidation"
     grep -qF "scripts/pr-create-preflight.py\` performs entry capture" "$branch"
-    grep -qF "git rev-parse --git-path rebase-merge --git-path rebase-apply --git-path MERGE_HEAD" "$prevalidation"
     ! grep -qF ".git/rebase-merge" "$prevalidation" || exit 1
     ! grep -qF ".git/MERGE_HEAD" "$prevalidation" || exit 1
   '

@@ -187,6 +187,8 @@ When `PLAN_SCOPE_ACTIVE=true`, identify every file the fix requires and apply th
 
 **Default (no flag):**
 
+When `IN_STACK=true` or the invocation omitted `--no-consolidate`, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/git_operations.py"` before staging or committing changes. On any nonzero exit, stop and report its message.
+
 When `PLAN_SCOPE_ACTIVE=true`, run the scoped-plan pre-staging proof first. It requires every dirty and staged path to satisfy the active exact-or-containment rule, reruns standalone eligibility for exact-file mode, and supplies the only path array that may be staged.
 
 Stage only the files the fix loop actually edited in Step 7 — never `git add -A`, which would sweep pre-existing uncommitted work (including untracked `.env`-style files) into pushed commits:

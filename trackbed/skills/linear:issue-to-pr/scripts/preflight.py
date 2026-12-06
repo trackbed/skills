@@ -37,6 +37,7 @@ Codes = Tuple[int, ...]
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 RESOLVE_BASE = PLUGIN_SCRIPTS / "resolve-base.sh"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
+from git_operations import git_operations  # noqa: E402
 from review_process import noninteractive_environment, object_id_pattern, parse_ls_remote_ref, run_bounded  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -78,14 +79,6 @@ BRANCH_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 SAFE_STATE_PATH_RE = re.compile(r"/[A-Za-z0-9._/-]+")
 ASCII_WHITESPACE_RE = re.compile(r"[ \t\n\r\f\v]+")
 UNMERGED_CODES = frozenset({"DD", "AU", "UD", "UA", "DU", "AA", "UU"})
-REF_OPERATIONS = (("MERGE_HEAD", "merge"), ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "revert"))
-FILE_OPERATIONS = (
-    ("rebase-apply/applying", "am"),
-    ("rebase-apply", "rebase"),
-    ("rebase-merge", "rebase"),
-    ("sequencer", "sequencer"),
-    ("BISECT_START", "bisect"),
-)
 SNAPSHOT_KEYS = ("branch", "head", "status_entries", "git_operations")
 # trackbed:linear:issue-implement recomputes the resume handoff with these exact, config-independent commands.
 STATUS_ARGS = ("status", "--porcelain=v1", "-z", "--untracked-files=normal", "--no-renames")
@@ -249,23 +242,6 @@ def unmerged_paths(entries: list[dict[str, str]]) -> list[str]:
     return sorted(entry["path"] for entry in entries if entry["xy"] in UNMERGED_CODES)
 
 
-def git_operations(root: Path) -> list[str]:
-    found: set[str] = set()
-    for ref, operation in REF_OPERATIONS:
-        if git(root, "rev-parse", "--quiet", "--verify", ref, ok=(0, 1)).returncode == 0:
-            found.add(operation)
-    markers = [marker for marker, _ in FILE_OPERATIONS]
-    query = [part for marker in markers for part in ("--git-path", marker)]
-    locations = decode(git(root, "rev-parse", *query).stdout).splitlines()
-    if len(locations) != len(markers):
-        raise Stop("git_failed", "git rev-parse --git-path returned an unexpected number of paths.")
-    present = {marker for marker, location in zip(markers, locations) if os.path.lexists(root / location)}
-    if "rebase-apply/applying" in present:
-        present.discard("rebase-apply")
-    found.update(operation for marker, operation in FILE_OPERATIONS if marker in present)
-    return sorted(found)
-
-
 def snapshot(root: Path, object_id: re.Pattern[str]) -> JsonDict:
     branch = decode(git(root, "branch", "--show-current").stdout).rstrip("\n")
     head_result = git(root, "rev-parse", "--quiet", "--verify", "HEAD^{commit}", ok=(0, 1))
@@ -274,7 +250,11 @@ def snapshot(root: Path, object_id: re.Pattern[str]) -> JsonDict:
         raise Stop("git_failed", "HEAD does not resolve to a commit.")
     status = git(root, *STATUS_ARGS).stdout
     entries = parse_status(status)
-    return {"branch": branch or None, "head": head, "status_entries": entries, "git_operations": git_operations(root)}
+    try:
+        operations = git_operations(root)
+    except ValueError as error:
+        raise Stop("git_failed", str(error)) from error
+    return {"branch": branch or None, "head": head, "status_entries": entries, "git_operations": operations}
 
 
 def optional_arg_matches(value: Any, pattern: re.Pattern[str]) -> bool:

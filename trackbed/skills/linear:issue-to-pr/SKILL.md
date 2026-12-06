@@ -14,7 +14,7 @@ permissions:
 
 Orchestrate the established Linear implementation, shared review-convergence, and Pull Request skills as one resumable workflow. Keep each delegated skill's safety and rollback contract intact; this skill owns Linear intent, sequencing, and shipping handoffs.
 
-The subprocess helpers use `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py` for bounded execution and noninteractive environments; each caller retains its deadline and error contract.
+The subprocess helpers use `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py` for bounded, noninteractive execution. The preflight uses `${CLAUDE_PLUGIN_ROOT}/scripts/lib/git_operations.py` to check for unfinished Git operations.
 
 ## Workflow Contract
 
@@ -298,7 +298,7 @@ When any phase model or effort was supplied, report both phases' models and reas
 Show each stop below that waits on the user as a decision request. Report its facts as evidence and keep preserved state in place: the `State:` line points to it rather than reprinting it.
 
 - **Issue intake does not fit one repository PR** — stop before the state gate or any Linear write, branch change, or workspace rename. Report the identifier, title, concrete reason, and the suggested skill from `references/issue-intake.md` without invoking it; leave Linear, Git, and Conductor unchanged and clean up the preflight helper state.
-- **Uncommitted changes or an in-progress Git operation at the Step 2 preflight** — stop before the Linear lookup on any in-progress merge, rebase, cherry-pick, revert, or bisect and ask the user to finish or abort it. Without `--continue`, also stop on uncommitted changes and ask the user to commit or stash them. With `--continue`, preserve them only after the exact issue branch, unpublished-branch boundary, Git-operation state, base ancestry, and issue-related path proofs pass; otherwise stop without modifying the worktree.
+- **Uncommitted changes or an in-progress Git operation at the Step 2 preflight** — stop before the Linear lookup when the shared check reports an unfinished Git operation and ask the user to finish or abort it. Without `--continue`, also stop on uncommitted changes and ask the user to commit or stash them. With `--continue`, preserve them only after the exact issue branch, unpublished-branch boundary, Git-operation state, base ancestry, and issue-related path proofs pass; otherwise stop without modifying the worktree.
 - **Linear MCP unavailable or issue not found** — stop with the delegated issue workflow's connection or lookup guidance.
 - **Linear workflow state unavailable or ambiguous** — stop before any Linear or branch mutation. Report the current state metadata and the team statuses that could not be matched; never infer that a Todo or Ready display name has backlog type.
 - **Linear state confirmation declined or continuation state mismatch** — stop without changing Linear or the branch. For a normal invocation, report the issue's current non-backlog state and that implementation was not started. For `--continue`, require the issue already to be in the resolved target `started` status; never transition it as part of resume mode.
