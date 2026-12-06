@@ -8,7 +8,7 @@ Use it to switch one of this plugin's hooks off or back on, or to see which hook
 | --- | --- |
 | `status` | List every hook and whether it is enabled. |
 | `reset` | Enable every hook again. |
-| `<hook-name>` | The hook to change: `block-rm-rf`, `confirm-review-responses`, `skill-usage-stats`, `conductor-slash-command`, `auto-format`, or `update-check`. With nothing after the name, the hook flips to the opposite state. |
+| `<hook-name>` | The hook to change: `block-rm-rf`, `confirm-review-responses`, `guard-pr-create`, `skill-usage-stats`, `conductor-slash-command`, `auto-format`, or `update-check`. With nothing after the name, the hook flips to the opposite state. |
 | `[enable\|disable]` | After a hook name, turn that hook on or off instead of flipping it. |
 
 ## Examples
@@ -31,6 +31,6 @@ Use it to switch one of this plugin's hooks off or back on, or to see which hook
 
 - With `status`, a table of the hooks and their state.
 - Otherwise, a confirmation of the change. It is saved in `~/.local/state/trackbed/hook-state.json` by default, under `$XDG_STATE_HOME` when that is set, or in the file `TRACKBED_HOOK_STATE_FILE` names.
-- A warning and a confirmation question before the skill disables `block-rm-rf` or `confirm-review-responses`. These two are safety guardrails: the first blocks destructive file deletion, and the second asks before a commit includes review artifact files.
+- A warning and a confirmation question before the skill disables `block-rm-rf`, `confirm-review-responses`, or `guard-pr-create`. These three are safety guardrails: the first blocks destructive file deletion, the second asks before a commit includes review artifact files, and the third keeps a `--ship` run from opening a Pull Request outside `trackbed:pr:create`.
 
 An unknown hook name stops the run with the list of valid names. The [hook reference](../hooks.md#toggling-hooks) describes what each hook does and where older installs keep their state.

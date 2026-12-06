@@ -719,6 +719,7 @@ Event handlers defined once in the plugin source and packaged for both hosts. Ea
 | --- | --- | --- |
 | `block-rm-rf` | PreToolUse (Bash) | Blocks destructive file deletion commands and recommends `trash` instead. |
 | `confirm-review-responses` | PreToolUse (Bash) | Blocks commits that include protected review artifacts. |
+| `guard-pr-create` | PreToolUse (Bash) | Blocks a Pull Request created outside `trackbed:pr:create` during a `--ship` run. |
 | `skill-usage-stats` | PreToolUse (Skill), UserPromptSubmit | Records local skill usage statistics. |
 | `conductor-slash-command` | UserPromptSubmit | Runs a `/trackbed:*` command typed at the start of a Conductor chat's first message, which Claude Code does not expand there. |
 | `auto-format` | PostToolUse (Write\|Edit) | Auto-formats code after file modifications using detected project formatter. |

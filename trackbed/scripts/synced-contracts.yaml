@@ -1941,6 +1941,7 @@
     "descriptions": {
       "block-rm-rf": "Blocks destructive file deletion commands and recommends `trash` instead.",
       "confirm-review-responses": "Blocks commits that include protected review artifacts.",
+      "guard-pr-create": "Blocks a Pull Request created outside `trackbed:pr:create` during a `--ship` run.",
       "skill-usage-stats": "Records local skill usage statistics.",
       "conductor-slash-command": "Runs a `/trackbed:*` command typed at the start of a Conductor chat's first message, which Claude Code does not expand there.",
       "auto-format": "Auto-formats code after file modifications using detected project formatter.",
