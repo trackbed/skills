@@ -44,10 +44,12 @@ from typing import Any
 
 # Running the helper must leave the installed plugin as it was: no bytecode beside these modules.
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+SCRIPT_PATH = Path(__file__).resolve()
+sys.path[:0] = [str(SCRIPT_PATH.parent), str(SCRIPT_PATH.parents[3] / "scripts" / "lib")]
 import showtime_reads as reads  # noqa: E402
 import showtime_requests as replies  # noqa: E402
 import showtime_rules as rules  # noqa: E402
+from atomic_write import AtomicWriteError, atomic_write  # noqa: E402
 from showtime_reads import ShowtimeError, git, read_json, run, tail  # noqa: E402
 
 SCHEMA_VERSION = 2
@@ -60,9 +62,7 @@ Json = dict[str, Any]
 
 def write_json(path: Path, document: Json) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps(document, separators=(",", ":")), encoding="utf-8")
-    temporary.replace(path)
+    atomic_write(path, json.dumps(document, separators=(",", ":")), mode=0o600, replace_symlink=True)
 
 
 def state_dir(given: str | None) -> Path:
@@ -485,7 +485,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not reads.OID_RE.fullmatch(args.head):
                 raise ShowtimeError("`--head` must be a full commit id")
             document, code = merge(args)
-    except ShowtimeError as error:
+    except (ShowtimeError, AtomicWriteError) as error:
         document, code = {"schema_version": SCHEMA_VERSION, "status": "error", "message": str(error)}, 1
     print(json.dumps(document, separators=(",", ":")))
     return code

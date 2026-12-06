@@ -82,6 +82,8 @@ class ConvergenceStateTests(unittest.TestCase):
         self.assertEqual(
             self.invoke("ledger", "init", "--archive-key", key, "--work-id", "W1", "--max-cycles", "2")[0], 0
         )
+        ledger = self.repo / ".context" / key / "reviews" / "cycle-ledger.json"
+        ledger.chmod(0o644)
         entries = [
             {"kind": "round", "round_kind": "full"},
             {"kind": "gate", "gate": "code-review", "agents_launched": 9},
@@ -93,6 +95,7 @@ class ConvergenceStateTests(unittest.TestCase):
         for entry in entries:
             code, payload, err = self.invoke("ledger", "record", "--archive-key", key, "--entry", json.dumps(entry))
             self.assertEqual(code, 0, err)
+        self.assertEqual(ledger.stat().st_mode & 0o777, 0o600)
         code, summary, _ = self.invoke("ledger", "summary", "--archive-key", key)
         self.assertEqual(code, 0)
         self.assertEqual(summary["cycles_used"], 1)
