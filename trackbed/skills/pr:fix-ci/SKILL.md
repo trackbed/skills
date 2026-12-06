@@ -187,7 +187,7 @@ When `PLAN_SCOPE_ACTIVE=true`, identify every file the fix requires and apply th
 
 **Default (no flag):**
 
-When `IN_STACK=true`, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/git_operations.py"` before staging or committing changes for the upcoming restack. On any nonzero exit, stop and report its message.
+When `IN_STACK=true` or the invocation omitted `--no-consolidate`, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lib/git_operations.py"` before staging or committing changes. On any nonzero exit, stop and report its message.
 
 When `PLAN_SCOPE_ACTIVE=true`, run the scoped-plan pre-staging proof first. It requires every dirty and staged path to satisfy the active exact-or-containment rule, reruns standalone eligibility for exact-file mode, and supplies the only path array that may be staged.
 

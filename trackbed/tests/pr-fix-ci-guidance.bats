@@ -53,11 +53,13 @@
   [ "$skip_line" -lt "$watch_line" ]
 }
 
-@test "fix-ci checks the current worktree before staging a stack fix" {
+@test "fix-ci checks the current worktree before staging fixes for restack or consolidation" {
   local step
   local guard
   local stage
   step="$(sed -n '/^### Step 8:/,/^### Step 8b:/p' "$BATS_TEST_DIRNAME/../skills/pr:fix-ci/SKILL.md")"
+  grep -F 'When `IN_STACK=true` or the invocation omitted `--no-consolidate`' <<<"$step"
+  grep -F 'On any nonzero exit, stop and report its message.' <<<"$step"
   guard="$(grep -n 'git_operations\.py' <<<"$step" | cut -d: -f1)"
   stage="$(grep -n '^git add ' <<<"$step" | cut -d: -f1)"
   [ "$guard" -lt "$stage" ]
