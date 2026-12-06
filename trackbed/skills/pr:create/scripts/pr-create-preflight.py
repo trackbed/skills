@@ -33,7 +33,7 @@ JsonDict = Dict[str, Any]
 Codes = Tuple[int, ...]
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
-from review_process import noninteractive_environment, run_bounded  # noqa: E402
+from review_process import noninteractive_environment, object_id_pattern, parse_ls_remote_ref, run_bounded  # noqa: E402
 
 SCHEMA_VERSION = 1
 SKILL_SCRIPTS = Path(__file__).resolve().parent
@@ -45,7 +45,6 @@ VERIFY_CLEAN = SKILL_SCRIPTS / "verify-clean-worktree.sh"
 REQUIRED_SCRIPTS = (RESOLVE_BASE, RESOLVE_STACK, VALIDATE_BRANCH, VERIFY_CLEAN)
 
 REF_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
-OID_RE = re.compile(r"[0-9a-f]{40}")
 HOST_RE = re.compile(r"[A-Za-z0-9.-]+(:[0-9]+)?")
 LINEAR_OVERRIDE_RE = re.compile(r"[A-Za-z0-9]+-[0-9]+")
 # Match a complete alphanumeric team token with a letter; exclude dotted numeric version suffixes.
@@ -183,11 +182,11 @@ def step_1(facts: JsonDict) -> Path:
     return root
 
 
-def step_2(root: Path, base_override: str | None, facts: JsonDict) -> None:
+def step_2(root: Path, base_override: str | None, facts: JsonDict, object_id: re.Pattern[str]) -> None:
     entry_branch = text(git(root, "branch", "--show-current")).strip() or None
     entry_commit = text(git(root, "rev-parse", "--verify", "HEAD^{commit}", reason="head_unresolved")).strip()
-    if not OID_RE.fullmatch(entry_commit):
-        raise blocked("head_unresolved", "HEAD is not a full 40-character commit ID.")
+    if not object_id.fullmatch(entry_commit):
+        raise blocked("head_unresolved", "HEAD did not resolve to a full commit ID in the repository's object format.")
     facts.update(entry_branch=entry_branch, entry_commit=entry_commit)
     if entry_branch is not None:
         validate_branch(root, entry_branch, "entry_branch_invalid", "The current branch name")
@@ -210,7 +209,7 @@ def step_2(root: Path, base_override: str | None, facts: JsonDict) -> None:
         raise blocked("base_unresolved", "The resolved base ref is not under refs/remotes/.", {"value": source_ref})
     validate_branch(root, base_branch, "base_unresolved", "The resolved base branch")
     pinned = text(git(root, "rev-parse", "--verify", f"{source_ref}^{{commit}}", reason="base_unresolved")).strip()
-    if not OID_RE.fullmatch(pinned):
+    if not object_id.fullmatch(pinned):
         raise blocked("base_unresolved", "The base ref did not resolve to a full commit ID.")
     facts.update(base_source_ref=source_ref, base_ref=pinned, base_branch=base_branch)
 
@@ -245,7 +244,7 @@ def changed_paths(root: Path, base_ref: str) -> list[str]:
     return sorted(paths)
 
 
-def step_3(root: Path, options: argparse.Namespace, facts: JsonDict) -> str:
+def step_3(root: Path, options: argparse.Namespace, facts: JsonDict, object_id: re.Pattern[str]) -> str:
     entry: str | None = facts["entry_branch"]
     base_branch: str = facts["base_branch"]
     protected = protected_branches(root)
@@ -279,7 +278,10 @@ def step_3(root: Path, options: argparse.Namespace, facts: JsonDict) -> str:
         raise blocked("local_branch_exists", f"A different local branch named {feature} exists; switch to it first.")
     ref = f"refs/heads/{feature}"
     listing = git(root, "ls-remote", "--heads", "origin", ref, reason="ls_remote_failed", timeout=NETWORK_TIMEOUT)
-    observed = remote_ref_object(text(listing), ref)
+    try:
+        observed = parse_ls_remote_ref(listing.stdout, ref, object_id)
+    except ValueError as error:
+        raise blocked("ls_remote_malformed", str(error)) from error
     facts["observed_origin_oid"] = observed
     if observed is not None and feature != entry:
         raise blocked("remote_branch_not_current", f"origin already has {ref}, which is not the current branch.")
@@ -290,16 +292,6 @@ def step_3(root: Path, options: argparse.Namespace, facts: JsonDict) -> str:
     else:
         facts["branch_action"] = None
     return feature
-
-
-def remote_ref_object(output: str, ref: str) -> str | None:
-    """Accept only empty output or one `<oid>\\t<ref>` line."""
-    if not output:
-        return None
-    fields = output[:-1].split("\t") if output.endswith("\n") and output.count("\n") == 1 else []
-    if len(fields) == 2 and OID_RE.fullmatch(fields[0]) and fields[1] == ref:
-        return fields[0]
-    raise blocked("ls_remote_malformed", "git ls-remote returned malformed or ambiguous output.")
 
 
 def step_3_5(root: Path, feature: str) -> None:
@@ -394,9 +386,14 @@ def preflight(options: argparse.Namespace, facts: JsonDict) -> str:
     if options.linear_issue is not None and not LINEAR_OVERRIDE_RE.fullmatch(options.linear_issue):
         raise Stop("error", "usage", "--linear-issue must match [A-Za-z0-9]+-[0-9]+.")
     root = step_1(facts)
-    step_2(root, options.base, facts)
+    object_format = text(git(root, "rev-parse", "--show-object-format")).strip()
+    try:
+        object_id = object_id_pattern(object_format)
+    except ValueError as error:
+        raise blocked("git_failed", str(error)) from error
+    step_2(root, options.base, facts, object_id)
     step_4_local(root, facts)
-    feature = step_3(root, options, facts)
+    feature = step_3(root, options, facts, object_id)
     step_3_5(root, feature)
     mode = step_4_4(root, options, facts)
     facts["remote_mode"] = mode
