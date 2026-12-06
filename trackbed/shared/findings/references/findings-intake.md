@@ -53,6 +53,8 @@ Resolve the remaining source arguments in this order:
 
 ## Normalize findings
 
+For product and copy review reports, including inline reports and Product Team Mode, extract findings only from the producer's active `##` severity sections. For product reports these are `Critical Product Issues`, `Important Product Issues`, and `Product Suggestions`. For copy reports they are `Critical Copy Issues`, `Important Copy Issues`, and `Copy Suggestions`. A heading may include a finding count. Exclude entries under `Previous Review Context`, `Reverted by Request`, and the filtered sections, even when they have IDs and complete finding fields. A report with empty active sections contributes zero findings. Do not fall back to its history or summary counts.
+
 For every findings-mode item, extract one normalized entry containing:
 
 - source reference (`SRC-##` plus file, section, line, or source finding ID when available);

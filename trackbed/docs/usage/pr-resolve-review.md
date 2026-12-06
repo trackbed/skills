@@ -45,6 +45,7 @@ Use it after a review to fix what the review found. It reads the findings, sets 
 - The review report updated in place with a resolution status and the action taken for each finding. A review from GitHub or Conductor is recorded in `REVIEW_OVERVIEW.md` at the same default location, with a draft reply for each comment.
 - The description of your own Pull Request updated when a finding asks for it, with the change named in the summary. A finding about someone else's Pull Request gets a proposed description instead.
 - A recommended resolution for each finding that needs your decision. Reply with the finding and the option you choose, then run the skill again.
+- Reopen a settled product or copy finding by naming its ID. If an approved fix fails, the report keeps the finding active with your chosen resolution for the next attempt.
 - A summary of the changes with their commits, each check and its result, and counts of findings addressed, deferred, and waiting on a decision.
 
 Uncommitted work is stashed while the skill runs and restored at the end.

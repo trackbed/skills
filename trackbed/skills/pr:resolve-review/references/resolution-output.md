@@ -15,6 +15,8 @@ Every `Resolution status:` value is one of the five statuses in `${CLAUDE_PLUGIN
 
 Updates are **in place**: for each processed finding, replace or add its `Resolution status:` and `Action taken:` fields inside the existing entry. When a reopened manual finding is completed, apply the completed-decision replacement required by Step 2d. Findings present in the source but not addressed in this run (severity-filtered, out-of-scope, already processed, or unrelated) stay verbatim — never delete entries. If the source did not exist, create the producer-specific file named above when a recognized marker is present; otherwise create `REVIEW_OVERVIEW.md`.
 
+When an explicitly reopened product or copy finding from `Previous Review Context` is processed and ends `open` or `deferred`, move its updated entry to the active section for its severity. Keep the same ID and lifecycle fields, update the section counts, and leave one copy of the entry. This puts a failed fix with a recorded `Selected resolution` back in ordinary resolution. Leave completed outcomes in history and preserve unprocessed entries in their original sections.
+
 ## External review template
 
 Use this format for each comment:

@@ -127,6 +127,27 @@ setup() {
   assert_required_text "$RESOLVE_REVIEW" 'keep any user-revert approval requirement.'
 }
 
+@test "reopened findings awaiting action move out of history with their retry state" {
+  local output="skills/pr:resolve-review/references/resolution-output.md"
+  assert_required_text "$RESOLVE_REVIEW" 'Record a reopened finding still awaiting action in the active section'
+  assert_required_text "$output" 'is processed and ends `open` or `deferred`, move its updated entry to the active section for its severity.'
+  assert_required_text "$output" 'Keep the same ID and lifecycle fields, update the section counts, and leave one copy of the entry.'
+  assert_required_text "$output" 'Leave completed outcomes in history and preserve unprocessed entries in their original sections.'
+  assert_required_text "$REFERENCE" 'retain its `Action class: manual`, `Selected resolution`, and failed attempt in `Action taken` in the active entry.'
+  assert_required_text "$RESOLVE_REVIEW" 'Apply **Copy revert matching**'
+}
+
+@test "breakdown intake accepts only active product and copy review sections" {
+  local intake="shared/findings/references/findings-intake.md"
+  local section
+  for section in 'Critical Product Issues' 'Important Product Issues' 'Product Suggestions' 'Critical Copy Issues' 'Important Copy Issues' 'Copy Suggestions'; do
+    assert_required_text "$intake" "$section" || return 1
+  done
+  assert_required_text "$intake" 'including inline reports and Product Team Mode'
+  assert_required_text "$intake" 'Exclude entries under `Previous Review Context`, `Reverted by Request`, and the filtered sections'
+  assert_required_text "$intake" 'A report with empty active sections contributes zero findings'
+}
+
 @test "convention and overengineering reviews apply the settled rule" {
   grep -qF "**Treat as settled** a previous \`acknowledged\` or \`skipped\` finding under the shared settled rule" "$CONVENTION"
   grep -qF -- "- X acknowledged or skipped findings settled, not raised again" "$CONVENTION"

@@ -53,3 +53,5 @@ Replace the existing **Resolution status** in place. Add it after the **Recommen
 ## Revert decisions
 
 When at least one finding has been reverted, keep a `## Reverted by Request` section after the regular report sections. Write one list item per decision with the repository-relative file, enclosing component or block, exact original text, and user reason when given. Do not use finding IDs here. Preserve existing decisions even when they are outside a later review's scope.
+
+Include the restored source span and enough surrounding source from the verified reversal to identify the occurrence. Record each reverted occurrence separately, including when identical text appears twice in one component. When rerunning a review, carry the original evidence forward with the decision. Add evidence to a legacy decision only when it can be recovered from the original reverted finding.
