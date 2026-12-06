@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+bats_require_minimum_version 1.5.0
+
 setup() {
 	SCRIPTS="$BATS_TEST_DIRNAME/../skills/session:automate-repeats/scripts"
 	TEST_DIR=$(mktemp -d)
@@ -38,6 +40,106 @@ JSONL
 	grep -qF '"match_count": 1' <<<"$output"
 	grep -qF '"files_matched": 1' <<<"$output"
 	! grep -qF 'sk-abcdefghijklmnopqrstuvwxyz123456' <<<"$output" || false
+}
+
+@test "extract-metadata rejects unknown and abbreviated options" {
+  run python3 "$SCRIPTS/extract-metadata.py" --key debug
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"unrecognized arguments:"*"--key"* ]] || false
+}
+
+@test "extract-metadata rejects misspelled options that contain spaces" {
+  run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" '--keywrod=demo file.jsonl'
+  [ "$status" -eq 2 ]
+  [ -z "$output" ]
+  [[ "$stderr" == *"usage:"*"unrecognized arguments: --keywrod"* ]] || false
+
+  run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" --keyword '--keywrod=demo file.jsonl'
+  [ "$status" -eq 2 ]
+  [ -z "$output" ]
+  [[ "$stderr" == *"usage:"*"unrecognized arguments: --keywrod"* ]] || false
+}
+
+@test "extract-metadata escapes control characters in argument errors" {
+  local argument
+  for argument in $'-export\r\033.jsonl' $'-export\r\033 copy.jsonl'; do
+    run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" "$argument"
+    [ "$status" -eq 2 ]
+    [ -z "$output" ]
+    [[ "$stderr" == *"usage:"*"unrecognized arguments: -export\r\x1b"* ]] || false
+    [[ "$stderr" != *$'\r'* && "$stderr" != *$'\033'* ]] || false
+  done
+}
+
+@test "extract-metadata accepts repeated filters between transcript paths" {
+  write_codex_session
+  sed 's/demo-repo/other repo/g; s/codex-test-session/other-session/g' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/other repo.jsonl"
+  sed 's/demo-repo/excluded-repo/g; s/codex-test-session/excluded-session/g' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/excluded.jsonl"
+
+  run python3 "$SCRIPTS/extract-metadata.py" "$TEST_DIR/codex.jsonl" \
+    --cwd-filter demo-repo '--cwd-filter=other repo' '--keyword=debug the auth' \
+    "$TEST_DIR/other repo.jsonl" "$TEST_DIR/excluded.jsonl"
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'"session": "codex-test-session"'* ]] || false
+  [[ "$output" == *'"session": "other-session"'* ]] || false
+  [[ "$output" != *'"session": "excluded-session"'* ]] || false
+  [[ "$output" == *'"files_processed": 3'* ]] || false
+}
+
+@test "extract-metadata rejects stray positionals" {
+  write_codex_session
+
+  run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" --keyword debug "$TEST_DIR/codex.jsonl" extra
+  [ "$status" -eq 2 ]
+  [ -z "$output" ]
+  [[ "$stderr" == *"usage:"*"expected a .jsonl file"* ]] || false
+}
+
+@test "extract-metadata accepts a literal dash followed by a space" {
+  write_codex_session
+  cd "$TEST_DIR"
+  sed 's/demo-repo/- project/g' codex.jsonl >"./- transcript.jsonl"
+
+  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter '- project' '- transcript.jsonl'
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'"session": "codex-test-session"'* ]] || false
+}
+
+@test "extract-metadata accepts dash-prefixed cwd and keyword values" {
+  write_codex_session
+  sed 's/demo-repo/-archive repo/g; s/Please debug/Please -debug/' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/archive.jsonl"
+
+  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter '-archive repo' --keyword -debug "$TEST_DIR/archive.jsonl"
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'"session": "codex-test-session"'* ]] || false
+  [[ "$output" == *'"match_count": 1'* ]] || false
+}
+
+@test "extract-metadata validates arguments before displaying help" {
+  run python3 "$SCRIPTS/extract-metadata.py" --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"usage:"* ]] || false
+
+  run python3 "$SCRIPTS/extract-metadata.py" --help --key
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"unrecognized arguments: --key"* ]] || false
+}
+
+@test "extract-metadata rejects missing option values" {
+  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter --keyword debug
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"--cwd-filter: expected one argument"* ]] || false
+
+  run python3 "$SCRIPTS/extract-metadata.py" --keyword
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"--keyword: expected one argument"* ]] || false
+
+  run python3 "$SCRIPTS/extract-metadata.py" --keyword=
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"*"--keyword: expected a non-empty value"* ]] || false
 }
 
 @test "extract-skeleton writes redacted scratch output" {

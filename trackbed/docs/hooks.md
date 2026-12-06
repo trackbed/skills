@@ -259,7 +259,7 @@ node scripts/skill-usage.js report --platform codex --since 30d
 node scripts/skill-usage.js report --plugin-version 0.89.0
 ```
 
-`--platform` accepts `claude-code`, `codex`, `unknown` (records with an empty `platform`), or `all` (the default). `--plugin-version` accepts a version, `unknown` (records without one), or `all` (the default); use it to compare how a skill was used before and after a release.
+`--platform` accepts `claude-code`, `codex`, `unknown` (records with an empty `platform`), `all` (the default), and labels set by `TRACKBED_AGENT_PLATFORM` or found in the selected usage file. A label outside those sources is a usage error. `--plugin-version` accepts a version, `unknown` (records without one), or `all` (the default); use it to compare how a skill was used before and after a release.
 
 Every report also checks whether recording has stalled. It compares the records of the last 7 days with the median weekly count of the 8 weeks before them, across the whole usage file and regardless of report filters. When that median is at least 20 and the last 7 days hold under a quarter of it, the report writes a warning to stderr: recording may have stopped, or usage fell. Because the baseline follows the data, the warning catches the start of a gap; after about a month of low counts it stops. The warning never changes the exit status, even with `--strict`. `unrecognizedSkill` records count toward neither side; the skipped-line diagnostics below report them.
 
@@ -274,6 +274,8 @@ Scan Codex sessions the same way:
 ```bash
 node scripts/skill-usage.js scan ~/.codex/sessions --since 30d --json
 ```
+
+For paths beginning with a dash, put all options before `--`, as in `node scripts/skill-usage.js scan --json -- -export.jsonl`.
 
 Scan treats a file whose first line is a Codex `session_meta` record as a Codex rollout and streams it line by line. Only the first `session_meta` classifies the file, because forked threads replay parent history after a second one. Subagent threads (`thread_source` `subagent`, or a `source` object with a `subagent` key) are skipped without reading further. In top-level threads, scan counts explicit invocations in user messages only. It skips injected `# AGENTS.md instructions for` and `<environment_context>` messages and ignores text before the last Conductor `</system_instruction>`. It also ignores developer and assistant messages and the user text that `event_msg` and `compacted` records repeat. Each thread id is one session, and `--since` filters by message timestamp. Large tool output can exceed the 1 MiB line limit, so whole-history Codex scans usually report a few overlong-line diagnostics. Once the Codex hook records events, do not add `scan` totals to `report --platform codex` totals for the same period; both count the same sessions.
 

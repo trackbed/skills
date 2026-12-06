@@ -5,8 +5,8 @@
 # License: MIT, Copyright (c) 2025 Every.
 # Full notice: ../../../scripts/lib/EveryInc-LICENSE
 # Local changes: a Claude cwd, a longer header window that stops once the
-# metadata is complete, path-aware --cwd-filter matching, and a separate count
-# for files without recognizable metadata.
+# metadata is complete, path-aware --cwd-filter matching, strict argument
+# parsing, and a separate count for files without recognizable metadata.
 #
 """Extract session metadata from Claude Code, Codex, and Cursor JSONL files.
 
@@ -31,12 +31,13 @@ discovery already scopes them to the repository's project folders.
 
 from __future__ import annotations
 
+import argparse
 import itertools
 import json
 import os
 import sys
 from datetime import datetime, timezone
-from typing import Dict, Iterable, Iterator, Optional, Sequence
+from typing import Dict, Iterable, Iterator, NoReturn, Optional, Sequence
 
 from pathlib import Path
 
@@ -433,39 +434,82 @@ def process_file(
     return result, diagnostics, "kept"
 
 
-# Parse arguments: files and optional --cwd-filter / --keyword
-files: list[str] = []
-raw_cwd_filters: list[str] = []
-keywords: Optional[list[str]] = None
-args = sys.argv[1:]
-i = 0
-while i < len(args):
-    if args[i] == "--cwd-filter" and i + 1 < len(args):
-        if args[i + 1]:
-            raw_cwd_filters.append(args[i + 1])
-        i += 2
-    elif args[i] == "--keyword" and i + 1 < len(args):
-        keywords = [keyword for keyword in args[i + 1].split(",") if keyword]
-        i += 2
-    elif not args[i].startswith("-"):
-        files.append(args[i])
-        i += 1
-    else:
-        i += 1
+def non_empty(value: str) -> str:
+    if not value:
+        raise argparse.ArgumentTypeError("expected a non-empty value")
+    return value
 
-cwd_filters = expand_cwd_filters(raw_cwd_filters)
 
-if files:
-    # Batch mode: isolate every file so later valid sessions always survive.
+class MetadataArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        printable = "".join(char if char.isprintable() else ascii(char)[1:-1] for char in message)
+        super().error(printable)
+
+
+FILTER_OPTIONS = {"--cwd-filter", "--keyword"}
+
+
+def parse_metadata_args(parser: MetadataArgumentParser, argv: Sequence[str]) -> argparse.Namespace:
+    # Older argparse versions can reinterpret tokens after -- when parsing intermixed arguments.
+    delimiter = argv.index("--") if "--" in argv else len(argv)
+    option_args: list[str] = []
+    for arg in argv[:delimiter]:
+        if (
+            option_args
+            and option_args[-1] in FILTER_OPTIONS
+            and arg.startswith("-")
+            and not arg.startswith("--")
+            and arg != "-h"
+        ):
+            # Attach the value so argparse does not interpret it as a short option.
+            option_args[-1] += f"={arg}"
+            continue
+
+        # argparse can treat an unrecognized option containing a space as a path or value.
+        if arg.startswith("-") and " " in arg and not arg.startswith(("- ", "-- ")):
+            option = arg.partition("=")[0]
+            if option not in FILTER_OPTIONS:
+                parser.error(f"unrecognized arguments: {option}")
+        option_args.append(arg)
+
+    args = parser.parse_intermixed_args(option_args)
+    args.files.extend(argv[delimiter + 1 :])
+    return args
+
+
+parser = MetadataArgumentParser(
+    description="Extract session metadata from JSONL transcripts.",
+    epilog="Use -- before transcript paths that begin with a dash.",
+    allow_abbrev=False,
+    add_help=False,
+)
+parser.add_argument("-h", "--help", action="store_true", help="show this help message and exit")
+parser.add_argument(
+    "--cwd-filter", action="append", type=non_empty, default=[], help="filter batch files by working directory"
+)
+parser.add_argument("--keyword", type=non_empty, help="filter batch files by comma-separated keywords")
+parser.add_argument("files", nargs="*", help="JSONL transcript files (default: read stdin)")
+
+args = parse_metadata_args(parser, sys.argv[1:])
+for filepath in args.files:
+    if not filepath.endswith(".jsonl"):
+        parser.error(f"expected a .jsonl file, got {filepath!r}")
+if args.help:
+    parser.print_help()
+    sys.exit(0)
+
+cwd_filters = expand_cwd_filters(args.cwd_filter)
+keywords = [keyword for keyword in args.keyword.split(",") if keyword] if args.keyword else []
+
+if args.files:
+    # Continue processing the batch after individual transcript read or parse errors.
     processed = 0
     parse_errors = 0
     read_errors = 0
     filtered = 0
     matched = 0
     without_metadata = 0
-    for filepath in files:
-        if not filepath.endswith(".jsonl"):
-            continue
+    for filepath in args.files:
         result, diagnostics, status = process_file(filepath, cwd_filters)
         processed += 1
         if status == "filtered":

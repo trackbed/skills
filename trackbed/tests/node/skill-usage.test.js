@@ -14,9 +14,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * @param {string[]} args
  * @param {NodeJS.ProcessEnv} [env]
+ * @param {string} [cwd]
  */
-function runUsage(args, env) {
+function runUsage(args, env, cwd) {
   return spawnSync(process.execPath, [SCRIPT, ...args], {
+    cwd,
     encoding: "utf8",
     env: env ? { ...process.env, ...env } : process.env,
     maxBuffer: 5 * MIB,
@@ -165,6 +167,192 @@ function assertBoundedRss(result, expectedStatus = 0) {
     `expected peak RSS below 256 MiB, got ${peakRssBytes / MIB} MiB`,
   );
 }
+
+test("rejects invalid CLI arguments with usage before producing output", () => {
+  const cases = [
+    { args: ["record", "--json"], error: /Unknown option for record: --json/ },
+    {
+      args: ["report", "--sine", "30d"],
+      error: /Unknown option for report: --sine/,
+    },
+    {
+      args: ["scan", "transcript.jsonl", "--file=usage.jsonl"],
+      error: /Unknown option for scan: --file/,
+    },
+    {
+      args: ["cost", "--platform=codex"],
+      error: /Unknown option for cost: --platform/,
+    },
+    {
+      args: ["decisions", "--limit", "1"],
+      error: /Unknown option for decisions: --limit/,
+    },
+    { args: ["report", "30d"], error: /Unexpected argument for report: 30d/ },
+    { args: ["record", "--file"], error: /Missing value for --file/ },
+    {
+      args: ["report", "--since", "--json"],
+      error: /Missing value for --since/,
+    },
+    { args: ["report", "--since="], error: /Missing value for --since/ },
+    {
+      args: ["scan", "--json"],
+      error: /scan requires at least one file or directory path/,
+    },
+    {
+      args: ["scan", "--file", "--", "transcript.jsonl"],
+      error: /Unknown option for scan: --file/,
+    },
+    {
+      args: ["report", "--file", "--json"],
+      error: /Missing value for --file/,
+    },
+    {
+      args: ["report", "--json=true"],
+      error: /Unknown option for report: --json/,
+    },
+  ];
+
+  for (const { args, error } of cases) {
+    const result = runUsage(args);
+    assert.equal(result.status, 1, args.join(" "));
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, error);
+    assert.match(result.stderr, /^Usage:/m);
+  }
+});
+
+test("scan treats arguments after -- as literal paths", async (t) => {
+  const root = await tempDir(t);
+  const files = ["-export.jsonl", "--file=transcript.jsonl"];
+  const content = "<command-name>/trackbed:qa</command-name>";
+  for (const [index, file] of files.entries()) {
+    await writeUsageLines(path.join(root, file), [
+      { type: "user", session_id: `s${index}`, message: { content } },
+    ]);
+  }
+
+  const result = runUsage(["scan", "--json", "--", ...files], undefined, root);
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  const [row] = JSON.parse(result.stdout);
+  assert.equal(row.skill, "trackbed:qa");
+  assert.equal(row.total, 2);
+});
+
+test("report accepts a dash-prefixed path as a split --file value", async (t) => {
+  const root = await tempDir(t);
+  const file = "-usage.jsonl";
+  await writeUsageLines(path.join(root, file), [
+    {
+      recordedAt: "2026-07-01T10:00:00.000Z",
+      sessionId: "s1",
+      skill: "trackbed:qa",
+      kind: "explicit",
+    },
+  ]);
+
+  const result = runUsage(
+    ["report", "--file", file, "--json"],
+    undefined,
+    root,
+  );
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  const [row] = JSON.parse(result.stdout);
+  assert.equal(row.skill, "trackbed:qa");
+  assert.equal(row.total, 1);
+});
+
+test("escapes control characters in CLI usage errors", () => {
+  const invalidPath = "-export\r\u001b\u009b.jsonl";
+  const result = runUsage(["scan", invalidPath, "--json"]);
+
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.match(
+    result.stderr,
+    /Unknown option for scan: -export\\u000d\\u001b\\u009b\.jsonl/,
+  );
+  assert.match(result.stderr, /^Usage:/m);
+  assert.ok(!result.stderr.includes(invalidPath));
+});
+
+test("report accepts the documented platform filters", async (t) => {
+  const root = await tempDir(t);
+  const usageFile = path.join(root, "usage.jsonl");
+  await writeUsageLines(
+    usageFile,
+    ["claude-code", "codex", ""].map((platform, index) => ({
+      recordedAt: "2026-07-01T10:00:00.000Z",
+      sessionId: `session-${index}`,
+      skill: "trackbed:qa",
+      kind: "explicit",
+      platform,
+    })),
+  );
+
+  for (const platform of ["claude-code", "codex", "unknown", "all"]) {
+    const result = runUsage([
+      "report",
+      `--file=${usageFile}`,
+      `--platform=${platform}`,
+      "--json",
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const [row] = JSON.parse(result.stdout);
+    assert.equal(row.total, platform === "all" ? 3 : 1, platform);
+  }
+});
+
+test("report filters stored custom platforms and rejects unknown labels", async (t) => {
+  const root = await tempDir(t);
+  const usageFile = path.join(root, "usage.jsonl");
+  await writeUsageLines(
+    usageFile,
+    ["custom", "codex"].map((platform) => ({
+      recordedAt: "2026-07-01T10:00:00.000Z",
+      sessionId: platform,
+      skill: "trackbed:qa",
+      kind: "explicit",
+      platform,
+    })),
+  );
+  const report = ["report", "--file", usageFile, "--json"];
+  const env = { TRACKBED_AGENT_PLATFORM: "" };
+
+  const stored = runUsage([...report, "--platform", "custom"], env);
+  assert.equal(stored.status, 0, stored.stderr);
+  assert.equal(JSON.parse(stored.stdout)[0].total, 1);
+
+  const outsideWindow = runUsage(
+    [...report, "--platform=custom", "--since=2026-07-02"],
+    env,
+  );
+  assert.equal(outsideWindow.status, 0, outsideWindow.stderr);
+  assert.deepEqual(JSON.parse(outsideWindow.stdout), []);
+
+  for (const platformArgs of [
+    ["--platform", "cursor"],
+    ["--platform=cursor", "--platform=codex"],
+  ]) {
+    const unknown = runUsage([...report, ...platformArgs], env);
+    assert.equal(unknown.status, 1, unknown.stderr);
+    assert.equal(unknown.stdout, "");
+    assert.match(unknown.stderr, /Unknown platform: cursor/);
+    assert.match(unknown.stderr, /^Usage:/m);
+  }
+});
+
+test("report accepts the configured platform before any records use it", async (t) => {
+  const root = await tempDir(t);
+  const usageFile = path.join(root, "usage.jsonl");
+  await writeUsageLines(usageFile, []);
+
+  const result = runUsage(
+    ["report", "--file", usageFile, "--platform", "custom", "--json"],
+    { TRACKBED_AGENT_PLATFORM: "custom" },
+  );
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  assert.deepEqual(JSON.parse(result.stdout), []);
+});
 
 test("report preserves valid JSON output byte-for-byte", async (t) => {
   const root = await tempDir(t);

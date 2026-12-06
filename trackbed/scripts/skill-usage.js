@@ -6,6 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const {
+  PLATFORM_CLAUDE_CODE,
   PLATFORM_CODEX,
   asRecord,
   detectPlatform,
@@ -67,16 +68,51 @@ const SCAN_PRUNED_DIRS = new Set([
   "node_modules",
 ]);
 
+/** @satisfies {Record<string, {options: Exclude<keyof ParsedArgs, "paths">[], run: (args: ParsedArgs) => void | Promise<void>}>} */
+const COMMANDS = {
+  record: { options: ["file"], run: record },
+  report: {
+    options: [
+      "file",
+      "since",
+      "kind",
+      "platform",
+      "plugin-version",
+      "json",
+      "limit",
+      "strict",
+    ],
+    run: report,
+  },
+  scan: { options: ["since", "json", "limit", "strict"], run: scan },
+  cost: {
+    options: ["file", "projects", "since", "json", "limit", "strict"],
+    run: cost,
+  },
+  decisions: {
+    options: [
+      "file",
+      "projects",
+      "since",
+      "until",
+      "plugin-version",
+      "json",
+      "strict",
+    ],
+    run: decisions,
+  },
+};
+
 /**
  * @typedef {Object} ParsedArgs
- * @property {string[]} _
+ * @property {string[]} paths
  * @property {boolean} [json]
  * @property {string} [file]
  * @property {string} [since]
  * @property {string} [until]
  * @property {string} [kind]
- * @property {string} [platform]
- * @property {string} [pluginVersion]
+ * @property {string[]} [platform]
+ * @property {string} [plugin-version]
  * @property {string} [limit]
  * @property {string} [projects]
  * @property {boolean} [strict]
@@ -124,36 +160,42 @@ async function main() {
     command === "--help" ||
     command === "-h"
   ) {
+    if (args.length > 0) {
+      printUsageError(`Unexpected argument for ${command}: ${args[0]}`);
+      return;
+    }
     printHelp(0);
     return;
   }
 
-  if (command === "record") {
-    record(args);
+  const selected = Object.entries(COMMANDS).find(
+    ([name]) => name === command,
+  )?.[1];
+  if (!selected) {
+    printUsageError(`Unknown command: ${command}`);
     return;
   }
 
-  if (command === "report") {
-    await report(args);
+  let parsed;
+  try {
+    parsed = parseArgs(command, args, selected.options);
+  } catch (error) {
+    printUsageError(error instanceof Error ? error.message : String(error));
     return;
   }
+  await selected.run(parsed);
+}
 
-  if (command === "scan") {
-    await scan(args);
-    return;
-  }
+/** @param {string} value */
+function escapeControlCharacters(value) {
+  return value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (character) => {
+    return "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0");
+  });
+}
 
-  if (command === "cost") {
-    await cost(args);
-    return;
-  }
-
-  if (command === "decisions") {
-    await decisions(args);
-    return;
-  }
-
-  console.error(`Unknown command: ${command}`);
+/** @param {string} message */
+function printUsageError(message) {
+  console.error(escapeControlCharacters(message));
   printHelp(1);
 }
 
@@ -161,8 +203,8 @@ async function main() {
 function printHelp(exitCode) {
   const help = `Usage:
   scripts/skill-usage.js record [--file <path>]
-  scripts/skill-usage.js report [--file <path>] [--since <duration|date>] [--kind <explicit|tool|all>] [--platform <claude-code|codex|unknown|all>] [--plugin-version <version|unknown|all>] [--json] [--limit <n>] [--strict]
-  scripts/skill-usage.js scan <file-or-dir...> [--since <duration|date>] [--json] [--limit <n>] [--strict]
+  scripts/skill-usage.js report [--file <path>] [--since <duration|date>] [--kind <explicit|tool|all>] [--platform <label>] [--plugin-version <version|unknown|all>] [--json] [--limit <n>] [--strict]
+  scripts/skill-usage.js scan [--since <duration|date>] [--json] [--limit <n>] [--strict] [--] <file-or-dir...>
   scripts/skill-usage.js cost [--file <path>] [--projects <dir>] [--since <duration|date>] [--json] [--limit <n>] [--strict]
   scripts/skill-usage.js decisions [--file <path>] [--projects <dir>] [--since <duration|date>] [--until <duration|date>] [--plugin-version <version|unknown|all>] [--json] [--strict]
 
@@ -174,6 +216,11 @@ counters. Use --strict to return a non-zero status when diagnostics occur.
 JSONL inputs stream incrementally with individual records limited to 1 MiB.
 Whole-document JSON and plaintext compatibility input is limited to 1 MiB
 per file.
+
+Pass -- before scan paths that start with a dash.
+
+Report platform labels include claude-code, codex, unknown, all, and labels
+from TRACKBED_AGENT_PLATFORM or records in the selected usage file.
 
 Report warns on stderr when the last 7 days hold under a quarter of the
 weekly median of the 8 weeks before them: recording may have stopped.
@@ -202,91 +249,62 @@ Examples:
 `;
   const stream = exitCode === 0 ? process.stdout : process.stderr;
   stream.write(help);
-  process.exit(exitCode);
+  process.exitCode = exitCode;
 }
 
 /**
+ * @param {string} command
  * @param {string[]} args
+ * @param {Exclude<keyof ParsedArgs, "paths">[]} options
  * @returns {ParsedArgs}
  */
-function parseArgs(args) {
+function parseArgs(command, args, options) {
   /** @type {ParsedArgs} */
-  const parsed = { _: [] };
+  const parsed = { paths: [] };
+  let pathsOnly = false;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
-    if (arg === "--json") {
-      parsed.json = true;
+    if (command === "scan" && arg === "--" && !pathsOnly) {
+      pathsOnly = true;
       continue;
     }
-    if (arg === "--strict") {
-      parsed.strict = true;
+    if (pathsOnly || !arg.startsWith("-")) {
+      if (command !== "scan" || !arg) {
+        throw new Error(`Unexpected argument for ${command}: ${arg}`);
+      }
+      parsed.paths.push(arg);
       continue;
     }
-    if (arg === "--file") {
-      parsed.file = args[++i];
+
+    const separator = arg.indexOf("=");
+    const name = separator === -1 ? arg : arg.slice(0, separator);
+    const option = options.find((key) => `--${key}` === name);
+    const isSwitch = option === "json" || option === "strict";
+    if (!option || (isSwitch && separator !== -1)) {
+      throw new Error(`Unknown option for ${command}: ${name}`);
+    }
+    if (isSwitch) {
+      parsed[option] = true;
       continue;
     }
-    if (arg.startsWith("--file=")) {
-      parsed.file = arg.slice("--file=".length);
+
+    const value = separator === -1 ? args[++i] : arg.slice(separator + 1);
+    const isPathOption = option === "file" || option === "projects";
+    const optionPrefix = isPathOption ? "--" : "-";
+    if (
+      !value ||
+      (separator === -1 && (value.startsWith(optionPrefix) || value === "-h"))
+    ) {
+      throw new Error(`Missing value for ${name}`);
+    }
+    if (option === "platform") {
+      (parsed.platform ??= []).push(value);
       continue;
     }
-    if (arg === "--since") {
-      parsed.since = args[++i];
-      continue;
-    }
-    if (arg.startsWith("--since=")) {
-      parsed.since = arg.slice("--since=".length);
-      continue;
-    }
-    if (arg === "--until") {
-      parsed.until = args[++i];
-      continue;
-    }
-    if (arg.startsWith("--until=")) {
-      parsed.until = arg.slice("--until=".length);
-      continue;
-    }
-    if (arg === "--kind") {
-      parsed.kind = args[++i];
-      continue;
-    }
-    if (arg.startsWith("--kind=")) {
-      parsed.kind = arg.slice("--kind=".length);
-      continue;
-    }
-    if (arg === "--platform") {
-      parsed.platform = args[++i];
-      continue;
-    }
-    if (arg.startsWith("--platform=")) {
-      parsed.platform = arg.slice("--platform=".length);
-      continue;
-    }
-    if (arg === "--plugin-version") {
-      parsed.pluginVersion = args[++i];
-      continue;
-    }
-    if (arg.startsWith("--plugin-version=")) {
-      parsed.pluginVersion = arg.slice("--plugin-version=".length);
-      continue;
-    }
-    if (arg === "--limit") {
-      parsed.limit = args[++i];
-      continue;
-    }
-    if (arg.startsWith("--limit=")) {
-      parsed.limit = arg.slice("--limit=".length);
-      continue;
-    }
-    if (arg === "--projects") {
-      parsed.projects = args[++i];
-      continue;
-    }
-    if (arg.startsWith("--projects=")) {
-      parsed.projects = arg.slice("--projects=".length);
-      continue;
-    }
-    parsed._.push(arg);
+    parsed[option] = value;
+  }
+  if (command === "scan" && parsed.paths.length === 0) {
+    throw new Error("scan requires at least one file or directory path");
   }
   return parsed;
 }
@@ -310,9 +328,8 @@ function readStdin() {
   return fs.readFileSync(0, "utf8");
 }
 
-/** @param {string[]} args */
-function record(args) {
-  const parsed = parseArgs(args);
+/** @param {ParsedArgs} parsed */
+function record(parsed) {
   let inputText;
   try {
     inputText = readStdin();
@@ -714,15 +731,14 @@ function appendJsonLines(file, records) {
   fs.appendFileSync(file, lines, { mode: 0o600 });
 }
 
-/** @param {string[]} args */
-async function report(args) {
-  const parsed = parseArgs(args);
+/** @param {ParsedArgs} parsed */
+async function report(parsed) {
+  const platform = parsed.platform?.at(-1) ?? "all";
   const file = usageFile(parsed);
   const since = parseSince(parsed.since);
   const kind = parsed.kind || "all";
-  const platform = parsed.platform || "all";
   const recordedPlatform = platform === "unknown" ? "" : platform;
-  const pluginVersion = parsed.pluginVersion || "all";
+  const pluginVersion = parsed["plugin-version"] || "all";
   const recordedPluginVersion =
     pluginVersion === "unknown" ? "" : pluginVersion;
   const limit = parsed.limit == null ? null : Number(parsed.limit);
@@ -733,6 +749,17 @@ async function report(args) {
   if (limit != null && (!Number.isInteger(limit) || limit < 1)) {
     throw new Error(`Invalid --limit value: ${parsed.limit}`);
   }
+
+  const knownPlatforms = [
+    "all",
+    "unknown",
+    PLATFORM_CLAUDE_CODE,
+    PLATFORM_CODEX,
+    trackbedSetting(process.env, "TRACKBED_AGENT_PLATFORM"),
+  ];
+  const unseenPlatforms = new Set(
+    parsed.platform?.filter((label) => !knownPlatforms.includes(label)),
+  );
 
   /** @param {UsageRecord | UnrecognizedUsageRecord} record */
   const selected = (record) => {
@@ -763,17 +790,24 @@ async function report(args) {
     file,
     diagnostics,
     (record) => {
+      unseenPlatforms.delete(record.platform);
       countRecordWeek(weeklyCounts, now, record.recordedAt);
       if (selected(record)) addUsageRecord(accumulator, record);
     },
     !usesExplicitFile,
     (record) => {
+      unseenPlatforms.delete(record.platform);
       if (!selected(record)) return;
       unrecognizedEvents += 1;
       // The recorder appends in order, so the last match is the latest.
       latestUnrecognizedSkill = record.unrecognizedSkill;
     },
   );
+  const unknownPlatform = unseenPlatforms.values().next().value;
+  if (unknownPlatform !== undefined) {
+    printUsageError(`Unknown platform: ${unknownPlatform}`);
+    return;
+  }
   recordUnrecognizedSkillEvents(
     diagnostics,
     file,
@@ -796,15 +830,11 @@ async function report(args) {
   applyStrictMode(parsed, diagnostics);
 }
 
-/** @param {string[]} args */
-async function scan(args) {
-  const parsed = parseArgs(args);
+/** @param {ParsedArgs} parsed */
+async function scan(parsed) {
   const since = parseSince(parsed.since);
   const limit = parsed.limit == null ? null : Number(parsed.limit);
 
-  if (parsed._.length === 0) {
-    throw new Error("scan requires at least one file or directory path");
-  }
   if (limit != null && (!Number.isInteger(limit) || limit < 1)) {
     throw new Error(`Invalid --limit value: ${parsed.limit}`);
   }
@@ -812,7 +842,7 @@ async function scan(args) {
   const diagnostics = createDiagnostics();
   const accumulator = createUsageAccumulator();
   const visited = { directories: new Set(), files: new Set() };
-  for (const entry of parsed._) {
+  for (const entry of parsed.paths) {
     for await (const file of scanPath(
       path.resolve(entry),
       diagnostics,
@@ -835,7 +865,7 @@ async function scan(args) {
     summary,
     diagnostics,
     parsed.json,
-    parsed._.join(","),
+    parsed.paths.join(","),
     since,
     "explicit",
     "all",
@@ -844,11 +874,10 @@ async function scan(args) {
   applyStrictMode(parsed, diagnostics);
 }
 
-/** @param {string[]} args */
-async function cost(args) {
+/** @param {ParsedArgs} parsed */
+async function cost(parsed) {
   // Loaded here so the per-prompt `record` hook path never pays for it.
   const costReport = require("./lib/skill-usage-cost");
-  const parsed = parseArgs(args);
   const file = usageFile(parsed);
   const since = parseSince(parsed.since);
   const limit = parsed.limit == null ? null : Number(parsed.limit);
@@ -895,17 +924,16 @@ async function cost(args) {
   applyStrictMode(parsed, diagnostics);
 }
 
-/** @param {string[]} args */
-async function decisions(args) {
+/** @param {ParsedArgs} parsed */
+async function decisions(parsed) {
   // Loaded here so the per-prompt `record` hook path never pays for them.
   const decisionReport = require("./lib/skill-usage-decision-requests");
   const { indexTranscripts } = require("./lib/skill-usage-cost");
-  const parsed = parseArgs(args);
   const file = usageFile(parsed);
   const filters = {
     since: parseSince(parsed.since),
     until: parseSince(parsed.until, "--until"),
-    pluginVersion: parsed.pluginVersion || "all",
+    pluginVersion: parsed["plugin-version"] || "all",
   };
   const projectsDir = path.resolve(
     parsed.projects || path.join(claudeConfigDir(), "projects"),
@@ -1762,7 +1790,7 @@ function renderTable(rows, file, since, kind, platform, pluginVersion) {
     `file=${file}`,
     since ? `since=${since.toISOString()}` : null,
     kind !== "all" ? `kind=${kind}` : null,
-    platform !== "all" ? `platform=${platform}` : null,
+    platform !== "all" ? `platform=${escapeControlCharacters(platform)}` : null,
     pluginVersion !== "all" ? `pluginVersion=${pluginVersion}` : null,
   ].filter(Boolean);
 
