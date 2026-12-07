@@ -842,23 +842,23 @@ file_mode() {
     grep -qF "references/abort-and-rollback.md" "$create"
     grep -qF "references/confirmation-and-creation.md" "$create"
     grep -qF "## Step 3.5: Reject an Existing Pull Request" "$create"
-    grep -qF "Inspect the agent-tracked value directly" "$create"
-    grep -qF "Require the whole string to match \`[A-Za-z0-9][A-Za-z0-9._/-]*\`" "$create"
-    grep -qF "git check-ref-format --branch \"{feature-branch}\"" "$create"
-    grep -qF "env GH_PROMPT_DISABLED=1 gh pr list --head \"{feature-branch}\" --state open" "$create"
-    grep -qF "errors are blockers, not evidence that no Pull Request exists" "$create"
+    grep -qF "Step 3.5 in \`references/branch-and-platform-handling.md\`" "$create"
+    grep -qF "Steps 4.1–4.3 of \`references/pre-validation-checks.md\`" "$create"
+    grep -qF "Require the whole string to match \`[A-Za-z0-9][A-Za-z0-9._/-]*\`" "$branch"
+    grep -qF "errors are blockers, as are malformed responses" "$branch"
     grep -qF "scripts/validate-branch-name.sh" "$branch"
     grep -qF "capture it as pinned \`{base-ref}\`" "$branch"
     grep -qF "pass \`{base-source-ref}\`, \`{base-ref}\`, and \`{base-branch}\` unchanged to both downstream skills" "$branch"
-    grep -qF "git status --porcelain --untracked-files=all" "$create"
+    grep -qF "git status --porcelain --untracked-files=all" "$preflight"
+    grep -qF "git rev-list --count \"{base-ref}..HEAD\"" "$preflight"
     grep -qF "scripts/verify-clean-worktree.sh" "$create"
     grep -qF "scripts/verify-clean-worktree.sh" "$confirmation"
     grep -qF "headRefOid" "$confirmation"
     grep -qF "equal \`{publication-head}\` exactly" "$confirmation"
 
-    branch_validation_line=$(grep -nF "Inspect the agent-tracked value directly" "$create" | cut -d: -f1)
-    git_validation_line=$(grep -nF "git check-ref-format --branch \"{feature-branch}\"" "$create" | cut -d: -f1)
-    existing_pr_query_line=$(grep -nF "env GH_PROMPT_DISABLED=1 gh pr list --head \"{feature-branch}\" --state open" "$create" | cut -d: -f1)
+    branch_validation_line=$(grep -nF "Apply the ref trust boundary above to \`{feature-branch}\`" "$branch" | cut -d: -f1)
+    git_validation_line=$(grep -nF "git check-ref-format --branch \"{feature-branch}\"" "$branch" | cut -d: -f1)
+    existing_pr_query_line=$(grep -nF "env GH_PROMPT_DISABLED=1 gh pr list --head \"{feature-branch}\" --state open" "$branch" | cut -d: -f1)
     [ "$branch_validation_line" -lt "$git_validation_line" ]
     [ "$git_validation_line" -lt "$existing_pr_query_line" ]
 
@@ -1172,10 +1172,10 @@ EOF
     grep -qF "rerun the helper with the same flags plus \`--feature-branch \"{validated-candidate}\"\`" "$create"
     grep -qF "starting at \"If they differ, freeze the one effective push endpoint\"" "$create"
     grep -qF "If they differ, freeze the one effective push endpoint" "$branch"
-    grep -qF "read \`references/pre-validation-checks.md\` only to word the error" "$create"
+    grep -qF "Use the matching step reference for error and recovery guidance." "$create"
     grep -qF "rerun the helper to capture the rebased entry state" "$create"
     grep -qF "apply any protected, workbench, or production branch named in repository instructions" "$create"
-    grep -qF "scripts/pr-create-preflight.py\` performs these checks" "$prevalidation"
+    grep -qF "scripts/pr-create-preflight.py\` performs the repository and change detection checks" "$prevalidation"
     grep -qF "scripts/pr-create-preflight.py\` performs entry capture" "$branch"
     ! grep -qF ".git/rebase-merge" "$prevalidation" || exit 1
     ! grep -qF ".git/MERGE_HEAD" "$prevalidation" || exit 1

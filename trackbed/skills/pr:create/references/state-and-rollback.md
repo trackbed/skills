@@ -82,7 +82,7 @@ After either mode-specific baseline succeeds, initialize state:
 
 ### 5.2 Decide Uncommitted Changes
 
-If `git status --porcelain` (from Step 4.1) reported no output, continue with the initialized state above.
+If the preflight helper's `{worktree-status}` is empty, continue with the initialized state above.
 
 If uncommitted changes are present and `AUTO_MODE=true`, do not prompt. Select **Commit and include** and execute that path below. Auto mode treats all current tracked, untracked, and unignored working-tree changes as work to include in the PR; the temporary commit makes them available to `trackbed:git:recreate-commits`. This is the only valid disposition in `REMOTE_APPEND_MODE`.
 

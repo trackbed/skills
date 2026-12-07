@@ -1,6 +1,6 @@
 # Branch and Base Selection
 
-Use this reference for `/trackbed:pr:create` Steps 2–3. This phase selects and validates `{base-source-ref}`, pinned `{base-ref}`, `{base-branch}`, and `{feature-branch}` without creating, deleting, or switching branches. It also captures `{observed-origin-oid}` as either `<absent>` or one authoritative remote tip. Step 5 owns the only branch-creation mutation after all pre-mutation checks pass; an existing remote is classified here without rewriting published history.
+Use this reference for `/trackbed:pr:create` Steps 2–3.5. This phase selects and validates `{base-source-ref}`, pinned `{base-ref}`, `{base-branch}`, and `{feature-branch}` without creating, deleting, or switching branches. It also captures `{observed-origin-oid}` as either `<absent>` or one authoritative remote tip. Step 5 owns the only branch-creation mutation after all pre-mutation checks pass; an existing remote is classified here without rewriting published history.
 
 `scripts/pr-create-preflight.py` performs entry capture, base resolution and pinning, the ref trust boundary for the current or supplied branch, the protected-branch guard, Linear ID extraction, the local and `git ls-remote` classification below, and records `{branch-action}`. Read this reference to name a new feature branch after `feature_branch_required` ("Detached HEAD or currently on the base"), to classify a differing existing remote after `remote_classification_required` (from "If they differ, freeze the one effective push endpoint"), and for the rebase-first branch guard. The rules below remain the helper's contract.
 
@@ -186,4 +186,18 @@ Require the remote query to succeed. Accept only empty output or one line whose 
 - If the remote ref is absent and `{feature-branch}` equals the already-current validated branch, record `{branch-action}=use-current`.
 - If neither local nor remote ref exists, record `{branch-action}=create-from-entry-head`. Do not create it yet.
 
-Step 3.5 now checks GitHub for an existing Pull Request using the validated selected name. Step 4 checks that the entry `HEAD` or worktree has changes, applies the clean-tree gate to non-rewriting existing-remote modes, and may route dirty auto-mode work to guarded remote append. Step 5 repeats the authoritative remote-absence check only for fresh-remote rewrite paths, revalidates the captured remote OID before append preparation, and creates `{feature-branch}` directly from `{entry-commit}` when required.
+Step 4.4 applies the clean-tree gate to non-rewriting existing-remote modes and may route dirty auto-mode work to guarded remote append. Step 5 repeats the authoritative remote-absence check only for fresh-remote rewrite paths, revalidates the captured remote OID before append preparation, and creates `{feature-branch}` directly from `{entry-commit}` when required.
+
+## Step 3.5: Reject an Existing Pull Request
+
+Apply the ref trust boundary above to `{feature-branch}` before state capture, history rewriting, or any shell interpolation.
+
+After the allowlist passes, the branch validator requires `git check-ref-format --branch "{feature-branch}"` to succeed.
+
+The preflight helper queries GitHub with the validated value:
+
+```bash
+env GH_PROMPT_DISABLED=1 gh pr list --head "{feature-branch}" --state open --limit 100 --json number,url,state,headRefName
+```
+
+The helper accepts a successful empty list. Authentication, network, repository, rate-limit, and API errors are blockers, as are malformed responses. If an open Pull Request exists, stop and report its URL from `details.urls`. Update it directly or use `trackbed:pr:fix-ci --no-consolidate`.

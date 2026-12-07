@@ -73,8 +73,8 @@ The fresh-remote and remote-append paths invoke Steps 6 and 7 via the Skill tool
 ## References
 
 - `scripts/pr-create-preflight.py` runs Steps 1–4.5 and queries protected branches through `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh`. See `## Preflight Helper`.
-- `references/pre-validation-checks.md` — Step 1: repository safety checks the helper performs; read only to word a Step 1 blocker.
-- `references/branch-and-platform-handling.md` — Steps 2–3: entry-state capture, immutable-base resolution, ref validation, mutation-free feature-branch selection, and authoritative remote-tip classification. The helper performs the mechanical parts; read it to name a new feature branch, to classify a differing existing remote, or for the rebase-first branch guard.
+- `references/pre-validation-checks.md` — Steps 1 and 4.1–4.3: repository safety and change detection checks. Read for blocker guidance.
+- `references/branch-and-platform-handling.md` — Steps 2–3.5: base and branch selection, remote classification, and the open Pull Request check. Read when naming a branch, classifying an existing remote, applying the rebase-first branch guard, or reporting an open Pull Request blocker.
 - `references/state-and-rollback.md` — Steps 5 and 9.0: state capture, stash handling, excluded-work restoration.
 - `references/abort-and-rollback.md` — Step 10: abort and rollback; read only when Step 10 runs.
 - `references/evidence-attachments.md` — Step 4.6 and the Step 7.2 evidence collection: stage `--attach` files and collect captured screenshots and videos.
@@ -134,7 +134,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/pr:create/scripts/pr-create-preflight.py" 
 The helper is read-only apart from the base fetch the shared resolver performs: it never creates branches, commits, stashes, pushes, or changes configuration, and never prints the origin URL. It prints one JSON document; parse it as JSON and never `eval` or source it. Use its `facts` as the agent-tracked values for the rest of the invocation: `entry_branch` (`null` means `<detached>`) as `{entry-branch}`, `entry_commit` as `{entry-commit}`, `base_source_ref` as `{base-source-ref}`, `base_ref` as `{base-ref}`, `base_branch` as `{base-branch}`, `feature_branch` as `{feature-branch}`, `linear_issue_id` as `{linear-issue-id}`, `observed_origin_oid` (`null` means `<absent>`) as `{observed-origin-oid}`, `branch_action` as `{branch-action}`, and `worktree_status` as `{worktree-status}`. Initialize `{feature-branch-created}=false`. Route on `status`:
 
 - `ok` (exit 0) — Steps 1–4.5 passed. `remote_mode` `fresh` sets `FRESH_REMOTE_MODE=true`; `recovery` sets `REMOTE_RECOVERY_MODE=true`. Continue through the artifact and evidence staging steps before Step 5.
-- `blocked` (exit 1) — stop and report `reason`, `message`, and `details`. For a Step 1 reason, read `references/pre-validation-checks.md` only to word the error and its recovery steps.
+- `blocked` (exit 1) — stop and report `reason`, `message`, and `details`. Use the matching step reference for error and recovery guidance.
 - `feature_branch_required` (exit 3) — the entry is detached or on `{base-branch}`. Name a branch from `facts.changed_paths` or the Linear issue per "Detached HEAD or currently on the base" in `references/branch-and-platform-handling.md`, apply its ref trust boundary, then rerun the helper with the same flags plus `--feature-branch "{validated-candidate}"`.
 - `remote_classification_required` (exit 3) — origin already has the current branch and every other check, including Step 4.5, passed. When `branch_action` is `null`, the remote tip differs from `{entry-commit}`: classify it with the frozen-endpoint procedure in `references/branch-and-platform-handling.md`, starting at "If they differ, freeze the one effective push endpoint". When it is `reuse-existing-exact-tip`, the tip matches but auto mode must include dirty work. Then finalize the mode in Step 4.4.
 - `error` (exit 2), or missing or malformed output — stop and report it; never guess the state.
@@ -145,13 +145,13 @@ The helper's protected-branch guard covers `main`, `master`, `trackbed.baseBranc
 
 ## Step 1: Pre-Validation
 
-The helper performs the checks in `references/pre-validation-checks.md` (GitHub CLI install/authentication, git repo, merge conflicts, a rebase, merge, cherry-pick, or revert in progress, remote configuration) and blocks on any failure.
+The helper runs the repository checks in `references/pre-validation-checks.md`.
 
 ---
 
 ## Steps 2-3: Branch Handling
 
-The helper performs the mechanical parts of `references/branch-and-platform-handling.md`: it captures `{entry-branch}` / `{entry-commit}`, runs `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh` to resolve one validated remote `{base-source-ref}`, pins its full commit OID as immutable `{base-ref}`, retains `{base-branch}` as metadata, validates the current or supplied `{feature-branch}`, captures `{observed-origin-oid}`, and records `{branch-action}` without creating, deleting, or switching branches. Keep these values for the entire invocation.
+The helper uses `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh` and captures the facts described in `references/branch-and-platform-handling.md`. Keep those facts for the entire invocation.
 
 If `ARTIFACT_SPECS` is non-empty, follow “Stage Explicit Artifacts” in `references/pr-artifacts.md` with `${CLAUDE_PLUGIN_ROOT}/scripts/pr-artifacts.py` after preflight and before the optional rebase. Stop on any rejection.
 
@@ -167,64 +167,13 @@ Synced Conductor workspace boundary contract (keep aligned across git-mutating w
 
 ## Step 3.5: Reject an Existing Pull Request
 
-The helper performs this step with the rules below; they remain its contract and apply to any branch you name before a rerun.
-
-After branch handling selects `{feature-branch}`, revalidate it before state capture, history rewriting, or any shell command in this file that interpolates it. The branch reference already requires the same boundary before its own commands; this is defense in depth.
-
-Inspect the agent-tracked value directly. Require the whole string to match `[A-Za-z0-9][A-Za-z0-9._/-]*`; reject a leading `-`, whitespace, shell metacharacters, or any other character outside that allowlist.
-
-Only after that check passes, run `git check-ref-format --branch "{feature-branch}"` and require it to succeed. This intentionally conservative boundary may reject an unusual Git-valid branch rather than execute an untrusted branch value.
-
-With the validated value, query GitHub:
-
-```bash
-env GH_PROMPT_DISABLED=1 gh pr list --head "{feature-branch}" --state open --limit 100 --json number,url,state,headRefName
-```
-
-Require this command to succeed. Authentication, network, repository, rate-limit, and API errors are blockers, not evidence that no Pull Request exists. Continue only when the successful response is an empty list. If an open Pull Request exists, stop and report its URL; update it directly or use `trackbed:pr:fix-ci --no-consolidate` instead of running the creation workflow.
+The helper checks for an open Pull Request under Step 3.5 in `references/branch-and-platform-handling.md`. Follow that section's ref trust boundary for every selected feature branch.
 
 ---
 
 ## Step 4: Changes Detection
 
-The helper performs Steps 4.1–4.3, reports `worktree_status` and `ahead_count`, and blocks with `no_changes` when both are empty.
-
-### 4.1 Check for Uncommitted Changes
-
-```bash
-if ! WORKTREE_STATUS=$(git status --porcelain --untracked-files=all); then
-  echo "Could not inspect the working tree; stop before preparing the Pull Request." >&2
-  exit 1
-fi
-printf '%s\n' "$WORKTREE_STATUS"
-```
-
-Capture the exact output as `{worktree-status}`. The explicit `--untracked-files=all` overrides a local `status.showUntrackedFiles=no` setting, and a failed inspection is a blocker rather than empty output.
-
-### 4.2 Check for Commits Ahead of Base
-
-```bash
-git rev-list --count "{base-ref}..HEAD"
-```
-
-### 4.3 Validation
-
-**If both checks return empty/zero:**
-
-```
-Error: No changes detected compared to {base-branch}.
-
-Current state:
-  - Branch: {feature-branch}
-  - Uncommitted changes: None
-  - Commits ahead of {base-branch}: 0
-
-Nothing to create a PR for. Make some changes first, then run /trackbed:pr:create again.
-```
-
-**Action:** Abort.
-
-**If changes exist:** Continue to next step.
+The helper reports `worktree_status` and `ahead_count` and applies the `no_changes` rule in Steps 4.1–4.3 of `references/pre-validation-checks.md`.
 
 ---
 
@@ -243,7 +192,7 @@ If `{branch-action}=reuse-existing-exact-tip`, first require all of these stable
 - A fresh `git branch --show-current` still returns `{feature-branch}`.
 - A fresh `git rev-parse HEAD` still returns `{entry-commit}`.
 
-When `{worktree-status}` from Step 4.1 is empty, resolve `{pr-create-skill-dir}` as the directory containing this skill's `SKILL.md`, run `"{pr-create-skill-dir}/scripts/verify-clean-worktree.sh"`, require success, and set `REMOTE_RECOVERY_MODE=true`. This final clean-tree proof forces full untracked-file visibility, detects modified assume-unchanged tracked content, and fails closed when Git cannot inspect either state.
+When the helper's `{worktree-status}` is empty, resolve `{pr-create-skill-dir}` as the directory containing this skill's `SKILL.md`, run `"{pr-create-skill-dir}/scripts/verify-clean-worktree.sh"`, require success, and set `REMOTE_RECOVERY_MODE=true`. This final clean-tree proof forces full untracked-file visibility, detects modified assume-unchanged tracked content, and fails closed when Git cannot inspect either state.
 
 This path exists for an already-published branch that has no open Pull Request, including recovery after an earlier run pushed successfully but `gh pr create` failed. It preserves the existing commit history, performs no state-preservation mutation, and never invokes `trackbed:git:recreate-commits`. A matching OID is proof that the remote already contains the exact committed tree selected for the Pull Request; it is not authorization to rewrite that ref.
 

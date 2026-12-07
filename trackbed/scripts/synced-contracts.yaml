@@ -856,15 +856,14 @@
     },
     {
       "name": "pr-create-existing-pr-preflight",
-      "path": "trackbed/skills/pr:create/SKILL.md",
+      "path": "trackbed/skills/pr:create/references/branch-and-platform-handling.md",
       "contains": [
         "## Step 3.5: Reject an Existing Pull Request",
-        "Inspect the agent-tracked value directly",
-        "Require the whole string to match `[A-Za-z0-9][A-Za-z0-9._/-]*`",
+        "Apply the ref trust boundary above to `{feature-branch}`",
         "git check-ref-format --branch \"{feature-branch}\"",
         "gh pr list --head \"{feature-branch}\" --state open --limit 100 --json number,url,state,headRefName",
-        "errors are blockers, not evidence that no Pull Request exists",
-        "update it directly or use `trackbed:pr:fix-ci --no-consolidate`"
+        "errors are blockers, as are malformed responses",
+        "Update it directly or use `trackbed:pr:fix-ci --no-consolidate`"
       ]
     },
     {
