@@ -377,12 +377,12 @@ MD
   [[ "$output" != *'SUBJECT='* ]] || false
 }
 
-@test "auto reads the configured history without querying origin" {
+@test "auto reads a configured branch with a plus sign without querying origin" {
   init_test_git_repo "$FIXTURE"
   write_ticket_history 12
   printf '%s\n' 'raise RuntimeError("fixture code must not be imported")' > "$FIXTURE/json.py"
-  git -C "$FIXTURE" update-ref refs/remotes/origin/development HEAD
-  git -C "$FIXTURE" config --local trackbed.baseBranch origin/development
+  git -C "$FIXTURE" update-ref refs/remotes/origin/release+next HEAD
+  git -C "$FIXTURE" config --local trackbed.baseBranch origin/release+next
   local trace_file="$BATS_TEST_TMPDIR/git-trace"
   GIT_TRACE="$trace_file" collect_fixture_signals "$FIXTURE" auto
 

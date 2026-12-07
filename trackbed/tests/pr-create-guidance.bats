@@ -1248,6 +1248,7 @@ EOF
     grep -qF "did not include the literal \`--require-generated-description\` flag" <<<"$section"
     grep -qF "none carries a flag (\`merge\`, \`autosquash\`, \`placeholder\`, or \`ai-attribution\`)" <<<"$section"
     grep -qF "\${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md" <<<"$section"
+    grep -qF "If the rule selects \`auto\`, bind \`{branch-roles-report}\` to \`\${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh\` and pass it as the first Bash argument." <<<"$section"
     grep -qF "\"Fix lint\", \"Address review feedback\", or \"Fix typo\"" <<<"$section"
     grep -qF "History: kept {N} existing commits; no rewrite" <<<"$section"
     grep -qF "**Keep existing commits (recommended)**" "$create"
