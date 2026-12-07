@@ -4,7 +4,8 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { classifyOpenAIError, record } = require("./credit-pool");
+const { classifyOpenAIError } = require("./credit-pool");
+const { record } = require("./eval-state");
 const { predictWithPool, runAdapter } = require("./live-predict");
 const { PROVIDERS } = require("./providers");
 const {

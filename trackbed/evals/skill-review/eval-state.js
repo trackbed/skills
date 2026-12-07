@@ -5,11 +5,16 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { record } = require("./credit-pool");
 
 /** @typedef {import('./live-types').PoolState} PoolState */
 /** @typedef {import('./live-types').RunState} RunState */
 const SAFE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/;
+
+/** @param {unknown} value @returns {Record<string, unknown>} */
+function record(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return /** @type {Record<string, unknown>} */ (value);
+}
 
 /** @param {string} file @returns {unknown | null} */
 function readJson(file) {
@@ -332,6 +337,7 @@ function treeFiles(directory) {
 
 module.exports = {
   SAFE_ID,
+  record,
   readJson,
   writeJson,
   validatePool,
