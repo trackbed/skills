@@ -22,7 +22,9 @@ This agent has two operating modes. The caller specifies the mode in their promp
 
 Scan the full review scope (committed PR diff + staged/unstaged/untracked local changes) for slop patterns in the actual code changes.
 
-**Input:** Full review scope diff set or specific files to review **Output:** List of slop findings with file:line references and confidence scores
+**Input:** The caller's `MERGE_BASE` or explicit base ref for diff review, plus any supplied scope or path filter. For file-only review, provide the files to inspect.
+
+**Output:** List of slop findings with file:line references and confidence scores
 
 ### Mode 2: Meta-Review
 
@@ -161,60 +163,16 @@ When flagging these patterns, name the specific tell (e.g., "AI-aesthetic: `roun
 
 ### For Mode 1 (Code Review):
 
-1. Detect the base branch and gather the full review scope. If the caller supplied a resolved `MERGE_BASE`, set `BASE_REF` to it, skip the base resolution and fetch below, and gather changed files against it: a stacked layer's base can be a local branch or a pinned commit that this resolution cannot reproduce. If the caller provided a specific base branch (e.g., "Use `develop` as the base"), use it directly. Otherwise, resolve it:
-   - Query the PR target branch:
+1. Use the caller's review scope.
+   - For a file-only review, inspect the files the caller named.
+   - For a diff review, use the caller's `MERGE_BASE` as the comparison commit. If the caller supplies only an explicit base ref, use the merge base of that local ref and `HEAD`. If the supplied value cannot be used, stop and report which value failed and why.
+   - If neither base was supplied for a diff review, stop and report `MISSING REQUIREMENT: Supply MERGE_BASE or an explicit base ref.`
+   - Use supplied diff components and paths as given. For any diff components you need to collect, use the comparison commit for the committed diff and include staged, unstaged, and untracked changes within the caller's path filter, if supplied.
 
-   ```bash
-   BASE_BRANCH=$(gh pr view --json baseRefName --jq '.baseRefName' 2> /dev/null)
-   ```
-
-   - If no PR or query fails, fall back:
-
-   ```bash
-   BASE_BRANCH=$(git symbolic-ref refs/remotes/origin/HEAD 2> /dev/null | sed 's@^refs/remotes/origin/@@')
-   [ -z "$BASE_BRANCH" ] && BASE_BRANCH=$(git branch -r | grep -E 'origin/(main|master)$' | head -1 | sed 's@.*origin/@@')
-   ```
-
-   Normalize before diffing (handles values like `origin/develop` and `refs/heads/develop`):
-
-   ```bash
-   BASE_BRANCH=${BASE_BRANCH#refs/heads/}
-   BASE_BRANCH=${BASE_BRANCH#refs/remotes/origin/}
-   BASE_BRANCH=${BASE_BRANCH#origin/}
-   if [ -z "$BASE_BRANCH" ]; then
-     echo "Error: Could not determine base branch. Re-run with --base <ref>." >&2
-     exit 1
-   fi
-   if ! git check-ref-format --branch "$BASE_BRANCH" > /dev/null 2>&1; then
-     echo "Error: Base branch '$BASE_BRANCH' is not a valid branch name. Re-run with --base <ref>." >&2
-     exit 1
-   fi
-   if ! git fetch origin "refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}" 2> /dev/null; then
-     echo "Error: Failed to fetch origin/$BASE_BRANCH. Check remote access and re-run with --base <ref>." >&2
-     exit 1
-   fi
-   if ! git rev-parse --verify --quiet "origin/$BASE_BRANCH" > /dev/null; then
-     echo "Error: Base branch 'origin/$BASE_BRANCH' not found. Re-run with --base <ref>." >&2
-     exit 1
-   fi
-   ```
-
-   Then gather changed files across committed + local workspace changes:
-
-   ```bash
-   BASE_REF=$(git merge-base origin/$BASE_BRANCH HEAD)
-   {
-     git diff --name-only "$BASE_REF"...HEAD
-     git diff --name-only --cached
-     git diff --name-only
-     git ls-files --others --exclude-standard
-   } | sed '/^$/d' | sort -u
-   ```
-
-2. For each changed file:
+2. For each file in scope:
    - Read the full file to understand its existing style and patterns
    - Compare new code against the file's established conventions
-   - Identify slop patterns in added/modified lines
+   - In a diff review, identify slop patterns in added or modified lines
 3. For each finding:
    - Note the specific line(s)
    - Identify the slop pattern type

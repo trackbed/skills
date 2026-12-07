@@ -146,7 +146,7 @@ When `SCAN_MODE=true`, skip the PR relevance validator: every finding grounded i
 
 When `SCAN_MODE=false`:
 
-- Launch **trackbed:pr-relevance-validator** using the same agent-invocation primitive with the remaining findings and the resolved `BASE_BRANCH`
+- Launch **trackbed:pr-relevance-validator** using the same agent-invocation primitive with the remaining findings and the `MERGE_BASE` from Step 3
 - Cross-reference each finding against the full review scope (committed PR diff + staged/unstaged/untracked local changes)
 - Filter pre-existing issues and out-of-scope problems
 - Return only findings caused by this combined scope

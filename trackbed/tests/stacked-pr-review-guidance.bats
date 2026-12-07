@@ -76,10 +76,14 @@ setup() {
   grep -qF 'Add `Stack: {summary}` to the report metadata when the stack context reports `stacked` or `unknown`; omit it for `unstacked`.' "$reference"
 }
 
-@test "agents that resolve their own base reuse a caller-resolved merge base" {
-  grep -qF '**Use a caller-resolved merge base.** When the caller supplies `MERGE_BASE` without the stored diff components' agents/pr-relevance-validator.md
+@test "review agents use the caller's merge base for stacked layers" {
+  grep -qF 'set `BASE_REF` to that commit for diff collection and base-file lookups' agents/pr-relevance-validator.md
   grep -qF 'code that a layer below introduced is pre-existing for this review' agents/pr-relevance-validator.md
-  grep -qF 'If the caller supplied a resolved `MERGE_BASE`, set `BASE_REF` to it, skip the base resolution and fetch below' agents/deslop-reviewer.md
+  grep -qF "use the caller's \`MERGE_BASE\` as the comparison commit" agents/deslop-reviewer.md
+}
+
+@test "review agents leave automatic base detection to their callers" {
+  ! grep -qE 'gh pr view|resolve-base[.]sh' agents/deslop-reviewer.md agents/pr-relevance-validator.md || false
 }
 
 @test "the code review report names the stack" {

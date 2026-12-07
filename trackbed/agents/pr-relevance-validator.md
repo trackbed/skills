@@ -26,66 +26,24 @@ You will receive:
 1. A list of findings from other review agents (usually with file:line references; PR description findings use location `PR description`)
 2. Context about what the PR changes
 3. PR metadata when available (`title`, `body`, `url`, and branch names)
-4. When available, an immutable review scope: `BASE_REF`, `MERGE_BASE`, changed-file list, committed/staged/unstaged diffs, and untracked file list/content
+4. The caller's `MERGE_BASE` or explicit base ref. An immutable scope also includes the changed-file list, committed/staged/unstaged diffs, and untracked file list and content
 5. For a stacked Pull Request layer, the stack context JSON: the layers below and above the reviewed layer, each with its branch and Pull Request
 
 ## Validation Process
 
 ### Step 1: Get the Review Scope Context
 
-**Prefer an immutable caller-supplied scope.** When the caller provides `MERGE_BASE` plus the changed-file list and all committed/staged/unstaged/untracked scope components, validate that `MERGE_BASE` resolves to a commit, then use the supplied scope as authoritative. Do not fetch, resolve the base branch again, recompute the merge base, or replace any supplied diff component. If the caller labels the scope immutable but omits a required component, stop and name the missing component instead of silently reconstructing it.
+**Use the caller's merge base.** When the caller supplies `MERGE_BASE`, validate that it resolves to a commit and set `BASE_REF` to that commit for diff collection and base-file lookups.
 
-**Use a caller-resolved merge base.** When the caller supplies `MERGE_BASE` without the stored diff components, validate that it resolves to a commit, set `BASE_REF` to it in the commands below, and skip the base resolution and fetch: a stacked layer's base can be a local branch or a pinned commit that the resolution flow cannot reproduce.
+**Prefer an immutable caller-supplied scope.** When the caller provides `MERGE_BASE` plus the changed-file list and all committed/staged/unstaged/untracked scope components, use the supplied scope as authoritative. Do not fetch, resolve the base branch again, recompute the merge base, or replace any supplied diff component. If the caller labels the scope immutable but omits a required component, stop and name the missing component.
 
-Only use the resolution flow below when the caller supplied neither an immutable scope nor `MERGE_BASE`.
+For a non-immutable scope with only an explicit base ref, set `BASE_REF` to the merge base of that local ref and `HEAD`. If a supplied merge base or ref cannot be used, stop and report which value failed and why.
 
-**Determine the base branch.** If the caller provided a specific base branch (e.g., "Use `develop` as the base"), use it directly as `BASE_BRANCH`. Otherwise, resolve it:
+If the caller supplied neither base, stop and report `MISSING REQUIREMENT: Supply MERGE_BASE or an explicit base ref.`
 
-**Tier 1: PR target branch detection**
-
-```bash
-BASE_BRANCH=$(gh pr view --json baseRefName --jq '.baseRefName' 2> /dev/null)
-```
-
-**Tier 2: Fallback (default branch detection)** If no PR exists or the query fails:
+When the caller supplies a base without stored diff components, gather the review scope with these commands:
 
 ```bash
-BASE_BRANCH=$(git symbolic-ref refs/remotes/origin/HEAD 2> /dev/null | sed 's@^refs/remotes/origin/@@')
-if [ -z "$BASE_BRANCH" ]; then
-  BASE_BRANCH=$(git branch -r | grep -E 'origin/(main|master)$' | head -1 | sed 's@.*origin/@@')
-fi
-```
-
-Normalize before diffing (handles values like `origin/develop` and `refs/heads/develop`):
-
-```bash
-BASE_BRANCH=${BASE_BRANCH#refs/heads/}
-BASE_BRANCH=${BASE_BRANCH#refs/remotes/origin/}
-BASE_BRANCH=${BASE_BRANCH#origin/}
-if [ -z "$BASE_BRANCH" ]; then
-  echo "Error: Could not determine base branch. Re-run with --base <ref>." >&2
-  exit 1
-fi
-if ! git check-ref-format --branch "$BASE_BRANCH" > /dev/null 2>&1; then
-  echo "Error: Base branch '$BASE_BRANCH' is not a valid branch name. Re-run with --base <ref>." >&2
-  exit 1
-fi
-if ! git fetch origin "refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}" 2> /dev/null; then
-  echo "Error: Failed to fetch origin/$BASE_BRANCH. Check remote access and re-run with --base <ref>." >&2
-  exit 1
-fi
-if ! git rev-parse --verify --quiet "origin/$BASE_BRANCH" > /dev/null; then
-  echo "Error: Base branch 'origin/$BASE_BRANCH' not found. Re-run with --base <ref>." >&2
-  exit 1
-fi
-```
-
-Then run these commands to understand what changed:
-
-```bash
-# Get the merge base for committed PR diff
-BASE_REF=$(git merge-base origin/$BASE_BRANCH HEAD)
-
 # Get list of modified files across committed + local workspace changes
 {
   git diff --name-only "$BASE_REF"...HEAD
