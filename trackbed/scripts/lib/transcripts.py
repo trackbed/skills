@@ -39,8 +39,11 @@ _WRAPPER_BOUNDARY = {
 }
 _NON_CONDUCTOR_TAGS = "|".join(tag for tag in _HOST_WRAPPER_TAGS if tag != _CONDUCTOR_TAG)
 _DISPLAY_WRAPPER_BLOCK = re.compile(rf"<(?:{_NON_CONDUCTOR_TAGS})[^>]*>.*?</(?:{_NON_CONDUCTOR_TAGS})>", re.DOTALL)
+_NON_CONDUCTOR_BOUNDARY = re.compile(
+    rf"<(?P<open>{_NON_CONDUCTOR_TAGS})(?:\s[^<>]*)?>|</(?P<close>{_NON_CONDUCTOR_TAGS})>", re.IGNORECASE | re.ASCII
+)
 _FRAMED_WRAPPER = re.compile(
-    rf"^ {{0,3}}(?:<({_NON_CONDUCTOR_TAGS})([ \t]+[^<>\r\n]+)?>|</({_NON_CONDUCTOR_TAGS})>)[ \t\r]*(?=\n|$)",
+    rf"^ {{0,3}}(?:<({_NON_CONDUCTOR_TAGS})([ \t][^<>\r\n]+)?>|</({_NON_CONDUCTOR_TAGS})>)[ \t\r]*(?=\n|$)",
     re.MULTILINE | re.IGNORECASE | re.ASCII,
 )
 _FENCE = re.compile(r"(`{3,}|~{3,})(.*)")
@@ -49,12 +52,17 @@ _INLINE_CODE_BREAK = re.compile(r"\n[ \t\r]*\n|\0")
 _CONDUCTOR_OPEN = f"<{_CONDUCTOR_TAG}>"
 _CONDUCTOR_CLOSE = f"</{_CONDUCTOR_TAG}>"
 _QUOTE_PREFIX = re.compile(r" {0,3}>[ \t]?")
-_QUOTE_LINE = re.compile(rf"^[ \t]*(?:{_LIST_MARKER.pattern})?>[^\n]*", re.MULTILINE)
+_QUOTE_LINE = re.compile(rf"^[ \t]*(?:{_LIST_MARKER.pattern})*>[^\n]*", re.MULTILINE)
+_QUOTATION_MARKS = {'"': '"', "'": "'", "“": "”", "‘": "’"}
+_HTML_COMMENT_MARKER = re.compile(r"<!--|-->")
 _LINE_BREAK = re.compile(r"[ \t\r]*(?:\n|$)")
 _BLANK_LINE = re.compile(r"\n[ \t\r]*\n")
 _FRAME_SEPARATOR = re.compile(r"[ \t\r]*\n[ \t\r]*\n")
 _WHITESPACE = re.compile(r"\s*")
 _NAMESPACED_COMMAND = re.compile(r"\s*/[A-Za-z0-9][A-Za-z0-9._-]*:[A-Za-z0-9._:-]+(?=\s|$)")
+_COMMAND_RECORD = re.compile(
+    r"\s*(?:<command-message>[^<]*</command-message>\s*)?<command-name>\s*/?[^<\s]+\s*</command-name>", re.IGNORECASE
+)
 
 
 class TranscriptShapeError(ValueError):
@@ -282,6 +290,8 @@ def _can_open_fence(run: str, tail: str) -> bool:
 
 def _fence_spans(
     text: str,
+    wrapper_ends: dict[int, int] | None = None,
+    block_starts: set[int] | None = None,
 ) -> tuple[list[_CodeSpan], dict[int, int], dict[int, tuple[int, _CodeSpan]], int | None]:
     spans: list[_CodeSpan] = []
     following: dict[int, int] = {}
@@ -293,6 +303,17 @@ def _fence_spans(
     previous_blank = True
     previous_quotes = 0
     for line in re.finditer(r"[^\n]*\n|[^\n]+$", text):
+        if opener is not None:
+            boundary = wrapper_ends.get(line.start()) if wrapper_ends else None
+            if boundary is not None or (block_starts and line.start() in block_starts):
+                end = line.start() if boundary is None else boundary
+                spans.append(_CodeSpan(opener[0], end, end))
+                opener = None
+                pending.clear()
+                previous.clear()
+                if boundary is not None:
+                    previous_blank = False
+                    continue
         raw = line[0].rstrip("\r\n")
         offset = 0
         quotes = 0
@@ -366,6 +387,78 @@ def _fence_spans(
     return spans, following, attached, opener[0] if opener else None
 
 
+def _wrapper_fence_boundaries(
+    text: str, fences: list[_CodeSpan], unclosed_fence: int | None, block_breaks: Sequence[int]
+) -> tuple[dict[int, int], set[int]]:
+    """Find line-framed wrapper boundaries obscured by a fence that crosses them."""
+    if unclosed_fence is not None:
+        fences = [*fences, _CodeSpan(unclosed_fence, len(text), len(text))]
+    if not fences:
+        return {}, set()
+    starts = [span.start for span in fences]
+    opens: dict[str, re.Match[str]] = {}
+    candidates: dict[str, re.Match[str]] = {}
+    native_blocks: dict[str, int] = {}
+    wrapper_ends: dict[int, int] = {}
+    block_starts: set[int] = set()
+
+    def remember(opener: re.Match[str], closer: re.Match[str]) -> None:
+        offset = closer.start()
+        index = bisect_right(starts, offset) - 1
+        if index >= 0 and opener.start() < starts[index] <= offset < fences[index].end:
+            wrapper_ends[text.rfind("\n", starts[index], offset) + 1] = offset
+
+    for boundary in _NON_CONDUCTOR_BOUNDARY.finditer(text):
+        offset, stop = boundary.span()
+        if _escaped(text, offset):
+            continue
+        tag = (boundary["open"] or boundary["close"]).lower()
+        index = bisect_right(starts, offset) - 1
+        hidden = index >= 0 and offset < fences[index].end
+        if boundary["open"]:
+            if not _starts_line(text, offset):
+                continue
+            block = bisect_left(block_breaks, offset)
+            if hidden and block:
+                block_start = block_breaks[block - 1] + 1
+                if starts[index] < block_start and _WHITESPACE.fullmatch(text, block_start, offset):
+                    native_blocks[tag] = block
+                    hidden = False
+            if not hidden:
+                if tag in candidates:
+                    remember(opens[tag], candidates.pop(tag))
+                opens[tag] = boundary
+            continue
+        if tag not in opens:
+            continue
+        if (native_block := native_blocks.pop(tag, None)) is not None:
+            block_end = block_breaks[native_block] if native_block < len(block_breaks) else len(text)
+            if stop <= block_end and _WHITESPACE.fullmatch(text, stop, block_end):
+                block_start = block_breaks[native_block - 1] + 1
+                block_starts.add(block_start)
+                if _starts_line(text, offset):
+                    wrapper_ends[text.rfind("\n", block_start, offset) + 1] = offset
+                opens.pop(tag)
+                candidates.pop(tag, None)
+                continue
+        if not hidden:
+            opens.pop(tag)
+            candidates.pop(tag, None)
+            continue
+        if opens[tag].start() >= starts[index] or not _LINE_BREAK.match(text, stop):
+            continue
+        if _starts_line(text, offset):
+            candidates[tag] = boundary
+        else:
+            line = text.rfind("\n", starts[index], offset) + 1
+            run = _FENCE.fullmatch(text, line, stop)
+            if run and run[2].strip().lower() == boundary[0].lower():
+                candidates[tag] = boundary
+    for tag, closer in candidates.items():
+        remember(opens[tag], closer)
+    return wrapper_ends, block_starts
+
+
 def _mask_spans(text: str, spans: list[_CodeSpan]) -> str:
     pieces: list[str] = []
     end = 0
@@ -400,7 +493,7 @@ def _inline_spans(text: str) -> tuple[list[_CodeSpan], dict[int, _CodeSpan]]:
     return spans, pairs
 
 
-def _inline_wrapper_breaks(text: str, inline: list[_CodeSpan]) -> list[_CodeSpan]:
+def _inline_wrapper_breaks(text: str, inline: list[_CodeSpan], pairs: dict[int, _CodeSpan]) -> list[_CodeSpan]:
     """Find attributed wrapper lines where a code span crosses only the opener."""
     starts = [span.start for span in inline]
     opens: dict[str, list[re.Match[str]]] = {}
@@ -414,7 +507,11 @@ def _inline_wrapper_breaks(text: str, inline: list[_CodeSpan]) -> list[_CodeSpan
         opener = pending.pop()
         start = opener.start()
         index = bisect_left(starts, start) - 1
-        if opener[2] and index >= 0 and opener.end() < inline[index].end <= boundary.start():
+        if not opener[2] or index < 0 or not opener.end() < inline[index].end <= boundary.start():
+            continue
+        close_index = bisect_right(starts, boundary.start()) - 1
+        alternate = pairs.get(inline[index].closer)
+        if boundary.start() >= inline[close_index].end and alternate and alternate.end <= boundary.start():
             breaks.append(_CodeSpan(start - 1, start - 1, start))
     return sorted(breaks)
 
@@ -422,22 +519,36 @@ def _inline_wrapper_breaks(text: str, inline: list[_CodeSpan]) -> list[_CodeSpan
 class _CodeRegions:
     def __init__(self, text: str, block_breaks: Sequence[int] = ()):
         fences, self.next_fence, self.attached, self.unclosed_fence = _fence_spans(text)
+        ends, starts = _wrapper_fence_boundaries(text, fences, self.unclosed_fence, block_breaks)
+        if ends or starts:
+            fences, self.next_fence, self.attached, self.unclosed_fence = _fence_spans(text, ends, starts)
         fence_mask = _mask_spans(text, fences)
         # Inline spans stop at separate transcript text blocks. Fenced code and
         # host wrappers can still span blocks.
         inline_mask = _mask_spans(fence_mask, [_CodeSpan(offset, offset, offset + 1) for offset in block_breaks])
         inline, self.inline_pairs = _inline_spans(inline_mask)
-        if inline and (breaks := _inline_wrapper_breaks(fence_mask, inline)):
+        if inline and (breaks := _inline_wrapper_breaks(fence_mask, inline, self.inline_pairs)):
             inline, self.inline_pairs = _inline_spans(_mask_spans(inline_mask, breaks))
         self.mask = _mask_spans(fence_mask, inline)
         self.spans = sorted(fences + inline)
         self.starts = [span.start for span in self.spans]
         self.fences = {span.start for span in fences}
         self.fence_tails: dict[int, bool] = {}
+        self.recovered_fences: dict[int, tuple[list[int], list[int]]] = {}
         self.block_breaks = block_breaks
         self.quoted_lines = [line.span() for line in _QUOTE_LINE.finditer(text)]
         self.quote_starts = [start for start, _ in self.quoted_lines]
         self.blank_lines = [line.start() for line in _BLANK_LINE.finditer(text)]
+        self.comments: list[tuple[int, int]] = []
+        opening = None
+        for marker in _HTML_COMMENT_MARKER.finditer(text):
+            if marker[0] == "<!--":
+                if opening is None and self.mask[marker.start()] == "<" and not _escaped(text, marker.start()):
+                    opening = marker.start()
+            elif opening is not None:
+                self.comments.append((opening, marker.end()))
+                opening = None
+        self.comment_starts = [start for start, _ in self.comments]
 
     def containing(self, offset: int) -> _CodeSpan | None:
         index = bisect_right(self.starts, offset) - 1
@@ -445,13 +556,20 @@ class _CodeRegions:
             return self.spans[index]
         return None
 
-    def literal_tag(self, text: str, start: int, end: int) -> bool:
+    def quoted_line(self, start: int) -> bool:
         quote = bisect_right(self.quote_starts, start) - 1
-        if (quote >= 0 and start < self.quoted_lines[quote][1]) or _escaped(text, start):
+        return quote >= 0 and start < self.quoted_lines[quote][1]
+
+    def in_comment(self, start: int) -> bool:
+        index = bisect_right(self.comment_starts, start) - 1
+        return index >= 0 and start < self.comments[index][1]
+
+    def literal_tag(self, text: str, start: int, end: int) -> bool:
+        if _escaped(text, start) or self.in_comment(start):
             return True
         before = text[start - 1 : start]
         after = text[end : end + 1]
-        if (before, after) == ("(", ")") or (before == after and before in ("*", "_", '"', "'")):
+        if (before, after) == ("(", ")") or (before == after and before in ("*", "_")) or _quoted_pair(before, after):
             return True
         tick = start
         while tick and text[tick - 1] == "`":
@@ -580,17 +698,23 @@ class _CodeRegions:
             return pair is not None and pair.start < offset < pair.end
         if self.interior_fence(span, boundary) is not None:
             return offset < span.end
-        opening = span.closer
-        while opening < offset and (closing := self.next_fence.get(opening)) is not None:
-            if offset < closing:
-                return True
-            if self.containing(closing) is None:
-                break
-            following = self.next_fence.get(closing)
-            if following is None:
-                break
-            opening = following
-        return False
+        if span.closer not in self.recovered_fences:
+            starts, ends = [], []
+            opening = span.closer
+            while (closing := self.next_fence.get(opening)) is not None:
+                starts.append(opening)
+                ends.append(closing)
+                if self.containing(closing) is None or (following := self.next_fence.get(closing)) is None:
+                    break
+                opening = following
+            self.recovered_fences[span.closer] = starts, ends
+        starts, ends = self.recovered_fences[span.closer]
+        index = bisect_right(starts, offset) - 1
+        return index >= 0 and offset < ends[index]
+
+
+def _quoted_pair(before: str, after: str) -> bool:
+    return bool(after) and _QUOTATION_MARKS.get(before) == after
 
 
 def _wrapper_closes(text: str, code: _CodeRegions, tag: str) -> tuple[dict[int, int], dict[int, int]]:
@@ -598,16 +722,32 @@ def _wrapper_closes(text: str, code: _CodeRegions, tag: str) -> tuple[dict[int, 
     closes: dict[int, int] = {}
     endings: dict[int, int] = {}
     for boundary in _WRAPPER_BOUNDARY[tag].finditer(code.mask):
-        if code.literal_tag(text, *boundary.span()):
+        start, end = boundary.span()
+        if code.literal_tag(text, start, end):
             continue
+        quoted = code.quoted_line(start)
         if boundary[0].startswith("</"):
+            if quoted and (not opens or code.quoted_line(opens[-1]) or not _ends_quoted_payload(text, start, end)):
+                if opens and code.quoted_line(opens[-1]):
+                    opens.pop()
+                continue
+            if quoted:
+                line = text.rfind("\n", 0, start) + 1
+                if _WRAPPER_BOUNDARY[tag].search(code.mask, line, start):
+                    continue
             owner = opens.pop() if opens else None
-            endings[boundary.end()] = owner if owner is not None else -1
+            if owner is not None and _quoted_pair(text[owner - 1 : owner], text[end : end + 1]):
+                continue
+            endings[end] = owner if owner is not None else -1
             if owner is not None:
-                closes[owner] = boundary.end()
-        else:
-            opens.append(boundary.start())
+                closes[owner] = end
+        elif not quoted or (len(boundary[0]) > len(tag) + 2 and _ends_quoted_payload(text, start, end)):
+            opens.append(start)
     return closes, endings
+
+
+def _ends_quoted_payload(text: str, start: int, end: int) -> bool:
+    return text[start - 1 : start] not in ("", ">", " ", "\t") and _LINE_BREAK.match(text, end) is not None
 
 
 def _starts_line(text: str, start: int) -> bool:
@@ -665,10 +805,12 @@ def _conductor_end(text: str, code: _CodeRegions, start: int, *, truncated: bool
         offset, stop = boundary.span()
         if code.literal_tag(text, offset, stop):
             continue
+        closer = boundary[0].startswith("</")
+        if code.quoted_line(offset) and (not closer or not _ends_quoted_payload(text, offset, stop)):
+            continue
         if 0 <= pending_line <= offset:
             pending = 0
             pending_line = -1
-        closer = boundary[0].startswith("</")
         line_close = closer and _starts_line(text, offset)
         standalone = line_close and _LINE_BREAK.match(text, stop) is not None
         if not closer and offset == after_recovered and boundary[0].lower() == _CONDUCTOR_OPEN:
@@ -754,9 +896,7 @@ def _prose_tag(text: str, start: int, stop: int, *, at_line_end: bool = False) -
     return text[stop : stop + 1] in (" ", "\t", ",", ".", ":", ";", "!", "?")
 
 
-def _covered_preamble_end(
-    text: str, code: _CodeRegions, end: int, block_breaks: Sequence[int], *, truncated: bool
-) -> int | None:
+def _covered_preamble_end(text: str, code: _CodeRegions, end: int, *, truncated: bool) -> int | None:
     while True:
         whitespace = _WHITESPACE.match(text, end)
         assert whitespace is not None
@@ -766,7 +906,7 @@ def _covered_preamble_end(
         span = code.containing(opener.start())
         if span is None or span.start >= end:
             return end
-        close = _reparse_covered_wrappers(text, end, span.end, block_breaks, truncated=truncated)
+        close = _reparse_covered_wrappers(text, end, span.end, code.block_breaks, truncated=truncated)
         if close is None or close == end:
             return close
         end = close
@@ -854,19 +994,23 @@ def _prompt_ranges(
         if tag == _CONDUCTOR_TAG:
             close = _conductor_end(text, code, opener.end(), truncated=truncated)
             if close is not None:
-                close = _covered_preamble_end(text, code, close, block_breaks, truncated=truncated)
+                close = _covered_preamble_end(text, code, close, truncated=truncated)
         else:
-            if code.unclosed_fence is not None and end <= code.unclosed_fence < opener.start():
-                continue
             if tag not in wrappers:
                 balanced, owners = _wrapper_closes(text, code, tag)
                 wrappers[tag] = balanced, list(owners), owners
             balanced, endings, owners = wrappers[tag]
             close = balanced.get(opener.start())
-            if close is None and (
-                not saw_prompt_text
-                or _starts_line(text, opener.start())
-                or not text[opener.end() : opener.end() + 1].isspace()
+            if code.unclosed_fence is not None and end <= code.unclosed_fence < opener.start():
+                continue
+            if (
+                close is None
+                and not code.quoted_line(opener.start())
+                and (
+                    not saw_prompt_text
+                    or _starts_line(text, opener.start())
+                    or not text[opener.end() : opener.end() + 1].isspace()
+                )
             ):
                 # Legacy output can quote a bare opener inside its payload.
                 index = bisect_right(endings, opener.end())
@@ -879,21 +1023,12 @@ def _prompt_ranges(
                         and not code.has_blank_line(opener.end(), owner)
                     ):
                         close = ending
-            if (
-                close is not None
-                and code.unclosed_fence is not None
-                and opener.start() <= code.unclosed_fence < close
-                and saw_prompt_text
-                and not code.at_block_end(text, close)
-            ):
-                close = None
         if close is None:
             if tag == _CONDUCTOR_TAG and truncated:
                 return []
             saw_prompt_text = True
             continue
         if tag == _CONDUCTOR_TAG:
-            ranges.clear()
             conductor_end = close
         else:
             ranges.append((end, opener.start()))
@@ -953,7 +1088,14 @@ def strip_host_wrappers(
                 and len(remaining[0]) > len(remaining[1]) + 2
             )
         ):
-            return ""
+            next_block = bisect_right(breaks, first_kept)
+            if next_block == len(breaks):
+                return ""
+            command_start = breaks[next_block] + 1
+            command_end = breaks[next_block + 1] if next_block + 1 < len(breaks) else len(text)
+            if not _COMMAND_RECORD.match(text, command_start, command_end):
+                return ""
+            ranges = [(max(start, command_start), end) for start, end in ranges if end > command_start]
     return " ".join(text[start:end] for start, end in ranges)
 
 

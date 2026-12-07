@@ -430,6 +430,7 @@ class TranscriptsTests(unittest.TestCase):
             f"Example opening tag: {opener}",
             f"The delimiter is **{opener}** in this example.",
             f'Show the delimiter "{opener}" in this example.',
+            f"Show the delimiter “{opener}” in this example.",
         ):
             with self.subTest(example=example):
                 prefix = f"<system_instruction>\n{example}\nHost-only context."
@@ -470,14 +471,69 @@ class TranscriptsTests(unittest.TestCase):
         self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
 
     def test_wrapper_close_can_end_an_unclosed_host_fence(self):
-        prompt = "\n\n/trackbed:qa Check the result."
         for wrapper in (
             "<system-reminder>\n~~~xml\nHost-only sample\n</system-reminder>",
             "<local-command-stdout>\n~~~text\nHost-only sample\n~~~</local-command-stdout>",
         ):
-            with self.subTest(wrapper=wrapper):
-                self.assertEqual(transcripts.strip_host_wrappers(wrapper + prompt).strip(), prompt.strip())
-                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([wrapper, prompt]), ["", prompt])
+            for suffix in ("", "\n\n~~~\nUser sample.\n~~~"):
+                with self.subTest(wrapper=wrapper, suffix=suffix):
+                    prompt = "\n\n/trackbed:qa Check the result." + suffix
+                    self.assertEqual(transcripts.strip_host_wrappers(wrapper + prompt).strip(), prompt.strip())
+                    self.assertEqual(transcripts.strip_host_wrappers_from_blocks([wrapper, prompt]), ["", prompt])
+
+        wrapper = (
+            "<system-reminder>\n~~~xml\n~~~</system-reminder>\nHost example.\n~~~\nHost notes.\n</system-reminder>"
+        )
+        self.assertEqual(transcripts.strip_host_wrappers(wrapper + prompt).strip(), prompt.strip())
+
+    def test_separate_host_reminder_can_contain_or_follow_an_unclosed_fence(self):
+        prompt = "/trackbed:qa Check the result."
+        reminder = '<system-reminder source="host">\n~~~xml\nHost-only notes.\n</system-reminder>'
+        self.assertEqual(transcripts.strip_host_wrappers_from_blocks([prompt, reminder]), [prompt, ""])
+        self.assertEqual(transcripts.strip_host_wrappers_from_blocks([prompt, reminder, ""]), [prompt, "", ""])
+
+        prompt += "\n\n~~~xml\n<system-reminder>Literal example</system-reminder>"
+        for host in (reminder, '<system-reminder source="host">\nHost-only notes.\n</system-reminder>'):
+            self.assertEqual(transcripts.strip_host_wrappers_from_blocks([prompt, host]), [prompt, ""])
+
+    def test_host_wrappers_can_touch_blockquoted_text(self):
+        prompt = "\n\n/trackbed:qa Check the result."
+        for tag in ("system_instruction", "local-command-stdout"):
+            wrapper = f"<{tag}>Header.\n> Host-only quoted payload.</{tag}>"
+            self.assertEqual(transcripts.strip_host_wrappers(wrapper + prompt).strip(), prompt.strip())
+
+        quote = "> Keep quoted text."
+        reminder = '<system-reminder source="host">\nHost-only notes.\n</system-reminder>'
+        self.assertEqual(transcripts.strip_host_wrappers(quote + reminder).strip(), quote)
+        reminder = (
+            "<system-reminder>\n"
+            "> <system-reminder>Quoted wrapper.</system-reminder>\n"
+            "Host-only notes.\n"
+            "</system-reminder>"
+        )
+        self.assertEqual(transcripts.strip_host_wrappers(reminder + prompt).strip(), prompt.strip())
+
+    def test_user_wrapper_examples_enclosed_in_quotes_are_kept(self):
+        for prompt in (
+            'Explain this XML: "<system-reminder>Literal example.</system-reminder>".',
+            "Explain this XML: “<system-reminder>Literal example.</system-reminder>”.",
+            "- - > <system-reminder>Literal example.</system-reminder>",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertEqual(transcripts.strip_host_wrappers(prompt), prompt)
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([prompt]), [prompt])
+
+    def test_host_comment_does_not_close_a_conductor_frame(self):
+        close = "</system_instruction>"
+        first = f"<system_instruction>\n<!-- Example delimiter:\n{close}"
+        second = f"/trackbed:qa Host-only example.\n-->\n{close}\n\nReview the release notes."
+        self.assertEqual(
+            transcripts.strip_host_wrappers_from_blocks([first, second]), ["", "\n\nReview the release notes."]
+        )
+
+        first = f"<system_instruction>\nShow `<!--` in inline code.\n{close}"
+        second = f"/trackbed:qa Keep this line.\n{close}\n\nKeep the closing example."
+        self.assertEqual(transcripts.strip_host_wrappers_from_blocks([first, second]), ["", second])
 
     def test_legacy_and_framed_closes_respect_the_prompt_separator(self):
         close = "</system_instruction>"
@@ -576,6 +632,35 @@ class TranscriptsTests(unittest.TestCase):
         self.assertEqual(transcripts.strip_host_wrappers(f"{prompt}\n{reminder}").strip(), prompt)
         example = 'Explain this XML: `\n<system-reminder source="host">\nExample\n</system-reminder>\n`.'
         self.assertEqual(transcripts.strip_host_wrappers(example), example)
+
+    def test_inline_recovery_keeps_separately_quoted_wrapper_markers(self):
+        opener = '<system-reminder source="example">'
+        close = "</system-reminder>"
+        examples = (
+            f"Explain ``before\n{opener}\nquoted sample``\n\nKeep this sentence.\n{close}\nWhat does it mean?",
+            f"Compare `before\n{opener}\nquoted sample` with `after\n{close}\nother sample`.",
+        )
+        for prompt in examples:
+            with self.subTest(prompt=prompt):
+                self.assertEqual(transcripts.strip_host_wrappers(prompt), prompt)
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([prompt]), [prompt])
+        wrapper = f"{opener}\nHost-only notes.\n`before\n{opener}\nquoted sample`\n{close}"
+        self.assertEqual(
+            transcripts.strip_host_wrappers(wrapper + "\n\nReview the notes.").strip(), "Review the notes."
+        )
+
+    def test_alternate_fence_alignment_is_indexed_once(self):
+        close = "</system_instruction>"
+        start = f"<system_instruction>\n~~~xml\n{close}"
+        prompt = "\nReview the notes.\n\n" + "~~~\nExample.\n~~~\n\n" * 200 + f"{close}\nKeep this.\n" * 200
+        containing = transcripts._CodeRegions.containing
+        with patch.object(transcripts._CodeRegions, "containing", autospec=True, side_effect=containing) as lookup:
+            self.assertEqual(transcripts.strip_host_wrappers(start + prompt), prompt)
+            self.assertLess(lookup.call_count, 8 * 200)
+
+    def test_incomplete_wrapper_with_padding_keeps_the_prompt(self):
+        text = "Explain `x`.\n<system-reminder" + " " * 16_000 + "\n"
+        self.assertEqual(transcripts.strip_host_wrappers(text), text)
 
     def test_nested_attached_close_and_backslash_inside_user_code(self):
         close = "</system_instruction>"

@@ -134,6 +134,24 @@ class SessionSignalsTests(unittest.TestCase):
             self.write_claude([user(f"{frame}\n\n{prompt}")])
         self.assertEqual(self.run_signals()[0]["prompts"]["total"], 2)
 
+    def test_incomplete_local_output_does_not_hide_a_separate_command(self) -> None:
+        self.write_claude(
+            [
+                user(
+                    [
+                        {"type": "text", "text": "<local-command-stderr>Incomplete output."},
+                        {
+                            "type": "text",
+                            "text": "<command-message>qa</command-message><command-name>/trackbed:qa</command-name>",
+                        },
+                    ]
+                )
+            ]
+        )
+        prompts = self.run_signals()[0]["prompts"]
+        self.assertEqual(prompts["total"], 1)
+        self.assertEqual(prompts["slash_commands"], 1)
+
     def test_checks_after_the_last_edit_mark_a_session_verified(self) -> None:
         self.write_claude([tool_use("e1", "Edit"), tool_use("b1", "Bash", command="npm test"), tool_use("e2", "Write")])
         self.write_claude(
