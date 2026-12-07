@@ -36,8 +36,8 @@ def bot(at: str, login: str = "coderabbitai", **kwargs: Any) -> dict[str, Any]:
     return comment(login, at, kind="Bot", **kwargs)
 
 
-def check(name: str, bucket: str) -> dict[str, Any]:
-    return {"name": name, "state": bucket.upper(), "bucket": bucket, "link": f"https://ci/{name}", "workflow": "CI"}
+def check(name: str, state: str) -> dict[str, Any]:
+    return {"name": name, "state": state, "link": f"https://ci/{name}", "workflow": "CI"}
 
 
 class FakeHost:
@@ -62,7 +62,7 @@ class FakeHost:
         self.status = ""
         self.fetch_exit = 0
         self.behind = "0"
-        self.checks: tuple[int, str, str] = (0, json.dumps([check("test", "pass")]), "")
+        self.checks: tuple[int, str, str] = (0, json.dumps([check("test", "SUCCESS")]), "")
         self.pages: list[Any] = [self.page([])]
         self.comment_pages: dict[str, Any] = {}
         self.graphql_exit = 0
@@ -191,7 +191,7 @@ class InShapeTests(SnapshotCase):
 
     def test_every_need_is_reported_together(self) -> None:
         self.host.behind = "3"
-        self.host.checks = (1, json.dumps([check("test", "fail")]), "")
+        self.host.checks = (1, json.dumps([check("test", "FAILURE")]), "")
         self.host.pages = [FakeHost.page([thread(bot("2026-11-10T10:00:00Z"))])]
         self.host.status = " M notes.md\n"
 
@@ -239,14 +239,14 @@ class CheckTests(SnapshotCase):
         return dict(document["checks"])
 
     def test_passing_and_skipped_checks_are_green(self) -> None:
-        checks = self.checks([check("test", "pass"), check("docs", "skipping")])
+        checks = self.checks([check("test", "SUCCESS"), check("docs", "SKIPPED")])
 
         self.assertEqual(checks["state"], "passing")
         self.assertEqual(checks["counts"], {"pass": 1, "skipping": 1, "fail": 0, "cancel": 0, "pending": 0})
         self.assertEqual((checks["failing"], checks["pending"]), ([], []))
 
     def test_a_failed_or_cancelled_check_is_failing_even_while_others_run(self) -> None:
-        checks = self.checks([check("test", "fail"), check("build", "cancel"), check("lint", "pending")], code=1)
+        checks = self.checks([check("test", "FAILURE"), check("build", "CANCELLED"), check("lint", "PENDING")], code=1)
 
         self.assertEqual(checks["state"], "failing")
         self.assertEqual([entry["name"] for entry in checks["failing"]], ["test", "build"])
@@ -256,17 +256,26 @@ class CheckTests(SnapshotCase):
         self.assertEqual([entry["name"] for entry in checks["pending"]], ["lint"])
 
     def test_a_running_check_is_pending(self) -> None:
-        checks = self.checks([check("test", "pass"), check("lint", "pending")], code=8)
+        checks = self.checks([check("test", "SUCCESS"), check("lint", "PENDING")], code=8)
         self.assertEqual(checks["state"], "pending")
 
-    def test_an_unknown_bucket_is_never_green(self) -> None:
-        checks = self.checks([check("test", "mystery")])
+    def test_an_unknown_conclusion_is_pending(self) -> None:
+        checks = self.checks([check("test", "NEW_CONCLUSION")])
 
         self.assertEqual(checks["state"], "pending")
         self.assertEqual(checks["pending"][0]["bucket"], "pending")
 
+    def test_stale_and_startup_failure_are_terminal(self) -> None:
+        rows = [check(result, result) for result in ("STALE", "STARTUP_FAILURE")]
+        checks = self.checks(rows, code=8)
+
+        self.assertEqual(checks["state"], "failing")
+        self.assertEqual([entry["name"] for entry in checks["failing"]], ["STALE", "STARTUP_FAILURE"])
+        self.assertEqual(checks["counts"]["fail"], 2)
+
     def test_a_pull_request_without_checks_needs_no_ci_work(self) -> None:
-        self.host.checks = (1, "", "no checks reported on the 'feature' branch")
+        branch = "feature/" + "/".join(["x" * 105] * 3)
+        self.host.checks = (1, "", f"* Request at 2026-12-07\nno checks reported on the '{branch}' branch")
         document = self.snapshot()
 
         self.assertEqual(document["checks"]["state"], "none")

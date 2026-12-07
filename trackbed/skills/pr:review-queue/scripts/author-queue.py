@@ -33,10 +33,11 @@ from typing import Any
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 import review_process  # noqa: E402
+from pr_checks import conclusion_state, pr_rollup, rollup_check_state, summarize_states  # noqa: E402
 from review_process import run, tail  # noqa: E402
 from review_threads import THREAD_PAGE_FRAGMENT, classify_thread, login, read_review_threads  # noqa: E402
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 LOCAL_TIMEOUT = 30
 NETWORK_TIMEOUT = 120
 SEARCH_PAGE = 100
@@ -62,8 +63,6 @@ STATES = (
 )
 SHAPE_UP_STATES = frozenset({"conflicts", "ci-failing", "ai-feedback", "behind"})
 OWNERS = ("author", "run", "wait", "none")
-FAILED = frozenset({"FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "CANCELLED"})
-RUNNING_STATES = frozenset({"PENDING", "EXPECTED"})
 READY_MERGE_STATES = frozenset({"CLEAN", "HAS_HOOKS", "UNSTABLE"})
 OPERATION_MARKERS = ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG")
 
@@ -202,9 +201,8 @@ def superseded_runs(slug: str, sha: str, warnings: list[str]) -> set[int]:
 
 
 def ci_state(node: Json, slug: str, warnings: list[str]) -> Json:
-    """CI after dropping checks from superseded runs: failing, running, green, or none, with the check names."""
-    commits = (node.get("commits") or {}).get("nodes") or [{}]
-    rollup = ((commits[0] or {}).get("commit") or {}).get("statusCheckRollup") or {}
+    """CI after dropping checks from superseded runs, with the check names."""
+    rollup = pr_rollup(node)
     contexts = rollup.get("contexts") or {}
     every = [check for check in contexts.get("nodes") or [] if isinstance(check, dict)]
     unread = (contexts.get("totalCount") or len(every)) - len(every)
@@ -217,21 +215,18 @@ def ci_state(node: Json, slug: str, warnings: list[str]) -> Json:
         c for c in every if ((c.get("checkSuite") or {}).get("workflowRun") or {}).get("databaseId") not in replaced
     ]
 
-    def name(check: Json) -> str:
-        return str(check.get("name") or check.get("context"))
-
-    failing = sorted({name(c) for c in checks if (c.get("conclusion") or c.get("state")) in FAILED})
-    running = sorted(
-        {name(c) for c in checks if c.get("status", "COMPLETED") != "COMPLETED" or c.get("state") in RUNNING_STATES}
-    )
-    # Checks past the first 100 are unread, so only the rollup state can name a failure among them.
-    if failing or (unread > 0 and rollup.get("state") in ("FAILURE", "ERROR")):
-        state = "failing"
-    elif running or (unread > 0 and rollup.get("state") in RUNNING_STATES):
-        state = "running"
-    else:
-        state = "green" if checks else "none"
-    return {"state": state, "failing": failing, "running": running, "superseded": len(every) - len(checks)}
+    classified = [(str(c.get("name") or c.get("context")), rollup_check_state(c)) for c in checks]
+    states = {state for _, state in classified}
+    # The aggregate can report a failure or pending check outside the first page.
+    rollup_state = conclusion_state(rollup.get("state"))
+    if unread > 0 and rollup_state in ("failing", "pending"):
+        states.add(rollup_state)
+    return {
+        "state": summarize_states(states),
+        "failing": sorted({name for name, state in classified if state == "failing"}),
+        "running": sorted({name for name, state in classified if state == "pending"}),
+        "superseded": len(every) - len(checks),
+    }
 
 
 def open_threads(node: Json, slug: str) -> Json:
@@ -283,7 +278,7 @@ def classify(node: Json, ci: Json, threads: Json) -> str:
         return "ai-feedback"
     if threads["human"] or node.get("reviewDecision") == "CHANGES_REQUESTED":
         return "human-feedback"
-    if ci["state"] == "running":
+    if ci["state"] == "pending":
         return "ci-running"
     if merge_state == "BEHIND":
         return "behind"

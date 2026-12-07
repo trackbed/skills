@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import review_process  # noqa: E402
 import risk_classification  # noqa: E402
 import showtime_rules as rules  # noqa: E402
+from pr_checks import PR_URL_RE, conclusion_state, read_checks, summarize_states  # noqa: E402
 from review_process import run as run, tail as tail  # noqa: E402  # re-exported for showtime.py
 from review_threads import THREAD_PAGE_FRAGMENT, read_review_threads  # noqa: E402
 
@@ -42,10 +43,7 @@ MERGE_METHODS = (
     ("merge", "mergeCommitAllowed"),
     ("rebase", "rebaseMergeAllowed"),
 )
-PASSING_BUCKETS = frozenset({"pass", "skipping"})
-FAILING_BUCKETS = frozenset({"fail", "cancel"})
 OID_RE = review_process.object_id_pattern()
-PR_URL_RE = re.compile(r"https://(?P<host>[^/\s]+)/(?P<owner>[^/\s]+)/(?P<name>[^/\s]+)/pull/(?P<number>\d+)")
 REMOTE_RE = re.compile(
     r"(?:(?:https?|ssh|git)://(?:[^/@]+@)?|[^/@]+@)(?P<host>[\w.-]+)"
     r"(?::\d+/|[:/])(?P<repo>[\w.-]+/[\w.-]+?)(?:\.git)?/?"
@@ -336,48 +334,34 @@ def ensure_commit(pr: Json) -> None:
         raise ShowtimeError(f"the head commit of Pull Request #{pr['number']} could not be fetched: {reason}")
 
 
-def check_rows(number: int, required: bool, name: str) -> list[Json]:
-    """`gh pr checks` exits 1 on a failure and 8 while pending, so parse the output before the status."""
-    argv = ["gh", "pr", "checks", str(number), "--repo", name, "--json", "name,bucket"] + (
-        ["--required"] if required else []
-    )
-    result = run(argv, NETWORK_TIMEOUT)
-    try:
-        rows = json.loads(result.stdout) if result.stdout.strip() else None
-    except ValueError:
-        rows = None
-    if rows is None and "checks reported" in result.stderr.decode("utf-8", "replace"):
-        rows = []
-    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-        reason = tail(result.stderr) or f"gh exited {result.returncode}"
-        raise ShowtimeError(f"could not read the checks of Pull Request #{number}: {reason}")
-    return rows
-
-
 def checks_facts(number: int, name: str, required_names: Sequence[str] = ()) -> Json:
     """The state of the checks that gate a merge: the required ones, or all of them when none is required.
 
-    A bucket this script does not know counts as pending, never as green, and so does a required check name
-    with no reported run.
+    A required check name with no reported run counts as pending.
     """
-    every = check_rows(number, False, name)
-    required = check_rows(number, True, name) if every else []
-    names = set(required_names) | {str(row.get("name")) for row in required}
-    gating = [row for row in every if str(row.get("name")) in names] if names else every
-    missing = names - {str(row.get("name")) for row in every}
-    failing = sorted({str(row.get("name")) for row in gating if row.get("bucket") in FAILING_BUCKETS})
-    pending = sorted(
-        {str(row.get("name")) for row in gating if row.get("bucket") not in PASSING_BUCKETS | FAILING_BUCKETS} | missing
+    every = read_checks(timeout=NETWORK_TIMEOUT, error=ShowtimeError, number=number, repo=name)
+    required = (
+        read_checks(timeout=NETWORK_TIMEOUT, error=ShowtimeError, number=number, repo=name, required=True)
+        if every
+        else []
     )
-    gating_names = {str(row.get("name")) for row in gating}
-    optional = {str(row.get("name")) for row in every if row.get("bucket") in FAILING_BUCKETS} - gating_names
-    state = "none" if not gating and not missing else "failing" if failing else "pending" if pending else "passing"
+    names = set(required_names) | {str(row.get("name")) for row in required}
+    classified = [(str(row.get("name")), conclusion_state(row.get("state"))) for row in every]
+    gating = [(check, state) for check, state in classified if not names or check in names]
+    gating_names = {check for check, _ in gating}
+    missing = names - gating_names
+    failing = {check for check, state in gating if state == "failing"}
+    pending = {check for check, state in gating if state == "pending"} | missing
+    optional = {check for check, state in classified if state == "failing"} - gating_names
+    states = {state for _, state in gating}
+    if missing:
+        states.add("pending")
     return {
-        "state": state,
+        "state": summarize_states(states),
         "required": bool(names),
         "count": len(gating),
-        "failing": failing,
-        "pending": pending,
+        "failing": sorted(failing),
+        "pending": sorted(pending),
         "optional_failing": sorted(optional),
     }
 

@@ -19,7 +19,7 @@
 # --all-repos outside a GitHub repository, and nonzero when a search fails; an
 # unreadable ref, an unlistable set of workflow runs, or unreadable required
 # checks only warns. Needs an
-# authenticated gh and jq. Runs under the Bash 3.2 that macOS ships, so guard
+# authenticated gh, jq, and Python 3.9+. Runs under the Bash 3.2 that macOS ships, so guard
 # empty-array expansions under set -u and do not use mapfile.
 
 set -euo pipefail
@@ -225,7 +225,8 @@ fi
 checked_at=$(date -u +%FT%TZ)
 me=$(gh api user --jq .login)
 scope=${repo:+ repo:$repo}
-prs=$(collect_prs | jq -s 'unique_by(.url)')
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+prs=$(collect_prs | jq -s 'unique_by(.url)' | python3 "$script_dir/../../../scripts/lib/pr_checks.py")
 
 jq -r '.[] | .commits.nodes[0].commit.statusCheckRollup.contexts.totalCount as $n
     | select(($n // 0) > 100)
@@ -240,17 +241,16 @@ superseded=$(jq -r '.[]
   done | jq -s 'from_entries')
 
 required=$(jq -r '.[]
-    | select(.state == "OPEN" and ((.commits.nodes[0].commit.statusCheckRollup.state // "") | IN("FAILURE", "ERROR")))
+    | select(.state == "OPEN" and .commits.nodes[0].commit.statusCheckRollup.ciState == "failing")
     | "\(.repository.nameWithOwner) \(.number)"' <<< "$prs" \
   | while read -r slug number; do
     required_checks "$slug" "$number"
   done | jq -s 'from_entries')
 
 SUMMARY='
-def result: .conclusion // .state;
-def failed: result | IN("FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED");
-def running: (.status // "COMPLETED") != "COMPLETED" or ((.state // "") | IN("PENDING", "EXPECTED"));
-def rollup_ci: if IN("FAILURE", "ERROR") then "failing" elif IN("PENDING", "EXPECTED") then "running" else null end;
+def failed: .ciState == "failing";
+def running: .ciState == "pending";
+def cancelled: .ciState == "cancelled";
 # A label that says the author is not done, such as "WIP" or "do-not-merge".
 def unfinished_label: test("\\b(wip|dnm|work[ -]in[ -]progress|not[ -]ready|do[ -]not[ -](merge|review)|don.?t[ -](merge|review))\\b"; "i");
 # A title says so only with a marker: a prefix that ends in a colon, a bracketed
@@ -264,8 +264,7 @@ def elapsed: if . < 3600 then "\(. / 60 | floor)m"
   elif . < 86400 then "\(. / 3600 | floor)h"
   elif . < 7 * 86400 then "\(. / 86400 | floor)d \((. % 86400) / 3600 | floor)h"
   else "\(. / 86400 | floor)d" end;
-# A check still pending after this many seconds is a gate, such as a sign-off, or
-# is stuck. It is not CI in progress.
+# This age threshold estimates when an unfinished check indicates CI in progress.
 def gate_after: 7200;
 ($checkedAt | fromdateiso8601) as $now |
 {checkedAt: $checkedAt, me: $me, prs: (sort_by(.repository.nameWithOwner, .number) | map(
@@ -276,7 +275,7 @@ def gate_after: 7200;
   # Checks past the first 100 are unread, so a failure among them shows only in
   # the rollup state; let that state outrank a verdict from the checks read.
   | (($c.statusCheckRollup.contexts.totalCount // ($all | length)) - ($all | length)) as $unread
-  | (if $unread > 0 then $c.statusCheckRollup.state | rollup_ci else null end) as $rollupCi
+  | (if $unread > 0 then $c.statusCheckRollup.ciState else null end) as $rollupCi
   # A thread reply outside a review is a submitted COMMENTED review of its own,
   # so a reply must not hide an earlier approval or changes request.
   | [.myReviews.nodes[] | select(.state != "PENDING")] as $submitted
@@ -317,15 +316,16 @@ def gate_after: 7200;
      else {since: $requestedAt, from: "requested"} end) as $waiting
   | ((if ($checks | length) == 0 then "none"
       elif any($checks[]; failed) then "failing"
-      elif any($checks[]; running) then "running"
-      elif any($checks[]; result == "CANCELLED") then "cancelled"
-      else "green" end) as $read
-     | if $rollupCi == "failing" or ($rollupCi == "running" and $read != "failing") then $rollupCi
+      elif any($checks[]; running) then "pending"
+      elif any($checks[]; cancelled) then "cancelled"
+      else "passing" end) as $read
+     | if $rollupCi == "failing" or ($rollupCi == "pending" and $read != "failing") then $rollupCi
        else $read end) as $ci
   | ([.reviewThreads.nodes[] | select((.isResolved | not) and .comments.nodes[0].author.login != $me)] | length) as $otherThreads
-  | [$checks[] | select(running) | (.startedAt // .createdAt)] as $pendingSince
-  | ($ci == "running" and (($pendingSince | length) == 0
-      or any($pendingSince[]; . == null or $now - fromdateiso8601 < gate_after))) as $ciInMotion
+  | [$checks[] | select(running)] as $pendingChecks
+  | ($ci == "pending" and (($pendingChecks | length) == 0
+      or any($pendingChecks[] | select(.status != "COMPLETED") | (.startedAt // .createdAt);
+        . == null or $now - fromdateiso8601 < gate_after))) as $ciInMotion
   # The open PR whose branch this PR targets. GitHub also lists fork PRs from a
   # branch of the same name, and a long-lived branch such as development can be
   # the head of a release PR, so skip fork PRs, the default branch, and branches
@@ -353,6 +353,7 @@ def gate_after: 7200;
         | "changes requested by \(.author.login), no push since")]) as $blockers
   | ([if $ci == "failing" and ($requiredFailing | not) then "a check that is not required is failing"
       elif $ciInMotion then "CI running"
+      elif $ci == "pending" and any($pendingChecks[]; .status == "COMPLETED") then "CI pending"
       elif $ci == "cancelled" then "CI cancelled"
       elif $ci == "none" and .mergeStateStatus != "DIRTY" then "no CI checks"
       else empty end,
@@ -388,8 +389,9 @@ def gate_after: 7200;
       reviewDecision, mergeable, mergeStateStatus,
       ci: $ci,
       failing: [$checks[] | select(failed) | {name: (.name // .context), run: .checkSuite.workflowRun.databaseId}] | unique,
-      running: [$checks[] | select(running) | {name: (.name // .context), since: (.startedAt // .createdAt)}] | unique,
-      cancelled: [$checks[] | select(result == "CANCELLED") | .name] | unique,
+      running: [$pendingChecks[] | {name: (.name // .context), since: (.startedAt // .createdAt),
+        status: (.status // .state)}] | unique,
+      cancelled: [$checks[] | select(cancelled) | .name] | unique,
       supersededChecks: (($all | length) - ($checks | length)),
       unreadChecks: $unread,
       # The first message of a chat that reviews this PR, for each host that can run it.

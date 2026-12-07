@@ -399,9 +399,15 @@ class StateTests(QueueCase):
     def test_a_dirty_merge_state_is_a_conflict(self) -> None:
         self.assertEqual(self.only(pr_node(1, mergeStateStatus="DIRTY"))["state"], "conflicts")
 
-    def test_a_cancelled_check_fails_ci(self) -> None:
-        row = self.only(pr_node(1, checks=[check("test", "CANCELLED")]))
-        self.assertEqual((row["state"], row["ci"]["failing"]), ("ci-failing", ["test"]))
+    def test_cancelled_and_stale_checks_fail_ci(self) -> None:
+        for conclusion in ("CANCELLED", "STALE"):
+            with self.subTest(conclusion=conclusion):
+                row = self.only(pr_node(1, checks=[check("test", conclusion)]))
+                self.assertEqual((row["state"], row["ci"]["failing"]), ("ci-failing", ["test"]))
+
+    def test_unknown_completed_check_keeps_ci_pending(self) -> None:
+        row = self.only(pr_node(1, checks=[check("test", "NEW_CONCLUSION")]))
+        self.assertEqual((row["state"], row["ci"]["state"], row["ci"]["running"]), ("ci-running", "pending", ["test"]))
 
     def test_a_failure_from_a_superseded_run_does_not_count(self) -> None:
         self.host.runs[HEAD] = [
@@ -411,7 +417,7 @@ class StateTests(QueueCase):
         # GitHub's rollup still counts the cancelled check, so it reports the merge state as UNSTABLE.
         checks = [check("test", "CANCELLED", run=7001), check("test", "SUCCESS", run=7005)]
         row = self.only(pr_node(1, checks=checks, mergeStateStatus="UNSTABLE"))
-        self.assertEqual((row["state"], row["ci"]["state"], row["ci"]["superseded"]), ("ready", "green", 1))
+        self.assertEqual((row["state"], row["ci"]["state"], row["ci"]["superseded"]), ("ready", "passing", 1))
 
     def test_only_a_newer_run_of_the_same_workflow_and_event_supersedes(self) -> None:
         for later in ({"workflow_id": 2, "event": "pull_request"}, {"workflow_id": 1, "event": "push"}):
@@ -781,7 +787,7 @@ class ScopeTests(QueueCase):
         document = self.snapshot()
         self.assertEqual((document["scope"], [row["pr"] for row in document["prs"]]), (REPO, [f"{REPO}#1"]))
         self.assertEqual(document["me"], ME)
-        self.assertEqual(document["schemaVersion"], 1)
+        self.assertEqual(document["schemaVersion"], 2)
 
     def test_all_repos_spans_every_repository(self) -> None:
         self.host.add(pr_node(1))
