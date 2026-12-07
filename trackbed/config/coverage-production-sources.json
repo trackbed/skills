@@ -148,6 +148,7 @@
       "trackbed/scripts/check-doc-citations.py",
       "trackbed/scripts/git-rewrite/stack-publication.py",
       "trackbed/scripts/generate-frontmatter-manifest.py",
+      "trackbed/scripts/generate-protected-artifacts.py",
       "trackbed/scripts/lib/atomic_write.py",
       "trackbed/scripts/lib/inline_page.py",
       "trackbed/scripts/lib/pr_staging.py",

@@ -97,6 +97,8 @@ Install: `brew install trash`
 
 Unstage the protected files or select commit paths that exclude them. To intentionally allow a file, edit `hooks/confirm-review-artifacts.txt` before retrying. There is no interactive confirmation bypass. Entries support shell-style glob patterns, so generated artifacts like `PR_PLAN_*.md` can be guarded without listing every file explicitly.
 
+To maintain the bundled patterns in the Trackbed source repository, follow the [workflow artifact catalog instructions](development.md#pre-pr-verification).
+
 The hook includes files selected by earlier `git add` commands in the same command list. It inspects them in a private index and object store, then applies the commit selection, including `--only` exclusions. Unsupported add arguments, differing repository/index contexts, or uncertain staging order in a heredoc expansion block inspection with a reason.
 
 ## guard-pr-create
