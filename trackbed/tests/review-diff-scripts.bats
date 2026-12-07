@@ -666,14 +666,16 @@ PY
 
 @test "collect-review-diff keeps an explicit base over the stack base" {
 	setup_unsubmitted_stack
+	MOCK_STACK_VIEW=${MOCK_STACK_VIEW/layer-a/café}
 
-	run "$SCRIPT_DIR/collect-review-diff.sh" --stack-context --base main
+	run env PYTHONIOENCODING=ascii "$SCRIPT_DIR/collect-review-diff.sh" --stack-context --base main
 
 	[ "$status" -eq 0 ]
 	eval "$output"
 	[ "$BASE_BRANCH" = main ]
 	[ "$CHANGED_FILES" = $'a.txt\nb.txt' ]
 	[[ "$STACK_CONTEXT" == *'"state":"stacked"'* ]] || false
+	[[ "$STACK_CONTEXT" == *'"review_base":{"branch":"caf\u00e9"'* ]] || false
 }
 
 @test "hindsight prints the current stack layer scope for later shell calls" {
@@ -716,24 +718,42 @@ assert data["stack_context"]["parent"]["branch"] == "layer-a", data
 PY
 }
 
-@test "collect-review-diff reports a failed stack helper as an unknown stack" {
-	local real_python
-	real_python="$(command -v python3)"
-	printf '#!/bin/sh\ncase "$1" in */resolve-stack-context.py) echo "helper exploded" >&2; exit 1 ;; esac\nexec "%s" "$@"\n' \
-		"$real_python" >"$BIN_DIR/python3"
-	chmod +x "$BIN_DIR/python3"
+@test "collect-review-diff uses the default base when the stack helper reports an unknown stack" {
+	local expected_context
+	git remote add github https://github.com/example/repo.git
 	printf 'committed\n' >committed.txt
 	git add committed.txt
 	git commit -qm 'feature commit'
+	expected_context=$(python3 "$SCRIPT_DIR/resolve-stack-context.py")
 
-	run "$SCRIPT_DIR/collect-review-diff.sh" --stack-context
+	run "$SCRIPT_DIR/collect-review-diff.sh" --stack-context --format json
 
 	[ "$status" -eq 0 ]
-	eval "$output"
-	[ "$BASE_BRANCH" = main ]
-	[ "$CHANGED_FILES" = committed.txt ]
-	[[ "$STACK_CONTEXT" == *'"state":"unknown"'* ]] || false
-	[[ "$STACK_CONTEXT" == *'helper exploded'* ]] || false
+	OUTPUT="$output" EXPECTED_CONTEXT="$expected_context" python3 - <<'PY'
+import json
+import os
+
+data = json.loads(os.environ["OUTPUT"])
+assert data["base_branch"] == "main", data
+assert data["changed_files"] == ["committed.txt"], data
+context = data["stack_context"]
+assert context["state"] == "unknown", context
+assert context == json.loads(os.environ["EXPECTED_CONTEXT"]), context
+PY
+}
+
+@test "collect-review-diff rejects non-JSON stack context even with an explicit base" {
+	local real_python helper_output
+	real_python="$(command -v python3)"
+	printf '#!/bin/sh\ncase "$1" in */resolve-stack-context.py) printf "%%b\\n" "$MOCK_STACK_CONTEXT"; exit 0 ;; esac\nexec "%s" "$@"\n' \
+		"$real_python" >"$BIN_DIR/python3"
+	chmod +x "$BIN_DIR/python3"
+
+	for helper_output in 'not JSON' NaN Infinity -Infinity 'nu\000ll' '{"reason":"\0377"}'; do
+		run env MOCK_STACK_CONTEXT="$helper_output" "$SCRIPT_DIR/collect-review-diff.sh" --stack-context --base main
+		[ "$status" -eq 1 ]
+		[[ "$output" == *'Stack context helper returned malformed JSON'* ]] || false
+	done
 }
 
 @test "shared scripts parse as bash" {

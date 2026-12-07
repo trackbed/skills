@@ -631,6 +631,32 @@ class Preconditions(StackContextCase):
         self.assertEqual(context["state"], "unknown")
         self.assertIn("(gh) is unavailable", context["reason"])
 
+    def test_unexpected_exception_reports_a_complete_unknown_stack(self) -> None:
+        with mock.patch.object(stack_context, "resolve", side_effect=RuntimeError("helper exploded")):
+            context = self.invoke("--head", "feature")
+
+        self.assertEqual(
+            context,
+            {
+                "schema_version": 1,
+                "state": "unknown",
+                "source": None,
+                "reason": "RuntimeError: helper exploded",
+                "head": "feature",
+                "trunk": None,
+                "position": None,
+                "size": None,
+                "pr": None,
+                "parent": None,
+                "downstack": [],
+                "upstack": [],
+                "needs_restack": None,
+                "review_base": None,
+                "notes": [],
+                "summary": "Stack status unknown: RuntimeError: helper exploded.",
+            },
+        )
+
     def test_invalid_head_is_a_usage_error(self) -> None:
         stdout = io.StringIO()
         with redirect_stdout(stdout), mock.patch("sys.stderr", io.StringIO()):

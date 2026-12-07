@@ -462,10 +462,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Describe where a branch sits in a Pull Request stack.")
     parser.add_argument("--head", help="branch to describe (default: the checked-out branch)")
     args = parser.parse_args(argv)
-    if args.head is not None and not valid_branch(args.head):
-        print(f"--head must be a valid branch name: {args.head!r}", file=sys.stderr)
-        return 2
-    print(json.dumps(resolve(args.head), separators=(",", ":")))
+    try:
+        if args.head is not None and not valid_branch(args.head):
+            print(f"--head must be a valid branch name: {args.head!r}", file=sys.stderr)
+            return 2
+        context = resolve(args.head)
+    except Exception as error:
+        context = result("unknown", args.head, reason=f"{type(error).__name__}: {error}")
+    print(json.dumps(context, separators=(",", ":")))
     return 0
 
 
