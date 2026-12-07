@@ -2,7 +2,7 @@
 
 **ALWAYS perform these checks before proceeding. Abort on any failure.**
 
-`scripts/pr-create-preflight.py` performs these checks in its single Step 1–4.5 call and reports the first failure as a `blocked` reason. Read this reference to word that blocker; the rules below remain the helper's contract.
+`scripts/pr-create-preflight.py` performs the repository and change detection checks in its single Step 1–4.5 call and reports the first failure as a `blocked` reason. Use this reference to explain a blocker from Step 1 or Steps 4.1–4.3.
 
 ## 1.1 GitHub CLI Check
 
@@ -102,3 +102,25 @@ Then run /trackbed:pr:create again.
 ```
 
 **Action:** Abort.
+
+## Step 4: Changes Detection
+
+The helper runs Steps 4.1–4.3 after pinning `{base-ref}` and before selecting `{feature-branch}`. Use the helper's `worktree_status` and `ahead_count` facts.
+
+### 4.1 Check for Uncommitted Changes
+
+```bash
+git status --porcelain --untracked-files=all
+```
+
+The explicit `--untracked-files=all` overrides a local `status.showUntrackedFiles=no` setting. If Git cannot inspect the worktree, stop and report the failure.
+
+### 4.2 Check for Commits Ahead of Base
+
+```bash
+git rev-list --count "{base-ref}..HEAD"
+```
+
+### 4.3 Validation
+
+When `worktree_status` is empty and `ahead_count` is zero, the helper blocks with `no_changes`. Report that there are no uncommitted changes or commits ahead of `{base-branch}`. Ask the user to make changes before running `/trackbed:pr:create` again.
