@@ -6,10 +6,14 @@ import base64
 import contextlib
 import hashlib
 import io
+import os
 import re
+import shutil
 import stat
+import subprocess
 import tempfile
 import unittest
+from html import escape
 from pathlib import Path
 
 if __package__:
@@ -430,6 +434,82 @@ class FinalizeTests(unittest.TestCase):
         scan = visual_report.scan_page(source)
         self.assertEqual(scan.problems, [])
         return str(visual_report.finalize(source, scan, self.css, self.script))
+
+    def test_shipped_shapes_wire_browser_controls(self) -> None:
+        chrome = (
+            os.environ.get("TRACKBED_BROWSER_SMOKE_CHROME")
+            or shutil.which("google-chrome")
+            or shutil.which("chromium")
+            or shutil.which("chromium-browser")
+            or shutil.which("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+        )
+        if not chrome:
+            self.skipTest("Chrome or Chromium is required for the visual report browser test")
+
+        frames = []
+        for shape in SHAPES:
+            template = (ASSETS / f"report-{shape}.html").read_text(encoding="utf-8")
+            frames.append(f'<iframe id="{shape}" srcdoc="{escape(self.finalize(template))}"></iframe>')
+
+        checks = """
+<script>
+window.addEventListener("load", () => {
+  for (const frame of document.querySelectorAll("iframe")) {
+    const page = frame.contentDocument;
+    const search = page.querySelector(".tr-deck input[type=search]");
+    const entry = page.querySelector("[data-entry]:has(.tr-triage)");
+    const link = [...page.querySelectorAll(".tr-nav-entry")]
+      .find((anchor) => anchor.hash === "#" + entry?.id);
+    const accept = entry?.querySelector(".tr-triage button");
+    const copyPrompt = page.querySelector(".tr-primary");
+    const help = page.querySelector(".tr-help");
+    if (!search || !link || !accept || !copyPrompt || !help) continue;
+
+    search.value = "no report entry should match this";
+    search.dispatchEvent(new Event("input"));
+    if (!entry.hidden) continue;
+
+    link.click();
+    if (entry.hidden || search.value || !entry.classList.contains("tr-current")) continue;
+
+    page.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }));
+    if (help.hidden) continue;
+    page.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    if (!help.hidden) continue;
+
+    accept.click();
+    if (accept.getAttribute("aria-pressed") !== "true" || copyPrompt.disabled) continue;
+    if (frame.id === "plan") {
+      const badge = entry.querySelector(".tr-decision");
+      const counts = page.querySelector(".tr-triage-counts");
+      if (badge?.textContent !== "Run" || !counts?.textContent.includes("1 to run")) continue;
+    }
+    frame.setAttribute("data-passed", frame.id);
+  }
+});
+</script>
+"""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            directory = Path(tmp_dir)
+            fixture = directory / "report-shapes.html"
+            fixture.write_text("<!doctype html><meta charset=utf-8>" + "".join(frames) + checks, encoding="utf-8")
+            browser = subprocess.run(
+                [
+                    chrome,
+                    "--headless=new",
+                    "--disable-background-networking",
+                    "--disable-dev-shm-usage",
+                    f"--user-data-dir={directory / 'chrome'}",
+                    "--dump-dom",
+                    fixture.as_uri(),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=45,
+            )
+        self.assertEqual(browser.returncode, 0, browser.stderr)
+        failed_shapes = [shape for shape in SHAPES if f'data-passed="{shape}"' not in browser.stdout]
+        self.assertEqual(failed_shapes, [])
 
     def test_the_runtime_and_a_matching_policy_are_written_into_the_page(self) -> None:
         done = self.finalize(page())
