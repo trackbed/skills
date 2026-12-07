@@ -40,6 +40,7 @@ from transcripts import (
     discover,
     iter_events,
     message_payload,
+    starts_with_local_command_output,
     strip_host_wrappers,
     tool_calls,
     user_text,
@@ -215,7 +216,7 @@ def parse_claude(lines: Iterable[str], diagnostics: TranscriptDiagnostics) -> Se
             session.counts["slash_commands"] += 1
             if ":" in command.group(1):
                 session.add_skill(command.group(1))
-        elif text and not raw_text.startswith("Caveat:"):
+        elif text and not raw_text.startswith("Caveat:") and not starts_with_local_command_output(text):
             session.add_prompt(text)
     return session
 

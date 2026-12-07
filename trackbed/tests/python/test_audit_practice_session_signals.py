@@ -104,6 +104,7 @@ class SessionSignalsTests(unittest.TestCase):
                     user(f"<{tag}><{tag}>example</{tag}>\nHost output.\n</{tag}>")
                     for tag in ("local-command-stdout", "local-command-stderr", "local-command-caveat")
                 ),
+                user("<local-command-stderr>Command stopped before returning."),
                 user("injected context", isMeta=True),
                 user("background notice", promptSource="system"),
                 user("subagent prompt", isSidechain=True),

@@ -34,9 +34,6 @@ _HOST_WRAPPER_TAGS = (
     "task-notification",
 )
 _HOST_WRAPPER_OPEN = re.compile(rf"<({'|'.join(_HOST_WRAPPER_TAGS)})(?:\s[^<>]*)?>", re.IGNORECASE | re.ASCII)
-_HOST_WRAPPER_CLOSE = {
-    tag: re.compile(f"</{tag}>", re.IGNORECASE | re.ASCII) for tag in _HOST_WRAPPER_TAGS if tag != _CONDUCTOR_TAG
-}
 _WRAPPER_BOUNDARY = {
     tag: re.compile(rf"<{tag}(?:\s[^<>]*)?>|</{tag}>", re.IGNORECASE | re.ASCII) for tag in _HOST_WRAPPER_TAGS
 }
@@ -51,8 +48,6 @@ _LINE_BREAK = re.compile(r"[ \t\r]*(?:\n|$)")
 _BLANK_LINE = re.compile(r"\n[ \t\r]*\n")
 _FRAME_SEPARATOR = re.compile(r"[ \t\r]*\n[ \t\r]*\n")
 _WHITESPACE = re.compile(r"\s*")
-_PROMPT_COMMAND = re.compile(r"[ \t]*(?:/|\$)[a-zA-Z]")
-_FRAMED_COMMAND = re.compile(r"\s*/[\w-]+(?::[\w-]+)+(?:\s|$)")
 
 
 class TranscriptShapeError(ValueError):
@@ -407,6 +402,7 @@ class _CodeRegions:
         self.spans = sorted(fences + inline)
         self.starts = [span.start for span in self.spans]
         self.fences = {span.start for span in fences}
+        self.fence_tails: dict[int, bool] = {}
 
     def containing(self, offset: int) -> _CodeSpan | None:
         index = bisect_right(self.starts, offset) - 1
@@ -414,77 +410,120 @@ class _CodeRegions:
             return self.spans[index]
         return None
 
-    def prompt_recovery(
-        self, text: str, span: _CodeSpan, boundary: int, *, truncated: bool
-    ) -> Literal["paired", "info-string"] | None:
+    def literal_tag(self, text: str, start: int, end: int) -> bool:
+        if _escaped(text, start):
+            return True
+        tick = start
+        while tick and text[tick - 1] == "`":
+            tick -= 1
+        if tick == start:
+            return False
+        if _escaped(text, tick) and text.startswith(r"\`", end):
+            return True
+        # A stray earlier tick can absorb the opener of a quoted tag.
+        pair = self.inline_pairs.get(tick)
+        return pair is not None and end <= pair.closer and text.find("\n", start, pair.closer) < 0
+
+    def prompt_recovery(self, text: str, span: _CodeSpan, boundary: int, *, truncated: bool) -> bool:
         if boundary >= span.closer:
-            return None
+            return False
         if span.start not in self.fences:
             alternative = self.inline_pairs.get(span.closer)
-            if (
+            return bool(
                 alternative is not None
                 and (not _escaped(text, alternative.closer) or "\n" not in text[alternative.start : alternative.closer])
                 and self.containing(alternative.closer) is None
                 and bool(prompt := text[boundary : span.closer].strip())
                 and "\n" not in prompt
-            ):
-                return "paired"
-            return None
-        # The apparent fence closer can be the opening line of a separate
-        # example. A later bare run in the same quote context proves the pair.
+            )
+        # Try the delimiter pairing after the prospective wrapper close.
+        # The original scan can have paired a host opener with a user fence.
         interior = self.next_fence.get(span.start)
         if interior is not None and boundary < interior < span.closer:
-            # An info-string opener can start a fresh prompt fence before the
-            # apparent closer. The regular scan already saw a compatible close.
+            # In a cut record this can be a complete host fence with a
+            # quoted delimiter and a sample info string.
+            if truncated:
+                return False
             candidate = _fence_line(text, interior)
-            if (
+            return bool(
                 candidate
                 and candidate[2].strip()
                 and _can_open_fence(candidate[1], candidate[2])
                 and len(candidate[1]) <= span.end - span.closer
                 and not _WHITESPACE.fullmatch(text, boundary, interior)
                 and _BLANK_LINE.search(text, boundary, interior)
-                # A cut record can contain a complete host fence with a
-                # literal tag and an info-string example inside it.
-                and (not truncated or _FRAMED_COMMAND.match(text, boundary))
-            ):
-                return "info-string"
-            return None
+            )
         later = self.next_fence.get(span.closer)
         if later is None:
-            return None
+            return False
         fence = _fence_line(text, later)
         if not fence or len(fence[1]) < span.end - span.closer or fence[2].strip():
-            return None
+            return False
         if _WHITESPACE.fullmatch(text, boundary, span.closer):
-            return None
-        if self.containing(later) is None:
-            return "paired"
-        # Restart pairing at the apparent first prompt opener. The original
-        # pairs can be shifted by one when several complete examples follow.
-        if not _FRAME_SEPARATOR.match(text, boundary):
-            return None
-        while (opening := self.next_fence.get(later)) is not None:
+            return False
+        covered = self.containing(later)
+        if covered is None:
+            return True
+        if covered.start != later:
+            return False
+        return self.complete_fence_tail(text, later)
+
+    def complete_fence_tail(self, text: str, later: int) -> bool:
+        checked: list[int] = []
+        while later not in self.fence_tails:
+            checked.append(later)
+            opening = self.next_fence.get(later)
+            if opening is None:
+                complete = True
+                break
             opener = _fence_line(text, opening)
-            later = self.next_fence.get(opening)
-            if not opener or later is None or not _can_open_fence(opener[1], opener[2]):
-                return None
-            closer = _fence_line(text, later)
+            close = self.next_fence.get(opening)
+            if not opener or close is None or not _can_open_fence(opener[1], opener[2]):
+                complete = False
+                break
+            closer = _fence_line(text, close)
             if not closer or len(closer[1]) < len(opener[1]) or closer[2].strip():
-                return None
-        return "paired"
+                complete = False
+                break
+            later = close
+        else:
+            complete = self.fence_tails[later]
+        self.fence_tails.update(dict.fromkeys(checked, complete))
+        return complete
+
+    def recovered_code_contains(self, span: _CodeSpan, boundary: int, offset: int) -> bool:
+        """Check a competing close against the alternate delimiter alignment."""
+        if span.start not in self.fences:
+            pair = self.inline_pairs.get(span.closer)
+            return pair is not None and pair.start < offset < pair.end
+        interior = self.next_fence.get(span.start)
+        if interior is not None and boundary < interior < span.closer:
+            return offset < span.end
+        opening = span.closer
+        while opening < offset and (closing := self.next_fence.get(opening)) is not None:
+            if offset < closing:
+                return True
+            following = self.next_fence.get(closing)
+            if following is None:
+                break
+            opening = following
+        return False
 
 
-def _balanced_closes(text: str, tag: str) -> dict[int, int]:
+def _wrapper_closes(text: str, code: _CodeRegions, tag: str) -> tuple[dict[int, int], list[int]]:
     opens: list[int] = []
     closes: dict[int, int] = {}
-    for boundary in _WRAPPER_BOUNDARY[tag].finditer(text):
+    endings: list[int] = []
+    for boundary in _WRAPPER_BOUNDARY[tag].finditer(code.mask):
+        if code.literal_tag(text, *boundary.span()):
+            continue
         if boundary[0].startswith("</"):
+            endings.append(boundary.end())
             if opens:
                 closes[opens.pop()] = boundary.end()
         else:
             opens.append(boundary.start())
-    return closes
+    return closes, endings
 
 
 def _starts_line(text: str, start: int) -> bool:
@@ -525,13 +564,24 @@ def _ends_attached_fence(
     )
 
 
-def _conductor_end(text: str, code: _CodeRegions, start: int, *, truncated: bool) -> int | None:
-    depth = 1
-    fallback = None
+def _line_is_quote(text: str, offset: int) -> bool:
+    start = text.rfind("\n", 0, offset) + 1
+    prefix = text[start:offset].lstrip(" \t")
+    item = _LIST_MARKER.match(prefix)
+    return (prefix[item.end() :].lstrip(" \t") if item else prefix).startswith(">")
+
+
+def _conductor_end(text: str, code: _CodeRegions, start: int, *, truncated: bool, depth: int = 1) -> int | None:
+    """Prefer line-framed closes and use compact closes for older records."""
+    legacy = None
+    next_opener = None
     recovered = None
+    recovery_span = None
+    after_recovered = None
     checked_span = None
     pending = 0
     pending_line = -1
+    inline_opener = False
     framed = _LINE_BREAK.match(text, start) is not None
     for boundary in _WRAPPER_BOUNDARY[_CONDUCTOR_TAG].finditer(text, start):
         offset, stop = boundary.span()
@@ -543,6 +593,8 @@ def _conductor_end(text: str, code: _CodeRegions, start: int, *, truncated: bool
         closer = boundary[0].startswith("</")
         line_close = closer and _starts_line(text, offset)
         standalone = line_close and _LINE_BREAK.match(text, stop) is not None
+        if not closer and offset == after_recovered and boundary[0].lower() == f"<{_CONDUCTOR_TAG}>":
+            return recovered
         span = code.containing(offset)
         attachment = code.attached.get(offset)
         if (span is not None or attachment) and not (
@@ -550,57 +602,71 @@ def _conductor_end(text: str, code: _CodeRegions, start: int, *, truncated: bool
         ):
             if recovered is None and depth == 1 and standalone and span is not None and span != checked_span:
                 checked_span = span
-                recovery = code.prompt_recovery(text, span, stop, truncated=truncated)
-                if recovery == "paired":
-                    return stop
-                if recovery == "info-string":
+                after = _WHITESPACE.match(text, stop)
+                assert after is not None
+                following = _HOST_WRAPPER_OPEN.match(text, after.end())
+                adjacent = (
+                    following is not None
+                    and following[0].lower() == f"<{_CONDUCTOR_TAG}>"
+                    and _LINE_BREAK.match(text, following.end()) is not None
+                    and _FRAME_SEPARATOR.match(text, stop) is not None
+                )
+                if code.prompt_recovery(text, span, stop, truncated=truncated and not adjacent):
                     recovered = stop
+                    recovery_span = span
+                    after_recovered = after.end() if adjacent else None
             continue
 
         if not closer:
-            if recovered is not None and _WHITESPACE.fullmatch(text, recovered, offset):
-                return recovered
-            if fallback is not None and (not framed or _WHITESPACE.fullmatch(text, fallback, offset)):
-                return fallback
-            # A naked tag mentioned between words is prose. A leading or
-            # attributed opener can still introduce a nested host block.
+            if legacy is not None and (
+                not framed or offset == next_opener and boundary[0].lower() == f"<{_CONDUCTOR_TAG}>"
+            ):
+                return legacy
             if boundary[0].lower() == f"<{_CONDUCTOR_TAG}>" and _prose_tag(text, offset, stop):
-                if not framed and not truncated:
-                    continue
+                inline_opener = True
                 if pending_line < 0:
                     line_end = text.find("\n", stop)
                     pending_line = len(text) if line_end < 0 else line_end
                 pending += 1
             else:
+                if offset == next_opener:
+                    legacy = next_opener = None
                 depth += 1
             continue
 
-        if pending and (framed or not _FRAMED_COMMAND.match(text, stop)):
+        if pending and (framed or _LINE_BREAK.match(text, stop)):
             pending -= 1
+            if not framed and legacy is None:
+                legacy = stop
             continue
         if depth > 1:
             depth -= 1
             continue
-        same_line_prompt = line_close and _PROMPT_COMMAND.match(text, stop)
-        if standalone or attachment or same_line_prompt:
-            if (
-                not same_line_prompt
-                and not _FRAME_SEPARATOR.match(text, stop)
-                and not _FRAMED_COMMAND.match(text, stop)
-            ):
-                if recovered is not None:
+        if standalone or attachment:
+            separator = _FRAME_SEPARATOR.match(text, stop)
+            if recovered is not None and recovery_span is not None:
+                if code.recovered_code_contains(recovery_span, recovered, offset):
                     return recovered
-                if fallback is not None and (not framed or _FRAME_SEPARATOR.match(text, fallback)):
-                    return fallback
-            return stop
-        if not framed:
-            if not _prose_tag(text, offset, stop) or _PROMPT_COMMAND.match(text, stop):
+            if legacy is not None and (not framed or _FRAME_SEPARATOR.match(text, legacy)) and not separator:
+                return legacy
+            if not inline_opener or separator or framed or attachment:
                 return stop
-            fallback = fallback or stop
-        elif _LINE_BREAK.match(text, stop) and not _QUOTE_PREFIX.match(text, text.rfind("\n", 0, offset) + 1):
-            # Some older records append the closing tag to the last host line.
-            fallback = fallback or stop
-    return recovered if recovered is not None else fallback
+        elif not framed and not _prose_tag(text, offset, stop):
+            return stop
+        if framed:
+            if not (line_close or _LINE_BREAK.match(text, stop) or text[offset - 1] not in " \t([{\"'"):
+                continue
+            if _line_is_quote(text, offset):
+                continue
+        elif not standalone and text[stop : stop + 1] not in (" ", "\t"):
+            continue
+        if legacy is None:
+            legacy = stop
+            if _FRAME_SEPARATOR.match(text, stop):
+                after = _WHITESPACE.match(text, stop)
+                assert after is not None
+                next_opener = after.end()
+    return recovered if recovered is not None else legacy
 
 
 def _prose_tag(text: str, start: int, stop: int) -> bool:
@@ -612,17 +678,30 @@ def _prose_tag(text: str, start: int, stop: int) -> bool:
 
 
 def _covered_preamble_end(text: str, code: _CodeRegions, end: int, *, truncated: bool) -> int | None:
-    start = _WHITESPACE.match(text, end)
-    assert start is not None
-    opener = _HOST_WRAPPER_OPEN.match(text, start.end())
+    whitespace = _WHITESPACE.match(text, end)
+    assert whitespace is not None
+    opener = _HOST_WRAPPER_OPEN.match(text, whitespace.end())
     if not opener or opener[1].lower() != _CONDUCTOR_TAG:
         return end
     span = code.containing(opener.start())
     if span is None or span.start >= end:
         return end
-    # The original code example crosses the recovered close. Recheck only
-    # its remainder so an adjoining host block is not hidden with the text.
-    limit = _conductor_end(text, code, span.end, truncated=truncated) or span.end
+    # Reparse the affected region from the adjacent opener. Count the opens
+    # hidden by the original fence before locating the enclosing close.
+    section = text[end : span.end]
+    local_code = _CodeRegions(section)
+    start = opener.end() - end
+    if (close := _conductor_end(section, local_code, start, truncated=truncated)) is not None:
+        return end + close
+    depth = 1
+    for marker in _WRAPPER_BOUNDARY[_CONDUCTOR_TAG].finditer(local_code.mask, start):
+        if _escaped(section, marker.start()):
+            continue
+        if marker[0].startswith("</"):
+            depth -= 1
+        elif not _prose_tag(section, *marker.span()):
+            depth += 1
+    limit = _conductor_end(text, code, span.end, truncated=truncated, depth=max(1, depth)) or span.end
     suffix = text[end:limit]
     local_code = _CodeRegions(suffix)
     position = 0
@@ -645,13 +724,12 @@ def _prompt_ranges(text: str, *, truncated: bool = False, conductor: bool = True
     end = 0
     conductor_end = 0
     saw_prompt_text = False
-    unmatched: set[str] = set()
-    balanced: dict[str, dict[int, int]] = {}
+    wrappers: dict[str, tuple[dict[int, int], list[int]]] = {}
     position = 0
     while (opener := _HOST_WRAPPER_OPEN.search(code.mask, position)) is not None:
         position = opener.end()
         tag = opener[1].lower()
-        if tag in unmatched:
+        if code.literal_tag(text, *opener.span()):
             continue
         # After ordinary text, later Conductor openers are user content.
         if tag == _CONDUCTOR_TAG and (not conductor or saw_prompt_text):
@@ -665,16 +743,20 @@ def _prompt_ranges(text: str, *, truncated: bool = False, conductor: bool = True
             if close is not None:
                 close = _covered_preamble_end(text, code, close, truncated=truncated)
         else:
-            closer = _HOST_WRAPPER_CLOSE[tag].search(code.mask, opener.end())
-            close = closer.end() if closer is not None else None
-            if close is not None and not saw_prompt_text and not gap.strip():
-                if tag not in balanced:
-                    balanced[tag] = _balanced_closes(code.mask, tag)
-                close = balanced[tag].get(opener.start(), close)
+            if tag not in wrappers:
+                wrappers[tag] = _wrapper_closes(text, code, tag)
+            balanced, endings = wrappers[tag]
+            close = balanced.get(opener.start())
+            if close is None and not saw_prompt_text and not gap.strip():
+                # Legacy output can quote a bare opener inside its payload.
+                index = bisect_right(endings, opener.end())
+                if index < len(endings):
+                    close = endings[index]
         if close is None:
             if tag == _CONDUCTOR_TAG and truncated:
                 return []
-            unmatched.add(tag)
+            if tag == _CONDUCTOR_TAG:
+                saw_prompt_text = True
             continue
         if tag == _CONDUCTOR_TAG:
             ranges.clear()
@@ -693,10 +775,16 @@ def _prompt_ranges(text: str, *, truncated: bool = False, conductor: bool = True
 
 
 def strip_host_wrappers(text: str, *, user_prompt: bool = True, truncated: bool = False) -> str:
-    """Remove host blocks, including a partial preamble when the prompt was truncated."""
+    """Remove host blocks, suppressing an unresolved Conductor preamble in cut records."""
     if not user_prompt:
         return _DISPLAY_WRAPPER_BLOCK.sub("", text)
     return " ".join(text[start:end] for start, end in _prompt_ranges(text, truncated=truncated))
+
+
+def starts_with_local_command_output(text: str) -> bool:
+    """Identify Claude local-command output, including records missing the closing tag."""
+    opener = _HOST_WRAPPER_OPEN.match(text)
+    return opener is not None and opener[1].lower().startswith("local-command-")
 
 
 def strip_host_wrappers_from_blocks(blocks: list[str]) -> list[str]:
