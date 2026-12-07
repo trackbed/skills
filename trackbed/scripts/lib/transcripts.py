@@ -37,6 +37,8 @@ _HOST_WRAPPER_CLOSE = {
     tag: re.compile(f"</{tag}>", re.IGNORECASE | re.ASCII) for tag in _HOST_WRAPPER_TAGS if tag != _CONDUCTOR_TAG
 }
 _CONDUCTOR_BOUNDARY = re.compile(rf"<{_CONDUCTOR_TAG}(?:\s[^<>]*)?>|</{_CONDUCTOR_TAG}>", re.IGNORECASE | re.ASCII)
+_DISPLAY_TAGS = "|".join(tag for tag in _HOST_WRAPPER_TAGS if tag != _CONDUCTOR_TAG)
+_DISPLAY_WRAPPER_BLOCK = re.compile(rf"<(?:{_DISPLAY_TAGS})[^>]*>.*?</(?:{_DISPLAY_TAGS})>", re.DOTALL)
 
 
 class TranscriptShapeError(ValueError):
@@ -242,12 +244,37 @@ def user_text(event: JsonObject, platform: Platform, *, strict: bool = True) -> 
     return text_blocks(message_payload(event, platform, strict=strict).get("content", ""), strict=strict)
 
 
-def _conductor_end(text: str, start: int) -> int | None:
+def _mask_code_spans(text: str) -> str:
+    """Hide matched backtick spans from tag matching without moving text offsets."""
+    ticks = list(re.finditer("\x60+", text))
+    if len(ticks) < 2:
+        return text
+    # Pair runs of the same length in one pass, including when a run is unmatched.
+    next_run: dict[int, int] = {}
+    closing = {}
+    for index in range(len(ticks) - 1, -1, -1):
+        length = ticks[index].end() - ticks[index].start()
+        if length in next_run:
+            closing[index] = next_run[length]
+        next_run[length] = index
+    parts = []
+    end = index = 0
+    while index < len(ticks):
+        if index in closing:
+            start = ticks[index].start()
+            index = closing[index]
+            parts.append(text[end:start])
+            end = ticks[index].end()
+            parts.append("\0" * (end - start))
+        index += 1
+    parts.append(text[end:])
+    return "".join(parts)
+
+
+def _conductor_end(text: str, start: int, *, truncated: bool) -> int | None:
     depth = 1
     last_close = None
     for boundary in _CONDUCTOR_BOUNDARY.finditer(text, start):
-        if text[boundary.start() - 1] == "`" and text.startswith("`", boundary.end()):
-            continue
         if boundary[0].startswith("</"):
             last_close = boundary.end()
             depth -= 1
@@ -256,31 +283,32 @@ def _conductor_end(text: str, start: int) -> int | None:
         else:
             depth += 1
     # Fall back to the runtime's final-marker rule for an unpaired opener in the preamble.
-    return last_close
+    return None if truncated else last_close
 
 
-def _prompt_ranges(text: str, *, user_prompt: bool, truncated: bool = False) -> list[tuple[int, int]]:
+def _prompt_ranges(text: str, *, truncated: bool = False) -> list[tuple[int, int]]:
     """Identify the spans to keep before formatting them as text or blocks."""
     ranges: list[tuple[int, int]] = []
     end = 0
     saw_prompt_text = False
     unmatched: set[str] = set()
-    for opener in _HOST_WRAPPER_OPEN.finditer(text):
+    searchable = _mask_code_spans(text)
+    for opener in _HOST_WRAPPER_OPEN.finditer(searchable):
         if opener.start() < end:
             continue
         tag = opener[1].lower()
         if tag in unmatched:
             continue
         if tag == _CONDUCTOR_TAG:
-            if not user_prompt or saw_prompt_text:
+            if saw_prompt_text:
                 continue
             # Only treat complete leading Conductor blocks as preambles.
             if text[end : opener.start()].strip():
                 saw_prompt_text = True
                 continue
-            close = _conductor_end(text, opener.end())
+            close = _conductor_end(searchable, opener.end(), truncated=truncated)
         else:
-            closer = _HOST_WRAPPER_CLOSE[tag].search(text, opener.end())
+            closer = _HOST_WRAPPER_CLOSE[tag].search(searchable, opener.end())
             close = closer.end() if closer is not None else None
         if close is None:
             if tag == _CONDUCTOR_TAG and truncated:
@@ -300,15 +328,15 @@ def _prompt_ranges(text: str, *, user_prompt: bool, truncated: bool = False) -> 
 
 def strip_host_wrappers(text: str, *, user_prompt: bool = True, truncated: bool = False) -> str:
     """Remove host blocks, including a partial preamble when the prompt was truncated."""
-    separator = " " if user_prompt else ""
-    ranges = _prompt_ranges(text, user_prompt=user_prompt, truncated=truncated)
-    return separator.join(text[start:end] for start, end in ranges)
+    if not user_prompt:
+        return _DISPLAY_WRAPPER_BLOCK.sub("", text)
+    return " ".join(text[start:end] for start, end in _prompt_ranges(text, truncated=truncated))
 
 
 def strip_host_wrappers_from_blocks(blocks: list[str]) -> list[str]:
-    """Clean a full user prompt while preserving blocks used for command detection."""
+    """Clean a full user prompt while preserving its original text blocks."""
     text = "\n".join(blocks)
-    ranges = _prompt_ranges(text, user_prompt=True)
+    ranges = _prompt_ranges(text)
     cleaned = []
     block_start = range_index = 0
     for block in blocks:

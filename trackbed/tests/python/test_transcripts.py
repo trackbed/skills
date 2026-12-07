@@ -93,6 +93,17 @@ class TranscriptsTests(unittest.TestCase):
             ),
             quoted_prompt,
         )
+        for quoted_code in (
+            "Example: `write </system_instruction> on its own line` then finish setup.",
+            "Example: ``write <system_instruction> after a ` backtick`` then finish setup.",
+        ):
+            with self.subTest(quoted_code=quoted_code):
+                self.assertEqual(
+                    transcripts.strip_host_wrappers(
+                        f"<system_instruction>{quoted_code}</system_instruction>{quoted_prompt}"
+                    ),
+                    quoted_prompt,
+                )
         self.assertEqual(
             transcripts.strip_host_wrappers(
                 "Keep <system-reminder> literal. <task-notification>Noise</task-notification>"

@@ -358,10 +358,11 @@ runpy.run_path(script_path, run_name="__main__")
                 self.assertEqual(evidence["unknown_skill_events"], 0)
 
     def test_extractors_use_the_same_conductor_prompt_for_claude_and_codex(self):
-        prompt = "/trackbed:qa Check the revised page and explain </system_instruction>."
+        prompt = "/trackbed:qa Check the revised page and explain `<system-reminder>literal sample</system-reminder>`."
         preamble = (
             "<system-reminder>Earlier context</system-reminder>"
             "<system_instruction>Workspace setup\n"
+            "Example: `write </system_instruction> on its own line` then finish setup.\n"
             '<system_instruction source="example">Example instructions</system_instruction>\n'
         )
         tail = "/trackbed:ignored\n</system_instruction>\n" + prompt
@@ -396,12 +397,16 @@ runpy.run_path(script_path, run_name="__main__")
                 self.assertNotIn("Workspace setup", skeleton.stdout)
 
                 metadata = self.run_script(
-                    "extract-metadata.py", "", "--keyword", "revised page,workspace setup,trackbed:ignored", path
+                    "extract-metadata.py",
+                    "",
+                    "--keyword",
+                    "revised page,workspace setup,trackbed:ignored,literal sample",
+                    path,
                 )
                 self.assertEqual(metadata.returncode, 0, metadata.stderr)
                 self.assertEqual(
                     json.loads(metadata.stdout.splitlines()[0])["keyword_matches"],
-                    {"revised page": 1, "workspace setup": 0, "trackbed:ignored": 0},
+                    {"revised page": 1, "workspace setup": 0, "trackbed:ignored": 0, "literal sample": 1},
                 )
 
                 _, usage = self.run_skill_usage(session, "trackbed:qa", "trackbed:ignored")
@@ -426,6 +431,32 @@ runpy.run_path(script_path, run_name="__main__")
         result = self.run_script("extract-skeleton.py", session)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"[assistant] {quoted_markup}\n", result.stdout)
+
+    def test_skeleton_preserves_case_sensitive_assistant_wrapper_handling(self):
+        example = "<SYSTEM-REMINDER>The assistant explains the example.</SYSTEM-REMINDER>"
+        text = f"<system-reminder>Hidden context</system-reminder>{example}"
+        for event in (
+            {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}},
+            {
+                "type": "response_item",
+                "payload": {"role": "assistant", "type": "message", "content": [{"type": "output_text", "text": text}]},
+            },
+        ):
+            with self.subTest(event_type=event["type"]):
+                result = self.run_script("extract-skeleton.py", json.dumps(event) + "\n")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"[assistant] {example}\n", result.stdout)
+                self.assertEqual(json.loads(result.stdout.splitlines()[-1])["assistant"], 1)
+
+    def test_skeleton_uses_short_claude_blocks_to_identify_prompt_boundaries(self):
+        example = "<system_instruction>This is an example.</system_instruction>"
+        event = {
+            "type": "user",
+            "message": {"content": [{"type": "text", "text": part} for part in ("Explain:", example)]},
+        }
+        result = self.run_script("extract-skeleton.py", json.dumps(event) + "\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"[user] {example}\n", result.stdout)
 
     def test_skill_usage_redacts_unknown_direct_skill_candidates(self):
         secret = "sk-abcdefghijklmnopqrstuvwxyz123456"
@@ -886,6 +917,7 @@ runpy.run_path(script_path, run_name="__main__")
         for text, expected_matches in (
             ("<system_instruction>host context</system_instruction>\nneedle", [{"needle": 1, "host context": 0}]),
             ("<system_instruction>host context", []),
+            ("<system_instruction><system_instruction>Nested example</system_instruction>host context", []),
         ):
             with self.subTest(text=text), tempfile.TemporaryDirectory() as directory:
                 event = {

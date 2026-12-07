@@ -54,6 +54,7 @@ from transcripts import (
     string_list_field,
     string_value,
     strip_host_wrappers,
+    strip_host_wrappers_from_blocks,
 )
 
 EventHandler = Callable[[JsonObject], None]
@@ -89,7 +90,11 @@ _STRIP_TAG = re.compile(r"</?(?:command-message|command-name|command-args|user_q
 
 def clean_text(text: str, *, user_prompt: bool = False) -> str:
     """Remove wrappers and format message text for display."""
-    text = _STRIP_TAG.sub("", strip_host_wrappers(text, user_prompt=user_prompt))
+    return format_text(strip_host_wrappers(text, user_prompt=user_prompt))
+
+
+def format_text(text: str) -> str:
+    text = _STRIP_TAG.sub("", text)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     return redact_sensitive(text)
 
@@ -200,9 +205,7 @@ def handle_claude(obj: JsonObject) -> None:
                     checked_id = string_value(tool_use_id, "tool_use_id") if tool_use_id else None
                     result_updates.append((checked_id, status))
                 elif block.get("type") == "text":
-                    text = string_field(block, "text")
-                    if len(text) > 10:
-                        texts.append(text)
+                    texts.append(string_field(block, "text"))
 
             for tool_use_id, status in result_updates:
                 matched = False
@@ -218,11 +221,13 @@ def handle_claude(obj: JsonObject) -> None:
                         if not entry.get("status"):
                             entry["status"] = status
                             break
-            content = " ".join(texts)
-        elif not isinstance(content, str):
+            cleaned = strip_host_wrappers_from_blocks(texts)
+            content = format_text(" ".join(text for raw, text in zip(texts, cleaned) if len(raw) > 10 and text))
+        elif isinstance(content, str):
+            content = clean_text(content, user_prompt=True)
+        else:
             raise TranscriptShapeError("content is neither text nor a list of objects")
 
-        content = clean_text(content, user_prompt=True)
         if len(content) > 15:
             flush_tools()
             print(f"[{ts}] [user] {content[:800]}")
