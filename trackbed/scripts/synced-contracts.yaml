@@ -355,6 +355,8 @@
   ],
   "base_diff_scope": {
     "paths": [
+      "trackbed/agents/deslop-reviewer.md",
+      "trackbed/agents/pr-relevance-validator.md",
       "trackbed/skills/pr:generate-description/references/base-branch-resolution.md",
       "trackbed/skills/qa/references/diff-scope.md",
       "trackbed/skills/verify:run/SKILL.md",
@@ -800,13 +802,26 @@
       ]
     },
     {
+      "name": "deslop-reviewer-diff-base",
+      "path": "trackbed/agents/deslop-reviewer.md",
+      "contains": [
+        "stop and report `MISSING REQUIREMENT: Supply MERGE_BASE or an explicit base ref.`"
+      ]
+    },
+    {
       "name": "pr-relevance-validator-immutable-scope",
       "path": "trackbed/agents/pr-relevance-validator.md",
       "contains": [
         "Prefer an immutable caller-supplied scope.",
         "Do not fetch, resolve the base branch again, recompute the merge base",
+        "stop and report `MISSING REQUIREMENT: Supply MERGE_BASE or an explicit base ref.`",
         "do not silently promote it to `Validated`"
       ]
+    },
+    {
+      "name": "copy-review-relevance-base-handoff",
+      "path": "trackbed/skills/code:copy-review/SKILL.md",
+      "contains": ["with the remaining findings and the `MERGE_BASE`"]
     },
     {
       "name": "pr-create-gh-prevalidation",
