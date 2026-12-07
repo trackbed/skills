@@ -43,6 +43,18 @@ import { readUsage, usagePath } from "./usage.mjs";
 /** @typedef {{slug: string, label?: string}} SidebarLink */
 /** @typedef {{label: string, collapsed?: boolean, items: (SidebarLink | SidebarGroup)[]}} SidebarGroup */
 /** @typedef {{pages: Page[], sidebar: SidebarGroup[], version: string}} SiteContent */
+/** @typedef {{name: string, description: string, version: string}} PluginManifest */
+/** @typedef {{slug: string, title: string, mentions: Set<string>}} MentioningPage */
+/** @typedef {ReturnType<typeof readSkillCategories>} SkillCategories */
+/** @typedef {ReturnType<typeof analyzeReadme>} Readme */
+/**
+ * @typedef {object} RenderContext
+ * @property {string} repoRoot
+ * @property {(repoPath: string) => string} read
+ * @property {ReturnType<typeof createMarkdownRenderer>} render
+ * @property {SourceUrl} sourceUrl
+ * @property {Map<string, Component>} componentsByName
+ */
 
 /** An inline code span that starts with a component name: `/trackbed:pr:create --draft`. */
 const CODE_SPAN_COMPONENT = new RegExp(`^[/$]?(${COMPONENT_NAME})(?=\\s|$)`);
@@ -111,56 +123,15 @@ function componentLink(component) {
 }
 
 /**
- * Read the repository and return everything the site needs: the pages to
- * write, the sidebar, and the plugin version the pages document.
- *
- * `sourceRef` is the branch, tag, or commit that links to files on GitHub
- * point at. Edit links always point at the default branch.
- * @param {string} repoRoot
- * @param {{sourceRef?: string}} [options]
- * @returns {SiteContent}
+ * @param {ReturnType<typeof createLinkResolver>} resolveLink
+ * @param {Map<string, Component>} componentsByName
  */
-export function buildSite(repoRoot, { sourceRef = DEFAULT_BRANCH } = {}) {
-  /** @type {SourceUrl} */
-  const sourceUrl = (repoPath) => githubUrl(repoPath, { ref: sourceRef });
-  /** @param {string} repoPath */
-  const read = (repoPath) =>
-    readFileSync(path.join(repoRoot, repoPath), "utf8");
-  /** @param {string} repoPath */
-  const pathKind = (repoPath) => {
-    const stats = statSync(path.join(repoRoot, repoPath), {
-      throwIfNoEntry: false,
-    });
-    if (!stats) return null;
-    return stats.isDirectory() ? "directory" : "file";
-  };
-
-  checkGuidesPlaced(repoRoot);
-  /** @type {{name: string, description: string, version: string}} */
-  const manifest = JSON.parse(read(PLUGIN_MANIFEST_PATH));
-  const readmeText = read(README_PATH);
-  const readme = analyzeReadme(readmeText, {
-    pages: README_PAGES,
-    offSite: README_SECTIONS_OFF_SITE,
-  });
-  const { skills, agents } = loadComponents(repoRoot);
-  const componentsByName = new Map(
-    [...skills, ...agents].map((component) => [component.name, component]),
-  );
-
-  const resolveLink = createLinkResolver({
-    pathKind,
-    filePages: new Map(
-      GUIDE_PAGES.map((guide) => [`${GUIDES_DIR}/${guide.file}`, guide.slug]),
-    ),
-    readmeAnchors: readme.anchors,
-    sourceRef,
-  });
+function createMarkdownRenderer(resolveLink, componentsByName) {
   /**
    * @param {string} text
    * @param {{sourceFile: string, slug: string} & Pick<MarkdownOptions, "headingShift" | "dropTitle" | "dropTableColumns">} options
    */
-  const render = (text, { sourceFile, slug, ...options }) => {
+  return (text, { sourceFile, slug, ...options }) => {
     try {
       return transformMarkdown(text, {
         resolveLink: (url, { image }) =>
@@ -180,10 +151,17 @@ export function buildSite(repoRoot, { sourceRef = DEFAULT_BRANCH } = {}) {
       throw new Error(`${sourceFile}: ${message}`, { cause: error });
     }
   };
+}
 
+/**
+ * @param {RenderContext} context
+ * @param {Readme} readme
+ * @param {PluginManifest} manifest
+ */
+function renderProsePages({ read, render, sourceUrl }, readme, manifest) {
   /** @type {Page[]} */
   const pages = [];
-  /** @type {{slug: string, title: string, mentions: Set<string>}[]} */
+  /** @type {MentioningPage[]} */
   const mentioningPages = [];
   /**
    * @param {Page} page
@@ -271,6 +249,45 @@ export function buildSite(repoRoot, { sourceRef = DEFAULT_BRANCH } = {}) {
     );
   }
 
+  return { pages, mentioningPages };
+}
+
+/**
+ * @param {Skill} skill
+ * @param {RenderContext} context
+ */
+function renderSkillUsage(skill, { read, render }) {
+  if (!skill.userInvocable) return null;
+  const sourceFile = usagePath(skill);
+  let usage;
+  try {
+    usage = readUsage(read(sourceFile), skill);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`${sourceFile}: ${message}`, { cause: error });
+  }
+  /** @param {string} text */
+  const part = (text) =>
+    text && render(text, { sourceFile, slug: skill.slug }).text.trim();
+  return { ...usage, lead: part(usage.lead), sections: part(usage.sections) };
+}
+
+/**
+ * @param {RenderContext} context
+ * @param {ReturnType<typeof loadComponents>} components
+ * @param {SkillCategories} categories
+ * @param {Readme["anchors"]} readmeAnchors
+ * @param {MentioningPage[]} mentioningPages
+ * @returns {Page[]}
+ */
+function renderComponentPages(
+  context,
+  { skills, agents },
+  categories,
+  readmeAnchors,
+  mentioningPages,
+) {
+  const { repoRoot, componentsByName, sourceUrl } = context;
   /** @param {Component} component */
   const guidesMentioning = (component) =>
     mentioningPages.filter((page) => page.mentions.has(component.name));
@@ -280,15 +297,10 @@ export function buildSite(repoRoot, { sourceRef = DEFAULT_BRANCH } = {}) {
       (skill) => skill !== component && skill.mentions.has(component.name),
     );
 
-  const categories = readSkillCategories(
-    readmeText,
-    readme,
-    new Set(skills.map((skill) => skill.name)),
-  );
   /** @type {Map<string, {title: string, anchor: string | null}>} */
   const categoryOf = new Map();
   for (const category of categories) {
-    const entry = readme.anchors.get(category.slug);
+    const entry = readmeAnchors.get(category.slug);
     if (!entry)
       throw new Error(`Missing README anchor for "${category.title}"`);
     for (const name of category.skills) {
@@ -297,27 +309,11 @@ export function buildSite(repoRoot, { sourceRef = DEFAULT_BRANCH } = {}) {
   }
 
   checkUsageGuides(repoRoot, skills);
-  /** @param {Skill} skill */
-  const usageOf = (skill) => {
-    if (!skill.userInvocable) return null;
-    const sourceFile = usagePath(skill);
-    let usage;
-    try {
-      usage = readUsage(read(sourceFile), skill);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`${sourceFile}: ${message}`, { cause: error });
-    }
-    /** @param {string} text */
-    const part = (text) =>
-      text && render(text, { sourceFile, slug: skill.slug }).text.trim();
-    return { ...usage, lead: part(usage.lead), sections: part(usage.sections) };
-  };
-
+  const pages = [];
   for (const skill of skills) {
     pages.push(
       skillPage(skill, {
-        usage: usageOf(skill),
+        usage: renderSkillUsage(skill, context),
         category: categoryOf.get(skill.name) ?? null,
         guides: guidesMentioning(skill),
         refersTo: skills.filter(
@@ -348,8 +344,17 @@ export function buildSite(repoRoot, { sourceRef = DEFAULT_BRANCH } = {}) {
     );
   }
 
-  /** @type {SidebarGroup[]} */
-  const sidebar = [
+  return pages;
+}
+
+/**
+ * @param {RenderContext} context
+ * @param {SkillCategories} categories
+ * @param {ReturnType<typeof loadComponents>["agents"]} agents
+ * @returns {SidebarGroup[]}
+ */
+function renderSidebar({ componentsByName }, categories, agents) {
+  return [
     ...SIDEBAR_BEFORE_COMPONENTS.map(sidebarGroup),
     {
       label: "Skills",
@@ -377,6 +382,84 @@ export function buildSite(repoRoot, { sourceRef = DEFAULT_BRANCH } = {}) {
     },
     ...SIDEBAR_AFTER_COMPONENTS.map(sidebarGroup),
   ];
+}
 
-  return { pages, sidebar, version: manifest.version };
+/**
+ * Read the repository and return everything the site needs: the pages to
+ * write, the sidebar, and the plugin version the pages document.
+ *
+ * `sourceRef` is the branch, tag, or commit that links to files on GitHub
+ * point at. Edit links always point at the default branch.
+ * @param {string} repoRoot
+ * @param {{sourceRef?: string}} [options]
+ * @returns {SiteContent}
+ */
+export function buildSite(repoRoot, { sourceRef = DEFAULT_BRANCH } = {}) {
+  /** @param {string} repoPath */
+  const read = (repoPath) =>
+    readFileSync(path.join(repoRoot, repoPath), "utf8");
+  /** @param {string} repoPath */
+  const pathKind = (repoPath) => {
+    const stats = statSync(path.join(repoRoot, repoPath), {
+      throwIfNoEntry: false,
+    });
+    if (!stats) return null;
+    return stats.isDirectory() ? "directory" : "file";
+  };
+
+  checkGuidesPlaced(repoRoot);
+  /** @type {PluginManifest} */
+  const manifest = JSON.parse(read(PLUGIN_MANIFEST_PATH));
+  const readmeText = read(README_PATH);
+  const readme = analyzeReadme(readmeText, {
+    pages: README_PAGES,
+    offSite: README_SECTIONS_OFF_SITE,
+  });
+  const components = loadComponents(repoRoot);
+  const componentsByName = new Map(
+    [...components.skills, ...components.agents].map((component) => [
+      component.name,
+      component,
+    ]),
+  );
+  const resolveLink = createLinkResolver({
+    pathKind,
+    filePages: new Map(
+      GUIDE_PAGES.map((guide) => [`${GUIDES_DIR}/${guide.file}`, guide.slug]),
+    ),
+    readmeAnchors: readme.anchors,
+    sourceRef,
+  });
+  /** @type {RenderContext} */
+  const context = {
+    repoRoot,
+    read,
+    render: createMarkdownRenderer(resolveLink, componentsByName),
+    sourceUrl: (repoPath) => githubUrl(repoPath, { ref: sourceRef }),
+    componentsByName,
+  };
+
+  const { pages: prosePages, mentioningPages } = renderProsePages(
+    context,
+    readme,
+    manifest,
+  );
+  const categories = readSkillCategories(
+    readmeText,
+    readme,
+    new Set(components.skills.map((skill) => skill.name)),
+  );
+  const componentPages = renderComponentPages(
+    context,
+    components,
+    categories,
+    readme.anchors,
+    mentioningPages,
+  );
+
+  return {
+    pages: [...prosePages, ...componentPages],
+    sidebar: renderSidebar(context, categories, components.agents),
+    version: manifest.version,
+  };
 }
