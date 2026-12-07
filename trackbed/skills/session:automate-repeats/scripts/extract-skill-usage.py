@@ -20,9 +20,9 @@ import sys
 from typing import Iterator, Optional, Set
 
 from pathlib import Path
-from session_output import AtomicOutput
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from session_output import extracted_output
 from transcripts import (
     JsonObject,
     TranscriptDiagnostics,
@@ -51,8 +51,6 @@ parser.add_argument(
     help="Allow one trusted installed skill name. Repeat for every known skill.",
 )
 args = parser.parse_args()
-
-output = AtomicOutput(args.output)
 
 SKILL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 SKILL_PATH = re.compile(r"(?:^|[/\\])skills[/\\]([A-Za-z0-9][A-Za-z0-9._:-]{0,127})[/\\]SKILL\.md\b")
@@ -256,57 +254,57 @@ def names_from_user_text(text: str) -> Set[str]:
     return names
 
 
-diagnostics = TranscriptDiagnostics()
-platforms: Set[str] = set()
-skills: Set[str] = set()
-skill_events = 0
-unknown_skill_events = 0
-near_miss_skill_events = 0
+with extracted_output(args.output) as output_status:
+    diagnostics = TranscriptDiagnostics()
+    platforms: Set[str] = set()
+    skills: Set[str] = set()
+    skill_events = 0
+    unknown_skill_events = 0
+    near_miss_skill_events = 0
 
-for platform, event in iter_events(sys.stdin, diagnostics):
-    platforms.add(platform)
-    try:
-        prompt_names: Set[str] = set()
-        for text in user_text(event, platform):
-            prompt_names.update(canonical_skill_name(name) for name in names_from_user_text(text))
-        if prompt_names:
-            accepted = prompt_names & known_skills
-            skills.update(accepted)
-            if accepted:
-                skill_events += 1
-            unknown_names = prompt_names - known_skills
-            if unknown_names:
-                unknown_skill_events += 1
-                if any(is_near_miss(name) for name in unknown_names):
-                    near_miss_skill_events += 1
-
-        for call in tool_calls(event, platform):
-            detected = {canonical_skill_name(name) for name in names_from_tool(call.name, call.input)}
-            if detected:
-                accepted = detected & known_skills
+    for platform, event in iter_events(sys.stdin, diagnostics):
+        platforms.add(platform)
+        try:
+            prompt_names: Set[str] = set()
+            for text in user_text(event, platform):
+                prompt_names.update(canonical_skill_name(name) for name in names_from_user_text(text))
+            if prompt_names:
+                accepted = prompt_names & known_skills
                 skills.update(accepted)
                 if accepted:
                     skill_events += 1
-                unknown_names = detected - known_skills
+                unknown_names = prompt_names - known_skills
                 if unknown_names:
                     unknown_skill_events += 1
                     if any(is_near_miss(name) for name in unknown_names):
                         near_miss_skill_events += 1
-    except TranscriptShapeError:
-        diagnostics.record_parse_error()
 
-result = {
-    "_meta": True,
-    "platforms": sorted(platforms),
-    "skills": sorted(skills),
-    "skill_events": skill_events,
-    "unknown_skill_events": unknown_skill_events,
-    "near_miss_skill_events": near_miss_skill_events,
-    "lines": diagnostics.lines,
-    "parse_errors": diagnostics.partial_errors,
-}
-print(json.dumps(result))
+            for call in tool_calls(event, platform):
+                detected = {canonical_skill_name(name) for name in names_from_tool(call.name, call.input)}
+                if detected:
+                    accepted = detected & known_skills
+                    skills.update(accepted)
+                    if accepted:
+                        skill_events += 1
+                    unknown_names = detected - known_skills
+                    if unknown_names:
+                        unknown_skill_events += 1
+                        if any(is_near_miss(name) for name in unknown_names):
+                            near_miss_skill_events += 1
+        except TranscriptShapeError:
+            diagnostics.record_parse_error()
 
-if output.enabled:
-    output_status = output.commit()
+    result = {
+        "_meta": True,
+        "platforms": sorted(platforms),
+        "skills": sorted(skills),
+        "skill_events": skill_events,
+        "unknown_skill_events": unknown_skill_events,
+        "near_miss_skill_events": near_miss_skill_events,
+        "lines": diagnostics.lines,
+        "parse_errors": diagnostics.partial_errors,
+    }
+    print(json.dumps(result))
+
+if output_status:
     print(json.dumps({"_meta": True, **output_status, **result}))

@@ -34,11 +34,14 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from atomic_write import atomic_write  # noqa: E402
 
 GUARD_FILE = "trackbed/pr-publish-guard.json"
 RECEIPT_FILE = "trackbed/pr-description-receipt.json"
@@ -97,16 +100,7 @@ def read_record(path: str) -> dict[str, object] | None:
 
 def write_record(path: str, record: dict[str, object]) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    handle, temp_path = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            json.dump(record, stream, sort_keys=True)
-            stream.write("\n")
-        os.replace(temp_path, path)
-    except BaseException:
-        if os.path.exists(temp_path):
-            os.unlink(temp_path)
-        raise
+    atomic_write(Path(path), json.dumps(record, sort_keys=True) + "\n", mode=0o600, replace_symlink=True)
 
 
 def remove(*paths: str) -> None:
