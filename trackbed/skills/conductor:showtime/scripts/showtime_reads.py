@@ -24,7 +24,6 @@ sys.path.insert(0, str(PLUGIN_SCRIPTS))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import review_process  # noqa: E402
 import risk_classification  # noqa: E402
-import risk_patterns  # noqa: E402
 import showtime_rules as rules  # noqa: E402
 from review_process import run as run, tail as tail  # noqa: E402  # re-exported for showtime.py
 from review_threads import THREAD_PAGE_FRAGMENT, read_review_threads  # noqa: E402
@@ -428,8 +427,9 @@ def review_facts(pr: Json, repo: Json) -> Json:
 
 
 def is_shared(path: str) -> bool:
-    is_ci, is_manifest = risk_classification.is_ci_path, risk_classification.is_manifest
-    shared: bool = rules.is_shared_path(path, is_ci, is_manifest, risk_patterns.LOCKFILES)
+    shared: bool = rules.is_shared_path(
+        path, risk_classification.is_ci_path, risk_classification.is_manifest, risk_classification.is_lockfile
+    )
     return shared
 
 

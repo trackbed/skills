@@ -73,12 +73,16 @@ def is_manifest(name: str) -> bool:
     )
 
 
+def is_lockfile(name: str) -> bool:
+    return name in patterns.LOCKFILES
+
+
 def classify_kind(path: str, policy: Policy) -> str:
     pure = PurePosixPath(path)
     name = pure.name
     lower = name.lower()
     dirs = {part.lower() for part in pure.parts[:-1]}
-    if name in patterns.LOCKFILES:
+    if is_lockfile(name):
         return "lockfile"
     # CI definitions run with repository secrets, so a test-like name or a policy glob cannot demote them.
     if is_ci_path(path):

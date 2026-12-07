@@ -950,7 +950,9 @@ class GitHistoryTests(unittest.TestCase):
             git("commit", "--allow-empty", "-m", "Base")
             git("switch", "-c", "older-topic")
             (path / "Makefile").write_text("older topic\n", encoding="utf-8")
-            git("add", "Makefile")
+            (path / "web").mkdir()
+            (path / "web" / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+            git("add", "Makefile", "web/uv.lock")
             git("commit", "-m", "Shared build change", day=2)
             git("switch", "-c", "candidate", "main")
             git("commit", "--allow-empty", "-m", "Candidate", day=3)
@@ -958,7 +960,7 @@ class GitHistoryTests(unittest.TestCase):
             git("merge", "--no-ff", "-m", "Land older topic", "older-topic", day=4)
             with mock.patch.object(showtime.reads, "git", git):
                 _, stale = showtime.reads.stale_facts({"head_oid": "candidate"}, "main")
-            self.assertEqual((stale["stale"], stale["shared"]), (True, ["Makefile"]))
+            self.assertEqual((stale["stale"], stale["shared"]), (True, ["Makefile", "web/uv.lock"]))
 
 
 class MergeArgumentsTests(ShowtimeCase):
