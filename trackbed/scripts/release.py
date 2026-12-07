@@ -389,7 +389,8 @@ def restore_release_state(
 
     try:
         state_matches = file_operations_ok and (
-            get_current_git_branch(git_root) == snapshot.branch
+            snapshot.head is not None
+            and get_current_git_branch(git_root) == snapshot.branch
             and get_current_git_head(git_root) == snapshot.head
             and (snapshot.index_path.read_bytes() if snapshot.index_path.exists() else None) == snapshot.index_contents
             and _files_match_snapshot(snapshot.files)
@@ -714,11 +715,8 @@ def main() -> int:
     except ReleasePreflightError as exc:
         restored = restore_failed_release(release_snapshot, scope="files")
         message = f"Release preflight refused: {exc}"
-    except ChangelogSectionError as exc:
+    except (ChangelogSectionError, ChangelogHistoryError) as exc:
         restored = restore_failed_release(release_snapshot, scope="files")
-        message = f"Release changelog generation failed: {exc}"
-    except ChangelogHistoryError as exc:
-        restored = restore_failed_release(release_snapshot, scope="release")
         message = f"Release changelog generation failed: {exc}"
     except subprocess.CalledProcessError as exc:
         restored = restore_failed_release(release_snapshot, scope="release")

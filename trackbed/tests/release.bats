@@ -600,6 +600,44 @@ SH
   [[ "$output" != *"Restored release files to their pre-release state."* ]] || false
 }
 
+@test "release restores files and index but reports incomplete rollback without a captured HEAD" {
+  git -C "$TMP_ROOT" checkout --detach HEAD >/dev/null 2>&1
+  cp "$TMP_ROOT/.git/index" "$TMP_ROOT/index.before"
+  MOCK_BIN="$TMP_ROOT/bin"
+  mkdir -p "$MOCK_BIN"
+  cat >"$MOCK_BIN/git" <<'SH'
+#!/bin/sh
+case "$*" in
+  'rev-parse --verify HEAD') exit 73 ;;
+  'checkout --detach'*) : >"$RELEASE_CHECKOUT_LOG"; exit 74 ;;
+esac
+exec "$RELEASE_REAL_GIT" "$@"
+SH
+  cat >"$MOCK_BIN/make" <<'SH'
+#!/bin/sh
+case "$*" in
+  check-deps) exit 0 ;;
+  verify)
+    git add .claude-plugin/plugin.json && echo "Staged the changed manifest during verification"
+    ;;
+esac
+exit 75
+SH
+  chmod +x "$MOCK_BIN/git" "$MOCK_BIN/make"
+
+  run env PATH="$MOCK_BIN:$RELEASE_TEST_PATH" \
+    RELEASE_CHECKOUT_LOG="$TMP_ROOT/detached-checkout.log" \
+    python3 "$PLUGIN_ROOT/scripts/release.py" patch --ci
+
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Staged the changed manifest during verification"* ]] || false
+  [[ "$output" == *"Release verification failed and rollback was incomplete."* ]] || false
+  [[ "$output" != *"Restored release files to their pre-release state."* ]] || false
+  [ ! -e "$TMP_ROOT/detached-checkout.log" ]
+  cmp "$TMP_ROOT/index.before" "$TMP_ROOT/.git/index"
+  git -C "$TMP_ROOT" diff --exit-code HEAD -- trackbed
+}
+
 @test "release reports incomplete rollback when the index cannot be restored" {
   install_release_make_mock
   PHYSICAL_TMPDIR="$TMP_ROOT/recovery-temp"
