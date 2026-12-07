@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 #
 # The cleanup command is LLM-driven prose, so these tests exercise the machine-readable
-# disposable-artifact registry that Step 1 of the skill derives its inventory from. They
+# cleanup entries in the workflow artifact catalog that Step 1 uses. They
 # prove the registry is internally consistent, covers the explicitly cross-checked producer
 # sets, leaves no selected disposable behind, preserves permanent specs in a keep-specs
 # pass, and confines the direct-user --siw mode to the siw/ workspace. The confirmation,
@@ -12,7 +12,7 @@ load 'test_helper/common'
 
 setup() {
 	PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
-	REGISTRY="$PLUGIN_ROOT/skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml"
+	REGISTRY="$PLUGIN_ROOT/shared/workflow-artifacts/references/workflow-artifacts.json"
 	CLEANUP_SKILL="$PLUGIN_ROOT/skills/workflow:cleanup-artifacts/SKILL.md"
 	SIW_MODE_REF="$PLUGIN_ROOT/skills/workflow:cleanup-artifacts/references/siw-mode.md"
 	AUTODETECT="$PLUGIN_ROOT/shared/findings/references/findings-intake.md"
@@ -27,7 +27,16 @@ import shutil
 
 
 def load(registry):
-    return json.loads(pathlib.Path(registry).read_text())["artifacts"]
+    artifacts = json.loads(pathlib.Path(registry).read_text())["artifacts"]
+    return [
+        {
+            **entry,
+            **entry["cleanup"],
+            "report_dir": entry.get("protect_basename", False) and "/" not in entry["path"],
+        }
+        for entry in artifacts
+        if "cleanup" in entry
+    ]
 
 
 def in_scope(entry, mode):
@@ -175,21 +184,16 @@ PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
 }
 
-@test "both cleanup contracts are registered" {
-	assert_required_contracts_registered \
-		workflow-artifact-cleanup-names \
-		workflow-artifact-cleanup-registry
-}
-
 @test "every registry entry declares required fields and known vocabulary" {
-	run python3 - "$REGISTRY" <<'PY'
+	run python3 - "$REGISTRY" "$HELPER" <<'PY'
 import fnmatch
 import glob
-import json
 import pathlib
+import runpy
 import sys
 
-artifacts = json.loads(pathlib.Path(sys.argv[1]).read_text())["artifacts"]
+load_cleanup = runpy.run_path(sys.argv[2])["load"]
+artifacts = load_cleanup(sys.argv[1])
 categories = {"working-dir", "shared-diagram", "permanent-spec"}
 retentions = {"disposable", "permanent"}
 types = {"file", "glob", "dir"}
@@ -221,15 +225,11 @@ def detector_covers(entry):
 
 
 errors = []
-seen = set()
 for entry in artifacts:
     ident = entry.get("id", "?")
     for field in ("id", "path", "type", "category", "retention"):
         if field not in entry:
             errors.append(f"{ident}: missing {field}")
-    if ident in seen:
-        errors.append(f"duplicate id: {ident}")
-    seen.add(ident)
     if entry.get("category") not in categories:
         errors.append(f"{ident}: bad category {entry.get('category')!r}")
     if entry.get("retention") not in retentions:
@@ -271,12 +271,12 @@ PY
 }
 
 @test "registry registers the artifacts named by finding WA-007" {
-	run python3 - "$REGISTRY" <<'PY'
-import json
-import pathlib
+	run python3 - "$REGISTRY" "$HELPER" <<'PY'
+import runpy
 import sys
 
-paths = {a["path"] for a in json.loads(pathlib.Path(sys.argv[1]).read_text())["artifacts"]}
+load_cleanup = runpy.run_path(sys.argv[2])["load"]
+paths = {a["path"] for a in load_cleanup(sys.argv[1])}
 needed = ["REFACTOR_OPPORTUNITIES_OVERVIEW.md", "AGENT_NATIVE_AUDIT.md", ".context/session-search/"]
 missing = [p for p in needed if p not in paths]
 raise SystemExit("missing registry entries: " + ", ".join(missing) if missing else 0)
@@ -285,12 +285,12 @@ PY
 }
 
 @test "shared review convergence cleanup registers only known report files" {
-	run python3 - "$REGISTRY" <<'PY'
-import json
-import pathlib
+	run python3 - "$REGISTRY" "$HELPER" <<'PY'
+import runpy
 import sys
 
-artifacts = json.loads(pathlib.Path(sys.argv[1]).read_text())["artifacts"]
+load_cleanup = runpy.run_path(sys.argv[2])["load"]
+artifacts = load_cleanup(sys.argv[1])
 paths = {entry["path"]: entry for entry in artifacts}
 archive = ".context/linear-issue-to-pr/reviews/"
 expected = {
@@ -319,19 +319,20 @@ PY
 }
 
 @test "every auto-detect findings source is a disposable registry entry" {
-	run python3 - "$REGISTRY" "$AUTODETECT" <<'PY'
-import json
+	run python3 - "$REGISTRY" "$HELPER" "$AUTODETECT" <<'PY'
 import pathlib
 import re
+import runpy
 import sys
 
+load_cleanup = runpy.run_path(sys.argv[2])["load"]
 disposable = {
     a["path"]
-    for a in json.loads(pathlib.Path(sys.argv[1]).read_text())["artifacts"]
+    for a in load_cleanup(sys.argv[1])
     if a["retention"] == "disposable"
 }
 section = re.search(
-    r"^## Auto-detect candidates\n(.*?)(?=^## |\Z)", pathlib.Path(sys.argv[2]).read_text(), re.M | re.S
+    r"^## Auto-detect candidates\n(.*?)(?=^## |\Z)", pathlib.Path(sys.argv[3]).read_text(), re.M | re.S
 )
 assert section, "missing ## Auto-detect candidates section"
 sources = re.findall(r"^\s*\d+\.\s+`([^`]+)`", section.group(1), re.M)
@@ -533,13 +534,14 @@ PY
 }
 
 @test "siw scope adds the discovery handoffs, temporary files, and full spec set" {
-	run python3 - "$REGISTRY" "$SIW_MODE_REF" <<'PY'
-import json
+	run python3 - "$REGISTRY" "$HELPER" "$SIW_MODE_REF" <<'PY'
 import pathlib
 import re
+import runpy
 import sys
 
-artifacts = json.loads(pathlib.Path(sys.argv[1]).read_text())["artifacts"]
+load_cleanup = runpy.run_path(sys.argv[2])["load"]
+artifacts = load_cleanup(sys.argv[1])
 by_path = {entry["path"]: entry for entry in artifacts}
 errors = []
 siw_only = {
@@ -563,7 +565,7 @@ for path, retention in siw_only.items():
 detector = by_path.get("siw/*.md", {})
 if detector.get("match_any") != ["*SPEC*.md", "*SPECIFICATION*.md", "*PLAN*.md", "*DESIGN*.md"]:
     errors.append(f"spec detector match_any changed: {detector.get('match_any')!r}")
-text = pathlib.Path(sys.argv[2]).read_text()
+text = pathlib.Path(sys.argv[3]).read_text()
 synced = re.search(
     r"Synced SIW spec-exclusion contract \(keep aligned across SIW spec detectors\):\s*((?:`[^`]+`,\s*)+`[^`]+`)\.",
     text,
@@ -755,68 +757,6 @@ for path in parent_dir.rglob("*.md"):
         errors.append(f"model parent passes --siw: {path.relative_to(root)}")
 if "Invoke `trackbed:workflow:cleanup-artifacts --auto`" not in (parent_dir / "SKILL.md").read_text():
     errors.append("issue-to-pr no longer pins its cleanup --auto handoff")
-raise SystemExit("\n".join(errors) if errors else 0)
-PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
-}
-
-@test "cleanup covers every protected report the commit hook names" {
-	run python3 - "$PLUGIN_ROOT" <<'PY'
-import json
-import pathlib
-import subprocess
-import sys
-
-root = pathlib.Path(sys.argv[1])
-registry = json.loads(
-    (root / "skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml").read_text()
-)["artifacts"]
-paths = [entry["path"] for entry in registry]
-patterns = subprocess.run(
-    [root / "scripts/review-artifact-patterns.sh"], check=True, capture_output=True, text=True
-).stdout.split()
-missing = []
-for pattern in patterns:
-    if "/" in pattern:
-        covered = any(path == pattern or path.endswith("/" + pattern) for path in paths)
-    else:
-        covered = any(path.rsplit("/", 1)[-1] == pattern for path in paths)
-    if not covered:
-        missing.append(pattern)
-if len(patterns) < 40:
-    missing.append(f"only {len(patterns)} protected patterns read; the helper is not returning the list")
-raise SystemExit("\n".join(f"not in the cleanup registry: {name}" for name in missing) if missing else 0)
-PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
-}
-
-@test "report_dir marks exactly the project-root reports the commit hook protects" {
-	run python3 - "$PLUGIN_ROOT" <<'PY'
-import fnmatch
-import json
-import pathlib
-import subprocess
-import sys
-
-root = pathlib.Path(sys.argv[1])
-registry = json.loads(
-    (root / "skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml").read_text()
-)["artifacts"]
-patterns = subprocess.run(
-    [root / "scripts/review-artifact-patterns.sh"], check=True, capture_output=True, text=True
-).stdout.split()
-errors = []
-for entry in registry:
-    path = entry["path"]
-    protected = "/" not in path and any(
-        fnmatch.fnmatchcase(path.replace("*", "SAMPLE"), pattern) for pattern in patterns
-    )
-    if entry.get("report_dir", False) is not protected:
-        errors.append(f"{entry['id']}: report_dir must be {protected} for {path!r}")
-    if "report_dir" in entry and entry["report_dir"] is not True:
-        errors.append(f"{entry['id']}: report_dir is either true or absent")
-if not any(entry.get("report_dir") for entry in registry if entry["path"] == "REVIEW_OVERVIEW.md"):
-    errors.append("REVIEW_OVERVIEW.md must be found in either location")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }

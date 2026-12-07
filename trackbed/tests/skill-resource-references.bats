@@ -122,7 +122,7 @@ write_plugin_fixture() {
 	local work_contexts="$skills/../shared/siw/references/work-context-profiles.md"
 
 	[ ! -e "$skills/kramme:siw:product-audit" ]
-	! grep -rqF --exclude=disposable-artifacts.yaml "siw:product-audit" "$skills" || false
+	! grep -rqF "siw:product-audit" "$skills" || false
 	grep -qF -- '--product' <(sed -n '/^argument-hint:/p' "$spec_skill")
 	grep -qF "whether the specification proposes the right product for the right users" "$spec_skill"
 	grep -qF "whether implementation can proceed correctly without guessing" "$spec_skill"
@@ -145,7 +145,8 @@ write_plugin_fixture() {
 	grep -qF 'no open `PROD-NNN` finding is Critical or Major' "$skills/siw:spec-audit/references/apply-report-update.md"
 	# The retired report name stays excluded from spec detection and cleanable.
 	grep -qF '`AUDIT_*.md`, `PRODUCT_AUDIT.md`, `SIW_*.md`.' "$skills/siw:spec-audit/references/spec-resolution.md"
-	grep -qF '"id": "siw-product-audit-legacy"' "$skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml"
+	jq -e 'any(.artifacts[]; .id == "siw-product-audit-legacy" and .cleanup != null)' \
+		"$skills/../shared/workflow-artifacts/references/workflow-artifacts.json" >/dev/null
 	grep -qF 'Never extract for auto-fixing, score, or edit `### PROD-NNN:` findings.' "$apply_now"
 	grep -qF "## Dimension: Rationale Documentation" "$dimensions"
 	grep -qF "those questions belong to the opt-in Product dimension (\`--product\`)" "$dimensions"

@@ -221,13 +221,17 @@ write_screenshot_preparation() {
   assert_required_text "$CAPTURE" \
     '`href` and `src` relative to the page directory.' \
     'Prefix repository-relative screenshot paths with `../` when the page is in `.context/`.'
-  run python3 - "$REPO_DIR/skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml" <<'PY'
+  run python3 - "$REPO_DIR/shared/workflow-artifacts/references/workflow-artifacts.json" <<'PY'
 import json
 import pathlib
 import sys
 
 entries = json.loads(pathlib.Path(sys.argv[1]).read_text())["artifacts"]
-match = [entry for entry in entries if entry["path"] == ".trackbed/copy-review/"]
+match = [
+    {**entry, **entry["cleanup"]}
+    for entry in entries
+    if entry["path"] == ".trackbed/copy-review/" and "cleanup" in entry
+]
 expected = {"type": "dir", "retention": "disposable", "producer": "trackbed:code:copy-review"}
 ok = len(match) == 1 and all(match[0][key] == value for key, value in expected.items())
 raise SystemExit(0 if ok else f"cleanup registry entry is wrong: {match}")

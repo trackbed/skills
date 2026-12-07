@@ -1,19 +1,16 @@
 {
   "version": 1,
   "notes": [
-    "Stage table for trackbed:workflow:suggest-next. scripts/inventory.py matches each entry's paths against the working directory by name only and never reads the files.",
-    "paths: a file path, a glob, or a directory with a trailing slash, relative to the working directory.",
-    "report_dir: true marks an entry whose project-root paths are named in the commit hook's protected report list. In a Conductor workspace scripts/report-dir.sh can place those reports in the Git-ignored .context/ directory, so the helper also matches each slash-free path under .context/.",
-    "produced_by and next[].skill are skill names without the plugin prefix; the helper adds it and marks any next skill that is not installed. A <...> placeholder in args stands for one of the entry's matched paths.",
+    "Stage table for trackbed:workflow:suggest-next. artifact_ids lists the ordered paths to match by their ids in the shared workflow artifact catalog. All artifacts in a stage share a producer.",
+    "The helper checks the workspace by name only. It also checks .context/ for project-root paths covered by the catalog’s protected basename patterns.",
+    "next[].skill is a skill name without the plugin prefix. The helper adds the prefix and marks any next skill that is missing. A <...> placeholder in args stands for one of the stage’s matched paths.",
     "The helper lists matched entries newest first. rank_after names entries that, when they also match, rank ahead of this one whatever the modification times: breakdown-findings writes PR_PLAN_INDEX.md after its plans, so the index would otherwise hide the plans' next steps.",
     "Confirm every row against the producing and consuming skills' SKILL.md when either changes. A matched file is a hint about where the user is, not proof that a run finished."
   ],
   "artifacts": [
     {
       "id": "code-review-report",
-      "paths": ["REVIEW_OVERVIEW.md"],
-      "report_dir": true,
-      "produced_by": "pr:code-review",
+      "artifact_ids": ["review-overview"],
       "stage": "A branch review report is waiting; its findings may not be fixed yet.",
       "next": [
         {
@@ -30,9 +27,7 @@
     },
     {
       "id": "product-review-report",
-      "paths": ["PRODUCT_REVIEW_OVERVIEW.md"],
-      "report_dir": true,
-      "produced_by": "pr:product-review",
+      "artifact_ids": ["product-review-overview"],
       "stage": "A product review report is waiting; its findings may not be fixed yet.",
       "next": [
         {
@@ -47,9 +42,7 @@
     },
     {
       "id": "copy-review-report",
-      "paths": ["COPY_REVIEW_OVERVIEW.md"],
-      "report_dir": true,
-      "produced_by": "code:copy-review",
+      "artifact_ids": ["copy-review-overview"],
       "stage": "A copy review report is waiting; its findings may not be fixed yet.",
       "next": [
         {
@@ -68,9 +61,7 @@
     },
     {
       "id": "convention-review-report",
-      "paths": ["CONVENTION_REVIEW_OVERVIEW.md"],
-      "report_dir": true,
-      "produced_by": "pr:convention-review",
+      "artifact_ids": ["convention-review-overview"],
       "stage": "A convention review report is waiting; its findings may not be fixed yet.",
       "next": [
         {
@@ -86,9 +77,7 @@
     },
     {
       "id": "overengineering-review-report",
-      "paths": ["OVERENGINEERING_REVIEW_OVERVIEW.md"],
-      "report_dir": true,
-      "produced_by": "pr:overengineering-review",
+      "artifact_ids": ["overengineering-review-overview"],
       "stage": "An overengineering review report is waiting; its findings may not be fixed yet.",
       "next": [
         {
@@ -104,9 +93,7 @@
     },
     {
       "id": "doc-review-report",
-      "paths": ["DOC_REVIEW.md"],
-      "report_dir": true,
-      "produced_by": "docs:review",
+      "artifact_ids": ["doc-review"],
       "stage": "A document review is written; the document has not necessarily been revised.",
       "next": [
         {
@@ -121,9 +108,7 @@
     },
     {
       "id": "pr-plans",
-      "paths": ["PR_PLAN_W[0-9][0-9][A-Z]_*.md"],
-      "report_dir": true,
-      "produced_by": "code:breakdown-findings",
+      "artifact_ids": ["pr-plan-files"],
       "stage": "Findings are planned as PR-sized plans; some may not be implemented yet.",
       "next": [
         {
@@ -145,10 +130,8 @@
     },
     {
       "id": "pr-plan-index",
-      "paths": ["PR_PLAN_INDEX.md"],
+      "artifact_ids": ["pr-plan-index"],
       "rank_after": ["pr-plans"],
-      "report_dir": true,
-      "produced_by": "code:breakdown-findings",
       "stage": "A PR plan index is written; some of its plans may not be implemented yet.",
       "next": [
         {
@@ -160,9 +143,7 @@
     },
     {
       "id": "qa-report",
-      "paths": ["QA_REPORT.md"],
-      "report_dir": true,
-      "produced_by": "qa",
+      "artifact_ids": ["qa-report"],
       "stage": "A QA report is written; its issues, if any, may not be fixed yet.",
       "next": [
         {
@@ -177,12 +158,10 @@
     },
     {
       "id": "codebase-audit-report",
-      "paths": [
-        "CODEBASE_WEAKNESS_REPORT.md",
-        "REFACTOR_OPPORTUNITIES_OVERVIEW.md"
+      "artifact_ids": [
+        "codebase-weakness-report",
+        "refactor-opportunities-overview"
       ],
-      "report_dir": true,
-      "produced_by": "code:refactor-opportunities",
       "stage": "A codebase audit is written; its findings are not planned yet.",
       "next": [
         {
@@ -197,9 +176,7 @@
     },
     {
       "id": "agent-readiness-report",
-      "paths": ["AGENT_NATIVE_AUDIT.md"],
-      "report_dir": true,
-      "produced_by": "code:agent-readiness",
+      "artifact_ids": ["agent-native-audit"],
       "stage": "An agent-readiness audit is written; its findings are not planned yet.",
       "next": [
         {
@@ -210,9 +187,7 @@
     },
     {
       "id": "dependency-audit-report",
-      "paths": ["DEPENDENCY_AUDIT.md"],
-      "report_dir": true,
-      "produced_by": "deps:audit",
+      "artifact_ids": ["dependency-audit"],
       "stage": "A dependency upgrade plan is written; its phases may not be applied yet.",
       "next": [
         {
@@ -223,9 +198,7 @@
     },
     {
       "id": "outside-view-report",
-      "paths": ["OUTSIDE_VIEW_REPORT.md"],
-      "report_dir": true,
-      "produced_by": "code:outside-view",
+      "artifact_ids": ["outside-view-report"],
       "stage": "An outsider's read of the codebase is written.",
       "next": [
         {
@@ -242,8 +215,7 @@
     },
     {
       "id": "strategic-inquiry",
-      "paths": ["STRATEGIC_INQUIRY.md"],
-      "produced_by": "discovery:strategic-inquiry",
+      "artifact_ids": ["strategic-inquiry"],
       "stage": "Strategic questions are written; they may still be open.",
       "next": [
         {
@@ -254,14 +226,15 @@
           "skill": "docs:adr",
           "when": "record a question that is now decided"
         },
-        { "skill": "siw:init", "when": "a question turned into build work" }
+        {
+          "skill": "siw:init",
+          "when": "a question turned into build work"
+        }
       ]
     },
     {
       "id": "rebuild-assessment",
-      "paths": ["REBUILD_ASSESSMENT.md"],
-      "report_dir": true,
-      "produced_by": "code:rebuild-assessment",
+      "artifact_ids": ["rebuild-assessment"],
       "stage": "A rebuild assessment recommends a course or identifies the evidence needed to decide.",
       "next": [
         {
@@ -281,8 +254,7 @@
     },
     {
       "id": "prune-instructions-report",
-      "paths": [".context/prune-instructions/*/REPORT.md"],
-      "produced_by": "code:prune-instructions",
+      "artifact_ids": ["prune-instructions-report"],
       "stage": "An instruction prune left uncommitted checks and deletions, with a report of what the ablation kept and dropped.",
       "next": [
         {
@@ -301,8 +273,7 @@
     },
     {
       "id": "wayfinder-map",
-      "paths": [".context/wayfinder/*/MAP.md"],
-      "produced_by": "discovery:wayfinder",
+      "artifact_ids": ["wayfinder-map"],
       "stage": "A wayfinder decision map is charted; its frontier tickets may still be open.",
       "next": [
         {
@@ -314,8 +285,7 @@
     },
     {
       "id": "siw-discovery",
-      "paths": ["siw/DISCOVERY_BRIEF.md"],
-      "produced_by": "discovery:interview",
+      "artifact_ids": ["siw-discovery-brief"],
       "stage": "An SIW discovery brief is written.",
       "next": [
         {
@@ -326,8 +296,7 @@
     },
     {
       "id": "siw-strengthening-plan",
-      "paths": ["siw/SPEC_STRENGTHENING_PLAN.md"],
-      "produced_by": "discovery:interview",
+      "artifact_ids": ["siw-spec-strengthening-plan"],
       "stage": "A spec-strengthening plan is waiting to be applied to the SIW specification.",
       "next": [
         {
@@ -343,9 +312,7 @@
     },
     {
       "id": "siw-spec-audit",
-      "paths": ["AUDIT_SPEC_REPORT.md", "siw/AUDIT_SPEC_REPORT.md"],
-      "report_dir": true,
-      "produced_by": "siw:spec-audit",
+      "artifact_ids": ["audit-spec-report", "siw-audit-spec-report"],
       "stage": "An SIW specification audit is written; its findings may be undecided.",
       "next": [
         {
@@ -356,8 +323,7 @@
     },
     {
       "id": "siw-issues",
-      "paths": ["siw/issues/ISSUE-*.md"],
-      "produced_by": "siw:generate-phases",
+      "artifact_ids": ["siw-issue-files"],
       "stage": "SIW issues are generated locally and not yet in Linear, unless a transfer already ran.",
       "next": [
         {
@@ -373,8 +339,7 @@
     },
     {
       "id": "siw-workspace",
-      "paths": ["siw/"],
-      "produced_by": "siw:init",
+      "artifact_ids": ["siw-workspace"],
       "stage": "An SIW workspace exists. Which step comes next depends on the files inside it.",
       "next": [
         {

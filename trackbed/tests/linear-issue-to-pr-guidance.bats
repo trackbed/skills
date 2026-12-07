@@ -381,7 +381,7 @@ PYTEST
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:review-convergence/SKILL.md"
-    registry="skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml"
+    cleanup_paths=$(jq -er ".artifacts[] | select(.cleanup != null) | .path" shared/workflow-artifacts/references/workflow-artifacts.json)
     review_guide="docs/review.md"
 
     grep -qF "argument-hint: \"[--subagent-model <model>] [--strict] [--rounds <1-5>] [--depth <balanced|full>] [--adversarial-review [--adversarial-provider claude|codex] [--adversarial-model <id>]] [--derive | LINEAR-ISSUE | --requirements <authoritative requirements>]\"" "$skill"
@@ -415,7 +415,7 @@ PYTEST
     grep -qF "set it to one through five fix-and-rerun rounds with \`--rounds <1-5>\`" "$review_guide"
 
     for report in REVIEW_OVERVIEW CONVENTION_REVIEW_OVERVIEW OVERENGINEERING_REVIEW_OVERVIEW REFACTOR_OPPORTUNITIES_OVERVIEW; do
-      grep -qF "\"path\": \".context/pr-review-convergence/reviews/$report.md\"" "$registry"
+      grep -qxF ".context/pr-review-convergence/reviews/$report.md" <<<"$cleanup_paths"
     done
   '
 
@@ -549,7 +549,7 @@ PYTEST
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:review-convergence/SKILL.md"
     policy="skills/pr:review-convergence/references/review-convergence.md"
-    registry="skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml"
+    cleanup_paths=$(jq -er ".artifacts[] | select(.cleanup != null) | .path" shared/workflow-artifacts/references/workflow-artifacts.json)
 
     grep -qF "Step 2 already created and validated \`{review-archive}\`" "$policy"
     grep -qF "REVIEW_ARCHIVE_CANONICAL" "$policy"
@@ -566,10 +566,10 @@ PYTEST
     grep -qF "Verification: {passed evidence with verified tree ID | reused (<tree ID>) | caller-owned after validation-only}" "$skill"
 
     for key in pr-review-convergence linear-issue-to-pr code-plan-to-pr; do
-      grep -qF "\"path\": \".context/$key/reviews/REVIEW_OVERVIEW.md\"" "$registry"
-      grep -qF "\"path\": \".context/$key/reviews/CONVENTION_REVIEW_OVERVIEW.md\"" "$registry"
-      grep -qF "\"path\": \".context/$key/reviews/OVERENGINEERING_REVIEW_OVERVIEW.md\"" "$registry"
-      grep -qF "\"path\": \".context/$key/reviews/REFACTOR_OPPORTUNITIES_OVERVIEW.md\"" "$registry"
+      grep -qxF ".context/$key/reviews/REVIEW_OVERVIEW.md" <<<"$cleanup_paths"
+      grep -qxF ".context/$key/reviews/CONVENTION_REVIEW_OVERVIEW.md" <<<"$cleanup_paths"
+      grep -qxF ".context/$key/reviews/OVERENGINEERING_REVIEW_OVERVIEW.md" <<<"$cleanup_paths"
+      grep -qxF ".context/$key/reviews/REFACTOR_OPPORTUNITIES_OVERVIEW.md" <<<"$cleanup_paths"
     done
   '
 

@@ -195,7 +195,7 @@ setup() {
 	grep -qF '$trackbed:code:refactor-opportunities --ranked' "shared/findings/references/findings-intake.md"
 	grep -qF 'trackbed:code:refactor-opportunities --ranked' "skills/discovery:strategic-inquiry/SKILL.md"
 	grep -qF '`/kramme:code:weakness-audit` → `/trackbed:code:refactor-opportunities --ranked`' ../README.md
-	run python3 - "skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml" <<'PY'
+	run python3 - "shared/workflow-artifacts/references/workflow-artifacts.json" <<'PY'
 import json
 import pathlib
 import sys
@@ -203,7 +203,7 @@ import sys
 entries = [
     entry
     for entry in json.loads(pathlib.Path(sys.argv[1]).read_text())["artifacts"]
-    if entry["path"] == "CODEBASE_WEAKNESS_REPORT.md"
+    if entry["path"] == "CODEBASE_WEAKNESS_REPORT.md" and "cleanup" in entry
 ]
 ok = len(entries) == 1 and entries[0]["producer"] == "trackbed:code:refactor-opportunities"
 raise SystemExit(0 if ok else "CODEBASE_WEAKNESS_REPORT.md must have one entry produced by refactor-opportunities")
@@ -314,12 +314,16 @@ PY
 	grep -qF -- '--exclude "$OUTPUT_PATH"' "skills/code:outside-view/SKILL.md"
 	grep -qF -- '--exclude <each report output path this skill can write>' "skills/code:refactor-opportunities/SKILL.md"
 	grep -qF 'End the run with `Agents launched: N`' "skills/code:refactor-opportunities/SKILL.md"
-	run python3 - "skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml" <<'PY'
+	run python3 - "shared/workflow-artifacts/references/workflow-artifacts.json" <<'PY'
 import json
 import pathlib
 import sys
 
-entries = {entry["path"]: entry for entry in json.loads(pathlib.Path(sys.argv[1]).read_text())["artifacts"]}
+entries = {
+    entry["path"]: entry["cleanup"]
+    for entry in json.loads(pathlib.Path(sys.argv[1]).read_text())["artifacts"]
+    if "cleanup" in entry
+}
 wanted = (".context/code-refactor-opportunities/", ".context/code-agent-readiness/", ".context/code-outside-view/")
 missing = [
     path

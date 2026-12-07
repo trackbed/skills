@@ -375,7 +375,7 @@ test("canonical plugin build preserves runtime path dependency closure", async (
     const missingRuntimeDependencies = [];
     for (const { file, text } of convertedMarkdown) {
       for (const [, dependency] of text.matchAll(
-        /\$\{CODEX_HOME:-\$HOME\/\.codex\}\/plugins\/cache\/[^/\s]+\/[^/\s]+\/[^/\s]+\/((?:scripts|shared)\/[A-Za-z0-9._/:-]+\.(?:md|sh|js|py|html|json|txt))/g,
+        /\$\{CODEX_HOME:-\$HOME\/\.codex\}\/plugins\/cache\/[^/\s]+\/[^/\s]+\/[^/\s]+\/((?:scripts|shared)\/[A-Za-z0-9._/:-]+\.(?:md|sh|js|py|html|json|txt))(?![A-Za-z0-9._/:-])/g,
       )) {
         if (!(await pathExists(path.join(built.pluginRoot, dependency)))) {
           missingRuntimeDependencies.push(

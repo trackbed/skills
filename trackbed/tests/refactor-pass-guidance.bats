@@ -205,32 +205,3 @@ PYTEST
     fi
   done
 }
-
-# Verbatim cross-check only: the hook matches entries as globs, so a basename
-# entry would cover these paths without listing them. The allow cases in
-# tests/confirm-review-responses.bats are what prove they stay committable.
-# Disposability is not the criterion - every protected entry is disposable too -
-# nor is the directory, since siw/AUDIT_SPEC_REPORT.md is blocked.
-@test "protected workflow artifacts omit the disposable siw and .context paths" {
-  local disposable="skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml"
-  local disposable_path
-
-  # A missing registry makes grep exit non-zero, indistinguishable from
-  # "entry absent", so prove it exists before asserting absence.
-  test -f "$PROTECTED_REGISTRY"
-  for disposable_path in \
-    'siw/LOG.md' \
-    'siw/OPEN_ISSUES_OVERVIEW.md' \
-    'siw/issues/' \
-    '.context/session-search/'; do
-    if ! grep -qF "\"$disposable_path\"" "$disposable"; then
-      printf 'disposable inventory no longer lists: %s\n' "$disposable_path" >&2
-      return 1
-    fi
-    if grep -qxF "$disposable_path" "$PROTECTED_REGISTRY"; then
-      printf 'disposable path must not be protected: %s\n' "$disposable_path" >&2
-      return 1
-    fi
-  done
-}
-

@@ -12,7 +12,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PLUGIN_ROOT / "scripts/lib"))
 from atomic_write import atomic_write  # noqa: E402
 
-CATALOG = Path("config/workflow-artifacts.json")
+CATALOG = Path("shared/workflow-artifacts/references/workflow-artifacts.json")
 OUTPUT = Path("hooks/confirm-review-artifacts.txt")
 HEADER = """# Review artifact files that should trigger commit confirmation.
 # One entry per line.

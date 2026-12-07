@@ -7,12 +7,11 @@ Prints one JSON document with:
 
 - the installed plugin's name, host, and command prefix, from its `.codex-plugin` or `.claude-plugin` manifest;
 - every installed skill the user can start, from the frontmatter of `ROOT/skills/*/SKILL.md`;
-- the known workflow artifacts present under DIR, matched by path only, with the stage table entry that
-  names the skill that wrote each one and the skills that continue from it. A `report_dir` entry's
-  slash-free paths also match under DIR/.context/, where a Conductor workspace keeps its reports.
+- the known workflow artifacts present under DIR, matched by catalog path only, with their producer and
+  the skills that continue from each stage. Protected root paths also match under DIR/.context/.
 
-The helper reads only plugin manifests, `SKILL.md` frontmatter, its own stage table, and file names under
-DIR. It never reads workspace file contents and never writes. Exit codes: 0 `ok`; 2 `error`.
+The helper reads only plugin manifests, `SKILL.md` frontmatter, the artifact catalog, the stage table,
+and file names under DIR. It never reads workspace file contents and never writes. Exit codes: 0 `ok`; 2 `error`.
 """
 
 from __future__ import annotations
@@ -21,12 +20,14 @@ import argparse
 import json
 import sys
 from datetime import datetime, timezone
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 SCHEMA_VERSION = 1
 SELF_NAME = "workflow:suggest-next"
 STAGE_TABLE = Path(__file__).resolve().parent.parent / "references" / "artifact-stages.json"
+CATALOG = Path("shared/workflow-artifacts/references/workflow-artifacts.json")
 MAX_PATHS_PER_ARTIFACT = 10
 BLOCK_SCALAR_INDICATORS = {">", ">-", ">+", "|", "|-", "|+"}
 
@@ -148,15 +149,38 @@ def load_skills(root: Path, plugin: str, prefix: str) -> Tuple[List[JsonDict], L
     return skills, skipped
 
 
-def load_stage_table() -> List[JsonDict]:
+def read_artifact_entries(path: Path) -> List[JsonDict]:
     try:
-        table = json.loads(STAGE_TABLE.read_text(encoding="utf-8"))
+        table = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
-        raise InventoryError(f"cannot read stage table {STAGE_TABLE}: {error}") from error
-    entries = table.get("artifacts")
+        raise InventoryError(f"cannot read {path}: {error}") from error
+    entries = table.get("artifacts") if isinstance(table, dict) else None
     if not isinstance(entries, list):
-        raise InventoryError(f"stage table {STAGE_TABLE} has no artifacts list")
+        raise InventoryError(f"{path} has no artifacts list")
     return entries
+
+
+def load_stage_table(plugin_root: Path) -> List[JsonDict]:
+    catalog = read_artifact_entries(plugin_root / CATALOG)
+    by_id = {artifact["id"]: artifact for artifact in catalog}
+    protected = [artifact["path"].rsplit("/", 1)[-1] for artifact in catalog if artifact.get("protect_basename")]
+    stages = []
+    for entry in read_artifact_entries(STAGE_TABLE):
+        try:
+            artifacts = [by_id[artifact_id] for artifact_id in entry["artifact_ids"]]
+        except KeyError as error:
+            raise InventoryError(f"stage {entry['id']} references an unknown artifact: {error}") from error
+        producers = {artifact["producer"] for artifact in artifacts}
+        if len(producers) != 1:
+            raise InventoryError(f"stage {entry['id']} must reference artifacts with one producer")
+        paths = [artifact["path"] for artifact in artifacts]
+        context_paths = [
+            f".context/{path}"
+            for path in paths
+            if "/" not in path and any(path == pattern or fnmatchcase(path, pattern) for pattern in protected)
+        ]
+        stages.append({**entry, "produced_by": producers.pop(), "paths": paths, "context_paths": context_paths})
+    return stages
 
 
 def modified(path: Path) -> str:
@@ -171,14 +195,6 @@ def match_pattern(workdir: Path, pattern: str) -> List[Path]:
     return [candidate for candidate in candidates if (candidate.is_dir() if want_dir else candidate.is_file())]
 
 
-def entry_patterns(entry: JsonDict) -> List[str]:
-    """Return the entry's paths, plus the `.context/` copy of each slash-free path in a `report_dir` entry."""
-    patterns = list(entry["paths"])
-    if entry.get("report_dir") is True:
-        patterns += [f".context/{pattern}" for pattern in entry["paths"] if "/" not in pattern]
-    return patterns
-
-
 def rank_after_anchors(found: List[JsonDict], rank_after: Dict[str, List[str]]) -> List[JsonDict]:
     """Move each artifact whose `rank_after` entry also matched to just after the last of those entries."""
     present = {artifact["id"] for artifact in found}
@@ -191,13 +207,15 @@ def rank_after_anchors(found: List[JsonDict], rank_after: Dict[str, List[str]]) 
     return ordered
 
 
-def find_artifacts(workdir: Path, plugin: str, prefix: str, installed: Set[str]) -> List[JsonDict]:
+def find_artifacts(
+    workdir: Path, plugin: str, prefix: str, installed: Set[str], stages: List[JsonDict]
+) -> List[JsonDict]:
     found: List[JsonDict] = []
     rank_after: Dict[str, List[str]] = {}
-    for entry in load_stage_table():
+    for entry in stages:
         rank_after[entry["id"]] = entry.get("rank_after", [])
         matches: List[Path] = []
-        for pattern in entry_patterns(entry):
+        for pattern in entry["paths"] + entry["context_paths"]:
             for match in match_pattern(workdir, pattern):
                 if match not in matches:
                     matches.append(match)
@@ -247,7 +265,7 @@ def build(plugin_root: Path, workdir: Path) -> JsonDict:
         "workdir": str(workdir),
         "skills": skills,
         "skipped": skipped,
-        "artifacts": find_artifacts(workdir, plugin, prefix, installed),
+        "artifacts": find_artifacts(workdir, plugin, prefix, installed, load_stage_table(plugin_root)),
     }
 
 

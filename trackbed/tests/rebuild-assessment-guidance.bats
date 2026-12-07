@@ -204,8 +204,9 @@ setup() {
 }
 
 @test "the report is registered for cleanup, commit confirmation, and next-step suggestions" {
-  assert_required_text "skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml" '"producer": "trackbed:code:rebuild-assessment"'
-  assert_required_text "skills/workflow:suggest-next/references/artifact-stages.json" '"produced_by": "code:rebuild-assessment"'
+  jq -e 'any(.artifacts[]; .id == "rebuild-assessment" and .producer == "trackbed:code:rebuild-assessment" and .cleanup != null)' \
+    shared/workflow-artifacts/references/workflow-artifacts.json >/dev/null
+  assert_required_text "skills/workflow:suggest-next/references/artifact-stages.json" '"artifact_ids": ["rebuild-assessment"]'
   assert_text_count "hooks/confirm-review-artifacts.txt" 'REBUILD_ASSESSMENT.md' 1
   assert_required_text "$SKILL" '- **Retired by:** `/trackbed:workflow:cleanup-artifacts` or manual deletion once the decision is recorded elsewhere.'
 }

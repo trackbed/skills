@@ -1,0 +1,1119 @@
+{
+  "artifacts": [
+    {
+      "id": "review-overview",
+      "path": "REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:code-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "product-review-overview",
+      "path": "PRODUCT_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:product-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "product-audit-overview",
+      "path": "PRODUCT_AUDIT_OVERVIEW.md",
+      "producer": "trackbed:product:review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "copy-review-overview",
+      "path": "COPY_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:code:copy-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "convention-review-overview",
+      "path": "CONVENTION_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:convention-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "overengineering-review-overview",
+      "path": "OVERENGINEERING_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:overengineering-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "codebase-weakness-report",
+      "path": "CODEBASE_WEAKNESS_REPORT.md",
+      "producer": "trackbed:code:refactor-opportunities",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "outside-view-report",
+      "path": "OUTSIDE_VIEW_REPORT.md",
+      "producer": "trackbed:code:outside-view",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "rebuild-assessment",
+      "path": "REBUILD_ASSESSMENT.md",
+      "producer": "trackbed:code:rebuild-assessment",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "report_marker": "<!-- trackbed:code:rebuild-assessment -->"
+      }
+    },
+    {
+      "id": "refactor-opportunities-overview",
+      "path": "REFACTOR_OPPORTUNITIES_OVERVIEW.md",
+      "producer": "trackbed:code:refactor-opportunities",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "agent-native-audit",
+      "path": "AGENT_NATIVE_AUDIT.md",
+      "producer": "trackbed:code:agent-readiness",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "dependency-audit",
+      "path": "DEPENDENCY_AUDIT.md",
+      "producer": "trackbed:deps:audit",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "doc-review",
+      "path": "DOC_REVIEW.md",
+      "producer": "trackbed:docs:review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "github-pr-review-overview",
+      "path": "GITHUB_PR_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:github-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "github-stack-review-overview",
+      "path": "GITHUB_STACK_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:github-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "github-review-reply-plan",
+      "path": "GITHUB_REVIEW_REPLY_PLAN.md",
+      "producer": "trackbed:pr:github-review-reply",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "qa-report",
+      "path": "QA_REPORT.md",
+      "producer": "trackbed:qa",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "qa-baseline",
+      "path": "QA_BASELINE.json",
+      "producer": "trackbed:qa",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "audit-spec-report",
+      "path": "AUDIT_SPEC_REPORT.md",
+      "producer": "trackbed:siw:spec-audit",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "audit-implementation-report-legacy",
+      "path": "AUDIT_IMPLEMENTATION_REPORT.md",
+      "producer": "kramme:siw:implementation-audit",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "pr-plans",
+      "path": "PR_PLAN_*.md",
+      "producer": "trackbed:code:breakdown-findings",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "glob",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "deprecation-plan-legacy",
+      "path": "DEPRECATION_PLAN.md",
+      "producer": "trackbed:code:deprecate",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "deprecation-plans",
+      "path": "DEPRECATION_PLAN_*.md",
+      "producer": "trackbed:code:deprecate",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "glob",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "review-overview-visual",
+      "path": "REVIEW_OVERVIEW.html",
+      "producer": "trackbed:pr:code-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "product-review-overview-visual",
+      "path": "PRODUCT_REVIEW_OVERVIEW.html",
+      "producer": "trackbed:pr:product-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "product-audit-overview-visual",
+      "path": "PRODUCT_AUDIT_OVERVIEW.html",
+      "producer": "trackbed:product:review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "copy-review-overview-visual",
+      "path": "COPY_REVIEW_OVERVIEW.html",
+      "producer": "trackbed:code:copy-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "convention-review-overview-visual",
+      "path": "CONVENTION_REVIEW_OVERVIEW.html",
+      "producer": "trackbed:pr:convention-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "overengineering-review-overview-visual",
+      "path": "OVERENGINEERING_REVIEW_OVERVIEW.html",
+      "producer": "trackbed:pr:overengineering-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "codebase-weakness-report-visual",
+      "path": "CODEBASE_WEAKNESS_REPORT.html",
+      "producer": "trackbed:code:refactor-opportunities",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "outside-view-report-visual",
+      "path": "OUTSIDE_VIEW_REPORT.html",
+      "producer": "trackbed:code:outside-view",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "refactor-opportunities-overview-visual",
+      "path": "REFACTOR_OPPORTUNITIES_OVERVIEW.html",
+      "producer": "trackbed:code:refactor-opportunities",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "agent-native-audit-visual",
+      "path": "AGENT_NATIVE_AUDIT.html",
+      "producer": "trackbed:code:agent-readiness",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "dependency-audit-visual",
+      "path": "DEPENDENCY_AUDIT.html",
+      "producer": "trackbed:deps:audit",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "doc-review-visual",
+      "path": "DOC_REVIEW.html",
+      "producer": "trackbed:docs:review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "github-pr-review-overview-visual",
+      "path": "GITHUB_PR_REVIEW_OVERVIEW.html",
+      "producer": "trackbed:pr:github-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "github-stack-review-overview-visual",
+      "path": "GITHUB_STACK_REVIEW_OVERVIEW.html",
+      "producer": "trackbed:pr:github-review",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "github-review-reply-plan-visual",
+      "path": "GITHUB_REVIEW_REPLY_PLAN.html",
+      "producer": "trackbed:pr:github-review-reply",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "qa-report-visual",
+      "path": "QA_REPORT.html",
+      "producer": "trackbed:qa",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "audit-spec-report-visual",
+      "path": "AUDIT_SPEC_REPORT.html",
+      "producer": "trackbed:siw:spec-audit",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "strategic-inquiry-visual",
+      "path": "STRATEGIC_INQUIRY.html",
+      "producer": "trackbed:discovery:strategic-inquiry",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "pr-plan-index-visual",
+      "path": "PR_PLAN_INDEX.html",
+      "producer": "trackbed:code:breakdown-findings",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "deprecation-plans-visual",
+      "path": "DEPRECATION_PLAN_*.html",
+      "producer": "trackbed:code:deprecate",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "glob",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "siw-spec-strengthening-plan-visual",
+      "path": "siw/SPEC_STRENGTHENING_PLAN.html",
+      "producer": "trackbed:discovery:interview",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "scopes": ["siw"]
+      }
+    },
+    {
+      "id": "product-audit-legacy",
+      "path": "PRODUCT_AUDIT.md",
+      "producer": "kramme:siw:product-audit",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "pr-review-convergence-code-review",
+      "path": ".context/pr-review-convergence/reviews/REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "pr-review-convergence-convention-review",
+      "path": ".context/pr-review-convergence/reviews/CONVENTION_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "pr-review-convergence-overengineering-review",
+      "path": ".context/pr-review-convergence/reviews/OVERENGINEERING_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "pr-review-convergence-refactor-review",
+      "path": ".context/pr-review-convergence/reviews/REFACTOR_OPPORTUNITIES_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "linear-issue-to-pr-code-review",
+      "path": ".context/linear-issue-to-pr/reviews/REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "linear-issue-to-pr-convention-review",
+      "path": ".context/linear-issue-to-pr/reviews/CONVENTION_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "linear-issue-to-pr-overengineering-review",
+      "path": ".context/linear-issue-to-pr/reviews/OVERENGINEERING_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "linear-issue-to-pr-refactor-review",
+      "path": ".context/linear-issue-to-pr/reviews/REFACTOR_OPPORTUNITIES_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "linear-issue-to-pr-code-review-legacy",
+      "path": ".context/linear-issue-to-pr/REVIEW_OVERVIEW.md",
+      "producer": "trackbed:linear:issue-to-pr",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "linear-issue-to-pr-convention-review-legacy",
+      "path": ".context/linear-issue-to-pr/CONVENTION_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:linear:issue-to-pr",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "linear-issue-to-pr-overengineering-review-legacy",
+      "path": ".context/linear-issue-to-pr/OVERENGINEERING_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:linear:issue-to-pr",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "linear-issue-to-pr-refactor-review-legacy",
+      "path": ".context/linear-issue-to-pr/REFACTOR_OPPORTUNITIES_OVERVIEW.md",
+      "producer": "trackbed:linear:issue-to-pr",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "siw-issue-to-pr-code-review-legacy",
+      "path": ".context/siw-issue-to-pr/reviews/REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "siw-issue-to-pr-convention-review-legacy",
+      "path": ".context/siw-issue-to-pr/reviews/CONVENTION_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "siw-issue-to-pr-overengineering-review-legacy",
+      "path": ".context/siw-issue-to-pr/reviews/OVERENGINEERING_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "siw-issue-to-pr-refactor-review-legacy",
+      "path": ".context/siw-issue-to-pr/reviews/REFACTOR_OPPORTUNITIES_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "code-plan-to-pr-code-review",
+      "path": ".context/code-plan-to-pr/reviews/REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "code-plan-to-pr-convention-review",
+      "path": ".context/code-plan-to-pr/reviews/CONVENTION_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "code-plan-to-pr-overengineering-review",
+      "path": ".context/code-plan-to-pr/reviews/OVERENGINEERING_REVIEW_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "code-plan-to-pr-refactor-review",
+      "path": ".context/code-plan-to-pr/reviews/REFACTOR_OPPORTUNITIES_OVERVIEW.md",
+      "producer": "trackbed:pr:review-convergence",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "github-review-drafts",
+      "path": ".context/github-review-drafts/",
+      "producer": "trackbed:pr:github-review",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "pr-github-review-runs",
+      "path": ".context/pr-github-review/",
+      "producer": "trackbed:pr:github-review",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "siw-product-audit-legacy",
+      "path": "siw/PRODUCT_AUDIT.md",
+      "producer": "kramme:siw:product-audit",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "scopes": ["default", "siw"]
+      }
+    },
+    {
+      "id": "siw-audit-implementation-report-legacy",
+      "path": "siw/AUDIT_IMPLEMENTATION_REPORT.md",
+      "producer": "kramme:siw:implementation-audit",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "scopes": ["default", "siw"]
+      }
+    },
+    {
+      "id": "siw-audit-spec-report",
+      "path": "siw/AUDIT_SPEC_REPORT.md",
+      "producer": "trackbed:siw:spec-audit",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "scopes": ["default", "siw"]
+      }
+    },
+    {
+      "id": "siw-audit-spec-report-visual",
+      "path": "siw/AUDIT_SPEC_REPORT.html",
+      "producer": "trackbed:siw:spec-audit",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "scopes": ["default", "siw"]
+      }
+    },
+    {
+      "id": "siw-log",
+      "path": "siw/LOG.md",
+      "producer": "trackbed:siw:init",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "scopes": ["siw"]
+      }
+    },
+    {
+      "id": "siw-open-issues-overview",
+      "path": "siw/OPEN_ISSUES_OVERVIEW.md",
+      "producer": "trackbed:siw:init",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "scopes": ["siw"]
+      }
+    },
+    {
+      "id": "breakdown-findings-drafts",
+      "path": ".context/breakdown-findings/",
+      "producer": "trackbed:code:breakdown-findings",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "demo-reels-legacy",
+      "path": ".context/demo-reels/",
+      "producer": "kramme:visual:demo-reel",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "browse-screenshots",
+      "path": ".context/browse/",
+      "producer": "trackbed:browse",
+      "cleanup": {
+        "type": "dir",
+        "keep_in_auto": true,
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "pr-evidence",
+      "path": ".trackbed/pr-evidence/",
+      "producer": "trackbed:pr:generate-description",
+      "cleanup": {
+        "type": "dir",
+        "keep_in_auto": true,
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "copy-review-screenshots",
+      "path": ".trackbed/copy-review/",
+      "producer": "trackbed:code:copy-review",
+      "cleanup": {
+        "type": "dir",
+        "keep_in_auto": true,
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "pr-artifacts",
+      "path": ".trackbed/pr-artifacts/",
+      "producer": "trackbed:pr:create",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "verify-understanding",
+      "path": ".context/verify-understanding/",
+      "producer": "trackbed:learn:verify-understanding",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "github-review-replies",
+      "path": ".context/github-review-replies/",
+      "producer": "trackbed:pr:github-review-reply",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "session-search",
+      "path": ".context/session-search/",
+      "producer": "trackbed:session:automate-repeats",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "code-refactor-opportunities-runs",
+      "path": ".context/code-refactor-opportunities/",
+      "producer": "trackbed:code:refactor-opportunities",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "code-agent-readiness-runs",
+      "path": ".context/code-agent-readiness/",
+      "producer": "trackbed:code:agent-readiness",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "code-outside-view-runs",
+      "path": ".context/code-outside-view/",
+      "producer": "trackbed:code:outside-view",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "siw-issues",
+      "path": "siw/issues/",
+      "producer": "trackbed:siw:generate-phases",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable",
+        "expected_contents": "ISSUE-*.md",
+        "scopes": ["siw"]
+      }
+    },
+    {
+      "id": "siw-qa-intake",
+      "path": "siw/qa-intake/",
+      "producer": "trackbed:qa:intake",
+      "cleanup": {
+        "type": "dir",
+        "category": "working-dir",
+        "retention": "disposable",
+        "expected_contents": "QA-INTAKE-*.md",
+        "scopes": ["siw"]
+      }
+    },
+    {
+      "id": "siw-discovery-brief",
+      "path": "siw/DISCOVERY_BRIEF.md",
+      "producer": "trackbed:discovery:interview",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "scopes": ["siw"]
+      }
+    },
+    {
+      "id": "siw-spec-strengthening-plan",
+      "path": "siw/SPEC_STRENGTHENING_PLAN.md",
+      "producer": "trackbed:discovery:interview",
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "scopes": ["siw"]
+      }
+    },
+    {
+      "id": "siw-temporary-artifacts",
+      "path": "siw/SIW_*.md",
+      "producer": "trackbed:siw:*",
+      "cleanup": {
+        "type": "glob",
+        "category": "working-dir",
+        "retention": "disposable",
+        "scopes": ["siw"]
+      }
+    },
+    {
+      "id": "visual-diagrams",
+      "path": "~/.trackbed/diagrams/*.html",
+      "producer": "trackbed:visual:*",
+      "cleanup": {
+        "type": "glob",
+        "category": "shared-diagram",
+        "retention": "disposable"
+      }
+    },
+    {
+      "id": "siw-feature-specification",
+      "path": "siw/FEATURE_SPECIFICATION.md",
+      "producer": "trackbed:siw:init",
+      "cleanup": {
+        "type": "file",
+        "category": "permanent-spec",
+        "retention": "permanent"
+      }
+    },
+    {
+      "id": "siw-project-plan",
+      "path": "siw/PROJECT_PLAN.md",
+      "producer": "trackbed:siw:init",
+      "cleanup": {
+        "type": "file",
+        "category": "permanent-spec",
+        "retention": "permanent"
+      }
+    },
+    {
+      "id": "siw-api-design",
+      "path": "siw/API_DESIGN.md",
+      "producer": "trackbed:siw:init",
+      "cleanup": {
+        "type": "file",
+        "category": "permanent-spec",
+        "retention": "permanent"
+      }
+    },
+    {
+      "id": "siw-documentation-spec",
+      "path": "siw/DOCUMENTATION_SPEC.md",
+      "producer": "trackbed:siw:init",
+      "cleanup": {
+        "type": "file",
+        "category": "permanent-spec",
+        "retention": "permanent"
+      }
+    },
+    {
+      "id": "siw-system-design",
+      "path": "siw/SYSTEM_DESIGN.md",
+      "producer": "trackbed:siw:init",
+      "cleanup": {
+        "type": "file",
+        "category": "permanent-spec",
+        "retention": "permanent"
+      }
+    },
+    {
+      "id": "siw-tutorial-plan",
+      "path": "siw/TUTORIAL_PLAN.md",
+      "producer": "trackbed:siw:init",
+      "cleanup": {
+        "type": "file",
+        "category": "permanent-spec",
+        "retention": "permanent"
+      }
+    },
+    {
+      "id": "siw-spec-files",
+      "path": "siw/*.md",
+      "producer": "trackbed:siw:init",
+      "cleanup": {
+        "type": "glob",
+        "category": "permanent-spec",
+        "retention": "permanent",
+        "scopes": ["siw"],
+        "match_any": [
+          "*SPEC*.md",
+          "*SPECIFICATION*.md",
+          "*PLAN*.md",
+          "*DESIGN*.md"
+        ],
+        "exclude": [
+          "LOG.md",
+          "OPEN_ISSUES_OVERVIEW.md",
+          "DISCOVERY_BRIEF.md",
+          "SPEC_STRENGTHENING_PLAN.md",
+          "AUDIT_*.md",
+          "PRODUCT_AUDIT.md",
+          "SIW_*.md"
+        ]
+      }
+    },
+    {
+      "id": "siw-supporting-specs",
+      "path": "siw/supporting-specs/",
+      "producer": "trackbed:siw:init",
+      "cleanup": {
+        "type": "dir",
+        "category": "permanent-spec",
+        "retention": "permanent",
+        "scopes": ["siw"]
+      }
+    },
+    {
+      "id": "siw-contracts",
+      "path": "siw/contracts/",
+      "producer": "trackbed:siw:*",
+      "cleanup": {
+        "type": "dir",
+        "category": "permanent-spec",
+        "retention": "permanent",
+        "scopes": ["siw"]
+      }
+    },
+    {
+      "id": "pr-plan-files",
+      "path": "PR_PLAN_W[0-9][0-9][A-Z]_*.md",
+      "producer": "trackbed:code:breakdown-findings"
+    },
+    {
+      "id": "pr-plan-index",
+      "path": "PR_PLAN_INDEX.md",
+      "producer": "trackbed:code:breakdown-findings"
+    },
+    {
+      "id": "strategic-inquiry",
+      "path": "STRATEGIC_INQUIRY.md",
+      "producer": "trackbed:discovery:strategic-inquiry"
+    },
+    {
+      "id": "prune-instructions-report",
+      "path": ".context/prune-instructions/*/REPORT.md",
+      "producer": "trackbed:code:prune-instructions"
+    },
+    {
+      "id": "wayfinder-map",
+      "path": ".context/wayfinder/*/MAP.md",
+      "producer": "trackbed:discovery:wayfinder"
+    },
+    {
+      "id": "siw-issue-files",
+      "path": "siw/issues/ISSUE-*.md",
+      "producer": "trackbed:siw:generate-phases"
+    },
+    {
+      "id": "siw-workspace",
+      "path": "siw/",
+      "producer": "trackbed:siw:init"
+    }
+  ]
+}

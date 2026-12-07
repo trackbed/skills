@@ -525,19 +525,19 @@ load 'test_helper/common'
 	run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
-    registry="skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml"
+    cleanup_paths=$(jq -er ".artifacts[] | select(.cleanup != null) | .path" shared/workflow-artifacts/references/workflow-artifacts.json)
 
-    grep -qF "\"path\": \".context/code-plan-to-pr/reviews/REVIEW_OVERVIEW.md\"" "$registry"
-    grep -qF "\"path\": \".context/code-plan-to-pr/reviews/CONVENTION_REVIEW_OVERVIEW.md\"" "$registry"
-    grep -qF "\"path\": \".context/code-plan-to-pr/reviews/REFACTOR_OPPORTUNITIES_OVERVIEW.md\"" "$registry"
-    grep -qF "\"path\": \".context/pr-review-convergence/reviews/OVERENGINEERING_REVIEW_OVERVIEW.md\"" "$registry"
-    grep -qF "\"path\": \".context/siw-issue-to-pr/reviews/REVIEW_OVERVIEW.md\"" "$registry"
-    grep -qF "\"path\": \".context/siw-issue-to-pr/reviews/CONVENTION_REVIEW_OVERVIEW.md\"" "$registry"
-    grep -qF "\"path\": \".context/siw-issue-to-pr/reviews/OVERENGINEERING_REVIEW_OVERVIEW.md\"" "$registry"
-    grep -qF "\"path\": \".context/siw-issue-to-pr/reviews/REFACTOR_OPPORTUNITIES_OVERVIEW.md\"" "$registry"
-    grep -qF "\"path\": \"AUDIT_IMPLEMENTATION_REPORT.md\"" "$registry"
-    grep -qF "\"path\": \"siw/AUDIT_IMPLEMENTATION_REPORT.md\"" "$registry"
-    ! grep -qF "\"path\": \".context/code-plan-to-pr/\"" "$registry" || false
+    grep -qxF ".context/code-plan-to-pr/reviews/REVIEW_OVERVIEW.md" <<<"$cleanup_paths"
+    grep -qxF ".context/code-plan-to-pr/reviews/CONVENTION_REVIEW_OVERVIEW.md" <<<"$cleanup_paths"
+    grep -qxF ".context/code-plan-to-pr/reviews/REFACTOR_OPPORTUNITIES_OVERVIEW.md" <<<"$cleanup_paths"
+    grep -qxF ".context/pr-review-convergence/reviews/OVERENGINEERING_REVIEW_OVERVIEW.md" <<<"$cleanup_paths"
+    grep -qxF ".context/siw-issue-to-pr/reviews/REVIEW_OVERVIEW.md" <<<"$cleanup_paths"
+    grep -qxF ".context/siw-issue-to-pr/reviews/CONVENTION_REVIEW_OVERVIEW.md" <<<"$cleanup_paths"
+    grep -qxF ".context/siw-issue-to-pr/reviews/OVERENGINEERING_REVIEW_OVERVIEW.md" <<<"$cleanup_paths"
+    grep -qxF ".context/siw-issue-to-pr/reviews/REFACTOR_OPPORTUNITIES_OVERVIEW.md" <<<"$cleanup_paths"
+    grep -qxF "AUDIT_IMPLEMENTATION_REPORT.md" <<<"$cleanup_paths"
+    grep -qxF "siw/AUDIT_IMPLEMENTATION_REPORT.md" <<<"$cleanup_paths"
+    ! grep -qxF ".context/code-plan-to-pr/" <<<"$cleanup_paths" || false
   '
 
 	[ "$status" -eq 0 ]
@@ -841,7 +841,7 @@ load 'test_helper/common'
 		skill="skills/code:breakdown-findings/SKILL.md"
 		generation="skills/code:breakdown-findings/references/generation-workflow.md"
 		checks="skills/code:breakdown-findings/references/generation-checks.md"
-		registry="skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml"
+		cleanup_paths=$(jq -er ".artifacts[] | select(.cleanup != null) | .path" shared/workflow-artifacts/references/workflow-artifacts.json)
 
 		grep -qFx "## Delegated Drafting" "$generation"
 		grep -qF "For each confirmed theme (inside each drafter when **Delegated Drafting** below applies):" "$generation"
@@ -879,7 +879,7 @@ load 'test_helper/common'
 		grep -qF "When drafting was delegated, every final plan came from a draft that passed the orchestrator'"'"'s rubric review" "$checks"
 		grep -qF "every reused passed draft matched its recorded content and live-state fingerprints" "$checks"
 
-		grep -qF "\"path\": \".context/breakdown-findings/\"" "$registry"
+		grep -qxF ".context/breakdown-findings/" <<<"$cleanup_paths"
 	'
 
 	[ "$status" -eq 0 ] || { echo "$output"; false; }

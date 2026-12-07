@@ -156,9 +156,11 @@ The `pr-verify` target runs the read-only dependency check, shell/Python/JS lint
 
 To verify prerequisites without running any gate, use `make -C trackbed check-deps` (or `npm run check:deps`). It is read-only: it reports missing tools and installs nothing.
 
-To update bundled report protection, edit the [workflow artifact catalog](../config/workflow-artifacts.json). Each row declares an artifact's `id`, `path`, and `producer`. Set `protect_basename` to `true` to protect that name in any directory. The generator uses the final path component, so `siw/SPEC_STRENGTHENING_PLAN.html` produces `SPEC_STRENGTHENING_PLAN.html`. The generator preserves catalog order within the report and HTML sections. Run `python3 trackbed/scripts/generate-protected-artifacts.py --write` from the repository root and commit the catalog and generated list together. `make -C trackbed skill-contracts` checks that the bundled list matches the catalog.
+Register each fixed output in the [workflow artifact catalog](../shared/workflow-artifacts/references/workflow-artifacts.json) with its `id`, `path`, and `producer`. Add a `cleanup` object when cleanup should offer the artifact for removal. For next-step guidance, reference the catalog ID from `artifact_ids` in the [stage table](../skills/workflow:suggest-next/references/artifact-stages.json). A stage can group paths that share a producer.
 
-When adding a report, also register it in the cleanup registry if cleanup should remove it. Add it to the next-step stage table if it should trigger a suggestion.
+Set `protect_basename` to `true` to protect the final path component in any directory. For example, `siw/SPEC_STRENGTHENING_PLAN.html` produces `SPEC_STRENGTHENING_PLAN.html`. Cleanup also checks `.context/` for eligible project-root entries with this flag. Next-step inventory checks `.context/` for project-root stage paths that match a protected basename pattern.
+
+The generator preserves catalog order within the report and HTML sections. Run `python3 trackbed/scripts/generate-protected-artifacts.py --write` from the repository root after changing protection. `make -C trackbed skill-contracts` checks that the bundled list matches the catalog.
 
 Historical runtimes measured locally on an Apple silicon laptop, for choosing the smallest useful gate (the original sample did not record a date or detailed host/runtime versions):
 

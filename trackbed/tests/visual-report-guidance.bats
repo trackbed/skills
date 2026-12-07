@@ -498,13 +498,14 @@ import re
 
 skills = pathlib.Path("skills")
 registry = json.loads(
-    (skills / "workflow:cleanup-artifacts/references/disposable-artifacts.yaml").read_text()
+    pathlib.Path("shared/workflow-artifacts/references/workflow-artifacts.json").read_text()
 )["artifacts"]
 guarded = [
     line.strip()
     for line in pathlib.Path("hooks/confirm-review-artifacts.txt").read_text().splitlines()
     if line.strip() and not line.startswith("#")
 ]
+registry = [{**entry, **entry["cleanup"]} for entry in registry if "cleanup" in entry]
 pages = [entry for entry in registry if entry["path"].endswith(".html") and entry["category"] == "working-dir"]
 problems = []
 for page in pages:

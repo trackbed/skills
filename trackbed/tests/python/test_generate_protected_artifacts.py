@@ -21,9 +21,9 @@ class GenerateProtectedArtifactsTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        self.catalog = self.root / "config/workflow-artifacts.json"
+        self.catalog = self.root / generator.CATALOG
         self.output = self.root / "hooks/confirm-review-artifacts.txt"
-        self.catalog.parent.mkdir()
+        self.catalog.parent.mkdir(parents=True)
         self.output.parent.mkdir()
 
     def run_generator(self, command: str) -> tuple[int, str]:
