@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 load test_helper/common
+bats_require_minimum_version 1.5.0
 
 setup() {
   PLUGIN_ROOT=$(cd "$BATS_TEST_DIRNAME/.." && pwd)
@@ -21,13 +22,13 @@ import re
 import sys
 
 source, destination, history_ref = sys.argv[1:]
-assert re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", history_ref), history_ref
+assert not history_ref or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", history_ref), history_ref
 section = pathlib.Path(source).read_text().split("### Collect Signals", 1)[1]
 block = section.split("```bash\n", 1)[1].split("```", 1)[0]
 pathlib.Path(destination).write_text(block.replace("{history-ref}", history_ref))
 PY
-  run env CONDUCTOR_DEFAULT_BRANCH="$conductor_base" bash -c \
-    'cd "$1" && bash "$2"' _ "$repository" "$SIGNAL_BLOCK"
+  run --separate-stderr env -u CLAUDE_PLUGIN_ROOT CONDUCTOR_DEFAULT_BRANCH="$conductor_base" bash -c \
+    'cd "$1" && bash "$2" "$3"' _ "$repository" "$SIGNAL_BLOCK" "$PLUGIN_ROOT/scripts/resolve-branch-roles.sh"
 
   [ "$status" -eq 0 ]
 }
@@ -155,7 +156,7 @@ PY
   assert_required_text "$RECREATE_COMMITS" 'UNVERIFIED'
   assert_required_text "$RECREATE_COMMITS" 'CHANGES MADE / THINGS I DIDN'
   assert_required_text "$RECREATE_COMMITS" 'Co-Authored-By:'
-  assert_required_text "$COMMIT_MESSAGE" 'CONFIGURED_BASE`, `CONDUCTOR_BASE`, and `REMOTE_DEFAULT`'
+  assert_required_text "$COMMIT_MESSAGE" 'using `base_branch` from the report as `<name>`'
   assert_absent_text "$COMMIT_MESSAGE" 'Reject that here'
   assert_absent_text "$COMMIT_MESSAGE" 'no Conventional Commit prefix'
   assert_required_text "$RECREATE_COMMITS" 'trackbed:pr:generate-description'
@@ -350,7 +351,7 @@ MD
   git -C "$FIXTURE" update-ref refs/remotes/origin/development HEAD
   git -C "$FIXTURE" update-ref refs/remotes/origin/main HEAD~11
   git -C "$FIXTURE" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
-  git -C "$FIXTURE" config trackbed.baseBranch development
+  git -C "$FIXTURE" config trackbed.baseBranch origin/development
   git -C "$FIXTURE" checkout -b user/cp-1054-fix-x >/dev/null
   git -C "$FIXTURE" commit --allow-empty -m 'Feature-only work' >/dev/null
 
@@ -374,6 +375,39 @@ MD
 
   [[ "$output" == *'HISTORY=unavailable'* ]] || false
   [[ "$output" != *'SUBJECT='* ]] || false
+}
+
+@test "auto reads a configured branch with a plus sign without querying origin" {
+  init_test_git_repo "$FIXTURE"
+  write_ticket_history 12
+  printf '%s\n' 'raise RuntimeError("fixture code must not be imported")' > "$FIXTURE/json.py"
+  git -C "$FIXTURE" update-ref refs/remotes/origin/release+next HEAD
+  git -C "$FIXTURE" config --local trackbed.baseBranch origin/release+next
+  local trace_file="$BATS_TEST_TMPDIR/git-trace"
+  GIT_TRACE="$trace_file" collect_fixture_signals "$FIXTURE" auto
+
+  local trace
+  trace="$(cat "$trace_file")"
+  [[ "$trace" != *'git ls-remote'* && "$trace" != *'git fetch'* ]] || false
+  [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 12 ]
+}
+
+@test "auto distinguishes a report error while retaining repository instructions" {
+  init_test_git_repo "$FIXTURE"
+  git -C "$FIXTURE" config --local trackbed.baseBranch ""
+  printf '%s\n' 'Use plain-English branch commits.' > "$FIXTURE/AGENTS.md"
+
+  collect_fixture_signals "$FIXTURE" auto
+
+  [ "$(sed -n '/^HISTORY=/p' <<<"$output")" = 'HISTORY=error' ]
+  [[ "$output" != *'SUBJECT='* ]] || false
+  [[ "$output" == *'INSTRUCTION=AGENTS.md:1:Use plain-English branch commits.'* ]] || false
+  [[ "$stderr" == *'Configured trackbed.baseBranch is empty'* ]] || false
+
+  collect_fixture_signals "$FIXTURE" ""
+
+  [ "$(sed -n '/^HISTORY=/p' <<<"$output")" = 'HISTORY=unavailable' ]
+  [ -z "$stderr" ]
 }
 
 @test "an explicit pinned base commit supplies history independently of current branch" {

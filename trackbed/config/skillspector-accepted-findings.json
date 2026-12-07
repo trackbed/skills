@@ -65,14 +65,6 @@
       "review_after": "2026-12-30"
     },
     {
-      "path": "trackbed/skills/git:commit-message/SKILL.md",
-      "rule_id": "TM1",
-      "reason": "Re-reviewed false-positive TM1 finding for the commit-readiness warning: the skill explicitly prohibits using --no-verify when hooks fail and instructs the user to fix the hook failure first. Re-reviewed on 2026-10-28 after later edits: the flagged line still requires explicit user approval for --no-verify and directs fixing the hook failure first.",
-      "owner": "kramme",
-      "accepted_at": "2026-10-28",
-      "review_after": "2026-11-27"
-    },
-    {
       "path": "trackbed/skills/pr:create/references/confirmation-and-creation.md",
       "rule_id": "TM1",
       "reason": "Re-reviewed intentional TM1 finding for Pull Request publication: the fresh path uses an empty-expectation lease only for a branch proven absent, while the existing-remote path freezes one push endpoint, revalidates branch, clean-tree, immutable source OID, strict-ancestor, and remote-tip state, then uses an exact observed-OID lease with one refspec and tag following disabled. Both modes fail closed on concurrent Git-ref updates and never replace remote-only work; Pull Request ownership sequencing remains a separate workflow policy decision. Re-reviewed on 2026-09-27 after later edits: both flagged pushes still use the absence lease for the proven-absent fresh ref or the exact observed-OID lease with tag following disabled, and plain --force remains forbidden. Re-reviewed on 2026-10-27 after the separate pre-publication stack check was removed: the in-shell FINAL_STACK_RESOLVED guard still runs immediately before each flagged push and before gh pr create, and both pushes keep the absence lease or the exact observed-OID lease with tag following disabled. Re-reviewed on 2026-12-01 after the trackbed rename, screenshot attachments (#1232), PR artifact uploads, and reusable-evidence status wording: both flagged pushes are unchanged, keeping the absence lease for the proven-absent fresh ref or the exact observed-OID lease with tag following disabled behind the in-shell FINAL_STACK_RESOLVED guard; the only new pre-push step is the independent-review-line recheck, which can only block publication.",

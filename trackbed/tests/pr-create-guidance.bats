@@ -1248,6 +1248,7 @@ EOF
     grep -qF "did not include the literal \`--require-generated-description\` flag" <<<"$section"
     grep -qF "none carries a flag (\`merge\`, \`autosquash\`, \`placeholder\`, or \`ai-attribution\`)" <<<"$section"
     grep -qF "\${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md" <<<"$section"
+    grep -qF "If the rule selects \`auto\`, bind \`{branch-roles-report}\` to \`\${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh\` and pass it as the first Bash argument." <<<"$section"
     grep -qF "\"Fix lint\", \"Address review feedback\", or \"Fix typo\"" <<<"$section"
     grep -qF "History: kept {N} existing commits; no rewrite" <<<"$section"
     grep -qF "**Keep existing commits (recommended)**" "$create"
@@ -1448,6 +1449,26 @@ assert_same_in_bash_and_zsh() {
 	[ "$status" -eq 0 ]
 	[ -n "$stderr" ]
 	[ "$(jq -r .output <<<"$output")" = "" ]
+}
+
+@test "fixup protects a configured workbench even with a different resolved base" {
+	init_single_commit_fixture
+	fixup_helper="$BATS_TEST_DIRNAME/../skills/git:fixup/scripts/fixup.sh"
+	export CONDUCTOR_DEFAULT_BRANCH=
+	git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+	git config --local trackbed.baseBranch origin/development
+	git switch -q -c development
+	git tag development
+	printf '%s\n' 'raise RuntimeError("fixture code must not be imported")' > json.py
+
+	run bash "$fixup_helper" branch main
+	[ "$status" -eq 1 ]
+	[ "$(jq -r .message <<<"$output")" = "Current branch 'development' is protected; fixup rewrites feature-branch history only." ]
+
+	git switch -q -c develop
+	run bash "$fixup_helper" branch main
+	[ "$status" -eq 0 ]
+	[ "$(jq -r .branch <<<"$output")" = develop ]
 }
 
 @test "fixup serializes a log above the platform argument limit" {

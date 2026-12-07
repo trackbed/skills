@@ -148,6 +148,8 @@ Record for the final report every decision or assumption the delegated workflow 
 
 ### Implementation Commit Boundary
 
+Bind `{branch-roles-report}` to `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh` for convention discovery.
+
 Before starting Step 3, establish one explicit committed implementation boundary:
 
 1. Inspect `git status --porcelain` and classify every remaining path.

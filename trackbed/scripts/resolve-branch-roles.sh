@@ -11,29 +11,38 @@ source "$SCRIPT_DIR/lib/shell-helpers.sh"
 source "$SCRIPT_DIR/lib/branch-roles.sh"
 
 usage() {
-  echo "Usage: resolve-branch-roles.sh [--protect-develop]" >&2
+  echo "Usage: resolve-branch-roles.sh [--protect-develop] [--local-only]" >&2
 }
 
 protect_develop=0
+local_only=0
 case "$#:${1-}" in
-  0:) ;;
-  1:--protect-develop) protect_develop=1 ;;
   1:-h | 1:--help)
     usage
     exit 0
     ;;
-  *)
-    usage
-    exit 1
-    ;;
 esac
+for flag in "$@"; do
+  case "$flag" in
+    --protect-develop) protect_develop=1 ;;
+    --local-only) local_only=1 ;;
+    *)
+      usage
+      exit 1
+      ;;
+  esac
+done
+
+if [ "$local_only" -eq 1 ]; then
+  export GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=
+fi
 
 if ! git rev-parse --show-toplevel > /dev/null 2>&1; then
   echo "Not inside a git repository" >&2
   exit 1
 fi
 
-load_branch_roles "$protect_develop"
+load_branch_roles "$protect_develop" origin "$local_only"
 protected_lines=$(printf '%s\n' "${PROTECTED_BRANCHES[@]}")
 emit_json_object \
   "python3 is required to report branch roles" \

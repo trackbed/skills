@@ -90,7 +90,7 @@ If `$ARGUMENTS` contains `--all-open`, set `ALL_OPEN_MODE=true`. Stop with a usa
 
    > "You are on the base branch. Switch to a feature branch first."
 
-   Also stop if the current branch is `main`, `master`, `develop`, the repository's configured `trackbed.baseBranch`, a valid Conductor default, the branch named by `origin/HEAD`, or another protected workbench/production branch named in repository instructions, regardless of the resolved base. This skill never rewrites or force-pushes those branches.
+   Run `"${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh" --protect-develop --local-only` and read `protected_branches` from its JSON report. If the command fails or the report is malformed, stop and report the error. Also stop if the current branch is in that array or is an additional protected branch named in repository instructions, regardless of the resolved base.
 
 ### Step 1.5: Stack Detection
 

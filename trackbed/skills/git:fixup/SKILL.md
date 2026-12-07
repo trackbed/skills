@@ -63,9 +63,7 @@ Before proceeding with the workflow, check if the user provided additional instr
 
    `bash "${CLAUDE_PLUGIN_ROOT}/skills/git:fixup/scripts/fixup.sh" branch "$BASE_BRANCH"`
 
-   Also stop when the current branch is `main`, `master`, the repository's configured `trackbed.baseBranch`, a valid Conductor default, the branch named by `origin/HEAD`, or another protected workbench/production branch named in repository instructions, even if an explicit `--base` points elsewhere. A production branch must not become a rewriteable feature branch just because the chosen workbench is `development`.
-
-   The helper also checks whether the upstream contains commits absent from local HEAD.
+   The helper checks the resolved base and reads protected branches from `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh` in local-only mode, even with an explicit `--base`. It also checks whether the upstream contains commits absent from local HEAD. Stop before rewriting any additional protected branch named in repository instructions.
 
    If the branch helper returns `status: confirmation_required`, show its `message` and treat it as a stop-and-confirm moment: ask whether collaborators are coordinated and whether to proceed with rewriting local branch history. Under `--no-confirm`, abort instead of asking.
 

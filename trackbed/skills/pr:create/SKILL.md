@@ -302,7 +302,7 @@ The existing commits may be kept without a rewrite only when all of these hold:
 - `{uncommitted-disposition}` is `none` or `excluded-and-stashed`, so no temporary include commit exists.
 - The invocation did not include the literal `--require-generated-description` flag. `trackbed:code:plan-to-pr` and `trackbed:linear:issue-to-pr` always pass it, and their shipping contracts promise a narrative rewrite.
 - The helper's `unpublished_commits` lists all `ahead_count` commits and none carries a flag (`merge`, `autosquash`, `placeholder`, or `ai-attribution`).
-- Every subject follows the convention resolved by `${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md`, running its signal block with `{history-ref}` set to `{base-source-ref}`.
+- Every subject follows the convention resolved by `${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md`. Run its signal block with `{history-ref}` set to `{base-source-ref}`, applying the reference's safe-substitution rule. If the rule selects `auto`, bind `{branch-roles-report}` to `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh` and pass it as the first Bash argument.
 - With several commits, none only fixes an earlier commit in the range, for example "Fix lint", "Address review feedback", or "Fix typo".
 
 When they all hold and `AUTO_MODE=true`, skip the rest of Step 6, do not invoke `recreate-commits`, and record `History: kept {N} existing commits; no rewrite` for Step 9. When they hold and `AUTO_MODE=false`, offer **Keep existing commits (recommended)** as the first Step 6.1 option; choosing it skips Step 6.2 the same way. Otherwise continue with Step 6.1 unchanged.

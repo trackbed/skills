@@ -24,18 +24,19 @@ When no ticket slot applies, report `ticket source: none`. When a required ticke
 
 ### Collect Signals
 
-Run this read-only Bash block from the target repository. Replace `{history-ref}` with the caller's resolved base ref or commit, or `auto`. Substitute only a value matching the full pattern `[A-Za-z0-9][A-Za-z0-9._/-]*`; use `auto` otherwise. Collect local evidence only: do not fetch, write repository state, or execute repository code. `INSTRUCTION=` lines are discovery excerpts; read surrounding text when needed to distinguish branch rules from PR-title rules. `CONFIG=` lines name files to read only if their rules are needed.
+Run this read-only Bash block from the target repository. Replace `{history-ref}` with the caller's resolved base ref or commit, or `auto` to discover it. Leave the value empty when a completed base lookup found no branch. For nonempty values, substitute only a value matching the full pattern `[A-Za-z0-9][A-Za-z0-9._/-]*`. Use `auto` for unsafe input. For `auto`, pass the resolved `{branch-roles-report}` path as the first Bash argument. It queries only local branch roles. `HISTORY=error` indicates a failed report. Report the diagnostic and treat the history tier as unavailable. Read the surrounding text of `INSTRUCTION=` excerpts when needed to distinguish branch rules from PR-title rules. Read files named in `CONFIG=` lines only if their rules are needed.
 
 ```bash
 HISTORY_REF="{history-ref}"
+HISTORY_FALLBACK=unavailable
+export GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=
 ROOT=$(git rev-parse --show-toplevel) && cd "$ROOT" || exit 1
 if [ "$HISTORY_REF" = auto ]; then
-  WORKBENCH=$(git config --local --get trackbed.baseBranch || true)
-  [ -n "$WORKBENCH" ] || WORKBENCH=${CONDUCTOR_DEFAULT_BRANCH:-}
-  if [ -z "$WORKBENCH" ]; then
-    WORKBENCH=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2> /dev/null || true)
-    WORKBENCH=${WORKBENCH#origin/}
-  fi
+  WORKBENCH=$(BRANCH_ROLES=$("${1}" --local-only) \
+    && python3 -I -c 'import json, sys; print(json.load(sys.stdin)["base_branch"])' <<< "$BRANCH_ROLES") || {
+    HISTORY_FALLBACK=error
+    WORKBENCH=
+  }
   HISTORY_REF=${WORKBENCH:+refs/remotes/origin/$WORKBENCH}
 fi
 printf 'BRANCH=%s\n' "$(git branch --show-current)"
@@ -62,7 +63,7 @@ HOOKS_DIR=$(git config --get core.hooksPath || git rev-parse --git-path hooks)
 if [ -n "$HISTORY_REF" ] && git rev-parse --verify --quiet "$HISTORY_REF^{commit}" > /dev/null; then
   git log --no-merges -n 30 --format='SUBJECT=%s' "$HISTORY_REF" --
 else
-  printf 'HISTORY=unavailable\n'
+  printf 'HISTORY=%s\n' "$HISTORY_FALLBACK"
 fi
 ```
 

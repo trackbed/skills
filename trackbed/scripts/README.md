@@ -25,7 +25,7 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `pr-review-feedback.py` | `pr:github-review`, `pr:github-review-reply`, `pr:resolve-review`, shared PR shipping contract | `tests/python/test_pr_review_feedback.py` |
 | `report-dir.sh` | Code review, audit, and QA report workflows | `tests/report-dir.bats` |
 | `resolve-base.sh` | Branch-aware skills such as `pr:generate-description`, `git:recreate-commits`, `code:plan-to-pr`, and `linear:issue-implement` | `tests/resolve-base.bats` |
-| `resolve-branch-roles.sh` | PR creation preflight, author queue, and stack-context resolution | `tests/resolve-branch-roles.bats` |
+| `resolve-branch-roles.sh` | PR creation preflight, author queue, stack-context resolution, fixup, single-branch rebase, and commit conventions | `tests/resolve-branch-roles.bats` |
 | `resolve-stack-context.py` | `pr:github-review`, `pr:review-convergence`, `collect-review-diff.sh` | `tests/python/test_resolve_stack_context.py` |
 | `resolve-stack-membership.sh` | `pr:create`, `pr:fix-ci`, `pr:rebase`, `pr:review-queue`, `pr:stack`, `git:recreate-commits` | `tests/resolve-stack-membership.bats` |
 | `review-artifact-patterns.sh` | `pr:code-review`, `code:refactor-pass` | `tests/review-artifact-patterns.bats` |

@@ -38,10 +38,17 @@ case "$action" in
     emit str:status ok json:base "$result"
     ;;
   branch)
-    current_branch=$(git symbolic-ref --quiet --short HEAD) \
+    current_branch=$(git symbolic-ref --quiet HEAD) \
       || stop "HEAD is detached; switch to the feature branch before running fixup."
+    current_branch=${current_branch#refs/heads/}
     if [ "$current_branch" = "$1" ]; then
       stop "Current branch is the base branch '$1'; fixup rewrites feature-branch history only."
+    fi
+    roles=$("$PLUGIN_ROOT/scripts/resolve-branch-roles.sh" --local-only) || stop "Could not resolve protected branches."
+    protected=$(python3 -I -c 'import json, sys; print(sys.argv[1] in json.load(sys.stdin)["protected_branches"])' \
+      "$current_branch" <<< "$roles") || stop "Could not read protected branches."
+    if [ "$protected" = True ]; then
+      stop "Current branch '$current_branch' is protected; fixup rewrites feature-branch history only."
     fi
     upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2> /dev/null || true)
     if [ -n "$upstream" ] && git rev-parse --verify --quiet "$upstream" > /dev/null \
