@@ -13,8 +13,7 @@ from xml.etree import ElementTree
 
 from interview_ui_fields import Problems, _integer, _keys, _objects, text_of
 
-PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
-sys.path[:0] = [str(PLUGIN_SCRIPTS / "lib"), str(PLUGIN_SCRIPTS)]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from inline_page import escape_html as esc, escape_inline  # noqa: E402
 from visual_evidence_images import ImageProblem, embed_image  # noqa: E402
 
