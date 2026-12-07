@@ -322,10 +322,17 @@ class PlanningTests(unittest.TestCase):
                 path,
                 lambda p: p.startswith(".github/workflows/"),
                 lambda n: n == "package.json",
-                frozenset({"uv.lock"}),
+                lambda n: n == "uv.lock",
             )
 
-        for path in (".github/workflows/ci.yml", "uv.lock", "web/package.json", "trackbed/Makefile", ".nvmrc"):
+        for path in (
+            ".github/workflows/ci.yml",
+            "uv.lock",
+            "web/uv.lock",
+            "web/package.json",
+            "trackbed/Makefile",
+            ".nvmrc",
+        ):
             self.assertTrue(shared(path), path)
         for path in ("src/app.py", "docs/Makefile.md", "README.md"):
             self.assertFalse(shared(path), path)

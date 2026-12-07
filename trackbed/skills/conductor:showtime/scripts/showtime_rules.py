@@ -110,11 +110,11 @@ def listed(items: Iterable[str]) -> str:
 
 
 def is_shared_path(
-    path: str, is_ci_path: Callable[[str], bool], is_manifest: Callable[[str], bool], lockfiles: frozenset[str]
+    path: str, is_ci_path: Callable[[str], bool], is_manifest: Callable[[str], bool], is_lockfile: Callable[[str], bool]
 ) -> bool:
     """Whether a path is CI configuration, a lockfile, or shared build tooling: a change there can break any branch."""
     name = PurePosixPath(path).name
-    return is_ci_path(path) or name in lockfiles or is_manifest(name) or name in BUILD_TOOL_NAMES
+    return is_ci_path(path) or is_lockfile(name) or is_manifest(name) or name in BUILD_TOOL_NAMES
 
 
 def breaking_change(title: str, body: str) -> bool:
