@@ -12,7 +12,7 @@ permissions:
 
 # Adversarial Pull Request Review
 
-The runner uses `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh` for its timeout and process-group cleanup policy.
+The runner uses `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh` for timeouts and process-group cleanup. Local snapshots validate blob IDs with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py`.
 
 ## Goal
 

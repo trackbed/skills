@@ -20,6 +20,10 @@
 
 set -euo pipefail
 
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck source=lib/shell-helpers.sh
+source "$SCRIPT_DIR/lib/shell-helpers.sh"
+
 usage() {
   cat >&2 << 'USAGE'
 Usage: review-tree-fingerprint.sh [capture | compare BASELINE]
@@ -91,8 +95,10 @@ capture_manifest() {
 }
 
 valid_head_record() {
-  local manifest=$1 head_pattern=$'^@head\t([0-9a-f]{40}|[0-9a-f]{64})$'
-  [[ ${manifest%%$'\n'*} =~ $head_pattern && "$manifest" != *$'\n@head\t'* ]]
+  local manifest=$1 prefix=$'@head\t' head_record
+  head_record=${manifest%%$'\n'*}
+  [[ "$head_record" == "$prefix"* && "$manifest" != *$'\n@head\t'* ]] \
+    && is_git_object_id "${head_record:${#prefix}}"
 }
 
 compare_manifest() {

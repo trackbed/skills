@@ -14,6 +14,10 @@
 
 set -euo pipefail
 
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck source=../../../scripts/lib/shell-helpers.sh
+source "$SCRIPT_DIR/../../../scripts/lib/shell-helpers.sh"
+
 # Git lets this variable override -U on the command line.
 unset GIT_DIFF_OPTS
 
@@ -31,7 +35,7 @@ shift 3
 # Full object IDs only: a branch name or HEAD can resolve to a local checkout
 # that lags the Pull Request head.
 for oid in "$base_oid" "$head_oid"; do
-  if [[ ! "$oid" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+  if ! is_git_object_id "$oid"; then
     echo "Expected a full commit object ID, got '$oid'." >&2
     exit 2
   fi

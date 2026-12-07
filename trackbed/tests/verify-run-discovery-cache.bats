@@ -56,10 +56,12 @@ write_record() {
 }
 
 @test "key is stable and changes with each root discovery input class" {
+  # shellcheck source=../scripts/lib/shell-helpers.sh
+  source "$REPO_DIR/scripts/lib/shell-helpers.sh"
   local first second
   first="$(current_key)"
   second="$(current_key)"
-  [[ "$first" =~ ^[0-9a-f]{40}$ ]] || false
+  is_git_object_id "$first" 40
   [ "$first" = "$second" ]
 
   printf 'Also run `npm run typecheck`.\n' >> AGENTS.md
@@ -87,6 +89,16 @@ write_record() {
   printf '\n<!-- edited -->\n' >> "$SKILL_COPY/SKILL.md"
   second="$(current_key)"
   [ "$second" != "$first" ]
+}
+
+@test "read rejects a SHA-256-length discovery cache key" {
+  local key
+  printf -v key '%064d' 0
+
+  run "$HELPER" read "$key"
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == "Expected a 40-character lowercase key"* ]] || false
 }
 
 @test "key ignores files discovery does not read" {

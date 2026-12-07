@@ -90,10 +90,6 @@ if ! [[ "$(git version)" =~ ([0-9]+)\.([0-9]+) ]] \
   die "batch-rebase.sh requires Git 2.38 or newer."
 fi
 
-is_oid() {
-  [[ "$1" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
-}
-
 valid_branch() {
   case "$1" in
     '' | -* | *'@{'*) return 1 ;;
@@ -524,7 +520,7 @@ run_plan() {
 revalidate() {
   local pr="$1" branch="$2" worktree="$3" head="$4" base_oid="$5" base="$6"
   local reason remote_head remote_base metadata metadata_pr metadata_head metadata_base metadata_cross metadata_state
-  if ! valid_branch "$branch" || ! valid_branch "$base" || ! is_oid "$head" || ! is_oid "$base_oid" \
+  if ! valid_branch "$branch" || ! valid_branch "$base" || ! is_git_object_id "$head" || ! is_git_object_id "$base_oid" \
     || ! git cat-file -e "$base_oid^{commit}" 2> /dev/null; then
     echo "invalid plan row"
     return

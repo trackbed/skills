@@ -22,6 +22,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
 
@@ -30,7 +31,10 @@ PAGE_SIZE = 100
 DEFAULT_MAX_COMMITS = PAGE_SIZE
 MAX_TITLE_LENGTH = 120
 MAX_MOVE_CANDIDATES = 5
-SHA_RE = re.compile(r"[0-9a-f]{40}")
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "trackbed" / "scripts" / "lib"))
+from review_process import object_id_pattern  # noqa: E402
+
+SHA_RE = object_id_pattern("sha1")
 VERSION_TAG_RE = re.compile(r"v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 TIMESTAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})")

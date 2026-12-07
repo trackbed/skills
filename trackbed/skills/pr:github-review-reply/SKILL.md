@@ -348,7 +348,7 @@ If `POST=false` and `RESOLVE=false`, stop after writing or returning the plan.
 
 When `AUTO=true` and Step 5 recorded `Changed paths` for any item, publish those fixes first: set `PUBLISH_SCRIPT="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review-reply/scripts/commit-and-push-fixes.sh"`, then read `references/publish-fixes.md` and follow it. It commits only those paths and pushes one new commit to the PR branch, without force.
 
-Set `FIX_CHECK="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review-reply/scripts/check-fix-on-head.sh"`, then read `references/posting-guards.md` and run its guards before asking for confirmation:
+Set `FIX_CHECK="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review-reply/scripts/check-fix-on-head.sh"`, then read `references/posting-guards.md` and run its guards before asking for confirmation. The publish and check scripts validate commit IDs with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh`.
 
 1. **Pending review.** If you have a pending review on the PR, stop before the first write and ask the user to submit or discard it in GitHub. Never submit or discard it for them. If the check itself fails, stop before the first write and report the error.
 2. **Fix on the PR head.** Hold every item implemented in this run (`Implementation status: implemented`) unless publishing pushed its fix, because Step 5 leaves its changes uncommitted. For every item not held this way whose `Changed paths` is not `none`, published ones included, confirm with `FIX_CHECK` that the change is in a commit on the PR's remote head. If it is not, set `Post status: held — fix not on PR head`, do not post or resolve that item, and tell the user which paths to commit and push.

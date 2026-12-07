@@ -245,10 +245,11 @@ git check-ref-format --branch "$CURRENT_BRANCH" > /dev/null
   echo "The branch changed after the lease was pinned; stop before pushing." >&2
   exit 1
 }
-[[ "$PRE_REBASE_REMOTE_OID" =~ ^([0-9a-f]{40}|[0-9a-f]{64})?$ ]] || {
+source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1
+if [ -n "$PRE_REBASE_REMOTE_OID" ] && ! is_git_object_id "$PRE_REBASE_REMOTE_OID"; then
   echo "The pinned lease is not an object ID; stop before pushing." >&2
   exit 1
-}
+fi
 git push --no-follow-tags --force-with-lease="refs/heads/${CURRENT_BRANCH}:$PRE_REBASE_REMOTE_OID" origin "refs/heads/${CURRENT_BRANCH}:refs/heads/$CURRENT_BRANCH"
 ```
 

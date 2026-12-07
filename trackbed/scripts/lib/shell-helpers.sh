@@ -35,10 +35,15 @@ git_object_id_length() {
   esac
 }
 
-# Check the syntax of a full object ID using the length from git_object_id_length.
+# Check full Git object ID syntax. Omit the length to match either format
+# using Bash's regex rules. Pass a length to require lowercase in that format.
 is_git_object_id() {
-  local oid="$1"
-  [ "${#oid}" -eq "$2" ] && [ "$oid" = "${oid%%[!0123456789abcdef]*}" ]
+  local oid="$1" length="${2-}"
+  if [ "$#" -eq 1 ]; then
+    [[ "$oid" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+  else
+    [ "${#oid}" -eq "$length" ] && [ "$oid" = "${oid%%[!0123456789abcdef]*}" ]
+  fi
 }
 
 # Required-value failures use a single bare message. Callers with an established

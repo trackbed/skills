@@ -226,6 +226,7 @@ else
 fi
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+SCRIPT_LIB="$SCRIPT_DIR/../../../scripts/lib"
 SKILL_DIR=$(cd "$SCRIPT_DIR/.." && pwd -P)
 SCHEMA_FILE="$SKILL_DIR/assets/review-result.schema.json"
 [ -f "$SCHEMA_FILE" ] || die "review result schema not found: $SCHEMA_FILE"
@@ -240,7 +241,7 @@ INTEGRITY_ARMED=0
 INTEGRITY_ERROR=""
 
 # shellcheck source=../../../scripts/lib/shell-helpers.sh
-source "$SCRIPT_DIR/../../../scripts/lib/shell-helpers.sh"
+source "$SCRIPT_LIB/shell-helpers.sh"
 
 cancel_active_conductor_session() {
   [ "$CONDUCTOR_SESSION_ACTIVE" -eq 1 ] || return 0
@@ -372,14 +373,17 @@ if [ "$RUN_MODE" = "local" ]; then
   TREE_ENTRIES_FILE="$TEMP_ROOT/tracked-tree.entries"
   git ls-tree -rz --full-tree HEAD > "$TREE_ENTRIES_FILE" \
     || die "could not enumerate the tracked HEAD tree"
-  python3 -I - "$TREE_ENTRIES_FILE" "$SNAPSHOT_DIR" << 'PYTHON' || die "could not build tracked snapshot"
+  python3 -I -B - "$TREE_ENTRIES_FILE" "$SNAPSHOT_DIR" "$SCRIPT_LIB" << 'PYTHON' || die "could not build tracked snapshot"
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
 
-tree_file, snapshot_dir = sys.argv[1:]
+tree_file, snapshot_dir, script_lib = sys.argv[1:]
+sys.path.insert(0, script_lib)
+from review_process import object_id_pattern
+
+oid_pattern = object_id_pattern()
 modes = {b"100644": 0o644, b"100755": 0o755}
 entries = []
 records = Path(tree_file).read_bytes().split(b"\0")
@@ -398,7 +402,7 @@ for record in records:
         sys.exit(f"tracked tree entry is unsupported for isolated review: {name} ({os.fsdecode(kind)})")
     if mode not in modes:
         sys.exit(f"tracked tree entry mode is unsupported for isolated review: {name} ({os.fsdecode(mode)})")
-    if not re.fullmatch(rb"[0-9a-f]{40}|[0-9a-f]{64}", oid):
+    if not oid_pattern.fullmatch(oid.decode("ascii", errors="replace")):
         sys.exit("tracked tree object ID was malformed")
     entries.append((Path(snapshot_dir, name), modes[mode], oid))
 

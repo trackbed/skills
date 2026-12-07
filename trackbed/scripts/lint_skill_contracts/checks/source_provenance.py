@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +8,9 @@ from ..io import rel
 from ..strings import is_empty_value
 from .marker_manifest import parse_sources_manifest
 from .types import CheckResult, LintContext
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from review_process import object_id_pattern  # noqa: E402
 
 ALLOWED_SOURCE_USAGES = {"copied", "inspiration"}
 COPIED_SOURCE_REVISION_FIELDS = (
@@ -18,6 +21,7 @@ COPIED_SOURCE_REVISION_FIELDS = (
     "version",
 )
 COMMIT_FIELDS = {"baseline_commit", "upstream_commit"}
+OID_RE = object_id_pattern()
 MOVING_REVISION_VALUES = {"head", "latest", "main", "master", "trunk"}
 
 
@@ -72,7 +76,7 @@ def _check_copied_source(
                 f"source provenance: {manifest_relative} copied entry {entry_id!r} "
                 f"{field!r} must be immutable, not {value!r}"
             )
-        if field in COMMIT_FIELDS and re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", value) is None:
+        if field in COMMIT_FIELDS and not OID_RE.fullmatch(value.lower()):
             result.failures.append(
                 f"source provenance: {manifest_relative} copied entry {entry_id!r} "
                 f"{field!r} must be a full 40- or 64-character commit hash"

@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shlex
 import subprocess
 import sys
@@ -17,7 +16,7 @@ from typing import Any
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 from git_operations import git_operations  # noqa: E402
-from review_process import noninteractive_environment, run_bounded  # noqa: E402
+from review_process import noninteractive_environment, object_id_pattern, run_bounded  # noqa: E402
 
 STACK_PUBLISHER = PLUGIN_SCRIPTS / "git-rewrite/stack-publication.py"
 FIX_PREFIX = "[FIX PIPELINE]"
@@ -65,10 +64,9 @@ def capture_lease(name: str) -> dict[str, str]:
         message="Could not observe the remote branch; stop before rewriting commits.",
         timeout=NETWORK_TIMEOUT,
     )
-    expected = re.fullmatch(r"([0-9a-f]{40}|[0-9a-f]{64})\t" + re.escape(ref) + r"\n?", observed)
-    if not expected:
+    oid, _, observed_ref = observed.removesuffix("\n").partition("\t")
+    if observed_ref != ref or not object_id_pattern().fullmatch(oid):
         raise Stop("Ambiguous remote branch observation; stop before rewriting commits.")
-    (oid,) = expected.groups()
     command("git", "fetch", "--no-tags", "--", endpoint, oid, timeout=NETWORK_TIMEOUT)
     command(
         "git",

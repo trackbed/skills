@@ -21,6 +21,10 @@
 
 set -euo pipefail
 
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck source=../../../scripts/lib/shell-helpers.sh
+source "$SCRIPT_DIR/../../../scripts/lib/shell-helpers.sh"
+
 # Treat every path argument as a literal path, never as a glob or magic pathspec.
 export GIT_LITERAL_PATHSPECS=1
 
@@ -37,7 +41,7 @@ branch=$4
 message_file=$5
 shift 5
 
-if [[ ! "$head_oid" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+if ! is_git_object_id "$head_oid"; then
   echo "Expected a full commit object ID, got '$head_oid'." >&2
   exit 2
 fi

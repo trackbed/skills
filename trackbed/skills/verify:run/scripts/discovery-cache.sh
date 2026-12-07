@@ -26,7 +26,8 @@ usage() {
 }
 
 require_key_arg() {
-  if [ -z "${1-}" ] || [[ ! "$1" =~ ^[0-9a-f]{40}$ ]]; then
+  local key="${1-}"
+  if [ "${#key}" -ne 40 ] || ! is_git_object_id "$key"; then
     echo "Expected a 40-character lowercase key from 'discovery-cache.sh key'" >&2
     exit 1
   fi

@@ -21,7 +21,6 @@ RAW_URL = "https://raw.githubusercontent.com/o/r/main/skills/review/SKILL.md"
 PINNED_URL = "https://raw.githubusercontent.com/o/r/v0.1.0/skills/review/SKILL.md"
 TARGET = "skills/review/SKILL.md"
 BASELINE_DATE = "2026-07-20T08:00:00Z"
-ALLOWED_ENDPOINT = re.compile(r"repos/[^/]+/[^/]+(?:/commits(?:/[^/]+)?|/git/trees/[0-9a-f]{40})?")
 FORBIDDEN = ("contents", "readme", "compare", "git/blobs", "tarball", "zipball")
 
 
@@ -31,6 +30,7 @@ def sha(number: int) -> str:
 
 BASELINE = sha(1)
 HEAD = sha(99)
+ALLOWED_ENDPOINT = re.compile(rf"repos/[^/]+/[^/]+(?:/commits(?:/[^/]+)?|/git/trees/{HEAD})?")
 
 
 def commit(number: int, timestamp: str = "2026-08-01T00:00:00Z", message: str = "Update") -> dict[str, Any]:

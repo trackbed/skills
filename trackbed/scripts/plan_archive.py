@@ -16,6 +16,9 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal, NoReturn
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from review_process import object_id_pattern  # noqa: E402
+
 SCHEMA_VERSION = 1
 ROOT_PLAN_RE = re.compile(r"^PR_PLAN_(W[0-9]{2}[A-Z])_([A-Z0-9_]+)\.md$")
 ARCHIVE_PLAN_RE = re.compile(r"^PR_PLAN_([A-Z][0-9]{2}[A-Z])_([A-Z0-9_]+)\.md$")
@@ -102,10 +105,10 @@ class JsonArgumentParser(argparse.ArgumentParser):
 class GitContext:
     repo_root: Path
     requested_root: Path
-    oid_length: int
+    oid_pattern: re.Pattern[str]
 
     def oid_is_full(self, value: str) -> bool:
-        return bool(re.fullmatch(rf"[0-9a-f]{{{self.oid_length}}}", value))
+        return self.oid_pattern.fullmatch(value) is not None
 
 
 @dataclass(frozen=True)
@@ -240,10 +243,11 @@ def build_git_context(repo_root_arg: str) -> GitContext:
             {"actual": str(actual), "requested": str(requested)},
         )
     object_format = git_text(requested, ["rev-parse", "--show-object-format"])
-    oid_length = {"sha1": 40, "sha256": 64}.get(object_format)
-    if oid_length is None:
-        raise ValidationError("OBJECT_FORMAT_UNSUPPORTED", f"Unsupported Git object format: {object_format}")
-    return GitContext(requested, requested_root, oid_length)
+    try:
+        oid_pattern = object_id_pattern(object_format)
+    except ValueError as error:
+        raise ValidationError("OBJECT_FORMAT_UNSUPPORTED", f"Unsupported Git object format: {object_format}") from error
+    return GitContext(requested, requested_root, oid_pattern)
 
 
 def canonical_relative(repo_root: Path, path: Path, code: str) -> str:
@@ -315,8 +319,7 @@ def classify_input(context: GitContext, input_arg: str) -> InputState:
         return InputState("attachment", candidate, relative, None)
     if len(parts) == 5 and parts[:2] == (".context", "code-plan-to-pr") and parts[3] == "plans":
         plan_set_id = parts[2]
-        expected = rf"ps-[0-9a-f]{{{context.oid_length}}}"
-        if not re.fullmatch(expected, plan_set_id):
+        if not plan_set_id.startswith("ps-") or not context.oid_is_full(plan_set_id[3:]):
             raise ValidationError("ARCHIVE_ID_INVALID", "Archive directory does not contain a full plan-set object ID.")
         if not ARCHIVE_PLAN_RE.fullmatch(parts[4]):
             raise ValidationError(
