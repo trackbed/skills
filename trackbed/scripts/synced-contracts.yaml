@@ -3,12 +3,120 @@
   "contract_schema": "trackbed/scripts/schemas/skill-contracts.json",
   "notes": [
     "This file is JSON-compatible YAML so scripts/lint-skill-contracts.py can parse it with Python stdlib only.",
+    "The read-only agent inventory covers every restricted agent. Text contracts compare the repeated paragraphs and match the four unique variants in their own files. Team Mode prerequisites compare the shared introduction and stop instruction, while required-file entries pin each fenced fallback.",
     "allow_empty_fields records pre-existing baseline_hash debt. Remove entries as trackbed:skill:audit-sources backfills hashes.",
     "allow_line_count_over records legacy SKILL.md files over 500 lines. Remove entries as those skills are split into references.",
     "warn_skill_lines and warn_description_chars report prompt-footprint review queues without failing the lint.",
     "skill_contract_coverage points to the many-to-many behavioral-suite registry and keeps uncovered skills in an explicit warning-only burndown."
   ],
   "text_contracts": [
+    {
+      "name": "review-untracked-files-handoff",
+      "extract_regex": "^(?= *- Untracked files: (decoded repository-relative paths and full file contents\\. Before launching reviewers, the orchestrator runs review_untracked_paths \"\\$CHANGED_FILES\" in its shell with the sourced scope helper, captures the output and requires success, then decodes NUL records as raw repository-relative names \\(never shell command substitution or line splitting\\) and reads each listed file\\. Pass the resulting paths and contents to agents, not the helper command\\. The helper omits files outside the collected scope, such as a visual report page)$)(?P<indent> *)- Untracked files: [^\\n]+(?=\\n(?P=indent)- |\\n(?:[ \\t]*\\n)+(?:(?!(?P=indent) {2})[ \\t]*[^ \\t\\n]|\\Z)|\\n?\\Z)",
+      "inventory": {
+        "glob": "trackbed/skills/**/*.md",
+        "marker": "- Untracked files:"
+      },
+      "paths": [
+        "trackbed/skills/code:copy-review/SKILL.md",
+        "trackbed/skills/pr:code-review/SKILL.md",
+        "trackbed/skills/pr:code-review/references/team-mode.md",
+        "trackbed/skills/pr:product-review/SKILL.md",
+        "trackbed/skills/pr:product-review/references/team-mode.md"
+      ]
+    },
+    {
+      "name": "read-only-agent-paragraph",
+      "extract_regex": "\\A(?![\\s\\S]*?^\\*\\*Read-only agent\\.\\*\\*[\\s\\S]*?^\\*\\*Read-only agent\\.\\*\\*)[\\s\\S]*?^(\\*\\*Read-only agent\\.\\*\\*) ",
+      "inventory": {
+        "glob": "trackbed/agents/*.md",
+        "marker": "disallowedTools:"
+      },
+      "paths": [
+        "trackbed/agents/a11y-auditor.md",
+        "trackbed/agents/architecture-strategist.md",
+        "trackbed/agents/cleanup-reviewer.md",
+        "trackbed/agents/code-reviewer.md",
+        "trackbed/agents/codebase-pattern-reviewer.md",
+        "trackbed/agents/cold-reader.md",
+        "trackbed/agents/comment-analyzer.md",
+        "trackbed/agents/convention-drift-reviewer.md",
+        "trackbed/agents/copy-reviewer.md",
+        "trackbed/agents/deslop-reviewer.md",
+        "trackbed/agents/overengineering-reviewer.md",
+        "trackbed/agents/performance-oracle.md",
+        "trackbed/agents/pr-relevance-validator.md",
+        "trackbed/agents/pr-test-analyzer.md",
+        "trackbed/agents/product-reviewer.md",
+        "trackbed/agents/security-reviewer.md",
+        "trackbed/agents/silent-failure-hunter.md",
+        "trackbed/agents/type-design-analyzer.md",
+        "trackbed/agents/ux-reviewer.md",
+        "trackbed/agents/visual-reviewer.md"
+      ]
+    },
+    {
+      "name": "read-only-live-reviewer-paragraph",
+      "extract_regex": "^(\\*\\*Read-only agent\\.\\*\\* [^\\n]+)(?=\\n[ \\t]*\\n|\\n?\\Z)",
+      "paths": [
+        "trackbed/agents/a11y-auditor.md",
+        "trackbed/agents/product-reviewer.md",
+        "trackbed/agents/ux-reviewer.md",
+        "trackbed/agents/visual-reviewer.md"
+      ]
+    },
+    {
+      "name": "read-only-standard-reviewer-paragraph",
+      "extract_regex": "^(\\*\\*Read-only agent\\.\\*\\* [^\\n]+)(?=\\n[ \\t]*\\n|\\n?\\Z)",
+      "paths": [
+        "trackbed/agents/architecture-strategist.md",
+        "trackbed/agents/code-reviewer.md",
+        "trackbed/agents/comment-analyzer.md",
+        "trackbed/agents/convention-drift-reviewer.md",
+        "trackbed/agents/copy-reviewer.md",
+        "trackbed/agents/deslop-reviewer.md",
+        "trackbed/agents/performance-oracle.md",
+        "trackbed/agents/pr-relevance-validator.md",
+        "trackbed/agents/pr-test-analyzer.md",
+        "trackbed/agents/security-reviewer.md",
+        "trackbed/agents/silent-failure-hunter.md",
+        "trackbed/agents/type-design-analyzer.md"
+      ]
+    },
+    {
+      "name": "read-only-cleanup-reviewer-paragraph",
+      "extract_regex": "^(\\*\\*Read-only agent\\.\\*\\* /trackbed:pr:code-review launches you as one reviewer among several, and every reviewer in that run reads this same working tree, which usually holds uncommitted changes\\. Any file you write there becomes false evidence for them: they read your edit, cannot tell it apart from the author's code, and report it as a defect that was never in the diff\\. Never create, edit, delete, move, or rename files; never stage, commit, stash, reset, or check out; and never run a command that rewrites files as a side effect, including formatters, --fix linters, codemods, dependency installs, and test runners that update snapshots or golden files\\. Every \"fix\" and \"apply\" instruction below becomes a recommendation in your findings\\.)(?=\\n[ \\t]*\\n|\\n?\\Z)",
+      "paths": ["trackbed/agents/cleanup-reviewer.md"]
+    },
+    {
+      "name": "read-only-codebase-pattern-reviewer-paragraph",
+      "extract_regex": "^(\\*\\*Read-only agent\\.\\*\\* Other auditors read these same spec files and working tree while you work\\. Any file you write becomes false evidence for them: they read your edit, cannot tell it apart from the author's work, and report it as a defect the author never wrote\\. Never create, edit, delete, move, or rename files; never stage, commit, stash, reset, or check out; and never run a command that rewrites files as a side effect, including formatters, --fix linters, codemods, dependency installs, and test runners that update snapshots or golden files\\. Put every change you want made into your findings as a recommendation\\.)(?=\\n[ \\t]*\\n|\\n?\\Z)",
+      "paths": ["trackbed/agents/codebase-pattern-reviewer.md"]
+    },
+    {
+      "name": "read-only-cold-reader-paragraph",
+      "extract_regex": "^(\\*\\*Read-only agent\\.\\*\\* Other agents may read the same working tree while you work, and any file you write becomes false evidence for them\\. Never create, edit, delete, move, or rename files; never stage, commit, stash, reset, or check out; and never run a command that rewrites files as a side effect\\. Report what you notice instead\\.)(?=\\n[ \\t]*\\n|\\n?\\Z)",
+      "paths": ["trackbed/agents/cold-reader.md"]
+    },
+    {
+      "name": "read-only-overengineering-reviewer-paragraph",
+      "extract_regex": "^(\\*\\*Read-only agent\\.\\*\\* Other reviewers read this same working tree while you work, and it usually holds uncommitted changes\\. Any file you write becomes false evidence for them: they read your edit, cannot tell it apart from the author's code, and report it as a defect that was never in the diff\\. In either mode, never create, edit, delete, move, or rename files; never stage, commit, stash, reset, or check out; and never run a command that rewrites files as a side effect, including formatters, --fix linters, codemods, dependency installs, and test runners that update snapshots or golden files\\. Put every change you want made into your findings as a recommendation\\.)(?=\\n[ \\t]*\\n|\\n?\\Z)",
+      "paths": ["trackbed/agents/overengineering-reviewer.md"]
+    },
+    {
+      "name": "team-mode-prerequisites",
+      "extract_regex": "(?s)^(## Prerequisites\\n.*?If multi-agent execution is not available, print:)\\n\\n\\n[^\\n]+\\n[^\\n]+\\n[^\\n]+\\n\\n\\nThen stop\\.(?=\\n\\n## |\\n?\\Z)",
+      "inventory": {
+        "glob": "trackbed/skills/*/references/team-mode.md",
+        "marker": "# Team-Based "
+      },
+      "paths": [
+        "trackbed/skills/pr:code-review/references/team-mode.md",
+        "trackbed/skills/pr:product-review/references/team-mode.md",
+        "trackbed/skills/pr:resolve-review/references/team-mode.md",
+        "trackbed/skills/siw:spec-audit/references/team-mode.md"
+      ]
+    },
     {
       "name": "visual-report-style",
       "extract_regex": "Synced visual report contract \\(keep aligned across report producers\\):\\s*(only the user's own --visual in this invocation turns the page on.*?include Visual report: <absolute path> in the run's closing output\\.)",
@@ -487,6 +595,34 @@
     }
   ],
   "required_file_contracts": [
+    {
+      "name": "team-mode-fallback-pr-code-review",
+      "path": "trackbed/skills/pr:code-review/references/team-mode.md",
+      "contains": [
+        "\nIf multi-agent execution is not available, print:\n\n```\nMulti-agent execution is not enabled. Run /trackbed:pr:code-review instead.\nClaude Code: add CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 to settings.json.\nCodex: use a runtime with `multi_agent` enabled (for example, Conductor Codex runtime).\n```\n\nThen stop.\n\n## Workflow\n"
+      ]
+    },
+    {
+      "name": "team-mode-fallback-pr-product-review",
+      "path": "trackbed/skills/pr:product-review/references/team-mode.md",
+      "contains": [
+        "\nIf multi-agent execution is not available, print:\n\n```\nMulti-agent execution is not enabled. Run /trackbed:pr:product-review instead.\nClaude Code: add CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 to settings.json.\nCodex: use a runtime with `multi_agent` enabled (for example, Conductor Codex runtime).\n```\n\nThen stop.\n\n## Workflow\n"
+      ]
+    },
+    {
+      "name": "team-mode-fallback-pr-resolve-review",
+      "path": "trackbed/skills/pr:resolve-review/references/team-mode.md",
+      "contains": [
+        "\nIf multi-agent execution is not available, print:\n\n```\nMulti-agent execution is not enabled. Run /trackbed:pr:resolve-review instead.\nClaude Code: add CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 to settings.json.\nCodex: use a runtime with `multi_agent` enabled (for example, Conductor Codex runtime).\n```\n\nThen stop.\n\n## Workflow\n"
+      ]
+    },
+    {
+      "name": "team-mode-fallback-siw-spec-audit",
+      "path": "trackbed/skills/siw:spec-audit/references/team-mode.md",
+      "contains": [
+        "\nIf multi-agent execution is not available, print:\n\n```\nMulti-agent execution is not enabled. Run /trackbed:siw:spec-audit instead (keep --product if you passed it).\nClaude Code: add CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 to settings.json.\nCodex: use a runtime with `multi_agent` enabled (for example, Conductor Codex runtime).\n```\n\nThen stop.\n\n## Workflow\n"
+      ]
+    },
     {
       "name": "git-commit-conventions-resolver",
       "path": "trackbed/shared/git/references/commit-conventions.md",

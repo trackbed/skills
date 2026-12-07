@@ -135,19 +135,18 @@ SH
   [[ "$output" == *"listing failed"* ]] || false
 }
 
-@test "standard and team review handoffs use the raw untracked scope helper" {
-  PLUGIN_ROOT="$BATS_TEST_DIRNAME/.." python3 - <<'PYTEST'
+@test "registered review handoffs use the helper code span and reject the legacy listing command" {
+  REPO_ROOT="$BATS_TEST_DIRNAME/../.." python3 - <<'PYTEST'
+import json
 import os
 from pathlib import Path
 
-root = Path(os.environ["PLUGIN_ROOT"]) / "skills"
-for relative in ["pr:code-review/SKILL.md", "pr:product-review/SKILL.md", "code:copy-review/SKILL.md",
-                 "pr:code-review/references/team-mode.md", "pr:product-review/references/team-mode.md"]:
+root = Path(os.environ["REPO_ROOT"])
+registry = json.loads((root / "trackbed/scripts/synced-contracts.yaml").read_text())
+contract = next(entry for entry in registry["text_contracts"] if entry["name"] == "review-untracked-files-handoff")
+for relative in contract["paths"]:
     text = (root / relative).read_text()
     assert '`review_untracked_paths "$CHANGED_FILES"`' in text, relative
-    assert "decodes NUL records as raw repository-relative names" in text, relative
-    assert "Before launching reviewers, the orchestrator runs" in text, relative
-    assert "Pass the resulting paths and contents to agents, not the helper command" in text, relative
     assert "git ls-files --others --exclude-standard`" not in text, relative
 PYTEST
 }
