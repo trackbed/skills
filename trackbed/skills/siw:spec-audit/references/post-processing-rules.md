@@ -29,7 +29,7 @@ A finding marked `**Status:** [Contested]` after a report was written leaves tha
 
 ## Issue-Eligible Findings
 
-Before creating issue files, determine the selected findings set. Leave out every finding marked `**Status:** [Contested]`, whichever selection applies:
+Apply the selection below to the actionable findings from Step 6. That set excludes findings handled under `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/handled-findings.md`:
 
 - **Critical and major only** → include all visible Critical and Major findings, plus any Minor finding with `**Severity Note:** [Deprioritized — capped at Minor from Critical]` or `**Severity Note:** [Deprioritized — capped at Minor from Major]`
 - **All findings** → include every finding

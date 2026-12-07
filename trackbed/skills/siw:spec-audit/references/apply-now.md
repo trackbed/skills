@@ -31,7 +31,7 @@ Use this when the `SKILL.md` Apply Mode section routes here (`APPLY_ONLY=true`).
 - If `AUTO_MODE=true`, use the non-interactive approval path. Dirty spec files abort the run unless `ALLOW_DIRTY=true`.
 - End the turn after the Summary.
 
-In either entry, if the active report run has no `SPEC-NNN` findings (only `PROD-NNN` product findings), apply nothing and list the product findings as left for `/trackbed:siw:resolve-audit {report_path}` (A7, Report Format Unexpected).
+In either entry, if the active report run has only `PROD-NNN` findings, follow A7, Report Format Unexpected.
 
 ## Hard Constraints
 
@@ -92,7 +92,7 @@ options:
 
 Parse all `### SPEC-NNN: {title}` headings from the active audit run only.
 
-Never extract, score, or edit `### PROD-NNN:` findings. They come from the Product dimension of `/trackbed:siw:spec-audit --product`, are product judgment calls, and always route to `/trackbed:siw:resolve-audit`. Count the open ones in the Summary as product findings left for decisions.
+Never extract for auto-fixing, score, or edit `### PROD-NNN:` findings. They come from the Product dimension of `/trackbed:siw:spec-audit --product`. Use the shared handled-finding rule below to count only the product findings still left for decisions in the Summary.
 
 For each finding, extract:
 
@@ -105,12 +105,7 @@ For each finding, extract:
 - Recommendation
 - Fix Confidence (if present in the report)
 
-**Skip findings that match any of:**
-
-- Already marked `**Status:** [Auto-fixed]` (from a previous run)
-- Already marked `**Status:** [Applied directly]` (legacy marker from older `/trackbed:siw:spec-audit --apply` runs)
-- Already marked `**Status:** [Contested]` (disputed with evidence by `/trackbed:siw:resolve-audit`)
-- Contains `Existing issue:` note (already tracked via SIW)
+Skip handled findings using `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/handled-findings.md` and record the reason for each skip.
 
 If no actionable findings remain:
 
@@ -121,6 +116,7 @@ No actionable findings to process.
 {If all legacy-applied:} All {N} findings were previously applied directly with the legacy marker.
 {If all have issues:} All {N} findings already have SIW issues.
 {If any are contested:} {N} findings are contested; see their `**Status:**` lines.
+{If product findings remain open:} {P} product findings need decisions. Run /trackbed:siw:resolve-audit {report_path}.
 ```
 
 **Action:** Stop.
@@ -293,7 +289,7 @@ Required outcomes:
 
 ### Report Format Unexpected
 
-If the active run has no `### SPEC-NNN:` headings but does contain `### PROD-NNN:` headings, stop with:
+If the active run has only `### PROD-NNN:` headings, count the product findings still open using the shared handled-finding rule and stop with the following message. Omit the second line when none remain.
 
 ```text
 No SPEC findings to auto-fix in {report_path}.
@@ -349,5 +345,4 @@ Use the summary template from `assets/auto-fix-summary.md`, including its SIW lo
 - Do not run the issue-creation flow after an apply run completes.
 - Use the canonical marker and report annotations for new writes: `**Status:** [Auto-fixed]`, `**Fix applied:** ...`, and the `Auto-fixed` summary row.
 - Preserve the optional `siw/LOG.md` progress update when a log already exists.
-- Treat `**Status:** [Applied directly]` as a legacy read marker only. New runs must not write it.
-- Never apply product findings. This procedure reads only `SPEC-NNN` findings; leave every `PROD-NNN` finding from `--product` untouched and list the open ones as left for `/trackbed:siw:resolve-audit {report_path}`.
+- Never apply product findings.

@@ -146,7 +146,7 @@ write_plugin_fixture() {
 	# The retired report name stays excluded from spec detection and cleanable.
 	grep -qF '`AUDIT_*.md`, `PRODUCT_AUDIT.md`, `SIW_*.md`.' "$skills/siw:spec-audit/references/spec-resolution.md"
 	grep -qF '"id": "siw-product-audit-legacy"' "$skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml"
-	grep -qF 'Never extract, score, or edit `### PROD-NNN:` findings.' "$apply_now"
+	grep -qF 'Never extract for auto-fixing, score, or edit `### PROD-NNN:` findings.' "$apply_now"
 	grep -qF "## Dimension: Rationale Documentation" "$dimensions"
 	grep -qF "those questions belong to the opt-in Product dimension (\`--product\`)" "$dimensions"
 	grep -qF "Do not judge whether the product is worth building" "$dimensions"
@@ -178,7 +178,6 @@ write_plugin_fixture() {
 	grep -qF '## Apply Mode' "$spec_skill"
 	grep -qF '## Apply-Only Entry' "$apply_now"
 	grep -qF 'Critical findings in Completeness, Scope, or Rationale Documentation dimensions always require decisions; treat the legacy `Value Proposition` label in older reports as Rationale Documentation.' "$apply_now"
-	grep -qF 'Treat `**Status:** [Applied directly]` as a legacy read marker only.' "$apply_now"
 	grep -qF 'is a spec audit report, not a specification' "$spec_resolution"
 }
 
