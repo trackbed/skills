@@ -604,6 +604,41 @@ class TranscriptsTests(unittest.TestCase):
                 self.assertEqual(transcripts.strip_host_wrappers(host + user).strip(), user.strip())
                 self.assertEqual(transcripts.strip_host_wrappers_from_blocks([host, user]), ["", user])
 
+    def test_stdout_recovery_distinguishes_host_closes_from_user_fences(self):
+        close = "</local-command-stdout>"
+        host = "<local-command-stdout>\n~~~xml\nHost header."
+        ignored = "/trackbed:ignored Host-only example."
+        command = "/trackbed:qa Review the notes."
+        sample = f"\n\n~~~\n{close}\n~~~"
+        unfinished = "\n\n~~~\nUnfinished user sample."
+        cases = (
+            (f"{host}\n{close}\n{ignored}\n~~~{close}", "\n" + command + "\n\n~~~\nUser sample.\n~~~"),
+            (
+                f"{host}\n> <local-command-stdout>Example.{close}\n{ignored}\n~~~{close}",
+                "\n" + command + "\n\n~~~xml\nUser sample.\n~~~",
+            ),
+            (f"{host}\n~~~{close}\n{ignored}\n~~~\nHost tail.\n{close}", "\n\n" + command + unfinished),
+            (f"{host}\n{close}", "\n" + command + sample + unfinished),
+            (f"{host}\n{close}", "\n\n" + command + sample + unfinished),
+            (f"{host}\n~~~{close}", "\n\n" + command + sample + unfinished),
+            (f"{host}{close}", "\n\n" + command + "\n\n~~~\nUser sample.\n~~~" + unfinished),
+        )
+        for before, prompt in cases:
+            with self.subTest(before=before, prompt=prompt):
+                self.assertEqual(transcripts.strip_host_wrappers(before + prompt).strip(), prompt.strip())
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([before, prompt]), ["", prompt])
+
+    def test_nested_wrapper_recovery_reuses_expired_fence_successors(self):
+        close = "</local-command-stdout>"
+        count = 200
+        example = f"<local-command-stdout>\n- ~~~xml\n  {close}\n\n  ~~~\n  User sample.\n  ~~~\n\n"
+        blocks = [example] * count + [close + "\n"] * count + ["Keep this prompt."]
+        with patch.object(transcripts, "_paired_fence_end", wraps=transcripts._paired_fence_end) as pair:
+            self.assertEqual(
+                transcripts.strip_host_wrappers_from_blocks(blocks), [""] * (2 * count - 1) + ["\n", blocks[-1]]
+            )
+        self.assertLessEqual(pair.call_count, 4 * count)
+
     def test_recovery_classifies_shared_fence_lines_once(self):
         prompt = "\n\n/trackbed:qa Review the notes."
         padding = " " * 8000
@@ -702,6 +737,11 @@ class TranscriptsTests(unittest.TestCase):
             (f"<system_instruction>\n<!--\n~~~xml\n> -->\n~~~\n{sample}-->\n{close}", prompt),
             (f"<system_instruction>\n<!--\n> `-->`\n{sample}-->\n{close}", prompt),
             (f"<system_instruction>Host comment. <!--\n{sample}<!-- label -->\n{close}", prompt),
+            (marker, prompt + f"\n\n<!-- user comment -->\n\n> <system_instruction>Example.{close}"),
+            (marker, prompt + f"\n\n<!-- user comment -->\n\nExplain {close} here."),
+            (marker, prompt + "\n\n> -->\n\nExplain --> after this quote."),
+            (f"<system_instruction>\n<!-- Host comment\n> -->\n{close}", prompt + "\n\n<!-- user comment -->"),
+            (f"<system_instruction>\n<!-- Host comment\n{sample}> -->\n{close}", prompt),
         )
         for host, user in cases:
             with self.subTest(host=host):
