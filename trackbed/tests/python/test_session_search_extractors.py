@@ -358,7 +358,11 @@ runpy.run_path(script_path, run_name="__main__")
                 self.assertEqual(evidence["unknown_skill_events"], 0)
 
     def test_extractors_use_the_same_conductor_prompt_for_claude_and_codex(self):
-        prompt = "/trackbed:qa Check the revised page and explain `<system-reminder>literal sample</system-reminder>`."
+        prompt = (
+            "/trackbed:qa Check the revised page and explain `<system-reminder>literal sample</system-reminder>`.\n\n"
+            "> <system-reminder>Quoted wrapper sample</system-reminder>"
+        )
+        reminder = "<system-reminder>Background note</system-reminder>"
         preamble = (
             "<system-reminder><system-reminder>Earlier context</system-reminder>Outer reminder</system-reminder>"
             "<system_instruction>Workspace setup\n"
@@ -376,7 +380,7 @@ runpy.run_path(script_path, run_name="__main__")
                         "type": "user",
                         "gitBranch": "main",
                         "sessionId": "conductor-claude",
-                        "message": {"content": [{"type": "text", "text": text} for text in (preamble, tail)]},
+                        "message": {"content": [{"type": "text", "text": text} for text in (preamble, tail, reminder)]},
                     }
                 ],
             ),
@@ -384,7 +388,10 @@ runpy.run_path(script_path, run_name="__main__")
                 "codex",
                 [
                     {"type": "session_meta", "payload": {"id": "conductor-codex", "cwd": "/work/demo"}},
-                    {"type": "event_msg", "payload": {"type": "user_message", "message": preamble + tail}},
+                    {
+                        "type": "event_msg",
+                        "payload": {"type": "user_message", "message": f"{preamble}{tail}\n\n{reminder}"},
+                    },
                 ],
             ),
         ):
@@ -402,13 +409,20 @@ runpy.run_path(script_path, run_name="__main__")
                     "extract-metadata.py",
                     "",
                     "--keyword",
-                    "revised page,workspace setup,trackbed:ignored,literal sample",
+                    "revised page,workspace setup,trackbed:ignored,literal sample,quoted wrapper sample,background note",
                     path,
                 )
                 self.assertEqual(metadata.returncode, 0, metadata.stderr)
                 self.assertEqual(
                     json.loads(metadata.stdout.splitlines()[0])["keyword_matches"],
-                    {"revised page": 1, "workspace setup": 0, "trackbed:ignored": 0, "literal sample": 1},
+                    {
+                        "revised page": 1,
+                        "workspace setup": 0,
+                        "trackbed:ignored": 0,
+                        "literal sample": 1,
+                        "quoted wrapper sample": 1,
+                        "background note": 0,
+                    },
                 )
 
                 _, usage = self.run_skill_usage(session, "trackbed:qa", "trackbed:ignored")
