@@ -1656,11 +1656,12 @@ PY
 }
 
 @test "github review stack mode maps the whole stack without writing to GitHub" {
-	run python3 - "$SKILL" "$PLUGIN_ROOT/skills/pr:github-review/references/stack-mode.md" "$PLUGIN_ROOT/skills/pr:github-review/references/stack-report-template.md" "$PLUGIN_ROOT/hooks/confirm-review-artifacts.txt" "$PLUGIN_ROOT/skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml" <<'PY'
+	run python3 - "$SKILL" "$PLUGIN_ROOT/skills/pr:github-review/references/stack-mode.md" "$PLUGIN_ROOT/skills/pr:github-review/references/stack-report-template.md" "$PLUGIN_ROOT/hooks/confirm-review-artifacts.txt" "$PLUGIN_ROOT/shared/workflow-artifacts/references/workflow-artifacts.json" <<'PY'
+import json
 import pathlib
 import sys
 
-skill, mode, template, artifacts, cleanup = [pathlib.Path(path).read_text() for path in sys.argv[1:]]
+skill, mode, template, artifacts, catalog = [pathlib.Path(path).read_text() for path in sys.argv[1:]]
 assert "[--stack]" in skill.splitlines()[3]
 step0 = skill[skill.index("## Step 0:"):skill.index("## Step 1:")]
 assert "- `--stack` → `STACK_MODE=true`." in step0
@@ -1690,7 +1691,10 @@ for phrase in [
     assert phrase in mode, phrase
 assert "- GitHub writes: none" in template
 assert "GITHUB_STACK_REVIEW_OVERVIEW.md" in artifacts.splitlines()
-assert '"path": "GITHUB_STACK_REVIEW_OVERVIEW.md"' in cleanup
+assert any(
+    entry["path"] == "GITHUB_STACK_REVIEW_OVERVIEW.md" and "cleanup" in entry
+    for entry in json.loads(catalog)["artifacts"]
+)
 assert "GITHUB_STACK_REVIEW_OVERVIEW.md" in skill[skill.index("## Artifact Lifecycle"):]
 PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
@@ -2004,7 +2008,7 @@ PY
 }
 
 @test "github review reply writes its plan to .context in a Conductor workspace" {
-	run python3 - "$REPLY_SKILL" "$PLUGIN_ROOT/skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml" <<'PY'
+	run python3 - "$REPLY_SKILL" "$PLUGIN_ROOT/shared/workflow-artifacts/references/workflow-artifacts.json" <<'PY'
 import json
 import sys
 skill = open(sys.argv[1], encoding="utf-8").read()
@@ -2016,11 +2020,14 @@ step7 = skill[skill.index("## Step 7:"):skill.index("## Step 8:")]
 assert "create or update `PLAN_FILE` with this structure:" in step7
 assert "in the project root with this structure" not in skill
 assert "- path to `PLAN_FILE`, unless `--inline` was used" in skill
-paths = {entry["path"]: entry for entry in registry["artifacts"]}
-paths.update({".context/" + entry["path"]: entry for entry in registry["artifacts"] if entry.get("report_dir")})
+paths = {
+    ".context/" + entry["path"]: entry
+    for entry in registry["artifacts"]
+    if entry.get("protect_basename") and "/" not in entry["path"] and "cleanup" in entry
+}
 for path in [".context/GITHUB_REVIEW_REPLY_PLAN.md", ".context/GITHUB_REVIEW_REPLY_PLAN.html"]:
     assert paths[path]["producer"] == "trackbed:pr:github-review-reply", path
-    assert paths[path]["retention"] == "disposable", path
+    assert paths[path]["cleanup"]["retention"] == "disposable", path
 PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
 }

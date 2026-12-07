@@ -12,6 +12,7 @@ import io
 import json
 import os
 import re
+import shutil
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -27,7 +28,6 @@ else:
 PLUGIN_SOURCE = Path(__file__).resolve().parents[2]
 SKILL_DIR = PLUGIN_SOURCE / "skills" / "workflow:suggest-next"
 SCRIPT_PATH = SKILL_DIR / "scripts" / "inventory.py"
-STAGE_TABLE = SKILL_DIR / "references" / "artifact-stages.json"
 inventory = load_script("suggest_next_inventory", SCRIPT_PATH)
 
 
@@ -61,10 +61,16 @@ class InventoryTestCase(unittest.TestCase):
         self.workdir = self.root / "workspace"
         self.workdir.mkdir()
 
+    def install_catalog(self, plugin: Path) -> None:
+        target = plugin / inventory.CATALOG
+        target.parent.mkdir(parents=True)
+        shutil.copyfile(PLUGIN_SOURCE / inventory.CATALOG, target)
+
     def claude_plugin(self) -> Path:
         plugin = self.root / "claude-plugin"
         (plugin / ".claude-plugin").mkdir(parents=True)
         (plugin / ".claude-plugin" / "plugin.json").write_text('{"name": "trackbed"}', encoding="utf-8")
+        self.install_catalog(plugin)
         skills = plugin / "skills"
         write_skill(
             skills,
@@ -129,6 +135,7 @@ class SkillInventoryTests(InventoryTestCase):
         plugin = self.root / "codex-plugin"
         (plugin / ".codex-plugin").mkdir(parents=True)
         (plugin / ".codex-plugin" / "plugin.json").write_text('{"name": "trackbed"}', encoding="utf-8")
+        self.install_catalog(plugin)
         skills = plugin / "skills"
         write_skill(
             skills,
@@ -325,6 +332,20 @@ class ArtifactDetectionTests(InventoryTestCase):
             [artifact["id"] for artifact in payload["artifacts"]], ["pr-plans", "pr-plan-index", "strategic-inquiry"]
         )
 
+    def test_context_plan_suggestions_use_narrow_paths_under_broad_protection(self) -> None:
+        context = self.workdir / ".context"
+        context.mkdir()
+        for name in ("PR_PLAN_W01A_FIRST.md", "PR_PLAN_INDEX.md", "PR_PLAN_REJECTIONS.md"):
+            (context / name).touch()
+
+        code, payload = run_inventory(self.claude_plugin(), self.workdir)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [(artifact["id"], [path["path"] for path in artifact["paths"]]) for artifact in payload["artifacts"]],
+            [("pr-plans", [".context/PR_PLAN_W01A_FIRST.md"]), ("pr-plan-index", [".context/PR_PLAN_INDEX.md"])],
+        )
+
     def test_plan_index_alone_keeps_its_place(self) -> None:
         index = self.workdir / "PR_PLAN_INDEX.md"
         audit = self.workdir / "STRATEGIC_INQUIRY.md"
@@ -348,26 +369,26 @@ class ArtifactDetectionTests(InventoryTestCase):
 
 class RepositoryStageTableTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.table = json.loads(STAGE_TABLE.read_text(encoding="utf-8"))
+        self.stages = inventory.load_stage_table(PLUGIN_SOURCE)
 
     def test_every_stage_table_skill_exists_in_the_plugin(self) -> None:
         shipped = {path.parent.name for path in (PLUGIN_SOURCE / "skills").glob("*/SKILL.md")}
-        for entry in self.table["artifacts"]:
+        for entry in self.stages:
             with self.subTest(entry=entry["id"]):
-                self.assertIn(entry["produced_by"], shipped)
+                self.assertIn(entry["produced_by"].removeprefix("trackbed:"), shipped)
                 self.assertTrue(entry["next"])
                 for step in entry["next"]:
                     self.assertIn(step["skill"], shipped)
                     self.assertTrue(step["when"])
 
     def test_rank_after_names_existing_entries(self) -> None:
-        ids = {entry["id"] for entry in self.table["artifacts"]}
-        for entry in self.table["artifacts"]:
+        ids = {entry["id"] for entry in self.stages}
+        for entry in self.stages:
             with self.subTest(entry=entry["id"]):
                 self.assertLessEqual(set(entry.get("rank_after", [])), ids - {entry["id"]})
 
     def test_stage_table_flags_exist_in_the_target_skill(self) -> None:
-        for entry in self.table["artifacts"]:
+        for entry in self.stages:
             for step in entry["next"]:
                 flags = [token for token in step.get("args", "").split() if token.startswith("--")]
                 if not flags:
@@ -383,7 +404,7 @@ class RepositoryStageTableTests(unittest.TestCase):
         section = intake.read_text(encoding="utf-8").split("## Auto-detect candidates", 1)[1].split("\n## ", 1)[0]
         auto_detected = set(re.findall(r"^\d+\. `([^`]+)`", section, flags=re.MULTILINE))
         self.assertIn("REVIEW_OVERVIEW.md", auto_detected)
-        for entry in self.table["artifacts"]:
+        for entry in self.stages:
             for step in entry["next"]:
                 if step["skill"] != "code:breakdown-findings" or "args" in step:
                     continue
@@ -391,7 +412,7 @@ class RepositoryStageTableTests(unittest.TestCase):
                     self.assertLessEqual(set(entry["paths"]), auto_detected)
 
     def test_plan_path_placeholder_only_matches_plan_files(self) -> None:
-        for entry in self.table["artifacts"]:
+        for entry in self.stages:
             if any("<plan-path>" in step.get("args", "") for step in entry["next"]):
                 with self.subTest(entry=entry["id"]):
                     for name in ("PR_PLAN_INDEX.md", "PR_PLAN_REJECTIONS.md"):
@@ -399,30 +420,6 @@ class RepositoryStageTableTests(unittest.TestCase):
                     self.assertTrue(
                         any(fnmatch.fnmatchcase("PR_PLAN_W01A_X.md", pattern) for pattern in entry["paths"])
                     )
-
-    def test_report_dir_marks_exactly_the_entries_with_protected_root_reports(self) -> None:
-        patterns = (PLUGIN_SOURCE / "hooks" / "confirm-review-artifacts.txt").read_text(encoding="utf-8")
-        protected = [line.split("#", 1)[0].strip() for line in patterns.splitlines()]
-        protected = [pattern for pattern in protected if pattern]
-        for entry in self.table["artifacts"]:
-            with self.subTest(entry=entry["id"]):
-                expected = any(
-                    "/" not in path and any(fnmatch.fnmatchcase(path, pattern) for pattern in protected)
-                    for path in entry["paths"]
-                )
-                self.assertIs(entry.get("report_dir", False), expected)
-
-    def test_stage_table_producers_match_the_cleanup_registry(self) -> None:
-        registry_path = PLUGIN_SOURCE / "skills" / "workflow:cleanup-artifacts" / "references"
-        registry = json.loads((registry_path / "disposable-artifacts.yaml").read_text(encoding="utf-8"))
-        producers = {item["path"].rstrip("/"): item["producer"] for item in registry["artifacts"]}
-        for entry in self.table["artifacts"]:
-            for path in entry["paths"]:
-                registered = producers.get(path.rstrip("/"))
-                if registered is None:
-                    continue
-                with self.subTest(path=path):
-                    self.assertEqual(f"trackbed:{entry['produced_by']}", registered)
 
     def test_repository_inventory_lists_docs_review_for_design_documents(self) -> None:
         with tempfile.TemporaryDirectory() as workdir:

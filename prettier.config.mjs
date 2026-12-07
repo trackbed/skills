@@ -10,10 +10,7 @@ export default {
   useTabs: false,
   overrides: [
     {
-      files: [
-        "trackbed/scripts/synced-contracts.yaml",
-        "trackbed/skills/workflow:cleanup-artifacts/references/disposable-artifacts.yaml",
-      ],
+      files: ["trackbed/scripts/synced-contracts.yaml"],
       options: { parser: "json" },
     },
   ],
