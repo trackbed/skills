@@ -252,7 +252,7 @@ def _iter_user_assistant_text(
                                         truncated = True
                                         break
                             if texts:
-                                yield strip_host_wrappers("\n".join(texts), truncated=truncated)
+                                yield strip_host_wrappers(texts, truncated=truncated)
                         continue
                     if event_type == "assistant":
                         message = object_field(obj, "message")

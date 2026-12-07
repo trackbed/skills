@@ -205,17 +205,18 @@ def parse_claude(lines: Iterable[str], diagnostics: TranscriptDiagnostics) -> Se
             continue
         if record.get("promptSource") == "system" or record.get("turnOrigin") in ("task_notification", "scheduled"):
             continue
-        raw_text = "\n".join(user_text(record, "claude", strict=False)).strip()
-        text = strip_host_wrappers(raw_text, ignore_incomplete_local_output=True).strip()
+        blocks = user_text(record, "claude", strict=False)
+        raw_prefix = next((prefix for block in blocks if (prefix := block.lstrip())), "")
+        text = strip_host_wrappers(blocks, ignore_incomplete_local_output=True).strip()
         command = patterns.COMMAND_NAME.search(text)
-        if raw_text.startswith(patterns.INTERRUPT_PREFIX):
+        if raw_prefix.startswith(patterns.INTERRUPT_PREFIX):
             session.counts["interrupts"] += 1
         elif command:
             session.counts["prompts"] += 1
             session.counts["slash_commands"] += 1
             if ":" in command.group(1):
                 session.add_skill(command.group(1))
-        elif text and not raw_text.startswith("Caveat:"):
+        elif text and not raw_prefix.startswith("Caveat:"):
             session.add_prompt(text)
     return session
 
@@ -247,9 +248,10 @@ def parse_codex(
         elif kind == "event_msg" and item == "turn_aborted":
             session.counts["interrupts"] += 1
         elif kind == "response_item" and item == "message" and payload.get("role") == "user":
-            text = "\n".join(user_text(record, "codex", strict=False))
-            if not text.lstrip().startswith(patterns.CODEX_INJECTED_PREFIXES):
-                session.add_prompt(strip_host_wrappers(text))
+            blocks = user_text(record, "codex", strict=False)
+            raw_prefix = next((prefix for block in blocks if (prefix := block.lstrip())), "")
+            if not raw_prefix.startswith(patterns.CODEX_INJECTED_PREFIXES):
+                session.add_prompt(strip_host_wrappers(blocks))
         elif kind == "response_item" and item in ("function_call_output", "custom_tool_call_output"):
             key = output_keys.get(as_str(payload.get("call_id")), "unknown")
             session.add_output(key, result_chars(payload.get("output")))
