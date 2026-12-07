@@ -13,7 +13,7 @@ permissions:
 
 Execute exactly one PR-sized plan that satisfies the generated-plan contract. Accept either one plan from an indexed `trackbed:code:breakdown-findings` set or one self-contained plan supplied as an attachment. A generated `W##L` plan may be detached from its set: its own embedded prerequisite-readiness evidence replaces the missing index for intake, while the fetched base branch remains the authority for whether implementation may start.
 
-The read-only archive/scope boundary at `${CLAUDE_PLUGIN_ROOT}/scripts/validate-archive-scope.py` reuses this skill's validator for downstream review and scoped CI. The consumer contract lives in `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/archive-validation.md`. Read its Archive Write Lock before any update to an existing archive and apply it to every replacement, including checkpoint updates. Intake uses `validate-plan-state.py` for drift, prerequisite and checkpoint checks.
+The read-only archive/scope boundary at `${CLAUDE_PLUGIN_ROOT}/scripts/validate-archive-scope.py` reuses the shared plan archive validator for downstream review and scoped CI. The consumer contract lives in `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/archive-validation.md`. Read its Archive Write Lock before any update to an existing archive and apply it to every replacement, including checkpoint updates.
 
 ## Workflow Contract
 
@@ -28,7 +28,7 @@ The read-only archive/scope boundary at `${CLAUDE_PLUGIN_ROOT}/scripts/validate-
 
 ## Step 1: Parse Arguments
 
-1. Parse the original user arguments before invoking the validator. Accept `--continue`, `--strict`, `--cycles <1-5>`, `--depth <balanced|full>`, and `--ship` at most once each, require exactly one remaining plan path, and reject every other user-supplied flag, including `--repo-root` and `--allow-worktree-drift`. `--cycles` takes exactly one ASCII digit from `1` through `5` and sets `{cycles}`, which defaults to `2` and is the budget before review convergence's one extra cycle; `--depth` takes `balanced` or `full` and sets `{depth}`, which defaults to empty. Both are review-convergence controls: never pass them to the validator. Set `CONTINUE_MODE=true` only when `--continue` is present. Set `REPO_ROOT` from the canonical Git worktree root, build `VALIDATOR_ARGS` only from the validated public flags and plan path, and invoke the skill-local read-only validator without forwarding raw `$@`. Translate validated `--continue` to the validator's internal `--allow-worktree-drift`; never accept that internal flag directly from the user:
+1. Parse the original user arguments before invoking the validator. Accept `--continue`, `--strict`, `--cycles <1-5>`, `--depth <balanced|full>`, and `--ship` at most once each, require exactly one remaining plan path, and reject every other user-supplied flag, including `--repo-root` and `--allow-worktree-drift`. `--cycles` takes exactly one ASCII digit from `1` through `5` and sets `{cycles}`, which defaults to `2` and is the budget before review convergence's one extra cycle; `--depth` takes `balanced` or `full` and sets `{depth}`, which defaults to empty. Both are review-convergence controls: never pass them to the validator. Set `CONTINUE_MODE=true` only when `--continue` is present. Set `REPO_ROOT` from the canonical Git worktree root, build `VALIDATOR_ARGS` only from the validated public flags and plan path, and invoke the shared read-only validator without forwarding raw `$@`. Translate validated `--continue` to the validator's internal `--allow-worktree-drift`; never accept that internal flag directly from the user:
 
    ```bash
    VALIDATOR_ARGS=(--repo-root "$REPO_ROOT")
@@ -36,7 +36,7 @@ The read-only archive/scope boundary at `${CLAUDE_PLUGIN_ROOT}/scripts/validate-
    [ "$STRICT_REVIEW" = true ] && VALIDATOR_ARGS+=(--strict)
    [ "$SHIP_MODE" = true ] && VALIDATOR_ARGS+=(--ship)
    VALIDATOR_ARGS+=(-- "$PLAN_INPUT")
-   python3 "${CLAUDE_PLUGIN_ROOT}/skills/code:plan-to-pr/scripts/validate-plan-state.py" \
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py" \
      "${VALIDATOR_ARGS[@]}"
    ```
 
@@ -104,7 +104,7 @@ Generated plans are inputs, not Pull Request content.
    - Require no root-level `PR_PLAN_*.md` artifact. When `CONTINUE_MODE=false`, require `git status --porcelain` to be empty. When `CONTINUE_MODE=true`, parse `git status --porcelain=v1 -z`, reject unmerged entries, and require every staged, unstaged, or untracked path to satisfy the validated scope membership rule: exact equality for `PLAN_SCOPE_MODE=exact-files`, otherwise exact path or directory containment. Mixed root/archive plan state, malformed status, or any extra path must stop.
 6. Set `{active-plan}` to `{plan-set-root}/{selected-basename}`, store the same canonical repository-relative path as `{validated-scope-plan}`, and set `{active-index}` to `{plan-set-root}/PR_PLAN_INDEX.md`; never retain a root or attachment source path as the active plan.
 7. Require `git status --porcelain` to be empty unless `CONTINUE_MODE=true`; in continue mode, rerun and require the exact validated dirty-path classification from item 5 to remain unchanged.
-8. Rerun `validate-plan-state.py` against `{active-plan}` with the same flags. Require archived mode and exact equality with the pre-archive plan-set identity, canonical filename, source identity when present, lifecycle, scope, planned commit, branch, and checkpoint facts. This validator rerun is the archive-integrity proof; stop without product edits on disagreement.
+8. Rerun `${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py` against `{active-plan}` with the same flags. Require archived mode and exact equality with the pre-archive plan-set identity, canonical filename, source identity when present, lifecycle, scope, planned commit, branch, and checkpoint facts. This validator rerun is the archive-integrity proof; stop without product edits on disagreement.
 
 The stable `{plan-set-root}` preserves either the complete generated plan set or the normalized singleton attachment and its intake records for retries and later waves. Report the exact archived path on every stop after this step so the next invocation can pass that path directly. Never move an established archive again, and never invoke broad workflow-artifact cleanup from this skill.
 

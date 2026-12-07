@@ -3,7 +3,7 @@
 load 'test_helper/common'
 
 setup() {
-	VALIDATOR="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/scripts/validate-plan-state.py"
+	VALIDATOR="$BATS_TEST_DIRNAME/../scripts/plan_archive.py"
 	ARCHIVE_VALIDATOR="$BATS_TEST_DIRNAME/../scripts/validate-archive-scope.py"
 	TMP_DIR="$(mktemp -d)"
 	REPO="$TMP_DIR/repo"
@@ -2014,10 +2014,9 @@ PY
 	assert_error INPUT_MISSING
 }
 
-@test "intake compatibility entry point preserves the command name in help" {
+@test "shared intake validator shows its command name in help" {
 	run python3 "$VALIDATOR" --help
 
 	assert_success
-	[[ "$output" == "usage: validate-plan-state.py "* ]] || false
-	[[ "$output" != *"usage: plan_archive.py"* ]] || false
+	[[ "$output" == "usage: plan_archive.py "* ]] || false
 }
