@@ -201,6 +201,119 @@ delete_origin_head() {
 	[ ! -e "$PWNED_FILE" ]
 }
 
+@test "sourced helper uses the PR target by default and bypasses it in workbench mode" {
+	create_remote_branch release
+	git config trackbed.baseBranch main
+	write_gh_base release
+	source "$SCRIPT_DIR/lib/resolve-base.sh"
+
+	resolve_base
+	[ "$BASE_REF" = refs/remotes/origin/release ]
+	[ "$BASE_BRANCH" = release ]
+	[ "$MERGE_BASE" = "$(git merge-base "$BASE_REF" HEAD)" ]
+
+	resolve_base '' '' --workbench
+	[ "$BASE_REF" = refs/remotes/origin/main ]
+	[ "$BASE_BRANCH" = main ]
+}
+
+@test "sourced helper sets the explicit base literally and forwards a pinned commit" {
+	local branch='topic-$(touch${IFS}$PWNED_FILE)'
+	local pinned_base
+	export PWNED_FILE="$TMP_DIR/helper-pwned"
+	create_remote_branch "$branch"
+	pinned_base="$(git rev-parse HEAD)"
+	source "$SCRIPT_DIR/lib/resolve-base.sh"
+
+	resolve_base "$branch"
+	[ "$BASE_REF" = "refs/remotes/origin/$branch" ]
+	[ "$BASE_BRANCH" = "$branch" ]
+	[ ! -e "$PWNED_FILE" ]
+
+	write_broken_gh
+	resolve_base "$branch" "$pinned_base"
+	[ "$BASE_REF" = "$pinned_base" ]
+	[ "$BASE_BRANCH" = "$branch" ]
+	[ "$MERGE_BASE" = "$pinned_base" ]
+
+	commit_file "feature.txt" "feature" "advance feature"
+	resolve_base "$pinned_base"
+	[ "$BASE_REF" = "$pinned_base" ]
+	[ -z "$BASE_BRANCH" ]
+	[ "$MERGE_BASE" = "$pinned_base" ]
+}
+
+@test "sourced helper works from Bash stdin with a checkout-local json module" {
+	: >json.py
+	run env PYTHONIOENCODING=utf-7 bash -s -- "$SCRIPT_DIR/lib/resolve-base.sh" "$(git rev-parse HEAD)" <<'BASH'
+set -euo pipefail
+source "$1"
+resolve_base release+next "$2"
+printf '%s\n' "$BASE_REF" "$BASE_BRANCH" "$MERGE_BASE"
+BASH
+
+	[ "$status" -eq 0 ]
+	[ "${lines[0]}" = "$(git rev-parse HEAD)" ]
+	[ "${lines[1]}" = release+next ]
+	[ "${lines[2]}" = "${lines[0]}" ]
+}
+
+@test "sourced helper preserves Git ref bytes across locale encodings" {
+	local utf8_locale ref_locale utf8_mode resolved_json
+	local branch=$'release-\351' python_branch=$'release-\303\251'
+	utf8_locale="$(locale -a | awk 'tolower($0) ~ /utf-?8/ && !found++ { print }')"
+	[ -n "$utf8_locale" ] || skip "UTF-8 locale unavailable"
+	local -a ref_locales=("$utf8_locale")
+	if LC_ALL=en_US.ISO-8859-1 locale charmap 2>/dev/null | grep -Eq '^ISO-?8859-1$'; then
+		ref_locales+=(en_US.ISO-8859-1)
+	fi
+	if ! git branch "$branch" main; then
+		skip "Git cannot store this ref on the test filesystem"
+	fi
+	git push origin "$branch" >/dev/null 2>&1
+	create_remote_branch "$python_branch"
+	source "$SCRIPT_DIR/lib/resolve-base.sh"
+
+	for ref_locale in "${ref_locales[@]}"; do
+		LC_ALL="$ref_locale" PYTHONUTF8=0 resolve_base "$branch"
+		[ "$BASE_REF" = "refs/remotes/origin/$branch" ]
+		[ "$BASE_BRANCH" = "$branch" ]
+		for utf8_mode in 0 1; do
+			resolved_json="$(LC_ALL="$ref_locale" PYTHONUTF8="$utf8_mode" "$SCRIPT_DIR/resolve-base.sh" --base "$python_branch" --format json)"
+			LC_ALL="$ref_locale" PYTHONUTF8="$utf8_mode" python3 -c 'import json, sys
+assert json.load(sys.stdin)["base_branch"] == sys.argv[1]
+' "$python_branch" <<<"$resolved_json"
+		done
+	done
+}
+
+@test "sourced helper stops when a strict base fetch fails" {
+	git remote set-url origin "$TMP_DIR/missing-origin.git"
+	source "$SCRIPT_DIR/lib/resolve-base.sh"
+
+	run resolve_base main
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Failed to fetch origin/main"* ]] || false
+}
+
+@test "sourced helper leaves the caller's values intact on malformed output" {
+	mkdir -p "$TMP_DIR/scripts/lib"
+	cp "$SCRIPT_DIR/lib/"{resolve-base,shell-helpers}.sh "$TMP_DIR/scripts/lib/"
+	cat >"$TMP_DIR/scripts/resolve-base.sh" <<'SH'
+#!/bin/sh
+printf '%s\n' '{"base_ref":"new-ref","base_branch":"new-branch","merge_base":null}'
+SH
+	chmod +x "$TMP_DIR/scripts/resolve-base.sh"
+	source "$TMP_DIR/scripts/lib/resolve-base.sh"
+	BASE_REF=old-ref BASE_BRANCH=old-branch MERGE_BASE=old-merge-base
+
+	! resolve_base || false
+	[ "$BASE_REF" = old-ref ]
+	[ "$BASE_BRANCH" = old-branch ]
+	[ "$MERGE_BASE" = old-merge-base ]
+}
+
 @test "pinned base commit skips refetch and remains stable when remote base moves" {
 	local pinned_base
 	pinned_base="$(git rev-parse refs/remotes/origin/main)"

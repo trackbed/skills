@@ -419,6 +419,9 @@
         "trackbed/tests/resolve-base.bats",
         "trackbed/tests/resolve-branch-roles.bats"
       ],
+      "trackbed/scripts/lib/resolve-base.sh": [
+        "trackbed/tests/resolve-base.bats"
+      ],
       "trackbed/scripts/lib/shell-helpers.sh": [
         "trackbed/tests/check-environment.bats",
         "trackbed/tests/dev-server-scripts.bats",

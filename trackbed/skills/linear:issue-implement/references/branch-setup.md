@@ -54,11 +54,7 @@ options:
 
 **If branch doesn't exist locally or remotely:**
 
-```bash
-RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh" --strict --workbench) || exit 1
-eval "$RESOLVED"
-git checkout -b "{branchName}" "$BASE_REF"
-```
+In Bash, run `source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh" && resolve_base '' '' --workbench`. On failure, report the error and stop. On success, run `git checkout -b "{branchName}" "$BASE_REF"` in the same shell, with the selected branch name passed as a quoted argument.
 
 `--workbench` skips an existing Pull Request target on the current branch because this is a new, independent issue branch. The shared resolver uses the repository's configured workbench when present, including `trackbed.baseBranch` or Conductor's default branch, and otherwise uses the remote default. It fetches and validates the chosen ref. Never substitute `main` or `development` solely from its name.
 

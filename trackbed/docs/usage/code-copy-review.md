@@ -4,6 +4,7 @@ Use it to find UI text that repeats what the interface already says: a label tha
 
 ## Before you run it
 
+- Automatic mode selection and PR mode use `python3` for base resolution.
 - **`--apply` edits files in your working tree** and commits nothing. Commit or stash your own work first if you want the two kept apart.
 - **For screenshots, start your development server before `--apply --visual`.** The skill uses a local server it can tie to this checkout, or the one you pass with `--url`, and never starts one. Without it the fixes still happen, and the walkthrough shows each change as text.
 
