@@ -257,12 +257,30 @@ def user_text(event: JsonObject, platform: Platform, *, strict: bool = True) -> 
     return text_blocks(message_payload(event, platform, strict=strict).get("content", ""), strict=strict)
 
 
-def _mask_fences(text: str) -> str:
+def _inside_leading_conductor(prefix: str) -> bool:
+    searchable = _mask_inline_code(prefix)
+    end = 0
+    for opener in _HOST_WRAPPER_OPEN.finditer(searchable):
+        if opener.start() < end:
+            continue
+        if prefix[end : opener.start()].strip():
+            break
+        tag = opener[1].lower()
+        close, _ = _wrapper_ends(searchable, opener.end(), tag)
+        if close is None:
+            return tag == _CONDUCTOR_TAG
+        end = close
+    return False
+
+
+def _mask_fences(text: str, *, attached_closers: bool = True) -> str:
     if "```" not in text and "~~~" not in text:
         return text
     pieces: list[str] = []
     end = 0
     opener: tuple[int, str, int, int] | None = None
+    inside_host: bool | None = None
+    after_host, host_piece = 0, 0
     list_indents: list[int] = []
     for line in re.finditer(r"[^\n]+", text):
         body = line[0].lstrip(" \t")
@@ -270,6 +288,30 @@ def _mask_fences(text: str) -> str:
         indent = len(line[0][:offset].expandtabs(4))
         if not body.strip():
             continue
+        if opener is not None:
+            start, marker, width, container = opener
+            if indent < container:
+                # A dedent ends a list item's fence and starts parsing outside it.
+                pieces.extend((text[end:start], "\0" * (line.start() - start)))
+                end = line.start()
+                opener = None
+            else:
+                fence = _FENCE.fullmatch(body)
+                if fence and indent <= container + 3 and fence[1][0] == marker and len(fence[1]) >= width:
+                    suffix = fence[2].strip()
+                    if attached_closers and suffix.lower() == _CONDUCTOR_CLOSE and inside_host is None:
+                        inside_host = _inside_leading_conductor(
+                            "".join(pieces[host_piece:]) + text[max(end, after_host) : start]
+                        )
+                    if not suffix or (suffix.lower() == _CONDUCTOR_CLOSE and inside_host):
+                        stop = line.start() + offset + len(fence[1])
+                        pieces.extend((text[end:start], "\0" * (stop - start)))
+                        end = stop
+                        if suffix:
+                            after_host, host_piece = line.end(), len(pieces)
+                        opener = None
+                continue
+
         wrapper = _HOST_WRAPPER_OPEN.match(body)
         if wrapper and wrapper[1].lower() == _CONDUCTOR_TAG:
             body = body[wrapper.end() :]
@@ -277,17 +319,6 @@ def _mask_fences(text: str) -> str:
             gap = len(body) - len(body.lstrip(" \t"))
             offset += gap
             body = body[gap:]
-        fence = _FENCE.fullmatch(body)
-        if opener is not None:
-            start, marker, width, container = opener
-            if fence and container <= indent <= container + 3 and fence[1][0] == marker and len(fence[1]) >= width:
-                suffix = fence[2].strip()
-                if not suffix or suffix.lower() == _CONDUCTOR_CLOSE:
-                    stop = line.start() + offset + len(fence[1])
-                    pieces.extend((text[end:start], "\0" * (stop - start)))
-                    end = stop
-                    opener = None
-            continue
         while list_indents and list_indents[-1] > indent:
             list_indents.pop()
         container = list_indents[-1] if list_indents else 0
@@ -298,17 +329,22 @@ def _mask_fences(text: str) -> str:
             indent += len(item[0].expandtabs(4))
             list_indents.append(indent)
             offset += item.end()
-            fence = _FENCE.fullmatch(body[item.end() :])
+            body = body[item.end() :]
             container = indent
+        fence = _FENCE.fullmatch(body)
         if fence and (fence[1][0] == "~" or "`" not in fence[2]):
             opener = (line.start() + offset, fence[1][0], len(fence[1]), container)
+            inside_host = None
     pieces.append(text[end:])
     return "".join(pieces)
 
 
 def _mask_code_spans(text: str) -> str:
     """Hide matched fences and inline code without moving text offsets."""
-    text = _mask_fences(text)
+    return _mask_inline_code(_mask_fences(text))
+
+
+def _mask_inline_code(text: str) -> str:
     ticks = list(re.finditer("`+", text))
     if len(ticks) < 2:
         return text
@@ -356,55 +392,115 @@ def _wrapper_ends(text: str, start: int, tag: str) -> tuple[int | None, int | No
     return None, last_close
 
 
+def _conductor_closes(text: str) -> tuple[dict[int, int], int | None]:
+    """Index the balanced closes and trailing fallback in a single pass."""
+    openers: list[int] = []
+    closes: dict[int, int] = {}
+    last_close = None
+    for boundary in _WRAPPER_BOUNDARY[_CONDUCTOR_TAG].finditer(text):
+        if boundary[0].startswith("</"):
+            last_close = boundary.end()
+            if openers:
+                closes[openers.pop()] = last_close
+        else:
+            openers.append(boundary.end())
+    return closes, last_close
+
+
 def _conductor_end(
-    text: str, searchable: str, start: int, standalone: list[tuple[int, int]], *, truncated: bool
+    text: str,
+    searchable: str,
+    start: int,
+    standalone: list[tuple[int, int]],
+    boundaries: tuple[dict[int, int], int | None],
+    *,
+    truncated: bool,
 ) -> tuple[int | None, str]:
-    balanced, last_close = _wrapper_ends(searchable, start, _CONDUCTOR_TAG)
+    closes, last_close = boundaries
+    balanced = closes.get(start)
+    if last_close is not None and last_close <= start:
+        last_close = None
     first = bisect_left(standalone, (start, start))
     if first == len(standalone):
         return (last_close if balanced is None and not truncated else balanced), searchable
 
-    raw_end = standalone[first][1]
-    if balanced is not None and balanced <= raw_end and _LINE_BREAK.match(text, balanced):
-        return balanced, searchable
-
-    hidden = _MASKED_RUN.match(searchable, raw_end - 1)
-    if hidden and (balanced is None or raw_end < balanced):
-        # A stray host delimiter can pair with the user's code. Recover if the
-        # apparent closing run belongs to a complete example after prompt text.
-        suffix = text[raw_end:]
-        masked_suffix = _mask_code_spans(suffix)
-        code_start = masked_suffix.find("\0")
-        code_end = hidden.end() - raw_end
+    next_wrapper = None
+    if balanced is not None:
+        tag_start = balanced - len(_CONDUCTOR_CLOSE)
+        if text[tag_start - 1 : tag_start] in ("`", "~") and searchable[tag_start - 1] == "\0":
+            # A literal run attached to a tag can be inside a complete fence.
+            # Prefer the later standalone close when both sides support it.
+            following = bisect_left(standalone, (balanced, balanced), first)
+            if following < len(standalone):
+                line_start, line_end = standalone[following]
+                if not _HOST_WRAPPER_OPEN.search(searchable, balanced, line_start):
+                    plain_host = _mask_fences(text[start:line_start], attached_closers=False)
+                    if (
+                        plain_host[tag_start - start] == "\0"
+                        and _mask_code_spans(text[balanced:])[line_end - balanced - 1] != "\0"
+                    ):
+                        return line_end, searchable
+        # An adjacent prompt or a closing line is stronger evidence than a later
+        # standalone marker. Only look past a tag mentioned between prose words.
         if (
-            0 <= code_start < code_end
-            and suffix[:code_start].strip()
-            and _MASKED_RUN.fullmatch(masked_suffix, code_start, code_end)
-            and (balanced is None or masked_suffix[balanced - raw_end - 1] == "\0")
+            text[tag_start - 1 : tag_start] not in (" ", "\t")
+            or text[balanced : balanced + 1] not in (" ", "\t")
+            or _LINE_BREAK.match(text, balanced)
         ):
-            return raw_end, searchable[:raw_end] + masked_suffix
+            return balanced, searchable
+        next_wrapper = _HOST_WRAPPER_OPEN.search(searchable, balanced)
 
+    hidden_closes: list[tuple[int, int]] = []
+    hidden_end = 0
+    last_standalone = None
     for index in range(first, len(standalone)):
         line_start, line_end = standalone[index]
-        if searchable[line_end - 1] == "\0":
+        if next_wrapper and next_wrapper.start() < line_start:
+            break
+        if line_end <= hidden_end:
             continue
-        if _BLANK_LINE.match(text, line_end):
-            if balanced is None and not truncated:
+        hidden = _MASKED_RUN.match(searchable, line_end - 1)
+        if hidden:
+            hidden_end = hidden.end()
+            if balanced is None:
+                hidden_closes.append((line_end, hidden.end()))
+            continue
+        if balanced is not None:
+            if balanced < line_start and _BLANK_LINE.match(text, line_end):
                 return line_end, searchable
-            if balanced is not None and balanced < line_start:
-                tag_start = balanced - len(_CONDUCTOR_CLOSE)
-                if text[tag_start - 1 : tag_start] in (" ", "\t") and not _HOST_WRAPPER_OPEN.search(
-                    searchable, balanced, line_start
-                ):
-                    # A close mentioned inline with prose can precede the standalone delimiter.
-                    return line_end, searchable
-        break
+            break
+        last_standalone = line_end
 
-    # A complete read can use the runtime's last-marker fallback for an unbalanced wrapper.
-    return (last_close if balanced is None and not truncated else balanced), searchable
+    if balanced is not None:
+        return balanced, searchable
+    if last_standalone is not None and not truncated:
+        return last_standalone, searchable
+    if hidden_closes:
+        code_starts = [run.start() for run in _MASKED_RUN.finditer(searchable, hidden_closes[0][0] - 1)]
+        fence_starts = [offset for offset in code_starts if _FENCE.match(text, offset)]
+        for raw_end, hidden_end in reversed(hidden_closes):
+            # A stray host delimiter can pair with the user's code. Reinterpret
+            # the run only if it fits without crossing an independent example.
+            line_start = text.rfind("\n", raw_end, hidden_end) + 1
+            fence = _FENCE.fullmatch(text[line_start:hidden_end].lstrip(" \t")) if line_start else None
+            barriers = fence_starts if fence else code_starts
+            next_index = bisect_left(barriers, hidden_end)
+            limit = barriers[next_index] if next_index < len(barriers) else len(text)
+            suffix = text[raw_end:limit]
+            masked_suffix = _mask_code_spans(suffix)
+            code_start = masked_suffix.find("\0")
+            code_end = hidden_end - raw_end
+            if (
+                0 <= code_start < code_end
+                and suffix[:code_start].strip()
+                and _MASKED_RUN.fullmatch(masked_suffix, code_start, code_end)
+            ):
+                return raw_end, searchable[:raw_end] + _mask_code_spans(text[raw_end:])
+
+    return (None if truncated else last_close), searchable
 
 
-def _prompt_ranges(text: str, *, truncated: bool = False) -> list[tuple[int, int]]:
+def _prompt_ranges(text: str, *, truncated: bool = False, conductor: bool = True) -> list[tuple[int, int]]:
     """Identify the spans to keep before formatting them as text or blocks."""
     ranges: list[tuple[int, int]] = []
     end = 0
@@ -412,7 +508,9 @@ def _prompt_ranges(text: str, *, truncated: bool = False) -> list[tuple[int, int
     unmatched: set[str] = set()
     unbalanced: set[str] = set()
     standalone: list[tuple[int, int]] | None = None
+    conductor_boundaries: tuple[dict[int, int], int | None] | None = None
     searchable = _mask_code_spans(text)
+    conductor_end = 0
     position = 0
     while (opener := _HOST_WRAPPER_OPEN.search(searchable, position)) is not None:
         position = opener.end()
@@ -420,7 +518,7 @@ def _prompt_ranges(text: str, *, truncated: bool = False) -> list[tuple[int, int
         if tag in unmatched:
             continue
         if tag == _CONDUCTOR_TAG:
-            if saw_prompt_text:
+            if not conductor or saw_prompt_text:
                 continue
             # Only treat complete leading Conductor blocks as preambles.
             if text[end : opener.start()].strip():
@@ -428,7 +526,14 @@ def _prompt_ranges(text: str, *, truncated: bool = False) -> list[tuple[int, int
                 continue
             if standalone is None:
                 standalone = [match.span() for match in _STANDALONE_CONDUCTOR_CLOSE.finditer(text)]
-            close, searchable = _conductor_end(text, searchable, opener.end(), standalone, truncated=truncated)
+            if conductor_boundaries is None:
+                conductor_boundaries = _conductor_closes(searchable)
+            close, masked = _conductor_end(
+                text, searchable, opener.end(), standalone, conductor_boundaries, truncated=truncated
+            )
+            if masked is not searchable:
+                searchable = masked
+                conductor_boundaries = None
         else:
             closer = _HOST_WRAPPER_CLOSE[tag].search(searchable, opener.end())
             close = closer.end() if closer is not None else None
@@ -453,11 +558,20 @@ def _prompt_ranges(text: str, *, truncated: bool = False) -> list[tuple[int, int
             continue
         if tag == _CONDUCTOR_TAG:
             ranges.clear()
+            conductor_end = close
         else:
             ranges.append((end, opener.start()))
             saw_prompt_text = saw_prompt_text or bool(text[end : opener.start()].strip())
         end = close
         position = end
+    if conductor_end:
+        suffix = text[conductor_end:]
+        if "`" in suffix or "~~~" in suffix:
+            # A host fence may still be open at the wrapper close. Scan the
+            # isolated prompt once so its examples start with fresh code state.
+            return [
+                (start + conductor_end, stop + conductor_end) for start, stop in _prompt_ranges(suffix, conductor=False)
+            ]
     ranges.append((end, len(text)))
     return ranges
 

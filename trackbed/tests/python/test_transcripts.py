@@ -136,13 +136,15 @@ class TranscriptsTests(unittest.TestCase):
                 self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
                 self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
 
-        for opener, closer in (
-            ("~~~xml", "~~~"),
-            ("```xml", "````"),
-            ("10. Example\n    ```xml", "    ```"),
+        for opener, closer, indent in (
+            ("~~~xml", "~~~", ""),
+            ("```xml", "````", ""),
+            ("10. Example\n    ```xml", "    ```", "    "),
         ):
             with self.subTest(opener=opener):
-                example = f"{prompt}\n\n{opener}\n\n<system-reminder>Literal sample</system-reminder>\n\n{closer}"
+                example = (
+                    f"{prompt}\n\n{opener}\n\n{indent}<system-reminder>Literal sample</system-reminder>\n\n{closer}"
+                )
                 self.assertEqual(transcripts.strip_host_wrappers(example), example)
 
     def test_unmatched_host_delimiters_do_not_pair_with_user_examples(self):
@@ -161,12 +163,63 @@ class TranscriptsTests(unittest.TestCase):
         incomplete = "<system_instruction>\n```xml\n</system_instruction>\n```\nStill host context with an `example`"
         self.assertEqual(transcripts.strip_host_wrappers(incomplete, truncated=True), "")
 
+        fenced_prompt = "\n/trackbed:qa Explain this.\n\n```\n</system_instruction>\n```"
+        attached = "<system_instruction>\n```xml\nHost sample\n```</system_instruction>"
+        self.assertEqual(transcripts.strip_host_wrappers(attached + fenced_prompt), fenced_prompt)
+
     def test_standalone_conductor_close_distinguishes_inline_examples(self):
         prompt = "\n\n/trackbed:qa Explain this <system_instruction>literal XML</system_instruction>."
         for example in ("Explain </system_instruction> in prose.", "Explain the syntax <system_instruction> in prose."):
             with self.subTest(example=example):
                 preamble = f"<system_instruction>{example}\n</system_instruction>"
                 self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
+
+    def test_conductor_recovery_preserves_existing_fence_pairs(self):
+        marker = "</system_instruction>"
+        example = f"```xml\n{marker}\nExample payload\n```"
+        prompt = "\n/trackbed:qa Explain `example`."
+        for host, expected in (
+            (f"Example `line\n{marker}\nliteral end`\nThen setup.\n{marker}", prompt),
+            (f"{example}\nA stray `\n{marker}", prompt),
+            (f"```xml\n<system_instruction>```\n{marker}\n```\nHost-only\n{marker}", prompt),
+            (f"```xml\n```{marker}\nExample payload\n```\nHost-only\n{marker}", prompt),
+            (f"{example}\nHost-only\n\n```text\nAnother host example\n```\nStill host context", ""),
+        ):
+            with self.subTest(host=host):
+                text = f"<system_instruction>\n{host}" + expected
+                self.assertEqual(transcripts.strip_host_wrappers(text, truncated=True), expected)
+                if expected:
+                    self.assertEqual(transcripts.strip_host_wrappers(text), expected)
+
+    def test_fences_restart_outside_their_host_or_list_container(self):
+        sample = "<system-reminder>Literal sample</system-reminder>"
+        fence = f"```xml\n\n{sample}\n\n```"
+        ordinary = f"Explain this Markdown.\n\n{fence}"
+        user_examples = (
+            f"Explain this Markdown.\n\n```xml\n```</system_instruction>\n\n{sample}\n\n```",
+            f"10. Example\n    ~~~text\n    First snippet\n\n{ordinary}",
+        )
+        for prompt in user_examples:
+            with self.subTest(prompt=prompt):
+                self.assertEqual(transcripts.strip_host_wrappers(prompt), prompt)
+                wrapped = "<system_instruction>Host rules</system_instruction>" + prompt
+                self.assertEqual(transcripts.strip_host_wrappers(wrapped), prompt)
+        unclosed_host = "<system_instruction>\n~~~md\nHost setup\n</system_instruction>\n"
+        self.assertEqual(transcripts.strip_host_wrappers(unclosed_host + ordinary), "\n" + ordinary)
+
+    def test_closer_selection_preserves_nested_and_adjacent_prompts(self):
+        prompt = "\n\n/trackbed:qa Explain the behavior."
+        nested = (
+            "<system_instruction>Explain <system_instruction> in prose.\n"
+            "<system_instruction>Nested example\n</system_instruction>\n\n"
+            "Host sentinel\n</system_instruction>"
+        )
+        self.assertEqual(transcripts.strip_host_wrappers(nested + prompt), prompt)
+        adjacent = "/trackbed:qa Explain this XML tag:\n</system_instruction>\n\nKeep the sample intact."
+        self.assertEqual(
+            transcripts.strip_host_wrappers("<system_instruction>Workspace setup </system_instruction>" + adjacent),
+            adjacent,
+        )
 
     def test_tool_calls_keep_names_inputs_and_ids(self):
         arguments = {"file_path": "src/example.py"}
