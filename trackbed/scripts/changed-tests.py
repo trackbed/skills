@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Run the test suites mapped to the files a change touches.
+"""Find changed files for test selection and formatting.
 
   python3 changed-tests.py [--base REF]
+  python3 changed-tests.py [--base REF] --list-changed -- PATHSPEC ...
 
 The changed files are those that differ from the merge base with REF (default
-origin/main), plus staged, unstaged, and untracked files, with deleted and
-renamed-away paths kept. When REF does not resolve, only uncommitted and
-untracked files count, as in the format check. The rules that map a changed file
-to suites are described in docs/development.md under Running Tests.
+origin/main), plus staged, unstaged, and untracked files. When REF does not
+resolve, only uncommitted and untracked files count. Formatting uses the same
+fallback when Git cannot find a common ancestor. Test selection keeps deleted
+and renamed-away paths. The formatter list emits NUL-delimited paths matching
+the supplied Git pathspecs and keeps only existing files with eligible changes.
 
-The script prints each selected suite with the files and rules that selected it,
+In test mode the script prints each selected suite with the files and rules that selected it,
 lists the changed files no rule maps so the user can choose a suite, then runs
 the Node, Python, and Bats suites from the plugin directory. It exits 0 when
 nothing ran or every runner passed, and 1 when a runner failed.
@@ -26,8 +28,6 @@ from collections.abc import Callable, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from lint_skill_contracts.skill_suites import skill_of, skill_suites
-
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 REPO_ROOT = PLUGIN_ROOT.parent
 INVENTORY = Path("config") / "coverage-production-sources.json"
@@ -37,19 +37,50 @@ Run = Callable[..., subprocess.CompletedProcess[Any]]
 
 
 def git_paths(repo_root: Path, *args: str) -> list[str]:
-    result = subprocess.run(["git", "-C", str(repo_root), *args], check=True, stdout=subprocess.PIPE, text=True)
-    return [path for path in result.stdout.split("\0") if path]
+    result = subprocess.run(["git", "-C", str(repo_root), *args], check=True, stdout=subprocess.PIPE)
+    return [os.fsdecode(path) for path in result.stdout.split(b"\0") if path]
 
 
-def changed_files(base: str, repo_root: Path) -> tuple[list[str], bool]:
-    """Return the repository paths changed against base and whether base resolved."""
-    probe = ["git", "-C", str(repo_root), "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}"]
-    has_base = subprocess.run(probe, capture_output=True).returncode == 0
+def changed_files(
+    base: str, repo_root: Path, *, format_pathspecs: Sequence[str] | None = None
+) -> tuple[list[str], bool]:
+    """Return changed paths and whether base resolved.
+
+    Tests map deleted and renamed-away paths too. Formatters use Git's added,
+    copied, modified and renamed destinations, plus non-ignored untracked paths.
+    A committed candidate may have since been deleted from the working tree.
+    """
+    git = ["git", "-C", str(repo_root)]
+    base_commit = f"{base}^{{commit}}"
+    probe = subprocess.run(
+        [*git, "rev-parse", "--verify", "--quiet", base_commit],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE if format_pathspecs is None else None,
+    )
+    has_base = probe.returncode == 0
+    committed_diff: tuple[str, ...]
+    if not has_base:
+        committed_diff = ()
+    elif format_pathspecs is None:
+        committed_diff = (f"{base}...HEAD",)
+    else:
+        merge_base = subprocess.run([*git, "merge-base", base_commit, "HEAD"], stdout=subprocess.PIPE, text=True)
+        if merge_base.returncode == 1:
+            print(f"format: no merge base for {base} and HEAD. Only local and untracked files count.", file=sys.stderr)
+            committed_diff = ()
+        else:
+            merge_base.check_returncode()
+            committed_diff = (merge_base.stdout.strip(), "HEAD")
+
+    diff_option = "--no-renames" if format_pathspecs is None else "--diff-filter=ACMR"
+    pathspecs = ("--", *(format_pathspecs or ()))
     paths: set[str] = set()
-    if has_base:
-        paths.update(git_paths(repo_root, "diff", "--name-only", "-z", "--no-renames", f"{base}...HEAD"))
-    paths.update(git_paths(repo_root, "diff", "--name-only", "-z", "--no-renames", "HEAD"))
-    paths.update(git_paths(repo_root, "ls-files", "-z", "--others", "--exclude-standard"))
+    if committed_diff:
+        paths.update(git_paths(repo_root, "diff", "--name-only", "-z", diff_option, *committed_diff, *pathspecs))
+    paths.update(git_paths(repo_root, "diff", "--name-only", "-z", diff_option, "HEAD", *pathspecs))
+    paths.update(git_paths(repo_root, "ls-files", "-z", "--others", "--exclude-standard", *pathspecs))
+    if format_pathspecs is not None:
+        paths = {path for path in paths if (repo_root / path).exists()}
     return sorted(paths), has_base
 
 
@@ -85,6 +116,8 @@ def select_suites(
     paths: Sequence[str], inventory: dict[str, Any], repo_root: Path, plugin: str
 ) -> tuple[dict[str, list[str]], list[str]]:
     """Map changed paths to existing suites with their reasons, plus the paths nothing maps."""
+    from lint_skill_contracts.skill_suites import skill_of, skill_suites
+
     changed_skills = {skill for path in paths if (skill := skill_of(path, plugin)) is not None}
     covering = skill_suites(repo_root, inventory, plugin, changed_skills)
     source_suites: dict[str, list[str]] = {}
@@ -144,11 +177,21 @@ def main(
     plugin_root: Path = PLUGIN_ROOT,
     run: Run = subprocess.run,
 ) -> int:
-    parser = argparse.ArgumentParser(description="Run the test suites mapped to changed files.")
+    parser = argparse.ArgumentParser(description="Run suites for changed files or list paths for formatting.")
     parser.add_argument("--base", default="origin/main", help="ref whose merge base the change is compared with")
+    parser.add_argument("--list-changed", action="store_true", help="emit NUL-delimited paths for formatting")
+    parser.add_argument("pathspecs", nargs="*", help="Git pathspecs for --list-changed")
     args = parser.parse_args(argv)
+    if args.pathspecs and not args.list_changed:
+        parser.error("pathspecs require --list-changed")
 
-    paths, has_base = changed_files(args.base, repo_root)
+    paths, has_base = changed_files(
+        args.base, repo_root, format_pathspecs=args.pathspecs if args.list_changed else None
+    )
+    if args.list_changed:
+        sys.stdout.buffer.write(b"".join(os.fsencode(path) + b"\0" for path in paths))
+        return 0
+
     inventory = json.loads((plugin_root / INVENTORY).read_text(encoding="utf-8"))
     suites, unmapped = select_suites(paths, inventory, repo_root, plugin_root.name)
 

@@ -56,7 +56,7 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 | --- | --- | --- |
 | `benchmark-hook-overhead.sh` | Contributors measuring hook latency ([development guide](../docs/development.md)) | `tests/benchmark-hook-overhead.bats` |
 | `bootstrap-dev.sh` | `make bootstrap-check` and `make bootstrap-install` | `tests/bootstrap-dev.bats` |
-| `changed-tests.py` | `make test-changed`, selecting suites for changed files | `tests/python/test_changed_tests.py` |
+| `changed-tests.py` | `make test-changed`, selecting suites for changed files, and `make format` / `make format-check`, listing paths for each formatter | `tests/python/test_changed_tests.py`, `tests/makefile.bats` |
 | `changelog.py` | `release.py` | `tests/python/test_changelog.py` |
 | `check-doc-citations.py` | The Python test suite, checking `path:line` citations in maintainer guides | `tests/python/test_doc_citations.py` |
 | `check-installed-resources.js` | `make installed-resources` and `make pre-commit` | `tests/skill-resource-references.bats` |

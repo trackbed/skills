@@ -48,6 +48,13 @@ MD
   git -C "$CHECK_DEPS_REPO" switch -c feature >/dev/null
 }
 
+setup_format_repo() {
+  setup_check_deps_repo
+  ln -sf "$(command -v python3)" "$CHECK_DEPS_BIN/python3"
+  mkdir -p "$CHECK_DEPS_REPO/trackbed/scripts"
+  cp "$BATS_TEST_DIRNAME/../scripts/changed-tests.py" "$CHECK_DEPS_REPO/trackbed/scripts/"
+}
+
 setup_makefile_contract_repo() {
   local repo_name="${1:-makefile-contract}"
   local parent_dir="${2:-$BATS_TEST_TMPDIR}"
@@ -411,8 +418,7 @@ REPORT
 }
 
 @test "format-check sends changed Python files to Ruff and propagates failures" {
-  setup_check_deps_repo
-  mkdir -p "$CHECK_DEPS_REPO/trackbed/scripts"
+  setup_format_repo
   printf 'VALUE = 0\n' >"$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
   git -C "$CHECK_DEPS_REPO" add .
   git -C "$CHECK_DEPS_REPO" commit -m "add base Python source" >/dev/null
@@ -442,45 +448,100 @@ SH
 }
 
 @test "format and format-check share changed files and settings with write or check modes" {
-  setup_check_deps_repo
+  setup_format_repo
   CHECK_DEPS_REPO=$(cd "$CHECK_DEPS_REPO" && pwd -P)
-  mkdir -p "$CHECK_DEPS_REPO/trackbed/scripts"
   printf 'base\n' >"$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
   printf 'base\n' >"$CHECK_DEPS_REPO/modified.js"
   printf 'base\n' >"$CHECK_DEPS_REPO/deleted.py"
+  printf 'base\n' >"$CHECK_DEPS_REPO/renamed.js"
+  printf 'base\n' >"$CHECK_DEPS_REPO/staged-source.py"
+  printf 'base\n' >"$CHECK_DEPS_REPO/type-changed.js"
+  printf 'base\n' >"$CHECK_DEPS_REPO/base-only.js"
   git -C "$CHECK_DEPS_REPO" add .
   git -C "$CHECK_DEPS_REPO" commit -m "base sources" >/dev/null
   git -C "$CHECK_DEPS_REPO" branch -f main HEAD
+  git -C "$CHECK_DEPS_REPO" switch main >/dev/null
+  printf 'changed on main\n' >"$CHECK_DEPS_REPO/base-only.js"
+  git -C "$CHECK_DEPS_REPO" commit -am "advance base" >/dev/null
+  git -C "$CHECK_DEPS_REPO" switch feature >/dev/null
   printf 'committed\n' >"$CHECK_DEPS_REPO/committed.py"
   printf 'committed\n' >"$CHECK_DEPS_REPO/committed.js"
+  printf 'committed\n' >"$CHECK_DEPS_REPO/removed-after-commit.py"
+  git -C "$CHECK_DEPS_REPO" mv renamed.js moved.js
   git -C "$CHECK_DEPS_REPO" add .
   git -C "$CHECK_DEPS_REPO" commit -m "committed sources" >/dev/null
+  git -C "$CHECK_DEPS_REPO" mv staged-source.py staged-destination.py
   printf 'dirty\n' >"$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
   printf 'dirty\n' >"$CHECK_DEPS_REPO/modified.js"
   printf 'untracked\n' >"$CHECK_DEPS_REPO/untracked.py"
-  printf 'untracked\n' >"$CHECK_DEPS_REPO/untracked.md"
-  rm "$CHECK_DEPS_REPO/deleted.py"
+  printf 'untracked\n' >"$CHECK_DEPS_REPO/untracked notes.md"
+  printf '/renamed.js\n/ignored.py\n' >>"$CHECK_DEPS_REPO/.git/info/exclude"
+  printf 'ignored\n' >"$CHECK_DEPS_REPO/renamed.js"
+  printf 'ignored\n' >"$CHECK_DEPS_REPO/ignored.py"
+  rm "$CHECK_DEPS_REPO/"{deleted.py,removed-after-commit.py,type-changed.js}
+  ln -s modified.js "$CHECK_DEPS_REPO/type-changed.js"
   for tool in ruff prettier; do
     cat >"$CHECK_DEPS_BIN/$tool" <<'SH'
 #!/bin/sh
-printf '%s:%s:%s\n' "${0##*/}" "$PWD" "$*"
+printf '%s:%s:' "${0##*/}" "$PWD"
+printf '[%s]' "$@"
+printf '\n'
 exit "${FORMATTER_EXIT_STATUS:-0}"
 SH
     chmod +x "$CHECK_DEPS_BIN/$tool"
   done
 
+  local prettier_paths="[committed.js][modified.js][moved.js][untracked notes.md]"
+  local ruff_paths="[committed.py][staged-destination.py][trackbed/scripts/modified.py][untracked.py]"
   run env PATH="$CHECK_DEPS_BIN:/usr/bin:/bin" make -C "$CHECK_DEPS_REPO/trackbed" --no-print-directory format FORMAT_BASE=main RUFF=ruff PRETTIER=prettier
   [ "$status" -eq 0 ]
-  [[ "$output" == *"prettier:$CHECK_DEPS_REPO:--write --ignore-unknown committed.js modified.js untracked.md"* ]] || false
-  [[ "$output" == *"ruff:$CHECK_DEPS_REPO:format --config $CHECK_DEPS_REPO/trackbed/.ruff.toml committed.py trackbed/scripts/modified.py untracked.py"* ]] || false
-  write_output="$output"
+  [ "${lines[0]}" = "prettier:$CHECK_DEPS_REPO:[--write][--ignore-unknown][--]$prettier_paths" ]
+  [ "${lines[1]}" = "ruff:$CHECK_DEPS_REPO:[format][--config][$CHECK_DEPS_REPO/trackbed/.ruff.toml][--]$ruff_paths" ]
 
   run env PATH="$CHECK_DEPS_BIN:/usr/bin:/bin" make -C "$CHECK_DEPS_REPO/trackbed" --no-print-directory format-check FORMAT_BASE=main RUFF=ruff PRETTIER=prettier
   [ "$status" -eq 0 ]
-  [ "$(printf '%s' "$write_output" | sed 's/--write/--check/; s/format --config/format --check --config/')" = "$output" ]
+  [ "${lines[0]}" = "prettier:$CHECK_DEPS_REPO:[--check][--ignore-unknown][--]$prettier_paths" ]
+  [ "${lines[1]}" = "ruff:$CHECK_DEPS_REPO:[format][--check][--config][$CHECK_DEPS_REPO/trackbed/.ruff.toml][--]$ruff_paths" ]
 
   run env PATH="$CHECK_DEPS_BIN:/usr/bin:/bin" FORMATTER_EXIT_STATUS=7 make -C "$CHECK_DEPS_REPO/trackbed" --no-print-directory format FORMAT_BASE=main RUFF=ruff PRETTIER=prettier
   [ "$status" -ne 0 ]
+}
+
+@test "format-check uses local changes when the base has no common ancestor" {
+  setup_format_repo
+  git -C "$CHECK_DEPS_REPO" add trackbed/scripts
+  git -C "$CHECK_DEPS_REPO" commit -m "add format helper" >/dev/null
+  local disconnected
+  disconnected=$(git -C "$CHECK_DEPS_REPO" commit-tree 'HEAD^{tree}' -m "unrelated base")
+  git -C "$CHECK_DEPS_REPO" branch disconnected "$disconnected"
+  printf 'local\n' >"$CHECK_DEPS_REPO/untracked.js"
+  cat >"$CHECK_DEPS_BIN/prettier" <<'SH'
+#!/bin/sh
+printf 'prettier-args=%s\n' "$*"
+SH
+  chmod +x "$CHECK_DEPS_BIN/prettier"
+
+  run env PATH="$CHECK_DEPS_BIN:/usr/bin:/bin" make -C "$CHECK_DEPS_REPO/trackbed" --no-print-directory format-check FORMAT_BASE=disconnected RUFF=ruff PRETTIER=prettier
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"prettier-args=--check --ignore-unknown -- untracked.js"* ]] || false
+  [[ "$output" == *"no merge base for disconnected and HEAD. Only local and untracked files count."* ]] || false
+}
+
+@test "format-check fails when Git cannot list changed paths" {
+  setup_format_repo
+  printf 'corrupt index\n' >"$CHECK_DEPS_REPO/.git/index"
+  for tool in ruff prettier; do
+    cat >"$CHECK_DEPS_BIN/$tool" <<'SH'
+#!/bin/sh
+echo "formatter invoked"
+SH
+    chmod +x "$CHECK_DEPS_BIN/$tool"
+  done
+
+  run env PATH="$CHECK_DEPS_BIN:/usr/bin:/bin" make -C "$CHECK_DEPS_REPO/trackbed" --no-print-directory format-check FORMAT_BASE=main RUFF=ruff PRETTIER=prettier
+  [ "$status" -ne 0 ]
+  [[ "$output" == *fatal:*index* ]] || false
+  [[ "$output" != *"formatter invoked"* ]] || false
 }
 
 @test "check-deps does not require skillspector without changed skill directories" {

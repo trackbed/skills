@@ -218,27 +218,39 @@ class ChangedFilesTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.repo = Path(tmp.name).resolve()
         git(self.repo, "init", "-q", "-b", "main")
-        for name in ("committed.txt", "staged.txt", "unstaged.txt", "renamed.txt", "same.txt"):
+        for name in ("committed.txt", "staged.txt", "unstaged.txt", "renamed.txt", "deleted.txt", "same.txt"):
             (self.repo / name).write_text(f"{name}\n", encoding="utf-8")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-q", "-m", "base")
         git(self.repo, "checkout", "-q", "-b", "work")
 
-    def test_committed_staged_unstaged_untracked_and_renamed_paths_count(self) -> None:
+    def test_committed_staged_unstaged_untracked_renamed_and_deleted_paths_count(self) -> None:
         (self.repo / "committed.txt").write_text("changed\n", encoding="utf-8")
         git(self.repo, "mv", "renamed.txt", "moved.txt")
         git(self.repo, "commit", "-q", "-am", "work")
         (self.repo / "staged.txt").write_text("changed\n", encoding="utf-8")
         git(self.repo, "add", "staged.txt")
+        (self.repo / "deleted.txt").unlink()
         (self.repo / "unstaged.txt").write_text("changed\n", encoding="utf-8")
         (self.repo / "dir with space").mkdir()
         (self.repo / "dir with space" / "new.txt").write_text("new\n", encoding="utf-8")
+        (self.repo / ".git/info/exclude").write_text("/ignored.txt\n", encoding="utf-8")
+        (self.repo / "ignored.txt").write_text("ignored\n", encoding="utf-8")
 
         paths, has_base = changed_tests.changed_files("main", self.repo)
 
         self.assertTrue(has_base)
         self.assertEqual(
-            paths, ["committed.txt", "dir with space/new.txt", "moved.txt", "renamed.txt", "staged.txt", "unstaged.txt"]
+            paths,
+            [
+                "committed.txt",
+                "deleted.txt",
+                "dir with space/new.txt",
+                "moved.txt",
+                "renamed.txt",
+                "staged.txt",
+                "unstaged.txt",
+            ],
         )
 
     def test_changes_on_the_base_after_the_branch_point_do_not_count(self) -> None:
