@@ -64,13 +64,7 @@ For each selected finding:
    - Assign each issue an explicit `Size` (`XS|S|M|L`) and `Parallelization` category (`Safe to parallelize | Must be sequential | Needs coordination`) so the generated SIW issue matches the current tracker schema.
    - Assign each issue an explicit `Mode`. **Default `AUTO`.** Most spec-revision findings are AUTO. Set `HITL — <one-line reason>` only when resolving the finding requires a concrete human-input step: an unsettled architectural/product decision, design review, a judgment call, manual testing that can't be automated, or external-system access. When unclear, choose `AUTO`. A finding's severity does not by itself make it HITL.
 
-4. Update `siw/OPEN_ISSUES_OVERVIEW.md` with new issue rows.
-   - For a brand-new modern section, use the 7-column modern schema including the `Mode` column (`# | Title | Status | Size | Priority | Mode | Related`); the `Mode` cell is `AUTO` or `HITL` (the reason lives in the issue body, not the table).
-   - When a section already exists, match its column count exactly (legacy 5-col / pre-Mode 6-col / modern 7-col) and preserve it in place — do not migrate layouts or add a `Mode` column to a section that lacks one.
-   - If `## General` already has a section-level `**Parallelization:**` line, treat that line as a roll-up summary for the whole section rather than a per-issue mirror.
-   - Recompute it from all real `G-*` issue files after adding the new issue: if every issue shares the same section-level category/gating note, keep that shared summary; otherwise set it to `Mixed — see issue files for exact guidance`.
-   - If the General section is still in its empty placeholder state (`_None_` row / no real issues yet), replace the default summary from `siw:init` with the first real issue's category.
-   - If an existing legacy General section has no `**Parallelization:**` line, preserve that absence instead of inserting one.
+4. For the overview row, follow **Single-Issue Updates** in the shared `tracker-schema.md` supplied by `SKILL.md`.
 5. Append `- Spec quality audit: created G-{NNN} for {finding-id}` under `## Current Progress` in `siw/LOG.md`, in `### Last Completed` if present.
-6. Complete the shared verification, receipt, and release before processing the next finding. If publication fails, stop and surface the partial state in the completion summary, following the shared recovery steps.
+6. Complete the shared verification, receipt, and release before processing the next finding. On failure, stop and use the shared publication procedure's recovery steps.
 7. After publication, annotate the finding's report entry with `Existing issue: G-{NNN}`. If the report cannot be edited, warn in the final summary and include the finding ID and created issue ID.

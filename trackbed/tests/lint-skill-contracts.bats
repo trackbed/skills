@@ -1333,8 +1333,6 @@ EOF
   [[ "$triage_text" == *'normalized form'*'existing open issue headings'* ]] || false
   [[ "$triage_text" == *'scripts/siw-issue-reservation.sh'* ]] || false
   [[ "$triage_text" == *'shared/siw/references/issue-publication.md'*'Repeat the duplicate check under the publication lock'* ]] || false
-  [[ "$triage_text" == *'preserving its existing 5-, 6-, or 7-column schema'* ]] || false
-  [[ "$triage_text" == *'Mixed — see issue files for exact guidance'* ]] || false
 
   [[ "$publication_text" == *'new-owner'*'Immediately before the first publication write'*'acquire siw'*'owner-bound baseline manifest'* ]] || false
   [[ "$publication_text" == *'stop without exposing, reusing, or cleaning up its token'* ]] || false
@@ -1366,6 +1364,33 @@ EOF
   [[ "$generate_phases_text" == *'Read `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/tracker-schema.md`'* ]] || false
   [[ "$tracker_schema_text" == *'Phase 6.2'* ]] || false
   [[ "$tracker_schema_text" != *'ask the user whether'* ]] || false
+}
+
+@test "siw single-issue creators use the shared overview update procedure" {
+  local skills="$BATS_TEST_DIRNAME/../skills"
+  local schema="$BATS_TEST_DIRNAME/../shared/siw/references/tracker-schema.md"
+  local schema_path='${CLAUDE_PLUGIN_ROOT}/shared/siw/references/tracker-schema.md'
+  local creator schema_text
+  local spec_audit="$skills/siw:spec-audit/SKILL.md"
+  local handoff="When \`ISSUE_CREATION_AVAILABLE=true\`, supply \`$schema_path\` to \`references/issue-creation.md\` for the overview update."
+
+  for creator in qa:intake siw:resolve-audit debug:triage-to-issue; do
+    grep -Fq "follow **Single-Issue Updates** in \`$schema_path\`" "$skills/$creator/SKILL.md"
+  done
+  assert_text_order "$spec_audit" "$handoff" 'If `AUTO_MODE=true`, follow `references/issue-creation.md`'
+  assert_text_order "$spec_audit" "$handoff" 'If the user chooses **Create SIW issues**, read and follow `references/issue-creation.md`'
+  grep -Fq 'follow **Single-Issue Updates** in the shared `tracker-schema.md`' \
+    "$skills/siw:spec-audit/references/issue-creation.md"
+
+  schema_text="$(cat "$schema")"
+  [[ "$schema_text" == *'**7-column**'*'keep that schema and emit Mode'* ]] || false
+  [[ "$schema_text" == *'**6-column**'*'preserve it for compatibility'* ]] || false
+  [[ "$schema_text" == *'**5-column**'*'preserve that schema and do not inject Size or Mode'* ]] || false
+  [[ "$schema_text" == *'## Phase Generation'*'preserve any existing summary exactly as written'* ]] || false
+  [[ "$schema_text" == *'## Single-Issue Updates'*'empty `_None_` row, replace it'* ]] || false
+  [[ "$schema_text" == *'from all real issue files for that section'*'Mixed — see issue files for exact guidance'* ]] || false
+  [[ "$schema_text" == *'Keep the summary absent in existing legacy sections that lack it'* ]] || false
+  [[ "$schema_text" == *'If the overview write fails'*'Report which of the issue file, overview, and log were written'* ]] || false
 }
 
 @test "siw issue creators finish shared publication after writing the log" {

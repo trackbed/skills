@@ -336,6 +336,8 @@ Determine whether SIW issue creation is available:
 - Check the tracker requirements in `references/issue-creation.md`. When the overview and eligible findings exist, report any issue directory or log path that blocks publication in Step 7.
 - With a usable tracker and a successful early duplicate check when required, set `ISSUE_CREATION_AVAILABLE=true` when the relevant condition holds. In auto mode, require a nonempty `ISSUE_ELIGIBLE_FINDINGS`. In interactive mode, use the report's severity to decide whether to offer creation and the actionable set for the user's selection. A report with a handled Major and an actionable Minor can still offer **All findings** or **Let me select** for the Minor.
 
+When `ISSUE_CREATION_AVAILABLE=true`, supply `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/tracker-schema.md` to `references/issue-creation.md` for the overview update.
+
 If `AUTO_MODE=true`, follow `references/issue-creation.md` using its standard auto-mode behavior when `ISSUE_CREATION_AVAILABLE=true`. Then continue to Step 7.
 
 Before prompting:

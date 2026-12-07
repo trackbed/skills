@@ -224,7 +224,7 @@ Create `siw/issues/ISSUE-{prefix}-{NNN}-{slug}.md`, not a raw paste of the draft
 **Status:** READY | **Priority:** {High|Medium|Low} | **Size:** {XS|S|M|L} | **Phase:** {N or General} | **Parallelization:** {Safe to parallelize | Must be sequential | Needs coordination} | **Mode:** AUTO | **Related:** Debug triage
 ```
 
-Then place the drafted triage body below that metadata. Update the matching section of `siw/OPEN_ISSUES_OVERVIEW.md` while preserving its existing 5-, 6-, or 7-column schema; replace an empty placeholder row with the first real issue. If that section has a `**Parallelization:**` summary, recompute it from all real issue files and use `Mixed — see issue files for exact guidance` when they differ. Add the created ID, date, and title or ID-free summary under `## Current Progress` in `siw/LOG.md`.
+Then place the drafted triage body below that metadata. For the overview row, follow **Single-Issue Updates** in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/tracker-schema.md`. Add the created ID, date, and title or ID-free summary under `## Current Progress` in `siw/LOG.md`.
 
 Complete the shared verification, receipt, and release steps before post-create verification.
 

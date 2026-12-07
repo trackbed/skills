@@ -307,21 +307,7 @@ Issue creation:
    - When Step 4.0 accepted the finding as over-rated, fill `Resolver's Rating Evidence` with the evidence from the executive summary. Otherwise delete that line.
    - Set the `Mode` field. **Default `AUTO`.** Most resolutions an autonomous agent can implement and verify are AUTO. Set `HITL — <one-line reason>` only when the chosen option carries a concrete human-input requirement: an unsettled architectural/product decision, design review, a judgment call, manual testing that can't be automated, or external-system access. When unclear, choose `AUTO`. (A finding's severity does not by itself make it HITL.)
 
-4. Add row to `siw/OPEN_ISSUES_OVERVIEW.md` with status `READY`.
-   - For a brand-new modern section, use the 7-column modern schema including the `Mode` column; the `Mode` cell is `AUTO` or `HITL` (the reason lives in the issue body, not the table):
-
-     ```markdown
-     **Parallelization:** {Safe to parallelize | Must be sequential | Needs coordination | Mixed — see issue files}
-
-     | G-{NNN} | {Title} | READY | {Size} | {Priority} | {AUTO | HITL} | Audit Report |
-     ```
-
-   - When a section already exists, match its column count exactly (legacy 5-col / pre-Mode 6-col / modern 7-col) and preserve it in place — do not migrate layouts or add a `Mode` column to a section that lacks one.
-
-   - If `## General` already has a section-level `**Parallelization:**` line, treat it as a roll-up summary for the whole section rather than a per-issue mirror.
-   - Recompute it from all real `G-*` issue files after adding the new issue: if every issue shares the same section-level category/gating note, keep that shared summary; otherwise set it to `Mixed — see issue files for exact guidance`.
-   - If the General section is still in its empty placeholder state (`_None_` row / no real issues yet), replace the default summary from `siw:init` with the first real issue's category.
-   - If an existing legacy General section has no `**Parallelization:**` line, preserve that absence instead of inserting one.
+4. For the overview row, follow **Single-Issue Updates** in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/tracker-schema.md`.
 
 5. Append a one-line entry to `siw/LOG.md` under `## Current Progress`, in `### Last Completed` if present. Include the finding ID, selected option, and reserved issue ID. Use an ID-free summary if the option name contains an SIW issue ID. Example:
 
@@ -329,7 +315,7 @@ Issue creation:
    - {YYYY-MM-DD} G-{NNN}: resolved {finding_id} via Option {X} ({one-line option name})
    ```
 
-6. Complete the shared verification, receipt, and release. If publication fails, stop and surface the partial state in the completion summary, following the shared recovery steps.
+6. Complete the shared verification, receipt, and release. On failure, stop and use the shared publication procedure's recovery steps.
 7. After publication, annotate the source report entry for this finding with the created issue:
 
    ```markdown
