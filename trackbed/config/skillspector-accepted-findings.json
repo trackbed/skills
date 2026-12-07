@@ -83,18 +83,18 @@
     {
       "path": "trackbed/skills/pr:walkthrough/assets/d3.v7.9.0.min.js",
       "rule_id": "SC3",
-      "reason": "Re-reviewed intentional SC3 finding for the vendored D3 v7.9.0 minified distribution: the file still matches the pinned SHA-256 in references/sources.yaml, its complete ISC notice ships as assets/d3-LICENSE, and it is embedded locally so private Pull Request context never depends on third-party CDN execution. Re-reviewed on 2026-10-28: content unchanged since the 2026-09-27 renewal, and the CI-pinned SkillSpector scan still reports only the matches described above.",
+      "reason": "Re-reviewed intentional SC3 finding for the vendored D3 v7.9.0 minified distribution: the file still matches the pinned SHA-256 in references/sources.yaml, its complete ISC notice ships as assets/d3-LICENSE, and it is embedded locally so private Pull Request context never depends on third-party CDN execution. Re-reviewed on 2026-10-28: content unchanged since the 2026-09-27 renewal, and the CI-pinned SkillSpector scan still reports only the matches described above. Re-reviewed on 2026-12-07: the vendored file still matches the pinned SHA-256, and the CI-pinned scan reports the same eight SC3 matches on the base and issue branches.",
       "owner": "kramme",
-      "accepted_at": "2026-10-28",
-      "review_after": "2026-11-27"
+      "accepted_at": "2026-12-07",
+      "review_after": "2027-01-06"
     },
     {
       "path": "trackbed/skills/pr:walkthrough/scripts/validate_walkthrough.py",
       "rule_id": "OH1",
-      "reason": "Re-reviewed false-positive OH1 finding for runtime syntax validation: subprocess.run still receives a fixed argument vector with shell execution disabled, passes walkthrough runtime text only through stdin to node --check, never executes that text, enforces a timeout, and bounds returned diagnostics before reporting them. Re-reviewed on 2026-10-28: content unchanged since the 2026-09-27 renewal, and the CI-pinned SkillSpector scan still reports only the matches described above.",
+      "reason": "Re-reviewed false-positive OH1 finding for runtime syntax validation: subprocess.run still receives a fixed argument vector with shell execution disabled, passes walkthrough runtime text only through stdin to node --check, never executes that text, enforces a timeout, and bounds returned diagnostics before reporting them. Re-reviewed on 2026-10-28: content unchanged since the 2026-09-27 renewal, and the CI-pinned SkillSpector scan still reports only the matches described above. Re-reviewed on 2026-12-07: the type guard and cast removal leave the syntax-check subprocess and its bounds unchanged. The CI-pinned scan reports the same OH1 match on the base and issue branches.",
       "owner": "kramme",
-      "accepted_at": "2026-10-28",
-      "review_after": "2026-11-27"
+      "accepted_at": "2026-12-07",
+      "review_after": "2027-01-06"
     },
     {
       "path": "trackbed/skills/git:fixup/SKILL.md",

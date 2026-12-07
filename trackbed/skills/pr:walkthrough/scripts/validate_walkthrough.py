@@ -12,8 +12,11 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
 from typing import Any
-from typing import cast
+
+if TYPE_CHECKING:
+    from typing_extensions import TypeGuard
 
 REQUIRED_GRAPH_IDS = ["system-overview", "data-flow", "code-dependency", "user-action"]
 REQUIRED_LABELS = [
@@ -187,7 +190,7 @@ def media_source(media: Any) -> Any:
     return None
 
 
-def is_non_empty_string(value: Any) -> bool:
+def is_non_empty_string(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and bool(value.strip())
 
 
@@ -247,7 +250,7 @@ def validate_data(data: dict[str, Any]) -> list[str]:
             continue
         raw_graph_id = graph.get("id")
         if is_non_empty_string(raw_graph_id):
-            graph_id = cast(str, raw_graph_id)
+            graph_id = raw_graph_id
         else:
             errors.append(f"graph {graph_index} id must be a non-empty string")
             graph_id = f"graph {graph_index}"
@@ -275,7 +278,7 @@ def validate_data(data: dict[str, Any]) -> list[str]:
                 continue
             raw_node_id = node.get("id")
             if is_non_empty_string(raw_node_id):
-                node_id = cast(str, raw_node_id)
+                node_id = raw_node_id
                 if node_id in node_ids:
                     errors.append(f"{graph_id}: duplicate node id {node_id}")
                 else:
@@ -308,11 +311,11 @@ def validate_data(data: dict[str, Any]) -> list[str]:
             target = edge.get("target")
             if not is_non_empty_string(source):
                 errors.append(f"{graph_id}: edge {edge_index} source must be a non-empty string")
-            elif cast(str, source) not in node_ids:
+            elif source not in node_ids:
                 errors.append(f"{graph_id}: edge source does not match a node: {source}")
             if not is_non_empty_string(target):
                 errors.append(f"{graph_id}: edge {edge_index} target must be a non-empty string")
-            elif cast(str, target) not in node_ids:
+            elif target not in node_ids:
                 errors.append(f"{graph_id}: edge target does not match a node: {target}")
             if graph_id != "system-overview" and not edge.get("label"):
                 errors.append(f"{graph_id}: directed edge needs a relationship label")
@@ -324,7 +327,7 @@ def validate_data(data: dict[str, Any]) -> list[str]:
             tour_node_id = step.get("nodeId")
             if not is_non_empty_string(tour_node_id):
                 errors.append(f"{graph_id}: tour step {index} nodeId must be a non-empty string")
-            elif cast(str, tour_node_id) not in node_ids:
+            elif tour_node_id not in node_ids:
                 errors.append(f"{graph_id}: tour step {index} points at missing node {tour_node_id}")
             if not step.get("body") and not step.get("summary"):
                 errors.append(f"{graph_id}: tour step {index} needs explanatory text")
