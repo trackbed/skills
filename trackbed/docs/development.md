@@ -102,7 +102,9 @@ The optional `python.measured_floors` map records accepted debt against the per-
 - A source in a `contract_only` map selects its Bats contracts.
 - A JavaScript or Python source in the plugin or a maintenance skill also selects the unit test that shares its name: `tests/node/<name>.test.js` for JavaScript, `tests/python/test_<name>.py` for Python with hyphens read as underscores, and for a maintenance-skill script, `test_<name>.py` beside it.
 
-The target prints each selected suite with the files that selected it, then lists changed files with no mapped suite so you can pick one from [code-map.md](code-map.md#source-to-test-map). With no changes, or none that map, it reports that no tests ran and exits 0. The helper is `trackbed/scripts/changed-tests.py`. It narrows the loop, not the gates: CI and `pr-verify` still run the full suite.
+The target prints each selected suite with the files that selected it, then lists changed files with no mapped suite so you can pick one from [code-map.md](code-map.md#source-to-test-map). With no changes, or none that map, it reports that no tests ran and exits 0. CI and `pr-verify` still run the full suite.
+
+`trackbed/scripts/changed-tests.py` also lists paths for `make format` and `make format-check`. Each formatter receives existing paths that match its Git pathspecs. These come from Git's added, copied, modified, and renamed entries and from non-ignored untracked files. Test selection also considers deleted paths and rename sources when looking for existing suites.
 
 For Node changes, `test-node-watch` uses the [built-in test runner's dependency watching](https://nodejs.org/docs/latest-v20.x/api/test.html#watch-mode). For a focused change-to-test loop, use `test-node-file` with the closest mapping in [code-map.md](code-map.md); the equivalent npm command is `npm run test:node:file -- trackbed/tests/node/<file>.test.js` from the repository root.
 

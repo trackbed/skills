@@ -99,32 +99,22 @@ format: FORMAT_PRETTIER_MODE = --write
 format: FORMAT_RUFF_MODE =
 format-check: FORMAT_PRETTIER_MODE = --check
 format-check: FORMAT_RUFF_MODE = --check
-format format-check: check-format-deps check-ruff-deps
-	@cd "$(ROOT_DIR)" && \
-		prettier_files=$$( \
-			if git rev-parse --verify --quiet "$(FORMAT_BASE)^{commit}" >/dev/null; then \
-				git diff --name-only --diff-filter=ACMR "$(FORMAT_BASE)...HEAD" -- $(FORMAT_FILE_PATTERNS); \
-			fi; \
-			git diff --name-only --diff-filter=ACMR HEAD -- $(FORMAT_FILE_PATTERNS); \
-			git ls-files --others --exclude-standard -- $(FORMAT_FILE_PATTERNS); \
-		) && prettier_files=$$(printf '%s\n' "$$prettier_files" | sed '/^$$/d' | sort -u | while IFS= read -r path; do test ! -e "$$path" || printf '%s\n' "$$path"; done) && \
-		python_files=$$( \
-			if git rev-parse --verify --quiet "$(FORMAT_BASE)^{commit}" >/dev/null; then \
-				git diff --name-only --diff-filter=ACMR "$(FORMAT_BASE)...HEAD" -- $(PYTHON_FORMAT_FILE_PATTERNS); \
-			fi; \
-			git diff --name-only --diff-filter=ACMR HEAD -- $(PYTHON_FORMAT_FILE_PATTERNS); \
-			git ls-files --others --exclude-standard -- $(PYTHON_FORMAT_FILE_PATTERNS); \
-		) && python_files=$$(printf '%s\n' "$$python_files" | sed '/^$$/d' | sort -u | while IFS= read -r path; do test ! -e "$$path" || printf '%s\n' "$$path"; done) && \
-		if [ -n "$$prettier_files" ]; then \
-			"$(PRETTIER)" $(FORMAT_PRETTIER_MODE) --ignore-unknown $$prettier_files; \
-		else \
-			echo "No changed Prettier-maintained files to format."; \
-		fi && \
-		if [ -n "$$python_files" ]; then \
-			"$(RUFF)" format $(FORMAT_RUFF_MODE) --config "$(CURDIR)/$(PYTHON_RUFF_CONFIG)" $$python_files; \
-		else \
-			echo "No changed Python files to format."; \
-		fi
+
+define format_changed_files
+python3 "$(CURDIR)/scripts/changed-tests.py" --base "$(FORMAT_BASE)" --list-changed -- $(1) | ( \
+	files=(); \
+	while IFS= read -r -d '' path; do files+=("$$path"); done; \
+	if [ "$${#files[@]}" -gt 0 ]; then \
+		$(2) -- "$${files[@]}"; \
+	fi \
+)
+endef
+
+format format-check: SHELL := /bin/bash
+format format-check: check-format-deps check-ruff-deps check-python-deps
+	@set -o pipefail; cd "$(ROOT_DIR)" && \
+		$(call format_changed_files,$(FORMAT_FILE_PATTERNS),"$(PRETTIER)" $(FORMAT_PRETTIER_MODE) --ignore-unknown) && \
+		$(call format_changed_files,$(PYTHON_FORMAT_FILE_PATTERNS),"$(RUFF)" format $(FORMAT_RUFF_MODE) --config "$(CURDIR)/$(PYTHON_RUFF_CONFIG)")
 
 # Optional contributor gate; this does not install or modify repository Git hooks.
 pre-commit: format-check lint test-smoke installed-resources
