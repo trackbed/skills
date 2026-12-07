@@ -255,6 +255,77 @@ class TranscriptsTests(unittest.TestCase):
                 prompt = f"Explain this example.\n\n{code}"
                 self.assertEqual(transcripts.strip_host_wrappers(prompt), prompt)
 
+    def test_recovery_does_not_cross_the_next_preamble(self):
+        close = "</system_instruction>"
+        prompt = f"\n\n/trackbed:qa Check the revised page.\n\n~~~\n{close}\n~~~"
+        leading = f"<system_instruction>\nFirst block\n~~~md\n{close}\n\n<system_instruction>\nSecond block\n{close}"
+        self.assertEqual(transcripts.strip_host_wrappers(leading + prompt), prompt)
+        self.assertEqual(transcripts.strip_host_wrappers(leading + prompt, truncated=True), prompt)
+        self.assertEqual(transcripts.strip_host_wrappers_from_blocks([leading, prompt]), ["", prompt])
+
+        second_example = f"<system_instruction>\n~~~xml\n{close}\nSecond host sentinel\n~~~"
+        first = f"<system_instruction>\n~~~xml\n{close}\n\n"
+        self.assertEqual(transcripts.strip_host_wrappers(first + second_example, truncated=True), "")
+        self.assertEqual(transcripts.strip_host_wrappers(first + second_example + f"\n{close}" + prompt), prompt)
+
+    def test_recovery_keeps_fences_in_their_own_container(self):
+        close = "</system_instruction>"
+        host_examples = (
+            f"~~~xml\n{close}\nHost example\n~~~\n\n- ~~~\n  Host context\n  ~~~",
+            f"```xml\n{close}\n\n``` literal `tick`\n\n```",
+            f"~~~xml\n{close}\nHost example\n~~~\n\nAnother host example\n\n~~~\nSecond example\n~~~",
+            f"- ~~~xml\n  {close}\n  Host sentinel\n  ~~~\n\n~~~\nSecond host example\n~~~",
+        )
+        for host in host_examples:
+            with self.subTest(host=host):
+                incomplete = f"<system_instruction>\n{host}"
+                self.assertEqual(transcripts.strip_host_wrappers(incomplete, truncated=True), "")
+                prompt = "\n\n/trackbed:qa Check the revised page."
+                self.assertEqual(transcripts.strip_host_wrappers(f"{incomplete}\n{close}{prompt}"), prompt)
+
+    def test_conductor_framing_supports_crlf_and_same_line_nested_tags(self):
+        close = "</system_instruction>"
+        prompt = "\r\n\r\n/trackbed:qa Check the revised page.\r\n\r\n~~~text\r\nSample\r\n~~~"
+        leading = f"<system_instruction>\r\n~~~xml\r\n{close}"
+        self.assertEqual(transcripts.strip_host_wrappers(leading + prompt, truncated=True), prompt)
+
+        for body in (
+            f"Workspace context <system_instruction> nested notes{close}",
+            f"Explain {close} /usr/bin is the install location.",
+            f"Explain {close} $PATH is used here.",
+        ):
+            with self.subTest(body=body):
+                leading = f"<system_instruction>\r\n{body}\r\nOuter sentinel\r\n{close}"
+                self.assertEqual(transcripts.strip_host_wrappers(leading + prompt), prompt)
+
+        compact = f" Please explain the literal XML closing tag:\n{close}\nKeep this."
+        self.assertEqual(
+            transcripts.strip_host_wrappers(f"<system_instruction>Workspace setup {close}{compact}"), compact
+        )
+
+    def test_framed_conductor_close_ignores_quoted_prose_markers(self):
+        close = "</system_instruction>"
+        prompt = "\n\n/trackbed:qa Review the release notes."
+        for example in (f"> {close}", f">{close}", f"Example closing tag ({close}) shown in prose."):
+            with self.subTest(example=example):
+                prefix = f"<system_instruction>\n{example}\nHost-only context."
+                self.assertEqual(transcripts.strip_host_wrappers(prefix, truncated=True), "")
+                preamble = f"{prefix}\n{close}"
+                self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
+
+    def test_nested_attached_close_and_backslash_inside_user_code(self):
+        close = "</system_instruction>"
+        prompt = "\n\n/trackbed:qa Check the revised page."
+        host = f"<system_instruction>\n<system_instruction>\n~~~xml\nHost sample\n~~~{close}\n\nHost sentinel"
+        self.assertEqual(transcripts.strip_host_wrappers(f"{host}\n{close}{prompt}"), prompt)
+        self.assertEqual(transcripts.strip_host_wrappers(host, truncated=True), "")
+        list_host = f"<system_instruction>\n1. Example\n   ~~~text\n   Host sample.\n   ~~~{close}"
+        self.assertEqual(transcripts.strip_host_wrappers(list_host + prompt, truncated=True), prompt)
+        inline_prompt = "\n/trackbed:qa Explain `C:\\`, needle."
+        leading = f"<system_instruction>Stray `\n{close}"
+        self.assertEqual(transcripts.strip_host_wrappers(leading + inline_prompt, truncated=True), inline_prompt)
+
     def test_many_quoted_examples_do_not_restart_the_code_scan(self):
         marker = "</system_instruction>"
         messages = (
