@@ -1,10 +1,13 @@
 #!/usr/bin/env bats
 
+load test_helper/common
+
 setup() {
 	cd "$BATS_TEST_DIRNAME/.."
 	SKILL="skills/docs:adr/SKILL.md"
+	INTERVIEW="skills/discovery:interview/SKILL.md"
 	INTERVIEW_REFS="skills/discovery:interview/references"
-	OFFER="skills/docs:adr/references/inline-offer-pattern.md"
+	OFFER="shared/architecture/references/inline-offer-pattern.md"
 	SOURCES="skills/docs:adr/references/sources.yaml"
 }
 
@@ -35,11 +38,32 @@ setup() {
 	grep -qF 'must repeat the block unchanged at the top of its own final message' "$SKILL"
 }
 
-@test "discovery interview invokes the adr skill and repeats its callout" {
+@test "adr and both interview profiles use the shared offer and handoff" {
+	assert_required_text "$SKILL" "\${CLAUDE_PLUGIN_ROOT}/$OFFER"
+	assert_required_text "$INTERVIEW" "\${CLAUDE_PLUGIN_ROOT}/$OFFER\` as \`{adr-offer-reference}"
 	for ref in "$INTERVIEW_REFS/interview-operations.md" "$INTERVIEW_REFS/probing-techniques.md"; do
-		grep -qF 'invoke `trackbed:docs:adr` with a decision title and short context summary as its arguments, and repeat its `ADR WRITTEN` callout at the top of your final message' "$ref"
-		! grep -qF 'user-triggered only' "$ref" || false
+		assert_required_text "$ref" 'After each resolved decision, read `{adr-offer-reference}` and apply its eligibility test.'
+		assert_absent_text "$ref" '{hard_to_reverse_evidence}'
+		assert_absent_text "$ref" 'header: "ADR offer"'
+		assert_absent_text "$ref" 'user-triggered only'
 	done
+	assert_required_text "$INTERVIEW_REFS/interview-operations.md" 'If the decision qualifies, use its three-option offer'
+	siw_hook="$INTERVIEW_REFS/probing-techniques.md"
+	assert_required_text "$siw_hook" 'only when it is installed in the environment'
+	assert_required_text "$siw_hook" 'For a qualifying decision, ask once'
+	assert_required_text "$siw_hook" 'Record it via `/trackbed:docs:adr`?'
+	assert_required_text "$siw_hook" 'On yes, follow the shared handoff rule'
+	assert_required_text "$OFFER" 'invoke `trackbed:docs:adr` with a decision title and short context summary'
+	assert_required_text "$OFFER" '`ADR WRITTEN` callout, repeat it unchanged at the top of your final message'
+}
+
+@test "the shared three-option offer distinguishes Skip from Defer" {
+	assert_required_text "$OFFER" '{hard_to_reverse_evidence}'
+	assert_required_text "$OFFER" '- label: "Author ADR"'
+	assert_required_text "$OFFER" '- label: "Skip"'
+	assert_required_text "$OFFER" '- label: "Defer"'
+	assert_required_text "$OFFER" 'Offer each decision once unless the user picks `Defer` and the same decision resurfaces in a later workflow step.'
+	assert_required_text "$OFFER" '`Skip` suppresses re-offers for the rest of the session.'
 }
 
 @test "adr pre-flight reads repository signals before falling back to defaults" {
@@ -81,27 +105,22 @@ setup() {
 	grep -qF 'A run nobody requested must also pass the stricter test in step 1.' "$SKILL"
 }
 
-@test "every copy of the three-criterion test names the same criteria" {
+@test "adr authoring and the shared offer preserve their eligibility rules" {
 	for file in "$SKILL" "$OFFER"; do
 		grep -qF -- '- **Hard to reverse** — undoing it later would be costly or destructive.' "$file"
 		grep -qF -- '- **Surprising without context** — a future maintainer would reasonably ask "why this?" and not be able to infer the answer from the code alone.' "$file"
-		grep -qF -- '- **Result of a real tradeoff** — a credible alternative was rejected for a stated reason.' "$file"
 	done
-	grep -qF 'offer `/trackbed:docs:adr` only when all three criteria are true:' "$INTERVIEW_REFS/interview-operations.md"
-	grep -qF 'Offer once when all three are true:' "$INTERVIEW_REFS/probing-techniques.md"
-	for ref in "$INTERVIEW_REFS/interview-operations.md" "$INTERVIEW_REFS/probing-techniques.md"; do
-		grep -qF '1. The decision is hard to reverse.' "$ref"
-		grep -qF '2. It would be surprising later without context.' "$ref"
-		grep -qF '3. It came from a real tradeoff, not a default.' "$ref"
-	done
+	assert_required_text "$SKILL" '- **Result of a real tradeoff** — a credible alternative was rejected for a stated reason.'
+	assert_required_text "$OFFER" '- **Result of a real tradeoff** — a credible alternative was rejected for a stated reason.'
+	assert_required_text "$OFFER" 'The decision must meet **all three** criteria.'
+	assert_required_text "$OFFER" 'For either discovery interview profile, a real tradeoff driving the decision satisfies the third criterion.'
+	assert_required_text "$OFFER" 'A default choice alone does not count as a tradeoff.'
 }
 
-@test "adr skill keeps original wording, source rationales, and step count accurate" {
+@test "adr skill keeps original wording and source rationales accurate" {
 	! grep -qiF "Don't delete old ADRs" "$SKILL" || false
 	! grep -qF 'They capture historical context.' "$SKILL" || false
 	grep -qF 'Keep every ADR in the directory once it is written, including SUPERSEDED and DEPRECATED ones.' "$SKILL"
-	grep -qF 'which runs its own six-step authoring workflow' "$OFFER"
-	! grep -qF '5-step' "$OFFER" || false
 	! grep -qF 'drafting markers' "$SOURCES" || false
 	! grep -qF '(discovery, refactor)' "$SOURCES" || false
 }

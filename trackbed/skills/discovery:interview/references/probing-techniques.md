@@ -102,17 +102,11 @@ Questions about the user's own problem, users, and priorities continue normally;
 
 ## ADR-Offer Hook
 
-Use this hook only for the evidence-confidence profile. The topic-coverage profile uses the interaction and Skip/Defer behavior in `interview-operations.md`.
+Use this hook for the evidence-confidence profile. For topic coverage, follow the ADR-offer hook in `interview-operations.md`.
 
-After each resolved decision, evaluate the ADR test. Offer `/trackbed:docs:adr` only when it is installed in the environment; otherwise skip the hook silently.
+After each resolved decision, read `{adr-offer-reference}` and apply its eligibility test. Offer `/trackbed:docs:adr` only when it is installed in the environment; otherwise skip the hook silently.
 
-Offer once when all three are true:
-
-1. The decision is hard to reverse.
-2. It would be surprising later without context.
-3. It came from a real tradeoff, not a default.
-
-Prompt once: "This looks ADR-worthy because it is hard to reverse, surprising without context, and tradeoff-driven. Record it via `/trackbed:docs:adr`?" On yes, invoke `trackbed:docs:adr` with a decision title and short context summary as its arguments, and repeat its `ADR WRITTEN` callout at the top of your final message. Do not author the ADR inside this skill.
+For a qualifying decision, ask once: "This looks ADR-worthy because it is hard to reverse, surprising without context, and tradeoff-driven. Record it via `/trackbed:docs:adr`?" On yes, follow the shared handoff rule.
 
 ## Coverage Mode Loop
 

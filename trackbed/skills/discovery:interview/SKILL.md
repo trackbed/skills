@@ -238,6 +238,8 @@ In either profile, when the user lacks the background to judge an area (they say
 
 For topic coverage, use `references/interview-operations.md` for round structure, adaptive follow-up behavior, the ADR-offer hook, progress tracking, and completion criteria. For evidence confidence, use the round and answer-processing contracts in `references/probing-techniques.md` and the stop rules in `references/confidence-framework.md`. In either profile, synthesize answers before the next round and stop according to the active profile rather than mixing thresholds.
 
+Resolve `${CLAUDE_PLUGIN_ROOT}/shared/architecture/references/inline-offer-pattern.md` as `{adr-offer-reference}` for the active profile’s ADR-offer hook.
+
 ## Step 5: Output Plan Document
 
 In SIW mode, skip the standalone steps below and follow **Synthesize SIW Artifacts** and **Optional Apply** in `references/siw-mode.md`.

@@ -16,7 +16,7 @@
   "debug-root-cause-guidance.bats": 12,
   "decision-request-guidance.bats": 91,
   "discovery-delegation-guidance.bats": 50,
-  "docs-adr-guidance.bats": 66,
+  "docs-adr-guidance.bats": 56,
   "docs-review-guidance.bats": 37,
   "docs-track-rejected-enhancements-guidance.bats": 26,
   "experience-quality-guidance.bats": 9,

@@ -56,37 +56,7 @@ Do not just check boxes. The goal is understanding, not coverage. If the remaini
 
 ## ADR-offer hook
 
-After each resolved decision, offer `/trackbed:docs:adr` only when all three criteria are true:
-
-1. The decision is hard to reverse.
-2. It would be surprising later without context.
-3. It came from a real tradeoff, not a default.
-
-Surface the offer via AskUserQuestion with this payload, replacing each `{...}` evidence placeholder with a concrete one-line reason from the interview:
-
-```yaml
-AskUserQuestion
-header: "ADR offer"
-question: |
-  This decision looks ADR-worthy:
-  - Hard to reverse: {hard_to_reverse_evidence}
-  - Surprising without context: {surprising_without_context_evidence}
-  - Result of a real tradeoff: {real_tradeoff_evidence}
-
-  Record as an ADR?
-options:
-  - label: "Author ADR"
-    description: "Invoke /trackbed:docs:adr now"
-  - label: "Skip"
-    description: "Don't author, and don't ask again about this decision"
-  - label: "Defer"
-    description: "Don't author now; allow re-offer if the decision recurs"
-multiSelect: false
-```
-
-Prompt at most once per decision: track which decisions have already been offered in the current session (by title or stable identifier) and do not re-offer them. `Skip` and `Defer` differ here: `Skip` suppresses re-offers of that decision for the lifetime of the session; `Defer` allows a re-offer only if the same decision resurfaces in a later workflow step.
-
-On "Author ADR", invoke `trackbed:docs:adr` with a decision title and short context summary as its arguments, and repeat its `ADR WRITTEN` callout at the top of your final message. Do not author the ADR inside this skill.
+After each resolved decision, read `{adr-offer-reference}` and apply its eligibility test. If the decision qualifies, use its three-option offer with evidence from the interview, session tracking, and handoff rule.
 
 ## Progress tracking
 

@@ -268,4 +268,4 @@ Tailor `Undo` to the actual changes: name the files this run created and the exa
 
 ## Inline-offer pattern (for other skills)
 
-Skills that resolve decisions during their own workflow (discovery interviews, refactor explorations, architecture critiques) can surface an ADR opportunity and hand off here rather than authoring inline. The offer contract — the three-criterion test, the canonical offer message, the handoff rule, and session de-duplication — lives in `references/inline-offer-pattern.md`. Read it only when implementing that handoff in another skill.
+Skills that resolve decisions during their workflow can offer to hand them off here. When implementing or making that offer, read `${CLAUDE_PLUGIN_ROOT}/shared/architecture/references/inline-offer-pattern.md` for the eligibility test, offer message, handoff, and session tracking.
