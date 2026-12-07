@@ -61,6 +61,25 @@ teardown() {
   [[ "$output" == *"refusing branch-controlled review state"* ]] || false
 }
 
+@test "scope helper reports a missing or non-executable collector" {
+  mkdir -p "$TMP_DIR/plugin/scripts/lib"
+  cp "$SCOPE_HELPER" "$TMP_DIR/plugin/scripts/lib/review-scope.sh"
+  local collector
+  collector="$(cd "$TMP_DIR/plugin/scripts" && pwd -P)/collect-review-diff.sh"
+
+  for collector_state in missing non-executable; do
+    if [ "$collector_state" = non-executable ]; then
+      touch "$collector"
+    fi
+    run bash -c '
+      source "$1"
+      collect_review_scope --strict
+    ' _ "$TMP_DIR/plugin/scripts/lib/review-scope.sh"
+    [ "$status" -eq 1 ]
+    [ "$output" = "Review-diff collector is missing or not executable: $collector" ]
+  done
+}
+
 @test "scope helper propagates collection and incomplete-field failures and removes temporary files" {
   mkdir -p "$TMP_DIR/plugin/scripts/lib" "$TMP_DIR/fields"
   cp "$SCOPE_HELPER" "$TMP_DIR/plugin/scripts/lib/review-scope.sh"

@@ -31,11 +31,7 @@ Accept only `--base <branch>` and the optional sentinel `--intent <text>`:
 Use the shared plugin script to resolve the base and collect committed and local changes. `--stack-context` scopes an unsubmitted or stale gh-stack layer to its parent, with explicit `--base` taking precedence. `--exclude-review-artifacts` drops generated review reports. A fetch failure stops the workflow with the helper's stderr message.
 
 ```bash
-[ -x "${CLAUDE_PLUGIN_ROOT:-}/scripts/collect-review-diff.sh" ] || {
-  echo "collect-review-diff.sh not found under CLAUDE_PLUGIN_ROOT; stop." >&2
-  exit 1
-}
-COLLECT_ARGS=(--strict --format nul --exclude-review-artifacts --stack-context)
+COLLECT_ARGS=(--strict --exclude-review-artifacts --stack-context)
 [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && COLLECT_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
 
 source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh" || exit 1

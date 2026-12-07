@@ -23,11 +23,7 @@ Accept only `--base <branch>`, at most once, followed by a non-flag value. Store
 Use the shared plugin script to resolve the base branch and merge base. `--stack-context` returns `STACK_CONTEXT`, which says whether the branch is one layer of a Pull Request stack, and diffs a gh-stack layer that has no open Pull Request, or that needs a restack, against the layers below it, so triage covers only this layer. The script runs in strict mode, so a fetch failure stops the workflow with its own stderr message.
 
 ```bash
-[ -x "${CLAUDE_PLUGIN_ROOT:-}/scripts/collect-review-diff.sh" ] || {
-  echo "collect-review-diff.sh not found under CLAUDE_PLUGIN_ROOT; stop." >&2
-  exit 1
-}
-COLLECT_ARGS=(--strict --format nul --stack-context)
+COLLECT_ARGS=(--strict --stack-context)
 [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && COLLECT_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
 
 source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh" || exit 1

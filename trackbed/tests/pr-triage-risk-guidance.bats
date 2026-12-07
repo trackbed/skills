@@ -21,7 +21,7 @@ setup() {
 }
 
 @test "triage risk resolves the base with the shared collector and triages committed work only" {
-  grep -qF 'COLLECT_ARGS=(--strict --format nul --stack-context)' "$SKILL"
+  grep -qF 'COLLECT_ARGS=(--strict --stack-context)' "$SKILL"
   grep -qF 'collect_review_scope "${COLLECT_ARGS[@]}" || exit 1' "$SKILL"
   grep -qF 'Triage covers committed work only, because committed work is what a Pull Request carries.' "$SKILL"
   grep -qF 'git rev-list --count "$MERGE_BASE"..HEAD' "$SKILL"

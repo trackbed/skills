@@ -289,7 +289,7 @@ MD
 
 	run grep -rl '\${CLAUDE_PLUGIN_ROOT' "$plugin_root/skills" --include='*.md'
 	[ "$status" -eq 1 ]
-	run grep -c 'plugins/cache/trackbed/trackbed/'"$PLUGIN_VERSION"'/scripts/collect-review-diff.sh' "$plugin_root/skills/pr:code-review/SKILL.md"
+	run grep -F 'plugins/cache/trackbed/trackbed/'"$PLUGIN_VERSION"'/scripts/lib/review-scope.sh' "$plugin_root/skills/pr:code-review/SKILL.md"
 	[ "$status" -eq 0 ]
 	[ ! -e "$out/AGENTS.md" ]
 }

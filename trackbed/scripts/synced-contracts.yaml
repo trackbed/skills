@@ -320,6 +320,10 @@
       "name": "pr-review-collect-review-diff-nul-block",
       "extract_regex": "(?m)(source \"\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/lib/review-scope\\.sh\" \\|\\| exit 1\\s*collect_review_scope \"\\$\\{COLLECT_ARGS\\[@\\]\\}\" \\|\\| exit 1)",
       "normalizer": "linewise",
+      "inventory": {
+        "glob": "trackbed/skills/**/*.md",
+        "marker": "collect_review_scope \"${COLLECT_ARGS[@]}\""
+      },
       "paths": [
         "trackbed/skills/pr:code-review/SKILL.md",
         "trackbed/skills/pr:product-review/SKILL.md",
@@ -329,7 +333,10 @@
         "trackbed/skills/pr:gut-check/SKILL.md",
         "trackbed/skills/pr:hindsight/SKILL.md",
         "trackbed/skills/pr:triage-risk/SKILL.md",
-        "trackbed/skills/debug:find-sibling-bugs/SKILL.md"
+        "trackbed/skills/debug:find-sibling-bugs/SKILL.md",
+        "trackbed/skills/qa/references/diff-scope.md",
+        "trackbed/skills/test:audit/SKILL.md",
+        "trackbed/skills/code:breakdown-findings/references/split-mode.md"
       ]
     },
     {
@@ -740,7 +747,7 @@
         "set `LOOP_MODE=true` and remove that flag",
         "If `--base <branch>` flag",
         "If `--parallel` appears anywhere in `$ARGUMENTS`",
-        "COLLECT_ARGS=(--strict --format nul --stack-context)",
+        "COLLECT_ARGS=(--strict --stack-context)",
         "collect_review_scope \"${COLLECT_ARGS[@]}\" || exit 1",
         "source \"${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh\" || exit 1"
       ]

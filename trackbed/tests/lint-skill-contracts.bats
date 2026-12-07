@@ -297,35 +297,36 @@ contracts = {
     for entry in registry["text_contracts"]
 }
 contract_name = "pr-review-collect-review-diff-nul-block"
-shared_args = ["--strict", "--format", "nul"]
+legacy_nul = ["--format", "nul"]
 # Review producers opt into stack context; the other consumers read an empty field.
-review_args = [*shared_args, "--stack-context"]
 expected_args = {
-    "trackbed/skills/pr:code-review/SKILL.md": review_args,
-    "trackbed/skills/pr:product-review/SKILL.md": review_args,
-    "trackbed/skills/code:copy-review/SKILL.md": shared_args,
-    "trackbed/skills/pr:convention-review/SKILL.md": review_args,
+    "trackbed/skills/pr:code-review/SKILL.md": ["--strict", "--stack-context"],
+    "trackbed/skills/pr:product-review/SKILL.md": ["--strict", *legacy_nul, "--stack-context"],
+    "trackbed/skills/code:copy-review/SKILL.md": ["--strict", *legacy_nul],
+    "trackbed/skills/pr:convention-review/SKILL.md": ["--strict", *legacy_nul, "--stack-context"],
     "trackbed/skills/pr:overengineering-review/SKILL.md": [
-        *review_args,
+        "--strict",
+        *legacy_nul,
+        "--stack-context",
         "--exclude-review-artifacts",
         "--require-local-artifact",
         "OVERENGINEERING_REVIEW_OVERVIEW.md",
     ],
     "trackbed/skills/pr:gut-check/SKILL.md": [
-        *shared_args,
+        "--strict",
         "--exclude-review-artifacts",
         "--stack-context",
     ],
     "trackbed/skills/pr:hindsight/SKILL.md": [
-        *shared_args,
+        "--strict",
         "--exclude-review-artifacts",
         "--stack-context",
     ],
-    "trackbed/skills/pr:triage-risk/SKILL.md": review_args,
-    "trackbed/skills/debug:find-sibling-bugs/SKILL.md": [
-        *shared_args,
-        "--exclude-review-artifacts",
-    ],
+    "trackbed/skills/pr:triage-risk/SKILL.md": ["--strict", "--stack-context"],
+    "trackbed/skills/debug:find-sibling-bugs/SKILL.md": ["--strict", "--exclude-review-artifacts"],
+    "trackbed/skills/qa/references/diff-scope.md": ["--strict"],
+    "trackbed/skills/test:audit/SKILL.md": ["--strict"],
+    "trackbed/skills/code:breakdown-findings/references/split-mode.md": ["--tolerate-fetch-failure"],
 }
 expected_paths = list(expected_args)
 
@@ -345,6 +346,11 @@ if "pr-review-collect-review-diff-json-block" in contracts:
     raise SystemExit("legacy review-diff JSON contract still exists")
 if contract["paths"] != expected_paths:
     raise SystemExit(f"{contract_name} paths do not match the final consumer inventory")
+if contract.get("inventory") != {
+    "glob": "trackbed/skills/**/*.md",
+    "marker": 'collect_review_scope "${COLLECT_ARGS[@]}"',
+}:
+    raise SystemExit(f"{contract_name} must inventory scope calls in skills and their references")
 if len({extract(contract_name, relative) for relative in expected_paths}) != 1:
     raise SystemExit(f"{contract_name} contains divergent consumer blocks")
 
@@ -359,15 +365,16 @@ code_review_contract = next(
     for item in registry["required_file_contracts"]
     if item["name"] == "pr-code-review-invocation-shape"
 )
-if "COLLECT_ARGS=(--strict --format nul --stack-context)" not in code_review_contract["contains"]:
-    raise SystemExit("code-review required-text contract still expects legacy JSON")
+if "COLLECT_ARGS=(--strict --stack-context)" not in code_review_contract["contains"]:
+    raise SystemExit("code-review required-text contract must preserve strict and stack-context options")
 
 for consumer_path in expected_paths:
     consumer_text = (repo_root / consumer_path).read_text().replace("`", "")
+    override = "BASE_REF_ARG" if consumer_path == "trackbed/skills/test:audit/SKILL.md" else "BASE_BRANCH_OVERRIDE"
     collect_args = re.search(
         r"^[ \t]*COLLECT_ARGS=\((.*?)\)\n"
-        r'(?=[ \t]*\[ -n "\$\{BASE_BRANCH_OVERRIDE:-\}" \] '
-        r'&& COLLECT_ARGS\+=\(--base "\$BASE_BRANCH_OVERRIDE"\)$)',
+        rf'(?=[ \t]*\[ -n "\$\{{{override}:-\}}" \] '
+        rf'&& COLLECT_ARGS\+=\(--base "\${override}"\)$)',
         consumer_text,
         flags=re.MULTILINE | re.DOTALL,
     )

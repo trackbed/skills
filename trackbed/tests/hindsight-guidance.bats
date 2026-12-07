@@ -26,7 +26,7 @@ setup() {
 @test "hindsight collects scope with the shared review diff collector" {
   local skill="skills/pr:hindsight/SKILL.md"
 
-  assert_required_text "$skill" 'COLLECT_ARGS=(--strict --format nul --exclude-review-artifacts --stack-context)'
+  assert_required_text "$skill" 'COLLECT_ARGS=(--strict --exclude-review-artifacts --stack-context)'
   assert_required_text "$skill" 'collect_review_scope "${COLLECT_ARGS[@]}" || exit 1'
   assert_required_text "$skill" 'No changes detected against $BASE_REF'
 }
