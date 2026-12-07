@@ -261,9 +261,6 @@
       "trackbed/scripts/validate-archive-scope.py": [
         "trackbed/tests/plan-to-pr-validation.bats"
       ],
-      "trackbed/skills/code:plan-to-pr/scripts/validate-plan-state.py": [
-        "trackbed/tests/plan-to-pr-validation.bats"
-      ],
       "trackbed/skills/pr:github-review/scripts/check-submit-confirmation.py": [
         "trackbed/tests/github-review-guidance.bats"
       ],

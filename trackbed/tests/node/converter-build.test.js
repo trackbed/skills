@@ -318,6 +318,7 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
         "user-invocable: true",
         "---",
         '"${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh" --strict',
+        'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py" --help',
         '[ -x "${CLAUDE_PLUGIN_ROOT:-}/skills/demo-source/scripts/run.sh" ]',
         "Run /build-plugin:item-2.",
         "Use AskUserQuestion to ask about scope.",
@@ -387,16 +388,6 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
         await readText(path.join(__dirname, "../../scripts", filename)),
       );
     }
-    await writeFile(
-      path.join(demoSource, "scripts", "validate-plan-state.py"),
-      await readText(
-        path.join(
-          __dirname,
-          "../../skills/code:plan-to-pr/scripts/validate-plan-state.py",
-        ),
-      ),
-    );
-
     const plugin = await loadClaudePlugin(pluginRoot);
     const bundle = convertClaudeToCodex(plugin, {
       sharedRuntime: {
@@ -464,6 +455,11 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
         `[ -x "${rootExpression}/skills/demo:run/scripts/run.sh" ]`,
       ),
     );
+    assert.ok(
+      skill.includes(
+        `python3 "${rootExpression}/scripts/plan_archive.py" --help`,
+      ),
+    );
     assert.doesNotMatch(skill, /AskUserQuestion|CLAUDE_PLUGIN_ROOT/);
     assert.match(skill, /Run \$build-plugin:item-2\./);
     const notes = await readText(
@@ -527,14 +523,9 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
     );
     for (const { entrypoint, description, usage } of [
       {
-        entrypoint: path.join(
-          "skills",
-          "demo:run",
-          "scripts",
-          "validate-plan-state.py",
-        ),
+        entrypoint: path.join("scripts", "plan_archive.py"),
         description: /Read-only validation for trackbed:code:plan-to-pr intake/,
-        usage: /^usage: validate-plan-state\.py /,
+        usage: /^usage: plan_archive\.py /,
       },
       {
         entrypoint: path.join("scripts", "validate-archive-scope.py"),

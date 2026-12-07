@@ -3,6 +3,10 @@
 load 'test_helper/common'
 
 @test "generated plan-to-PR enforces dependency drift scope and artifact isolation" {
+	local skill="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/SKILL.md"
+	assert_required_text "$skill" 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py"'
+	assert_required_text "$skill" 'Rerun `${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py` against `{active-plan}` with the same flags.'
+
 	run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
@@ -56,7 +60,6 @@ load 'test_helper/common'
 		    grep -qF "matching index row starts at \`TODO\`" "$generation_checks"
 	    grep -qF "Preserve exactly one opening metadata field" "$plan_requirements"
 	    grep -qF "Every generated plan and \`PR_PLAN_INDEX.md\` contains exactly one opening metadata field" "$generation_checks"
-    grep -qF "scripts/validate-plan-state.py" "$skill"
     grep -qF "Capture stdout as JSON. Never \`eval\`, source, or render it as shell code." "$skill"
 	grep -qF "reject every other user-supplied flag, including \`--repo-root\` and \`--allow-worktree-drift\`" "$skill"
 	grep -qF "without forwarding raw \`\$@\`" "$skill"

@@ -18,7 +18,7 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `code-outline.py` | `code:refactor-opportunities` | `tests/python/test_code_outline.py` |
 | `collect-review-diff.sh` | `pr:code-review`, `code:refactor-pass`, `test:audit`, `git:fixup`, `code:breakdown-findings` | `tests/review-diff-scripts.bats` |
 | `list-stack-worktrees.sh` | `pr:rebase`, `pr:stack` | `tests/list-stack-worktrees.bats` |
-| `plan_archive.py` | `code:plan-to-pr` (through its `validate-plan-state.py`) | `tests/plan-to-pr-validation.bats` |
+| `plan_archive.py` | `code:plan-to-pr` intake and archive revalidation, `validate-archive-scope.py` | `tests/plan-to-pr-validation.bats` |
 | `pr-artifacts.py` | `pr:create` | `tests/python/test_pr_artifacts.py` |
 | `pr-evidence.py` | `pr:create`, `pr:generate-description` | `tests/python/test_pr_evidence.py` |
 | `pr-publish-guard.py` | `pr:create`, and `linear:issue-to-pr` and `code:plan-to-pr` through the PR shipping contract; the `guard-pr-create` hook reads its state | `tests/python/test_pr_publish_guard.py` |
