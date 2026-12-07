@@ -529,6 +529,13 @@ class TranscriptsTests(unittest.TestCase):
             self.assertEqual(actual, [prompt, padding])
             scanned = sum(call.args[2] - call.args[1] for call in whitespace.fullmatch.call_args_list)
             self.assertLess(scanned, 3 * len(reminder))
+            block_start = len(prompt) + 1
+            prefixes = [
+                call
+                for call in whitespace.match.call_args_list
+                if call.args[1:] == (block_start, block_start + len(reminder))
+            ]
+            self.assertEqual(len(prefixes), 1)
 
     def test_fence_recovery_ignores_wrapper_openers_in_comments_and_inline_code(self):
         suffix = "\n\n~~~xml\n</system-reminder>\n\n<task-notification>Keep this sample.</task-notification>\n~~~"
@@ -542,17 +549,65 @@ class TranscriptsTests(unittest.TestCase):
 
     def test_fence_attached_wrapper_close_takes_precedence_over_user_example(self):
         host = "<local-command-stdout>\n~~~text\nHost sample.\n~~~</local-command-stdout>"
-        prompt = (
-            "\n\n/trackbed:qa Review the notes.\n\n"
-            "```xml\n<local-command-stdout>\nUser sample.\n</local-command-stdout>\n```"
+        examples = (
+            "```xml\n<local-command-stdout>\nUser sample.\n</local-command-stdout>\n```",
+            "~~~\n</local-command-stdout>\n~~~",
+            "~~~\n<local-command-stdout>\nUser sample.\n</local-command-stdout>\n~~~",
         )
-        self.assertEqual(transcripts.strip_host_wrappers(host + prompt).strip(), prompt.strip())
-        self.assertEqual(transcripts.strip_host_wrappers_from_blocks([host, prompt]), ["", prompt])
+        for sample in examples:
+            with self.subTest(sample=sample):
+                prompt = "\n\n/trackbed:qa Review the notes.\n\n" + sample
+                self.assertEqual(transcripts.strip_host_wrappers(host + prompt).strip(), prompt.strip())
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([host, prompt]), ["", prompt])
+
+    def test_wrapper_close_uses_native_block_end_or_independent_user_fence(self):
+        start = "<local-command-stdout>\n~~~xml\nHost only."
+        close = "</local-command-stdout>"
+        sample = "\n\n~~~python\nprint(1)\n~~~"
+        prompt = "/trackbed:qa Review the notes." + sample
+        for ending in ("\n", ""):
+            with self.subTest(ending=ending):
+                preamble = start + ending + close
+                separator = "\n" if ending else "\n\n"
+                self.assertEqual(transcripts.strip_host_wrappers(preamble + separator + prompt).strip(), prompt)
+                blocks = [preamble + "   ", "Review the notes." + sample]
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks(blocks), ["   ", blocks[1]])
+
+        nested = start + " " + close + "\n\n/trackbed:ignored Host-only example.\n" + close
+        self.assertEqual(transcripts.strip_host_wrappers(nested + "\n\n" + prompt).strip(), prompt)
+
+        preamble = start + close
+        typed = "\n\n" + prompt + f"\n\n<!--\n{close}\n-->"
+        self.assertEqual(transcripts.strip_host_wrappers(preamble + typed).strip(), typed.strip())
+        self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, typed]), ["", typed])
+
+    def test_recovery_classifies_shared_fence_lines_once(self):
+        prompt = "\n\n/trackbed:qa Review the notes."
+        padding = " " * 8000
+        cases = (
+            (
+                "<system-reminder>\n~~~~xml\n"
+                + "</system-reminder>\n\n<task-notification>Literal example</task-notification>\n" * 200,
+                "~~~text " + padding + "x\n~~~~\n</system-reminder>",
+            ),
+            (
+                "<system_instruction>\n~~~xml\n" + "~~~</system_instruction>\nHost-only notes.\n" * 200 + "~~~\n\n",
+                "~~~" + padding + "\n~~~\n</system_instruction>",
+            ),
+        )
+        for prefix, suffix in cases:
+            with self.subTest(host=prefix.splitlines()[0]):
+                with patch.object(transcripts, "_fence_line", wraps=transcripts._fence_line) as fence_line:
+                    self.assertEqual(transcripts.strip_host_wrappers(prefix + suffix + prompt).strip(), prompt.strip())
+                    parses = [call for call in fence_line.call_args_list if call.args[1] == len(prefix)]
+                    self.assertEqual(len(parses), 1)
 
     def test_host_wrappers_can_touch_blockquoted_text(self):
         prompt = "\n\n/trackbed:qa Check the result."
         for tag in ("system_instruction", "local-command-stdout"):
             wrapper = f"<{tag}>Header.\n> Host-only quoted payload.</{tag}>"
+            self.assertEqual(transcripts.strip_host_wrappers(wrapper + prompt).strip(), prompt.strip())
+            wrapper = f"<{tag}>Header.\n> Explain the marker (<{tag}>).\n> Host-only quoted payload.</{tag}>"
             self.assertEqual(transcripts.strip_host_wrappers(wrapper + prompt).strip(), prompt.strip())
 
         quote = "> Keep quoted text."
@@ -596,6 +651,19 @@ class TranscriptsTests(unittest.TestCase):
         self.assertEqual(transcripts.strip_host_wrappers(first + second), second)
 
         host = f"<system_instruction>Header.\n<!-- `Label.\n{close}\n/trackbed:qa Host example.\n-->`.\n{close}"
+        self.assertEqual(transcripts.strip_host_wrappers(host + second), second)
+
+        for ending in ("Host-only notes `html -->`", "Host-only notes `\n-->\n`"):
+            host = f"<system_instruction>\n<!-- Label.\n{close}\n\n{ending}\nHost tail.\n{close}"
+            self.assertEqual(transcripts.strip_host_wrappers(host + second), second)
+            self.assertEqual(transcripts.strip_host_wrappers_from_blocks([host, second]), ["", second])
+
+        host = f"<system_instruction>To start an HTML comment, type <!--\n{close}"
+        second = "\n\n/trackbed:qa Check the revised page.\n\n<!-- user comment -->"
+        self.assertEqual(transcripts.strip_host_wrappers(host + second), second)
+        self.assertEqual(transcripts.strip_host_wrappers_from_blocks([host, second]), ["", second])
+
+        host = f"<system_instruction>\n<!--\n{close}\n\nHost only. Show <!-- here\n-->\n{close}"
         self.assertEqual(transcripts.strip_host_wrappers(host + second), second)
 
     def test_legacy_and_framed_closes_respect_the_prompt_separator(self):
