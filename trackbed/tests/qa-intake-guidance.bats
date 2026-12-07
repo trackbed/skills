@@ -37,12 +37,14 @@ setup() {
 
   grep -qF "modify pre-existing tickets" "$SKILL"
   grep -qF "update only the just-created parent issue to add child links" "$SKILL"
-  grep -qF "surface the partial state in the completion summary" "$SKILL"
+  grep -qF "On failure, stop the SIW create path and use the shared publication procedure's recovery steps" "$SKILL"
+  assert_required_text shared/siw/references/issue-publication.md 'Report partial writes and helper errors'
+  assert_required_text shared/siw/references/issue-publication.md "Include unresolved partial writes and recovery blockers in the calling skill's completion summary"
   grep -qF "the only permitted correction is the already-authorized child-link finalization" <<<"$verification"
   grep -qF "surface every other mismatch as partial state with recovery guidance" <<<"$verification"
 }
 
 @test "qa intake writes READY in both SIW publication views" {
   assert_required_text "$SKILL" '**Status:** READY | **Priority:**'
-  assert_required_text "$SKILL" 'add `G-{NNN}` with status `READY`'
+  assert_required_text shared/siw/references/tracker-schema.md 'add a `READY` row to `## General` for a `G` ID'
 }
