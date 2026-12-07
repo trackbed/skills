@@ -8,7 +8,6 @@ const path = require("path");
 
 const ERROR_CAUSE_DEPTH_LIMIT = 5;
 const MARKETPLACE_DIR_NAME = ".trackbed-plugin-marketplaces";
-const COMMON_OPTIONS = ["to"];
 const COMMAND_OPTIONS = {
   build: ["out"],
   install: ["codex-home", "marketplace-dir"],
@@ -131,7 +130,6 @@ async function runStats(parsed) {
  * @returns {Promise<CodexBundle>}
  */
 async function loadCodexBundle(parsed, { forBuild = false } = {}) {
-  resolveTargetName(parsed);
   const pluginInput = parsed._[0] ?? process.cwd();
   const {
     convertClaudeToCodex,
@@ -229,18 +227,9 @@ function resolveMarketplaceRoot(parsed, codexHome, bundle) {
   );
 }
 
-/** @param {ParsedArgs} parsed */
-function resolveTargetName(parsed) {
-  const targetName = String(parsed.to ?? "codex");
-  if (targetName !== "codex") {
-    throw new Error(`Unknown target: ${targetName}`);
-  }
-  return targetName;
-}
-
 /** @param {string} command @param {ParsedArgs} parsed @param {string[]} allowed */
 function validateOptions(command, parsed, allowed) {
-  const allowedKeys = new Set(["_", ...COMMON_OPTIONS, ...allowed]);
+  const allowedKeys = new Set(["_", ...allowed]);
   const unsupported = Object.keys(parsed).find((key) => !allowedKeys.has(key));
   if (unsupported) {
     throw new Error(`${command} does not support --${unsupported}.`);
@@ -314,7 +303,6 @@ Options:
   --marketplace-dir <dir> Generated marketplace location
                           (default: <codex-home>/${MARKETPLACE_DIR_NAME}/<plugin>)
   --json                  (stats) print JSON instead of key=value lines
-  --to codex              Accepted for compatibility; codex is the only target
 
 --json also accepts =true or =false (or 1/0, yes/no).
 
