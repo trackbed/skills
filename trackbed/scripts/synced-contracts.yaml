@@ -2148,6 +2148,8 @@
           "trackbed/scripts/**/*.js",
           "trackbed/scripts/**/*.py",
           "trackbed/scripts/**/*.sh",
+          "trackbed/shared/*/assets/**/*.js",
+          "trackbed/shared/*/assets/**/*.sh",
           "trackbed/skills/*/assets/**/*.js",
           "trackbed/skills/*/assets/**/*.sh",
           "trackbed/skills/*/scripts/**/*.js",
@@ -2168,6 +2170,7 @@
           "trackbed/scripts/run-skillspector.sh": 644,
           "trackbed/scripts/siw-issue-reservation.sh": 1772,
           "trackbed/scripts/skill-usage.js": 915,
+          "trackbed/shared/visual/assets/report-runtime.js": 2257,
           "trackbed/skills/session:automate-repeats/scripts/extract-metadata.py": 540,
           "trackbed/skills/visual:decisions/assets/decisions.js": 1340
         },
