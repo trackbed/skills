@@ -105,6 +105,7 @@ class SessionSignalsTests(unittest.TestCase):
                     for tag in ("local-command-stdout", "local-command-stderr", "local-command-caveat")
                 ),
                 user("<local-command-stderr>Command stopped before returning."),
+                user("<local-command-stderr>Unfinished output.\n<system-reminder>Host note.</system-reminder>"),
                 user("injected context", isMeta=True),
                 user("background notice", promptSource="system"),
                 user("subagent prompt", isSidechain=True),
@@ -118,6 +119,16 @@ class SessionSignalsTests(unittest.TestCase):
         self.assertEqual(prompts["interrupts"], 1)
         self.assertEqual(prompts["slash_commands"], 1)
         self.assertEqual(prompts["median_first_prompt_chars"], len("Add a login form with validation"))
+
+    def test_literal_local_command_tag_after_host_output_counts_as_prompt(self) -> None:
+        prompt = "<local-command-stderr> is a tag I saw in the log. Explain it."
+        frames = (
+            "<system_instruction>\nWorkspace setup.\n</system_instruction>",
+            "<local-command-stderr>Previous output.</local-command-stderr>",
+        )
+        for frame in frames:
+            self.write_claude([user(f"{frame}\n\n{prompt}")])
+        self.assertEqual(self.run_signals()[0]["prompts"]["total"], 2)
 
     def test_checks_after_the_last_edit_mark_a_session_verified(self) -> None:
         self.write_claude([tool_use("e1", "Edit"), tool_use("b1", "Bash", command="npm test"), tool_use("e2", "Write")])

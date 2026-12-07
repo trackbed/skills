@@ -334,6 +334,29 @@ class TranscriptsTests(unittest.TestCase):
                 self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt, truncated=True), prompt)
                 self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
 
+    def test_recovery_covers_all_adjacent_wrappers_and_their_complete_fences(self):
+        close = "</system_instruction>"
+        prompt = "\n\nReview the release notes."
+        for bodies in (
+            ("~~~md", "Second host frame.", "~~~xml\nThird host example.\n~~~"),
+            ("~~~md", f"```xml\n~~~xml\n{close}\nHost example.\n~~~\n```"),
+        ):
+            with self.subTest(bodies=bodies):
+                frames = "\n\n".join(f"<system_instruction>\n{body}\n{close}" for body in bodies)
+                self.assertEqual(transcripts.strip_host_wrappers(frames + prompt), prompt)
+                self.assertEqual(transcripts.strip_host_wrappers(frames + prompt, truncated=True), prompt)
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([frames, prompt]), ["", prompt])
+
+    def test_recovery_preserves_a_complete_wide_host_fence_and_a_later_user_literal(self):
+        close = "</system_instruction>"
+        preamble = f"<system_instruction>\n~~~~\nExample\n~~~\n{close}\nHost notes.\n~~~~\n{close}"
+        prompt = f"\n\nReview this.\n\n~~~~\nExample\n~~~\n{close}\nMore\n~~~~"
+        self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt, truncated=True), prompt)
+
+        preamble = f"<system_instruction>\n~~~md\n{close}"
+        prompt = f"\n\nReview the notes.\n\n~~~\nExample\n~~~\n\nThe recorded delimiter is\n{close}\nWhat is it?"
+        self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
+
     def test_nested_host_wrapper_after_a_literal_unpaired_opener(self):
         first = "<system-reminder>Illustrate a bare <system-reminder> opener</system-reminder>\n"
         second = "<system-reminder><system-reminder>Inner context</system-reminder>Outer context</system-reminder>\n"
@@ -371,6 +394,8 @@ class TranscriptsTests(unittest.TestCase):
             f"10. Example\n    > {close}",
             f"- > {close}",
             f"Example closing tag ({close}) shown in prose.",
+            rf"Show \`{close}\` in prose.",
+            f"The delimiter is **{close}** in this example.",
         ):
             with self.subTest(example=example):
                 prefix = f"<system_instruction>\n{example}\nHost-only context."
@@ -412,6 +437,13 @@ class TranscriptsTests(unittest.TestCase):
                 wrapped = f"<system_instruction>\n{close} {example}\nHost context.\n{close}{prompt}"
                 self.assertEqual(transcripts.strip_host_wrappers(wrapped), prompt)
 
+        legacy = f"<system_instruction>\n{close} is the closing tag.\nHost-only notes.{close}"
+        self.assertEqual(transcripts.strip_host_wrappers(legacy + "\n" + prompt), "\n" + prompt)
+
+        compact = f"<system_instruction>Mention <system_instruction> as a tag.\n{close}"
+        prompt = f"\n/trackbed:qa Explain this marker:\n{close}\n\nKeep this."
+        self.assertEqual(transcripts.strip_host_wrappers(compact + prompt), prompt)
+
     def test_escaped_local_wrapper_markers_cannot_consume_a_prompt(self):
         host = "<local-command-stderr>Quote \\<local-command-stderr>.</local-command-stderr>"
         prompt = "\n/trackbed:qa Check this.\n\\</local-command-stderr>\nKeep this."
@@ -427,11 +459,24 @@ class TranscriptsTests(unittest.TestCase):
     def test_literal_wrapper_tags_with_backticks_preserve_the_prompt(self):
         for prompt in (
             "An unmatched ` before `<system-reminder>` or `</system-reminder>`.",
+            "An unmatched ` before `<system-reminder>example</system-reminder>`.",
             r"Explain \`<system-reminder>\` and \`</system-reminder>\` as literal tags.",
         ):
             with self.subTest(prompt=prompt):
                 preamble = "<system_instruction>\nWorkspace setup.\n</system_instruction>\n\n"
                 self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), "\n\n" + prompt)
+
+        for payload in ("Host-only notes.", "`Host-only notes.`"):
+            prompt = f"Explain `x`<system-reminder>{payload}</system-reminder> and `y`."
+            self.assertEqual(transcripts.strip_host_wrappers(prompt), "Explain `x`  and `y`.")
+
+    def test_trailing_reminder_can_mention_a_bare_opener(self):
+        prompt = "Review the release notes."
+        for reminder in (
+            "<system-reminder>Host example uses <system-reminder> as a bare tag.</system-reminder>",
+            "<system-reminder><system-reminder>Nested notes</system-reminder>Then host text</system-reminder>",
+        ):
+            self.assertEqual(transcripts.strip_host_wrappers_from_blocks([prompt, reminder]), [prompt, ""])
 
     def test_nested_attached_close_and_backslash_inside_user_code(self):
         close = "</system_instruction>"
@@ -464,6 +509,19 @@ class TranscriptsTests(unittest.TestCase):
         with patch.object(transcripts, "_fence_line", wraps=transcripts._fence_line) as lines:
             self.assertEqual(transcripts.strip_host_wrappers(wrapped), prompt)
             self.assertLess(lines.call_count, 4 * 200)
+
+    def test_repeated_unmatched_markup_does_not_rescan_the_same_prefix(self):
+        prompt = "Explain the examples. " + "<system-reminder>literal " * 200
+        with patch.object(transcripts, "_WHITESPACE", wraps=transcripts._WHITESPACE) as whitespace:
+            self.assertEqual(transcripts.strip_host_wrappers(prompt), prompt)
+            self.assertEqual(whitespace.fullmatch.call_count, 1)
+
+        close = "</system_instruction>"
+        preamble = "<system_instruction>\n> Explain " + f"x{close} quoted text " * 200 + f"\n{close}"
+        suffix = "\n\nReview the release notes."
+        with patch.object(transcripts, "_QUOTE_LINE", wraps=transcripts._QUOTE_LINE) as quotes:
+            self.assertEqual(transcripts.strip_host_wrappers(preamble + suffix), suffix)
+            self.assertEqual(quotes.match.call_count, 1)
 
     def test_tool_calls_keep_names_inputs_and_ids(self):
         arguments = {"file_path": "src/example.py"}

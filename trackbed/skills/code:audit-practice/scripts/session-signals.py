@@ -40,7 +40,6 @@ from transcripts import (
     discover,
     iter_events,
     message_payload,
-    starts_with_local_command_output,
     strip_host_wrappers,
     tool_calls,
     user_text,
@@ -207,7 +206,7 @@ def parse_claude(lines: Iterable[str], diagnostics: TranscriptDiagnostics) -> Se
         if record.get("promptSource") == "system" or record.get("turnOrigin") in ("task_notification", "scheduled"):
             continue
         raw_text = "\n".join(user_text(record, "claude", strict=False)).strip()
-        text = strip_host_wrappers(raw_text).strip()
+        text = strip_host_wrappers(raw_text, ignore_incomplete_local_output=True).strip()
         command = patterns.COMMAND_NAME.search(text)
         if raw_text.startswith(patterns.INTERRUPT_PREFIX):
             session.counts["interrupts"] += 1
@@ -216,7 +215,7 @@ def parse_claude(lines: Iterable[str], diagnostics: TranscriptDiagnostics) -> Se
             session.counts["slash_commands"] += 1
             if ":" in command.group(1):
                 session.add_skill(command.group(1))
-        elif text and not raw_text.startswith("Caveat:") and not starts_with_local_command_output(text):
+        elif text and not raw_text.startswith("Caveat:"):
             session.add_prompt(text)
     return session
 
