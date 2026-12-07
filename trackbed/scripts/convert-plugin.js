@@ -72,12 +72,9 @@ async function runInstall(parsed) {
   const codexHome = resolveCodexHome(parsed);
   const bundle = await loadCodexBundle(parsed, { forBuild: true });
   const marketplaceRoot = resolveMarketplaceRoot(parsed, codexHome, bundle);
-  const {
-    buildCodexMarketplace,
-  } = require("./convert-plugin/codex-plugin-builder");
   const { registerCodexPlugin } = require("./convert-plugin/codex-cli");
 
-  await replaceMarketplace(marketplaceRoot, bundle, buildCodexMarketplace);
+  await replaceMarketplace(marketplaceRoot, bundle);
   const installed = await registerCodexPlugin({
     codexHome,
     codexPlugin: bundle.codexPlugin,
@@ -93,9 +90,12 @@ async function runUninstall(parsed) {
   const codexHome = resolveCodexHome(parsed);
   const bundle = await loadCodexBundle(parsed);
   const marketplaceRoot = resolveMarketplaceRoot(parsed, codexHome, bundle);
+  const {
+    assertReplaceableMarketplaceRoot,
+  } = require("./convert-plugin/codex-plugin-builder");
   const { unregisterCodexPlugin } = require("./convert-plugin/codex-cli");
 
-  await assertReplaceableMarketplaceRoot(marketplaceRoot, bundle);
+  await assertReplaceableMarketplaceRoot(marketplaceRoot, bundle.codexPlugin);
   await unregisterCodexPlugin({
     codexHome,
     codexPlugin: bundle.codexPlugin,
@@ -198,14 +198,13 @@ async function withAvailableSharedRuntime(bundle) {
  *
  * @param {string} marketplaceRoot
  * @param {CodexBundle} bundle
- * @param {typeof import("./convert-plugin/codex-plugin-builder").buildCodexMarketplace} buildCodexMarketplace
  */
-async function replaceMarketplace(
-  marketplaceRoot,
-  bundle,
-  buildCodexMarketplace,
-) {
-  await assertReplaceableMarketplaceRoot(marketplaceRoot, bundle);
+async function replaceMarketplace(marketplaceRoot, bundle) {
+  const {
+    assertReplaceableMarketplaceRoot,
+    buildCodexMarketplace,
+  } = require("./convert-plugin/codex-plugin-builder");
+  await assertReplaceableMarketplaceRoot(marketplaceRoot, bundle.codexPlugin);
   const stagingRoot = path.join(
     path.dirname(marketplaceRoot),
     `.trackbed-build-${randomUUID()}`,
@@ -216,50 +215,6 @@ async function replaceMarketplace(
     await fs.rename(stagingRoot, marketplaceRoot);
   } finally {
     await fs.rm(stagingRoot, { force: true, recursive: true });
-  }
-}
-
-/**
- * Only replace a directory this converter generated for the same marketplace,
- * or one that is empty or absent.
- *
- * @param {string} marketplaceRoot @param {CodexBundle} bundle
- */
-async function assertReplaceableMarketplaceRoot(marketplaceRoot, bundle) {
-  let entries;
-  try {
-    entries = await fs.readdir(marketplaceRoot);
-  } catch (error) {
-    if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return;
-    throw error;
-  }
-  if (entries.length === 0) return;
-  const {
-    MARKETPLACE_MANIFEST,
-    OWNERSHIP_MARKER,
-    OWNERSHIP_GENERATOR,
-  } = require("./convert-plugin/codex-plugin-builder");
-  const refusal = `Refusing to replace ${marketplaceRoot}: ownership could not be verified for ${bundle.codexPlugin.marketplaceName}. For an older install, remove its Codex marketplace registration and move its generated directory aside before retrying.`;
-  let metadataPath = path.join(marketplaceRoot, MARKETPLACE_MANIFEST);
-  let manifest;
-  let ownership;
-  try {
-    manifest = JSON.parse(await fs.readFile(metadataPath, "utf8"));
-    metadataPath = path.join(marketplaceRoot, OWNERSHIP_MARKER);
-    ownership = JSON.parse(await fs.readFile(metadataPath, "utf8"));
-  } catch (error) {
-    throw new Error(`${refusal} Could not read ${metadataPath}`, {
-      cause: error,
-    });
-  }
-  const owned =
-    ownership?.generatedBy === OWNERSHIP_GENERATOR &&
-    ownership?.markerVersion === 1 &&
-    ownership?.marketplaceName === bundle.codexPlugin.marketplaceName &&
-    ownership?.pluginName === bundle.codexPlugin.name &&
-    typeof ownership?.pluginVersion === "string";
-  if (!owned || manifest?.name !== bundle.codexPlugin.marketplaceName) {
-    throw new Error(refusal);
   }
 }
 

@@ -7,7 +7,6 @@ const path = require("path");
 const test = require("node:test");
 
 const {
-  MARKETPLACE_MANIFEST,
   buildCodexMarketplace,
 } = require("../../scripts/convert-plugin/codex-plugin-builder");
 const {
@@ -421,7 +420,25 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
     );
     assert.equal(built.skillCount, 7);
     assert.deepEqual(
-      JSON.parse(await readText(path.join(outputRoot, MARKETPLACE_MANIFEST))),
+      JSON.parse(
+        await readText(
+          path.join(outputRoot, ".trackbed-plugin-marketplace.json"),
+        ),
+      ),
+      {
+        generatedBy: "trackbed",
+        markerVersion: 1,
+        marketplaceName: "build-plugin",
+        pluginName: "build-plugin",
+        pluginVersion: "3.1.4",
+      },
+    );
+    assert.deepEqual(
+      JSON.parse(
+        await readText(
+          path.join(outputRoot, ".agents/plugins/marketplace.json"),
+        ),
+      ),
       {
         interface: { displayName: "build-plugin" },
         name: "build-plugin",
