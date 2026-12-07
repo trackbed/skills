@@ -24,6 +24,7 @@ create_usage_plugin_root() {
 	cp "$HOOK" "$plugin_root/hooks/skill-usage-stats.sh"
 	cp -R "$BATS_TEST_DIRNAME/../hooks/lib/run_hook.py" "$BATS_TEST_DIRNAME/../hooks/lib/hook_runtime" "$plugin_root/hooks/lib/"
 	cp "$SCRIPT" "$plugin_root/scripts/skill-usage.js"
+	# This fixture includes only the recorder's runtime dependencies.
 	cp "$BATS_TEST_DIRNAME/../scripts/lib/trackbed-runtime.js" "$plugin_root/scripts/lib/trackbed-runtime.js"
 }
 
