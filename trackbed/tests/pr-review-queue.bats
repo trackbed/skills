@@ -279,7 +279,7 @@ EOF
 	assert_json '.prs[0] | [.pr, .issue, .author, .size, .base, .defaultBranch]' \
 		'["acme/widgets#101","WID-42","ana-author","+120/-8 in 5 files","main","main"]'
 	assert_json '.prs[0] | [.requestedOfMe, .requestedTeams, .myLastReview, .myPendingComments, .ci]' \
-		'[true,["platform"],null,0,"green"]'
+		'[true,["platform"],null,0,"passing"]'
 	assert_json '.prs[0] | [.title, .url, .headBranch]' \
 		'["WID-42: Cache widget lookups","https://github.com/acme/widgets/pull/101","ana/cache-widget-lookups"]'
 }
@@ -409,7 +409,7 @@ EOF
 
 	[ "$status" -eq 0 ]
 	grep -qx "runs repos/acme/widgets/actions/runs?head_sha=$HEAD&per_page=100" "$GH_LOG"
-	assert_json '.prs[0] | [.ci, .supersededChecks, .cancelled, .failing]' '["green",1,[],[]]'
+	assert_json '.prs[0] | [.ci, .supersededChecks, .cancelled, .failing]' '["passing",1,[],[]]'
 }
 
 @test "a skipped run does not replace an earlier run of the same workflow and event" {
@@ -455,6 +455,26 @@ EOF
 	[ "$status" -eq 0 ]
 	assert_json '.prs[0] | [.ci, .failing, .running]' '["none",[],[]]'
 	[ -z "$(grep '^runs ' "$GH_LOG")" ]
+}
+
+@test "classifies stale checks as failing and unknown conclusions as pending" {
+	serve_search open "$(pr_node 101 'rollup("FAILURE"; [check("build"; "STALE"; 7001),
+		check("test"; "NEW_CONCLUSION"; 7001)])')"
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_json '.prs[0] | [.ci, [.failing[].name], [.running[].name]]' '["failing",["build"],["test"]]'
+}
+
+@test "keeps a completed check with an unknown conclusion pending without calling it active" {
+	serve_search open "$(pr_node 101 'rollup("PENDING"; [check("test"; "NEW_CONCLUSION"; 7001)
+		+ {startedAt: minutes_ago(10)}])')"
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_json '.prs[0] | [.ci, .running[0].status, .readiness.cautions]' '["pending","COMPLETED",["CI pending"]]'
 }
 
 @test "counts your unsubmitted pending review and leaves its threads out of your open threads" {
@@ -510,7 +530,7 @@ EOF
 	assert_json '.prs[0] | [.ci, .unreadChecks, .failing]' '["failing",129,[]]'
 }
 
-@test "a pending rollup turns green checks read into running when more exist" {
+@test "a pending rollup outranks passing checks when more exist" {
 	serve_search open "$(pr_node 101 'rollup("PENDING"; [check("test"; "SUCCESS"; 7001)])
 		| .commits.nodes[0].commit.statusCheckRollup.contexts.totalCount = 101')"
 	serve_runs "$HEAD" '[workflow_run(7001; 11; "pull_request")]'
@@ -518,7 +538,7 @@ EOF
 	run_queue
 
 	[ "$status" -eq 0 ]
-	assert_json '.prs[0] | [.ci, .unreadChecks]' '["running",100]'
+	assert_json '.prs[0] | [.ci, .unreadChecks]' '["pending",100]'
 }
 
 @test "reports how long each PR has waited since your review was last requested" {
@@ -573,7 +593,7 @@ EOF
 
 	[ "$status" -eq 0 ]
 	assert_json '.prs[0] | [.base, .defaultBranch, .basePr, .readiness.verdict]' '["development","main",null,"ready"]'
-	assert_json '.prs[1] | [.ci, .running[0].name, .readiness.verdict, .readiness.cautions]' '["running","risk-signoff","ready",[]]'
+	assert_json '.prs[1] | [.ci, .running[0].name, .readiness.verdict, .readiness.cautions]' '["pending","risk-signoff","ready",[]]'
 }
 
 @test "reports the open PR that a stacked PR is based on" {

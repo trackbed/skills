@@ -148,7 +148,7 @@ class FakeHost:
         self.objects.add(head)
         self.files[head] = fields.get("files", [f"src/file{number}.py"])
         self.moved[head] = fields.get("moved", [])
-        self.checks[str(number)] = fields.get("checks", [{"name": "test", "bucket": "pass"}])
+        self.checks[str(number)] = fields.get("checks", [{"name": "test", "state": "SUCCESS"}])
         self.required[str(number)] = fields.get("required", self.checks[str(number)])
         self.reviews[str(number)] = fields.get("reviews", review_page())
         self.risk[head] = fields.get("risk", {"floor": "low", "signals": []})
@@ -169,11 +169,12 @@ class FakeHost:
         code, out, err = self.answer(command)
         return subprocess.CompletedProcess(command, code, out.encode(), err.encode())
 
-    def check_answer(self, rows: list[Json]) -> tuple[int, str, str]:
+    def check_answer(self, rows: list[Json], *, required: bool = False) -> tuple[int, str, str]:
         if not rows:
-            return 1, "", "no checks reported on the 'x' branch"
-        buckets = {row["bucket"] for row in rows}
-        return (1 if "fail" in buckets else 8 if "pending" in buckets else 0), json.dumps(rows), ""
+            branch = "feature/" + "/".join(["x" * 105] * 3)
+            kind = "required checks" if required else "checks"
+            return 1, "", f"* Request at 2026-12-07\nno {kind} reported on the '{branch}' branch"
+        return 0, json.dumps(rows), ""
 
     def answer(self, argv: list[str]) -> tuple[int, str, str]:
         match argv:
@@ -272,7 +273,16 @@ class FakeHost:
                 base, head = span.split("...")
                 assert base == BASE
                 return 0, "\n".join(self.files[head]) + "\n", ""
-            case ["gh", "pr", "checks", number, "--repo", "github.com/acme/demo", "--json", "name,bucket"]:
+            case [
+                "gh",
+                "pr",
+                "checks",
+                number,
+                "--repo",
+                "github.com/acme/demo",
+                "--json",
+                "name,state,link,workflow",
+            ]:
                 return self.check_answer(self.checks[number])
             case [
                 "gh",
@@ -282,10 +292,10 @@ class FakeHost:
                 "--repo",
                 "github.com/acme/demo",
                 "--json",
-                "name,bucket",
+                "name,state,link,workflow",
                 "--required",
             ]:
-                return self.check_answer(self.required[number])
+                return self.check_answer(self.required[number], required=True)
             case ["gh", "api", "graphql", "--hostname", "github.com", *fields]:
                 cursor = next((field.removeprefix("cursor=") for field in fields if field.startswith("cursor=")), None)
                 if "thread=T_1" in fields:
@@ -378,7 +388,7 @@ class BoardTests(ShowtimeCase):
         host.workspace("oslo", chat="running")
         host.workspace("cairo", oid("b"), agent="codex", ahead=3)
         host.workspace("hanoi", oid("c"))
-        host.pull_request(11, "me/hanoi", oid("c"), checks=[{"name": "test", "bucket": "fail"}])
+        host.pull_request(11, "me/hanoi", oid("c"), checks=[{"name": "test", "state": "FAILURE"}])
         host.workspace("perth", oid("d"))
         host.pull_request(12, "me/perth", oid("d"))
         host.workspace("dublin", oid("e"))
@@ -455,7 +465,7 @@ class BoardTests(ShowtimeCase):
     def test_a_pull_request_without_a_workspace_can_join_the_train_but_is_never_nudged(self) -> None:
         self.host.pull_request(21, "me/gone", oid("b"))
         self.host.objects.discard(oid("b"))
-        self.host.pull_request(22, "me/red", oid("c"), checks=[{"name": "test", "bucket": "fail"}])
+        self.host.pull_request(22, "me/red", oid("c"), checks=[{"name": "test", "state": "FAILURE"}])
         board = self.board()
         self.assertEqual(
             [(row["pr"]["number"], row["stage"]) for row in board["orphans"]],
@@ -507,20 +517,26 @@ class BoardTests(ShowtimeCase):
     def test_required_checks_gate_and_other_failures_are_only_noted(self) -> None:
         host = self.host
         host.workspace("perth")
-        checks = [{"name": "test", "bucket": "pass"}, {"name": "scan", "bucket": "fail"}]
+        checks = [
+            {"name": "test", "state": "SUCCESS"},
+            {"name": "scan", "state": "STALE"},
+        ]
         host.pull_request(12, "me/perth", checks=checks, required=[checks[0]])
         host.workspace("lima", oid("b"))
         host.pull_request(13, "me/lima", oid("b"), checks=checks, required=[])
         host.workspace("quito", oid("c"))
         host.pull_request(14, "me/quito", oid("c"), checks=[], required=[])
         host.workspace("turin", oid("d"))
-        host.pull_request(15, "me/turin", oid("d"), checks=[{"name": "new", "bucket": "mystery"}])
+        host.pull_request(15, "me/turin", oid("d"), checks=[{"name": "new", "state": "NEW_CONCLUSION"}])
+        host.workspace("rome", oid("e"))
+        host.pull_request(16, "me/rome", oid("e"), checks=[checks[0]], required=[])
         board = self.board()
         self.assertEqual(self.row(board, "perth")["stage"], "merge_ready")
         self.assertIn("#12: checks that are not required are failing: `scan`.", board["notes"])
         self.assertEqual(self.row(board, "lima")["stage"], "pr_not_in_shape")
         self.assertEqual(self.row(board, "quito")["stage"], "no_checks")
         self.assertEqual(self.row(board, "turin")["stage"], "checks_running")
+        self.assertEqual(self.row(board, "rome")["stage"], "merge_ready")
 
     def test_a_required_check_that_has_not_reported_is_pending(self) -> None:
         self.host.rules = [
@@ -534,9 +550,9 @@ class BoardTests(ShowtimeCase):
         self.assertEqual(self.row(board, "perth")["stage"], "checks_running")
         self.assertIn("`build`, `lint`", self.row(board, "perth")["reasons"][0])
         self.host.checks["12"] = [
-            {"name": "test", "bucket": "fail"},
-            {"name": "build", "bucket": "pass"},
-            {"name": "lint", "bucket": "pass"},
+            {"name": "test", "state": "FAILURE"},
+            {"name": "build", "state": "SUCCESS"},
+            {"name": "lint", "state": "SUCCESS"},
         ]
         board = self.board()
         self.assertEqual(self.row(board, "perth")["stage"], "merge_ready")
@@ -616,7 +632,7 @@ class BoardTests(ShowtimeCase):
 
     def test_the_shape_up_count_survives_running_checks_and_a_failed_read(self) -> None:
         self.host.workspace("hanoi")
-        self.host.pull_request(11, "me/hanoi", checks=[{"name": "test", "bucket": "fail"}])
+        self.host.pull_request(11, "me/hanoi", checks=[{"name": "test", "state": "FAILURE"}])
 
         def deliver() -> Json:
             move = self.row(self.board("--idle-minutes", "0"), "hanoi")["move"]
@@ -624,11 +640,11 @@ class BoardTests(ShowtimeCase):
             return move
 
         self.assertEqual(deliver()["nudge"]["count"], 1)
-        self.host.checks["11"] = self.host.required["11"] = [{"name": "test", "bucket": "pending"}]
+        self.host.checks["11"] = self.host.required["11"] = [{"name": "test", "state": "IN_PROGRESS"}]
         self.assertEqual(self.row(self.board("--idle-minutes", "0"), "hanoi")["stage"], "checks_running")
         with mock.patch.dict(self.host.reviews, {"11": None}):
             self.assertEqual(self.row(self.board("--idle-minutes", "0"), "hanoi")["stage"], "unreadable_pr")
-        self.host.checks["11"] = self.host.required["11"] = [{"name": "test", "bucket": "fail"}]
+        self.host.checks["11"] = self.host.required["11"] = [{"name": "test", "state": "FAILURE"}]
         self.assertEqual(deliver()["nudge"]["count"], 2)
 
     def test_a_past_pull_request_on_the_branch_stops_the_create_command(self) -> None:
@@ -743,9 +759,9 @@ class BoardTests(ShowtimeCase):
 
     def test_changes_compare_with_the_saved_board(self) -> None:
         self.host.workspace("hanoi")
-        self.host.pull_request(11, "me/hanoi", checks=[{"name": "test", "bucket": "pending"}])
+        self.host.pull_request(11, "me/hanoi", checks=[{"name": "test", "state": "IN_PROGRESS"}])
         self.assertEqual(self.board()["changes"], ["First pass: there is no earlier board to compare with."])
-        self.host.checks["11"] = self.host.required["11"] = [{"name": "test", "bucket": "pass"}]
+        self.host.checks["11"] = self.host.required["11"] = [{"name": "test", "state": "SUCCESS"}]
         self.host.workspace("oslo", oid("b"), chat="running")
         self.assertEqual(
             self.board()["changes"], ["`hanoi`: Checks running → Merge-ready", "`oslo` is new: Agent working"]

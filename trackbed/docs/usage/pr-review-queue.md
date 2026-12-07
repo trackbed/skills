@@ -4,11 +4,13 @@ Use it to see which Pull Requests are waiting on your review and where each one 
 
 With `--mine` it instead looks at your own open Pull Requests and gives each one exactly one state, such as failing CI or ready to merge, and one next action, such as running `trackbed:pr:shape-up` in the Pull Request's worktree. That mode is also read-only, and plain code computes it without a model, so a timer can run it later.
 
+Both scripts emit `passing` and `pending` in place of `green` and `running`. If you consume reviewer snapshots, update the values you match in `ci`. For author snapshots, update `ci.state` and accept `schemaVersion: 2`.
+
 In Conductor the reviewer view also shows which Pull Requests already have a review workspace and where that review stands, and offers to start `trackbed:pr:github-review` in a new workspace for each of the others. It starts only the ones you confirm. Elsewhere, review one of the Pull Requests with `trackbed:pr:github-review`.
 
 ## Before you run it
 
-- `gh` is installed and authenticated, and `jq` is installed. With `--mine`, `python3` and `git` are needed instead of `jq`, and worktrees are named only for the repository you run it in.
+- Both modes need authenticated `gh` and Python 3.9 or later. Reviewer mode also needs `jq`. With `--mine`, Git is needed and worktrees are named only for the repository you run it in.
 - Run it inside a clone of a GitHub repository, or pass `--repo` or `--all-repos`.
 - The Conductor part needs a local Conductor workspace whose agent has Conductor's workspace tools. Without them the report is the same, minus the `Workspace` column and the offer.
 

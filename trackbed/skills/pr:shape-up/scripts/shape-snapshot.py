@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from collections.abc import Sequence
 from functools import partial
@@ -34,6 +33,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
+from pr_checks import PR_URL_RE, CheckResult, bucket_state, conclusion_bucket, read_checks, summarize_states  # noqa: E402
 from review_process import run, tail  # noqa: E402
 from review_threads import classify_thread, read_review_threads  # noqa: E402
 
@@ -41,11 +41,7 @@ SCHEMA_VERSION = 1
 LOCAL_TIMEOUT = 60
 NETWORK_TIMEOUT = 120
 PR_FIELDS = "number,url,state,isDraft,baseRefName,headRefName,headRefOid,author"
-CHECK_FIELDS = "name,state,bucket,link,workflow"
-PASSING_BUCKETS = frozenset({"pass", "skipping"})
-FAILING_BUCKETS = frozenset({"fail", "cancel"})
 OID_RE = review_process.object_id_pattern()
-PR_URL_RE = re.compile(r"https://(?P<host>[^/\s]+)/(?P<owner>[^/\s]+)/(?P<name>[^/\s]+)/pull/(?P<number>\d+)")
 Json = dict[str, Any]
 
 
@@ -125,45 +121,22 @@ def base_state(base: str) -> Json:
     return {"ref": f"origin/{base}", "behind": int(git("rev-list", "--count", f"HEAD..{ref}"))}
 
 
-def classify_checks(rows: list[Any]) -> Json:
-    """Group check rows by bucket; a bucket this script does not know counts as pending, never as green."""
+def checks_state() -> Json:
+    rows = read_checks(timeout=LOCAL_TIMEOUT, error=ShapeError)
     counts = {"pass": 0, "skipping": 0, "fail": 0, "cancel": 0, "pending": 0}
+    states: set[CheckResult] = set()
     failing: list[Json] = []
     pending: list[Json] = []
     for row in rows:
-        if not isinstance(row, dict):
-            raise ShapeError("could not parse the Pull Request checks")
-        reported = row.get("bucket")
-        bucket = reported if isinstance(reported, str) and reported in counts else "pending"
+        bucket = conclusion_bucket(row.get("state"))
+        state = bucket_state(bucket)
         counts[bucket] += 1
-        if bucket in PASSING_BUCKETS:
+        states.add(state)
+        if state == "passing":
             continue
         entry = {key: row.get(key) for key in ("name", "workflow", "link")} | {"bucket": bucket}
-        (failing if bucket in FAILING_BUCKETS else pending).append(entry)
-    if not rows:
-        state = "none"
-    elif failing:
-        state = "failing"
-    elif pending:
-        state = "pending"
-    else:
-        state = "passing"
-    return {"state": state, "counts": counts, "failing": failing, "pending": pending}
-
-
-def checks_state() -> Json:
-    """Read the checks by bucket. `gh pr checks` exits 1 on a failure and 8 while pending, so parse first."""
-    result = run(["gh", "pr", "checks", "--json", CHECK_FIELDS], LOCAL_TIMEOUT)
-    try:
-        rows = json.loads(result.stdout) if result.stdout.strip() else None
-    except ValueError:
-        rows = None
-    if rows is None and "no checks reported" in result.stderr.decode("utf-8", "replace"):
-        rows = []
-    if not isinstance(rows, list):
-        reason = tail(result.stderr) or f"gh exited {result.returncode}"
-        raise ShapeError(f"could not read the Pull Request checks: {reason}")
-    return classify_checks(rows)
+        (failing if state == "failing" else pending).append(entry)
+    return {"state": summarize_states(states), "counts": counts, "failing": failing, "pending": pending}
 
 
 def summarize_threads(threads: list[Json], pr_author: str | None) -> Json:

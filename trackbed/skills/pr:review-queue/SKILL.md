@@ -35,7 +35,7 @@ Run the bundled script with the user's arguments, each one single-quoted:
 bash "${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/review-queue.sh" [--repo OWNER/NAME | --all-repos] [--since ISO-8601] [OWNER/NAME#N ...]
 ```
 
-It needs `gh` (authenticated) and `jq`, and runs under the Bash 3.2 that macOS ships. It prints `{checkedAt, me, prs: [...]}`, one summarised object per PR:
+It needs authenticated `gh`, `jq`, and Python 3.9 or later, and runs under the Bash 3.2 that macOS ships. Both modes classify CI checks with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/pr_checks.py`. Reviewer mode reports cancelled checks separately. It prints `{checkedAt, me, prs: [...]}`, one summarised object per PR:
 
 - **Always:** open PRs that request you personally, in the current directory's GitHub repository. `--repo` names another repository; `--all-repos` spans every repository the token can read, so group the report by repository. Keep the same scope on a recheck.
 - **`--since <previous checkedAt>`:** also PRs you reviewed that changed since then, and PRs that requested you and closed since then. Pass it on every recheck. GitHub removes you from a PR's requested reviewers once you submit a review, so a PR you approved drops out of the base search. A PR merged without your review keeps the request, so only the closed search finds it.
@@ -69,7 +69,7 @@ Exit code 2 means malformed arguments, or no GitHub repository in the current di
 | `verdict` | Meaning | Say |
 | --- | --- | --- |
 | `ready` | Nothing found in the way | "Yes" |
-| `check` | Reviewable, but something in `cautions` is still open or in motion: CI that started in the last two hours, was cancelled, or is absent; a failing check that is not required; unresolved threads from other reviewers; a base that is another open PR's branch; no description; a merge state GitHub is recomputing | "Probably", then the cautions |
+| `check` | Reviewable, but `cautions` names something to check, such as recently started CI, a pending result, cancelled or absent CI, a failing optional check, unresolved review threads, a stacked base, a missing description, or a merge state GitHub is recomputing. | "Probably", then the cautions |
 | `not-ready` | The author still owes work, named in `blockers`: a draft, a title or label that says unfinished, merge conflicts, a failing required check, or another reviewer's changes request with no push since | "No", then the blockers |
 
 It is an estimate from GitHub state alone. Correct it with what Step 3 and the rest of this step find, and say why:
@@ -81,12 +81,12 @@ A check that has been pending for more than two hours does not count against rea
 
 A failing check is a blocker only when branch protection requires it. When the script warns that it cannot read a PR's required checks, it counts the failing check as required unless `mergeStateStatus` is `UNSTABLE`.
 
-**CI:** `ci` is computed after dropping checks from superseded runs: a newer run of the same workflow and event on the same head replaces the older one, unless the newer run was skipped. The script reads the first 100 checks; when `unreadChecks > 0`, a failing or pending rollup outranks the checks read, so `ci` can be `failing` or `running` with no named entry. Say the rest are on the PR's Checks tab.
+**CI:** `ci` is computed after dropping checks from superseded runs: a newer run of the same workflow and event on the same head replaces the older one, unless the newer run was skipped. The script reads the first 100 checks; when `unreadChecks > 0`, a failing or pending rollup outranks the checks read, so `ci` can be `failing` or `pending` with no named entry. Say the rest are on the PR's Checks tab.
 
 | `ci` | Say |
 | --- | --- |
-| `green` | Green. If `supersededChecks > 0`, the PR page and `statusCheckRollup` still show red from a replaced run, but the run that counts passed. Say so, because the PR page looks red. |
-| `running` | Name each `running` check with its `since` time. Write "Running" for a check that started in the last two hours. Write "Pending" for an older one: a check pending for hours on an unchanged head is a gate (sign-off, manual approval, external service) or stuck, not CI in progress. |
+| `passing` | Green. If `supersededChecks > 0`, the PR page and `statusCheckRollup` still show red from a replaced run, but the run that counts passed. Say so, because the PR page looks red. |
+| `pending` | Name each check in `running` with its `status` and `since` time. Write "Running" for an active check that started in the last two hours. Write "Pending" for older checks and completed checks with unknown conclusions. |
 | `failing` | List `failing` and diagnose each entry (Step 3). |
 | `cancelled` | The latest run was cancelled and nothing replaced it. It needs a re-run. |
 | `none` | No checks reported on the head commit. On a `DIRTY` PR they never ran. |

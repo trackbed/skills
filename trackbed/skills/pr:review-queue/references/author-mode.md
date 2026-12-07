@@ -30,7 +30,7 @@ The top level:
 
 | Field | Meaning |
 | --- | --- |
-| `schemaVersion` | `1`. A change that removes or renames a field or a state raises it. |
+| `schemaVersion` | `2`. A change that removes or renames a field or a state raises it. |
 | `status` | `ok` or `error`; `message` says why on `error`. |
 | `checkedAt` | Snapshot time in UTC, taken before the first search. Pass it as the next `--since`. |
 | `me` | Your GitHub login. |
@@ -51,7 +51,7 @@ Each entry of `prs`:
 | `base`, `basePr` | The base branch, and the number of the open Pull Request in the same repository whose head branch is that base, or null. As in the reviewer view, a base that is the default branch or that branch protection or a ruleset covers is never a stack. |
 | `headBranch`, `head` | The head branch and the published head commit. |
 | `mergeable`, `mergeStateStatus`, `reviewDecision` | GitHub's values, after the one re-read of an `UNKNOWN` merge state. |
-| `ci` | `state` (`failing`, `running`, `green`, or `none`), the `failing` and `running` check names, and `superseded`, the number of checks dropped because a newer run replaced theirs. |
+| `ci` | `state` (`failing`, `pending`, `passing`, or `none`), the `failing` and `running` check names, and `superseded`, the number of checks dropped because a newer run replaced theirs. |
 | `threads` | `ai` and `human`: unresolved review threads you have not answered since the latest reviewer comment. |
 
 ## States
@@ -65,7 +65,7 @@ Rules apply in this order, and the first match wins.
 | 3 | `ci-failing` | A check that counts failed or was cancelled. Checks from a run that a newer run of the same workflow and event on the same head replaced do not count; a skipped run replaces nothing. Past the first 100 checks, a failing rollup counts. |
 | 4 | `ai-feedback` | An unresolved review thread whose reviewer comments all come from bot or app accounts, with no reply from you after the latest of them. |
 | 5 | `human-feedback` | An unresolved thread with feedback from a person and no reply from you after the latest reviewer comment, or `reviewDecision` is `CHANGES_REQUESTED`. |
-| 6 | `ci-running` | A check is still running or pending. |
+| 6 | `ci-running` | `ci.state` is `pending`. That includes unfinished checks and unknown conclusions. |
 | 7 | `behind` | The merge state is `BEHIND`: branch protection wants the branch updated, and nothing else stands in the way. |
 | 8 | `awaiting-review` | The merge state is `BLOCKED`: a required approval or check is missing. |
 | 9 | `ready` | The merge state is `CLEAN`, `HAS_HOOKS`, or `UNSTABLE`: mergeable, green, and approved or not requiring review. `UNSTABLE` lands here only after rule 3 and rule 6 found nothing, which happens when the check GitHub counts was superseded. |
@@ -119,11 +119,11 @@ A worktree is eligible when it belongs to the repository in the current director
    | Column | Holds |
    | --- | --- |
    | `PR` | The number and title, linked to `url` |
-   | `State` | `state`, with the failing or running check, or the thread counts, when one name says it |
+   | `State` | `state`, with the relevant check names or thread counts. Render `ci-running` as "CI pending". |
    | `Next action` | From the next-action table, such as "Run `/trackbed:pr:shape-up`", "Reply with `/trackbed:pr:github-review-reply`", "Your merge decision", "Wait for CI", "Wait for review", "Recheck", or "None (draft)". For `no-worktree`, say "No eligible worktree" and the reason. |
    | `Worktree` | `worktree.path`, or `worktree.reason` |
 
-3. **Notes:** one line each, only where the table cannot carry it: a red Pull Request page from a superseded run (`ci.superseded > 0` while `ci.state` is `green`), a stack's base Pull Request, a merge state that stayed unknown, or a script warning.
+3. **Notes:** one line each, only where the table cannot carry it: a red Pull Request page from a superseded run (`ci.superseded > 0` while `ci.state` is `passing`), a stack's base Pull Request, a merge state that stayed unknown, or a script warning.
 
 **On a recheck,** run the script with `--since <previous checkedAt>`, keep the table layout, and call out each transition: a Pull Request that changed state, merged or closed (from `closed`), opened since the last report, or changed head. Mark new rows with 🆕.
 

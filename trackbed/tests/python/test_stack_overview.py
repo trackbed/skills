@@ -324,6 +324,8 @@ class Overview(OverviewCase):
             ([run("lint"), {"__typename": "StatusContext", "context": "ci", "state": "ERROR"}], "failing"),
             ([run("lint"), run("build", status="IN_PROGRESS", conclusion="")], "pending"),
             ([run("lint"), run("build", conclusion="SKIPPED")], "passing"),
+            ([run("lint"), run("build", conclusion="STALE")], "failing"),
+            ([run("lint"), run("build", conclusion="NEW_CONCLUSION")], "pending"),
             ([cancelled, run("build", started="2026-10-29T09:05:00Z")], "passing"),
             ([run("build"), run("build", started="2026-10-29T09:05:00Z", conclusion="CANCELLED")], "failing"),
             (None, "none"),

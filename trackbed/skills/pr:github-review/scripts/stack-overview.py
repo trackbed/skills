@@ -38,6 +38,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
 import risk_classification as classification  # noqa: E402
+from pr_checks import rollup_check_state, summarize_states  # noqa: E402
 from review_process import run, tail  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -52,7 +53,6 @@ DIFF_OPTIONS = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", 
 OID_RE = review_process.object_id_pattern()
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 LEADING_NUMBER_RE = re.compile(r"\d+")
-PASSING_CONCLUSIONS = frozenset({"SUCCESS", "NEUTRAL", "SKIPPED"})
 
 Json = dict[str, Any]
 
@@ -171,19 +171,7 @@ def checks(rollup: Any) -> str:
         started = str(item.get("startedAt") or "")
         if key not in latest or started >= str(latest[key].get("startedAt") or ""):
             latest[key] = item
-    states = set()
-    for item in latest.values():
-        if item.get("__typename") == "CheckRun":
-            if item.get("status") != "COMPLETED":
-                states.add("pending")
-            else:
-                states.add("passing" if item.get("conclusion") in PASSING_CONCLUSIONS else "failing")
-        else:
-            state = item.get("state")
-            states.add(
-                "passing" if state == "SUCCESS" else "pending" if state in ("PENDING", "EXPECTED") else "failing"
-            )
-    return next((state for state in ("failing", "pending", "passing") if state in states), "none")
+    return summarize_states(rollup_check_state(item) for item in latest.values())
 
 
 def group_of(path: str, policy: classification.Policy) -> str:

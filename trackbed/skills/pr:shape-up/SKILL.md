@@ -20,7 +20,7 @@ Bring the current branch's open Pull Request into mergeable shape, doing only th
 
 **Requires:** GitHub CLI (`gh`) authenticated, `python3`, and the Pull Request's branch checked out.
 
-The subprocess helpers use `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py` for bounded execution and noninteractive environments; each caller retains its deadline and error contract. The snapshot reads and classifies inline threads with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_threads.py`.
+The subprocess helpers use `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py` for bounded execution and noninteractive environments; each caller retains its deadline and error contract. The snapshot reads and classifies CI checks with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/pr_checks.py` and inline threads with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_threads.py`.
 
 ## Boundaries
 
