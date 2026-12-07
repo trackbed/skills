@@ -737,36 +737,7 @@ runpy.run_path(script_path, run_name="__main__")
             self.assertNotIn("last_ts", partial_records[0])
             self.assertEqual(partial_records[-1]["parse_errors"], 0)
 
-    def test_metadata_keyword_scan_counts_bad_nested_content_and_keeps_valid_matches(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "keyword.jsonl"
-            path.write_text(
-                "\n".join(
-                    [
-                        CODEX_SESSION.splitlines()[0],
-                        ('{"type":"response_item","payload":{"type":"message","role":"assistant","content":[1]}}'),
-                        CODEX_SESSION.splitlines()[2],
-                    ]
-                )
-                + "\n",
-                encoding="utf-8",
-            )
-
-            result = self.run_script(
-                "extract-metadata.py",
-                "",
-                "--keyword",
-                "authentication",
-                path,
-            )
-
-            self.assertEqual(result.returncode, 0, result.stderr)
-            records = [json.loads(line) for line in result.stdout.splitlines()]
-            self.assertEqual(records[0]["match_count"], 1)
-            self.assertEqual(records[-1]["files_matched"], 1)
-            self.assertEqual(records[-1]["parse_errors"], 1)
-
-    def test_metadata_streams_unicode_keyword_counts_for_each_platform(self):
+    def test_metadata_reports_each_platform_without_message_text(self):
         sessions = {
             "codex.jsonl": CODEX_SESSION.replace("authentication script carefully", "CAFÉ café carefully"),
             "claude.jsonl": CLAUDE_SESSION.replace("synthetic Claude session", "CAFÉ café Claude session"),
@@ -781,14 +752,13 @@ runpy.run_path(script_path, run_name="__main__")
                     os.utime(path, (1_700_000_000, 1_700_000_000))
                 paths.append(path)
 
-            result = self.run_script("extract-metadata.py", "", "--keyword", "café", *paths)
+            result = self.run_script("extract-metadata.py", "", *paths)
             self.assertEqual(result.returncode, 0, result.stderr)
             records = [json.loads(line) for line in result.stdout.splitlines()]
             self.assertEqual(
                 [record["platform"] for record in records[:-1]],
                 ["codex", "claude", "cursor"],
             )
-            self.assertEqual([record["match_count"] for record in records[:-1]], [2, 4, 4])
             by_platform = {record["platform"]: record for record in records[:-1]}
             self.assertEqual(by_platform["codex"]["session"], "codex-test-session")
             self.assertEqual(
@@ -809,7 +779,6 @@ runpy.run_path(script_path, run_name="__main__")
                 by_platform["cursor"]["ts"],
                 "2023-11-14T22:13:20+00:00",
             )
-            self.assertEqual(records[-1]["files_matched"], 3)
             self.assertNotIn("CAFÉ", result.stdout)
 
     def test_metadata_finds_resumed_claude_sessions_past_a_long_preamble(self):
@@ -907,70 +876,6 @@ runpy.run_path(script_path, run_name="__main__")
         self.assertEqual(records[0]["platform"], "codex")
         self.assertEqual(records[-1], {"_meta": True, "files_processed": 1, "parse_errors": 0})
 
-    def test_metadata_multi_keyword_scan_stays_responsive(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "large.jsonl"
-            payload = "needle " + ("x" * 16300)
-            event = json.dumps(
-                {
-                    "timestamp": "2026-06-06T10:03:00Z",
-                    "type": "response_item",
-                    "payload": {
-                        "type": "message",
-                        "role": "assistant",
-                        "content": [{"type": "output_text", "text": payload}],
-                    },
-                }
-            )
-            with path.open("w", encoding="utf-8") as fixture:
-                fixture.write(CODEX_SESSION.splitlines()[0] + "\n")
-                while fixture.tell() < 4 * 1024 * 1024:
-                    fixture.write(event + "\n")
-
-            keywords = "needle,missing-one,missing-two,missing-three,missing-four"
-            result = self.run_script(
-                "extract-metadata.py",
-                "",
-                "--keyword",
-                keywords,
-                path,
-                timeout=3,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            records = [json.loads(line) for line in result.stdout.splitlines()]
-            self.assertGreater(records[0]["match_count"], 0)
-            self.assertEqual(records[-1]["files_matched"], 1)
-
-    def test_metadata_dense_keyword_scan_stays_responsive(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "dense.jsonl"
-            payload = "x" * (16 * 1024 * 1024)
-            event = json.dumps(
-                {
-                    "timestamp": "2026-06-06T10:03:00Z",
-                    "type": "response_item",
-                    "payload": {
-                        "type": "message",
-                        "role": "assistant",
-                        "content": [{"type": "output_text", "text": payload}],
-                    },
-                }
-            )
-            path.write_text(CODEX_SESSION.splitlines()[0] + "\n" + event + "\n", encoding="utf-8")
-
-            result = self.run_script(
-                "extract-metadata.py",
-                "",
-                "--keyword",
-                "x",
-                path,
-                timeout=2,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            records = [json.loads(line) for line in result.stdout.splitlines()]
-            self.assertEqual(records[0]["match_count"], len(payload))
-            self.assertEqual(records[-1]["files_matched"], 1)
-
     @unittest.skipUnless(hasattr(os, "wait4"), "RSS accounting requires os.wait4")
     def test_large_synthetic_transcripts_have_bounded_rss(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1029,13 +934,6 @@ runpy.run_path(script_path, run_name="__main__")
                     "extract-errors.py",
                     ["--output", output_path],
                     large_path,
-                    8 * 1024 * 1024,
-                ),
-                (
-                    "metadata-keyword",
-                    "extract-metadata.py",
-                    ["--keyword", "needle", large_path],
-                    Path(os.devnull),
                     8 * 1024 * 1024,
                 ),
                 (
