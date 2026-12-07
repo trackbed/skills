@@ -18,6 +18,9 @@ CACHE_VERSION=1
 CACHE_DIR=".context/verify-run"
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
+# shellcheck source=../../../scripts/lib/shell-helpers.sh
+source "$SKILL_DIR/../../scripts/lib/shell-helpers.sh"
+
 usage() {
   echo "Usage: discovery-cache.sh key | read <key> | write <key> <record-file>" >&2
 }
@@ -34,18 +37,6 @@ if command -v jq > /dev/null 2>&1; then
 else
   JQ_AVAILABLE=0
 fi
-
-json_quote() {
-  local value="$1"
-  value=${value//\\/\\\\}
-  value=${value//\"/\\\"}
-  value=${value//$'\n'/\\n}
-  value=${value//$'\r'/\\r}
-  value=${value//$'\t'/\\t}
-  value=${value//$'\b'/\\b}
-  value=${value//$'\f'/\\f}
-  printf '"%s"' "$value"
-}
 
 CALLER_DIR="$PWD"
 if ! REPO_ROOT=$(git rev-parse --show-toplevel 2> /dev/null); then
@@ -163,13 +154,8 @@ case "${1-}" in
       jq -n --arg reason "$REASON" --arg key "$KEY" --arg path "$REPO_ROOT/$RECORD_PATH" \
         '{enabled: ($reason == ""), reason: $reason, key: $key, path: $path}'
     else
-      printf '{"enabled":false,"reason":'
-      json_quote "$REASON"
-      printf ',"key":'
-      json_quote "$KEY"
-      printf ',"path":'
-      json_quote "$REPO_ROOT/$RECORD_PATH"
-      printf '}\n'
+      printf '{"enabled":false,"reason":"%s","key":"%s","path":"%s"}\n' \
+        "$(json_escape "$REASON")" "$KEY" "$(json_escape "$REPO_ROOT/$RECORD_PATH")"
     fi
     ;;
   read)

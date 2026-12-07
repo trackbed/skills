@@ -5,8 +5,10 @@ load 'test_helper/common'
 setup() {
   REPO_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   TMP_DIR="$(mktemp -d)"
-  SKILL_COPY="$TMP_DIR/skill"
+  SKILL_COPY="$TMP_DIR/plugin/skills/verify:run"
+  mkdir -p "${SKILL_COPY%/*}" "$TMP_DIR/plugin/scripts/lib"
   cp -R "$REPO_DIR/skills/verify:run" "$SKILL_COPY"
+  cp "$REPO_DIR/scripts/lib/shell-helpers.sh" "$TMP_DIR/plugin/scripts/lib/"
   HELPER="$SKILL_COPY/scripts/discovery-cache.sh"
   TREE_ID="$REPO_DIR/scripts/worktree-tree-id.sh"
   WORK="$TMP_DIR/work"
@@ -134,14 +136,14 @@ write_record() {
   [ "$status" -eq 3 ]
 }
 
-@test "missing jq still prints valid JSON for a repository path with quotes" {
+@test "missing jq still prints valid JSON for a repository path with quotes and control characters" {
   local no_jq_bin quoted_work
   no_jq_bin="$TMP_DIR/no-jq-bin"
   mkdir -p "$no_jq_bin"
   for command in bash dirname env git mktemp paste sed sort; do
     ln -s "$(command -v "$command")" "$no_jq_bin/$command"
   done
-  quoted_work="$TMP_DIR/say \"hi\""
+  quoted_work="$TMP_DIR/"$'say "hi"\\\001\033\037\n雪'
   mv "$WORK" "$quoted_work"
   cd "$quoted_work"
 

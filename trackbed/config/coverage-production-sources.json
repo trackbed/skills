@@ -420,12 +420,14 @@
         "trackbed/tests/resolve-branch-roles.bats"
       ],
       "trackbed/scripts/lib/shell-helpers.sh": [
-        "trackbed/tests/pr-create-guidance.bats",
+        "trackbed/tests/check-environment.bats",
         "trackbed/tests/dev-server-scripts.bats",
+        "trackbed/tests/pr-create-guidance.bats",
         "trackbed/tests/recreate-commits-sha256.bats",
         "trackbed/tests/resolve-base.bats",
         "trackbed/tests/review-diff-scripts.bats",
-        "trackbed/tests/skillspector-runner.bats"
+        "trackbed/tests/skillspector-runner.bats",
+        "trackbed/tests/verify-run-discovery-cache.bats"
       ],
       "trackbed/scripts/install-codex.sh": [
         "trackbed/tests/convert-plugin.bats"

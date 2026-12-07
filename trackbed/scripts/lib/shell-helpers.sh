@@ -2,6 +2,24 @@
 #
 # Shared shell helpers for standalone scripts.
 
+# Print the contents of a JSON string without its surrounding quotes.
+# Bash variables cannot contain NUL, so escape the remaining U+0001–U+001F bytes.
+json_escape() {
+  local value="$1" code byte escape
+  # A Unicode escape avoids differences in how Bash modes handle a doubled backslash.
+  value=${value//\\/\\u005c}
+  value=${value//\"/\\\"}
+
+  for ((code = 1; code < 32; code++)); do
+    printf -v byte '\\%03o' "$code"
+    printf -v byte '%b' "$byte"
+    printf -v escape '\\u%04x' "$code"
+    value=${value//"$byte"/"$escape"}
+  done
+
+  printf '%s' "$value"
+}
+
 # Print the full object ID length for the current repository's storage format.
 git_object_id_length() {
   local object_format
