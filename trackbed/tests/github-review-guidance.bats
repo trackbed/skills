@@ -1626,6 +1626,7 @@ for phrase in [
     'Set `REVIEW_BASE="$BASE_REF"` and `REVIEW_SCOPE=full`.',
     "Unless `FULL_REVIEW=true`, `SKIP_THREADS=true`, or `CHANGED_FILES` is empty",
     '`REVIEW_DELTA="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/review-delta.py"`',
+    '`RESOLVE_BASE="${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh"`',
     "read `references/delta-review.md` and follow it",
     "`BASE_REF` and `MERGE_BASE` keep the whole PR's scope.",
 ]:
@@ -1638,7 +1639,8 @@ assert "in every review scope" in step6 and "the audit always covers the whole P
 for phrase in [
     'python3 "$REVIEW_DELTA" --repo "$PR_NWO" --pr "$PR_NUMBER" --self "$SELF"',
     '--head "$HEAD_OID" --base "$MERGE_BASE" --trunk "$TRUNK_REF"',
-    '"$RESOLVE_BASE" --base "$TRUNK" --strict --format json',
+    'source "$RESOLVE_BASE"',
+    'resolve_base "$TRUNK" && printf \'%s\' "$BASE_REF"',
     "Every failure falls back to `full`, never to a smaller scope.",
     "GitHub records every single comment and thread reply as a comment review with no body, so those never count.",
     '"$COLLECT_REVIEW_DIFF" --base "$REVIEW_BASE" --strict',
@@ -1700,11 +1702,12 @@ PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
 }
 
-@test "github review uses the full scope when fetching the known stack trunk fails" {
-	run python3 - "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" <<'PY'
+@test "github review resolves the stack trunk without changing the PR base and falls back on failure" {
+	run python3 - "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" "$PLUGIN_ROOT/scripts/lib" <<'PY'
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1713,20 +1716,37 @@ reference = pathlib.Path(sys.argv[1]).read_text()
 snippet = reference.split("```bash\n", 1)[1].split("```", 1)[0]
 with tempfile.TemporaryDirectory() as directory:
     root = pathlib.Path(directory)
-    resolver = root / "resolve-base"
+    scripts = root / "scripts"
+    lib = scripts / "lib"
+    lib.mkdir(parents=True)
+    for filename in ("resolve-base.sh", "shell-helpers.sh"):
+        shutil.copy(pathlib.Path(sys.argv[2]) / filename, lib)
+    resolver = scripts / "resolve-base.sh"
+    helper = root / "review-delta.py"
+    helper.write_text(
+        'import json, sys\n'
+        'print(json.dumps({"scope": "unchanged", "trunk": sys.argv[sys.argv.index("--trunk") + 1], '
+        '"base": sys.argv[sys.argv.index("--base") + 1]}))\n'
+    )
+    env = dict(os.environ, BASE_REF="origin/parent", STACK_CONTEXT='{"state":"stacked","trunk":"main"}',
+               RESOLVE_BASE=str(lib / "resolve-base.sh"), REVIEW_DELTA=str(helper), PR_NWO="acme/demo", PR_NUMBER="12",
+               SELF="reviewer", HEAD_OID="a" * 40, MERGE_BASE="b" * 40)
+    command = ["bash", "-c", snippet + '\nprintf "%s\\n" "$DELTA_JSON" "$BASE_REF" "$MERGE_BASE"']
+
     resolver.write_text('#!/bin/sh\nexit 1\n')
     resolver.chmod(0o755)
-    helper = root / "review-delta.py"
-    marker = root / "helper-called"
-    helper.write_text(f'import pathlib\npathlib.Path({str(marker)!r}).touch()\nprint(\'{{"scope":"unchanged"}}\')\n')
-    env = dict(os.environ, BASE_REF="origin/parent", STACK_CONTEXT='{"state":"stacked","trunk":"main"}',
-               RESOLVE_BASE=str(resolver), REVIEW_DELTA=str(helper), PR_NWO="acme/demo", PR_NUMBER="12",
-               SELF="reviewer", HEAD_OID="a" * 40, MERGE_BASE="b" * 40)
-    result = subprocess.run(["bash", "-c", snippet + '\nprintf "%s" "$DELTA_JSON"'],
-                            env=env, capture_output=True, text=True, check=True)
-    decision = json.loads(result.stdout)
+    result = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
+    decision = json.loads(result.stdout.splitlines()[0])
     assert decision["scope"] == "full", decision
-    assert not marker.exists(), "do not compare using the parent as the trunk"
+    assert decision["reason"] == "the stack trunk could not be resolved", decision
+
+    trunk_json = json.dumps({"base_ref": "refs/remotes/origin/main", "base_branch": "main", "merge_base": "c" * 40})
+    resolver.write_text(f"#!/bin/sh\nprintf '%s\\n' '{trunk_json}'\n")
+    result = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
+    delta_json, base_ref, merge_base = result.stdout.splitlines()
+    assert json.loads(delta_json) == {"scope": "unchanged", "trunk": "refs/remotes/origin/main", "base": "b" * 40}
+    assert base_ref == "origin/parent"
+    assert merge_base == "b" * 40
 PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
 }

@@ -39,18 +39,6 @@ Synced base/diff scope contract (keep aligned across base-aware and diff-aware s
 
    Otherwise, resolve the base/target branch with the shared plugin script. It resolves in this order: explicit `BASE_BRANCH_OVERRIDE` from `--base`, PR target branch, repository `trackbed.baseBranch`, `CONDUCTOR_DEFAULT_BRANCH`, then `origin/HEAD`/`origin/main`/`origin/master`. When `BASE_COMMIT_OVERRIDE` is present, it retains the branch metadata but pins all diff calculations to that exact commit. It runs in strict mode, so fetch failures stop the workflow with the script's stderr message.
 
-   ```bash
-   RESOLVE_ARGS=(--strict)
-   [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && RESOLVE_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
-   [ -n "${BASE_COMMIT_OVERRIDE:-}" ] && RESOLVE_ARGS+=(--base-commit "$BASE_COMMIT_OVERRIDE")
-   RESOLVED=$(${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh "${RESOLVE_ARGS[@]}") || {
-     echo "Base resolution failed; see the message above and stop." >&2
-     exit 1
-   }
-   eval "$RESOLVED"
-   echo "Base branch: $BASE_BRANCH"
-   ```
-
-   The script exports `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` for later context gathering.
+   In Bash, run `source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh" && resolve_base "${BASE_BRANCH_OVERRIDE:-}" "${BASE_COMMIT_OVERRIDE:-}"`. On failure, report the error and stop. On success, capture `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` in the same shell for later context gathering and report `Base branch: $BASE_BRANCH`.
    - **NOTE**: PR target branch detection ensures correct scope when the PR targets a non-default branch (e.g., a feature branch stacked on another PR)
    - **CAN** ask user if unclear or override needed

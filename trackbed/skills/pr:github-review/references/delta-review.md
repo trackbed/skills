@@ -12,10 +12,9 @@ Run this from the worktree. A restack rewrites every commit above the trunk, so 
 TRUNK_REF="$BASE_REF"
 TRUNK=$(printf '%s' "$STACK_CONTEXT" | jq -r 'select(.state == "stacked") | .trunk // empty')
 DELTA_JSON='{"scope":"full","reason":"the stack trunk could not be resolved","last_review":null,"commits":[]}'
-if [ -z "$TRUNK" ] || TRUNK_JSON=$("$RESOLVE_BASE" --base "$TRUNK" --strict --format json); then
-  if [ -n "$TRUNK" ]; then
-    TRUNK_REF=$(printf '%s' "$TRUNK_JSON" | jq -r '.base_ref')
-  fi
+if [ -z "$TRUNK" ] || TRUNK_REF=$(
+  source "$RESOLVE_BASE" && resolve_base "$TRUNK" && printf '%s' "$BASE_REF"
+); then
   DELTA_JSON=$(python3 "$REVIEW_DELTA" --repo "$PR_NWO" --pr "$PR_NUMBER" --self "$SELF" \
     --head "$HEAD_OID" --base "$MERGE_BASE" --trunk "$TRUNK_REF") \
     || DELTA_JSON='{"scope":"full","reason":"the re-review helper failed","last_review":null,"commits":[]}'

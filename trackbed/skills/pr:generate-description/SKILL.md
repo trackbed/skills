@@ -76,11 +76,11 @@ Read the guideline keyword glossary from `references/guideline-keywords.md`.
 
 ### Check Mode
 
-**If `CHECK_MODE=true`**, read `references/check-mode.md` and follow it instead of Phases 1 through 4. It owns the drift rubric, the report, and the confirmed update, and it reuses Phase 1 step 1, Phases 2 through 3.5, and `references/direct-update.md` only after the user confirms an update. Its base resolution runs `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh`, and its working-tree snapshot and pre-publication revalidation run `${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh`.
+**If `CHECK_MODE=true`**, read `references/check-mode.md` and follow it instead of Phases 1 through 4. It owns the drift rubric, the report, and the confirmed update, and it reuses Phase 1 step 1, Phases 2 through 3.5, and `references/direct-update.md` only after the user confirms an update. It sources `${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh` for base resolution, and its working-tree snapshot and pre-publication revalidation run `${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh`.
 
 ### Phase 1: Branch Setup
 
-1. Read `references/base-branch-resolution.md` and follow it to confirm the current branch and compute `BASE_BRANCH`. Run its base resolver from `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh`.
+1. Read `references/base-branch-resolution.md` and follow it to confirm the current branch and compute `BASE_BRANCH`. Source its base resolver from `${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh`.
 
 2. **If `AUTO_MODE=true` and `OUTPUT_ONLY` is not true**, check whether a PR exists for the current branch:
 

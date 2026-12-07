@@ -74,19 +74,14 @@ Classify each potential drift point against this rubric. Severity drives the ver
 
 3. Resolve the base branch with the shared plugin script. It resolves in this order: explicit `--base` override, PR target branch, repository `trackbed.baseBranch`, `CONDUCTOR_DEFAULT_BRANCH`, then `origin/HEAD`/`origin/main`/`origin/master`. It runs in strict mode, so fetch failures stop the workflow with the script's stderr message instead of being silently swallowed:
 
+   Resolve and pin the base tip in the same Bash block:
+
    ```bash
-   RESOLVE_ARGS=(--strict)
-   [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && RESOLVE_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
-   RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh" "${RESOLVE_ARGS[@]}") || {
+   source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh" \
+     && resolve_base "${BASE_BRANCH_OVERRIDE:-}" || {
      echo "Error: Could not resolve base branch; see the message above. Re-run with --base <ref>." >&2
      exit 1
    }
-   eval "$RESOLVED"
-   ```
-
-   The script exports `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` for the diff commands in Phase C2. Pin the resolved base tip for a confirmed update:
-
-   ```bash
    BASE_COMMIT=$(git rev-parse "$BASE_REF^{commit}") || {
      echo "Error: Could not pin resolved base ref $BASE_REF." >&2
      exit 1

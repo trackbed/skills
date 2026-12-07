@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
 #
-# Resolve a PR base ref for workflow skills.
-#
-# Default output contract: shell-quoted KEY=VALUE lines suitable for:
-#   eval "$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh" ...)"
-# JSON output is available with --format json for structured consumers. The
-# shell format is retained temporarily for existing skill snippets until W03B.
+# Resolve a PR base ref for workflow skills and print a JSON object.
 #
 # Fetches the resolved remote base without changing local branches.
 
@@ -22,22 +17,18 @@ BASE_COMMIT_FLAG=""
 FETCH_MODE="strict"
 WORKBENCH_MODE=0
 BASE_ONLY_MODE=0
-OUTPUT_FORMAT="shell"
 RESOLVE_BASE_FETCH_TIMEOUT_SECONDS="${RESOLVE_BASE_FETCH_TIMEOUT_SECONDS:-30}"
 RESOLVE_BASE_GH_LOOKUP_TIMEOUT_SECONDS="${RESOLVE_BASE_GH_LOOKUP_TIMEOUT_SECONDS:-10}"
 
 usage() {
   cat >&2 << 'USAGE'
-Usage: resolve-base.sh [--base <branch-or-full-oid>] [--workbench] [--base-only] [--base-commit <full-oid>] [--strict|--tolerate-fetch-failure] [--format shell|json]
+Usage: resolve-base.sh [--base <branch-or-full-oid>] [--workbench] [--base-only] [--base-commit <full-oid>] [--strict|--tolerate-fetch-failure] [--format json]
 
 --workbench skips the current Pull Request target when starting independent work.
---base-only selects a base for independent work without comparing it with HEAD; MERGE_BASE is empty.
---base with a full lowercase commit OID in the repository's object format uses that local commit without fetching; BASE_BRANCH is empty.
+--base-only selects a base for independent work without comparing it with HEAD. The merge_base field is empty.
+--base with a full lowercase commit OID in the repository's object format uses that local commit without fetching. The base_branch field is empty.
 
 --base-only exits 3 when the selected remote base cannot be fetched.
-
-Default output is shell-quoted assignments:
-  BASE_REF BASE_BRANCH MERGE_BASE
 
 JSON output fields:
   base_ref base_branch base_remote merge_base
@@ -46,24 +37,11 @@ USAGE
 
 emit_json() {
   emit_json_object \
-    "python3 is required for --format json" \
+    "python3 is required for resolve-base JSON output" \
     "str:base_ref" "$BASE_REF" \
     "str:base_branch" "$BASE_BRANCH" \
     "str:base_remote" "$BASE_REMOTE" \
     "str:merge_base" "$MERGE_BASE"
-}
-
-emit_output() {
-  case "$OUTPUT_FORMAT" in
-    shell)
-      quote_assignment BASE_REF "$BASE_REF"
-      quote_assignment BASE_BRANCH "$BASE_BRANCH"
-      quote_assignment MERGE_BASE "$MERGE_BASE"
-      ;;
-    json)
-      emit_json
-      ;;
-  esac
 }
 
 while [ $# -gt 0 ]; do
@@ -96,15 +74,10 @@ while [ $# -gt 0 ]; do
       ;;
     --format)
       require_value "$1" "${2-}"
-      case "$2" in
-        shell | json)
-          OUTPUT_FORMAT="$2"
-          ;;
-        *)
-          echo "--format must be 'shell' or 'json'" >&2
-          exit 1
-          ;;
-      esac
+      if [ "$2" != json ]; then
+        echo "--format must be 'json'" >&2
+        exit 1
+      fi
       shift 2
       ;;
     -h | --help)
@@ -305,4 +278,4 @@ if [ "$BASE_ONLY_MODE" -ne 1 ]; then
   fi
 fi
 
-emit_output
+emit_json

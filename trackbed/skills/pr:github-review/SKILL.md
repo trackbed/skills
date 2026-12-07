@@ -253,7 +253,7 @@ When the `STACK_CONTEXT` state is `stacked` or `unknown`, read `${CLAUDE_PLUGIN_
 
 ## Step 4a: Scope a Re-Review
 
-Set `REVIEW_BASE="$BASE_REF"` and `REVIEW_SCOPE=full`. Unless `FULL_REVIEW=true`, `SKIP_THREADS=true`, or `CHANGED_FILES` is empty, set `REVIEW_DELTA="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/review-delta.py"`, `RESOLVE_BASE="${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh"`, and `COLLECT_REVIEW_DIFF="${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh"`, then read `references/delta-review.md` and follow it. It compares the PR with your last review: it may narrow `REVIEW_BASE` and `CHANGED_FILES` to the commits that changed since, or set `REVIEW_SCOPE=unchanged` when no code in this PR changed. `BASE_REF` and `MERGE_BASE` keep the whole PR's scope.
+Set `REVIEW_BASE="$BASE_REF"` and `REVIEW_SCOPE=full`. Unless `FULL_REVIEW=true`, `SKIP_THREADS=true`, or `CHANGED_FILES` is empty, set `REVIEW_DELTA="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/review-delta.py"`, `RESOLVE_BASE="${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh"`, and `COLLECT_REVIEW_DIFF="${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh"`, then read `references/delta-review.md` and follow it. It compares the PR with your last review: it may narrow `REVIEW_BASE` and `CHANGED_FILES` to the commits that changed since, or set `REVIEW_SCOPE=unchanged` when no code in this PR changed. `BASE_REF` and `MERGE_BASE` keep the whole PR's scope.
 
 ## Step 5: Classify Scope
 
