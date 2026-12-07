@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 from .schema import schema_skill_frontmatter_fields
-from .strings import strip_quotes
 
 _YAML_BOOLEAN_VALUES = {"true", "false"}
 _YAML_NULL_VALUES = {"", "null", "~"}
@@ -42,26 +41,6 @@ _YAML_HEX_ESCAPE_LENGTHS = {"x": 2, "u": 4, "U": 8}
 
 class _BlockScalar(str):
     pass
-
-
-def parse_frontmatter(text: str) -> dict[str, str] | None:
-    lines = text.splitlines()
-    if not lines or lines[0] != "---":
-        return None
-    end = None
-    for index, line in enumerate(lines[1:], start=1):
-        if line == "---":
-            end = index
-            break
-    if end is None:
-        return None
-
-    frontmatter: dict[str, str] = {}
-    for line in lines[1:end]:
-        match = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
-        if match:
-            frontmatter[match.group(1)] = strip_quotes(match.group(2))
-    return frontmatter
 
 
 def frontmatter_boolean_value(frontmatter: Mapping[str, object], field: str) -> bool | None:
@@ -152,7 +131,7 @@ def frontmatter_values(text: str) -> dict[str, Any]:
     inside a sequence and as `None` for a field; so do YAML infinities and NaN,
     which JSON cannot hold, inside a flow collection.
     """
-    values = _raw_frontmatter_values(text, converter_compatible=True)
+    values = _raw_frontmatter_values(text)
     return {field: _decoded_value(field, value) for field, value in values.items()}
 
 
@@ -371,28 +350,18 @@ def _block_scalar(lines: list[str], header: str, parent_indent: int) -> str:
     return _BlockScalar("".join(decoded).rstrip())
 
 
-def _raw_frontmatter_values(text: str, *, converter_compatible: bool = False) -> dict[str, str | list[str]]:
-    if converter_compatible:
-        block = frontmatter_block(text)
-        if block is None:
-            return {}
-        lines = block.split("\n")
-        root_indent = next(
-            (_leading_whitespace(line) for line in lines if line.strip() and not line.lstrip().startswith("#")),
-            0,
-        )
-        if root_indent:
-            lines = [line[min(root_indent, _leading_whitespace(line)) :] for line in lines]
-        index, end = 0, len(lines)
-    else:
-        lines = text.splitlines()
-        if not lines or lines[0] != "---":
-            return {}
-        try:
-            end = lines.index("---", 1)
-        except ValueError:
-            return {}
-        index = 1
+def _raw_frontmatter_values(text: str) -> dict[str, str | list[str]]:
+    block = frontmatter_block(text)
+    if block is None:
+        return {}
+    lines = block.split("\n")
+    root_indent = next(
+        (_leading_whitespace(line) for line in lines if line.strip() and not line.lstrip().startswith("#")),
+        0,
+    )
+    if root_indent:
+        lines = [line[min(root_indent, _leading_whitespace(line)) :] for line in lines]
+    index, end = 0, len(lines)
 
     values: dict[str, str | list[str]] = {}
     while index < end:
@@ -400,7 +369,7 @@ def _raw_frontmatter_values(text: str, *, converter_compatible: bool = False) ->
         match = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
         if match:
             field, raw_value = match.groups()
-        elif converter_compatible and line.startswith(('"', "'")):
+        elif line.startswith(('"', "'")):
             key_end = _quoted_scalar_end(line)
             if key_end is None:
                 index += 1
@@ -414,7 +383,7 @@ def _raw_frontmatter_values(text: str, *, converter_compatible: bool = False) ->
         else:
             index += 1
             continue
-        if converter_compatible and field in values:
+        if field in values:
             raise ValueError(f"Invalid frontmatter YAML: duplicate key {field!r}")
         if _YAML_BLOCK_SCALAR_PATTERN.fullmatch(raw_value.strip()):
             scalar_lines: list[str] = []
@@ -454,8 +423,7 @@ def _raw_frontmatter_values(text: str, *, converter_compatible: bool = False) ->
             if not item_line.strip() or item_line.lstrip().startswith("#"):
                 item_index += 1
                 continue
-            item_pattern = r"^\s*-\s+(.*)$" if converter_compatible else r"^\s+-\s*(.*)$"
-            item_match = re.match(item_pattern, item_line)
+            item_match = re.match(r"^\s*-\s+(.*)$", item_line)
             if not item_match:
                 break
             item = item_match.group(1).strip()
@@ -477,10 +445,8 @@ def _raw_frontmatter_values(text: str, *, converter_compatible: bool = False) ->
             ):
                 items.append("{")
                 item_index += 1
-                while (
-                    converter_compatible
-                    and item_index < end
-                    and (not lines[item_index].strip() or _leading_whitespace(lines[item_index]) > item_indent)
+                while item_index < end and (
+                    not lines[item_index].strip() or _leading_whitespace(lines[item_index]) > item_indent
                 ):
                     item_index += 1
                 continue
