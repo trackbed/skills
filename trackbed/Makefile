@@ -146,6 +146,7 @@ verify: pr-verify skill-eval-skill-review
 skill-contracts: check-python-deps
 	@python3 scripts/lint-skill-contracts.py
 	@python3 scripts/generate-frontmatter-manifest.py --check
+	@python3 scripts/generate-protected-artifacts.py --check
 
 # Default target - run all tests
 test: check-test-deps check-bats-assertions test-node test-python test-bats

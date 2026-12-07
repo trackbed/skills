@@ -65,6 +65,7 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 | `coverage-gate.py` | The `make coverage` targets, which check the coverage inventory and per-file floors | `tests/python/test_coverage_gate.py` |
 | `generate-component-reference.py` | Contributors regenerating `docs/component-catalog.json` after component changes | `tests/lint-skill-contracts.bats` |
 | `generate-frontmatter-manifest.py` | `make skill-contracts`, contributors regenerating `docs/frontmatter-manifest.json` after frontmatter changes, and the converter when that manifest is missing or stale | `tests/python/test_component_metadata.py` |
+| `generate-protected-artifacts.py` | `make skill-contracts` and contributors updating protected patterns in `config/workflow-artifacts.json` | `tests/python/test_generate_protected_artifacts.py` |
 | `install-codex.sh` | Codex checkout installs and the installer CI workflow | `tests/convert-plugin.bats` |
 | `lint-skill-contracts.py` | `make skill-contracts` and `make lint`; implementation in `lint_skill_contracts/` | `tests/python/test_lint_skill_contracts.py` |
 | `probe-cold-reader-isolation.js` | On-demand live check of the `cold-reader` agent | `tests/node/probe-cold-reader-isolation.test.js` |

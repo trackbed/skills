@@ -531,6 +531,7 @@ SH
   [[ "$output" == *"prettier"*"--check"* ]] || false
   [[ "$output" == *"lint-skill-contracts.py"* ]] || false
   [[ "$output" == *"generate-frontmatter-manifest.py --check"* ]] || false
+  [[ "$output" == *"generate-protected-artifacts.py --check"* ]] || false
   [[ "$output" == *"run-skillspector.sh --changed"* ]] || false
   [[ "$output" == *"coverage-gate.py"*"node-lcov"* ]] || false
   [[ "$output" == *"coverage-gate.py"*"python-trace"* ]] || false
