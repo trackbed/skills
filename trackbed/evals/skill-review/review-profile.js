@@ -4,8 +4,7 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { record } = require("./credit-pool");
-const { writeJson, treeFiles } = require("./eval-state");
+const { record, writeJson, treeFiles } = require("./eval-state");
 /** @typedef {import('./live-types').AdapterContext} AdapterContext */
 // Every provider adapter exposes only these tools, inside this staged layout.
 const PROFILE = "read-only-review-v1";

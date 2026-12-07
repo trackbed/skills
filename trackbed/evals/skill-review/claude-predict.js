@@ -4,12 +4,8 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const {
-  classifyAssistantError,
-  classifyApiError,
-  record,
-} = require("./credit-pool");
-const { readJson } = require("./eval-state");
+const { classifyAssistantError, classifyApiError } = require("./credit-pool");
+const { readJson, record } = require("./eval-state");
 const { predictWithPool, runAdapter } = require("./live-predict");
 const { PROVIDERS } = require("./providers");
 const {

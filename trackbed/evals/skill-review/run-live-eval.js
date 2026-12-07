@@ -11,10 +11,10 @@ const {
   organizationsFromConfig,
   reconcilePool,
   redact,
-  record,
 } = require("./credit-pool");
 const {
   SAFE_ID,
+  record,
   readJson,
   writeJson,
   validatePool,

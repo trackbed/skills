@@ -3,6 +3,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
+const { record } = require("./eval-state");
 
 /** @typedef {import('./live-types').Organization} Organization */
 /** @typedef {import('./live-types').PoolState} PoolState */
@@ -15,12 +16,6 @@ const EMPTY_BALANCE =
 const EMPTY_BALANCE_DISPLAY =
   "Credit balance too low · Add funds: https://platform.claude.com/settings/billing";
 const EMPTY_BALANCE_SDK = "Credit balance is too low";
-
-/** @param {unknown} value @returns {Record<string, unknown>} */
-function record(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  return /** @type {Record<string, unknown>} */ (value);
-}
 
 /** @param {unknown} config @param {NodeJS.ProcessEnv} env @param {Provider} provider @returns {Organization[]} */
 function organizationsFromConfig(config, env, provider) {
@@ -207,5 +202,4 @@ module.exports = {
   classifyApiError,
   classifyOpenAIError,
   redact,
-  record,
 };

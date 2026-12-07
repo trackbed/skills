@@ -5,12 +5,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const {
+  record,
   writeJson,
   runFile,
   acquireLock,
   readJson,
 } = require("../../evals/skill-review/eval-state");
-const { record } = require("../../evals/skill-review/credit-pool");
 const { SKILL } = require("../../evals/skill-review/claude-predict");
 const openai = require("../../evals/skill-review/openai-predict");
 const { PROVIDERS } = require("../../evals/skill-review/providers");
