@@ -918,6 +918,10 @@ runpy.run_path(script_path, run_name="__main__")
     def test_metadata_counts_only_checked_user_text_before_malformed_claude_blocks(self):
         for text, expected_matches in (
             ("<system_instruction>host context</system_instruction>\nneedle", [{"needle": 1, "host context": 0}]),
+            (
+                "<system_instruction>host context quotes <system_instruction> here.\n</system_instruction>\n\nneedle",
+                [{"needle": 1, "host context": 0}],
+            ),
             ("<system_instruction>host context", []),
             ("<system_instruction><system_instruction>Nested example</system_instruction>host context", []),
             (

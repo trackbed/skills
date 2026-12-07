@@ -283,6 +283,52 @@ class TranscriptsTests(unittest.TestCase):
                 prompt = "\n\n/trackbed:qa Check the revised page."
                 self.assertEqual(transcripts.strip_host_wrappers(f"{incomplete}\n{close}{prompt}"), prompt)
 
+    def test_recovery_pairs_consecutive_fences_from_the_prompt_boundary(self):
+        close = "</system_instruction>"
+        user = "\n\nReview the release notes.\n\n"
+        examples = "".join(f"~~~\nExample {i}.\n~~~\n\n" for i in range(3)).rstrip()
+        preamble = f"<system_instruction>\nHost context.\n~~~md\n{close}"
+        prompt = user + examples
+        self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
+        self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt, truncated=True), prompt)
+        quoted_prompt = user + f"~~~\n{close}\n\nExample.\n~~~\n\n" + examples
+        self.assertEqual(transcripts.strip_host_wrappers(preamble + quoted_prompt), quoted_prompt)
+
+        host = f"<system_instruction>\n~~~md\n{close}\n\nHost example.\n~~~\n\n{examples}"
+        self.assertEqual(transcripts.strip_host_wrappers(host, truncated=True), "")
+        self.assertEqual(transcripts.strip_host_wrappers(f"{host}\n{close}{user}"), user)
+
+    def test_recovery_from_crlf_and_literal_attachments_preserves_host_depth(self):
+        close = "</system_instruction>"
+        prompt = "\n\nReview the release notes."
+        crlf = f"<system_instruction>\n~~~xml\n{close}\n\nHost context.\n\n~~~text\nNested sample\n~~~"
+        nested = "<system_instruction>\n<system_instruction>\n~~~text\n"
+        nested += f"~~~{close}\nHost example\n" * 3 + f"~~~\n{close}"
+        for body, newline in ((crlf, "\r\n"), (nested, "\n")):
+            with self.subTest(newline=newline):
+                self.assertEqual(transcripts.strip_host_wrappers(body.replace("\n", newline), truncated=True), "")
+                text = f"{body}\n{close}{prompt}".replace("\n", newline)
+                self.assertEqual(transcripts.strip_host_wrappers(text), prompt.replace("\n", newline))
+        command_example = crlf.replace("Host context.", "/trackbed:qa Host example.")
+        self.assertEqual(transcripts.strip_host_wrappers(f"{command_example}\n{close}{prompt}"), prompt)
+
+    def test_recovery_reaches_the_end_of_an_adjacent_nested_preamble(self):
+        close = "</system_instruction>"
+        prompt = "\n\n/trackbed:qa Review the release notes."
+        first = f"<system_instruction>\n~~~md\n{close}\n\n"
+        second = f"<system_instruction>\n~~~xml\nHost example\n~~~\n<system_instruction>\nNested context\n{close}"
+        self.assertEqual(transcripts.strip_host_wrappers(first + second, truncated=True), "")
+        wrapped = f"{first}{second}\n{close}{prompt}"
+        self.assertEqual(transcripts.strip_host_wrappers(wrapped), prompt)
+        self.assertEqual(transcripts.strip_host_wrappers(wrapped, truncated=True), prompt)
+
+    def test_nested_host_wrapper_after_a_literal_unpaired_opener(self):
+        first = "<system-reminder>Illustrate a bare <system-reminder> opener</system-reminder>\n"
+        second = "<system-reminder><system-reminder>Inner context</system-reminder>Outer context</system-reminder>\n"
+        prompt = "\n/trackbed:qa Review the release notes."
+        wrapped = first + second + "<system_instruction>Workspace setup</system_instruction>" + prompt
+        self.assertEqual(transcripts.strip_host_wrappers(wrapped), prompt)
+
     def test_conductor_framing_supports_crlf_and_same_line_nested_tags(self):
         close = "</system_instruction>"
         prompt = "\r\n\r\n/trackbed:qa Check the revised page.\r\n\r\n~~~text\r\nSample\r\n~~~"
@@ -313,6 +359,27 @@ class TranscriptsTests(unittest.TestCase):
                 preamble = f"{prefix}\n{close}"
                 self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
                 self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
+
+    def test_legacy_and_framed_closes_respect_the_prompt_separator(self):
+        close = "</system_instruction>"
+        command = " /trackbed:qa Review the release notes."
+        literal = f"\n\nExplain the literal closing tag:\n{close}\nKeep this."
+        suffixes = (
+            (f"\nWorkspace setup\n{close}", command),
+            (f"\nWorkspace setup {close}", "\n\n" + command.strip()),
+            (f"\nWorkspace setup{close}", literal),
+            (f"Conductor quotes <system_instruction> here.\n{close}", "\n\n" + command.strip()),
+        )
+        for host, prompt in suffixes:
+            with self.subTest(host=host):
+                wrapped = f"<system_instruction>{host}{prompt}"
+                self.assertEqual(transcripts.strip_host_wrappers(wrapped), prompt)
+                self.assertEqual(transcripts.strip_host_wrappers(wrapped, truncated=True), prompt)
+
+        repeated = f"<system_instruction>\nWorkspace setup{close}\n\n" * 200
+        with patch.object(transcripts, "_starts_line", wraps=transcripts._starts_line) as line_check:
+            self.assertEqual(transcripts.strip_host_wrappers(repeated + command).strip(), command.strip())
+            self.assertEqual(line_check.call_count, 200)
 
     def test_nested_attached_close_and_backslash_inside_user_code(self):
         close = "</system_instruction>"
