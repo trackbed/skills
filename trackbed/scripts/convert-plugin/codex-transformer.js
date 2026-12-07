@@ -14,7 +14,10 @@ const {
   uniqueName,
 } = require("./frontmatter");
 const {
-  skillFrontmatterFieldByLoaderProperty,
+  ARGUMENT_HINT_FIELD,
+  DISABLE_MODEL_INVOCATION_FIELD,
+  PLATFORMS_FIELD,
+  USER_INVOCABLE_FIELD,
 } = require("../schemas/skill-contracts");
 const {
   codexPluginRootExpression,
@@ -44,22 +47,6 @@ const defaultSharedRuntime = require("./codex-runtime.json");
  * @property {Map<string, string>} [skillDirectoryNames] Source skill folder to Codex skill folder.
  */
 
-const ARGUMENT_HINT_FIELD = skillFrontmatterFieldByLoaderProperty(
-  "argumentHint",
-  "argument-hint",
-);
-const DISABLE_MODEL_INVOCATION_FIELD = skillFrontmatterFieldByLoaderProperty(
-  "disableModelInvocation",
-  "disable-model-invocation",
-);
-const USER_INVOCABLE_FIELD = skillFrontmatterFieldByLoaderProperty(
-  "userInvocable",
-  "user-invocable",
-);
-const PLATFORMS_FIELD = skillFrontmatterFieldByLoaderProperty(
-  "platforms",
-  "trackbed-platforms",
-);
 const REQUIRED_HOOK_CONTROL_SKILLS = ["hooks:toggle"];
 // A copied skill's source directory can differ from its frontmatter name.
 const PLUGIN_ROOT_SKILL_DIRECTORY_PATTERN =

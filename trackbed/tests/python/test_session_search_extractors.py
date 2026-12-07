@@ -122,11 +122,10 @@ runpy.run_path(script_path, run_name="__main__")
         process.stdin.flush()
 
         deadline = time.monotonic() + 2
-        temporary_pattern = f".{output_path.name}.*"
         while time.monotonic() < deadline:
             if output_path.read_text(encoding="utf-8") != "previous content":
                 break
-            if any(output_path.parent.glob(temporary_pattern)):
+            if any(path != output_path for path in output_path.parent.iterdir()):
                 break
             time.sleep(0.01)
 
@@ -184,7 +183,21 @@ runpy.run_path(script_path, run_name="__main__")
 
                 self.assertNotEqual(result.returncode, 0)
                 self.assertTrue(output_path.is_dir())
-                self.assertEqual(list(output_path.parent.glob(f".{output_path.name}.*")), [])
+                self.assertEqual(list(output_path.parent.iterdir()), [output_path])
+
+    def test_atomic_output_rejects_directory_form_of_regular_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "extract.txt"
+            output_path.write_text("previous content", encoding="utf-8")
+
+            for suffix in ("/", "/."):
+                with self.subTest(suffix=suffix):
+                    result = self.run_script("extract-skeleton.py", CODEX_SESSION, "--output", f"{output_path}{suffix}")
+
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(output_path.read_text(encoding="utf-8"), "previous content")
+                    self.assertEqual(list(output_path.parent.iterdir()), [output_path])
 
     def test_atomic_output_read_failure_preserves_destination_and_removes_temporary_file(self):
         fixtures = {
@@ -210,8 +223,8 @@ runpy.run_path(script_path, run_name="__main__")
                     "previous content",
                 )
                 self.assertEqual(
-                    list(output_path.parent.glob(f".{output_path.name}.*")),
-                    [],
+                    list(output_path.parent.iterdir()),
+                    [output_path],
                 )
 
     def test_empty_output_path_uses_stdout(self):

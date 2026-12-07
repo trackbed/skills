@@ -45,7 +45,7 @@ Resolve inputs:
 - Greenfield: store topic text as `topic_hint`; if absent, ask what the user is building.
 - Refinement/Realignment: prefer explicit paths, then existing SIW spec files plus `siw/supporting-specs/*.md` and `siw/contracts/*.md`, then `siw/DISCOVERY_BRIEF.md`; switch to Greenfield if none exist.
 - For matching `.out-of-scope/` slugs, read the record and ask whether to honor the prior rejection or continue. Record an overridden rejection in synthesis.
-- If `siw/AUDIT_SPEC_REPORT.md` exists, treat every matching missing, vague, or contradictory section as Low-confidence source evidence, skipping findings marked `**Status:** [Contested]`.
+- If `siw/AUDIT_SPEC_REPORT.md` exists, skip handled findings using `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/handled-findings.md`. Treat each remaining finding about a matching missing, vague, or contradictory section as Low-confidence source evidence.
 - Resolve the Work Context profile using Parsing Instructions and Discovery interview confidence in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/work-context-profiles.md`.
 
 ## Interview Settings

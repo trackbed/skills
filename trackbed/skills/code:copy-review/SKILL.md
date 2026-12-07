@@ -41,20 +41,7 @@ Before parsing the review arguments, take the flags that belong to fixing:
 7. Select explicit audit mode before branch detection:
    - If `--all` is provided, set `SCAN_MODE=true` and `TARGET_SCOPE` to the repo root.
    - If exactly one positional scope path is provided, set `SCAN_MODE=true` and store it as `TARGET_SCOPE`.
-8. If no explicit audit scope was provided, resolve the base with the shared plugin script:
-
-   ```bash
-   RESOLVE_ARGS=(--strict)
-   [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && RESOLVE_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
-   
-   RESOLVED_BASE=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh" "${RESOLVE_ARGS[@]}") || {
-     echo "Base resolution failed; see the message above and stop." >&2
-     exit 1
-   }
-   eval "$RESOLVED_BASE"
-   CURRENT_BRANCH=$(git branch --show-current)
-   ```
-
+8. If no explicit audit scope was provided, run `source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh" && resolve_base "${BASE_BRANCH_OVERRIDE:-}"` in Bash. On failure, report the error and stop. On success, capture the helper's `BASE_BRANCH` and `BASE_REF` and set `CURRENT_BRANCH` from `git branch --show-current` in the same shell.
 9. Select the automatic mode:
    - If `FORCE_PR_MODE=true`, set `SCAN_MODE=false` and skip the remaining automatic-detection rules.
    - Otherwise, if `CURRENT_BRANCH` is non-empty and equals `BASE_BRANCH`, set `SCAN_MODE=true` and `TARGET_SCOPE` to the repo root.

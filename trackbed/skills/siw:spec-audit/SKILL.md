@@ -16,6 +16,8 @@ Check every section of the specification against every quality dimension before 
 
 Both workflows score fix confidence with the shared rubric at `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/fix-confidence-rubric.md`. Set the `{fix-confidence rubric path}` placeholder in every auditor and teammate prompt to that absolute path, because agents cannot resolve it on their own.
 
+Use `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/handled-findings.md` for handled-finding checks, including in Apply Mode, Team Mode, and Product Mode.
+
 ## Apply Mode
 
 If `$ARGUMENTS` contains `--apply` or `--apply-now` and a path to an existing spec audit report (a Markdown file whose first level-1 heading is `# Spec Audit Report`), validate the arguments with `references/spec-resolution.md` §1.1, follow the Apply-Only Entry of `references/apply-now.md`, and stop after its summary; Team Mode and Steps 2-7 do not run. Without a report path, `--apply` audits first and runs the same procedure at Step 6.
@@ -183,7 +185,7 @@ For each agent group, launch an Explore agent using the Task tool (`subagent_typ
 
 Each agent receives the full spec text and analysis instructions for its assigned dimensions. Read `references/audit-agent-prompt.md` and populate the placeholders for the assigned dimension group.
 
-When a previous report exists at the Step 5.1 target path, fill the group that audits Scope with its Previously Resolved Findings block: every finding in the previous report's active run marked `**Status:** [Auto-fixed]` or `**Status:** [Applied directly]`, or carrying an `Existing issue:` note for an issue that is `DONE` in `siw/OPEN_ISSUES_OVERVIEW.md`. Otherwise omit the block.
+When a previous report exists at the Step 5.1 target path, fill the group that audits Scope with its Previously Resolved Findings block. Use the shared handled-finding rule and include only findings fixed in the spec or linked to an issue that is `DONE` in `siw/OPEN_ISSUES_OVERVIEW.md`. Omit an empty block.
 
 ### 3.4 Dimension Analysis Instructions
 
@@ -219,7 +221,7 @@ Read `references/post-processing-rules.md` once at the start of Step 4 and apply
 
 ### 4.2 Assign Global Finding IDs
 
-If a previous report exists at the target path from Step 5.1 (`siw/AUDIT_SPEC_REPORT.md`, or `AUDIT_SPEC_REPORT.md` in the project root), read it and record the highest previously reported `SPEC-NNN` as `previous_max_id`. Findings that match a previously reported finding (same issue, even if reworded) retain their existing IDs; new findings get sequential IDs starting at `previous_max_id + 1`, ordered by severity (Critical first, then Major, then Minor). If no previous report exists, number all findings `SPEC-001`, `SPEC-002`, etc. in severity order.
+Record the highest `SPEC-NNN` from the previous report at the Step 5.1 target path and from local SIW issues that cite that report as `previous_max_id`. Findings that match a previously reported finding (same issue, even if reworded) retain their IDs. Start new IDs at `previous_max_id + 1`, or `SPEC-001` when neither source records an ID, in severity order (Critical, Major, Minor).
 
 This keeps IDs stable across re-runs so commits, SIW issues (e.g. `/trackbed:siw:resolve-audit` filenames `ISSUE-G-XXX-{finding-id}-*.md`), and external references stay valid.
 
@@ -260,7 +262,7 @@ Apply the "Overall Assessment After Severity Caps" section of `references/post-p
 
 **Only if SIW workflow is active:**
 
-Read `siw/OPEN_ISSUES_OVERVIEW.md` and `siw/issues/*.md` to check if any found spec gaps already have open issues. Mark these findings with a note: "Existing issue: {issue-id}".
+Read `siw/OPEN_ISSUES_OVERVIEW.md` and `siw/issues/*.md` for issues that cover the reported gaps. Check both new matches and prior annotations with the shared handled-finding rule. Mark findings with a verified match `Existing issue: {issue-id}`.
 
 ---
 
@@ -324,16 +326,22 @@ If `APPLY_MODE=true`, read and follow the After-Audit Entry of `references/apply
 
 Product findings (`PROD-NNN`) are never auto-applied. Apply now leaves them in the report for `/trackbed:siw:resolve-audit`; issue creation handles them alongside spec findings.
 
-For either Step 6 path that creates SIW issues, read `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/issue-publication.md` and use `${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh` when `references/issue-creation.md` calls for the shared procedure.
+Use the shared handled-finding rule to identify actionable findings. For **Apply now**, use direct file checks. For issue creation, confirm issue-file matches before excluding findings. Use the early duplicate check in `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/issue-publication.md` with `${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh`. If the check is blocked, report the blocker and disable issue creation. Keep **Apply now** available when actionable spec findings remain.
 
-If `AUTO_MODE=true`, apply the "Issue-Eligible Findings" section of `references/post-processing-rules.md` (already loaded in Step 4.1), then read and follow `references/issue-creation.md` using the standard auto-mode behavior.
+If no actionable findings remain, skip the rest of Step 6.
 
-Before prompting, determine whether SIW issue creation is available:
+Determine whether SIW issue creation is available:
 
 - Apply the "Issue-Eligible Findings" section of `references/post-processing-rules.md` using the **Critical and major only** selection to compute `ISSUE_ELIGIBLE_FINDINGS`.
-- Set `ISSUE_CREATION_AVAILABLE=true` only if all `references/issue-creation.md` eligibility requirements are met: `siw/OPEN_ISSUES_OVERVIEW.md` exists, `siw/issues/` exists or can be created, `siw/LOG.md` exists or can be created, and `ISSUE_ELIGIBLE_FINDINGS` is not empty.
+- Check the tracker requirements in `references/issue-creation.md`. When the overview and eligible findings exist, report any issue directory or log path that blocks publication in Step 7.
+- With a usable tracker and a successful early duplicate check when required, set `ISSUE_CREATION_AVAILABLE=true` when the relevant condition holds. In auto mode, require a nonempty `ISSUE_ELIGIBLE_FINDINGS`. In interactive mode, use the report's severity to decide whether to offer creation and the actionable set for the user's selection. A report with a handled Major and an actionable Minor can still offer **All findings** or **Let me select** for the Minor.
+
+If `AUTO_MODE=true`, follow `references/issue-creation.md` using its standard auto-mode behavior when `ISSUE_CREATION_AVAILABLE=true`. Then continue to Step 7.
+
+Before prompting:
+
 - If `ISSUE_CREATION_AVAILABLE=false`, do not show any issue-creation options.
-- In both prompts below, `{S}` counts `SPEC-NNN` findings and `{P}` counts `PROD-NNN` findings, leaving out contested findings; drop the `and {P} product findings` clause when `{P}` is 0. If `{S}` is 0, omit the **Apply now** option, and when no other option but **Keep report only** remains, keep the report without asking and point the product findings to `/trackbed:siw:resolve-audit`.
+- In both prompts below, `{S}` counts actionable `SPEC-NNN` findings and `{P}` counts actionable `PROD-NNN` findings. Drop the `and {P} product findings` clause when `{P}` is 0. If `{S}` is 0, omit **Apply now**. If only **Keep report only** remains, keep the report without asking and point the product findings to `/trackbed:siw:resolve-audit`.
 
 If `ISSUE_CREATION_AVAILABLE=false`, ask the user which follow-up path to take:
 

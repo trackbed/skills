@@ -1,9 +1,13 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
   cd "$BATS_TEST_DIRNAME/.."
   REFERENCE="shared/findings/references/disputing-findings.md"
   REFERENCE_PATH='${CLAUDE_PLUGIN_ROOT}/shared/findings/references/disputing-findings.md'
+  HANDLED="shared/siw/references/handled-findings.md"
+  HANDLED_PATH='${CLAUDE_PLUGIN_ROOT}/shared/siw/references/handled-findings.md'
   RESOLVE_AUDIT="skills/siw:resolve-audit/SKILL.md"
   RESOLVE_REVIEW="skills/pr:resolve-review/SKILL.md"
   APPLY_NOW="skills/siw:spec-audit/references/apply-now.md"
@@ -41,7 +45,7 @@ setup() {
 }
 
 @test "naming a contested finding reopens it" {
-  grep -qF 'Naming the id reopens it at Step 4.0.' "$RESOLVE_AUDIT"
+  grep -qF 'Exception for a finding handled only by `**Status:** [Contested]`: naming its ID in the arguments reopens it at Step 4.0.' "$RESOLVE_AUDIT"
   grep -qF '**Accept:** remove any earlier `[Contested]` line' "$RESOLVE_AUDIT"
 }
 
@@ -59,12 +63,47 @@ setup() {
   grep -qF 'readers of the spec will not see the fact unless it is added to the spec' "$RESOLVE_AUDIT"
 }
 
-@test "contested findings are not processed again" {
-  grep -qF -- '- The finding is marked `**Status:** [Contested]` and the arguments do not name its id.' "$RESOLVE_AUDIT"
-  grep -qF -- '- Findings marked `**Status:** [Contested]`' "$RESOLVE_AUDIT"
-  grep -qF -- '- Already marked `**Status:** [Contested]`' "$APPLY_NOW"
+@test "the five SIW readers use the shared handled-finding rule" {
+  local reader
+
+  for reader in "$RESOLVE_AUDIT" "$APPLY_NOW" "$SPEC_AUDIT/SKILL.md" \
+    "$SPEC_AUDIT/references/post-processing-rules.md"; do
+    assert_required_text "$reader" "$HANDLED_PATH"
+  done
+  assert_required_text "$HANDLED" 'It carries `**Status:** [Auto-fixed]`.'
+  assert_required_text "$HANDLED" 'It carries `**Status:** [Applied directly]`, a legacy read marker only.'
+  assert_required_text "$HANDLED" 'It carries `**Status:** [Contested]`.'
+  assert_required_text "$HANDLED" 'searching issue text for the report path and finding ID or the source location.'
+  assert_required_text "$HANDLED" "the same gap and matches the finding's source evidence"
+  assert_required_text "$HANDLED" 'requirement and code evidence in a legacy implementation audit.'
+  assert_required_text "$HANDLED" 'If the annotated issue file is missing or covers a different gap, the annotation is stale.'
+  assert_required_text "$HANDLED" 'keep the finding eligible unless another condition applies.'
+  assert_text_order "$APPLY_NOW" 'Skip handled findings using' '## A3: Score & Classify Findings'
+  assert_required_text "skills/discovery:interview/references/siw-mode.md" "skip handled findings using \`$HANDLED_PATH\`. Treat each remaining finding"
+}
+
+@test "audit confirms issue links before exiting and rechecks under the publication lock" {
+  local audit="$SPEC_AUDIT/SKILL.md"
+
+  assert_text_order "$audit" 'For issue creation, confirm issue-file matches before excluding findings.' 'If no actionable findings remain, skip the rest of Step 6.'
+  assert_required_text "$audit" 'If the check is blocked, report the blocker and disable issue creation. Keep **Apply now** available when actionable spec findings remain.'
+  assert_text_order "$SPEC_AUDIT/references/issue-creation.md" 'Reapply the shared handled-finding rule under the publication lock' 'Reserve a `G` ID'
+}
+
+@test "a handled major finding can still qualify the report for manual minor issue creation" {
+  assert_required_text "$SPEC_AUDIT/SKILL.md" 'In auto mode, require a nonempty `ISSUE_ELIGIBLE_FINDINGS`.'
+  assert_required_text "$SPEC_AUDIT/SKILL.md" 'A report with a handled Major and an actionable Minor can still offer **All findings** or **Let me select** for the Minor.'
+  assert_required_text "$SPEC_AUDIT/references/issue-creation.md" 'Apply the final selection from §6.1 to the actionable findings'
+}
+
+@test "new audit finding IDs account for findings linked to retained issues" {
+  assert_required_text "$SPEC_AUDIT/SKILL.md" 'and from local SIW issues that cite that report as `previous_max_id`.'
+  assert_required_text "$SPEC_AUDIT/references/product-mode.md" 'match each finding against every finding in the previous active run'
+  assert_required_text "$SPEC_AUDIT/references/product-mode.md" 'start at `PROD-001` only when neither the report nor the local issue files record a prior ID.'
+}
+
+@test "contested findings stay visible in audit resolution and out of generic intake" {
   grep -qF 'Contested (finding ids + the evidence)' "$RESOLVE_AUDIT"
-  grep -qF 'skipping findings marked `**Status:** [Contested]`' "skills/discovery:interview/references/siw-mode.md"
   grep -qF 'without its findings marked `**Status:** [Contested]`' "shared/findings/references/findings-intake.md"
 }
 
@@ -74,8 +113,8 @@ setup() {
 
   grep -qF 'report it under `## Contested Findings`' "$SPEC_AUDIT/SKILL.md"
   grep -qF 'It does not count toward severity totals, dimension scores, preserved-critical caps, or the overall assessment.' "$rules"
-  grep -qF 'Leave out every finding marked `**Status:** [Contested]`, whichever selection applies:' "$rules"
-  grep -qF 'leaving out contested findings' "$SPEC_AUDIT/SKILL.md"
+  grep -qF 'Apply the selection below to the actionable findings from Step 6.' "$rules"
+  grep -qF 'Use the shared handled-finding rule to identify actionable findings.' "$SPEC_AUDIT/SKILL.md"
   grep -qF '## Contested Findings' "$format"
   grep -qF '**Contested:** {count} (not counted above; see Contested Findings)' "$format"
   grep -qF 'follows the Step 4.2 rule for contested findings' "$SPEC_AUDIT/references/product-mode.md"
@@ -83,6 +122,7 @@ setup() {
   grep -qF 'Count product findings, except contested ones,' "$SPEC_AUDIT/references/product-mode.md"
   grep -qF 'Keep the carried findings, except those marked `**Status:** [Contested]`,' "$SPEC_AUDIT/references/product-mode.md"
   grep -qF 'Unless contested, they count toward severity totals' "$rules"
+  assert_required_text "$SPEC_AUDIT/references/apply-report-update.md" 'including a gap tracked by a verified issue.'
 }
 
 @test "resolve-review disagreements cite evidence and unrecorded knowledge goes to a person" {

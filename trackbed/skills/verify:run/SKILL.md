@@ -17,7 +17,7 @@ Before step 1, run `"${CLAUDE_PLUGIN_ROOT}/skills/verify:run/scripts/discovery-c
 - **Hit** (exit 0): the record's checks, tiers, base branch, and skipped notes replace steps 1-3, the root-file base lookups in step 5, and the static suite list from Test Suite Discovery. Still read nested instruction files for the affected paths, resolve the base (step 5), and run Nx affected discovery, target-existence checks, and Skill Security Scan Discovery every run.
 - **Miss** (exit 3, or exit 4 for a rejected record, which you report): run steps 1-3, then save the result with `write <key> <record-file>` before running checks. `--force` also discovers fresh and saves.
 
-Report one line: `Discovery: cached (<first 12 key characters>)`, `Discovery: fresh (saved)`, `Discovery: fresh (cache disabled: <reason>)`, or `Discovery: fresh (not saved: <reason>)` when `write` refuses the record. Read `references/discovery-cache.md` for the record format and trust rule before writing a record.
+Report one line: `Discovery: cached (<first 12 key characters>)`, `Discovery: fresh (saved)`, `Discovery: fresh (cache disabled: <reason>)`, or `Discovery: fresh (not saved: <reason>)` when `write` refuses the record. Read `references/discovery-cache.md` for the record format and trust rule before writing a record. Without jq, the disabled-cache response uses the Bash escaper in `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh`.
 
 ## Instructions
 
@@ -60,7 +60,7 @@ If no configuration specifies commands, detect the project type:
 
 If none of these match and no commands were found in steps 1-2, report "No verification commands found" with the locations checked, then stop. Do not invent commands.
 
-This skill relies on `git`, plus the toolchain for the detected project type (`nx`, `dotnet`, `npm`, `pytest`/`ruff`, `go`, or `cargo`) and `jq` for the JSON-inspection snippets below and the discovery cache helper. If a required tool is missing, mark the checks that need it as `SKIPPED` with the reason (same handling as a missing target) rather than failing the run.
+Base resolution requires `git` and `python3`. This skill also uses `jq` for JSON inspection and the discovery cache. If a project tool such as `nx`, `dotnet`, or `npm` is missing, mark the checks that need it as `SKIPPED` with the reason.
 
 ### 4. Select the Tier
 
@@ -80,21 +80,9 @@ Synced base/diff scope contract (keep aligned across base-aware and diff-aware s
 1. **Use `--base` when passed.** Set `BASE_BRANCH_OVERRIDE` to it, skip items 2 and 3, and set `PINNED_BASE_COMMIT` to any `--base-commit` value.
 2. **Check the applicable project instruction files** (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, markdown instruction files in a nearby `.claude/` directory, or equivalent) for a specified base branch. If one is specified, set `BASE_BRANCH_OVERRIDE` to that value.
 3. **Check `nx.json`** for `defaultBase` setting (Nx projects). If present and no project instruction already specified a base, set `BASE_BRANCH_OVERRIDE` to that value.
-4. **Resolve with the shared plugin script.** Let the script perform PR-target and remote-default fallback detection; do not duplicate that logic in this skill.
+4. **Resolve with the shared helper.** In Bash, run `source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh" && resolve_base "${BASE_BRANCH_OVERRIDE:-}" "${PINNED_BASE_COMMIT:-}"`. The resolver handles PR-target and remote-default fallback detection. On failure, report the error and stop.
 
-```bash
-RESOLVE_ARGS=(--strict)
-[ -n "${BASE_BRANCH_OVERRIDE:-}" ] && RESOLVE_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
-[ -n "${PINNED_BASE_COMMIT:-}" ] && RESOLVE_ARGS+=(--base-commit "$PINNED_BASE_COMMIT")
-
-RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh" "${RESOLVE_ARGS[@]}") || {
-  echo "Base resolution failed; see the message above and stop." >&2
-  exit 1
-}
-eval "$RESOLVED"
-```
-
-The script exports `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE`. Use `BASE_REF` for affected comparisons (for example Nx `--base=$BASE_REF`), because it is the fetched remote-tracking ref that the resolver guarantees exists. Use `BASE_BRANCH` only for display or tools that truly require a branch name. A pinned commit becomes `BASE_REF` without a Pull Request lookup or fetch, after the resolver confirms it resolves locally, so reuse compares that commit OID.
+The helper sets `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` in the calling shell. Use `BASE_REF` for affected comparisons such as Nx `--base=$BASE_REF`. Use `BASE_BRANCH` only for display or tools that require a branch name. A pinned commit becomes `BASE_REF` without a Pull Request lookup or fetch, after the resolver confirms it resolves locally, so reuse compares that commit OID.
 
 ### 6. Reuse a Green Run on the Same Tree
 

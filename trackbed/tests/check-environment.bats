@@ -348,6 +348,18 @@ assert_context_value() {
 		'.context[] | select(.key == $key and .value == $value)' >/dev/null
 }
 
+@test "round-trips JSON control characters without Python" {
+	local controls=$'\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\020\021\022\023\024\025\026\027\030\031\032\033\034\035\036\037'
+	local workspace_name="Snow 雪 \"\\&% $controls done"
+	setup_core_path
+
+	run env PATH="$FAKE_BIN" BASH_COMPAT=3.2 CONDUCTOR_WORKSPACE_NAME="$workspace_name" "$BASH_PATH" "$SCRIPT" --json
+
+	[ "$status" -eq 0 ]
+	assert_json_query '.required[] | select(.name == "python3" and .status == "missing")'
+	assert_context_value conductorWorkspaceName "$workspace_name"
+}
+
 @test "reports the optional codex CLI and its version in both formats" {
 	setup_all_tools_path
 
@@ -612,7 +624,7 @@ assert_context_value() {
 	mkdir -p "${copied_script%/*}" "$plugin_root/.claude-plugin" "$plugin_root/.codex-plugin"
 	cp "$SCRIPT" "$copied_script"
 	mkdir -p "$plugin_root/scripts/lib"
-	cp "$BATS_TEST_DIRNAME/../scripts/lib/trackbed-paths.sh" "$plugin_root/scripts/lib/"
+	cp "$BATS_TEST_DIRNAME/../scripts/lib/"{shell-helpers,trackbed-paths}.sh "$plugin_root/scripts/lib/"
 
 	run env PATH="$FAKE_BIN" "$BASH_PATH" "$copied_script" --json
 	[ "$status" -eq 0 ]
@@ -879,7 +891,7 @@ assert_context_value() {
 	mkdir -p "${copied_script%/*}" "$plugin_root/.claude-plugin" "${state_file%/*}"
 	cp "$SCRIPT" "$copied_script"
 	mkdir -p "$plugin_root/scripts/lib"
-	cp "$BATS_TEST_DIRNAME/../scripts/lib/trackbed-paths.sh" "$plugin_root/scripts/lib/"
+	cp "$BATS_TEST_DIRNAME/../scripts/lib/"{shell-helpers,trackbed-paths}.sh "$plugin_root/scripts/lib/"
 	printf '{"version":"0.89.0"}\n' >"$plugin_root/.claude-plugin/plugin.json"
 
 	run env PATH="$FAKE_BIN" "$BASH_PATH" "$copied_script" --json
@@ -920,7 +932,7 @@ assert_context_value() {
 	mkdir -p "${copied_script%/*}" "${override%/*}" "${home_state%/*}"
 	cp "$SCRIPT" "$copied_script"
 	mkdir -p "$plugin_root/scripts/lib"
-	cp "$BATS_TEST_DIRNAME/../scripts/lib/trackbed-paths.sh" "$plugin_root/scripts/lib/"
+	cp "$BATS_TEST_DIRNAME/../scripts/lib/"{shell-helpers,trackbed-paths}.sh "$plugin_root/scripts/lib/"
 	printf '{"checkedAt":1793176010,"latestVersion":"0.90.0"}\n' >"$override"
 	printf '{"latestVersion":"0.91.0"}\n' >"$home_state"
 

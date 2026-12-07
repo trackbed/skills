@@ -26,6 +26,8 @@ Run a non-mutating environment check and report what is ready, missing, or only 
 
    `SKILL_DIR` is the directory containing this `SKILL.md`. Add `--json` when requested. Do not `cd` into the skill directory before running it; the `Context` section intentionally reports the workspace where the skill was invoked. The checker must not install packages, edit config, fetch remotes, delete files, or write repo-local state.
 
+   JSON output uses the Bash escaper in `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh` so the checker can report tool availability before Python is installed.
+
 3. Read the report in four groups:
    - `Required` covers Bash, Git, `jq`, system `python3` 3.8+ for hooks, and Node.js 20+.
    - `Recommended` covers tools used by common PR, verification, and conversion workflows. The `Python helpers` row checks whether `python3` meets the 3.10+ floor for helpers that require it.

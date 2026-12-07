@@ -19,5 +19,5 @@ Results: Fixed: {N} (avg confidence: {avg_score}) Failed verification: {N} (recl
 
 {If no requires-decision findings and zero open PROD findings remain:} Next steps:
 
-- All findings resolved. Re-audit to verify: /trackbed:siw:spec-audit {add --product if the report contains PROD-NNN findings}
+- No findings remain for this apply run. Re-audit to verify: /trackbed:siw:spec-audit {add --product if the report contains PROD-NNN findings}
 - When spec is ready, define the issue set with /trackbed:siw:generate-phases, then run /trackbed:siw:transfer-to-linear

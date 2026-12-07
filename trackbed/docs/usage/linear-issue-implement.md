@@ -5,6 +5,7 @@ Use it to start work on one Linear issue. It fetches the issue and the issues an
 ## Before you run it
 
 - The Linear MCP server is connected. See [MCP servers](../mcp-servers.md#linear).
+- Creating a new issue branch requires `python3` for base resolution.
 - With uncommitted changes, you are asked whether to stash, commit, discard, or abort. With `--auto`, the run stops instead.
 - Work prepared in SIW is moved to Linear first with `trackbed:siw:transfer-to-linear`.
 

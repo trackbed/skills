@@ -2,6 +2,24 @@
 #
 # Shared shell helpers for standalone scripts.
 
+# Print the contents of a JSON string without its surrounding quotes.
+# Bash variables cannot contain NUL, so escape the remaining U+0001–U+001F bytes.
+json_escape() {
+  local value="$1" code byte escape
+  # A Unicode escape avoids differences in how Bash modes handle a doubled backslash.
+  value=${value//\\/\\u005c}
+  value=${value//\"/\\\"}
+
+  for ((code = 1; code < 32; code++)); do
+    printf -v byte '\\%03o' "$code"
+    printf -v byte '%b' "$byte"
+    printf -v escape '\\u%04x' "$code"
+    value=${value//"$byte"/"$escape"}
+  done
+
+  printf '%s' "$value"
+}
+
 # Print the full object ID length for the current repository's storage format.
 git_object_id_length() {
   local object_format
@@ -105,9 +123,7 @@ PY
 # value on newlines into a JSON array of strings, "json" to embed a JSON
 # document, or "stdin" to read the next NUL-terminated value from stdin.
 # For "stdin", pass an empty placeholder argument. Values are passed as separate argv
-# entries, never interpolated into the Python source, so shell
-# metacharacters in a value are inert. Isolated Python keeps imports out of the
-# target repository. Requires python3.
+# entries, so shell metacharacters in a value are inert. Requires python3.
 emit_json_object() {
   local missing_python_message="$1"
   shift
@@ -117,8 +133,12 @@ emit_json_object() {
     exit 1
   fi
 
-  python3 -I -c 'import json
-import sys
+  # Keep the callers' argv encoding while excluding local import paths and site hooks.
+  PYTHONPATH="" python3 -S -c 'import sys
+
+if sys.path and sys.path[0] == "":
+    del sys.path[0]
+import json
 
 args = sys.argv[1:]
 fields = {}
@@ -165,24 +185,17 @@ read_json_string_fields() {
     exit 1
   fi
 
-  MALFORMED_JSON_MESSAGE="$malformed_json_message" \
-    SUBJECT_LABEL="$subject_label" \
-    OUTPUT_MODE="$output_mode" \
-    python3 3<&0 - "$@" << 'PY'
-import json
-import os
+  python3 -I -c 'import json
 import sys
 
-subject = os.environ["SUBJECT_LABEL"]
-output_mode = os.environ["OUTPUT_MODE"]
+malformed_message, subject, output_mode, *specs = sys.argv[1:]
 if output_mode not in ("nul", "newline"):
     sys.exit(f"read_json_string_fields: unknown output mode {output_mode!r}")
 
 try:
-    with os.fdopen(3, encoding="utf-8") as input_stream:
-        data = json.load(input_stream)
+    data = json.loads(sys.stdin.buffer.read().decode("utf-8"))
 except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-    print(f"{os.environ['MALFORMED_JSON_MESSAGE']}: {exc}", file=sys.stderr)
+    print(f"{malformed_message}: {exc}", file=sys.stderr)
     sys.exit(1)
 
 if not isinstance(data, dict):
@@ -190,27 +203,27 @@ if not isinstance(data, dict):
     sys.exit(1)
 
 results = []
-for spec in sys.argv[1:]:
+for spec in specs:
     field, _, kind = spec.partition(":")
     value = data.get(field)
     if kind == "list":
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-            print(f"{subject} field '{field}' must be a string list", file=sys.stderr)
+            print(f"{subject} field {field!r} must be a string list", file=sys.stderr)
             sys.exit(1)
         value = "\n".join(value)
     else:
         if not isinstance(value, str):
-            print(f"{subject} field '{field}' must be a string", file=sys.stderr)
+            print(f"{subject} field {field!r} must be a string", file=sys.stderr)
             sys.exit(1)
     if "\0" in value:
-        print(f"{subject} field '{field}' must not contain NUL", file=sys.stderr)
+        print(f"{subject} field {field!r} must not contain NUL", file=sys.stderr)
         sys.exit(1)
     results.append(value)
 
 terminator = b"\0" if output_mode == "nul" else b"\n"
 for value in results:
     sys.stdout.buffer.write(value.encode("utf-8", "surrogateescape") + terminator)
-PY
+' "$malformed_json_message" "$subject_label" "$output_mode" "$@"
 }
 
 run_with_timeout() {

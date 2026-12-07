@@ -20,6 +20,9 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, cast
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from atomic_write import atomic_write  # noqa: E402
+
 LOCK_NAME = "prereg.lock.json"
 WORKTREE = "WORKTREE"
 MIN_REPLICATES = 3
@@ -52,9 +55,7 @@ def read_json(path: Path) -> Any:
 
 def write_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
+    atomic_write(path, json.dumps(data, indent=2, sort_keys=True) + "\n", mode="umask", replace_symlink=True)
 
 
 def sha256_bytes(data: bytes) -> str:

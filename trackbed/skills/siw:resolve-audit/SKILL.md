@@ -99,9 +99,6 @@ Ignore:
 - Fully implemented section
 - Summary totals
 - Non-actionable uncertain rows unless explicitly requested
-- Findings marked `**Status:** [Auto-fixed]` (already resolved by `/trackbed:siw:spec-audit --apply`)
-- Findings marked `**Status:** [Applied directly]` (legacy marker from older `/trackbed:siw:spec-audit --apply` runs)
-- Findings marked `**Status:** [Contested]` (already disputed with evidence in Step 4.0), unless the arguments name their ids
 
 ## Step 3: Select Scope
 
@@ -113,15 +110,9 @@ If the parsed arguments include finding ids (example: `DIV-002 EXT-001 SPEC-003`
 
 **Severity-to-priority rule (every issue template points here):** take the audit's severity from the finding's `Severity Note` when it records an original rating (`from Critical` or `from Major`), otherwise from the finding's own severity. Map it the same way for every finding type: Critical → High, Major → Medium, Minor → Low. Never adjust the result, even when Step 4.0 accepts the finding as over-rated.
 
-**Standard handled-finding skip rule.** Before creating an issue for a finding, skip it if any of these are true:
+**Handled findings.** Apply `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/handled-findings.md` before triage. Record each skip with the verified issue file or status marker under "Skipped - already handled" in Step 7. Use the early duplicate check in the shared publication procedure from Step 5 for issue-file matches, and report stale annotations in the summary.
 
-- The finding carries an `Existing issue:` annotation that references a `G-*` / `ISSUE-G-*` issue and that issue resolves to an existing file under `siw/issues/` (for example, `G-012` resolves to `siw/issues/ISSUE-G-012*.md`).
-- The finding is marked `**Status:** [Auto-fixed]`.
-- The finding is marked `**Status:** [Applied directly]`.
-- The finding is marked `**Status:** [Contested]` and the arguments do not name its id. Naming the id reopens it at Step 4.0.
-- A file matching `siw/issues/ISSUE-G-*-{finding-id}-*.md` exists.
-
-Before dropping a finding based on a matching issue file, confirm the match using the early duplicate check in the shared procedure from Step 5. Drop skipped findings from the queue and report each skip with its verified issue file or status marker under "Skipped - already handled" in Step 7. If an `Existing issue:` annotation points to no file on disk, treat it as stale metadata, keep the finding in the queue, and mention the stale annotation in the summary. This keeps re-runs idempotent across resolve-audit, spec-audit apply, and auto-fix without suppressing unresolved findings.
+Exception for a finding handled only by `**Status:** [Contested]`: naming its ID in the arguments reopens it at Step 4.0. All other handled conditions still apply.
 
 **Unknown finding ids.** For each `DIV-*`/`EXT-*`/`SPEC-*`/`PROD-*`/legacy id passed in `$ARGUMENTS` that does not appear in the active report, list it in the Step 7 summary under "Skipped — not in report". If none of the requested ids match any finding, stop before Step 4 with a clear error naming the missing ids and the report path.
 
