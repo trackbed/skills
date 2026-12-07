@@ -158,7 +158,7 @@ def readme_component_rows(
     config: Mapping[str, object],
     failures: list[str],
     label: str,
-    name_from_cell,
+    name_from_cell: Callable[[str], str | None],
 ) -> dict[str, tuple[int, list[str]]]:
     bounds = generated_readme_block_bounds(readme, config, failures, label)
     if bounds is None:

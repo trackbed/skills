@@ -429,15 +429,15 @@ def _raw_frontmatter_values(text: str) -> dict[str, str | list[str]]:
             item = item_match.group(1).strip()
             item_indent = len(item_line) - len(item_line.lstrip())
             if _YAML_BLOCK_SCALAR_PATTERN.fullmatch(item):
-                scalar_lines: list[str] = []
+                item_scalar_lines: list[str] = []
                 scalar_index = item_index + 1
                 while scalar_index < end:
                     scalar_line = lines[scalar_index]
                     if scalar_line.strip() and _leading_whitespace(scalar_line) <= item_indent:
                         break
-                    scalar_lines.append(scalar_line)
+                    item_scalar_lines.append(scalar_line)
                     scalar_index += 1
-                items.append(_block_scalar(scalar_lines, item, item_indent))
+                items.append(_block_scalar(item_scalar_lines, item, item_indent))
                 item_index = scalar_index
                 continue
             if re.match(r"^[^\[\]{},]+:(?:\s|$)", item) and _has_indented_child(

@@ -606,7 +606,7 @@ SH
   [[ "$output" == *"Python static inventory: 3 production files registered."* ]] || false
 }
 
-@test "typecheck-python checks the production inventory and reports scoped ratchets" {
+@test "typecheck-python checks the production inventory with the strict config" {
   setup_makefile_contract_repo
   cat >"$MAKEFILE_CONTRACT_BIN/mypy" <<'SH'
 #!/bin/sh
@@ -629,12 +629,9 @@ import sys
 
 config = configparser.ConfigParser()
 config.read(sys.argv[1])
-codes = {
-    code.strip()
-    for code in config["mypy-changelog"]["disable_error_code"].split(",")
-}
-assert codes == {"assignment"}
-print("mypy-ratchet-syntax=valid")
+assert config.sections() == ["mypy"]
+assert config.getboolean("mypy", "strict")
+print("mypy-config=strict")
 PY
 SH
   chmod +x "$MAKEFILE_CONTRACT_BIN/mypy"
@@ -642,9 +639,8 @@ SH
   run env PATH="$MAKEFILE_CONTRACT_BIN:/usr/bin:/bin" make -C "$MAKEFILE_CONTRACT_REPO/plugin" --no-print-directory typecheck-python MYPY=mypy
 
   [ "$status" -eq 0 ]
-  [[ "$output" == *"mypy ratchet exceptions (owner: repository maintainers):"*"changelog"* ]] || false
   [[ "$output" == *"mypy-args=--config-file plugin/mypy.ini plugin/hooks/example.py plugin/scripts/contract.py plugin/scripts/coverage-gate.py"* ]] || false
-  [[ "$output" == *"mypy-ratchet-syntax=valid"* ]] || false
+  [[ "$output" == *"mypy-config=strict"* ]] || false
 }
 
 @test "typecheck-python validates the production inventory before mypy" {
