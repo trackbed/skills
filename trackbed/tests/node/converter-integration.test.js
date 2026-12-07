@@ -394,8 +394,14 @@ test("canonical plugin build preserves runtime path dependency closure", async (
     );
     assert.match(
       codeReview,
-      /"\$\{CODEX_HOME:-\$HOME\/\.codex\}\/plugins\/cache\/trackbed\/trackbed\/[^/]+\/scripts\/collect-review-diff\.sh"/,
+      /"\$\{CODEX_HOME:-\$HOME\/\.codex\}\/plugins\/cache\/trackbed\/trackbed\/[^/]+\/scripts\/lib\/review-scope\.sh"/,
       "shared helpers resolve through the Codex plugin cache directory",
+    );
+    assert.ok(
+      await pathExists(
+        path.join(built.pluginRoot, "scripts/collect-review-diff.sh"),
+      ),
+      "the collector used by the scope helper must be packaged",
     );
   });
 });

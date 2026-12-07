@@ -30,7 +30,7 @@ setup() {
 @test "gut check collects scope with the shared review diff collector" {
   local skill="skills/pr:gut-check/SKILL.md"
 
-  assert_required_text "$skill" 'COLLECT_ARGS=(--strict --format nul --exclude-review-artifacts --stack-context)'
+  assert_required_text "$skill" 'COLLECT_ARGS=(--strict --exclude-review-artifacts --stack-context)'
   assert_required_text "$skill" 'collect_review_scope "${COLLECT_ARGS[@]}" || exit 1'
   assert_absent_text "$skill" '"${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh" --decode-json'
   assert_required_text "$skill" 'No changes detected against $BASE_REF'

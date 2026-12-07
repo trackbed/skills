@@ -49,11 +49,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    Use the shared plugin script to resolve the base branch and build the unified change scope (committed PR diff + staged + unstaged + untracked). It resolves in this order: explicit `--base`, the stack base of a gh-stack layer that has no open Pull Request or needs a restack, PR target branch, repository `trackbed.baseBranch`, `CONDUCTOR_DEFAULT_BRANCH`, then `origin/HEAD`/`origin/main`/`origin/master`. It runs in strict mode, so fetch failures stop the workflow with the script's stderr message.
 
    ```bash
-   [ -x "${CLAUDE_PLUGIN_ROOT:-}/scripts/collect-review-diff.sh" ] || {
-     echo "collect-review-diff.sh not found under CLAUDE_PLUGIN_ROOT — is the trackbed plugin installed?" >&2
-     exit 1
-   }
-   COLLECT_ARGS=(--strict --format nul --stack-context)
+   COLLECT_ARGS=(--strict --stack-context)
    [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && COLLECT_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
    
    source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh" || exit 1

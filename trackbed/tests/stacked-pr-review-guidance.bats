@@ -13,12 +13,12 @@ setup() {
     skills/pr:convention-review/SKILL.md \
     skills/pr:product-review/SKILL.md \
     skills/pr:gut-check/SKILL.md; do
-    grep -qE 'COLLECT_ARGS=\(--strict --format nul .*--stack-context\)' "$skill"
+    grep -qE 'COLLECT_ARGS=\(--strict( [^ )]+)* --stack-context\)' "$skill"
     grep -qF "$REFERENCE" "$skill"
   done
   grep -qF -- '--strict --format nul --stack-context' skills/pr:overengineering-review/SKILL.md
   grep -qF "$REFERENCE" skills/pr:overengineering-review/SKILL.md
-  grep -qF 'COLLECT_ARGS=(--strict --format nul --stack-context)' skills/pr:triage-risk/SKILL.md
+  grep -qF 'COLLECT_ARGS=(--strict --stack-context)' skills/pr:triage-risk/SKILL.md
   grep -qF '**Stack:** {STACK_CONTEXT summary}' skills/pr:triage-risk/SKILL.md
 }
 

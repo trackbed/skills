@@ -4,15 +4,20 @@
 # Scope fields are output variables consumed by the sourcing skill.
 # shellcheck disable=SC2034
 collect_review_scope() {
-  local scope_script_dir scope_root scope_fields
+  local scope_script_dir scope_collector scope_root scope_fields
   scope_script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || return 1
+  scope_collector="$scope_script_dir/collect-review-diff.sh"
+  if [ ! -x "$scope_collector" ]; then
+    printf 'Review-diff collector is missing or not executable: %s\n' "$scope_collector" >&2
+    return 1
+  fi
   scope_root=$(git rev-parse --show-toplevel) || return 1
   cd -- "$scope_root" || return 1
   scope_fields=$(mktemp "${TMPDIR:-/tmp}/review-diff.XXXXXX") || {
     echo "Could not create temporary review-diff file; stop." >&2
     return 1
   }
-  "$scope_script_dir/collect-review-diff.sh" "$@" --format nul > "$scope_fields" || {
+  "$scope_collector" "$@" --format nul > "$scope_fields" || {
     rm -f "$scope_fields"
     echo "Base/diff collection failed; see the message above and stop." >&2
     return 1

@@ -44,11 +44,7 @@ The order is load-bearing: establish the branch's actual problem and causal sign
 Use the shared plugin script to resolve the base branch and build the unified change scope: committed branch changes plus staged, unstaged, and untracked paths. The base priority is explicit `--base`, Pull Request target branch, repository `trackbed.baseBranch`, `CONDUCTOR_DEFAULT_BRANCH`, then `origin/HEAD`, `origin/main`, or `origin/master`. Run in strict mode so a fetch or base-resolution failure stops the workflow instead of producing a partial diagnosis.
 
 ```bash
-[ -x "${CLAUDE_PLUGIN_ROOT:-}/scripts/collect-review-diff.sh" ] || {
-  echo "collect-review-diff.sh not found under CLAUDE_PLUGIN_ROOT; stop." >&2
-  exit 1
-}
-COLLECT_ARGS=(--strict --format nul --exclude-review-artifacts)
+COLLECT_ARGS=(--strict --exclude-review-artifacts)
 [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && COLLECT_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
 
 source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh" || exit 1
