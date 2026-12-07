@@ -111,6 +111,17 @@ class TranscriptsTests(unittest.TestCase):
             "Keep <system-reminder> literal.  ",
         )
 
+    def test_code_examples_do_not_change_the_conductor_boundary(self):
+        prompt = "/trackbed:qa Explain `</system_instruction>`."
+        for preamble, separator in (
+            ("Use \\` to show a literal backtick.", "\n"),
+            ("An unmatched backtick: `", "\n\n"),
+            ("Setup\n```xml\n\n</system_instruction>\n\n```\nMore setup", "\n"),
+        ):
+            with self.subTest(preamble=preamble):
+                text = f"<system_instruction>{preamble}</system_instruction>{separator}{prompt}"
+                self.assertEqual(transcripts.strip_host_wrappers(text), separator + prompt)
+
     def test_tool_calls_keep_names_inputs_and_ids(self):
         arguments = {"file_path": "src/example.py"}
         block = {"type": "tool_use", "name": "Read", "id": "c1", "input": arguments}

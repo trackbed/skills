@@ -360,12 +360,13 @@ runpy.run_path(script_path, run_name="__main__")
     def test_extractors_use_the_same_conductor_prompt_for_claude_and_codex(self):
         prompt = "/trackbed:qa Check the revised page and explain `<system-reminder>literal sample</system-reminder>`."
         preamble = (
-            "<system-reminder>Earlier context</system-reminder>"
+            "<system-reminder><system-reminder>Earlier context</system-reminder>Outer reminder</system-reminder>"
             "<system_instruction>Workspace setup\n"
+            "Use \\` to show a literal backtick.\n"
             "Example: `write </system_instruction> on its own line` then finish setup.\n"
             '<system_instruction source="example">Example instructions</system_instruction>\n'
         )
-        tail = "/trackbed:ignored\n</system_instruction>\n" + prompt
+        tail = "/trackbed:ignored\nAn unmatched backtick: `\n</system_instruction>\n\n" + prompt
         for platform, events in (
             (
                 "claude",
