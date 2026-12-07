@@ -17,19 +17,13 @@ When the user only wants a message drafted for a diff or change summary pasted i
 
 Before committing, ensure you're working on a feature branch rather than a repository workbench or production branch. A workbench may be `main`, `development`, or another name; do not infer its role from the name alone.
 
-```bash
-CURRENT_BRANCH=$(git branch --show-current)
-CONFIGURED_BASE=$(git config --local --get trackbed.baseBranch || true)
-CONDUCTOR_BASE=${CONDUCTOR_DEFAULT_BRANCH:-}
-REMOTE_DEFAULT=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2> /dev/null || true)
-REMOTE_DEFAULT=${REMOTE_DEFAULT#origin/}
-```
+Read the current branch with `git branch --show-current`. Run `"${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh" --local-only` in the same repository.
 
-If `CURRENT_BRANCH` is empty, or equals `main`, `master`, `CONFIGURED_BASE`, `CONDUCTOR_BASE`, or `REMOTE_DEFAULT`, ask the user to create a feature branch first. Also honor any additional protected branches named in repository instructions. Empty optional values do not match a named current branch. This keeps a `main` workbench protected while also guarding a configured `development` workbench.
+Parse the reporter output as JSON. If either command fails or the report is malformed, stop and report the error. If the branch is empty, appears in `protected_branches`, or matches an additional protected branch named in repository instructions, ask the user to create a feature branch first.
 
 ## Format
 
-Read `${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md` and resolve the branch-commit convention before writing a subject. Run its signal block with `{history-ref}` set to `refs/remotes/origin/<name>`, using the first non-empty of `CONFIGURED_BASE`, `CONDUCTOR_BASE`, and `REMOTE_DEFAULT` as `<name>`, or `auto` when none is set. Apply the reference's safe-substitution rule. Resolve once per repository per session and reuse the decision for later commits, unless the user explicitly requests a different format.
+Read `${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md` and resolve the branch-commit convention before writing a subject. Run its signal block with `{history-ref}` set to `refs/remotes/origin/<name>`, using `base_branch` from the report as `<name>`. If the report leaves `base_branch` empty, pass an empty `{history-ref}`. Use `auto` when drafting in the applicable repository without a report. Apply the reference's safe-substitution rule. Bind `{branch-roles-report}` to `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh` for `auto`. Resolve once per repository per session and reuse the decision for later commits, unless the user explicitly requests a different format.
 
 Plain English is the default when no repository convention is found:
 
@@ -56,7 +50,7 @@ Before running `git commit`, confirm all seven:
 - [ ] **No credentials staged.** Run the names-only secret scan below and settle every path it lists.
 - [ ] **No stray files staged.** Review the staged file list for build output, dependency directories, local env and private key files, and personal editor and OS settings.
 
-Two things need explicit user approval before `git commit`: passing `--no-verify` to get past failing hooks (fix the hook failure first) and amending a commit that has already been pushed to a shared branch.
+Fix failing hooks before committing. Get explicit user approval before skipping a failing commit hook or amending a commit already pushed to a shared branch.
 
 ### Secret scan
 

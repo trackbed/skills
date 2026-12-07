@@ -106,7 +106,8 @@ PY
 # document, or "stdin" to read the next NUL-terminated value from stdin.
 # For "stdin", pass an empty placeholder argument. Values are passed as separate argv
 # entries, never interpolated into the Python source, so shell
-# metacharacters in a value are inert. Requires python3.
+# metacharacters in a value are inert. Isolated Python keeps imports out of the
+# target repository. Requires python3.
 emit_json_object() {
   local missing_python_message="$1"
   shift
@@ -116,7 +117,7 @@ emit_json_object() {
     exit 1
   fi
 
-  python3 -c 'import json
+  python3 -I -c 'import json
 import sys
 
 args = sys.argv[1:]

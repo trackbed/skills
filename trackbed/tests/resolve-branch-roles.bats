@@ -80,6 +80,15 @@ delete_origin_head() {
 		and (.protected_branches | sort) == ["main", "master", "missing", "production"]
 	' <<< "$output"
 	! git show-ref --verify --quiet refs/remotes/origin/production || false
+
+	run env CONDUCTOR_DEFAULT_BRANCH= "$SCRIPT_DIR/resolve-branch-roles.sh" --protect-develop --local-only
+
+	[ "$status" -eq 0 ]
+	jq -e '
+		.base_branch == "main"
+		and .remote_default == ""
+		and (.protected_branches | sort) == ["develop", "main", "master"]
+	' <<< "$output"
 }
 
 @test "branch roles reject an origin HEAD outside origin tracking refs" {
@@ -89,4 +98,15 @@ delete_origin_head() {
 
 	[ "$status" -ne 0 ]
 	[[ "$output" == *"refs/remotes/origin/HEAD does not point to a valid origin branch"* ]] || false
+}
+
+@test "single-branch rebase checks local protected roles independently of the resolved base" {
+	local skill="$BATS_TEST_DIRNAME/../skills/pr:rebase/SKILL.md"
+	local prerequisites="$BATS_TEST_TMPDIR/rebase-prerequisites.md"
+
+	sed -n '/^### Step 1: Validate Prerequisites$/,/^### Step 1\.5:/p' "$skill" > "$prerequisites"
+
+	assert_text_count "$prerequisites" 'resolve-branch-roles.sh" --protect-develop --local-only' 1 '`protected_branches`'
+	assert_required_text "$prerequisites" 'stop if the current branch is in that array'
+	assert_required_text "$prerequisites" 'regardless of the resolved base'
 }

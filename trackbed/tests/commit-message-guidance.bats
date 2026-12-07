@@ -45,6 +45,30 @@ secret_scan_command() {
   grep -qF "A generated file is allowed only when the project already versions it" <<<"$checklist"
 }
 
+@test "commit-message prerequisites protect the normalized configured base" {
+  local plugin_root fixture prerequisites branch
+  plugin_root="$(pwd)"
+  fixture="$BATS_TEST_TMPDIR/repo"
+  init_test_git_repo "$fixture"
+  git -C "$fixture" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  git -C "$fixture" config --local trackbed.baseBranch origin/development
+  git -C "$fixture" switch -q -c development
+  prerequisites="$BATS_TEST_TMPDIR/prerequisites.md"
+  sed -n '/^## Prerequisites$/,/^## Format$/p' "$COMMIT_MESSAGE" > "$prerequisites"
+  assert_required_text "$prerequisites" '`git branch --show-current`'
+  assert_required_text "$prerequisites" '`"${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh" --local-only`'
+  assert_required_text "$prerequisites" 'appears in `protected_branches`'
+  branch="$(git -C "$fixture" branch --show-current)"
+  [ "$branch" = development ]
+
+  run env CONDUCTOR_DEFAULT_BRANCH= bash -c 'cd "$1" && exec "$2" --local-only' _ \
+    "$fixture" "$plugin_root/scripts/resolve-branch-roles.sh"
+  [ "$status" -eq 0 ]
+  jq -e --arg branch "$branch" \
+    '.base_branch == $branch and (.protected_branches | index($branch) != null and index("develop") == null)' \
+    <<<"$output"
+}
+
 @test "commit-message and harden-security run the same names-only secret scan" {
   local commit_scan harden_scan
   commit_scan="$(secret_scan_command "$COMMIT_MESSAGE")"

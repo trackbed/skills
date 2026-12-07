@@ -27,7 +27,7 @@ read_configured_base() {
 }
 
 origin_default_branch() {
-  local remote="$1" target status symbolic ref
+  local remote="$1" local_only="$2" target status symbolic ref
   if target=$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2> /dev/null); then
     case "$target" in
       refs/remotes/origin/*)
@@ -48,6 +48,7 @@ origin_default_branch() {
     fi
   fi
 
+  [ "$local_only" -eq 0 ] || return 0
   if target=$(run_review_command 10 git ls-remote --symref -- "$remote" HEAD 2> /dev/null); then
     IFS=$'\t' read -r symbolic ref <<< "$target"
     if [ "$ref" = HEAD ] && [[ "$symbolic" == 'ref: refs/heads/'* ]]; then
@@ -70,6 +71,7 @@ branch_is_protected() {
 # Sets CONFIGURED_BASE, CONFIGURED_BASE_KEY, CONDUCTOR_DEFAULT, REMOTE_DEFAULT,
 # WORKBENCH_BASE, and PROTECTED_BRANCHES. Pass 1 to also protect develop.
 # A caller with a frozen origin endpoint can pass it for the remote lookup.
+# Set the third argument to 1 to use local refs without querying origin.
 # shellcheck disable=SC2034 # WORKBENCH_BASE is read by the sourcing script.
 load_branch_roles() {
   local include_develop="${1:-0}" role configured_branch candidate
@@ -80,7 +82,7 @@ load_branch_roles() {
   PROTECTED_BRANCHES=(main master)
 
   read_configured_base || return
-  REMOTE_DEFAULT=$(origin_default_branch "${2:-origin}") || return
+  REMOTE_DEFAULT=$(origin_default_branch "${2:-origin}" "${3:-0}") || return
   if valid_branch_role_name "${CONDUCTOR_DEFAULT_BRANCH:-}"; then
     CONDUCTOR_DEFAULT=$CONDUCTOR_DEFAULT_BRANCH
   fi
