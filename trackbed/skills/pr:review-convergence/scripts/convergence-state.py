@@ -52,7 +52,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
-sys.path[:0] = [str(SCRIPTS_DIR), str(SCRIPTS_DIR / "lib")]
+sys.path.insert(0, str(SCRIPTS_DIR / "lib"))
 from atomic_write import AtomicWriteError, atomic_write  # noqa: E402
 from risk_classification import TriageError  # noqa: E402
 from risk_report import run_risk_report  # noqa: E402

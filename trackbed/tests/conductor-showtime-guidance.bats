@@ -132,8 +132,8 @@ setup() {
 @test "the skill names every plugin-level script its helper uses" {
   assert_required_text "$SKILL" '${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py'
   assert_required_text "$SKILL" '${CLAUDE_PLUGIN_ROOT}/scripts/risk-signals.py'
-  assert_required_text "$SKILL" '${CLAUDE_PLUGIN_ROOT}/scripts/risk_classification.py'
-  assert_required_text "$SKILL" '${CLAUDE_PLUGIN_ROOT}/scripts/risk_patterns.py'
+  assert_required_text "$SKILL" '${CLAUDE_PLUGIN_ROOT}/scripts/lib/risk_classification.py'
+  assert_required_text "$SKILL" '${CLAUDE_PLUGIN_ROOT}/scripts/lib/risk_patterns.py'
   assert_required_text "$SKILL" 'python3 "${CLAUDE_PLUGIN_ROOT}/skills/conductor:showtime/scripts/showtime.py" board \'
 }
 

@@ -37,6 +37,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
+import risk_classification as classification  # noqa: E402
 from review_process import run, tail  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -52,9 +53,6 @@ OID_RE = review_process.object_id_pattern()
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 LEADING_NUMBER_RE = re.compile(r"\d+")
 PASSING_CONCLUSIONS = frozenset({"SUCCESS", "NEUTRAL", "SKIPPED"})
-PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
-sys.path.insert(0, str(PLUGIN_SCRIPTS))
-import risk_classification as classification  # noqa: E402
 
 Json = dict[str, Any]
 

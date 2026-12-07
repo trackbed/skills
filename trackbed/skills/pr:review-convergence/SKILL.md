@@ -178,4 +178,4 @@ Build `Decision request` under the policy's Decision Request section after readi
 - **Validation-only emits a required finding** — return it without editing and let the shipping caller stop with its existing Pull Request handoff.
 - **Generated report lifecycle or plan scope becomes ambiguous** — isolate recoverable reports, stop, and report the conflicting paths or first scope mismatch. Never overwrite ambiguous state.
 
-The risk helper ships with `${CLAUDE_PLUGIN_ROOT}/scripts/risk_classification.py`, `${CLAUDE_PLUGIN_ROOT}/scripts/risk_patterns.py`, and `${CLAUDE_PLUGIN_ROOT}/scripts/risk_report.py`.
+The risk helper ships with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/risk_classification.py`, `${CLAUDE_PLUGIN_ROOT}/scripts/lib/risk_patterns.py`, and `${CLAUDE_PLUGIN_ROOT}/scripts/lib/risk_report.py`.

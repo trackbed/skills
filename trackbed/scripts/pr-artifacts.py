@@ -38,8 +38,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-SCRIPTS_DIR = Path(__file__).resolve().parent
-sys.path[:0] = [str(SCRIPTS_DIR), str(SCRIPTS_DIR / "lib")]
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from pr_staging import (  # noqa: E402
     StagingError,
     UnignoredSourceError,

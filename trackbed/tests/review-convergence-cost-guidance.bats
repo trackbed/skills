@@ -148,7 +148,7 @@ PY
 
 @test "review convergence chooses its depth from the deterministic risk floor" {
 	test -f "$PLUGIN_ROOT/scripts/risk-signals.py"
-	test -f "$PLUGIN_ROOT/scripts/risk_patterns.py"
+	test -f "$PLUGIN_ROOT/scripts/lib/risk_patterns.py"
 	require_phrases "$TRIAGE" 'SIGNALS_SCRIPT="${CLAUDE_PLUGIN_ROOT}/scripts/risk-signals.py"'
 	require_phrases "$CONVERGENCE" \
 		"[--depth <balanced|full>]" \

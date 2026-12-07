@@ -20,7 +20,6 @@ from urllib.parse import quote
 
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
-sys.path.insert(0, str(PLUGIN_SCRIPTS))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import review_process  # noqa: E402
 import risk_classification  # noqa: E402

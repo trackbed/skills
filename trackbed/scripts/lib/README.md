@@ -14,6 +14,9 @@ scripts and hooks. Calling scripts own command behavior.
 | `pr_staging.py` | Opens run directories below `.trackbed/` that Git's local exclude file hides, and reads, writes, and locates their manifests, for the helpers that stage Pull Request files; callers own what a staged file may be. |
 | `review_process.py` | Runs bounded Python review commands with noninteractive environments and process-group cleanup, and provides the `run`, `tail`, `git`, `gh_json`, `is_ancestor`, and `valid_branch` helpers; callers supply deadlines, and `git` and `gh_json` raise the caller's exception type. |
 | `review_threads.py` | Reads GitHub review threads and their comment pages for shape-up, showtime, and the author queue. Classifies unresolved threads with an option to count replies to people as answered. |
+| `risk_classification.py` | Classifies paths for risk triage, stack review, and Showtime. Loads the risk policy from a caller-supplied trusted revision. |
+| `risk_patterns.py` | Defines the path and content patterns used by risk triage and the secret patterns used by PR artifact staging. |
+| `risk_report.py` | Runs `risk-signals.py` and validates the report fields used by PR descriptions and review convergence. |
 | `resolve-base.sh` | Provides `resolve_base` for skills. It passes optional overrides to the base resolver in strict mode and sets `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` from JSON in the calling Bash shell. |
 | `review-artifacts.sh` | Loads protected report patterns, filters NUL-delimited paths for the review-response hook and review scopes, and excludes generated visual report pages from untracked path lists. |
 | `transcripts.py` | Reads agent JSONL events and identifies user text and tool calls. Shares Claude Code and Codex discovery and shell command splitting between the practice audit and session analysis. |
