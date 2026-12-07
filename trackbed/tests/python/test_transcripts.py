@@ -597,6 +597,7 @@ class TranscriptsTests(unittest.TestCase):
         cases = (
             (sample + f"~~~~\n~~~{close}", prompt),
             (sample + f"~~~\nHost tail.\n{close}", prompt + "\n\n~~~\nUser sample.\n~~~"),
+            (sample + f"~~~\nHost tail.\n{close}", prompt[1:] + "\n\n~~~\nUser sample.\n~~~"),
             (sample + f"~~~\nHost tail.\n{close}", prompt + "\n\n~~~\nUnfinished user sample."),
         )
         for host, user in cases:
@@ -622,6 +623,7 @@ class TranscriptsTests(unittest.TestCase):
             (f"{host}\n{close}", "\n\n" + command + sample + unfinished),
             (f"{host}\n~~~{close}", "\n\n" + command + sample + unfinished),
             (f"{host}{close}", "\n\n" + command + "\n\n~~~\nUser sample.\n~~~" + unfinished),
+            (f"{host}\n{close}", "\n\n" + command + f"\n\n~~~{close}\nUser sample.\n~~~"),
         )
         for before, prompt in cases:
             with self.subTest(before=before, prompt=prompt):
@@ -638,6 +640,22 @@ class TranscriptsTests(unittest.TestCase):
                 transcripts.strip_host_wrappers_from_blocks(blocks), [""] * (2 * count - 1) + ["\n", blocks[-1]]
             )
         self.assertLessEqual(pair.call_count, 4 * count)
+
+    def test_advancing_expired_fence_pairs_bounds_cached_reads(self):
+        class CountingSuccessors(dict):
+            reads = 0
+
+            def __getitem__(self, end):
+                self.reads += 1
+                return super().__getitem__(end)
+
+        count = 200
+        pairs = [(2 * index, 2 * index + 1) for index in range(count)]
+        following = {end: pairs[index + 1] for index, (_, end) in enumerate(pairs[:-1])}
+        successors = CountingSuccessors()
+        for pair in pairs[:-1]:
+            self.assertEqual(transcripts._advance_fence_pair(pair, pairs[-1][0], successors, following.get), pairs[-1])
+        self.assertLessEqual(successors.reads, 2 * count)
 
     def test_recovery_classifies_shared_fence_lines_once(self):
         prompt = "\n\n/trackbed:qa Review the notes."
@@ -742,11 +760,26 @@ class TranscriptsTests(unittest.TestCase):
             (marker, prompt + "\n\n> -->\n\nExplain --> after this quote."),
             (f"<system_instruction>\n<!-- Host comment\n> -->\n{close}", prompt + "\n\n<!-- user comment -->"),
             (f"<system_instruction>\n<!-- Host comment\n{sample}> -->\n{close}", prompt),
+            (f"<system_instruction>\n<!-- Host comment\n{sample}> -->\nHost context.\n-->\n{close}", prompt),
+            (f"<system_instruction>Host comment. <!--\n{sample}<!-- label -->\nHost tail.\n{close}", prompt),
+            (f"<system_instruction>Host comment. <!--\n{sample}<!-- label -->\n> Host tail.{close}", prompt),
+            (f"<system_instruction>Host comment. <!--\n> Example.{sample}<!-- label -->\nHost tail.\n{close}", prompt),
+            (
+                f"<system_instruction>Host comment. <!--\n{close} is a marker.\n<!-- label --> Host tail.\n{close}",
+                prompt,
+            ),
         )
         for host, user in cases:
             with self.subTest(host=host):
                 self.assertEqual(transcripts.strip_host_wrappers(host + user), user)
                 self.assertEqual(transcripts.strip_host_wrappers_from_blocks([host, user]), ["", user])
+
+        reminder = (
+            '<system-reminder source="host">Host comment. <!--\nExplain </system-reminder> here.\n'
+            "<!-- label -->\nHost tail.\n</system-reminder>"
+        )
+        self.assertEqual(transcripts.strip_host_wrappers(reminder + prompt).strip(), prompt.strip())
+        self.assertEqual(transcripts.strip_host_wrappers_from_blocks([reminder, prompt]), ["", prompt])
 
     def test_legacy_and_framed_closes_respect_the_prompt_separator(self):
         close = "</system_instruction>"
