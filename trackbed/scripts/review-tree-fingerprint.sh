@@ -22,42 +22,16 @@ set -euo pipefail
 
 usage() {
   cat >&2 << 'USAGE'
-Usage: review-tree-fingerprint.sh
+Usage: review-tree-fingerprint.sh [capture | compare BASELINE]
 
-Prints a sorted manifest of the working tree's mutable review surface:
-tracked paths differing from HEAD plus untracked, non-ignored paths.
-The first record identifies the captured HEAD commit. Compare it before path
-records; a different commit invalidates the review rather than naming a path.
+capture (also the default): print the working-tree manifest to stdout.
+compare: read BASELINE and capture the current tree.
+  0  Unchanged
+  1  Path records changed (diff on stdout)
+  2  Comparison failed (diagnostic on stderr)
+  3  HEAD differs from baseline (diagnostic on stderr)
 USAGE
 }
-
-case "${1-}" in
-  "") ;;
-  -h | --help)
-    usage
-    exit 0
-    ;;
-  *)
-    echo "review-tree-fingerprint.sh: unknown argument: $1" >&2
-    usage
-    exit 2
-    ;;
-esac
-
-if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
-  echo "review-tree-fingerprint.sh: not inside a git working tree" >&2
-  exit 1
-fi
-
-if ! CAPTURED_HEAD=$(git rev-parse --verify --quiet 'HEAD^{commit}'); then
-  echo "review-tree-fingerprint.sh: HEAD has no commit to compare against" >&2
-  exit 1
-fi
-
-# Run from the repository root so the manifest covers the whole tree and the
-# paths git reports resolve for hashing no matter where the caller invoked us.
-REPO_ROOT=$(git rev-parse --show-toplevel)
-cd "$REPO_ROOT"
 
 collect_paths() {
   local captured_head=$1
@@ -84,18 +58,80 @@ describe_paths() {
   done
 }
 
-if ! PATH_MANIFEST=$(collect_paths "$CAPTURED_HEAD" | describe_paths | LC_ALL=C sort -u); then
-  echo "review-tree-fingerprint.sh: could not capture working-tree paths" >&2
-  exit 1
-fi
+capture_manifest() {
+  local captured_head current_head repo_root path_manifest
+  if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+    echo "review-tree-fingerprint.sh: not inside a git working tree" >&2
+    return 1
+  fi
 
-CURRENT_HEAD=$(git rev-parse --verify 'HEAD^{commit}')
-if [ "$CURRENT_HEAD" != "$CAPTURED_HEAD" ]; then
-  echo "review-tree-fingerprint.sh: HEAD changed during manifest capture" >&2
-  exit 1
-fi
+  if ! captured_head=$(git rev-parse --verify --quiet 'HEAD^{commit}'); then
+    echo "review-tree-fingerprint.sh: HEAD has no commit to compare against" >&2
+    return 1
+  fi
 
-printf '@head\t%s\n' "$CAPTURED_HEAD"
-if [ -n "$PATH_MANIFEST" ]; then
-  printf '%s\n' "$PATH_MANIFEST"
-fi
+  # Resolve and hash paths from the repository root even when called from a subdirectory.
+  repo_root=$(git rev-parse --show-toplevel) || return 1
+  cd "$repo_root" || return 1
+  if ! path_manifest=$(collect_paths "$captured_head" | describe_paths | LC_ALL=C sort -u); then
+    echo "review-tree-fingerprint.sh: could not capture working-tree paths" >&2
+    return 1
+  fi
+
+  current_head=$(git rev-parse --verify 'HEAD^{commit}') || return 1
+  if [ "$current_head" != "$captured_head" ]; then
+    echo "review-tree-fingerprint.sh: HEAD changed during manifest capture" >&2
+    return 1
+  fi
+
+  printf '@head\t%s\n' "$captured_head" || return 1
+  if [ -n "$path_manifest" ]; then
+    printf '%s\n' "$path_manifest"
+  fi
+}
+
+valid_head_record() {
+  local manifest=$1 head_pattern=$'^@head\t([0-9a-f]{40}|[0-9a-f]{64})$'
+  [[ ${manifest%%$'\n'*} =~ $head_pattern && "$manifest" != *$'\n@head\t'* ]]
+}
+
+compare_manifest() {
+  local before after diff_status=0
+  before=$(cat -- "$1") || return 2
+  after=$(capture_manifest) || return 2
+
+  if ! valid_head_record "$before" || ! valid_head_record "$after"; then
+    echo "review-tree-fingerprint.sh: missing, duplicate, or malformed HEAD metadata" >&2
+    return 2
+  fi
+
+  if [ "${before%%$'\n'*}" != "${after%%$'\n'*}" ]; then
+    echo "review-tree-fingerprint.sh: HEAD changed since manifest capture" >&2
+    return 3
+  fi
+
+  # The matching HEAD is the unique first record in both streams.
+  diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") || diff_status=$?
+  if [ "$diff_status" -gt 1 ]; then
+    printf 'review-tree-fingerprint.sh: diff failed (exit %s)\n' "$diff_status" >&2
+    return 2
+  fi
+  return "$diff_status"
+}
+
+case "$#:${1-}" in
+  0: | 1:capture)
+    capture_manifest
+    ;;
+  2:compare)
+    compare_manifest "$2"
+    ;;
+  1:-h | 1:--help)
+    usage
+    ;;
+  *)
+    printf 'review-tree-fingerprint.sh: unknown argument(s): %s\n' "$*" >&2
+    usage
+    exit 2
+    ;;
+esac

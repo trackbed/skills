@@ -47,7 +47,7 @@
   [[ "$skill_text" != *"Instruct every reviewer to return these fields for each finding"* ]] || false
   [[ "$skill_text" != *"Manual blocker: <one of the blocker categories above>"* ]] || false
 
-  [[ "$team_text" == *'do not reconstruct or abbreviate them here'* ]] || false
+  [[ "$team_text" == *'`Finding schema` sections of `references/review-discipline.md` verbatim'* ]] || false
   [[ "$team_text" == *'exact shared `collect-review-diff.sh` collection flow'* ]] || false
   [[ "$skill_text" == *'REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")"'* ]] || false
   [[ "$skill_text" == *'Publish the sealed report to `REVIEW_OVERVIEW.md` in `REPORT_DIR` and verify the published file'* ]] || false

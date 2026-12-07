@@ -15,7 +15,7 @@ setup() {
 	PLAN_SKILL="$PLUGIN_ROOT/skills/code:plan-to-pr/SKILL.md"
 	TRIAGE="$PLUGIN_ROOT/skills/pr:triage-risk/SKILL.md"
 	EXECUTION_CONTRACT="$PLUGIN_ROOT/skills/pr:code-review/references/execution-contract.md"
-	DISCIPLINE="$PLUGIN_ROOT/skills/pr:code-review/references/review-discipline.md"
+	SHARED_TREE="$PLUGIN_ROOT/shared/pr-review/references/shared-working-tree.md"
 }
 
 require_phrases() {
@@ -249,6 +249,6 @@ PY
 	run grep -F "trap 'rm -rf" "$CONVENTION"
 	[ "$status" -eq 1 ]
 	require_phrases "$CONVENTION" 'Leave `$REVIEW_SCOPE_DIR` in the temporary directory when the review ends'
-	require_phrases "$DISCIPLINE" 'Put scratch files outside the repository in a fresh `mktemp -d` directory and leave it there'
+	require_phrases "$SHARED_TREE" 'Put scratch files in a fresh `mktemp -d` directory outside the repository and leave it there'
 	require_phrases "$MINING" 'put them in a fresh `mktemp -d` directory outside the repository and leave it there'
 }

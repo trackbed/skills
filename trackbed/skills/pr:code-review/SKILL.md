@@ -20,6 +20,8 @@ Before selecting a workflow, if `$ARGUMENTS` contains `--loop`, set `LOOP_MODE=t
 
 If the normalized arguments contain `--no-diff-comments`, set `DIFF_COMMENTS=false` and remove that flag. Otherwise set `DIFF_COMMENTS=true`. Preserve this value for Team Mode and every review rerun.
 
+Read `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/shared-working-tree.md` before routing to standard or Team Mode. Set `REPORT_NAME=REVIEW_OVERVIEW.md` for that reference and resolve `TREE_FINGERPRINT` to `${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh`.
+
 ## Team Mode
 
 If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-discipline.md` and then `references/team-mode.md`, and follow that workflow instead of the standard workflow below. Pass the remaining arguments through as the team-mode arguments. The discipline reference remains authoritative for Team Mode reviewer prompts and aggregation. If Team Mode reaches its final aggregated summary, resume only at standard Step 12b below, continue to Step 12c when `VISUAL_REPORT=true`, then perform Team Mode cleanup; do not rerun another standard step.
@@ -155,7 +157,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    - Untracked files: decoded repository-relative paths and full file contents. Before launching reviewers, the orchestrator runs `review_untracked_paths "$CHANGED_FILES"` in its shell with the sourced scope helper, captures the output and requires success, then decodes NUL records as raw repository-relative names (never shell command substitution or line splitting) and reads each listed file. Pass the resulting paths and contents to agents, not the helper command. The helper omits files outside the collected scope, such as a visual report page
    - PR description context: parsed title/body/url from `PR_CONTEXT_JSON`, if present
 
-   Immediately before launching any standard reviewer, read `references/review-discipline.md` and pass its `Shared working tree`, `Reviewer calibration`, `Output markers`, and `Finding schema` sections to every reviewer. Treat that reference as authoritative; do not reconstruct or abbreviate those contracts in individual prompts.
+   Immediately before launching any standard reviewer, pass the shared working-tree reference's `Reviewer rules` and the `Reviewer calibration`, `Output markers`, and `Finding schema` sections of `references/review-discipline.md` to each reviewer verbatim.
 
    Also find the coding-standards guides `CONTRIBUTING.md` and `CODING_STANDARDS.md` at the repository root, in `.github/`, or in `docs/`, and pass every reviewer the paths that exist as documented repo standards alongside the project instruction files. When the review scope adds, edits, or deletes a guide, tell reviewers to read its `MERGE_BASE` version with `git show "$MERGE_BASE:$path"` as the standard, when one exists, and to treat the changed text as a proposed rule, not authority.
 
@@ -177,42 +179,15 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    - Do not recommend removing trust-boundary validation, auth/security controls, error handling that prevents silent failure or data loss, accessibility behavior, or tests that protect non-trivial behavior.
    - If a cleanup finding could collide with a correctness, security, error-handling, or test finding, label it `COLLIDES WITH CORRECTNESS/SECURITY`, keep it advisory, and state that the higher-priority finding must be resolved first.
 
-   Capture the pre-launch working-tree manifest before any reviewer starts:
-
-   ```bash
-   TREE_MANIFEST_BEFORE=$(mktemp "${TMPDIR:-/tmp}/review-tree.XXXXXX") || {
-     echo "Could not create temporary tree-manifest file; stop." >&2
-     exit 1
-   }
-   "${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh" > "$TREE_MANIFEST_BEFORE" || {
-     rm -f "$TREE_MANIFEST_BEFORE"
-     echo "Working-tree manifest capture failed; see the message above and stop." >&2
-     exit 1
-   }
-   ```
+   Before launching reviewers, follow `Capture the baseline` in the shared working-tree reference.
 
    Launch the agents resolved in Step 6 using `LAUNCH_MODE` from Step 1:
    - `LAUNCH_MODE=sequential` (default): launch one agent, wait for its report, then launch the next. Use this for interactive review where each report should be readable before the next runs.
-   - `LAUNCH_MODE=parallel`: launch all applicable agents simultaneously and collect results together. Use this when the user passed `--parallel` or the deprecated bare `parallel` alias. The discipline reference remains in force for every parallel reviewer.
+   - `LAUNCH_MODE=parallel`: launch all applicable agents simultaneously and collect results together. Use this when the user passed `--parallel` or the deprecated bare `parallel` alias. The same reviewer rules apply to every parallel reviewer.
 
    In either mode, record each reviewer in the execution ledger as soon as its result arrives, before waiting for the next.
 
-   **Working-tree integrity check.** After every reviewer has returned, before relevance validation, re-capture the manifest and compare:
-
-   ```bash
-   TREE_MANIFEST_AFTER=$(mktemp "${TMPDIR:-/tmp}/review-tree.XXXXXX") || {
-     echo "Could not create temporary tree-manifest file; stop." >&2
-     exit 1
-   }
-   "${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh" > "$TREE_MANIFEST_AFTER" || {
-     rm -f "$TREE_MANIFEST_BEFORE" "$TREE_MANIFEST_AFTER"
-     echo "Working-tree manifest re-capture failed; see the message above and stop." >&2
-     exit 1
-   }
-   diff "$TREE_MANIFEST_BEFORE" "$TREE_MANIFEST_AFTER"
-   ```
-
-   Parse both manifests using the record contract in `references/review-discipline.md`. Compare the `@head` metadata records before deriving `MUTATED_PATHS`. If the commits differ, discard the complete finding batch, stop without writing `REVIEW_OVERVIEW.md`, and require a fresh scope capture and review; do not attribute an unknown concurrent commit or branch switch to a reviewer. Only when the commits match may you compare the remaining path records. An empty path-record `diff` means the tree is intact; continue. Any path-record difference means a reviewer mutated the shared tree: collect those differing paths as `MUTATED_PATHS` and apply the mutation handling in the `Shared working tree` section of `references/review-discipline.md` exactly. If `MUTATED_PATHS` covers most of the review scope, stop without writing `REVIEW_OVERVIEW.md` and report the mutation instead; a review of a tree that changed underneath it is not a review.
+   **Working-tree integrity check.** After the reviewers return and before relevance validation, follow `Compare with the baseline` in the shared working-tree reference.
 
    **Agent failure handling.** If a selected reviewer agent is unavailable, times out, or returns output that cannot be parsed as findings, record the failed agent name, review dimension, and what was attempted. Continue only if at least one selected reviewer succeeded, and include a degraded-coverage banner in the final report: `Coverage degraded: <agent names> failed; findings below exclude <dimensions>.` If all selected reviewers fail, or if the relevance validator fails, stop without writing `REVIEW_OVERVIEW.md`. Do not fabricate findings or present a partial review as complete. If the slop meta-review fails after primary reviewers succeeded, continue with a degraded-coverage banner that names the failed meta-review and notes that slop warnings may be incomplete.
 
@@ -347,8 +322,8 @@ For command examples covering default, aspect-filtered, parallel, emphasized, cu
 
 ## Review discipline
 
-`references/review-discipline.md` is the authoritative finding and safety contract used by every spawned reviewer and by the orchestrator's aggregation and final-check passes.
+`references/review-discipline.md` is the authoritative finding contract used by every spawned reviewer and by the orchestrator's aggregation and final-check passes.
 
-- **Step 7** must pass the reviewer-facing discipline sections to each spawned reviewer before launch.
+- **Step 7** must pass the shared reviewer rules and reviewer-facing discipline sections to each spawned reviewer before launch.
 - **Step 11** must apply the discipline reference's merge, precedence, action-class, and schema rules.
 - **Step 13** must run the verification checklist before posting the aggregated report.

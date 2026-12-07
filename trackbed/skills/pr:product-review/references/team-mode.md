@@ -49,14 +49,9 @@ Create a multi-agent review session named `pr-product-review` and use **delegate
 - **Claude Code:** create an Agent Team.
 - **Codex:** launch equivalent parallel review agents via multi-agent mode.
 
-Every teammate is **read-only**, under `references/shared-working-tree.md`. Team mode is the highest-risk shape for this: teammates work concurrently in one working tree that usually holds uncommitted work, so a file one teammate edits becomes false evidence for every other teammate, and the resulting fabricated findings cite real files and real lines. Give each teammate the constraint verbatim: no creating, editing, deleting, moving, or renaming files; no staging, committing, stashing, resetting, or checking out; no commands that rewrite files as a side effect; and in visual mode, no screenshots, recordings, or traces saved into the repository working tree. Recommended code changes go in the finding text, not into the tree.
+Pass the shared working-tree reference's `Reviewer rules` to every teammate verbatim.
 
-Capture the pre-spawn working-tree manifest before creating the session, using the same command as `/trackbed:pr:product-review` Step 7:
-
-```bash
-TREE_MANIFEST_BEFORE=$(mktemp "${TMPDIR:-/tmp}/review-tree.XXXXXX") || exit 1
-"${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh" > "$TREE_MANIFEST_BEFORE" || exit 1
-```
+Before creating the team, follow `Capture the baseline` in the shared working-tree reference.
 
 Spawn teammates based on applicable review categories. Each teammate receives:
 
@@ -101,7 +96,7 @@ While teammates work:
 
 ### Step 5: Collect and Aggregate Results
 
-Apply this **working-tree integrity check** to the collected Phase 1 findings before starting the Phase 2 validator, as directed in Step 3. After all tasks complete, gather the findings from every teammate and run the same check again so the validator's task window is also covered. Each time, re-capture the manifest into `TREE_MANIFEST_AFTER` with `"${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh"` and compare it with `TREE_MANIFEST_BEFORE` from Step 2. Under the record contract in `references/shared-working-tree.md`, compare the `@head` metadata records before interpreting path differences. If the captured commits differ, discard every finding from the stale batch, abandon the audit without writing `PRODUCT_REVIEW_OVERVIEW.md`, and require a fresh scope capture and complete team audit; do not derive mutated paths or attribute an unknown concurrent commit or branch switch to a teammate. Only with equal commits may you remove the metadata and diff the path records. An empty path-record diff means the tree is intact. Otherwise apply the mutation handling in `references/shared-working-tree.md`: re-read the differing paths from disk, re-verify every finding citing them, drop the findings that no longer reproduce, name the mutated paths in `## Coverage Status`, never revert them, and abandon the audit without writing `PRODUCT_REVIEW_OVERVIEW.md` if the mutated paths cover most of the audited scope. In team mode, also name the teammate whose task window contains the path mutation when the task log makes that attributable.
+Follow `Compare with the baseline` in the shared working-tree reference after Phase 1 and before starting the relevance validator, as directed in Step 3. Repeat the **working-tree integrity check** after all tasks complete to cover the validator’s task window. Use the same baseline for both checks.
 
 Then aggregate:
 
