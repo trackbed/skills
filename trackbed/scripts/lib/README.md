@@ -24,6 +24,9 @@ scripts and hooks. Calling scripts own command behavior.
 | `trackbed-paths.sh` | Provides `trackbed_setting` for `TRACKBED_*` settings and resolves state and configuration paths. Shared by every hook through `hooks/lib/check-enabled.sh` and by the setup checker. |
 | `skill-usage-cost.js` | Transcript indexing for `scripts/skill-usage.js cost` and `decisions`, and per-session cost and token summaries and rendering for `cost`. |
 | `skill-usage-decision-requests.js` | Run selection, per-run counts of where a workflow stopped for the user, and rendering for `scripts/skill-usage.js decisions`. |
+| `skill-usage-input.js` | Bounded line streaming, usage log decoding, and diagnostics shared by the usage analysis commands. |
+| `skill-usage-report.js` | Usage log filtering for `report`, and aggregation and rendering shared with `scan`. |
+| `skill-usage-scan.js` | Transcript traversal and explicit invocation extraction for `scan`. |
 | `trackbed-runtime.js` | Shares host detection, skill folder resolution, and JSON record guards between `hooks/lib/conductor-slash-command.js` and `scripts/skill-usage.js`. Also resolves settings and state paths and handles plugin version lookup and Codex rollout parsing. |
 
 ## Usage

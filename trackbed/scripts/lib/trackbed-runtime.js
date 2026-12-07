@@ -162,6 +162,13 @@ function stringValue(value) {
   return typeof value === "string" ? value : "";
 }
 
+/** @param {string} value */
+function escapeControlCharacters(value) {
+  return value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (character) => {
+    return "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0");
+  });
+}
+
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -264,6 +271,7 @@ module.exports = {
   asRecord,
   createJsonlObjectReader,
   detectPlatform,
+  escapeControlCharacters,
   isRecord,
   openCodexRollout,
   parseJsonObject,

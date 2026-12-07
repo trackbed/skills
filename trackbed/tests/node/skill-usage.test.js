@@ -354,6 +354,51 @@ test("report accepts the configured platform before any records use it", async (
   assert.deepEqual(JSON.parse(result.stdout), []);
 });
 
+test("report and scan preserve their default usage table", async (t) => {
+  const root = await tempDir(t);
+  const usageFile = path.join(root, "usage.jsonl");
+  const transcript = path.join(root, "transcript.jsonl");
+  const timestamp = "2026-01-02T03:04:05.678Z";
+  await writeUsageLines(usageFile, [
+    {
+      skill: "trackbed:qa",
+      sessionId: "s1",
+      recordedAt: timestamp,
+      kind: "explicit",
+    },
+  ]);
+  await writeUsageLines(transcript, [
+    {
+      type: "user",
+      sessionId: "s1",
+      timestamp,
+      message: {
+        content: [
+          { type: "text", text: "/trackbed:qa" },
+          { type: "text", text: "/trackbed:qa" },
+        ],
+      },
+    },
+  ]);
+
+  const table = [
+    "Skill        Total  Explicit  Tool  Sessions  First Used            Last Used" +
+      " ".repeat(11),
+    "-----------  -----  --------  ----  --------  --------------------  --------------------",
+    "trackbed:qa  1      1         0     1         2026-01-02 03:04:05Z  2026-01-02 03:04:05Z",
+    "",
+  ];
+  const report = runUsage(["report", "--file", usageFile]);
+  const scan = runUsage(["scan", transcript]);
+  assert.deepEqual([report.status, report.stderr], [0, ""]);
+  assert.deepEqual([scan.status, scan.stderr], [0, ""]);
+  assert.deepEqual(report.stdout, [`file=${usageFile}`, ...table].join("\n"));
+  assert.deepEqual(
+    scan.stdout,
+    [`file=${transcript} kind=explicit`, ...table].join("\n"),
+  );
+});
+
 test("report preserves valid JSON output byte-for-byte", async (t) => {
   const root = await tempDir(t);
   const usageFile = path.join(root, "usage.jsonl");
