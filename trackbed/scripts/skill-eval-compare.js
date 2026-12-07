@@ -57,6 +57,19 @@ Options:
  * @typedef {{ passes: number, runs: number }} Tally
  * @typedef {{ arm: string, caseName: string, run: number, error: string }} RunError
  *
+ * @typedef {Object} PluginEvalRun
+ * @property {number | null} [costUsd]
+ * @property {number | null} [judgeCostUsd]
+ * @property {number | null} [durationSeconds]
+ * @property {string | null} [error]
+ * @property {boolean} [skippedPaidGraders]
+ * @property {{ name: string, passed: boolean }[]} graders
+ *
+ * @typedef {Object} PluginEvalResult
+ * @property {{ name: string, arms: { with: PluginEvalRun[] } }[]} cases
+ * @property {boolean} [partial]
+ * @property {string | null} [partialReason]
+ *
  * @typedef {Object} ArmSummary
  * @property {Map<string, Map<string, Tally>>} cases Check tallies by case name.
  * @property {number | null} costPerRun
@@ -200,21 +213,19 @@ function loadSuite(pluginDir, suite) {
   } catch {
     throw new Error(`${file} is not valid JSON.`);
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-    throw new Error(`${file} must hold a JSON object.`);
-  const config = /** @type {Record<string, unknown>} */ (parsed);
-  const unknown = Object.keys(config).filter(
+  if (!isRecord(parsed)) throw new Error(`${file} must hold a JSON object.`);
+  const unknown = Object.keys(parsed).filter(
     (key) => key !== "allow_tools" && key !== "scaffold",
   );
   if (unknown.length)
     throw new Error(`${file} has unknown keys: ${unknown.join(", ")}.`);
-  const allowTools = config.allow_tools === undefined ? [] : config.allow_tools;
+  const allowTools = parsed.allow_tools === undefined ? [] : parsed.allow_tools;
   if (
     !Array.isArray(allowTools) ||
     !allowTools.every((tool) => typeof tool === "string" && tool.trim() !== "")
   )
     throw new Error(`${file}: allow_tools must be a list of tool names.`);
-  const scaffold = config.scaffold === undefined ? false : config.scaffold;
+  const scaffold = parsed.scaffold === undefined ? false : parsed.scaffold;
   if (typeof scaffold !== "boolean")
     throw new Error(`${file}: scaffold must be true or false.`);
   return { allowTools, scaffold };
@@ -465,12 +476,83 @@ function runnerArguments(pluginPath, outputDir, options, suite, costCeiling) {
   return args;
 }
 
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** @param {unknown} value @param {string} file @returns {asserts value is PluginEvalResult} */
+function validatePluginEvalResult(value, file) {
+  const malformed = (/** @type {string} */ detail) =>
+    new Error(`Malformed plugin eval result in ${file}: ${detail}.`);
+  if (!isRecord(value) || !Array.isArray(value.cases))
+    throw malformed("expected an object with a cases array");
+  if (value.partial !== undefined && typeof value.partial !== "boolean")
+    throw malformed("partial must be a boolean");
+  if (value.partialReason != null && typeof value.partialReason !== "string")
+    throw malformed("partialReason must be a string or null");
+
+  const caseNames = new Set();
+  for (const [caseIndex, entry] of value.cases.entries()) {
+    const casePath = `cases[${caseIndex}]`;
+    if (
+      !isRecord(entry) ||
+      typeof entry.name !== "string" ||
+      !entry.name.trim()
+    )
+      throw malformed(`${casePath}.name must be a non-empty string`);
+    if (caseNames.has(entry.name))
+      throw malformed(`${casePath}.name duplicates an earlier case name`);
+    caseNames.add(entry.name);
+    if (!isRecord(entry.arms) || !Array.isArray(entry.arms.with))
+      throw malformed(`${casePath}.arms.with must be an array`);
+
+    for (const [runIndex, run] of entry.arms.with.entries()) {
+      const runPath = `${casePath}.arms.with[${runIndex}]`;
+      if (!isRecord(run)) throw malformed(`${runPath} must be an object`);
+      for (const field of ["costUsd", "judgeCostUsd", "durationSeconds"]) {
+        const number = run[field];
+        if (number != null && !Number.isFinite(number))
+          throw malformed(
+            `${runPath}.${field} must be a finite number or null`,
+          );
+      }
+      if (run.error != null && typeof run.error !== "string")
+        throw malformed(`${runPath}.error must be a string or null`);
+      if (
+        run.skippedPaidGraders !== undefined &&
+        typeof run.skippedPaidGraders !== "boolean"
+      )
+        throw malformed(`${runPath}.skippedPaidGraders must be a boolean`);
+      if (!Array.isArray(run.graders))
+        throw malformed(`${runPath}.graders must be an array`);
+      const graderNames = new Set();
+      for (const [graderIndex, grader] of run.graders.entries()) {
+        const graderPath = `${runPath}.graders[${graderIndex}]`;
+        if (
+          !isRecord(grader) ||
+          typeof grader.name !== "string" ||
+          !grader.name.trim()
+        )
+          throw malformed(`${graderPath}.name must be a non-empty string`);
+        if (graderNames.has(grader.name))
+          throw malformed(
+            `${graderPath}.name duplicates an earlier grader name`,
+          );
+        graderNames.add(grader.name);
+        if (typeof grader.passed !== "boolean")
+          throw malformed(`${graderPath}.passed must be a boolean`);
+      }
+    }
+  }
+}
+
 /**
  * @param {string} arm
  * @param {string[]} args
  * @param {string} outputDir
  * @param {NodeJS.ProcessEnv} env
- * @returns {{ result: any, problem: string | null }}
+ * @returns {{ result: PluginEvalResult, problem: string | null }}
  */
 function runArm(arm, args, outputDir, env) {
   const command = env.SKILL_EVAL_CLAUDE_BIN || "claude";
@@ -488,7 +570,15 @@ function runArm(arm, args, outputDir, env) {
     throw new Error(
       `claude plugin eval wrote no result for the ${arm} version (exit ${result.status}). Its output above says why.`,
     );
-  const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+  const raw = fs.readFileSync(file, "utf8");
+  /** @type {unknown} */
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`Malformed plugin eval result in ${file}: invalid JSON.`);
+  }
+  validatePluginEvalResult(parsed, file);
   // With a zero threshold the runner only fails when something went wrong. An
   // early stop is already part of the result, so it is not repeated here.
   const problem =
@@ -512,7 +602,7 @@ function mean(values) {
  * counts toward a check.
  *
  * @param {string} arm
- * @param {any} result
+ * @param {PluginEvalResult} result
  * @returns {ArmSummary}
  */
 function summarizeArm(arm, result) {
@@ -525,11 +615,10 @@ function summarizeArm(arm, result) {
   /** @type {RunError[]} */
   const errors = [];
   let runCount = 0;
-  for (const entry of Array.isArray(result.cases) ? result.cases : []) {
+  for (const entry of result.cases) {
     /** @type {Map<string, Tally>} */
     const checks = new Map();
-    const runs = (entry.arms && entry.arms.with) || [];
-    runs.forEach((/** @type {any} */ run, /** @type {number} */ index) => {
+    entry.arms.with.forEach((run, index) => {
       runCount += 1;
       if (typeof run.costUsd === "number")
         costs.push(run.costUsd + (run.judgeCostUsd || 0));
@@ -540,11 +629,10 @@ function summarizeArm(arm, result) {
           arm,
           caseName: entry.name,
           run: index + 1,
-          error: String(run.error),
+          error: run.error,
         });
-      const graders = Array.isArray(run.graders) ? run.graders : [];
-      if (!graders.length || run.skippedPaidGraders) return;
-      for (const grader of graders) {
+      if (run.skippedPaidGraders) return;
+      for (const grader of run.graders) {
         const tally = checks.get(grader.name) || { passes: 0, runs: 0 };
         tally.runs += 1;
         if (grader.passed) tally.passes += 1;
@@ -560,7 +648,7 @@ function summarizeArm(arm, result) {
     runCount,
     errors,
     partialReason: result.partial
-      ? String(result.partialReason || "stopped early")
+      ? result.partialReason || "stopped early"
       : null,
   };
 }
@@ -571,8 +659,8 @@ function isUnstable(tally) {
 }
 
 /**
- * @param {any} baseResult
- * @param {any} candidateResult
+ * @param {PluginEvalResult} baseResult
+ * @param {PluginEvalResult} candidateResult
  * @returns {Comparison}
  */
 function compareResults(baseResult, candidateResult) {

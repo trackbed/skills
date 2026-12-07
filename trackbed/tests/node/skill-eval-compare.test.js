@@ -34,7 +34,7 @@ function tempDir(t) {
  * passed.
  *
  * @param {Record<string, boolean>} checks
- * @param {Record<string, unknown>} [extra]
+ * @param {Partial<import("../../scripts/skill-eval-compare.js").PluginEvalRun>} [extra]
  */
 function run(checks, extra = {}) {
   return {
@@ -49,8 +49,8 @@ function run(checks, extra = {}) {
 }
 
 /**
- * @param {Record<string, unknown[]>} cases Runs by case name.
- * @param {Record<string, unknown>} [extra]
+ * @param {Record<string, import("../../scripts/skill-eval-compare.js").PluginEvalRun[]>} cases Runs by case name.
+ * @param {Partial<import("../../scripts/skill-eval-compare.js").PluginEvalResult>} [extra]
  */
 function result(cases, extra = {}) {
   return {
@@ -264,11 +264,16 @@ test("a version's summary leaves ungraded runs out of every check", () => {
   assert.equal(summary.secondsPerRun, 50);
   assert.equal(summary.partialReason, null);
   assert.equal(
-    summarizeArm("base", { partial: true, partialReason: "cost_ceiling" })
-      .partialReason,
+    summarizeArm(
+      "base",
+      result({}, { partial: true, partialReason: "cost_ceiling" }),
+    ).partialReason,
     "cost_ceiling",
   );
-  assert.equal(summarizeArm("base", { partial: true }).costPerRun, null);
+  assert.equal(
+    summarizeArm("base", result({}, { partial: true })).costPerRun,
+    null,
+  );
 });
 
 test("a check changes only when its pass rate moves by more than half its runs", () => {
@@ -610,15 +615,30 @@ fs.writeFileSync(path.join(out, "seen.json"), JSON.stringify({
   ignored: read("ignored/secret.txt") !== null,
   scaffoldExecutable: fs.existsSync(scaffold) && (fs.statSync(scaffold).mode & 0o111) !== 0,
 }));
-if (process.env.FAKE_CLAUDE_MODE === "silent") process.exit(1);
-process.exitCode = process.env.FAKE_CLAUDE_MODE === "complains" ? 1 : 0;
+const mode = process.env.FAKE_CLAUDE_MODE;
+if (mode === "silent") process.exit(1);
+process.exitCode = mode === "complains" ? 1 : 0;
 const passed = (read("skills/demo/SKILL.md") || "").includes("NEW");
-const run = { costUsd: 0.2, durationSeconds: 10, error: null, graders: [{ name: "says-new", passed }] };
-fs.writeFileSync(path.join(out, "aggregate-result.json"), JSON.stringify({
-  partial: process.env.FAKE_CLAUDE_MODE === "partial",
+const grader = {
+  name: mode === "missing-grader-name" ? undefined : "says-new",
+  passed: mode === "invalid-passed" ? "false" : passed,
+};
+const graders = mode === "duplicate-grader-name" ? [grader, grader] : [grader];
+const run = {
+  costUsd: 0.2,
+  judgeCostUsd: mode === "invalid-cost" ? "0.2" : undefined,
+  durationSeconds: 10,
+  error: null,
+  graders: mode === "missing-graders" ? undefined : graders,
+};
+const entry = { name: mode === "missing-case-name" ? undefined : "demo-case", arms: { with: [run, run, run] } };
+const cases = mode === "duplicate-case-name" ? [entry, entry] : [entry];
+const result = {
+  partial: mode === "partial",
   partialReason: "cost_ceiling",
-  cases: [{ name: "demo-case", arms: { with: [run, run, run] } }],
-}));
+  cases: mode === "missing-cases" ? undefined : cases,
+};
+fs.writeFileSync(path.join(out, "aggregate-result.json"), mode === "invalid-json" ? "{" : JSON.stringify(result));
 `,
     0o755,
   );
@@ -735,6 +755,49 @@ test("candidate-only runs skip the base and report without a verdict", (t) => {
   assert.match(output, /\| `demo-case` \| `says-new` \| 3\/3 \|/);
   assert.equal(fs.existsSync(path.join(out, "base")), false);
   assert.equal(fs.existsSync(path.join(out, "comparison.json")), false);
+});
+
+test("malformed eval results identify the file and invalid field", (t) => {
+  const sandbox = comparisonSandbox(t);
+  assert.throws(
+    () =>
+      runMain(sandbox, ["demo-suite", "--base", "HEAD"], {
+        FAKE_CLAUDE_MODE: "missing-case-name",
+      }),
+    /Malformed plugin eval result.*base[/\\]aggregate-result\.json: cases\[0\]\.name must be a non-empty string/,
+  );
+  const malformed = {
+    "invalid-json": "invalid JSON",
+    "missing-cases": "expected an object with a cases array",
+    "duplicate-case-name": "cases[1].name duplicates an earlier case name",
+    "missing-graders": "cases[0].arms.with[0].graders must be an array",
+    "missing-grader-name":
+      "cases[0].arms.with[0].graders[0].name must be a non-empty string",
+    "duplicate-grader-name":
+      "cases[0].arms.with[0].graders[1].name duplicates an earlier grader name",
+    "invalid-passed":
+      "cases[0].arms.with[0].graders[0].passed must be a boolean",
+    "invalid-cost":
+      "cases[0].arms.with[0].judgeCostUsd must be a finite number or null",
+  };
+  for (const [mode, detail] of Object.entries(malformed)) {
+    assert.throws(
+      () =>
+        runMain(sandbox, ["demo-suite", "--candidate-only"], {
+          FAKE_CLAUDE_MODE: mode,
+        }),
+      (error) => {
+        assert.ok(error instanceof Error);
+        assert.match(
+          error.message,
+          /Malformed plugin eval result.*candidate[/\\]aggregate-result\.json:/,
+        );
+        assert.ok(error.message.endsWith(`${detail}.`));
+        return true;
+      },
+      mode,
+    );
+  }
 });
 
 test("an early stop exits 2 and a runner that writes nothing is an error", (t) => {
