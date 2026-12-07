@@ -60,9 +60,9 @@ repository root or directly under siw/) never enters the scope.
                                  an explicit --base or --base-commit, review
                                  a gh-stack layer that has no open Pull
                                  Request, or that needs a restack, against
-                                 the base its stack context names. A helper
-                                 failure is reported as an unknown stack,
-                                 never as a collection failure.
+                                 the base its stack context names. An unknown
+                                 stack uses normal base resolution. Invalid
+                                 JSON from the helper stops collection.
 
 Decoder mode validates JSON from stdin and emits these four fields once as
 NUL-delimited values, with changed_files joined by newlines.
@@ -132,48 +132,6 @@ parse_resolved_json() {
   MERGE_BASE=$(printf '%s\n' "$decoded" | sed -n '3p')
 }
 
-# Stack context informs review scope and calibration but never blocks a
-# review. If the helper itself fails, record an unknown stack with the reason
-# so the review proceeds against the default base and says why.
-resolve_stack_context() {
-  local helper_output helper_stderr helper_status=0
-
-  helper_stderr=$(mktemp "${TMPDIR:-/tmp}/collect-review-diff-stack.XXXXXX") || {
-    echo "Could not create a temporary file for stack context; stop." >&2
-    exit 1
-  }
-  helper_output=$(python3 "$SCRIPT_DIR/resolve-stack-context.py" 2> "$helper_stderr") || helper_status=$?
-  STACK_CONTEXT=$(
-    HELPER_STATUS="$helper_status" HELPER_STDERR="$(cat "$helper_stderr")" python3 -c '
-import json
-import os
-import sys
-
-status = os.environ["HELPER_STATUS"]
-try:
-    context = json.loads(sys.stdin.read()) if status == "0" else None
-except ValueError:
-    context = None
-if not (isinstance(context, dict) and context.get("state") in ("stacked", "unstacked", "unknown")):
-    detail = " ".join(os.environ["HELPER_STDERR"].split())[-300:] or "exit " + status
-    reason = "the stack context helper failed: " + detail
-    context = {
-        "schema_version": 1,
-        "state": "unknown",
-        "reason": reason,
-        "review_base": None,
-        "summary": "Stack status unknown: " + reason + ".",
-    }
-json.dump(context, sys.stdout, separators=(",", ":"))
-' <<< "$helper_output"
-  ) || {
-    rm -f "$helper_stderr"
-    echo "Could not record the stack context; stop." >&2
-    exit 1
-  }
-  rm -f "$helper_stderr"
-}
-
 # The default base resolution cannot scope a gh-stack layer that has no open
 # Pull Request, or one whose parent changed since its last restack; review it
 # against the base its stack context names. The commit pins the newest
@@ -186,14 +144,21 @@ apply_stack_review_base() {
 import json
 import sys
 
-base = json.load(sys.stdin).get("review_base")
+def reject_non_json_constant(value):
+    raise ValueError(f"{value} is not a JSON literal")
+
+try:
+    raw_context = sys.stdin.buffer.read().decode("utf-8")
+    context = json.loads(raw_context, parse_constant=reject_non_json_constant)
+except ValueError as error:
+    sys.exit(f"Stack context helper returned malformed JSON: {error}")
+if sys.argv[1] == "true":
+    sys.exit(0)
+base = context.get("review_base") if isinstance(context, dict) else None
 if isinstance(base, dict) and isinstance(base.get("branch"), str) and base["branch"]:
     commit = base.get("commit")
     print(base["branch"] + "\t" + (commit if isinstance(commit, str) else ""))
-') || {
-    echo "Could not read the stack review base; stop." >&2
-    exit 1
-  }
+' "$BASE_SELECTED") || return 1
   [ -n "$review_base" ] || return 0
   IFS=$'\t' read -r review_branch review_commit <<< "$review_base"
   RESOLVE_ARGS+=(--base "refs/heads/$review_branch")
@@ -345,8 +310,13 @@ if [ "$EXCLUDE_REVIEW_ARTIFACTS" = true ]; then
 fi
 
 if [ "$STACK_CONTEXT_MODE" = true ]; then
-  resolve_stack_context
-  [ "$BASE_SELECTED" = true ] || apply_stack_review_base
+  # EOF is expected. A successful read means the helper emitted a NUL byte.
+  if IFS= read -r -d '' STACK_CONTEXT < <(python3 "$SCRIPT_DIR/resolve-stack-context.py"); then
+    echo "Stack context helper returned malformed JSON; stop." >&2
+    exit 1
+  fi
+  STACK_CONTEXT=${STACK_CONTEXT%$'\n'}
+  apply_stack_review_base
 fi
 
 RESOLVED=$("$SCRIPT_DIR/resolve-base.sh" --format json "${RESOLVE_ARGS[@]}") || {
