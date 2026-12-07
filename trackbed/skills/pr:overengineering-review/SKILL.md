@@ -52,7 +52,7 @@ Two opt-in flags keep this review's deterministic preparation inside the tested 
 
 ```bash
 COLLECT_ARGS=(
-  --strict --format nul --stack-context
+  --strict --stack-context
   --exclude-review-artifacts
   --require-local-artifact OVERENGINEERING_REVIEW_OVERVIEW.md
 )
