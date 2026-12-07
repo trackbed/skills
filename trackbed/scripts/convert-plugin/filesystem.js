@@ -53,8 +53,20 @@ async function writeText(file, content) {
  * @returns {Promise<unknown>}
  */
 async function readJson(file) {
-  const raw = await readText(file);
-  return JSON.parse(raw);
+  return parseJson(await readText(file), file);
+}
+
+/**
+ * @param {string} raw
+ * @param {string} source
+ * @returns {unknown}
+ */
+function parseJson(raw, source) {
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`Invalid JSON from ${source}`, { cause: error });
+  }
 }
 
 /**
@@ -210,6 +222,7 @@ module.exports = {
   ensureDir,
   filesystemErrorCode,
   isJsonObject,
+  parseJson,
   pathExists,
   readJson,
   readJsonObject,

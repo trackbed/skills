@@ -1427,16 +1427,56 @@ test("loader preserves shared public agent metadata forms", async () => {
   }
 });
 
-/** @template T @param {() => Promise<T>} fn @returns {Promise<T>} */
-async function withoutPython(fn) {
+/** @template T @param {string} searchPath @param {() => Promise<T>} fn @returns {Promise<T>} */
+async function withExecutablePath(searchPath, fn) {
   const original = process.env.PATH;
-  process.env.PATH = "";
+  process.env.PATH = searchPath;
   try {
     return await fn();
   } finally {
     process.env.PATH = original;
   }
 }
+
+test("loader names the malformed committed frontmatter manifest and preserves the parse error", async () => {
+  await withTempDir(async (root) => {
+    await createFixturePlugin(root, "manifest-plugin");
+    await writeSkillFile(root, "demo", "---\nname: demo\n---\nBody.\n");
+    const manifestPath = path.join(root, FRONTMATTER_MANIFEST_PATH);
+    await writeFile(manifestPath, "{\n<<<<<<< HEAD\n");
+
+    await assert.rejects(loadClaudePlugin(root), (error) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, new RegExp(escapeRegExp(manifestPath)));
+      assert.ok(error.cause instanceof SyntaxError);
+      return true;
+    });
+  });
+});
+
+test("loader names the generator script when its stdout contains malformed JSON", async () => {
+  await withTempDir(async (root) => {
+    await createFixturePlugin(root, "manifest-plugin");
+    await writeSkillFile(root, "demo", "---\nname: demo\n---\nBody.\n");
+    const python = path.join(root, "python3");
+    await writeFile(python, "#!/bin/sh\nprintf '{'\n");
+    await fs.chmod(python, 0o755);
+    const generatorPath = path.resolve(
+      __dirname,
+      "../../scripts/generate-frontmatter-manifest.py",
+    );
+
+    await assert.rejects(
+      withExecutablePath(root, () => loadClaudePlugin(root)),
+      (error) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, new RegExp(escapeRegExp(generatorPath)));
+        assert.ok(error.cause instanceof SyntaxError);
+        return true;
+      },
+    );
+  });
+});
 
 test("loader reads a fresh committed frontmatter manifest without Python and regenerates a stale one", async () => {
   await withTempDir(async (root) => {
@@ -1459,13 +1499,13 @@ test("loader reads a fresh committed frontmatter manifest without Python and reg
       await converterPathExists(path.join(root, FRONTMATTER_MANIFEST_PATH)),
     );
 
-    const fresh = await withoutPython(() => loadClaudePlugin(root));
+    const fresh = await withExecutablePath("", () => loadClaudePlugin(root));
     assert.equal(fresh.skills[0].description, "Committed description");
     assert.equal(fresh.skills[0].body, "Body.");
 
     await writeSkillFile(root, "demo", skillText("Edited description"));
     await assert.rejects(
-      withoutPython(() => loadClaudePlugin(root)),
+      withExecutablePath("", () => loadClaudePlugin(root)),
       /frontmatter-manifest\.json is missing or out of date, and regenerating it needs python3/,
     );
     const regenerated = await loadClaudePlugin(root);
