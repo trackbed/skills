@@ -694,14 +694,40 @@
     });
   }
 
-  function boot() {
-    const main = document.querySelector("main[data-report]");
-    if (!(main instanceof HTMLElement) || main.dataset.trackbedReady) return;
-    main.dataset.trackbedReady = "true";
+  /**
+   * @typedef {{
+   *   node: HTMLElement,
+   *   title: string,
+   *   body: HTMLElement | null,
+   *   fold: HTMLButtonElement | null,
+   *   count: HTMLElement,
+   *   empty: HTMLElement,
+   *   navLink: HTMLAnchorElement,
+   *   navCount: HTMLElement,
+   *   navList: HTMLOListElement,
+   * }} SectionItem
+   */
 
+  /**
+   * @typedef {{
+   *   node: HTMLElement,
+   *   data: EntryData,
+   *   body: HTMLElement,
+   *   setOpen: (open: boolean) => void,
+   *   navLink: HTMLAnchorElement,
+   *   section: SectionItem | null,
+   *   decide: ((decision: "accept" | "dismiss") => void) | null,
+   *   refresh: () => void,
+   * }} EntryItem
+   */
+
+  /** @typedef {{ main: HTMLElement, meta: ReportMeta, settings: Settings, triage: ReturnType<typeof readTriage> }} PageInputs */
+  /** @typedef {ReturnType<typeof createPageContext>} PageContext */
+
+  /** @param {HTMLElement} main @returns {ReportMeta} */
+  function readMeta(main) {
     const shape = (main.dataset.shape ?? "").trim();
-    /** @type {ReportMeta} */
-    const meta = {
+    return {
       shape,
       runId: main.dataset.runId,
       producer: main.dataset.producer ?? "",
@@ -723,23 +749,14 @@
       nounOne: (main.dataset.noun ?? "").trim().split(/\s+/)[0] || "entry",
       nounMany: (main.dataset.noun ?? "").trim().split(/\s+/)[1] || "entries",
     };
-    // What an entry is called once decided: the default verbs read better in the past tense.
-    const acceptedLabel =
-      meta.acceptLabel === "Accept" ? "Accepted" : meta.acceptLabel;
-    const dismissedLabel =
-      meta.dismissLabel === "Dismiss" ? "Dismissed" : meta.dismissLabel;
+  }
 
-    const triageKey = storageKey(
-      window.location.pathname,
-      meta.runId || meta.generated,
-    );
-    let { decisions: triage, cleared } = sanitizeTriage(readStore(triageKey));
-    let lastStamp = 0;
+  /** @returns {Settings} */
+  function readSettings() {
     const stored = /** @type {Partial<Settings> | null} */ (
       readStore(SETTINGS_KEY)
     );
-    /** @type {Settings} */
-    const settings = {
+    return {
       theme:
         stored?.theme === "light" || stored?.theme === "dark"
           ? stored.theme
@@ -748,11 +765,19 @@
       custom: typeof stored?.custom === "string" ? stored.custom : "",
       keys: stored?.keys !== false,
     };
-    /** @type {{ filters: Record<string, string[]>, query: string, sort: string }} */
-    const view = { filters: {}, query: "", sort: "order" };
-    /** Index into `items` of the entry the reader is on, or -1. */
-    let current = -1;
+  }
 
+  /** @param {ReportMeta} meta */
+  function readTriage(meta) {
+    const key = storageKey(
+      window.location.pathname,
+      meta.runId || meta.generated,
+    );
+    return { key, state: sanitizeTriage(readStore(key)), lastStamp: 0 };
+  }
+
+  /** @param {PageInputs} page */
+  function addProvenance({ main, meta }) {
     // The page states where it came from even when its author forgot to.
     const header = main.querySelector("[data-report-header]");
     if (header) {
@@ -786,14 +811,17 @@
         }),
       );
     }
+  }
 
-    function applyTheme() {
-      if (settings.theme === "auto")
-        document.documentElement.removeAttribute("data-theme");
-      else document.documentElement.setAttribute("data-theme", settings.theme);
-    }
-    applyTheme();
+  /** @param {PageInputs} page */
+  function applyTheme({ settings }) {
+    if (settings.theme === "auto")
+      document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", settings.theme);
+  }
 
+  /** @param {PageInputs} page */
+  function readEntries({ main, meta }) {
     // Read every entry before the page is decorated, so search text and copy
     // text never include the controls added below.
     const entryNodes = /** @type {HTMLElement[]} */ ([
@@ -827,61 +855,104 @@
       if (value && !severityLabels[value])
         severityLabels[value] = node.dataset.severityLabel || value;
     }
-    // The triage words follow the page's own labels: "2 to run", not "2 accepted", on a plan page.
+    return { entryNodes, entries, triageable, severityLabels };
+  }
+
+  /**
+   * @param {PageContext} page
+   * @param {string} facet
+   * @param {string} value
+   */
+  function shown({ severityLabels, triageWords }, facet, value) {
+    if (facet === "severity") return severityLabels[value] ?? value;
+    if (facet === TRIAGE_FACET)
+      return (
+        triageWords[/** @type {keyof typeof triageWords} */ (value)] ?? value
+      );
+    return value;
+  }
+
+  /** @param {PageInputs} inputs */
+  function createPageContext(inputs) {
+    const { acceptLabel, dismissLabel } = inputs.meta;
+    // Triage counts use the report's verbs, such as "2 to run" on a plan page.
     const triageWords = {
       accepted:
-        meta.acceptLabel === "Accept"
+        acceptLabel === "Accept"
           ? "accepted"
-          : `to ${meta.acceptLabel.toLowerCase()}`,
+          : `to ${acceptLabel.toLowerCase()}`,
       dismissed:
-        meta.dismissLabel === "Dismiss"
+        dismissLabel === "Dismiss"
           ? "dismissed"
-          : `to ${meta.dismissLabel.toLowerCase()}`,
+          : `to ${dismissLabel.toLowerCase()}`,
       undecided: "undecided",
     };
-    /**
-     * @param {string} facet
-     * @param {string} value
-     * @returns {string}
-     */
-    const shown = (facet, value) => {
-      if (facet === "severity") return severityLabels[value] ?? value;
-      if (facet === TRIAGE_FACET)
-        return (
-          triageWords[/** @type {keyof typeof triageWords} */ (value)] ?? value
-        );
-      return value;
+
+    /** @type {{ filters: Record<string, string[]>, query: string, sort: string }} */
+    const view = { filters: {}, query: "", sort: "order" };
+    const navigation = {
+      // Both indexes refer to items. -1 means no entry.
+      current: -1,
+      pinned: -1,
+      jumpedAt: -Infinity,
+      wideNav: window.matchMedia("(min-width: 1180px)"),
     };
+    /** @type {SectionItem[]} */
+    const sections = [];
+    /** @type {EntryItem[]} */
+    const items = [];
+    /** @type {{ location: ReportLocation | null, link: HTMLAnchorElement }[]} */
+    const openLinks = [];
+    return {
+      ...inputs,
+      ...readEntries(inputs),
+      triageWords,
+      view,
+      navigation,
+      sections,
+      items,
+      openLinks,
+      filters: createFilterControls(inputs.meta),
+      bottomBar: createBottomBarControls(inputs.meta),
+    };
+  }
 
-    function stamp() {
-      lastStamp = Math.max(Date.now(), lastStamp + 1);
-      return new Date(lastStamp).toISOString();
+  /** @param {PageContext} page */
+  function stamp({ triage }) {
+    triage.lastStamp = Math.max(Date.now(), triage.lastStamp + 1);
+    return new Date(triage.lastStamp).toISOString();
+  }
+
+  /**
+   * @param {PageContext} page
+   * @param {TriageState} state
+   */
+  function showTriage(page, state) {
+    page.triage.state = state;
+    for (const item of page.items) item.refresh();
+    update(page);
+  }
+
+  // Every write goes through here, so a tab never erases what another saved.
+  /** @param {PageContext} page */
+  function saveTriage(page) {
+    /** @type {Pick<Storage, "getItem" | "setItem"> | null} */
+    let storage = null;
+    try {
+      storage = window.localStorage;
+    } catch {
+      // Storage is blocked: the page still works for this visit.
     }
+    const { key, state } = page.triage;
+    showTriage(page, storage ? syncTriage(storage, key, state) : state);
+  }
 
-    /** @param {TriageState} state */
-    function showTriage(state) {
-      ({ decisions: triage, cleared } = state);
-      for (const item of items) item.refresh();
-      update();
-    }
-
-    // Every write goes through here, so a tab never erases what another saved.
-    function saveTriage() {
-      /** @type {Pick<Storage, "getItem" | "setItem"> | null} */
-      let storage = null;
-      try {
-        storage = window.localStorage;
-      } catch {
-        // Storage is blocked: the page still works for this visit.
-      }
-      const state = { decisions: triage, cleared };
-      showTriage(storage ? syncTriage(storage, triageKey, state) : state);
-    }
-
+  /** @param {PageContext} page */
+  function wireTriageStorage(page) {
     // Another tab saved. Its write already holds this page's last save, so
     // merging is enough.
     window.addEventListener("storage", (event) => {
-      if (event.key !== triageKey) return;
+      if (event.key !== page.triage.key) return;
       /** @type {unknown} */
       let stored;
       try {
@@ -889,13 +960,12 @@
       } catch {
         return;
       }
-      showTriage(
-        mergeTriage({ decisions: triage, cleared }, sanitizeTriage(stored)),
-      );
+      showTriage(page, mergeTriage(page.triage.state, sanitizeTriage(stored)));
     });
+  }
 
-    // ---------- Copy blocks and locations ----------
-
+  /** @param {PageContext} page */
+  function decorateCopyBlocks({ main }) {
     for (const block of /** @type {HTMLElement[]} */ ([
       ...main.querySelectorAll("[data-copy], pre"),
     ])) {
@@ -920,9 +990,10 @@
         block.append(button);
       }
     }
+  }
 
-    /** @type {{ location: ReportLocation | null, link: HTMLAnchorElement }[]} */
-    const openLinks = [];
+  /** @param {PageContext} page */
+  function decorateLocations({ main, openLinks }) {
     for (const node of /** @type {HTMLElement[]} */ ([
       ...main.querySelectorAll("[data-loc]"),
     ])) {
@@ -953,52 +1024,38 @@
       }
       openLinks.push({ location: parseLocation(text), link });
     }
+  }
 
-    function applyEditor() {
-      const template =
-        settings.editor === "custom"
-          ? settings.custom
-          : (EDITORS[settings.editor]?.template ?? "");
-      for (const { location, link } of openLinks) {
-        const url = editorUrl(template, meta.root, location);
-        link.hidden = !url;
-        if (url) link.href = url;
-        else link.removeAttribute("href");
-      }
+  /** @param {PageContext} page */
+  function applyEditor({ settings, meta, openLinks }) {
+    const template =
+      settings.editor === "custom"
+        ? settings.custom
+        : (EDITORS[settings.editor]?.template ?? "");
+    for (const { location, link } of openLinks) {
+      const url = editorUrl(template, meta.root, location);
+      link.hidden = !url;
+      if (url) link.href = url;
+      else link.removeAttribute("href");
     }
+  }
 
-    // ---------- Sections: a title that folds, and the content under it ----------
+  /**
+   * @param {SectionItem} section
+   * @param {boolean} folded
+   */
+  function setFolded(section, folded) {
+    if (!section.body || !section.fold) return;
+    section.body.hidden = folded;
+    section.fold.setAttribute("aria-expanded", String(!folded));
+    section.node.classList.toggle("tr-folded", folded);
+  }
 
-    /**
-     * @typedef {{
-     *   node: HTMLElement,
-     *   title: string,
-     *   body: HTMLElement | null,
-     *   fold: HTMLButtonElement | null,
-     *   count: HTMLElement,
-     *   empty: HTMLElement,
-     *   navLink: HTMLAnchorElement,
-     *   navCount: HTMLElement,
-     *   navList: HTMLOListElement,
-     * }} SectionItem
-     */
-    /** @type {SectionItem[]} */
-    const sections = [];
+  /** @param {PageContext} page */
+  function decorateSections({ main, meta, sections }) {
     const sectionNodes = /** @type {HTMLElement[]} */ ([
       ...main.querySelectorAll("[data-section]"),
     ]);
-
-    /**
-     * @param {SectionItem} section
-     * @param {boolean} folded
-     */
-    const setFolded = (section, folded) => {
-      if (!section.body || !section.fold) return;
-      section.body.hidden = folded;
-      section.fold.setAttribute("aria-expanded", String(!folded));
-      section.node.classList.toggle("tr-folded", folded);
-    };
-
     sectionNodes.forEach((node, index) => {
       if (!node.id) node.id = `section-${index + 1}`;
       const heading = node.querySelector("h2");
@@ -1057,24 +1114,11 @@
       setFolded(section, node.hasAttribute("data-collapsed"));
       sections.push(section);
     });
+  }
 
-    // ---------- Entries ----------
-
-    /**
-     * @typedef {{
-     *   node: HTMLElement,
-     *   data: EntryData,
-     *   body: HTMLElement,
-     *   setOpen: (open: boolean) => void,
-     *   navLink: HTMLAnchorElement,
-     *   section: SectionItem | null,
-     *   decide: ((decision: "accept" | "dismiss") => void) | null,
-     *   refresh: () => void,
-     * }} EntryItem
-     */
-    /** @type {EntryItem[]} */
-    const items = [];
-
+  /** @param {PageContext} page */
+  function decorateEntries(page) {
+    const { entryNodes, entries, items, meta, sections } = page;
     entryNodes.forEach((node, index) => {
       const data = entries[index];
       if (!node.id)
@@ -1094,7 +1138,7 @@
         eyebrow.append(
           el("span", {
             class: "tr-sev",
-            text: titleCase(shown("severity", data.facets.severity)),
+            text: titleCase(shown(page, "severity", data.facets.severity)),
           }),
         );
       }
@@ -1146,8 +1190,8 @@
         setOpen(Boolean(body.hidden));
       });
       node.addEventListener("click", () => {
-        pinned = index;
-        setCurrent(index);
+        page.navigation.pinned = index;
+        setCurrent(page, index);
       });
 
       const mark = el("span", { class: "tr-nav-mark" });
@@ -1164,7 +1208,7 @@
         navLink.setAttribute("data-severity", data.facets.severity);
       navLink.addEventListener("click", (event) => {
         event.preventDefault();
-        go(index);
+        go(page, index);
       });
       const section =
         sections.find((candidate) => candidate.node.contains(node)) ?? null;
@@ -1182,71 +1226,91 @@
         refresh: () => {},
       };
       items.push(item);
-      if (!data.triageable) return;
-
-      const accept = el("button", {
-        type: "button",
-        class: "tr-btn",
-        text: meta.acceptLabel,
-      });
-      const dismiss = el("button", {
-        type: "button",
-        class: "tr-btn",
-        "data-tone": "dismiss",
-        text: meta.dismissLabel,
-      });
-      const note = el("input", {
-        type: "text",
-        "aria-label": `Note for ${data.id}`,
-        placeholder: "Note for the agent (optional)",
-      });
-      item.refresh = () => {
-        const decision = triage[data.id];
-        const state = triageValue(decision);
-        accept.setAttribute("aria-pressed", String(state === "accepted"));
-        dismiss.setAttribute("aria-pressed", String(state === "dismissed"));
-        node.classList.toggle("tr-accepted", state === "accepted");
-        node.classList.toggle("tr-dismissed", state === "dismissed");
-        decided.hidden = !decision;
-        decided.textContent =
-          state === "accepted" ? acceptedLabel : dismissedLabel;
-        navLink.setAttribute("data-triage", state);
-        mark.textContent = state === "accepted" ? "\u2713" : "";
-        note.hidden = !decision;
-        const text = decision?.note ?? "";
-        if (note.value !== text) note.value = text;
-      };
-      item.decide = (decision) => {
-        const now = stamp();
-        if (triage[data.id]?.decision === decision) {
-          delete triage[data.id];
-          cleared[data.id] = now;
-        } else {
-          triage[data.id] = {
-            decision,
-            note: triage[data.id]?.note ?? "",
-            updatedAt: now,
-          };
-          delete cleared[data.id];
-        }
-        // A dismissed entry closes, so what is left to read stands out.
-        if (triage[data.id]?.decision === "dismiss") setOpen(false);
-        saveTriage();
-      };
-      accept.addEventListener("click", () => item.decide?.("accept"));
-      dismiss.addEventListener("click", () => item.decide?.("dismiss"));
-      note.addEventListener("input", () => {
-        const held = triage[data.id];
-        if (!held) return;
-        triage[data.id] = { ...held, note: note.value, updatedAt: stamp() };
-        saveTriage();
-      });
-      node.append(el("div", { class: "tr-triage" }, [accept, dismiss, note]));
-      item.refresh();
+      if (data.triageable) wireEntryTriage(page, item, decided, mark);
     });
+  }
 
-    // ---------- Tables ----------
+  /**
+   * @param {PageContext} page
+   * @param {EntryItem} item
+   * @param {HTMLElement} decided
+   * @param {HTMLElement} mark
+   */
+  function wireEntryTriage(page, item, decided, mark) {
+    const { data, node, navLink, setOpen } = item;
+    const { acceptLabel, dismissLabel } = page.meta;
+    const acceptedLabel = acceptLabel === "Accept" ? "Accepted" : acceptLabel;
+    const dismissedLabel =
+      dismissLabel === "Dismiss" ? "Dismissed" : dismissLabel;
+    const accept = el("button", {
+      type: "button",
+      class: "tr-btn",
+      text: acceptLabel,
+    });
+    const dismiss = el("button", {
+      type: "button",
+      class: "tr-btn",
+      "data-tone": "dismiss",
+      text: dismissLabel,
+    });
+    const note = el("input", {
+      type: "text",
+      "aria-label": `Note for ${data.id}`,
+      placeholder: "Note for the agent (optional)",
+    });
+    item.refresh = () => {
+      const decision = page.triage.state.decisions[data.id];
+      const state = triageValue(decision);
+      accept.setAttribute("aria-pressed", String(state === "accepted"));
+      dismiss.setAttribute("aria-pressed", String(state === "dismissed"));
+      node.classList.toggle("tr-accepted", state === "accepted");
+      node.classList.toggle("tr-dismissed", state === "dismissed");
+      decided.hidden = !decision;
+      decided.textContent =
+        state === "accepted" ? acceptedLabel : dismissedLabel;
+      navLink.setAttribute("data-triage", state);
+      mark.textContent = state === "accepted" ? "\u2713" : "";
+      note.hidden = !decision;
+      const text = decision?.note ?? "";
+      if (note.value !== text) note.value = text;
+    };
+    item.decide = (decision) => {
+      const { decisions, cleared } = page.triage.state;
+      const now = stamp(page);
+      if (decisions[data.id]?.decision === decision) {
+        delete decisions[data.id];
+        cleared[data.id] = now;
+      } else {
+        decisions[data.id] = {
+          decision,
+          note: decisions[data.id]?.note ?? "",
+          updatedAt: now,
+        };
+        delete cleared[data.id];
+      }
+      // A dismissed entry closes, so what is left to read stands out.
+      if (decisions[data.id]?.decision === "dismiss") setOpen(false);
+      saveTriage(page);
+    };
+    accept.addEventListener("click", () => item.decide?.("accept"));
+    dismiss.addEventListener("click", () => item.decide?.("dismiss"));
+    note.addEventListener("input", () => {
+      const { decisions } = page.triage.state;
+      const held = decisions[data.id];
+      if (!held) return;
+      decisions[data.id] = {
+        ...held,
+        note: note.value,
+        updatedAt: stamp(page),
+      };
+      saveTriage(page);
+    });
+    node.append(el("div", { class: "tr-triage" }, [accept, dismiss, note]));
+    item.refresh();
+  }
 
+  /** @param {PageContext} page */
+  function decorateTables({ main }) {
     for (const table of /** @type {HTMLTableElement[]} */ ([
       ...main.querySelectorAll("table"),
     ])) {
@@ -1290,6 +1354,40 @@
         });
       });
     }
+  }
+
+  /** @param {ReportMeta} meta */
+  function createFilterControls(meta) {
+    /** @type {{ facet: string, value: string, chip: HTMLButtonElement, count: HTMLElement }[]} */
+    const chips = [];
+    const search = el("input", {
+      type: "search",
+      placeholder: `Search ${meta.nounMany} (press /)`,
+      "aria-label": `Search ${meta.nounMany}`,
+    });
+    const moreButton = el("button", {
+      type: "button",
+      class: "tr-btn",
+      "aria-controls": "tr-deck-more",
+      "aria-expanded": "false",
+    });
+    const resultText = el("span");
+    const clearFilters = el("button", {
+      type: "button",
+      class: "tr-btn",
+      text: "Clear filters",
+    });
+    const result = el("p", { class: "tr-result", role: "status" }, [
+      resultText,
+      clearFilters,
+    ]);
+    return { chips, search, moreButton, resultText, clearFilters, result };
+  }
+
+  /** @param {PageContext} page */
+  function mountFilters(page) {
+    const { main, meta, entries, triageable, sections, view, filters } = page;
+    const { chips, search, moreButton, clearFilters, result } = filters;
 
     // ---------- Summary and filters ----------
     // What the reader needs first stays in view: how many entries, how severe,
@@ -1313,7 +1411,10 @@
     const severityCounts = countBy(entries, "severity");
     if (meta.facets.includes("severity") && severityCounts.length > 0) {
       const summary = severityCounts
-        .map(([value, count]) => `${count} ${label(shown("severity", value))}`)
+        .map(
+          ([value, count]) =>
+            `${count} ${label(shown(page, "severity", value))}`,
+        )
         .join(", ");
       const bar = el("div", {
         class: "tr-bar",
@@ -1323,7 +1424,7 @@
       for (const [value, count] of severityCounts) {
         const segment = el("span", {
           "data-severity": value,
-          title: `${count} ${label(shown("severity", value))}`,
+          title: `${count} ${label(shown(page, "severity", value))}`,
         });
         segment.style.flexGrow = String(count);
         bar.append(segment);
@@ -1332,8 +1433,6 @@
     }
     deck.append(deckTop);
 
-    /** @type {{ facet: string, value: string, chip: HTMLButtonElement, count: HTMLElement }[]} */
-    const chips = [];
     /**
      * @param {string} facet
      * @param {[string, number][]} values
@@ -1355,7 +1454,7 @@
         const chip = el(
           "button",
           { type: "button", class: "tr-chip", "aria-pressed": "false" },
-          [titleCase(shown(facet, value)), counter],
+          [titleCase(shown(page, facet, value)), counter],
         );
         if (facet === "severity") chip.setAttribute("data-severity", value);
         chip.addEventListener("click", () => {
@@ -1363,7 +1462,7 @@
           view.filters[facet] = selected.includes(value)
             ? selected.filter((selectedValue) => selectedValue !== value)
             : [...selected, value];
-          update();
+          update(page);
         });
         chips.push({ facet, value, chip, count: counter });
         row.append(chip);
@@ -1390,16 +1489,41 @@
       if (row) more.append(row);
     }
 
-    const search = el("input", {
-      type: "search",
-      placeholder: `Search ${meta.nounMany} (press /)`,
-      "aria-label": `Search ${meta.nounMany}`,
-    });
     search.addEventListener("input", () => {
       view.query = search.value;
-      update();
+      update(page);
     });
 
+    more.append(createToolbar(page));
+
+    moreButton.addEventListener("click", () => {
+      more.hidden = !more.hidden;
+      moreButton.setAttribute("aria-expanded", String(!more.hidden));
+    });
+    const deckFind = el("div", { class: "tr-deck-find" });
+    if (entries.length > 0) deckFind.append(search);
+    deckFind.append(moreButton);
+    deck.append(deckFind, more);
+
+    clearFilters.addEventListener("click", () => resetFilters(page));
+    const slot = main.querySelector("[data-controls]");
+    if (slot) slot.append(deck, result);
+    else if (sections[0]) sections[0].node.before(deck, result);
+    else main.append(deck, result);
+  }
+
+  /** @param {PageContext} page */
+  function resetFilters(page) {
+    const { view, filters } = page;
+    view.filters = {};
+    view.query = "";
+    filters.search.value = "";
+    update(page);
+  }
+
+  /** @param {PageContext} page */
+  function createToolbar(page) {
+    const { meta, view, items, sections, entries } = page;
     const sortSelect = el("select", { "aria-label": "Sort entries" }, [
       el("option", { value: "order", text: "Report order" }),
       ...meta.facets.map((facet) =>
@@ -1409,7 +1533,7 @@
     ]);
     sortSelect.addEventListener("change", () => {
       view.sort = sortSelect.value;
-      sortEntries();
+      sortEntries(page);
     });
 
     const expandAll = el("button", {
@@ -1430,6 +1554,22 @@
       for (const item of items) item.setOpen(false);
     });
 
+    const toolbar = el("div", { class: "tr-toolbar" });
+    if (entries.length > 0) {
+      toolbar.append(
+        el("label", {}, ["Sort", sortSelect]),
+        expandAll,
+        collapseAll,
+      );
+    }
+    toolbar.append(createThemeButton(page));
+    wireEditor(page, toolbar);
+    return toolbar;
+  }
+
+  /** @param {PageContext} page */
+  function createThemeButton(page) {
+    const { settings } = page;
     const themeButton = el("button", { type: "button", class: "tr-btn" });
     const showTheme = () => {
       themeButton.textContent = `Theme: ${settings.theme}`;
@@ -1442,21 +1582,19 @@
             ? "dark"
             : "auto";
       writeStore(SETTINGS_KEY, settings);
-      applyTheme();
+      applyTheme(page);
       showTheme();
     });
     showTheme();
+    return themeButton;
+  }
 
-    const toolbar = el("div", { class: "tr-toolbar" });
-    if (entries.length > 0) {
-      toolbar.append(
-        el("label", {}, ["Sort", sortSelect]),
-        expandAll,
-        collapseAll,
-      );
-    }
-    toolbar.append(themeButton);
-
+  /**
+   * @param {PageContext} page
+   * @param {HTMLElement} toolbar
+   */
+  function wireEditor(page, toolbar) {
+    const { meta, settings, openLinks } = page;
     if (meta.root && openLinks.length > 0) {
       const editorSelect = el(
         "select",
@@ -1486,58 +1624,20 @@
         settings.editor = editorSelect.value;
         custom.hidden = settings.editor !== "custom";
         writeStore(SETTINGS_KEY, settings);
-        applyEditor();
+        applyEditor(page);
       });
       custom.addEventListener("input", () => {
         settings.custom = custom.value;
         writeStore(SETTINGS_KEY, settings);
-        applyEditor();
+        applyEditor(page);
       });
       toolbar.append(el("label", {}, ["Open in", editorSelect]), custom);
     }
-    applyEditor();
-    more.append(toolbar);
+    applyEditor(page);
+  }
 
-    const moreButton = el("button", {
-      type: "button",
-      class: "tr-btn",
-      "aria-controls": "tr-deck-more",
-      "aria-expanded": "false",
-    });
-    moreButton.addEventListener("click", () => {
-      more.hidden = !more.hidden;
-      moreButton.setAttribute("aria-expanded", String(!more.hidden));
-    });
-    const deckFind = el("div", { class: "tr-deck-find" });
-    if (entries.length > 0) deckFind.append(search);
-    deckFind.append(moreButton);
-    deck.append(deckFind, more);
-
-    const resultText = el("span");
-    const clearFilters = el("button", {
-      type: "button",
-      class: "tr-btn",
-      text: "Clear filters",
-    });
-    function resetFilters() {
-      view.filters = {};
-      view.query = "";
-      search.value = "";
-      update();
-    }
-    clearFilters.addEventListener("click", resetFilters);
-    const result = el("p", { class: "tr-result", role: "status" }, [
-      resultText,
-      clearFilters,
-    ]);
-
-    const slot = main.querySelector("[data-controls]");
-    if (slot) slot.append(deck, result);
-    else if (sectionNodes[0]) sectionNodes[0].before(deck, result);
-    else main.append(deck, result);
-
-    // ---------- Outline: every section and the entries in it ----------
-
+  /** @param {PageContext} page */
+  function mountOutline({ sections, entries }) {
     const nav = el("nav", { class: "tr-nav", "aria-label": "Report outline" }, [
       el("p", { class: "tr-nav-title", text: "In this report" }),
     ]);
@@ -1561,14 +1661,14 @@
       nav.append(section.navLink);
       if (section.navList.childElementCount > 0) nav.append(section.navList);
     }
-    const wideNav = window.matchMedia("(min-width: 1180px)");
     if (sections.length > 1 || entries.length > 1) {
       document.body.prepend(nav);
       document.body.classList.add("tr-has-nav");
     }
+  }
 
-    // ---------- Bottom bar: move between entries, hand the triage back ----------
-
+  /** @param {ReportMeta} meta */
+  function createBottomBarControls(meta) {
     const previous = el("button", {
       type: "button",
       class: "tr-btn",
@@ -1587,12 +1687,88 @@
       text: "Next undecided",
     });
     const position = el("span", { class: "tr-position", role: "status" });
-    previous.addEventListener("click", () => step(-1));
-    next.addEventListener("click", () => step(1));
-    nextWaiting.addEventListener("click", () => goWaiting());
-
     const triageCounts = el("span", { class: "tr-triage-counts" });
     const status = el("span", { class: "tr-status", role: "status" });
+    const copyPrompt = el("button", {
+      type: "button",
+      class: "tr-btn tr-primary",
+      text: "Copy prompt",
+    });
+    const clearTriage = el("button", {
+      type: "button",
+      class: "tr-btn",
+      text: "Clear triage",
+    });
+    return {
+      previous,
+      next,
+      nextWaiting,
+      position,
+      triageCounts,
+      status,
+      copyPrompt,
+      clearTriage,
+    };
+  }
+
+  /** @param {PageContext} page */
+  function mountBottomBar(page) {
+    const { entries, meta, triageable, bottomBar } = page;
+    const {
+      previous,
+      next,
+      nextWaiting,
+      position,
+      triageCounts,
+      status,
+      copyPrompt,
+      clearTriage,
+    } = bottomBar;
+    previous.addEventListener("click", () => step(page, -1));
+    next.addEventListener("click", () => step(page, 1));
+    nextWaiting.addEventListener("click", () => goWaiting(page));
+
+    const { manual, followupSelect } = wireTriagePrompt(page);
+    const { help, helpButton } = createShortcutHelp(page);
+
+    if (entries.length > 0) {
+      const moves = el("div", { class: "tr-bar-group" }, [
+        previous,
+        next,
+        position,
+      ]);
+      const bar = el(
+        "div",
+        {
+          class: "tr-triage-bar",
+          role: "region",
+          "aria-label": "Move between entries and triage",
+        },
+        [moves],
+      );
+      if (triageable.length > 0) {
+        moves.append(nextWaiting);
+        const hand = el("div", { class: "tr-bar-group" }, [triageCounts]);
+        if (meta.followups.length > 1)
+          hand.append(el("label", {}, ["Prompt for ", followupSelect]));
+        else if (meta.followups.length === 1)
+          hand.append(el("code", { text: meta.followups[0] }));
+        hand.append(copyPrompt, clearTriage, status);
+        bar.append(hand);
+      }
+      bar.append(
+        el("div", { class: "tr-bar-group tr-bar-end" }, [helpButton]),
+        manual,
+        help,
+      );
+      document.body.append(bar);
+    }
+  }
+
+  /** @param {PageContext} page */
+  function wireTriagePrompt(page) {
+    const { meta, entries, bottomBar } = page;
+    const { status, copyPrompt, clearTriage } = bottomBar;
     const manualArea = el("textarea", {
       readonly: "",
       "aria-label": "Triage prompt",
@@ -1606,13 +1782,13 @@
         el("option", { value: command, text: command }),
       ),
     );
-    const copyPrompt = el("button", {
-      type: "button",
-      class: "tr-btn tr-primary",
-      text: "Copy prompt",
-    });
     copyPrompt.addEventListener("click", async () => {
-      const prompt = buildPrompt(meta, entries, triage, followupSelect.value);
+      const prompt = buildPrompt(
+        meta,
+        entries,
+        page.triage.state.decisions,
+        followupSelect.value,
+      );
       const copied = await copyText(prompt);
       status.textContent = copied
         ? "Copied."
@@ -1623,22 +1799,23 @@
         manualArea.select();
       }
     });
-    const clearTriage = el("button", {
-      type: "button",
-      class: "tr-btn",
-      text: "Clear triage",
-    });
     clearTriage.addEventListener("click", () => {
-      const now = stamp();
-      for (const id of Object.keys(triage)) {
-        delete triage[id];
+      const now = stamp(page);
+      const { decisions, cleared } = page.triage.state;
+      for (const id of Object.keys(decisions)) {
+        delete decisions[id];
         cleared[id] = now;
       }
       status.textContent = "";
       manual.hidden = true;
-      saveTriage();
+      saveTriage(page);
     });
+    return { manual, followupSelect };
+  }
 
+  /** @param {PageContext} page */
+  function createShortcutHelp(page) {
+    const { meta, settings, triageable, items, navigation, filters } = page;
     /**
      * @param {string} key
      * @param {string} meaning
@@ -1689,295 +1866,6 @@
       helpButton.setAttribute("aria-expanded", String(!help.hidden));
     };
     helpButton.addEventListener("click", toggleHelp);
-
-    if (entries.length > 0) {
-      const moves = el("div", { class: "tr-bar-group" }, [
-        previous,
-        next,
-        position,
-      ]);
-      const bar = el(
-        "div",
-        {
-          class: "tr-triage-bar",
-          role: "region",
-          "aria-label": "Move between entries and triage",
-        },
-        [moves],
-      );
-      if (triageable.length > 0) {
-        moves.append(nextWaiting);
-        const hand = el("div", { class: "tr-bar-group" }, [triageCounts]);
-        if (meta.followups.length > 1)
-          hand.append(el("label", {}, ["Prompt for ", followupSelect]));
-        else if (meta.followups.length === 1)
-          hand.append(el("code", { text: meta.followups[0] }));
-        hand.append(copyPrompt, clearTriage, status);
-        bar.append(hand);
-      }
-      bar.append(
-        el("div", { class: "tr-bar-group tr-bar-end" }, [helpButton]),
-        manual,
-        help,
-      );
-      document.body.append(bar);
-    }
-
-    // ---------- Moving between entries ----------
-
-    /** @returns {number[]} indexes into `items`, in the order entries have on the page */
-    const pageOrder = () => {
-      /** @type {Map<Element, number>} */
-      const byNode = new Map(items.map((item, index) => [item.node, index]));
-      return [...main.querySelectorAll("[data-entry]")]
-        .map((node) => byNode.get(node) ?? -1)
-        .filter((index) => index >= 0);
-    };
-
-    function showPosition() {
-      const order = pageOrder().filter((index) => !items[index].node.hidden);
-      const place = order.indexOf(current);
-      position.textContent =
-        place === -1
-          ? `${order.length} ${noun(meta, order.length)}`
-          : `${place + 1} of ${order.length}`;
-      previous.disabled = order.length === 0;
-      next.disabled = order.length === 0;
-    }
-
-    /** @param {number} index */
-    function setCurrent(index) {
-      if (index === current) return;
-      if (items[current]) {
-        items[current].node.classList.remove("tr-current");
-        items[current].navLink.removeAttribute("aria-current");
-      }
-      current = index;
-      const item = items[current];
-      if (item) {
-        item.node.classList.add("tr-current");
-        item.navLink.setAttribute("aria-current", "true");
-        // Keep the outline in step with the text. Only the fixed sidebar scrolls
-        // on its own; the narrow bar would drag the whole page with it.
-        if (wideNav.matches) item.navLink.scrollIntoView({ block: "nearest" });
-      }
-      showPosition();
-    }
-
-    /** @param {number} index */
-    function go(index) {
-      const item = items[index];
-      if (!item) return;
-      // A link can name an entry the filters hide; show everything so the jump lands.
-      if (item.node.hidden) resetFilters();
-      if (item.section) setFolded(item.section, false);
-      jumpedAt = performance.now();
-      pinned = index;
-      setCurrent(index);
-      item.node.scrollIntoView({ block: "start" });
-      item.node.focus({ preventScroll: true });
-    }
-
-    /** @param {1 | -1} direction */
-    function step(direction) {
-      const order = pageOrder();
-      const target = stepIndex(
-        order.map((index) => !items[index].node.hidden),
-        order.indexOf(current),
-        direction,
-      );
-      if (order[target] !== undefined) go(order[target]);
-    }
-
-    function goWaiting() {
-      const order = pageOrder();
-      const waiting = order.map((index) => {
-        const item = items[index];
-        return (
-          !item.node.hidden && item.data.triageable && !triage[item.data.id]
-        );
-      });
-      const target = nextWaitingIndex(waiting, order.indexOf(current));
-      if (target === -1) {
-        status.textContent = "Every shown entry has a decision.";
-        return;
-      }
-      go(order[target]);
-    }
-
-    // While the reader scrolls, the first entry still crossing the top of the
-    // window is the one being read; the outline follows it.
-    const TOP_EDGE = 28;
-    let jumpedAt = -Infinity;
-    /** The entry the reader chose with the outline, the keyboard, or a click, or -1. */
-    let pinned = -1;
-    function followScroll() {
-      const reading = sections.find(
-        (section) => section.node.getBoundingClientRect().bottom > TOP_EDGE,
-      );
-      for (const section of sections) {
-        if (section === reading)
-          section.navLink.setAttribute("aria-current", "true");
-        else section.navLink.removeAttribute("aria-current");
-      }
-      // An entry the reader chose stays the current one while it is on screen,
-      // even when the page is too short to bring it to the top.
-      if (pinned !== -1) {
-        const chosen = items[pinned].node.getBoundingClientRect();
-        const onScreen =
-          chosen.bottom > TOP_EDGE && chosen.top < window.innerHeight;
-        if (onScreen || performance.now() - jumpedAt < 1000) return;
-        pinned = -1;
-      }
-      for (const index of pageOrder()) {
-        const item = items[index];
-        if (item.node.hidden || item.section?.body?.hidden) continue;
-        const box = item.node.getBoundingClientRect();
-        if (box.bottom <= TOP_EDGE) continue;
-        if (box.top < window.innerHeight * 0.6) setCurrent(index);
-        return;
-      }
-    }
-    let scrollQueued = false;
-    window.addEventListener(
-      "scroll",
-      () => {
-        if (scrollQueued) return;
-        scrollQueued = true;
-        window.requestAnimationFrame(() => {
-          scrollQueued = false;
-          followScroll();
-        });
-      },
-      { passive: true },
-    );
-
-    // ---------- Updates ----------
-
-    function sortEntries() {
-      /** @type {Map<Node, EntryItem[]>} */
-      const groups = new Map();
-      for (const item of items) {
-        const parent = item.node.parentNode;
-        if (!parent) continue;
-        const group = groups.get(parent) ?? [];
-        group.push(item);
-        groups.set(parent, group);
-      }
-      for (const [parent, group] of groups) {
-        const sorted = [...group].sort((a, b) =>
-          compareEntries(a.data, b.data, view.sort),
-        );
-        // Keep each group where its first entry sits, so headings and prose stay put.
-        const anchor = el("span");
-        parent.insertBefore(anchor, group[0].node);
-        for (const item of sorted) parent.insertBefore(item.node, anchor);
-        anchor.remove();
-      }
-      // The outline lists entries in the order the page now has them.
-      for (const index of pageOrder()) {
-        const link = items[index].navLink.parentElement;
-        if (link) items[index].section?.navList.append(link);
-      }
-      showPosition();
-    }
-
-    function update() {
-      let visibleCount = 0;
-      for (const item of items) {
-        const visible = matches(
-          item.data,
-          view.filters,
-          view.query,
-          triage[item.data.id],
-        );
-        item.node.hidden = !visible;
-        const row = item.navLink.parentElement;
-        if (row) row.hidden = !visible;
-        if (visible) visibleCount += 1;
-      }
-      // When a filter hides the entry being read, the shortcuts move to the
-      // entry that took its place, never act on one the reader cannot see.
-      if (items[current]?.node.hidden) {
-        const order = pageOrder();
-        const place = nearestShownIndex(
-          order.map((index) => !items[index].node.hidden),
-          order.indexOf(current),
-        );
-        const next = place === -1 ? -1 : order[place];
-        pinned = next;
-        setCurrent(next);
-      }
-      const filtered =
-        view.query.trim() !== "" ||
-        Object.values(view.filters).some((values) => values.length > 0);
-      resultText.textContent = filtered
-        ? `Showing ${visibleCount} of ${entries.length} ${noun(meta, entries.length)}`
-        : "";
-      clearFilters.hidden = !filtered;
-      result.hidden = !filtered;
-      const tucked = Object.entries(view.filters)
-        .filter(([facet]) => facet !== meta.facets[0])
-        .reduce((sum, [, values]) => sum + values.length, 0);
-      moreButton.textContent =
-        tucked > 0
-          ? `Filters and options (${tucked} on)`
-          : "Filters and options";
-
-      const accepted = triageable.filter(
-        (entry) => triage[entry.id]?.decision === "accept",
-      ).length;
-      const dismissed = triageable.filter(
-        (entry) => triage[entry.id]?.decision === "dismiss",
-      ).length;
-      const undecided = triageable.length - accepted - dismissed;
-      /** @type {Record<string, number>} */
-      const triageTotals = { accepted, dismissed, undecided };
-      for (const { facet, value, chip, count } of chips) {
-        chip.setAttribute(
-          "aria-pressed",
-          String((view.filters[facet] ?? []).includes(value)),
-        );
-        if (facet !== TRIAGE_FACET) continue;
-        count.textContent = String(triageTotals[value]);
-        chip.dataset.empty = String(triageTotals[value] === 0);
-      }
-      triageCounts.textContent = `${accepted} ${triageWords.accepted} \u00b7 ${dismissed} ${triageWords.dismissed} \u00b7 ${undecided} undecided`;
-      copyPrompt.disabled = accepted + dismissed === 0;
-      clearTriage.disabled = accepted + dismissed === 0;
-      nextWaiting.disabled = undecided === 0;
-
-      for (const section of sections) {
-        const inside = items.filter((item) => item.section === section);
-        const visible = inside.filter((item) => !item.node.hidden).length;
-        section.count.textContent =
-          inside.length === 0
-            ? ""
-            : filtered
-              ? `${visible} of ${inside.length}`
-              : String(inside.length);
-        section.navCount.textContent =
-          inside.length === 0 ? "" : String(visible);
-        section.empty.hidden = inside.length === 0 || visible > 0;
-        // A filter that finds something in a folded section opens it.
-        if (filtered && visible > 0) setFolded(section, false);
-      }
-      showPosition();
-    }
-
-    function openTarget() {
-      const id = decodeURIComponent(window.location.hash.slice(1));
-      if (!id) return;
-      const index = items.findIndex((candidate) => candidate.node.id === id);
-      if (index !== -1) {
-        items[index].setOpen(true);
-        go(index);
-        return;
-      }
-      const section = sections.find((candidate) => candidate.node.id === id);
-      if (section) setFolded(section, false);
-    }
-
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && !help.hidden) {
         toggleHelp();
@@ -1996,20 +1884,195 @@
         event.altKey
       )
         return;
-      const item = items[current];
-      if (event.key === "j") step(1);
-      else if (event.key === "k") step(-1);
-      else if (event.key === "u" && triageable.length > 0) goWaiting();
+      const item = items[navigation.current];
+      if (event.key === "j") step(page, 1);
+      else if (event.key === "k") step(page, -1);
+      else if (event.key === "u" && triageable.length > 0) goWaiting(page);
       else if (event.key === "a" && item?.decide) item.decide("accept");
       else if (event.key === "d" && item?.decide) item.decide("dismiss");
       else if (event.key === "o" && item)
         item.setOpen(Boolean(item.body.hidden));
-      else if (event.key === "/") search.focus();
+      else if (event.key === "/") filters.search.focus();
       else if (event.key === "?") toggleHelp();
       else return;
       event.preventDefault();
     });
-    window.addEventListener("hashchange", openTarget);
+    return { help, helpButton };
+  }
+
+  /**
+   * @param {PageContext} page
+   * @returns {number[]} Indexes into items in current DOM order.
+   */
+  function pageOrder({ main, items }) {
+    /** @type {Map<Element, number>} */
+    const byNode = new Map(items.map((item, index) => [item.node, index]));
+    return [...main.querySelectorAll("[data-entry]")]
+      .map((node) => byNode.get(node) ?? -1)
+      .filter((index) => index >= 0);
+  }
+
+  /** @param {PageContext} page */
+  function showPosition(page) {
+    const { items, meta, navigation, bottomBar } = page;
+    const { position, previous, next } = bottomBar;
+    const order = pageOrder(page).filter((index) => !items[index].node.hidden);
+    const place = order.indexOf(navigation.current);
+    position.textContent =
+      place === -1
+        ? `${order.length} ${noun(meta, order.length)}`
+        : `${place + 1} of ${order.length}`;
+    previous.disabled = order.length === 0;
+    next.disabled = order.length === 0;
+  }
+
+  /**
+   * @param {PageContext} page
+   * @param {number} index
+   */
+  function setCurrent(page, index) {
+    const { items, navigation } = page;
+    const { current } = navigation;
+    if (index === current) return;
+    if (items[current]) {
+      items[current].node.classList.remove("tr-current");
+      items[current].navLink.removeAttribute("aria-current");
+    }
+    navigation.current = index;
+    const item = items[index];
+    if (item) {
+      item.node.classList.add("tr-current");
+      item.navLink.setAttribute("aria-current", "true");
+      // Keep the outline in step with the text. Only the fixed sidebar scrolls
+      // on its own; the narrow bar would drag the whole page with it.
+      if (navigation.wideNav.matches)
+        item.navLink.scrollIntoView({ block: "nearest" });
+    }
+    showPosition(page);
+  }
+
+  /**
+   * @param {PageContext} page
+   * @param {number} index
+   */
+  function go(page, index) {
+    const { items, navigation } = page;
+    const item = items[index];
+    if (!item) return;
+    // A link can name an entry the filters hide; show everything so the jump lands.
+    if (item.node.hidden) resetFilters(page);
+    if (item.section) setFolded(item.section, false);
+    navigation.jumpedAt = performance.now();
+    navigation.pinned = index;
+    setCurrent(page, index);
+    item.node.scrollIntoView({ block: "start" });
+    item.node.focus({ preventScroll: true });
+  }
+
+  /**
+   * @param {PageContext} page
+   * @param {1 | -1} direction
+   */
+  function step(page, direction) {
+    const { items, navigation } = page;
+    const order = pageOrder(page);
+    const target = stepIndex(
+      order.map((index) => !items[index].node.hidden),
+      order.indexOf(navigation.current),
+      direction,
+    );
+    if (order[target] !== undefined) go(page, order[target]);
+  }
+
+  /** @param {PageContext} page */
+  function goWaiting(page) {
+    const { items, navigation, triage, bottomBar } = page;
+    const order = pageOrder(page);
+    const waiting = order.map((index) => {
+      const item = items[index];
+      return (
+        !item.node.hidden &&
+        item.data.triageable &&
+        !triage.state.decisions[item.data.id]
+      );
+    });
+    const target = nextWaitingIndex(waiting, order.indexOf(navigation.current));
+    if (target === -1) {
+      bottomBar.status.textContent = "Every shown entry has a decision.";
+      return;
+    }
+    go(page, order[target]);
+  }
+
+  /** @param {PageContext} page */
+  function followScroll(page) {
+    const { sections, items, navigation } = page;
+    const TOP_EDGE = 28;
+    // While the reader scrolls, the first entry still crossing the top of the
+    // window is the one being read; the outline follows it.
+    const reading = sections.find(
+      (section) => section.node.getBoundingClientRect().bottom > TOP_EDGE,
+    );
+    for (const section of sections) {
+      if (section === reading)
+        section.navLink.setAttribute("aria-current", "true");
+      else section.navLink.removeAttribute("aria-current");
+    }
+    // Keep the pinned entry current while it is on screen, even when the page
+    // is too short to bring it to the top.
+    if (navigation.pinned !== -1) {
+      const chosen = items[navigation.pinned].node.getBoundingClientRect();
+      const onScreen =
+        chosen.bottom > TOP_EDGE && chosen.top < window.innerHeight;
+      if (onScreen || performance.now() - navigation.jumpedAt < 1000) return;
+      navigation.pinned = -1;
+    }
+    for (const index of pageOrder(page)) {
+      const item = items[index];
+      if (item.node.hidden || item.section?.body?.hidden) continue;
+      const box = item.node.getBoundingClientRect();
+      if (box.bottom <= TOP_EDGE) continue;
+      if (box.top < window.innerHeight * 0.6) setCurrent(page, index);
+      return;
+    }
+  }
+
+  /** @param {PageContext} page */
+  function wireScroll(page) {
+    let scrollQueued = false;
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (scrollQueued) return;
+        scrollQueued = true;
+        window.requestAnimationFrame(() => {
+          scrollQueued = false;
+          followScroll(page);
+        });
+      },
+      { passive: true },
+    );
+  }
+
+  /** @param {PageContext} page */
+  function openTarget(page) {
+    const { items, sections } = page;
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id) return;
+    const index = items.findIndex((candidate) => candidate.node.id === id);
+    if (index !== -1) {
+      items[index].setOpen(true);
+      go(page, index);
+      return;
+    }
+    const section = sections.find((candidate) => candidate.node.id === id);
+    if (section) setFolded(section, false);
+  }
+
+  /** @param {PageContext} page */
+  function wireLinks(page) {
+    const { main, items } = page;
+    window.addEventListener("hashchange", () => openTarget(page));
     // A link to an entry, from the verdict or from another entry, goes there
     // even when the address already names it.
     main.addEventListener("click", (event) => {
@@ -2026,12 +2089,166 @@
       event.preventDefault();
       event.stopPropagation();
       items[index].setOpen(true);
-      go(index);
+      go(page, index);
     });
+  }
 
-    update();
-    openTarget();
-    followScroll();
+  /** @param {PageContext} page */
+  function sortEntries(page) {
+    const { items, view } = page;
+    /** @type {Map<Node, EntryItem[]>} */
+    const groups = new Map();
+    for (const item of items) {
+      const parent = item.node.parentNode;
+      if (!parent) continue;
+      const group = groups.get(parent) ?? [];
+      group.push(item);
+      groups.set(parent, group);
+    }
+    for (const [parent, group] of groups) {
+      const sorted = [...group].sort((a, b) =>
+        compareEntries(a.data, b.data, view.sort),
+      );
+      // Keep each group where its first entry sits, so headings and prose stay put.
+      const anchor = el("span");
+      parent.insertBefore(anchor, group[0].node);
+      for (const item of sorted) parent.insertBefore(item.node, anchor);
+      anchor.remove();
+    }
+    // The outline lists entries in the order the page now has them.
+    for (const index of pageOrder(page)) {
+      const link = items[index].navLink.parentElement;
+      if (link) items[index].section?.navList.append(link);
+    }
+    showPosition(page);
+  }
+
+  /** @param {PageContext} page */
+  function update(page) {
+    const {
+      items,
+      view,
+      navigation,
+      entries,
+      meta,
+      triageable,
+      triageWords,
+      sections,
+      filters,
+      bottomBar,
+    } = page;
+    const { decisions } = page.triage.state;
+    const { resultText, clearFilters, result, moreButton, chips } = filters;
+    const { triageCounts, copyPrompt, clearTriage, nextWaiting } = bottomBar;
+    let visibleCount = 0;
+    for (const item of items) {
+      const visible = matches(
+        item.data,
+        view.filters,
+        view.query,
+        decisions[item.data.id],
+      );
+      item.node.hidden = !visible;
+      const row = item.navLink.parentElement;
+      if (row) row.hidden = !visible;
+      if (visible) visibleCount += 1;
+    }
+    // When a filter hides the entry being read, the shortcuts move to the
+    // entry that took its place, never act on one the reader cannot see.
+    if (items[navigation.current]?.node.hidden) {
+      const order = pageOrder(page);
+      const place = nearestShownIndex(
+        order.map((index) => !items[index].node.hidden),
+        order.indexOf(navigation.current),
+      );
+      const next = place === -1 ? -1 : order[place];
+      navigation.pinned = next;
+      setCurrent(page, next);
+    }
+    const filtered =
+      view.query.trim() !== "" ||
+      Object.values(view.filters).some((values) => values.length > 0);
+    resultText.textContent = filtered
+      ? `Showing ${visibleCount} of ${entries.length} ${noun(meta, entries.length)}`
+      : "";
+    clearFilters.hidden = !filtered;
+    result.hidden = !filtered;
+    const tucked = Object.entries(view.filters)
+      .filter(([facet]) => facet !== meta.facets[0])
+      .reduce((sum, [, values]) => sum + values.length, 0);
+    moreButton.textContent =
+      tucked > 0 ? `Filters and options (${tucked} on)` : "Filters and options";
+
+    const accepted = triageable.filter(
+      (entry) => decisions[entry.id]?.decision === "accept",
+    ).length;
+    const dismissed = triageable.filter(
+      (entry) => decisions[entry.id]?.decision === "dismiss",
+    ).length;
+    const undecided = triageable.length - accepted - dismissed;
+    /** @type {Record<string, number>} */
+    const triageTotals = { accepted, dismissed, undecided };
+    for (const { facet, value, chip, count } of chips) {
+      chip.setAttribute(
+        "aria-pressed",
+        String((view.filters[facet] ?? []).includes(value)),
+      );
+      if (facet !== TRIAGE_FACET) continue;
+      count.textContent = String(triageTotals[value]);
+      chip.dataset.empty = String(triageTotals[value] === 0);
+    }
+    triageCounts.textContent = `${accepted} ${triageWords.accepted} \u00b7 ${dismissed} ${triageWords.dismissed} \u00b7 ${undecided} undecided`;
+    copyPrompt.disabled = accepted + dismissed === 0;
+    clearTriage.disabled = accepted + dismissed === 0;
+    nextWaiting.disabled = undecided === 0;
+
+    for (const section of sections) {
+      const inside = items.filter((item) => item.section === section);
+      const visible = inside.filter((item) => !item.node.hidden).length;
+      section.count.textContent =
+        inside.length === 0
+          ? ""
+          : filtered
+            ? `${visible} of ${inside.length}`
+            : String(inside.length);
+      section.navCount.textContent = inside.length === 0 ? "" : String(visible);
+      section.empty.hidden = inside.length === 0 || visible > 0;
+      // A filter that finds something in a folded section opens it.
+      if (filtered && visible > 0) setFolded(section, false);
+    }
+    showPosition(page);
+  }
+
+  function boot() {
+    const main = document.querySelector("main[data-report]");
+    if (!(main instanceof HTMLElement) || main.dataset.trackbedReady) return;
+    main.dataset.trackbedReady = "true";
+
+    const meta = readMeta(main);
+    const inputs = {
+      main,
+      meta,
+      triage: readTriage(meta),
+      settings: readSettings(),
+    };
+    addProvenance(inputs);
+    applyTheme(inputs);
+    const page = createPageContext(inputs);
+
+    wireTriageStorage(page);
+    decorateCopyBlocks(page);
+    decorateLocations(page);
+    decorateSections(page);
+    decorateEntries(page);
+    decorateTables(page);
+    mountFilters(page);
+    mountOutline(page);
+    mountBottomBar(page);
+    wireScroll(page);
+    wireLinks(page);
+    update(page);
+    openTarget(page);
+    followScroll(page);
   }
 
   if (document.readyState === "loading")
