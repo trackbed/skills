@@ -17,7 +17,7 @@ scripts and hooks. Calling scripts own command behavior.
 | `risk_classification.py` | Classifies paths for risk triage, stack review, and Showtime. Loads the risk policy from a caller-supplied trusted revision. |
 | `risk_patterns.py` | Defines the path and content patterns used by risk triage and the secret patterns used by PR artifact staging. |
 | `risk_report.py` | Runs `risk-signals.py` and validates the report fields used by PR descriptions and review convergence. |
-| `resolve-base.sh` | Provides `resolve_base` for skills. It passes optional overrides to the base resolver in strict mode and sets `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` from JSON in the calling Bash shell. |
+| `resolve-base.sh` | Provides `resolve_base` for skills. It passes optional overrides to the base resolver, uses strict mode by default, and sets `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` from JSON in the calling Bash shell. |
 | `review-artifacts.sh` | Loads protected report patterns, filters NUL-delimited paths for the review-response hook and review scopes, and excludes generated visual report pages from untracked path lists. |
 | `transcripts.py` | Reads agent JSONL events and identifies user text and tool calls. Shares Claude Code and Codex discovery and shell command splitting between the practice audit and session analysis. |
 | `sources.yaml` | Records the upstream sources and revisions for the shared transcript code. |

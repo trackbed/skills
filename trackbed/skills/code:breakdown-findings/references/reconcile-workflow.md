@@ -38,20 +38,9 @@ Load this only when `RECONCILE_MODE=true`.
 6. Resolve comparison evidence:
    - When `GIT_EVIDENCE_AVAILABLE=true`, resolve the base through the shared plugin helper from `EVIDENCE_ROOT`. It uses the canonical priority: explicit `--base`, PR target from `gh`, repository `trackbed.baseBranch`, `CONDUCTOR_DEFAULT_BRANCH`, then `origin/HEAD`, `origin/main`, or `origin/master`. Use `--tolerate-fetch-failure` so a failed fetch may fall back to an existing remote-tracking ref with a warning, but still stop when no base ref resolves:
 
-     ```bash
-     RESOLVE_ARGS=(--tolerate-fetch-failure)
-     [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && RESOLVE_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
-     RESOLVED=$(
-       cd "$EVIDENCE_ROOT" \
-         && "${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh" "${RESOLVE_ARGS[@]}"
-     ) || {
-       echo "MISSING REQUIREMENT: could not resolve the base branch from EVIDENCE_ROOT. Re-run with --base <ref>." >&2
-       exit 1
-     }
-     eval "$RESOLVED"
-     ```
+     From `EVIDENCE_ROOT`, run `source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh" && resolve_base "${BASE_BRANCH_OVERRIDE:-}" '' --tolerate-fetch-failure` in Bash. On failure, report the resolver error and stop with `MISSING REQUIREMENT: could not resolve the base branch from EVIDENCE_ROOT. Re-run with --base <ref>.`
 
-     The helper sets `BASE_REF`, `BASE_BRANCH`, and an initial `MERGE_BASE`. If it prints a stale-ref warning, preserve that warning in the reconcile report.
+     Capture `BASE_REF`, `BASE_BRANCH`, and the initial `MERGE_BASE` in the same Bash shell. Preserve any stale-ref warning in the reconcile report.
 
    - Without `SOURCE_REF`, compare each plan with the evidence worktree's current `HEAD`, index, and working tree.
    - With `SOURCE_REF`, verify the ref, record the resolved `SOURCE_COMMIT`, and recompute `MERGE_BASE` against that commit rather than the evidence worktree's checked-out `HEAD`:

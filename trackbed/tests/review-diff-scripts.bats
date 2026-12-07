@@ -33,36 +33,6 @@ GH
 	chmod +x "$BIN_DIR/gh"
 }
 
-@test "resolve-base resolves origin HEAD and merge base" {
-	run "$SCRIPT_DIR/resolve-base.sh"
-
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"BASE_BRANCH=main"* ]] || false
-	[[ "$output" == *"BASE_REF=refs/remotes/origin/main"* ]] || false
-	[[ "$output" == *"MERGE_BASE="* ]] || false
-}
-
-@test "resolve-base strict mode fails when fetch fails" {
-	git fetch origin main >/dev/null 2>&1
-	git remote set-url origin "$TMP_DIR/missing-origin.git"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --strict
-
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Failed to fetch origin/main"* ]] || false
-}
-
-@test "resolve-base can tolerate fetch failure when cached ref exists" {
-	git fetch origin main >/dev/null 2>&1
-	git remote set-url origin "$TMP_DIR/missing-origin.git"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --tolerate-fetch-failure
-
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"BASE_BRANCH=main"* ]] || false
-	[[ "$output" == *"Warning: failed to fetch origin/main"* ]] || false
-}
-
 @test "collect-review-diff includes committed staged unstaged and untracked files" {
 	printf 'committed\n' >committed.txt
 	git add committed.txt

@@ -92,7 +92,7 @@ Read `references/summary-templates.md` only now and use its findings-mode or han
 
 ### Phase 6: Reconcile Existing Plan Set
 
-Run only when `RECONCILE_MODE=true`. Read `references/reconcile-workflow.md` and follow it exactly. Run its base resolver from `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh`. Always print `RECONCILE:` before any write. Without auto mode, wait for confirmation. With auto mode, update only the reference's four low-risk classes. The reference lists changes that always require confirmation, including reopening a terminal plan. Update only `PR_PLAN_INDEX.md`, affected plan files allowed by the reference, and `PR_PLAN_REJECTIONS.md`. Validate an archived `DONE` plan's follow-up attachment with `${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py`. Preserve product code and theme boundaries.
+Run only when `RECONCILE_MODE=true`. Read `references/reconcile-workflow.md` and follow it exactly. Source its base resolver from `${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh`. Always print `RECONCILE:` before any write. Without auto mode, wait for confirmation. With auto mode, update only the reference's four low-risk classes. The reference lists changes that always require confirmation, including reopening a terminal plan. Update only `PR_PLAN_INDEX.md`, affected plan files allowed by the reference, and `PR_PLAN_REJECTIONS.md`. Validate an archived `DONE` plan's follow-up attachment with `${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py`. Preserve product code and theme boundaries.
 
 ### Phase 7: Visual Page (`--visual`)
 

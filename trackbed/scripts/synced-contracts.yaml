@@ -1756,7 +1756,7 @@
         "Never run a diff or status command with an empty or unvalidated path set",
         "GIT_EVIDENCE_AVAILABLE=false",
         "planning-artifact cleanliness and post-write verification commands from `PLAN_ROOT`",
-        "\"${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh\"",
+        "resolve_base \"${BASE_BRANCH_OVERRIDE:-}\" '' --tolerate-fetch-failure",
         "git -C \"$EVIDENCE_ROOT\" diff --name-only \"$MERGE_BASE\"...\"$SOURCE_COMMIT\"",
         "A missing or moved cited file is `STALE`",
         "Read bounded review evidence when it clearly corresponds to an update-scoped plan",

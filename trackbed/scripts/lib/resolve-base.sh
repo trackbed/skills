@@ -3,18 +3,18 @@
 #
 # Source this file by absolute path before calling resolve_base.
 
-# resolve_base [base-override [pinned-commit [--workbench]]]
+# resolve_base [base-override [pinned-commit [--workbench|--tolerate-fetch-failure]]]
 #
 # Empty overrides leave base selection to resolve-base.sh. Requires python3.
 # A branch lookup fetches the selected remote-tracking ref.
 # On success, set BASE_REF, BASE_BRANCH, and MERGE_BASE in the calling shell.
 resolve_base() {
-  if [ "$#" -gt 3 ] || { [ "$#" -eq 3 ] && [ "$3" != --workbench ]; }; then
-    echo "Usage: resolve_base [base-override [pinned-commit [--workbench]]]" >&2
+  if [ "$#" -gt 3 ] || { [ "$#" -eq 3 ] && [ "$3" != --workbench ] && [ "$3" != --tolerate-fetch-failure ]; }; then
+    echo "Usage: resolve_base [base-override [pinned-commit [--workbench|--tolerate-fetch-failure]]]" >&2
     return 2
   fi
   local base_override="${1-}" pinned_commit="${2-}"
-  local -a args=(--strict --format json)
+  local -a args=(--format json)
   if [ -n "$base_override" ]; then
     args+=(--base "$base_override")
   fi
@@ -22,7 +22,7 @@ resolve_base() {
     args+=(--base-commit "$pinned_commit")
   fi
   if [ "$#" -eq 3 ]; then
-    args+=(--workbench)
+    args+=("$3")
   fi
 
   local script_dir="${BASH_SOURCE[0]%/*}" resolved_json

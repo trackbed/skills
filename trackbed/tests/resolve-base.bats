@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 load 'test_helper/common'
+bats_require_minimum_version 1.5.0
 
 setup() {
 	SCRIPT_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/scripts"
@@ -113,12 +114,6 @@ GIT
 	chmod +x "$BIN_DIR/git"
 }
 
-load_assignments() {
-	local assignments
-	assignments=$(printf '%s\n' "$output" | grep -E '^(BASE_REF|BASE_BRANCH|MERGE_BASE)=' || true)
-	eval "$assignments"
-}
-
 json_value() {
 	local key="$1"
 	JSON_OUTPUT="$output" python3 - "$key" <<'PY'
@@ -159,34 +154,21 @@ delete_origin_head() {
 	git symbolic-ref --delete refs/remotes/origin/HEAD
 }
 
-@test "resolves origin HEAD and prints the stdout assignment contract" {
-	run "$SCRIPT_DIR/resolve-base.sh"
+@test "resolves origin HEAD and prints JSON by default or with --format json" {
+	local -a args=(--strict)
+	for mode in default explicit; do
+		if [ "$mode" = explicit ]; then
+			args+=(--format json)
+		fi
+		run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" "${args[@]}"
 
-	[ "$status" -eq 0 ]
-	[ "$(printf '%s\n' "$output" | sed 's/=.*//')" = $'BASE_REF\nBASE_BRANCH\nMERGE_BASE' ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/main" ]
-	[ "$BASE_BRANCH" = "main" ]
-	[ -n "$MERGE_BASE" ]
-}
-
-@test "json format exports structured fields matching shell compatibility output" {
-	run "$SCRIPT_DIR/resolve-base.sh"
-
-	[ "$status" -eq 0 ]
-	load_assignments
-	local expected_base_ref="$BASE_REF"
-	local expected_base_branch="$BASE_BRANCH"
-	local expected_merge_base="$MERGE_BASE"
-
-	run "$SCRIPT_DIR/resolve-base.sh" --format json
-
-	[ "$status" -eq 0 ]
-	[ "$(json_keys)" = $'base_ref\nbase_branch\nbase_remote\nmerge_base' ]
-	[ "$(json_value base_ref)" = "$expected_base_ref" ]
-	[ "$(json_value base_branch)" = "$expected_base_branch" ]
-	[ "$(json_value base_remote)" = origin ]
-	[ "$(json_value merge_base)" = "$expected_merge_base" ]
+		[ "$status" -eq 0 ]
+		[ "$(json_keys)" = $'base_ref\nbase_branch\nbase_remote\nmerge_base' ]
+		[ "$(json_value base_ref)" = "refs/remotes/origin/main" ]
+		[ "$(json_value base_branch)" = main ]
+		[ "$(json_value base_remote)" = origin ]
+		[ "$(json_value merge_base)" = "$(git merge-base origin/main HEAD)" ]
+	done
 }
 
 @test "json format treats shell metacharacters as data" {
@@ -194,7 +176,7 @@ delete_origin_head() {
 	export PWNED_FILE="$TMP_DIR/json-pwned"
 	create_remote_branch "$branch"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --format json --base "$branch"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --format json --base "$branch"
 
 	[ "$status" -eq 0 ]
 	[ "$(json_value base_branch)" = "$branch" ]
@@ -287,14 +269,19 @@ assert json.load(sys.stdin)["base_branch"] == sys.argv[1]
 	done
 }
 
-@test "sourced helper stops when a strict base fetch fails" {
+@test "sourced helper uses the cached base after a fetch failure only in tolerant mode" {
 	git remote set-url origin "$TMP_DIR/missing-origin.git"
 	source "$SCRIPT_DIR/lib/resolve-base.sh"
 
-	run resolve_base main
+	run --separate-stderr resolve_base main
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Failed to fetch origin/main"* ]] || false
+	[[ "$stderr" == *"Failed to fetch origin/main"* ]] || false
+
+	resolve_base main '' --tolerate-fetch-failure
+	[ "$BASE_REF" = refs/remotes/origin/main ]
+	[ "$BASE_BRANCH" = main ]
+	[ "$MERGE_BASE" = "$(git merge-base origin/main HEAD)" ]
 }
 
 @test "sourced helper leaves the caller's values intact on malformed output" {
@@ -325,23 +312,22 @@ SH
 
 	write_slow_git_fetch
 	export MOCK_GIT_FETCH_SLEEP_SECONDS=10
-	run "$SCRIPT_DIR/resolve-base.sh" --base main --base-commit "$pinned_base"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base main --base-commit "$pinned_base"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "$pinned_base" ]
-	[ "$BASE_BRANCH" = "main" ]
-	[ "$MERGE_BASE" = "$pinned_base" ]
+	[ "$(json_value base_ref)" = "$pinned_base" ]
+	[ "$(json_value base_branch)" = "main" ]
+	[ "$(json_value merge_base)" = "$pinned_base" ]
 }
 
 @test "pinned base commit rejects non-full and missing OIDs" {
-	run "$SCRIPT_DIR/resolve-base.sh" --base main --base-commit HEAD
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base main --base-commit HEAD
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"--base-commit must be a full 40-character lowercase commit OID"* ]] || false
+	[[ "$stderr" == *"--base-commit must be a full 40-character lowercase commit OID"* ]] || false
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base main --base-commit 0000000000000000000000000000000000000000
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base main --base-commit 0000000000000000000000000000000000000000
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Pinned base commit '0000000000000000000000000000000000000000' does not resolve locally"* ]] || false
+	[[ "$stderr" == *"Pinned base commit '0000000000000000000000000000000000000000' does not resolve locally"* ]] || false
 }
 
 @test "pinned SHA-1 base works with Git that predates object format discovery" {
@@ -358,7 +344,7 @@ exec "$REAL_GIT" "$@"
 GIT
   chmod +x "$BIN_DIR/git"
 
-  run env REAL_GIT="$real_git" "$SCRIPT_DIR/resolve-base.sh" --base main --base-commit "$base" --format json
+  run --separate-stderr env REAL_GIT="$real_git" "$SCRIPT_DIR/resolve-base.sh" --base main --base-commit "$base" --format json
   [ "$status" -eq 0 ]
   [ "$(json_value base_ref)" = "$base" ]
 }
@@ -372,38 +358,36 @@ GIT
 	write_slow_git_fetch
 	export MOCK_GIT_FETCH_SLEEP_SECONDS=10
 
-	run "$SCRIPT_DIR/resolve-base.sh" --strict --base "$pre_batch_commit"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --strict --base "$pre_batch_commit"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "$pre_batch_commit" ]
-	[ "$BASE_BRANCH" = "" ]
-	[ "$MERGE_BASE" = "$pre_batch_commit" ]
+	[ "$(json_value base_ref)" = "$pre_batch_commit" ]
+	[ "$(json_value base_branch)" = "" ]
+	[ "$(json_value merge_base)" = "$pre_batch_commit" ]
 }
 
 @test "explicit commit OID base rejects missing commits and a branch pin" {
-	run "$SCRIPT_DIR/resolve-base.sh" --base 0000000000000000000000000000000000000000
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base 0000000000000000000000000000000000000000
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Explicit base commit '0000000000000000000000000000000000000000' does not resolve locally"* ]] || false
-	[[ "$output" != *"Failed to fetch"* ]] || false
+	[[ "$stderr" == *"Explicit base commit '0000000000000000000000000000000000000000' does not resolve locally"* ]] || false
+	[[ "$stderr" != *"Failed to fetch"* ]] || false
 
 	local head_commit
 	head_commit="$(git rev-parse HEAD)"
-	run "$SCRIPT_DIR/resolve-base.sh" --base "$head_commit" --base-commit "$head_commit"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base "$head_commit" --base-commit "$head_commit"
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"--base-commit pins a branch base; it cannot be combined with a commit OID --base"* ]] || false
+	[[ "$stderr" == *"--base-commit pins a branch base; it cannot be combined with a commit OID --base"* ]] || false
 }
 
 @test "uses GitHub PR base metadata before origin HEAD" {
 	create_remote_branch "develop"
 	write_gh_base "develop"
 
-	run "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/develop" ]
-	[ "$BASE_BRANCH" = "develop" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/develop" ]
+	[ "$(json_value base_branch)" = "develop" ]
 }
 
 @test "GitHub lookup failure cannot fall through to a configured workbench" {
@@ -411,12 +395,12 @@ GIT
 	git config --local trackbed.baseBranch development
 	write_broken_gh
 
-	run "$SCRIPT_DIR/resolve-base.sh" --strict
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --strict
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"failed to connect to api.github.com"* ]] || false
-	[[ "$output" == *"Could not determine whether the current branch has a Pull Request"* ]] || false
-	[[ "$output" != *"BASE_BRANCH=development"* ]] || false
+	[[ "$stderr" == *"failed to connect to api.github.com"* ]] || false
+	[[ "$stderr" == *"Could not determine whether the current branch has a Pull Request"* ]] || false
+	[ -z "$output" ]
 }
 
 @test "a no-PR result for another branch cannot select the configured workbench" {
@@ -428,34 +412,32 @@ exit 1
 GH
 	chmod +x "$BIN_DIR/gh"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --strict
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --strict
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Could not determine whether the current branch has a Pull Request"* ]] || false
+	[[ "$stderr" == *"Could not determine whether the current branch has a Pull Request"* ]] || false
 }
 
 @test "GitHub PR base metadata wins over CONDUCTOR_DEFAULT_BRANCH" {
 	create_remote_branch "develop"
 	write_gh_base "develop"
 
-	run env CONDUCTOR_DEFAULT_BRANCH=main "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr env CONDUCTOR_DEFAULT_BRANCH=main "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/develop" ]
-	[ "$BASE_BRANCH" = "develop" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/develop" ]
+	[ "$(json_value base_branch)" = "develop" ]
 }
 
 @test "repository base setting selects development while origin HEAD stays on main" {
 	create_remote_branch "development"
 	git config --local trackbed.baseBranch development
 
-	run env CONDUCTOR_DEFAULT_BRANCH=main "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr env CONDUCTOR_DEFAULT_BRANCH=main "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/development" ]
-	[ "$BASE_BRANCH" = "development" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/development" ]
+	[ "$(json_value base_branch)" = "development" ]
 }
 
 @test "the pre-1.0.0 base setting is ignored" {
@@ -463,18 +445,16 @@ GH
 	create_remote_branch "release"
 	git config --local kramme.baseBranch development
 
-	run env -u CONDUCTOR_DEFAULT_BRANCH "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr env -u CONDUCTOR_DEFAULT_BRANCH "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_BRANCH" = "main" ]
+	[ "$(json_value base_branch)" = "main" ]
 
 	git config --local trackbed.baseBranch release
-	run env CONDUCTOR_DEFAULT_BRANCH=main "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr env CONDUCTOR_DEFAULT_BRANCH=main "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_BRANCH" = "release" ]
+	[ "$(json_value base_branch)" = "release" ]
 }
 
 @test "repository base setting keeps main as workbench when Conductor names development" {
@@ -482,12 +462,11 @@ GH
 	git config --local trackbed.baseBranch main
 	git tag v1 main
 
-	run env CONDUCTOR_DEFAULT_BRANCH=development "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr env CONDUCTOR_DEFAULT_BRANCH=development "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_BRANCH" = "main" ]
-	[ "$BASE_REF" = "refs/remotes/origin/main" ]
+	[ "$(json_value base_branch)" = "main" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/main" ]
 }
 
 @test "GitHub PR target wins over repository base setting" {
@@ -495,11 +474,10 @@ GH
 	git config --local trackbed.baseBranch development
 	write_gh_base "main"
 
-	run "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_BRANCH" = "main" ]
+	[ "$(json_value base_branch)" = "main" ]
 }
 
 @test "new-work mode ignores current PR target and uses repository workbench" {
@@ -507,12 +485,11 @@ GH
 	git config --local trackbed.baseBranch development
 	write_gh_base main
 
-	run "$SCRIPT_DIR/resolve-base.sh" --strict --workbench
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --strict --workbench
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_BRANCH" = development ]
-	[ "$BASE_REF" = refs/remotes/origin/development ]
+	[ "$(json_value base_branch)" = development ]
+	[ "$(json_value base_ref)" = refs/remotes/origin/development ]
 }
 
 @test "new-work mode keeps main workbench with tag releases despite another PR target" {
@@ -521,69 +498,64 @@ GH
 	git tag v1 main
 	write_gh_base development
 
-	run "$SCRIPT_DIR/resolve-base.sh" --strict --workbench
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --strict --workbench
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_BRANCH" = main ]
-	[ "$BASE_REF" = refs/remotes/origin/main ]
+	[ "$(json_value base_branch)" = main ]
+	[ "$(json_value base_ref)" = refs/remotes/origin/main ]
 }
 
 @test "invalid repository base setting stops instead of falling through to main" {
 	git config --local trackbed.baseBranch 'bad name'
 
-	run "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Configured trackbed.baseBranch 'bad name' is not a valid branch name"* ]] || false
+	[[ "$stderr" == *"Configured trackbed.baseBranch 'bad name' is not a valid branch name"* ]] || false
 }
 
 @test "empty repository base setting stops instead of falling through to main" {
 	git config --local trackbed.baseBranch ''
 
-	run "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Configured trackbed.baseBranch is empty"* ]] || false
+	[[ "$stderr" == *"Configured trackbed.baseBranch is empty"* ]] || false
 }
 
 @test "uses CONDUCTOR_DEFAULT_BRANCH when PR metadata is absent and origin HEAD is missing" {
 	create_remote_branch "develop"
 	delete_origin_head
 
-	run env CONDUCTOR_DEFAULT_BRANCH=develop "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr env CONDUCTOR_DEFAULT_BRANCH=develop "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/develop" ]
-	[ "$BASE_BRANCH" = "develop" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/develop" ]
+	[ "$(json_value base_branch)" = "develop" ]
 }
 
 @test "CONDUCTOR_DEFAULT_BRANCH wins over origin HEAD" {
 	create_remote_branch "develop"
 
-	run env CONDUCTOR_DEFAULT_BRANCH=develop "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr env CONDUCTOR_DEFAULT_BRANCH=develop "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/develop" ]
-	[ "$BASE_BRANCH" = "develop" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/develop" ]
+	[ "$(json_value base_branch)" = "develop" ]
 }
 
 @test "ignores invalid or missing CONDUCTOR_DEFAULT_BRANCH and falls through" {
-	run env CONDUCTOR_DEFAULT_BRANCH='bad name' "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr env CONDUCTOR_DEFAULT_BRANCH='bad name' "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/main" ]
-	[ "$BASE_BRANCH" = "main" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/main" ]
+	[ "$(json_value base_branch)" = "main" ]
 
-	run env CONDUCTOR_DEFAULT_BRANCH=nonexistent "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr env CONDUCTOR_DEFAULT_BRANCH=nonexistent "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/main" ]
-	[ "$BASE_BRANCH" = "main" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/main" ]
+	[ "$(json_value base_branch)" = "main" ]
 }
 
 @test "fetch disables interactive credential prompts" {
@@ -591,24 +563,22 @@ GH
 	export EXPECTED_GIT_SSH_COMMAND_FRAGMENT="$GIT_SSH_COMMAND"
 	write_git_fetch_env_assertion
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base main
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base main
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/main" ]
-	[ "$BASE_BRANCH" = "main" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/main" ]
+	[ "$(json_value base_branch)" = "main" ]
 }
 
 @test "falls back to origin main when origin HEAD is missing" {
 	delete_origin_head
 	git --git-dir="$ORIGIN" symbolic-ref HEAD refs/heads/unborn
 
-	run "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/main" ]
-	[ "$BASE_BRANCH" = "main" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/main" ]
+	[ "$(json_value base_branch)" = "main" ]
 }
 
 @test "falls back to origin master when no origin HEAD or origin main tracking ref exists" {
@@ -617,12 +587,11 @@ GH
 	git --git-dir="$ORIGIN" symbolic-ref HEAD refs/heads/unborn
 	git update-ref -d refs/remotes/origin/main
 
-	run "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/master" ]
-	[ "$BASE_BRANCH" = "master" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/master" ]
+	[ "$(json_value base_branch)" = "master" ]
 }
 
 @test "fails when no automatic base source is available" {
@@ -630,33 +599,31 @@ GH
 	git --git-dir="$ORIGIN" symbolic-ref HEAD refs/heads/unborn
 	git update-ref -d refs/remotes/origin/main
 
-	run env -u CONDUCTOR_DEFAULT_BRANCH "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr env -u CONDUCTOR_DEFAULT_BRANCH "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Could not determine base branch; expected PR metadata, trackbed.baseBranch, CONDUCTOR_DEFAULT_BRANCH, origin/HEAD, origin/main, or origin/master"* ]] || false
+	[[ "$stderr" == *"Could not determine base branch; expected PR metadata, trackbed.baseBranch, CONDUCTOR_DEFAULT_BRANCH, origin/HEAD, origin/main, or origin/master"* ]] || false
 }
 
 @test "explicit base branch wins over GitHub metadata and origin HEAD" {
 	create_remote_branch "develop"
 	write_gh_base "main"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base develop
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base develop
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/develop" ]
-	[ "$BASE_BRANCH" = "develop" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/develop" ]
+	[ "$(json_value base_branch)" = "develop" ]
 }
 
 @test "explicit local base ref is normalized to origin remote branch" {
 	create_remote_branch "develop"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base refs/heads/develop
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base refs/heads/develop
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/develop" ]
-	[ "$BASE_BRANCH" = "develop" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/develop" ]
+	[ "$(json_value base_branch)" = "develop" ]
 }
 
 @test "explicit remote base ref preserves its remote" {
@@ -665,7 +632,7 @@ GH
 	git remote add upstream "$upstream"
 	git push upstream main:release >/dev/null 2>&1
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base refs/remotes/upstream/release --format json
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base refs/remotes/upstream/release --format json
 
 	[ "$status" -eq 0 ]
 	[ "$(json_value base_ref)" = "refs/remotes/upstream/release" ]
@@ -676,12 +643,11 @@ GH
 @test "explicit branch name with slash is treated as an origin branch when prefix is not a remote" {
 	create_remote_branch "release/next"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base release/next
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base release/next
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/release/next" ]
-	[ "$BASE_BRANCH" = "release/next" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/release/next" ]
+	[ "$(json_value base_branch)" = "release/next" ]
 }
 
 @test "explicit remote-qualified base uses the named remote when it exists" {
@@ -690,48 +656,47 @@ GH
 	git remote add upstream "$upstream"
 	git push upstream main:release >/dev/null 2>&1
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base upstream/release
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base upstream/release
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/upstream/release" ]
-	[ "$BASE_BRANCH" = "release" ]
+	[ "$(json_value base_ref)" = "refs/remotes/upstream/release" ]
+	[ "$(json_value base_branch)" = "release" ]
 }
 
 @test "explicit base fails when origin remote is missing" {
 	git remote remove origin
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base main
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base main
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Explicit base ref 'main' names unknown remote 'origin'"* ]] || false
+	[[ "$stderr" == *"Explicit base ref 'main' names unknown remote 'origin'"* ]] || false
 }
 
 @test "invalid explicit base branch fails before fetch" {
-	run "$SCRIPT_DIR/resolve-base.sh" --base "bad..name"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base "bad..name"
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Explicit base branch 'bad..name' is not a valid branch name"* ]] || false
+	[[ "$stderr" == *"Explicit base branch 'bad..name' is not a valid branch name"* ]] || false
 }
 
 @test "strict mode fails when fetching the resolved base fails" {
 	git fetch origin main >/dev/null 2>&1
 	git remote set-url origin "$TMP_DIR/missing-origin.git"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --strict
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --strict
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Failed to fetch origin/main"* ]] || false
+	[[ "$stderr" == *"Failed to fetch origin/main"* ]] || false
 }
 
 @test "default fetch mode is strict" {
 	git fetch origin main >/dev/null 2>&1
 	git remote set-url origin "$TMP_DIR/missing-origin.git"
 
-	run "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Failed to fetch origin/main"* ]] || false
+	[[ "$stderr" == *"Failed to fetch origin/main"* ]] || false
 }
 
 @test "strict mode fails when fetching the resolved base times out" {
@@ -741,10 +706,10 @@ GH
 	export MOCK_GIT_FETCH_CHILD_MARKER="$TMP_DIR/leaked-fetch-child"
 	export MOCK_GIT_FETCH_CHILD_SLEEP_SECONDS="0.2"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --strict
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --strict
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Timed out fetching origin/main after 0.05s"* ]] || false
+	[[ "$stderr" == *"Timed out fetching origin/main after 0.05s"* ]] || false
 	sleep 0.3
 	[ ! -e "$MOCK_GIT_FETCH_CHILD_MARKER" ]
 }
@@ -753,13 +718,12 @@ GH
 	git fetch origin main >/dev/null 2>&1
 	git remote set-url origin "$TMP_DIR/missing-origin.git"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --tolerate-fetch-failure
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --tolerate-fetch-failure
 
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Warning: failed to fetch origin/main; using existing refs/remotes/origin/main"* ]] || false
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/main" ]
-	[ "$BASE_BRANCH" = "main" ]
+	[[ "$stderr" == *"Warning: failed to fetch origin/main; using existing refs/remotes/origin/main"* ]] || false
+	[ "$(json_value base_ref)" = "refs/remotes/origin/main" ]
+	[ "$(json_value base_branch)" = "main" ]
 }
 
 @test "tolerates fetch timeout when a cached remote ref exists" {
@@ -767,33 +731,30 @@ GH
 	export RESOLVE_BASE_FETCH_TIMEOUT_SECONDS="0.05"
 	export MOCK_GIT_FETCH_SLEEP_SECONDS="1"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --tolerate-fetch-failure
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --tolerate-fetch-failure
 
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"Warning: timed out fetching origin/main; using existing refs/remotes/origin/main"* ]] || false
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/main" ]
-	[ "$BASE_BRANCH" = "main" ]
+	[[ "$stderr" == *"Warning: timed out fetching origin/main; using existing refs/remotes/origin/main"* ]] || false
+	[ "$(json_value base_ref)" = "refs/remotes/origin/main" ]
+	[ "$(json_value base_branch)" = "main" ]
 }
 
 @test "normal mode allows detached HEAD" {
 	git checkout --detach HEAD >/dev/null 2>&1
 
-	run "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_BRANCH" = "main" ]
+	[ "$(json_value base_branch)" = "main" ]
 }
 
 @test "normal mode allows running on the base branch itself" {
 	git switch main >/dev/null 2>&1
 
-	run "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_BRANCH" = "main" ]
+	[ "$(json_value base_branch)" = "main" ]
 }
 
 @test "fails when histories are unrelated" {
@@ -802,10 +763,10 @@ GH
 	rm -f tracked.txt
 	commit_file "unrelated.txt" "unrelated" "unrelated root"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base main
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base main
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"No merge base between 'refs/remotes/origin/main' and HEAD; histories are unrelated"* ]] || false
+	[[ "$stderr" == *"No merge base between 'refs/remotes/origin/main' and HEAD; histories are unrelated"* ]] || false
 }
 
 @test "base-only mode resolves a workbench across unrelated histories" {
@@ -814,21 +775,20 @@ GH
 	rm -f tracked.txt
 	commit_file "unrelated.txt" "unrelated" "unrelated root"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --workbench --base-only
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --workbench --base-only
 
 	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$BASE_REF" = "refs/remotes/origin/main" ]
-	[ "$MERGE_BASE" = "" ]
+	[ "$(json_value base_ref)" = "refs/remotes/origin/main" ]
+	[ "$(json_value merge_base)" = "" ]
 }
 
 @test "fails outside a git repository" {
 	cd "$TMP_DIR"
 
-	run "$SCRIPT_DIR/resolve-base.sh"
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh"
 
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Not inside a git repository"* ]] || false
+	[[ "$stderr" == *"Not inside a git repository"* ]] || false
 }
 
 @test "fetching a newer base updates the tracking ref without moving local branches" {
@@ -844,7 +804,7 @@ GH
 	[ "$(git rev-parse origin/main)" = "$main_tip" ]
 	local_refs="$(git for-each-ref --format='%(refname) %(objectname)' refs/heads)"
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base main
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base main
 
 	[ "$status" -eq 0 ]
 	[ "$(git for-each-ref --format='%(refname) %(objectname)' refs/heads)" = "$local_refs" ]
@@ -852,23 +812,23 @@ GH
 }
 
 @test "argument parser rejects missing values and unknown arguments" {
-	run "$SCRIPT_DIR/resolve-base.sh" --base
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"--base requires a value"* ]] || false
+	[[ "$stderr" == *"--base requires a value"* ]] || false
 
-	run "$SCRIPT_DIR/resolve-base.sh" --base-commit
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --base-commit
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"--base-commit requires a value"* ]] || false
+	[[ "$stderr" == *"--base-commit requires a value"* ]] || false
 
-	run "$SCRIPT_DIR/resolve-base.sh" --format
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --format
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"--format requires a value"* ]] || false
+	[[ "$stderr" == *"--format requires a value"* ]] || false
 
-	run "$SCRIPT_DIR/resolve-base.sh" --format yaml
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --format shell
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"--format must be 'shell' or 'json'"* ]] || false
+	[[ "$stderr" == *"--format must be 'json'"* ]] || false
 
-	run "$SCRIPT_DIR/resolve-base.sh" --bogus
+	run --separate-stderr "$SCRIPT_DIR/resolve-base.sh" --bogus
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"Unknown argument: --bogus"* ]] || false
+	[[ "$stderr" == *"Unknown argument: --bogus"* ]] || false
 }

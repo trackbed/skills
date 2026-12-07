@@ -84,7 +84,7 @@ PY
     assert_required_text "$skill/references/context-gathering.md" "credential or timeout failures must return control without asking for terminal input"
     assert_required_text "$skill/SKILL.md" "[--base-commit <oid>]"
     assert_required_text "$skill/SKILL.md" "BASE_COMMIT_OVERRIDE=<oid>"
-    assert_required_text "$skill/references/base-branch-resolution.md" "--base-commit \"\$BASE_COMMIT_OVERRIDE\""
+    assert_required_text "$skill/references/base-branch-resolution.md" 'resolve_base "${BASE_BRANCH_OVERRIDE:-}" "${BASE_COMMIT_OVERRIDE:-}"'
     assert_absent_text "$skill/references/context-gathering.md" "DEFAULT_TEMPLATE_REF=\"\$BASE_REF\""
     assert_absent_text "$skill/assets/section-templates.md" "### Automated verification"
     assert_absent_text "$skill/assets/section-templates.md" "add PR-specific signal beyond CI"
