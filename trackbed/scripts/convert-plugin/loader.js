@@ -6,9 +6,12 @@ const path = require("path");
 const { normalizeName } = require("./frontmatter");
 const { loadComponentSources } = require("./frontmatter-manifest");
 const {
+  ARGUMENT_HINT_FIELD,
+  DISABLE_MODEL_INVOCATION_FIELD,
+  PLATFORMS_FIELD,
   SKILL_FRONTMATTER_BOOLEAN_FIELDS,
+  USER_INVOCABLE_FIELD,
   skillContracts,
-  skillFrontmatterFieldByLoaderProperty,
 } = require("../schemas/skill-contracts");
 const {
   isJsonObject,
@@ -29,23 +32,6 @@ const {
  * @typedef {import("./frontmatter-manifest").ComponentSource} ComponentSource
  * @typedef {{ field: string, expectedType: string }} FrontmatterTypeError
  */
-
-const ARGUMENT_HINT_FIELD = skillFrontmatterFieldByLoaderProperty(
-  "argumentHint",
-  "argument-hint",
-);
-const DISABLE_MODEL_INVOCATION_FIELD = skillFrontmatterFieldByLoaderProperty(
-  "disableModelInvocation",
-  "disable-model-invocation",
-);
-const USER_INVOCABLE_FIELD = skillFrontmatterFieldByLoaderProperty(
-  "userInvocable",
-  "user-invocable",
-);
-const PLATFORMS_FIELD = skillFrontmatterFieldByLoaderProperty(
-  "platforms",
-  "trackbed-platforms",
-);
 
 /** @param {unknown} value */
 function normalizeFrontmatterBoolean(value) {
@@ -344,14 +330,12 @@ function loadSkills(files, sources) {
     validateSkillFrontmatter(data, file);
     const name = String(data.name ?? path.basename(path.dirname(file)));
     const allowedTools = parseAllowedTools(data["allowed-tools"]);
+    const argumentHint = data[ARGUMENT_HINT_FIELD];
     skills.push({
       name,
       description:
         typeof data.description === "string" ? data.description : undefined,
-      argumentHint:
-        typeof data[ARGUMENT_HINT_FIELD] === "string"
-          ? data[ARGUMENT_HINT_FIELD]
-          : undefined,
+      argumentHint: typeof argumentHint === "string" ? argumentHint : undefined,
       model: data.model,
       allowedTools,
       disableModelInvocation: /** @type {boolean | undefined} */ (

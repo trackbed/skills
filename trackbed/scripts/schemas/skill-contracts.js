@@ -38,12 +38,31 @@ function skillFrontmatterFieldByLoaderProperty(loaderProperty, fallback) {
   return match ? match[0] : fallback;
 }
 
+const ARGUMENT_HINT_FIELD = skillFrontmatterFieldByLoaderProperty(
+  "argumentHint",
+  "argument-hint",
+);
+const DISABLE_MODEL_INVOCATION_FIELD = skillFrontmatterFieldByLoaderProperty(
+  "disableModelInvocation",
+  "disable-model-invocation",
+);
+const USER_INVOCABLE_FIELD = skillFrontmatterFieldByLoaderProperty(
+  "userInvocable",
+  "user-invocable",
+);
+const PLATFORMS_FIELD = skillFrontmatterFieldByLoaderProperty(
+  "platforms",
+  "trackbed-platforms",
+);
 const SKILL_FRONTMATTER_BOOLEAN_FIELDS = new Set(
   skillFrontmatterFieldNamesByType("boolean"),
 );
 
 module.exports = {
+  ARGUMENT_HINT_FIELD,
+  DISABLE_MODEL_INVOCATION_FIELD,
+  PLATFORMS_FIELD,
   SKILL_FRONTMATTER_BOOLEAN_FIELDS,
+  USER_INVOCABLE_FIELD,
   skillContracts,
-  skillFrontmatterFieldByLoaderProperty,
 };
