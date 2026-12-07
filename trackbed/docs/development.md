@@ -596,6 +596,19 @@ The default acceptance threshold was 150 ms of median added gating latency. The 
 
 In this benchmark, the then-current shared safety wrapper launched the parser as a Python module from its own directory with an explicit `PYTHONPATH=.`, allowing normal Python bytecode caching while preventing safe-path mode or an inherited module path from redirecting the import. The repeated measurement reduced steady-state added gating latency by roughly 24-29%. The 174 `block-rm-rf` cases, 149 `noninteractive-git` cases, the parallel benchmark contract test, and manual missing-`python3` checks continued to block or allow the expected commands.
 
+#### 2026-12-07 Python hook runtime measurement
+
+SKILLS-241 measured `block-rm-rf`, `confirm-review-responses`, and `guard-pr-create` at `fda473f4`. The Linux baseline ran twice with 50 samples per arm and five warmups on x86_64 Linux 6.18.56 with glibc 2.34 and CPython 3.14.0. The macOS baseline ran once with 30 samples per arm and three warmups on arm64 macOS 26.4.1 and CPython 3.15.2. Bare Python startup took 10.5–10.9 ms on Linux and 25.8 ms on macOS at the median.
+
+| Command | Linux added gating latency | macOS added gating latency |
+| --- | --: | --: |
+| `echo hi` | 39.1–41.6 ms | 11.3 ms |
+| `git status --short` | 38.3–41.7 ms | 28.7 ms |
+
+A separate Linux trial at `18c8c0be` rotated warm-cache, cache-ineligible, and disabled arms on a clean copy of the same experimental hook code. In the repeat after verification finished, 50 samples per arm and five warmups yielded median added gating latency of 37.9 ms uncached and 17.5 ms cached for `echo hi`, and 37.3 ms uncached and 12.7 ms cached for `git status --short`. The median of the paired differences between the warm and cache-ineligible enabled runs was 23.4 ms for each command. A separate verbose import confirmed that Python loaded the deletion parser's `.pyc` from the external cache. The plugin copy contained zero bytecode files after the trial.
+
+The macOS run establishes the uncached baseline. Shipping executable caching still requires a controlled macOS comparison and a cache location protected by the host's tool write policy.
+
 ### Test Structure
 
 This is a representative inventory by test language, not an exhaustive list of the top-level Bats contracts:
