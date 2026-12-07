@@ -330,6 +330,28 @@ PY
   git -C "$TMP_ROOT" diff --quiet HEAD
 }
 
+@test "release reports an unexpected failure without a traceback when rollback is incomplete" {
+  install_release_make_mock
+
+  run env PATH="$MOCK_BIN:$PATH" PYTHONPATH="$PLUGIN_ROOT/scripts" python3 - --ci <<'PY'
+from unittest.mock import patch
+
+import release
+
+with (
+    patch.object(release, "git_commit_and_push_branch", side_effect=RuntimeError("simulated unexpected release failure")),
+    patch.object(release, "restore_git_index", side_effect=OSError("simulated index restore failure")),
+):
+    raise SystemExit(release.main())
+PY
+
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Rollback file/index restore failed: simulated index restore failure"* ]] || false
+  [[ "$output" == *"Release failed: simulated unexpected release failure"* ]] || false
+  [[ "$output" == *"Aborting with incomplete rollback."* ]] || false
+  [[ "$output" != *"Traceback (most recent call last):"* ]] || false
+}
+
 @test "release restores generated files when commit fails" {
   INITIAL_BRANCH="$(git -C "$TMP_ROOT" rev-parse --abbrev-ref HEAD)"
   MOCK_BIN="$TMP_ROOT/bin"

@@ -530,58 +530,38 @@ def report_leftover_release_branch(version: str) -> None:
     print(f"  Clear it before retrying: git branch -D {branch_name}")
 
 
-def abort_release(
+def restore_failed_release(
     snapshot: ReleaseStateSnapshot | None,
     *,
     scope: Literal["files", "release"],
-    reason: Exception | None,
-    version: str,
-) -> int:
-    """Restore the affected state and report the failure, returning its exit code."""
-    restored = True
-    if snapshot is not None:
-        if scope == "files":
-            # A late preflight refusal must preserve the staged work it protects.
-            try:
-                restore_files(snapshot.files)
-            except OSError as exc:
-                print(f"  Release file restore failed: {exc}")
-            stale = unrestored_release_files(snapshot.files)
-            restored = not stale
-            if restored:
-                print("  Restored release files to their pre-release state.")
-            else:
-                print(f"  Still holding this release's content: {', '.join(stale)}")
-                print("  Restore those files yourself; your index was not touched.")
-        else:
-            restored = restore_release_state(snapshot).succeeded
+) -> bool:
+    """Restore the requested scope and report whether rollback succeeded."""
+    if snapshot is None:
+        return True
+    if scope == "release":
+        return restore_release_state(snapshot).succeeded
 
-    if reason is None:
-        if restored:
-            print("\nRelease verification failed. Aborting before creating release branch.")
-        else:
-            print("\nRelease verification failed and rollback was incomplete.")
-        return 1 if restored else 2
-
-    if isinstance(reason, ReleasePreflightError):
-        print(f"\nRelease preflight refused: {reason}")
-    elif isinstance(reason, (ChangelogHistoryError, ChangelogSectionError)):
-        print(f"\nRelease changelog generation failed: {reason}")
+    # A late preflight refusal must preserve the staged work it protects.
+    try:
+        restore_files(snapshot.files)
+    except OSError as exc:
+        print(f"  Release file restore failed: {exc}")
+    stale = unrestored_release_files(snapshot.files)
+    if stale:
+        print(f"  Still holding this release's content: {', '.join(stale)}")
+        print("  Restore those files yourself; your index was not touched.")
     else:
-        report_leftover_release_branch(version)
-        if isinstance(reason, subprocess.CalledProcessError):
-            command = " ".join(str(part) for part in reason.cmd)
-            print(f"\nRelease git step failed: {command}")
-        elif restored:
-            # The caller re-raises the original exception with its traceback.
-            return 1
-        else:
-            print(f"\nRelease failed: {reason}")
+        print("  Restored release files to their pre-release state.")
+    return not stale
 
+
+def report_release_failure(message: str, *, restored: bool, had_snapshot: bool) -> int:
+    """Print the failure and rollback outcome, then return the CLI exit code."""
+    print(f"\n{message}")
     if not restored:
         print("Aborting with incomplete rollback.")
         return 2
-    print("Aborting before changing release files." if snapshot is None else "Aborting after restoring release files.")
+    print("Aborting after restoring release files." if had_snapshot else "Aborting before changing release files.")
     return 1
 
 
@@ -719,31 +699,47 @@ def main() -> int:
         if args.dry_run:
             print("  Would run: make verify")
         elif not run_verification(repo_root):
-            return abort_release(release_snapshot, scope="release", reason=None, version=new_version)
+            if restore_failed_release(release_snapshot, scope="release"):
+                print("\nRelease verification failed. Aborting before creating release branch.")
+                return 1
+            print("\nRelease verification failed and rollback was incomplete.")
+            return 2
 
         # 4. Git commit and push branch
         print("4. Creating release branch...")
         branch_name = git_commit_and_push_branch(repo_root, new_version, args.dry_run, args.ci)
-    except (ReleasePreflightError, ChangelogSectionError) as exc:
-        return abort_release(release_snapshot, scope="files", reason=exc, version=new_version)
-    except (ChangelogHistoryError, subprocess.CalledProcessError) as exc:
-        return abort_release(release_snapshot, scope="release", reason=exc, version=new_version)
+    except ReleasePreflightError as exc:
+        restored = restore_failed_release(release_snapshot, scope="files")
+        message = f"Release preflight refused: {exc}"
+    except ChangelogSectionError as exc:
+        restored = restore_failed_release(release_snapshot, scope="files")
+        message = f"Release changelog generation failed: {exc}"
+    except ChangelogHistoryError as exc:
+        restored = restore_failed_release(release_snapshot, scope="release")
+        message = f"Release changelog generation failed: {exc}"
+    except subprocess.CalledProcessError as exc:
+        restored = restore_failed_release(release_snapshot, scope="release")
+        report_leftover_release_branch(new_version)
+        command = " ".join(str(part) for part in exc.cmd)
+        message = f"Release git step failed: {command}"
     except Exception as exc:
-        status = abort_release(release_snapshot, scope="release", reason=exc, version=new_version)
-        if status == 2:
-            return status
-        raise
-
-    if args.ci:
-        print(f"\nRelease branch {branch_name} pushed. PR will be created by workflow.")
+        restored = restore_failed_release(release_snapshot, scope="release")
+        report_leftover_release_branch(new_version)
+        if restored:
+            raise
+        message = f"Release failed: {exc}"
     else:
-        print(f"\nRelease branch {branch_name} created.")
-        print("\nNext steps:")
-        print(f"  1. Push branch: git push origin {branch_name}")
-        print("  2. Create PR to main")
-        print("  3. After PR merge, tag and release will be created automatically")
+        if args.ci:
+            print(f"\nRelease branch {branch_name} pushed. PR will be created by workflow.")
+        else:
+            print(f"\nRelease branch {branch_name} created.")
+            print("\nNext steps:")
+            print(f"  1. Push branch: git push origin {branch_name}")
+            print("  2. Create PR to main")
+            print("  3. After PR merge, tag and release will be created automatically")
+        return 0
 
-    return 0
+    return report_release_failure(message, restored=restored, had_snapshot=release_snapshot is not None)
 
 
 if __name__ == "__main__":
