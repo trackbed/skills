@@ -5,7 +5,7 @@ Use it before you call work done, push, or open a Pull Request, to run the proje
 ## Before you run it
 
 - The project names its checks in an instruction file such as `AGENTS.md` or `CLAUDE.md`, or in its CI configuration, or it is an Nx, .NET, Node.js, Python, Go, or Rust project. Otherwise the run stops with `No verification commands found`.
-- `git`, `jq`, and the project's own toolchain are installed. A check whose tool is missing is reported as `SKIPPED`.
+- Base resolution requires `git` and `python3`. The skill uses `jq` to inspect JSON and cache discovery. A check whose project tool is missing is reported as `SKIPPED`.
 
 ## Options
 

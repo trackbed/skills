@@ -76,19 +76,9 @@ If `$ARGUMENTS` contains `--all-open`, set `ALL_OPEN_MODE=true`. Stop with a usa
 
 2. **Resolve base branch:**
 
-   Use the shared plugin script to resolve the base branch. It uses the same order as the sibling review skills: explicit `--base`, PR target branch (via `gh`), repository `trackbed.baseBranch`, `CONDUCTOR_DEFAULT_BRANCH`, then `origin/HEAD`/`origin/main`/`origin/master`. It runs in strict mode and fetches the resolved base, so fetch failures stop the workflow with the script's stderr message.
+   In Bash, run `source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh" && resolve_base "${BASE_BRANCH_OVERRIDE:-}"`. The helper fetches in strict mode and uses the same order as the sibling review skills: explicit `--base`, PR target branch (via `gh`), repository `trackbed.baseBranch`, `CONDUCTOR_DEFAULT_BRANCH`, then `origin/HEAD`/`origin/main`/`origin/master`. On failure, stop, report the error, and suggest retrying with `--base <branch>`.
 
-   ```bash
-   RESOLVE_ARGS=(--strict)
-   [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && RESOLVE_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
-   RESOLVED=$("${CLAUDE_PLUGIN_ROOT}/scripts/resolve-base.sh" "${RESOLVE_ARGS[@]}") || {
-     echo "Base resolution failed; see the message above. Re-run with --base <branch>." >&2
-     exit 1
-   }
-   eval "$RESOLVED"
-   ```
-
-   The script exports `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE`. Use `BASE_BRANCH` wherever `<base-branch>` appears below.
+   The helper sets `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` in the calling shell. Use `BASE_BRANCH` wherever `<base-branch>` appears below.
 
 3. **Verify current branch is not the base branch:**
 

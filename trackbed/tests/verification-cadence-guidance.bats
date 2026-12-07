@@ -44,7 +44,7 @@ setup() {
   grep -qF 'references/discovery-cache.md' "$RUN_SKILL"
   grep -qF '## Trust Rule' "$CACHE_REF"
   grep -qF 'Reject `--fast` combined with `--full`, and `--base-commit` without `--base`.' "$RUN_SKILL"
-  grep -qF 'RESOLVE_ARGS+=(--base-commit "$PINNED_BASE_COMMIT")' "$RUN_SKILL"
+  grep -qF 'resolve_base "${BASE_BRANCH_OVERRIDE:-}" "${PINNED_BASE_COMMIT:-}"' "$RUN_SKILL"
   grep -qF 'A pinned commit becomes `BASE_REF` without a Pull Request lookup or fetch' "$RUN_SKILL"
 }
 
