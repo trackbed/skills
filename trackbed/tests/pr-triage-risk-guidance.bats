@@ -31,7 +31,7 @@ setup() {
 @test "triage risk takes signals from its script and policy from the default branch" {
   grep -qF 'SIGNALS_SCRIPT="${CLAUDE_PLUGIN_ROOT}/scripts/risk-signals.py"' "$SKILL"
   test -f "scripts/risk-signals.py"
-  test -f "scripts/risk_patterns.py"
+  test -f "scripts/lib/risk_patterns.py"
   test ! -e "skills/pr:triage-risk/scripts"
   grep -qxF 'python3 "$SIGNALS_SCRIPT" --merge-base "$MERGE_BASE"' "$SKILL"
   if grep -qF -- '--policy-rev' "$SKILL"; then

@@ -94,15 +94,6 @@
       "path": "scripts/risk-signals.py"
     },
     {
-      "path": "scripts/risk_classification.py"
-    },
-    {
-      "path": "scripts/risk_patterns.py"
-    },
-    {
-      "path": "scripts/risk_report.py"
-    },
-    {
       "path": "scripts/skill-usage.js"
     },
     {

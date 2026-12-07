@@ -20,14 +20,15 @@ import re
 import sys
 from collections import Counter
 from dataclasses import asdict, dataclass
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
-import risk_patterns as patterns
-from risk_classification import (
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import risk_patterns as patterns  # noqa: E402
+from risk_classification import (  # noqa: E402
     POLICY_LIST_KEYS as POLICY_LIST_KEYS,
 )
-from risk_classification import (
+from risk_classification import (  # noqa: E402
     POLICY_PATH,
     GitError,
     Policy,
@@ -40,7 +41,7 @@ from risk_classification import (
     load_policy,
     matches_any,
 )
-from risk_report import LEVELS, SCHEMA
+from risk_report import LEVELS, SCHEMA  # noqa: E402
 
 MAX_EVIDENCE = 20
 ORIGIN_REFS = "refs/remotes/origin/"

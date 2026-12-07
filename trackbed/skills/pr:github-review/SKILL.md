@@ -406,4 +406,4 @@ For any other request after the handoff, such as replying to or resolving thread
 - **Visual page:** with `--visual`, `GITHUB_PR_REVIEW_OVERVIEW.html` or, in stack mode, `GITHUB_STACK_REVIEW_OVERVIEW.html`, beside its report. A snapshot written once per run; later report refreshes do not update it. Retired by `/trackbed:workflow:cleanup-artifacts`, or manual deletion.
 - **Resume state:** `.context/pr-github-review/<run-id>/` under `ORIG_ROOT`, only when that directory is Git-ignored. It holds each finished step's result so an interrupted review can continue. It is moved to the Trash after Step 13 and retired by `/trackbed:workflow:cleanup-artifacts`.
 
-Runtime classification dependencies: `${CLAUDE_PLUGIN_ROOT}/scripts/risk_classification.py` and `${CLAUDE_PLUGIN_ROOT}/scripts/risk_patterns.py` ship with the risk and stack helpers.
+Runtime classification dependencies: `${CLAUDE_PLUGIN_ROOT}/scripts/lib/risk_classification.py` and `${CLAUDE_PLUGIN_ROOT}/scripts/lib/risk_patterns.py` ship with the risk and stack helpers.

@@ -23,7 +23,7 @@ Move every Conductor workspace of this repository one step toward a merged Pull 
 - **This repository only.** The pass covers the Conductor workspaces of the current directory's repository, and your own open Pull Requests in it. It leaves its own workspace out.
 - **Never, in any mode:** bypass branch protection, close a Pull Request, explicitly delete a branch, reply to a person on GitHub, start new work, cancel a chat, or create a workspace. Archiving follows Conductor's branch-retention setting.
 
-The helper uses `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py` for bounded subprocesses, and `${CLAUDE_PLUGIN_ROOT}/scripts/risk-signals.py` with `${CLAUDE_PLUGIN_ROOT}/scripts/risk_classification.py` and `${CLAUDE_PLUGIN_ROOT}/scripts/risk_patterns.py` for the risk hold and the shared-path list. It reads and classifies inline threads with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_threads.py`.
+The helper uses `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py` for bounded subprocesses, and `${CLAUDE_PLUGIN_ROOT}/scripts/risk-signals.py` with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/risk_classification.py` and `${CLAUDE_PLUGIN_ROOT}/scripts/lib/risk_patterns.py` for the risk hold and the shared-path list. It reads and classifies inline threads with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_threads.py`.
 
 **Arguments:** "$ARGUMENTS"
 

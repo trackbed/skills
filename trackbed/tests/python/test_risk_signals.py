@@ -19,8 +19,7 @@ else:
 
 SKILL_DIR = Path(__file__).resolve().parents[2] / "skills" / "pr:triage-risk"
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "risk-signals.py"
-# The script imports its sibling risk_patterns module, which script-form runs find on sys.path[0].
-sys.path.insert(0, str(SCRIPT_PATH.parent))
+sys.path.insert(0, str(SCRIPT_PATH.parent / "lib"))
 import risk_report  # noqa: E402
 
 risk_signals = load_script("risk_signals", SCRIPT_PATH)

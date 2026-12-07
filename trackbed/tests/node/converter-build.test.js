@@ -369,7 +369,7 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
       "#!/bin/sh\necho diff\n",
     );
     await writeFile(
-      path.join(pluginRoot, "scripts", "risk_classification.py"),
+      path.join(pluginRoot, "scripts", "lib", "risk_classification.py"),
       '"""Shared classification."""\n',
     );
     await writeFile(
@@ -407,7 +407,6 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
         ],
         files: [
           { path: "scripts/collect-review-diff.sh", executable: true },
-          { path: "scripts/risk_classification.py" },
           { path: "scripts/plan_archive.py" },
           { path: "scripts/validate-archive-scope.py" },
         ],
@@ -522,7 +521,7 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
     assert.equal(await executable("scripts/collect-review-diff.sh"), true);
     assert.equal(
       await readText(
-        path.join(built.pluginRoot, "scripts", "risk_classification.py"),
+        path.join(built.pluginRoot, "scripts", "lib", "risk_classification.py"),
       ),
       '"""Shared classification."""\n',
     );
