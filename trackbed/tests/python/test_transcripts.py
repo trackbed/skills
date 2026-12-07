@@ -221,6 +221,51 @@ class TranscriptsTests(unittest.TestCase):
             adjacent,
         )
 
+    def test_conductor_recognizes_the_boundary_before_the_users_quoted_code(self):
+        marker = "</system_instruction>"
+        prompt = "\n/trackbed:qa Explain the behavior."
+        for host, suffix in (
+            (f"Explain {marker}, then finish setup.\n{marker}", prompt),
+            (f"Explain \\{marker}. Then finish setup.\n{marker}", prompt),
+            (f"Host setup `\n{marker}", f"{prompt} Explain `{marker}`."),
+            (f"~~~md\n{marker}", f"{prompt}\n\n~~~\n{marker}\n~~~"),
+            (
+                f"Explain <system_instruction> in prose.\n{marker}",
+                f"{prompt}\n<system_instruction>Typed sample\n{marker}\n\nKeep the sample intact.",
+            ),
+            (f"> ~~~xml\n> {marker}\n> ~~~\nHost context\n{marker}", prompt),
+            (
+                f"```xml\nHost sample\n```{marker}",
+                f"{prompt}\n\n```text\nA complete user example\n```\n\n    {marker}\nKeep this.",
+            ),
+        ):
+            with self.subTest(host=host):
+                preamble = f"<system_instruction>\n{host}"
+                self.assertEqual(transcripts.strip_host_wrappers(preamble + suffix), suffix)
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, suffix]), ["", suffix])
+
+    def test_blockquoted_and_indented_code_keep_literal_reminders(self):
+        tag = "<system-reminder>Literal sample</system-reminder>"
+        for code in (
+            f"> ~~~xml\n> {tag}\n> ~~~",
+            f"```xml\n> ```\n{tag}\n```",
+            f"    {tag}",
+        ):
+            with self.subTest(code=code):
+                prompt = f"Explain this example.\n\n{code}"
+                self.assertEqual(transcripts.strip_host_wrappers(prompt), prompt)
+
+    def test_many_quoted_examples_do_not_restart_the_code_scan(self):
+        marker = "</system_instruction>"
+        messages = (
+            "Explain these examples.\n\n" + (f"~~~xml\n~~~{marker}\nExample\n~~~\n\n" * 200),
+            "<system_instruction>\n" + (f"`line\n{marker}\n``` linetail`\n\n" * 200),
+        )
+        with patch.object(transcripts, "_fence_spans", wraps=transcripts._fence_spans) as scan:
+            self.assertEqual(transcripts.strip_host_wrappers(messages[0]), messages[0])
+            self.assertEqual(transcripts.strip_host_wrappers(messages[1], truncated=True), "")
+            self.assertEqual([call.args[0] for call in scan.call_args_list], list(messages))
+
     def test_tool_calls_keep_names_inputs_and_ids(self):
         arguments = {"file_path": "src/example.py"}
         block = {"type": "tool_use", "name": "Read", "id": "c1", "input": arguments}
