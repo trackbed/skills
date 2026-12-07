@@ -15,6 +15,7 @@ import shlex
 import stat
 import sys
 import time
+from bisect import bisect_left
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Dict, Literal, NamedTuple, cast  # noqa: UP035 - Python 3.8 runtime alias
@@ -41,8 +42,16 @@ _WRAPPER_BOUNDARY = {
 }
 _DISPLAY_TAGS = "|".join(tag for tag in _HOST_WRAPPER_TAGS if tag != _CONDUCTOR_TAG)
 _DISPLAY_WRAPPER_BLOCK = re.compile(rf"<(?:{_DISPLAY_TAGS})[^>]*>.*?</(?:{_DISPLAY_TAGS})>", re.DOTALL)
-_BACKTICK_FENCE = re.compile(r"^ {0,3}(`{3,})([^`\r\n]*)\r?$", re.MULTILINE)
-_PARAGRAPH_BREAK = re.compile(r"\n[ \t\r]*\n")
+_FENCE = re.compile(r"(`{3,}|~{3,})(.*)")
+_LIST_MARKER = re.compile(r"(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?=\S)")
+_INLINE_CODE_BREAK = re.compile(r"\n[ \t\r]*\n|\0")
+_CONDUCTOR_CLOSE = f"</{_CONDUCTOR_TAG}>"
+_MASKED_RUN = re.compile(r"\0+")
+_STANDALONE_CONDUCTOR_CLOSE = re.compile(
+    rf"^[ \t]*{_CONDUCTOR_CLOSE}(?=[ \t\r]*$)", re.MULTILINE | re.IGNORECASE | re.ASCII
+)
+_LINE_BREAK = re.compile(r"[ \t\r]*(?:\n|$)")
+_BLANK_LINE = re.compile(r"[ \t\r]*\n[ \t\r]*\n")
 
 
 class TranscriptShapeError(ValueError):
@@ -248,20 +257,68 @@ def user_text(event: JsonObject, platform: Platform, *, strict: bool = True) -> 
     return text_blocks(message_payload(event, platform, strict=strict).get("content", ""), strict=strict)
 
 
+def _mask_fences(text: str) -> str:
+    if "```" not in text and "~~~" not in text:
+        return text
+    pieces = []
+    end = 0
+    opener: tuple[int, str, int, int] | None = None
+    list_indents: list[int] = []
+    for line in re.finditer(r"[^\n]+", text):
+        body = line[0].lstrip(" \t")
+        offset = len(line[0]) - len(body)
+        indent = len(line[0][:offset].expandtabs(4))
+        if not body.strip():
+            continue
+        wrapper = _HOST_WRAPPER_OPEN.match(body)
+        if wrapper and wrapper[1].lower() == _CONDUCTOR_TAG:
+            body = body[wrapper.end() :]
+            offset += wrapper.end()
+            gap = len(body) - len(body.lstrip(" \t"))
+            offset += gap
+            body = body[gap:]
+        fence = _FENCE.fullmatch(body)
+        if opener is not None:
+            start, marker, width, container = opener
+            if fence and container <= indent <= container + 3 and fence[1][0] == marker and len(fence[1]) >= width:
+                suffix = fence[2].strip()
+                if not suffix or suffix.lower() == _CONDUCTOR_CLOSE:
+                    stop = line.start() + offset + len(fence[1])
+                    pieces.extend((text[end:start], "\0" * (stop - start)))
+                    end = stop
+                    opener = None
+            continue
+        while list_indents and list_indents[-1] > indent:
+            list_indents.pop()
+        container = list_indents[-1] if list_indents else 0
+        if indent > container + 3:
+            continue
+        item = _LIST_MARKER.match(body)
+        if item:
+            indent += len(item[0].expandtabs(4))
+            list_indents.append(indent)
+            offset += item.end()
+            fence = _FENCE.fullmatch(body[item.end() :])
+            container = indent
+        if fence and (fence[1][0] == "~" or "`" not in fence[2]):
+            opener = (line.start() + offset, fence[1][0], len(fence[1]), container)
+    pieces.append(text[end:])
+    return "".join(pieces)
+
+
 def _mask_code_spans(text: str) -> str:
-    """Hide matched backtick code from tag matching without moving text offsets."""
+    """Hide matched fences and inline code without moving text offsets."""
+    text = _mask_fences(text)
     ticks = list(re.finditer("`+", text))
     if len(ticks) < 2:
         return text
-    fences = {match.start(1): not match[2].strip() for match in _BACKTICK_FENCE.finditer(text)}
     # Escapes apply before a code span opens. Inside it, a matching run always closes it.
     next_run: dict[int, int] = {}
-    next_fence: dict[int, int] = {}
     closing: dict[int, tuple[int, int]] = {}
     next_start = len(text)
     for index in range(len(ticks) - 1, -1, -1):
         start, stop = ticks[index].span()
-        if _PARAGRAPH_BREAK.search(text, stop, next_start):
+        if _INLINE_CODE_BREAK.search(text, stop, next_start):
             next_run.clear()
         next_start = start
         backslash_start = start
@@ -270,13 +327,7 @@ def _mask_code_spans(text: str) -> str:
         opening = start + (start - backslash_start) % 2
         if stop - opening in next_run:
             closing[index] = (opening, next_run[stop - opening])
-        width = stop - start
-        if start in fences:
-            if width in next_fence:
-                closing[index] = (start, next_fence[width])
-            if fences[start]:
-                next_fence[width] = index
-        next_run[width] = index
+        next_run[stop - start] = index
     parts = []
     end = index = 0
     while index < len(ticks):
@@ -305,17 +356,66 @@ def _wrapper_ends(text: str, start: int, tag: str) -> tuple[int | None, int | No
     return None, last_close
 
 
+def _conductor_end(
+    text: str, searchable: str, start: int, standalone: list[tuple[int, int]], *, truncated: bool
+) -> tuple[int | None, str]:
+    balanced, last_close = _wrapper_ends(searchable, start, _CONDUCTOR_TAG)
+    first = bisect_left(standalone, (start, start))
+    if first == len(standalone):
+        return (last_close if balanced is None and not truncated else balanced), searchable
+
+    raw_end = standalone[first][1]
+    if balanced is not None and balanced <= raw_end and _LINE_BREAK.match(text, balanced):
+        return balanced, searchable
+
+    hidden = _MASKED_RUN.match(searchable, raw_end - 1)
+    if hidden and (balanced is None or raw_end < balanced):
+        # A stray host delimiter can pair with the user's code. Recover if the
+        # apparent closing run belongs to a complete example after prompt text.
+        suffix = text[raw_end:]
+        masked_suffix = _mask_code_spans(suffix)
+        code_start = masked_suffix.find("\0")
+        code_end = hidden.end() - raw_end
+        if (
+            0 <= code_start < code_end
+            and suffix[:code_start].strip()
+            and _MASKED_RUN.fullmatch(masked_suffix, code_start, code_end)
+            and (balanced is None or masked_suffix[balanced - raw_end - 1] == "\0")
+        ):
+            return raw_end, searchable[:raw_end] + masked_suffix
+
+    for index in range(first, len(standalone)):
+        line_start, line_end = standalone[index]
+        if searchable[line_end - 1] == "\0":
+            continue
+        if _BLANK_LINE.match(text, line_end):
+            if balanced is None and not truncated:
+                return line_end, searchable
+            if balanced is not None and balanced < line_start:
+                tag_start = balanced - len(_CONDUCTOR_CLOSE)
+                if text[tag_start - 1 : tag_start] in (" ", "\t") and not _HOST_WRAPPER_OPEN.search(
+                    searchable, balanced, line_start
+                ):
+                    # A close mentioned inline with prose can precede the standalone delimiter.
+                    return line_end, searchable
+        break
+
+    # A complete read can use the runtime's last-marker fallback for an unbalanced wrapper.
+    return (last_close if balanced is None and not truncated else balanced), searchable
+
+
 def _prompt_ranges(text: str, *, truncated: bool = False) -> list[tuple[int, int]]:
     """Identify the spans to keep before formatting them as text or blocks."""
     ranges: list[tuple[int, int]] = []
     end = 0
     saw_prompt_text = False
     unmatched: set[str] = set()
-    unbalanced_reminder = False
+    unbalanced: set[str] = set()
+    standalone: list[tuple[int, int]] | None = None
     searchable = _mask_code_spans(text)
-    for opener in _HOST_WRAPPER_OPEN.finditer(searchable):
-        if opener.start() < end:
-            continue
+    position = 0
+    while (opener := _HOST_WRAPPER_OPEN.search(searchable, position)) is not None:
+        position = opener.end()
         tag = opener[1].lower()
         if tag in unmatched:
             continue
@@ -326,24 +426,23 @@ def _prompt_ranges(text: str, *, truncated: bool = False) -> list[tuple[int, int
             if text[end : opener.start()].strip():
                 saw_prompt_text = True
                 continue
-            close, last_close = _wrapper_ends(searchable, opener.end(), tag)
-            # For a complete read, keep the runtime's last-marker fallback.
-            if close is None and not truncated:
-                close = last_close
+            if standalone is None:
+                standalone = [match.span() for match in _STANDALONE_CONDUCTOR_CLOSE.finditer(text)]
+            close, searchable = _conductor_end(text, searchable, opener.end(), standalone, truncated=truncated)
         else:
             closer = _HOST_WRAPPER_CLOSE[tag].search(searchable, opener.end())
             close = closer.end() if closer is not None else None
             if (
-                tag == "system-reminder"
+                tag in ("system-reminder", "local-command-stdout")
                 and close is not None
-                and not unbalanced_reminder
+                and tag not in unbalanced
                 and not saw_prompt_text
                 and not text[end : opener.start()].strip()
             ):
                 outer_close, _ = _wrapper_ends(searchable, opener.end(), tag)
                 if outer_close is None:
                     # Keep the first-close behavior and avoid rescanning this suffix.
-                    unbalanced_reminder = True
+                    unbalanced.add(tag)
                 else:
                     close = outer_close
         if close is None:
@@ -358,6 +457,7 @@ def _prompt_ranges(text: str, *, truncated: bool = False) -> list[tuple[int, int
             ranges.append((end, opener.start()))
             saw_prompt_text = saw_prompt_text or bool(text[end : opener.start()].strip())
         end = close
+        position = end
     ranges.append((end, len(text)))
     return ranges
 

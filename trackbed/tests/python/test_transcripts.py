@@ -122,6 +122,52 @@ class TranscriptsTests(unittest.TestCase):
                 text = f"<system_instruction>{preamble}</system_instruction>{separator}{prompt}"
                 self.assertEqual(transcripts.strip_host_wrappers(text), separator + prompt)
 
+    def test_fences_hide_only_their_own_example_tags(self):
+        prompt = "\n/trackbed:qa Check the revised page.\n\n```python\nprint(1)\n```"
+        for fence in (
+            "```xml\n\n</system_instruction>\n\n```\nSetup",
+            "\n```xml\n\n</system_instruction>\n\n```",
+            "\n10. Example\n    ```xml\n\n    </system_instruction>\n\n    ```\nSetup",
+            "\n```xml\n``` appears here\n</system_instruction>\n````\nSetup",
+            "\n~~~xml\n\n</system_instruction>\n\n~~~\nSetup",
+        ):
+            with self.subTest(fence=fence):
+                preamble = f"<system_instruction>{fence}</system_instruction>"
+                self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
+
+        for opener, closer in (
+            ("~~~xml", "~~~"),
+            ("```xml", "````"),
+            ("10. Example\n    ```xml", "    ```"),
+        ):
+            with self.subTest(opener=opener):
+                example = f"{prompt}\n\n{opener}\n\n<system-reminder>Literal sample</system-reminder>\n\n{closer}"
+                self.assertEqual(transcripts.strip_host_wrappers(example), example)
+
+    def test_unmatched_host_delimiters_do_not_pair_with_user_examples(self):
+        inline_prompt = "\n/trackbed:qa Explain `example`."
+        for host_code, prompt in (
+            ("Use a stray `", inline_prompt),
+            (r"Use a partially escaped run \``", inline_prompt),
+            ("Use an unmatched fence:\n```xml", "\n\n/trackbed:qa Explain this.\n\n```\nexample\n```"),
+            ("Use an unmatched fence:\n```xml", "\n\n/trackbed:qa Explain this.\n\n```xml\n</system_instruction>\n```"),
+        ):
+            with self.subTest(host_code=host_code):
+                text = f"<system_instruction>{host_code}\n</system_instruction>{prompt}"
+                self.assertEqual(transcripts.strip_host_wrappers(text), prompt)
+                self.assertEqual(transcripts.strip_host_wrappers(text, truncated=True), prompt)
+
+        incomplete = "<system_instruction>\n```xml\n</system_instruction>\n```\nStill host context with an `example`"
+        self.assertEqual(transcripts.strip_host_wrappers(incomplete, truncated=True), "")
+
+    def test_standalone_conductor_close_distinguishes_inline_examples(self):
+        prompt = "\n\n/trackbed:qa Explain this <system_instruction>literal XML</system_instruction>."
+        for example in ("Explain </system_instruction> in prose.", "Explain the syntax <system_instruction> in prose."):
+            with self.subTest(example=example):
+                preamble = f"<system_instruction>{example}\n</system_instruction>"
+                self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
+
     def test_tool_calls_keep_names_inputs_and_ids(self):
         arguments = {"file_path": "src/example.py"}
         block = {"type": "tool_use", "name": "Read", "id": "c1", "input": arguments}

@@ -100,6 +100,10 @@ class SessionSignalsTests(unittest.TestCase):
                 user("Caveat: Host notice"),
                 user("<command-name>/trackbed:pr:create</command-name><command-args></command-args>"),
                 user("<local-command-stdout>done</local-command-stdout>"),
+                user(
+                    "<local-command-stdout><local-command-stdout>example</local-command-stdout>\n"
+                    "stdout sentinel\n</local-command-stdout>"
+                ),
                 user("injected context", isMeta=True),
                 user("background notice", promptSource="system"),
                 user("subagent prompt", isSidechain=True),

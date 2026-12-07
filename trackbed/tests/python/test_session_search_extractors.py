@@ -364,6 +364,7 @@ runpy.run_path(script_path, run_name="__main__")
             "<system_instruction>Workspace setup\n"
             "Use \\` to show a literal backtick.\n"
             "Example: `write </system_instruction> on its own line` then finish setup.\n"
+            "10. XML example\n    ~~~xml\n\n    </system_instruction>\n\n    ~~~~\n"
             '<system_instruction source="example">Example instructions</system_instruction>\n'
         )
         tail = "/trackbed:ignored\nAn unmatched backtick: `\n</system_instruction>\n\n" + prompt
