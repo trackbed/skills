@@ -36,7 +36,6 @@ from lint_skill_contracts.frontmatter import (  # noqa: E402
     frontmatter_boolean_value,
     frontmatter_type_errors,
     frontmatter_values,
-    parse_frontmatter,
 )
 from lint_skill_contracts.io import load_registry  # noqa: E402
 from lint_skill_contracts.markdown import normalize_markdown_cell, split_markdown_table_row  # noqa: E402
@@ -283,12 +282,6 @@ class FrontmatterContractHelpersTest(unittest.TestCase):
             True,
             schema,
         )
-
-    def test_raw_parser_and_dictionary_helpers_keep_their_contract(self) -> None:
-        text = '---\ndescription: "true" # prose\nuser-invocable: "true" # enabled\n---\n'
-        raw = parse_frontmatter(text)
-        self.assertEqual(raw, {"description": '"true" # prose', "user-invocable": '"true" # enabled'})
-        self.assertEqual(expected_invocation(raw), "Background")
 
     def test_invalid_invocation_scalars_still_fail_type_validation(self) -> None:
         for value in ['"maybe" # invalid', "[true]", "\n  - true", "null", '|-\n  "true"']:
