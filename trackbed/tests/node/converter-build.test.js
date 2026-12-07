@@ -381,7 +381,11 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
       "shared() { :; }\n",
     );
 
-    for (const filename of ["plan_archive.py", "validate-archive-scope.py"]) {
+    for (const filename of [
+      "plan_archive.py",
+      "validate-archive-scope.py",
+      "lib/review_process.py",
+    ]) {
       await writeFile(
         path.join(pluginRoot, "scripts", filename),
         await readText(path.join(__dirname, "../../scripts", filename)),

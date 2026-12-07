@@ -259,8 +259,9 @@ trackbed/skills/kramme:one/assets/vendor.min.js"
 }
 
 @test "semantic scan workflow keeps the provider key on trusted main" {
-	run node - "$BATS_TEST_DIRNAME/../.." <<'NODE'
+	run node - "$BATS_TEST_DIRNAME/../.." "$SOURCE_LIBRARY" <<'NODE'
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = process.argv[2];
@@ -302,7 +303,8 @@ assert.ok(upload.with.path.trim().split('\n').every(line => line.trim().endsWith
 
 // All three workflows install the same SkillSpector commit.
 const pin = job.env.SKILLSPECTOR_COMMIT;
-assert.match(pin, /^[0-9a-f]{40}$/);
+assert.equal(typeof pin, 'string');
+execFileSync('bash', ['-c', 'source "$1" && is_git_object_id "$2" 40', 'bash', process.argv[3], pin]);
 assert.equal(YAML.parse(read('skill-lint.yml')).jobs.skillspector.env.SKILLSPECTOR_COMMIT, pin);
 assert.equal(YAML.parse(read('release.yml')).env.SKILLSPECTOR_REF, pin);
 NODE

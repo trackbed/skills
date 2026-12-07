@@ -34,6 +34,28 @@ teardown() {
   [ "$output" = $'@head\t'"$(git rev-parse HEAD)" ]
 }
 
+@test "fingerprint compares a SHA-256 repository manifest" {
+  local sha_repo="$TMP_DIR/sha256"
+  init_empty_test_git_repo "$sha_repo" --object-format=sha256
+  git -C "$sha_repo" commit --allow-empty -m "initial" >/dev/null
+  cd "$sha_repo"
+  "$FINGERPRINT" capture >"$BASELINE"
+
+  run "$FINGERPRINT" compare "$BASELINE"
+
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "fingerprint resolves its helper when CDPATH is set" {
+  ln -s "$REPO_DIR/scripts" "$WORK/helpers"
+
+  run env CDPATH=. helpers/review-tree-fingerprint.sh capture
+
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = $'@head\t'"$(git rev-parse HEAD)" ]
+}
+
 @test "fingerprint is stable at one commit and changes across clean commits and branches" {
   local initial_branch initial_manifest advanced_manifest
   initial_branch="$(git branch --show-current)"

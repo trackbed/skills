@@ -326,7 +326,7 @@ If `--keep-worktree` was passed, report the path so the user can inspect or remo
 
 Read `references/report-template.md` and `references/comment-drafting.md`. Follow the latter's finding categories, evidence/comment separation, standalone-context rules, conversation deduplication, reply rules, verdict criteria, and prepared review body rules to complete the report fields. Include the per-issue requirement coverage and context gaps from `references/linear-review.md`; Linear-derived findings use the same deduplication and drafting flow.
 
-Set `ANCHOR_CHECK="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/check-comment-anchors.sh"`. Steps 10a and 11 use it to confirm that GitHub can anchor each inline comment.
+Set `ANCHOR_CHECK="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/check-comment-anchors.sh"`. Steps 10a and 11 use it to confirm that GitHub can anchor each inline comment. The script validates commit IDs with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh`.
 
 Save this step's result per `references/resume.md`.
 

@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -14,9 +13,10 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from atomic_write import atomic_write  # noqa: E402
-from review_process import noninteractive_environment, run_bounded  # noqa: E402
+from review_process import noninteractive_environment, object_id_pattern, run_bounded  # noqa: E402
 
 NETWORK_TIMEOUT = 120
+OID_RE = object_id_pattern()
 
 
 def command(*args: str, cwd: str | None = None, timeout: int | None = None) -> str:
@@ -45,7 +45,7 @@ def branch(value: Any) -> str:
 def oid(value: Any, *, absent: bool = False) -> str:
     if absent and value == "":
         return ""
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", value):
+    if not isinstance(value, str) or not OID_RE.fullmatch(value):
         raise ValueError("Invalid commit ID")
     return value
 

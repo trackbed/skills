@@ -44,7 +44,7 @@ PR_FIELDS = "number,url,state,isDraft,baseRefName,headRefName,headRefOid,author"
 CHECK_FIELDS = "name,state,bucket,link,workflow"
 PASSING_BUCKETS = frozenset({"pass", "skipping"})
 FAILING_BUCKETS = frozenset({"fail", "cancel"})
-OID_RE = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+OID_RE = review_process.object_id_pattern()
 PR_URL_RE = re.compile(r"https://(?P<host>[^/\s]+)/(?P<owner>[^/\s]+)/(?P<name>[^/\s]+)/pull/(?P<number>\d+)")
 Json = dict[str, Any]
 

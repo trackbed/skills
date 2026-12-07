@@ -212,6 +212,31 @@ class RewriteTests(unittest.TestCase):
         finally:
             os.chdir(previous)
 
+    def test_capture_lease_requires_one_exact_ref_record(self):
+        rewrite = load_script("fix_ci_rewrite", HELPER)
+        oid = "a" * 40
+        ref = "refs/heads/feature/test"
+        record = f"{oid}\t{ref}"
+        endpoint = str(self.remote)
+        sha256_oid = "b" * 64
+        valid_leases = ((sha256_oid, f"{sha256_oid}\t{ref}"), (oid, record), (oid, record + "\n"))
+        for accepted_oid, observed in valid_leases:
+            with (
+                self.subTest(observed=observed),
+                patch.object(rewrite, "command", side_effect=[endpoint, observed, "", ""]),
+            ):
+                self.assertEqual(
+                    rewrite.capture_lease("feature/test"), {"endpoint": endpoint, "ref": ref, "oid": accepted_oid}
+                )
+        for observed in (record + "\n\n", f"{record}\n{record}\n", f"{oid}\t{ref}-other\n", f"{oid[:12]}\t{ref}"):
+            with (
+                self.subTest(observed=observed),
+                patch.object(rewrite, "command", side_effect=[endpoint, observed]) as command,
+            ):
+                with self.assertRaisesRegex(rewrite.Stop, "Ambiguous remote branch observation"):
+                    rewrite.capture_lease("feature/test")
+                self.assertEqual(command.call_count, 2)
+
     def test_missing_target_returns_same_stop_in_both_shells(self):
         self.git("push", "origin", "HEAD")
         self.fake_gh("exit 0\n")

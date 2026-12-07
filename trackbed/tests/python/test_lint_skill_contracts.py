@@ -579,7 +579,7 @@ sources:
     license: MIT
     notice: references/UPSTREAM-LICENSE
     upstream_path: scripts/copied.sh
-    upstream_commit: 0123456789abcdef0123456789abcdef01234567
+    upstream_commit: 0123456789AbCdEf0123456789abcdef0123456789abcdef0123456789abcdef
 """.strip(),
                 encoding="utf-8",
             )
