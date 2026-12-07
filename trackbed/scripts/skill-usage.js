@@ -6,11 +6,15 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const {
+  LEGACY_PLUGIN_PREFIX,
   PLATFORM_CLAUDE_CODE,
   PLATFORM_CODEX,
   asRecord,
+  createJsonlObjectReader,
   detectPlatform,
+  isRecord,
   openCodexRollout,
+  parseJsonObject,
   readPluginVersion,
   readSkillFolderResolver,
   stringValue,
@@ -38,18 +42,23 @@ const CAPTURE_MIN_WEEKLY_MEDIAN = 20;
 // over.
 const PLUGIN_NAME = "trackbed";
 const PLUGIN_SKILL_PREFIX = `${PLUGIN_NAME}:`;
-const LEGACY_PLUGIN_SKILL_PREFIX = "kramme-cc-workflow:";
 const LEGACY_SKILL_PREFIX = "kramme:";
 const LEGACY_HYPHENATED_SKILL_PREFIX = "kramme-";
 const PLUGIN_ROOT = path.join(__dirname, "..");
 const SKILLS_DIR = path.join(PLUGIN_ROOT, "skills");
-const SLASH_SKILL_PATTERN =
-  /(?:^|\s|>)\/((?:trackbed:|(?:kramme-cc-workflow:)?kramme[:-])[A-Za-z0-9:_-]+)/g;
+const SKILL_NAME_PATTERN = `((?:${PLUGIN_SKILL_PREFIX}|(?:${LEGACY_PLUGIN_PREFIX})?kramme[:-])[A-Za-z0-9:_-]+)`;
+const SLASH_SKILL_PATTERN = new RegExp(
+  String.raw`(?:^|\s|>)/${SKILL_NAME_PATTERN}`,
+  "g",
+);
 // Codex users invoke skills as `$trackbed:...`; the slash form also works there.
-const CODEX_SKILL_PATTERN =
-  /(?:^|\s|>)[$/]((?:trackbed:|(?:kramme-cc-workflow:)?kramme[:-])[A-Za-z0-9:_-]+)/g;
-const DIRECT_SKILL_PATTERN =
-  /^\/?((?:trackbed:|(?:kramme-cc-workflow:)?kramme[:-])[A-Za-z0-9:_-]+)(?:\s|$)/;
+const CODEX_SKILL_PATTERN = new RegExp(
+  String.raw`(?:^|\s|>)[$/]${SKILL_NAME_PATTERN}`,
+  "g",
+);
+const DIRECT_SKILL_PATTERN = new RegExp(
+  String.raw`^/?${SKILL_NAME_PATTERN}(?:\s|$)`,
+);
 /** @type {ReturnType<typeof readSkillFolderResolver> | undefined} */
 let resolveSkillFolder;
 const SCAN_PRUNED_DIRS = new Set([
@@ -622,8 +631,8 @@ function canonicalSkillName(raw) {
   if (raw.startsWith(PLUGIN_SKILL_PREFIX)) {
     name = raw.slice(PLUGIN_SKILL_PREFIX.length);
   } else {
-    const legacy = raw.startsWith(LEGACY_PLUGIN_SKILL_PREFIX)
-      ? raw.slice(LEGACY_PLUGIN_SKILL_PREFIX.length)
+    const legacy = raw.startsWith(LEGACY_PLUGIN_PREFIX)
+      ? raw.slice(LEGACY_PLUGIN_PREFIX.length)
       : raw;
     if (legacy.startsWith(LEGACY_SKILL_PREFIX)) {
       return `${PLUGIN_SKILL_PREFIX}${legacy.slice(LEGACY_SKILL_PREFIX.length)}`;
@@ -659,28 +668,28 @@ function recordedSkillName(skill) {
 
 /** @param {unknown} value @param {number} [depth] @returns {string[]} */
 function collectStrings(value, depth = 0) {
-  if (value == null || depth > 8) return [];
+  if (depth > 8) return [];
   if (typeof value === "string") return [value];
   if (Array.isArray(value)) {
     return value.flatMap((entry) => collectStrings(entry, depth + 1));
   }
-  if (typeof value !== "object") return [];
+  if (!isRecord(value)) return [];
 
-  return Object.values(asRecord(value)).flatMap((entry) =>
+  return Object.values(value).flatMap((entry) =>
     collectStrings(entry, depth + 1),
   );
 }
 
 /** @param {unknown} value @param {number} [depth] @returns {string[]} */
 function collectPromptText(value, depth = 0) {
-  if (value == null || depth > 8) return [];
+  if (depth > 8) return [];
   if (typeof value === "string") return [value];
   if (Array.isArray(value)) {
     return value.flatMap((entry) => collectPromptText(entry, depth + 1));
   }
-  if (typeof value !== "object") return [];
+  if (!isRecord(value)) return [];
 
-  const record = asRecord(value);
+  const record = value;
   const blockType = stringValue(record.type).toLowerCase();
   if (blockType === "tool_result") return [];
   if (blockType === "text" || blockType === "input_text") {
@@ -1316,34 +1325,16 @@ async function scanFile(file, diagnostics, onRecord) {
  * @returns {CodexRolloutScan | null}
  */
 function openCodexRolloutScan(firstLine, file, onRecord) {
-  let rollout;
-  let parsed;
-  try {
-    parsed = JSON.parse(firstLine);
-  } catch {
-    return null;
-  }
-  rollout = openCodexRollout(parsed);
+  const rollout = openCodexRollout(parseJsonObject(firstLine));
   if (!rollout) return null;
   const { skipFile, sessionId, prompts } = rollout;
-  let malformedLines = 0;
-  let overlongLines = 0;
+  const reader = createJsonlObjectReader();
   return {
     skipFile,
     readLine(boundedLine) {
-      if (boundedLine.overlong) {
-        overlongLines += 1;
-        return;
-      }
-      if (!boundedLine.line) return;
-      let parsed;
-      try {
-        parsed = JSON.parse(boundedLine.line);
-      } catch {
-        malformedLines += 1;
-        return;
-      }
-      for (const { text, recordedAt } of prompts(parsed)) {
+      const record = reader.readLine(boundedLine);
+      if (!record) return;
+      for (const { text, recordedAt } of prompts(record)) {
         for (const skill of unique(extractCodexSkillNames(text))) {
           onRecord(
             scannedRecord({
@@ -1358,8 +1349,9 @@ function openCodexRolloutScan(firstLine, file, onRecord) {
       }
     },
     finish(diagnostics) {
-      recordSkippedLines(diagnostics, file, overlongLines, "overlong JSONL");
-      recordSkippedLines(diagnostics, file, malformedLines, "malformed JSONL");
+      reader.reportSkipped((count, reason) =>
+        recordSkippedLines(diagnostics, file, count, reason),
+      );
     },
   };
 }
@@ -1369,8 +1361,8 @@ function recordsFromScannedObject(input, file) {
   if (Array.isArray(input)) {
     return input.flatMap((entry) => recordsFromScannedObject(entry, file));
   }
-  if (!input || typeof input !== "object") return [];
-  const record = asRecord(input);
+  if (!isRecord(input)) return [];
+  const record = input;
   const payload = asRecord(record.payload);
 
   const messages = Array.isArray(record.messages)
@@ -1464,42 +1456,30 @@ async function readUsageRecords(
   ignoreMissing,
   onUnrecognized,
 ) {
-  let malformedLines = 0;
   let invalidLines = 0;
-  let overlongLines = 0;
+  const reader = createJsonlObjectReader();
 
   for await (const boundedLine of readDiagnosedLines(file, (error) => {
     if (!(ignoreMissing && asRecord(error).code === "ENOENT")) {
       recordReadFailure(diagnostics, file, error);
     }
   })) {
-    if (boundedLine.overlong) {
-      overlongLines += 1;
-      continue;
-    }
-    const line = boundedLine.line || "";
-    if (!line) continue;
-    let parsed;
-    try {
-      parsed = JSON.parse(line);
-    } catch {
-      malformedLines += 1;
-      continue;
-    }
-    const record = normalizeUsageRecord(parsed);
+    const json = reader.readLine(boundedLine);
+    if (!json) continue;
+    const record = normalizeUsageRecord(json);
     if (!record) invalidLines += 1;
     else if ("unrecognizedSkill" in record) onUnrecognized?.(record);
     else onRecord(record);
   }
 
-  recordSkippedLines(diagnostics, file, overlongLines, "overlong JSONL");
-  recordSkippedLines(diagnostics, file, malformedLines, "malformed JSONL");
+  reader.reportSkipped((count, reason) =>
+    recordSkippedLines(diagnostics, file, count, reason),
+  );
   recordSkippedLines(diagnostics, file, invalidLines, "invalid usage record");
 }
 
-/** @param {unknown} value @returns {UsageRecord | UnrecognizedUsageRecord | null} */
-function normalizeUsageRecord(value) {
-  const record = asRecord(value);
+/** @param {Record<string, unknown>} record @returns {UsageRecord | UnrecognizedUsageRecord | null} */
+function normalizeUsageRecord(record) {
   const kind = record.kind === "tool" ? "tool" : "explicit";
   /** @type {Omit<UsageRecord, "skill">} */
   const fields = {
