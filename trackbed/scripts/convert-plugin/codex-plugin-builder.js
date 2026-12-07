@@ -111,6 +111,46 @@ async function assertEmptyOutputRoot(outputRoot) {
   }
 }
 
+/**
+ * Allow replacement or removal of absent and empty directories. A populated
+ * directory must match the marketplace, plugin, and current marker version.
+ *
+ * @param {string} marketplaceRoot
+ * @param {CodexPluginPackage} codexPlugin
+ */
+async function assertReplaceableMarketplaceRoot(marketplaceRoot, codexPlugin) {
+  let entries;
+  try {
+    entries = await fs.readdir(marketplaceRoot);
+  } catch (error) {
+    if (filesystemErrorCode(error) === "ENOENT") return;
+    throw error;
+  }
+  if (entries.length === 0) return;
+  const refusal = `Refusing to replace ${marketplaceRoot}: ownership could not be verified for ${codexPlugin.marketplaceName}. For an older install, remove its Codex marketplace registration and move its generated directory aside before retrying.`;
+  let metadataPath = path.join(marketplaceRoot, MARKETPLACE_MANIFEST);
+  let manifest;
+  let ownership;
+  try {
+    manifest = JSON.parse(await readText(metadataPath));
+    metadataPath = path.join(marketplaceRoot, OWNERSHIP_MARKER);
+    ownership = JSON.parse(await readText(metadataPath));
+  } catch (error) {
+    throw new Error(`${refusal} Could not read ${metadataPath}`, {
+      cause: error,
+    });
+  }
+  const owned =
+    ownership?.generatedBy === OWNERSHIP_GENERATOR &&
+    ownership?.markerVersion === OWNERSHIP_MARKER_VERSION &&
+    ownership?.marketplaceName === codexPlugin.marketplaceName &&
+    ownership?.pluginName === codexPlugin.name &&
+    typeof ownership?.pluginVersion === "string";
+  if (!owned || manifest?.name !== codexPlugin.marketplaceName) {
+    throw new Error(refusal);
+  }
+}
+
 /** @param {string} pluginRoot @param {CodexBundle} bundle */
 async function writeSkills(pluginRoot, bundle) {
   const skillsRoot = path.join(pluginRoot, "skills");
@@ -332,8 +372,6 @@ function marketplaceManifest(codexPlugin) {
 }
 
 module.exports = {
-  MARKETPLACE_MANIFEST,
-  OWNERSHIP_MARKER,
-  OWNERSHIP_GENERATOR,
+  assertReplaceableMarketplaceRoot,
   buildCodexMarketplace,
 };

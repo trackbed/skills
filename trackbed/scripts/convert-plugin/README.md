@@ -11,7 +11,7 @@ This directory contains the implementation behind `scripts/convert-plugin.js`. T
 | `codex-transformer.js` | Converts Claude components into a Codex bundle, describes the native plugin package, and supplies the Markdown rewrite used during the build. |
 | `ask-user-question-parser.js` | Parses and rewrites structured `AskUserQuestion` prompt blocks into direct-chat instructions. |
 | `codex-runtime.json` | Lists the shared runtime files and directories to package. `executableFiles` and `dereferenceFiles` are relative to their listed directory. The converter follows symlinks at `dereferenceFiles` paths. |
-| `codex-plugin-builder.js` | Writes the marketplace tree: `marketplace.json`, `.codex-plugin/plugin.json`, skills, shared runtime helpers, and bootstrapped hooks. |
+| `codex-plugin-builder.js` | Writes the marketplace tree and verifies ownership of nonempty directories before the CLI replaces or removes them. |
 | `codex-shared-scripts.js` | Builds the plugin cache root expression and rewrites `CLAUDE_PLUGIN_ROOT` references in converted Markdown. |
 | `codex-markdown-resources.js` | Walks source directories and applies the bundle's rewrite to the corresponding copied Markdown files. |
 | `codex-cli.js` | Runs the Codex CLI to register the marketplace, install the plugin, verify the reported install path, and remove both again. |

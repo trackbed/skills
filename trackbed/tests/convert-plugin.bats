@@ -436,6 +436,49 @@ plugin add trackbed@trackbed --json" ]
 	[ -f "$marketplace_root/.agents/plugins/marketplace.json" ]
 }
 
+@test "replacement and uninstall use the builder's marker version" {
+	require_node
+	local isolated="$TMP_DIR/isolated"
+	local fixture="$TMP_DIR/fixture"
+	local marketplace="$TMP_DIR/marketplace"
+	local marker="$marketplace/.trackbed-plugin-marketplace.json"
+	local -a plugin_args=("$fixture" --marketplace-dir "$marketplace" --codex-home "$CODEX_HOME_DIR")
+	local yaml_dir
+	yaml_dir="$(resolve_node_package_dir yaml)"
+	create_isolated_converter "$isolated"
+	cp -R "$REPO_ROOT/scripts/convert-plugin" "$isolated/scripts/"
+	ln -s "$REPO_ROOT/scripts/schemas" "$isolated/scripts/schemas"
+	mkdir -p "$isolated/node_modules"
+	ln -s "$yaml_dir" "$isolated/node_modules/yaml"
+
+	sed -E 's/^const OWNERSHIP_MARKER_VERSION = [0-9]+;/const OWNERSHIP_MARKER_VERSION = 42;/' \
+		"$REPO_ROOT/scripts/convert-plugin/codex-plugin-builder.js" \
+		>"$isolated/scripts/convert-plugin/codex-plugin-builder.js"
+	SCRIPT="$isolated/scripts/convert-plugin.js"
+
+	mkdir -p "$fixture/.claude-plugin"
+	printf '%s\n' '{"name":"fixture","version":"1.0.0"}' >"$fixture/.claude-plugin/plugin.json"
+	run node "$SCRIPT" build "$fixture" --out "$marketplace"
+	[ "$status" -eq 0 ]
+	jq -e '.markerVersion == 42' "$marker"
+	run_with_fake_codex node "$SCRIPT" install "${plugin_args[@]}"
+	[ "$status" -eq 0 ]
+
+	cp "$marker" "$TMP_DIR/valid-marker.json"
+	cp "$FAKE_LOG" "$TMP_DIR/codex-before-uninstall.log"
+	jq '.markerVersion += 1' "$TMP_DIR/valid-marker.json" >"$marker"
+	run_with_fake_codex node "$SCRIPT" uninstall "${plugin_args[@]}"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"ownership could not be verified"* ]] || false
+	jq -e '.markerVersion == 43' "$marker"
+	cmp "$FAKE_LOG" "$TMP_DIR/codex-before-uninstall.log"
+
+	cp "$TMP_DIR/valid-marker.json" "$marker"
+	run_with_fake_codex node "$SCRIPT" uninstall "${plugin_args[@]}"
+	[ "$status" -eq 0 ]
+	[ ! -e "$marketplace" ]
+}
+
 @test "installer refuses a marketplace with the pre-1.0.0 ownership marker" {
 	require_node
 	install_repo_plugin
