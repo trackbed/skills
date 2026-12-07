@@ -349,7 +349,7 @@ class CreationDetectionTest(unittest.TestCase):
     def test_detects_pull_request_creation(self) -> None:
         for command, expected in self.CASES.items():
             with self.subTest(command):
-                self.assertEqual(guard_pr_create.creates_pull_request(command), expected)
+                self.assertEqual(guard_pr_create.creation_start(command) is not None, expected)
 
 
 if __name__ == "__main__":

@@ -154,25 +154,6 @@ def check_text_contracts(context: LintContext) -> CheckResult:
     return result
 
 
-def check_text_contract_inventory(
-    context: LintContext,
-    name: str,
-    registered_paths: list[str],
-    inventory: object,
-) -> CheckResult:
-    result = CheckResult()
-    normalized = _normalize_text_contract_inventory(name, inventory, result.failures)
-    if normalized is None:
-        return result
-    return _check_text_contract_inventory(
-        context,
-        name,
-        tuple(registered_paths),
-        normalized,
-        _TextContractCache(),
-    )
-
-
 def _normalize_text_contract_inventory(
     name: str, inventory: object, failures: list[str]
 ) -> TextContractInventory | None:
