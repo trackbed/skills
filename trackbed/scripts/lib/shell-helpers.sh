@@ -161,6 +161,45 @@ sys.stdout.write("\n")
 ' "$@"
 }
 
+# Initialize the action and check Python before a helper can change the repository.
+setup_json_action() {
+  JSON_ACTION_PYTHON_ERROR="python3 is required for $1 helper output."
+  JSON_ACTION=${2-}
+  command -v python3 > /dev/null || {
+    echo "$JSON_ACTION_PYTHON_ERROR" >&2
+    exit 1
+  }
+}
+
+json_action_emit() {
+  emit_json_object "$JSON_ACTION_PYTHON_ERROR" "$@"
+}
+
+json_action_stop() {
+  json_action_emit str:status error str:message "$1"
+  exit 1
+}
+
+json_action_run() {
+  local output
+  output=$("$@") || json_action_stop "Helper action '$JSON_ACTION' failed. See the command diagnostics."
+  printf '%s\0' "$output" | json_action_emit str:status ok stdin:output ""
+}
+
+json_action_read_stack() {
+  local resolved
+  resolved=$("$1/scripts/resolve-stack-membership.sh") || json_action_stop "$2"
+  # The packaged resolver emits Bash-quoted assignments.
+  eval "$resolved"
+}
+
+json_action_emit_stack() {
+  json_action_read_stack "$@"
+  json_action_emit str:status ok str:membership "$STACK_MEMBERSHIP" \
+    str:cli_supported "$STACK_CLI_SUPPORTED" str:cli_available "$STACK_CLI_AVAILABLE" \
+    str:pr_number "$STACK_PR_NUMBER" str:number "$STACK_NUMBER"
+}
+
 # read_json_string_fields <missing-python-message> <malformed-json-message> \
 #   <subject-label> <output-mode> <field>[:list]...
 #
