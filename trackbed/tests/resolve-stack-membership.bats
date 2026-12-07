@@ -233,6 +233,28 @@ load_assignments() {
 	[ "$STACK_NUMBER" = "41" ]
 }
 
+@test "fixup and commit recreation report the same stack fields" {
+	export MOCK_PR_NUMBER=17
+	export MOCK_STACK_NUMBER=41
+
+	local helper
+	for helper in \
+		"$REPO_ROOT/skills/git:fixup/scripts/fixup.sh" \
+		"$REPO_ROOT/skills/git:recreate-commits/scripts/recreate.sh"; do
+		run "$helper" stack
+
+		[ "$status" -eq 0 ]
+		jq -e '. == {
+			status: "ok",
+			membership: "remote",
+			cli_supported: "1",
+			cli_available: "1",
+			pr_number: "17",
+			number: "41"
+		}' <<<"$output"
+	done
+}
+
 @test "an old gh-stack still resolves an unstacked branch with an upgrade warning" {
 	for version in 0.0.8 0.2.1; do
 		export MOCK_EXTENSION_VERSION="$version"
