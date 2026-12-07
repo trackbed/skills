@@ -491,10 +491,7 @@ def generate_changelog(
 
     # Get previous version for compare link
     prev_version = updater.get_previous_version()
-    if prev_version:
-        prev_tag = f"v{prev_version}"
-    else:
-        prev_tag = last_tag
+    prev_tag = f"v{prev_version}" if prev_version else last_tag
 
     # Format content
     version_section = generator.format_version_section(version, entries)

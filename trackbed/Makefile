@@ -81,8 +81,6 @@ lint-python: check-python-deps check-ruff-deps typecheck-python
 
 typecheck-python: check-python-deps check-mypy-deps
 	@files=$$($(COVERAGE_GATE) inventory --list) || exit $$?; \
-		ratchets=$$(sed -n 's/^\[mypy-\(.*\)\]$$/\1/p' "$(PYTHON_MYPY_CONFIG)" | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $$0 }'); \
-		if test -n "$$ratchets"; then echo "mypy ratchet exceptions (owner: repository maintainers): $$ratchets"; fi; \
 		cd "$(ROOT_DIR)" && "$(MYPY)" --config-file "$(PLUGIN_REL)/$(PYTHON_MYPY_CONFIG)" $$files
 
 check-python-static-inventory: check-python-deps

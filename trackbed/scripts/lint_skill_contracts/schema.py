@@ -10,7 +10,7 @@ from .registry_types import Registry
 DEFAULT_CONTRACT_SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schemas" / "skill-contracts.json"
 
 
-def load_contract_schema_file(path: Path) -> dict[str, Any]:
+def load_contract_schema_file(path: Path) -> object:
     return json.loads(path.read_text(encoding="utf-8"))
 
 

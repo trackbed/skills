@@ -25,7 +25,7 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from changelog import (
     ChangelogHistoryError,
@@ -62,7 +62,7 @@ def read_version(path: Path) -> str:
     """Read version from a JSON file."""
     with open(path) as f:
         data = json.load(f)
-    return data["version"]
+    return cast(str, data["version"])
 
 
 def get_current_version(repo_root: Path) -> str:
@@ -337,6 +337,7 @@ def print_manual_recovery(git_root: Path, snapshot: ReleaseStateSnapshot) -> Non
     print("    " + _shell_command(["rm", "-rf", "--", snapshot.index_path]))
     if snapshot.head is not None:
         print("    " + _shell_command(["git", "-C", git_root, "reset", "--mixed", snapshot.head]))
+        checkout: list[str | Path]
         if snapshot.branch is None:
             checkout = ["git", "-C", git_root, "checkout", "--detach", snapshot.head]
         else:
@@ -373,8 +374,10 @@ def restore_release_state(
         current_branch = get_current_git_branch(git_root)
         if snapshot.branch is not None and current_branch != snapshot.branch:
             command_outcomes.append(_retry_recovery_command(git_root, ["checkout", snapshot.branch]))
-        elif snapshot.branch is None and (
-            current_branch is not None or get_current_git_head(git_root) != snapshot.head
+        elif (
+            snapshot.branch is None
+            and snapshot.head is not None
+            and (current_branch is not None or get_current_git_head(git_root) != snapshot.head)
         ):
             command_outcomes.append(_retry_recovery_command(git_root, ["checkout", "--detach", snapshot.head]))
 
@@ -386,7 +389,8 @@ def restore_release_state(
 
     try:
         state_matches = file_operations_ok and (
-            get_current_git_branch(git_root) == snapshot.branch
+            snapshot.head is not None
+            and get_current_git_branch(git_root) == snapshot.branch
             and get_current_git_head(git_root) == snapshot.head
             and (snapshot.index_path.read_bytes() if snapshot.index_path.exists() else None) == snapshot.index_contents
             and _files_match_snapshot(snapshot.files)
@@ -711,11 +715,8 @@ def main() -> int:
     except ReleasePreflightError as exc:
         restored = restore_failed_release(release_snapshot, scope="files")
         message = f"Release preflight refused: {exc}"
-    except ChangelogSectionError as exc:
+    except (ChangelogSectionError, ChangelogHistoryError) as exc:
         restored = restore_failed_release(release_snapshot, scope="files")
-        message = f"Release changelog generation failed: {exc}"
-    except ChangelogHistoryError as exc:
-        restored = restore_failed_release(release_snapshot, scope="release")
         message = f"Release changelog generation failed: {exc}"
     except subprocess.CalledProcessError as exc:
         restored = restore_failed_release(release_snapshot, scope="release")
