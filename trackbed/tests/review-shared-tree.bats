@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 load 'test_helper/common'
+bats_require_minimum_version 1.5.0
 
 setup() {
   REPO_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -10,10 +11,11 @@ setup() {
   TEAM_MODE="$REPO_DIR/skills/pr:code-review/references/team-mode.md"
   TEMPLATE="$REPO_DIR/skills/pr:code-review/references/output-template.md"
   PRODUCT_SKILL="$REPO_DIR/skills/pr:product-review/SKILL.md"
-  PRODUCT_DISCIPLINE="$REPO_DIR/skills/pr:product-review/references/shared-working-tree.md"
+  SHARED_TREE="$REPO_DIR/shared/pr-review/references/shared-working-tree.md"
   PRODUCT_TEAM_MODE="$REPO_DIR/skills/pr:product-review/references/team-mode.md"
   PRODUCT_TEMPLATE="$REPO_DIR/skills/pr:product-review/assets/product-review-report-format.md"
   TMP_DIR="$(mktemp -d)"
+  BASELINE="$TMP_DIR/baseline"
   WORK="$TMP_DIR/work"
   init_test_git_repo "$WORK"
   cd "$WORK"
@@ -84,6 +86,7 @@ EOF
 
 @test "fingerprint fails without metadata when either path collection command fails" {
   local failing_command fake_bin real_git
+  "$FINGERPRINT" capture > "$BASELINE"
   fake_bin="$TMP_DIR/bin"
   real_git="$(command -v git)"
   mkdir -p "$fake_bin"
@@ -103,6 +106,11 @@ EOF
     [ "$status" -eq 1 ]
     [[ "$output" == *"could not capture working-tree paths"* ]] || false
     [[ "$output" != *$'@head\t'* ]] || false
+
+    run env FAIL_COMMAND="$failing_command" REAL_GIT="$real_git" PATH="$fake_bin:$PATH" "$FINGERPRINT" compare "$BASELINE"
+
+    [ "$status" -eq 2 ]
+    [ "$output" = "review-tree-fingerprint.sh: could not capture working-tree paths" ]
   done
 }
 
@@ -183,78 +191,114 @@ EOF
   [[ "$output" == *"not inside a git working tree"* ]] || false
 }
 
-@test "review discipline documents the shared working tree constraint" {
-  grep -qF "## Shared working tree" "$DISCIPLINE"
-  grep -qF "**Every spawned reviewer is read-only.**" "$DISCIPLINE"
-  grep -qF "scripts/review-tree-fingerprint.sh" "$DISCIPLINE"
-  grep -qF 'Parse the single `@head<TAB><commit>` metadata record before interpreting any path record.' "$DISCIPLINE"
-  grep -qF "discard all findings from the stale batch" "$DISCIPLINE"
-  grep -qF "Drop any finding whose cited code does not reproduce." "$DISCIPLINE"
-  grep -qF "Never revert or clean them automatically" "$DISCIPLINE"
-  grep -qF "The post-review working-tree manifest matches the pre-launch capture" "$DISCIPLINE"
+@test "explicit capture preserves the default manifest and comparison reports an unchanged tree" {
+  "$FINGERPRINT" capture > "$BASELINE"
+  [ "$(cat "$BASELINE")" = "$("$FINGERPRINT")" ]
+
+  run "$FINGERPRINT" compare "$BASELINE"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
-@test "code review skill loads authoritative safety guidance and checks tree integrity" {
-  grep -qF 'Immediately before launching any standard reviewer, read `references/review-discipline.md`' "$SKILL"
-  grep -qF 'read `references/review-discipline.md` and then `references/team-mode.md`' "$SKILL"
-  grep -qF 'Treat that reference as authoritative; do not reconstruct or abbreviate those contracts' "$SKILL"
-  grep -qF '"${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh" > "$TREE_MANIFEST_BEFORE"' "$SKILL"
-  grep -qF '**Working-tree integrity check.**' "$SKILL"
-  grep -qF 'diff "$TREE_MANIFEST_BEFORE" "$TREE_MANIFEST_AFTER"' "$SKILL"
-  grep -qF 'Compare the `@head` metadata records before deriving `MUTATED_PATHS`' "$SKILL"
-  grep -qF 'stop without writing `REVIEW_OVERVIEW.md`' "$SKILL"
-  grep -qF 'apply the mutation handling in the `Shared working tree` section of `references/review-discipline.md`' "$SKILL"
-  grep -qF "stop without writing \`REVIEW_OVERVIEW.md\` and report the mutation instead" "$SKILL"
-  ! grep -qF 'No reviewer may create, edit, delete, move, or rename files' "$SKILL" || false
-  ! grep -qF 'never revert or clean them' "$SKILL" || false
+@test "comparison reports changed, removed, and new path records" {
+  printf 'first\n' >> tracked.txt
+  printf 'old\n' > 'removed file.txt'
+  "$FINGERPRINT" capture > "$BASELINE"
+  printf 'second\n' >> tracked.txt
+  rm 'removed file.txt'
+  printf 'new\n' > 'new file.txt'
+
+  run --separate-stderr "$FINGERPRINT" compare "$BASELINE"
+  [ "$status" -eq 1 ]
+  [ -z "$stderr" ]
+  [[ "$output" == *$'\ttracked.txt'* ]] || false
+  [[ "$output" == *$'\tremoved file.txt'* ]] || false
+  [[ "$output" == *$'\tnew file.txt'* ]] || false
+  [[ "$output" != *$'@head\t'* ]] || false
 }
 
-@test "team mode carries the same read-only mandate and integrity check" {
-  grep -qF 'Every teammate is **read-only**' "$TEAM_MODE"
-  grep -qF 'Pass the `Shared working tree`, `Reviewer calibration`, `Output markers`, and `Finding schema` sections' "$TEAM_MODE"
-  grep -qF '"${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh" > "$TREE_MANIFEST_BEFORE"' "$TEAM_MODE"
-  grep -qF "**working-tree integrity check**" "$TEAM_MODE"
-  grep -qF "TREE_MANIFEST_AFTER" "$TEAM_MODE"
-  grep -qF 'compare the `@head` metadata records before interpreting path differences' "$TEAM_MODE"
-  grep -qF 'discard every finding from the stale batch' "$TEAM_MODE"
-  ! grep -qF 'no creating, editing, deleting, moving, or renaming files' "$TEAM_MODE" || false
+@test "comparison discards a stale HEAD before diffing paths" {
+  "$FINGERPRINT" capture > "$BASELINE"
+  git commit --allow-empty -m "advance HEAD" > /dev/null
+  printf 'new\n' > changed.txt
+
+  run --separate-stderr "$FINGERPRINT" compare "$BASELINE"
+  [ "$status" -eq 3 ]
+  [ -z "$output" ]
+  [ "$stderr" = "review-tree-fingerprint.sh: HEAD changed since manifest capture" ]
+}
+
+@test "comparison refuses missing, misplaced, malformed, and duplicate HEAD records" {
+  local before invalid
+  before="$("$FINGERPRINT" capture)"
+  for invalid in "" $'absent\tfile\n'"$before" $'@head\tbad' "$before"$'\n'"$before"; do
+    printf '%s\n' "$invalid" > "$BASELINE"
+    run "$FINGERPRINT" compare "$BASELINE"
+    [ "$status" -eq 2 ]
+    [ "$output" = "review-tree-fingerprint.sh: missing, duplicate, or malformed HEAD metadata" ]
+  done
+}
+
+@test "comparison distinguishes an unavailable baseline or failed diff from changed records" {
+  local fake_bin
+  run "$FINGERPRINT" compare "$BASELINE"
+  [ "$status" -eq 2 ]
+
+  "$FINGERPRINT" capture > "$BASELINE"
+  fake_bin="$TMP_DIR/bin"
+  mkdir "$fake_bin"
+  cat > "$fake_bin/diff" <<'EOF'
+#!/usr/bin/env bash
+exit 127
+EOF
+  chmod +x "$fake_bin/diff"
+  run --separate-stderr env PATH="$fake_bin:$PATH" "$FINGERPRINT" compare "$BASELINE"
+  [ "$status" -eq 2 ]
+  [ -z "$output" ]
+  [ "$stderr" = "review-tree-fingerprint.sh: diff failed (exit 127)" ]
+}
+
+@test "the shared reference keeps the reviewer and mutation rules together" {
+  grep -qF "**Every spawned reviewer is read-only.**" "$SHARED_TREE"
+  grep -qF 'Put scratch files in a fresh `mktemp -d` directory outside the repository' "$SHARED_TREE"
+  grep -qF 'Keep screenshots, recordings, and traces in the browser tool' "$SHARED_TREE"
+  grep -qF 'one `@head<TAB><commit>` record' "$SHARED_TREE"
+  grep -qF '`"$TREE_FINGERPRINT" capture > "$TREE_MANIFEST_FILE"`' "$SHARED_TREE"
+  grep -qF '`"$TREE_FINGERPRINT" compare "$TREE_MANIFEST_FILE"`' "$SHARED_TREE"
+  grep -qF 'drop every finding that no longer reproduces' "$SHARED_TREE"
+  grep -qF 'Name the paths in `## Coverage Status`' "$SHARED_TREE"
+  grep -qF 'Leave the files as they are.' "$SHARED_TREE"
+  grep -qF 'If the mutated paths cover most of the review scope, stop without writing `REPORT_NAME`' "$SHARED_TREE"
+  grep -qF 'Discard the entire finding batch, stop without writing `REPORT_NAME`' "$SHARED_TREE"
+}
+
+@test "both review skills pass the shared rules and invoke capture and compare" {
+  local skill
+  for skill in "$SKILL" "$PRODUCT_SKILL"; do
+    grep -qF 'Read `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/shared-working-tree.md`' "$skill"
+    grep -qiE 'pass the shared working-tree reference.*`Reviewer rules`.*to each reviewer' "$skill"
+    grep -qF 'follow `Capture the baseline` in the shared working-tree reference' "$skill"
+    grep -qF 'follow `Compare with the baseline` in the shared working-tree reference' "$skill"
+  done
+  grep -qF '`REPORT_NAME=REVIEW_OVERVIEW.md`' "$SKILL"
+  grep -qF '`REPORT_NAME=PRODUCT_REVIEW_OVERVIEW.md`' "$PRODUCT_SKILL"
+  ! grep -qF '## Shared working tree' "$DISCIPLINE" || false
+  [ ! -e "$REPO_DIR/skills/pr:product-review/references/shared-working-tree.md" ]
+}
+
+@test "both Team Modes reuse the shared capture and integrity checks" {
+  local mode
+  for mode in "$TEAM_MODE" "$PRODUCT_TEAM_MODE"; do
+    grep -qF '`Reviewer rules` to every teammate verbatim' "$mode"
+    grep -qF 'follow `Capture the baseline` in the shared working-tree reference' "$mode"
+    grep -qF '`Compare with the baseline` in the shared working-tree reference' "$mode"
+    grep -qF "Use the same baseline for both checks" "$mode"
+  done
 }
 
 @test "output template can report a mutated working tree" {
   grep -qF "Working tree mutated during review:" "$TEMPLATE"
   grep -qF "or the working tree changed during the review" "$TEMPLATE"
-}
-
-@test "product review documents the shared working tree constraint" {
-  grep -qF "# Shared working tree" "$PRODUCT_DISCIPLINE"
-  grep -qF "**Every spawned reviewer is read-only.**" "$PRODUCT_DISCIPLINE"
-  grep -qF '${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh' "$PRODUCT_DISCIPLINE"
-  grep -qF 'Parse the single `@head<TAB><commit>` metadata record before interpreting any path record.' "$PRODUCT_DISCIPLINE"
-  grep -qF "discard all findings from the stale batch" "$PRODUCT_DISCIPLINE"
-  grep -qF "a screenshot, recording, or trace must not be saved into the repository working tree" "$PRODUCT_DISCIPLINE"
-  grep -qF "Drop any finding whose cited code does not reproduce." "$PRODUCT_DISCIPLINE"
-  grep -qF "Never revert or clean them automatically" "$PRODUCT_DISCIPLINE"
-}
-
-@test "product review skill mandates read-only reviewers and checks tree integrity" {
-  grep -qF 'Read `references/shared-working-tree.md` and instruct every reviewer that it is **read-only**' "$PRODUCT_SKILL"
-  grep -qF '"${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh" > "$TREE_MANIFEST_BEFORE"' "$PRODUCT_SKILL"
-  grep -qF '**Working-tree integrity check.**' "$PRODUCT_SKILL"
-  grep -qF 'diff "$TREE_MANIFEST_BEFORE" "$TREE_MANIFEST_AFTER"' "$PRODUCT_SKILL"
-  grep -qF 'Compare the `@head` metadata records before deriving `MUTATED_PATHS`' "$PRODUCT_SKILL"
-  grep -qF 'stop without writing `PRODUCT_REVIEW_OVERVIEW.md`' "$PRODUCT_SKILL"
-  grep -qF "never save a screenshot, recording, or trace into the repository working tree" "$PRODUCT_SKILL"
-  grep -qF "Parallel reviewers share one working tree" "$PRODUCT_SKILL"
-  grep -qF "stop without writing \`PRODUCT_REVIEW_OVERVIEW.md\` and report the mutation instead" "$PRODUCT_SKILL"
-}
-
-@test "product review team mode carries the same read-only mandate and integrity check" {
-  grep -qF 'Every teammate is **read-only**' "$PRODUCT_TEAM_MODE"
-  grep -qF '"${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh" > "$TREE_MANIFEST_BEFORE"' "$PRODUCT_TEAM_MODE"
-  grep -qF "**working-tree integrity check**" "$PRODUCT_TEAM_MODE"
-  grep -qF "TREE_MANIFEST_AFTER" "$PRODUCT_TEAM_MODE"
-  grep -qF 'compare the `@head` metadata records before interpreting path differences' "$PRODUCT_TEAM_MODE"
-  grep -qF 'discard every finding from the stale batch' "$PRODUCT_TEAM_MODE"
 }
 
 @test "product review report formats can report a mutated working tree" {

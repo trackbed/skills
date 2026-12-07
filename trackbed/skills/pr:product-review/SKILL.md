@@ -30,6 +30,8 @@ Before aggregation, when `DIFF_COMMENTS=true`, `CONDUCTOR_WORKSPACE_ID` is set, 
 
 Run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files PRODUCT_REVIEW_OVERVIEW.md PRODUCT_REVIEW_OVERVIEW.html)" || exit 1` from the project checkout. The helper selects the workspace’s Git-ignored `.context/` in Conductor and the project root otherwise. Write `PRODUCT_REVIEW_OVERVIEW.md` and its optional HTML page in `REPORT_DIR`. Look for the previous report in `REPORT_DIR` first. If absent, check the other location, the project root or its Git-ignored `.context/`. Use a `.context/` copy only when it is a regular, Git-ignored file and neither it nor its parent directory is a symlink. Use these paths in standard and Team Mode.
 
+Read `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/shared-working-tree.md` before routing to standard or Team Mode. Set `REPORT_NAME=PRODUCT_REVIEW_OVERVIEW.md` for that reference and resolve `TREE_FINGERPRINT` to `${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh`.
+
 ## Team Mode
 
 If `$ARGUMENTS` contains `--team`, remove that flag, read `references/team-mode.md`, and follow that workflow instead of the standard workflow below. Pass the remaining arguments through as the team-mode arguments. After its final aggregated audit succeeds, run `Post Conductor Diff Comments` below and then stop. When `VISUAL_REPORT=true`, also run `Write the Visual Report` below before stopping.
@@ -219,42 +221,15 @@ For each applicable agent, launch the reviewer using the platform's agent-invoca
 - When `STACK_CONTEXT` reports `stacked`: the stack context JSON and the `Reviewer rules` section of the stacked Pull Request reference
 - No report threshold: each agent reports every finding with its confidence, and Step 8 applies the threshold
 
-Read `references/shared-working-tree.md` and instruct every reviewer that it is **read-only**. Every reviewer in this audit reads the same working tree, which usually holds uncommitted work, so a file one reviewer edits becomes false evidence for the others and produces fabricated findings that cite real files and real lines. No reviewer may create, edit, delete, move, or rename files, mutate git state, or run a command that rewrites files as a side effect, including formatters, `--fix` linters, codemods, dependency installs, and test runners that update snapshots or golden files. In visual mode, browser evidence stays read-only: never save a screenshot, recording, or trace into the repository working tree. Recommended code changes belong in the finding text; applying them is `/trackbed:pr:resolve-review`'s job.
+Pass the shared working-tree reference's `Reviewer rules` to each reviewer verbatim.
 
-Capture the pre-launch working-tree manifest before any reviewer starts:
-
-```bash
-TREE_MANIFEST_BEFORE=$(mktemp "${TMPDIR:-/tmp}/review-tree.XXXXXX") || {
-  echo "Could not create temporary tree-manifest file; stop." >&2
-  exit 1
-}
-"${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh" > "$TREE_MANIFEST_BEFORE" || {
-  rm -f "$TREE_MANIFEST_BEFORE"
-  echo "Working-tree manifest capture failed; see the message above and stop." >&2
-  exit 1
-}
-```
+Before launching reviewers, follow `Capture the baseline` in the shared working-tree reference.
 
 **Sequential (default):** Launch agents one at a time. Easier to read and act on.
 
-**Parallel (if user passes `--parallel`):** Launch all agents simultaneously. Faster but results come back together. Parallel reviewers share one working tree; the read-only mandate above is what keeps their evidence independent.
+**Parallel (if user passes `--parallel`):** Launch all agents simultaneously. Results come back together.
 
-**Working-tree integrity check.** After every reviewer has returned, before relevance validation, re-capture the manifest and compare:
-
-```bash
-TREE_MANIFEST_AFTER=$(mktemp "${TMPDIR:-/tmp}/review-tree.XXXXXX") || {
-  echo "Could not create temporary tree-manifest file; stop." >&2
-  exit 1
-}
-"${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh" > "$TREE_MANIFEST_AFTER" || {
-  rm -f "$TREE_MANIFEST_BEFORE" "$TREE_MANIFEST_AFTER"
-  echo "Working-tree manifest re-capture failed; see the message above and stop." >&2
-  exit 1
-}
-diff "$TREE_MANIFEST_BEFORE" "$TREE_MANIFEST_AFTER"
-```
-
-Parse both manifests using the record contract in `references/shared-working-tree.md`. Compare the `@head` metadata records before deriving `MUTATED_PATHS`. If the commits differ, discard the complete finding batch, stop without writing `PRODUCT_REVIEW_OVERVIEW.md`, and require a fresh scope capture and audit; do not attribute an unknown concurrent commit or branch switch to a reviewer. Only when the commits match may you compare the remaining path records. An empty path-record `diff` means the tree is intact; continue. Any path-record difference means a reviewer mutated the shared tree: collect those differing paths as `MUTATED_PATHS` and apply the mutation handling in `references/shared-working-tree.md` — re-verify every finding citing a mutated path against the text now on disk, drop the ones that no longer reproduce, report the paths in `## Coverage Status`, and never revert or clean them. If `MUTATED_PATHS` covers most of the audited scope, stop without writing `PRODUCT_REVIEW_OVERVIEW.md` and report the mutation instead.
+**Working-tree integrity check.** After the reviewers return and before relevance validation, follow `Compare with the baseline` in the shared working-tree reference.
 
 **Mode field:** Set `Mode` to `Visual + Code` only when at least one reviewer that completed reports `Browser evidence: yes`; otherwise set `Code-only`, even when an `app_url` was requested. Fill the report's `Visual evidence` field with `app_url` and `VISUAL_SOURCE`, adding `serving checkout unconfirmed` after an `__UNCONFIRMED_OWNER__` result, or `served from <checkout root>` when the user chose a `__FOREIGN_SERVER__` URL. When no reviewer captured browser evidence, write `none` with `VISUAL_SKIP_REASON`, `no app URL requested`, or `reviewers captured no browser evidence`.
 

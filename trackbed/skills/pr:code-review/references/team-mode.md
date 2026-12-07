@@ -54,14 +54,9 @@ Create a multi-agent review session named `pr-review` and use **delegate mode** 
 - **Claude Code:** create an Agent Team.
 - **Codex:** launch equivalent parallel review agents via multi-agent mode.
 
-Every teammate is **read-only** under `references/review-discipline.md`. Pass the `Shared working tree`, `Reviewer calibration`, `Output markers`, and `Finding schema` sections from that reference to every teammate verbatim; do not reconstruct or abbreviate them here.
+Pass the shared working-tree reference's `Reviewer rules` to every teammate verbatim. Also pass the `Reviewer calibration`, `Output markers`, and `Finding schema` sections of `references/review-discipline.md` verbatim.
 
-Capture the pre-spawn working-tree manifest before creating the session, using the same command as `/trackbed:pr:code-review` Step 7:
-
-```bash
-TREE_MANIFEST_BEFORE=$(mktemp "${TMPDIR:-/tmp}/review-tree.XXXXXX") || exit 1
-"${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh" > "$TREE_MANIFEST_BEFORE" || exit 1
-```
+Before creating the team, follow `Capture the baseline` in the shared working-tree reference.
 
 Spawn teammates based on applicable review aspects. Each teammate receives:
 
@@ -152,7 +147,7 @@ While teammates work:
 
 ### Step 5: Collect and Aggregate Results
 
-After all tasks complete, gather the findings from every teammate, then run the **working-tree integrity check** before anything downstream consumes them. Re-capture the manifest into `TREE_MANIFEST_AFTER` with `"${CLAUDE_PLUGIN_ROOT}/scripts/review-tree-fingerprint.sh"` and compare it with `TREE_MANIFEST_BEFORE` from Step 2. Under the record contract in `references/review-discipline.md`, compare the `@head` metadata records before interpreting path differences. If the captured commits differ, discard every finding from the stale batch, abandon the review without writing `REVIEW_OVERVIEW.md`, and require a fresh scope capture and complete team review; do not derive mutated paths or attribute an unknown concurrent commit to a teammate. Only with equal commits may you remove the metadata and diff the path records. An empty path-record diff means the tree is intact. Otherwise apply the same handling as `/trackbed:pr:code-review` Step 7: re-read the differing paths from disk, re-verify every finding citing them, drop the findings that no longer reproduce, name the mutated paths in `## Coverage Status`, never revert them, and abandon the review without writing `REVIEW_OVERVIEW.md` if the mutated paths cover most of the review scope. In team mode, also name the teammate whose task window contains the path mutation when the task log makes that attributable.
+Follow `Compare with the baseline` in the shared working-tree reference before starting the relevance validator, as directed in Step 3. Repeat the **working-tree integrity check** after all tasks complete and before aggregation. Use the same baseline for both checks.
 
 Then aggregate:
 
