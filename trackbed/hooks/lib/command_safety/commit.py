@@ -140,10 +140,24 @@ def commit_selection_error(detail: str) -> CommitContext:
 
 
 def parse_commit_selection(args: list[str]) -> CommitContext:
-    explicit_modes: list[CommitSelectionMode] = []
-    pathspecs: list[str] = []
-    pathspec_from_file: Optional[str] = None
-    pathspec_file_nul = False
+    scanned = _scan_commit_options(args)
+    if isinstance(scanned, str):
+        return commit_selection_error(scanned)
+    return _validate_commit_selection(scanned)
+
+
+class _CommitOptions:
+    __slots__ = ("explicit_modes", "pathspecs", "pathspec_from_file", "pathspec_file_nul")
+
+    def __init__(self) -> None:
+        self.explicit_modes: set[CommitSelectionMode] = set()
+        self.pathspecs: list[str] = []
+        self.pathspec_from_file: Optional[str] = None
+        self.pathspec_file_nul = False
+
+
+def _scan_commit_options(args: list[str]) -> _CommitOptions | str:
+    options = _CommitOptions()
     after_separator = False
     idx = 0
 
@@ -155,12 +169,12 @@ def parse_commit_selection(args: list[str]) -> CommitContext:
         redirection_tokens = _redirection_token_count(args, idx)
         if redirection_tokens:
             if redirection_tokens == 1 and _is_bare_redirection(arg):
-                return commit_selection_error(f"redirection {arg} has no target.")
+                return f"redirection {arg} has no target."
             idx += redirection_tokens
             continue
 
         if after_separator:
-            pathspecs.append(arg)
+            options.pathspecs.append(arg)
             idx += 1
             continue
 
@@ -170,42 +184,37 @@ def parse_commit_selection(args: list[str]) -> CommitContext:
             continue
 
         if arg in {"--patch", "--interactive"}:
-            return commit_selection_error(
-                "--patch and --interactive cannot be modeled without running an interactive staging session."
-            )
+            return "--patch and --interactive cannot be modeled without running an interactive staging session."
 
         explicit_mode = COMMIT_SELECTION_LONG_MODES.get(arg)
         if explicit_mode is not None:
-            explicit_modes.append(explicit_mode)
+            options.explicit_modes.add(explicit_mode)
             idx += 1
             continue
 
-        if arg in {"--no-all", "--no-include", "--no-only"}:
-            return commit_selection_error(f"{arg} content-selection negation is unsupported.")
+        if arg in {"--no-all", "--no-include", "--no-only", "--no-pathspec-from-file", "--no-pathspec-file-nul"}:
+            return f"{arg} content-selection negation is unsupported."
 
         if arg == "--pathspec-from-file":
             if idx + 1 >= len(args):
-                return commit_selection_error("--pathspec-from-file is missing its file.")
-            pathspec_from_file = args[idx + 1]
+                return "--pathspec-from-file is missing its file."
+            options.pathspec_from_file = args[idx + 1]
             idx += 2
             continue
 
         if arg.startswith("--pathspec-from-file="):
-            pathspec_from_file = arg.split("=", 1)[1]
+            options.pathspec_from_file = arg.split("=", 1)[1]
             idx += 1
             continue
 
         if arg == "--pathspec-file-nul":
-            pathspec_file_nul = True
+            options.pathspec_file_nul = True
             idx += 1
             continue
 
-        if arg in {"--no-pathspec-from-file", "--no-pathspec-file-nul"}:
-            return commit_selection_error(f"{arg} content-selection negation is unsupported.")
-
         if arg in COMMIT_SELECTION_LONG_OPTIONS_WITH_VALUE:
             if idx + 1 >= len(args):
-                return commit_selection_error(f"{arg} is missing its value.")
+                return f"{arg} is missing its value."
             idx += 2
             continue
 
@@ -224,25 +233,23 @@ def parse_commit_selection(args: list[str]) -> CommitContext:
             continue
 
         if arg.startswith("--"):
-            return commit_selection_error(f"unrecognized commit option {arg}.")
+            return f"unrecognized commit option {arg}."
 
         if arg.startswith("-") and arg != "-":
             cluster = arg[1:]
             consume_next = False
             for position, letter in enumerate(cluster):
                 if letter == "a":
-                    explicit_modes.append("all")
+                    options.explicit_modes.add("all")
                     continue
                 if letter == "i":
-                    explicit_modes.append("include")
+                    options.explicit_modes.add("include")
                     continue
                 if letter == "o":
-                    explicit_modes.append("only")
+                    options.explicit_modes.add("only")
                     continue
                 if letter == "p":
-                    return commit_selection_error(
-                        "-p cannot be modeled without running an interactive staging session."
-                    )
+                    return "-p cannot be modeled without running an interactive staging session."
                 if letter in COMMIT_SELECTION_SHORT_OPTIONS_WITH_VALUE:
                     consume_next = position == len(cluster) - 1
                     break
@@ -250,21 +257,25 @@ def parse_commit_selection(args: list[str]) -> CommitContext:
                     break
             if consume_next:
                 if idx + 1 >= len(args):
-                    return commit_selection_error(f"-{cluster[-1]} is missing its value.")
+                    return f"-{cluster[-1]} is missing its value."
                 idx += 2
             else:
                 idx += 1
             continue
 
-        pathspecs.append(arg)
+        options.pathspecs.append(arg)
         idx += 1
+    return options
 
-    distinct_modes = set(explicit_modes)
-    if len(distinct_modes) > 1:
+
+def _validate_commit_selection(options: _CommitOptions) -> CommitContext:
+    pathspecs = options.pathspecs
+    pathspec_from_file = options.pathspec_from_file
+    if len(options.explicit_modes) > 1:
         return commit_selection_error("conflicting --all, --include, and --only modes are unsupported.")
     if pathspec_from_file is not None and pathspecs:
         return commit_selection_error("--pathspec-from-file cannot be combined with command-line pathspecs.")
-    if pathspec_file_nul and pathspec_from_file is None:
+    if options.pathspec_file_nul and pathspec_from_file is None:
         return commit_selection_error("--pathspec-file-nul requires --pathspec-from-file.")
     if pathspec_from_file == "":
         return commit_selection_error("--pathspec-from-file is missing its file.")
@@ -277,14 +288,10 @@ def parse_commit_selection(args: list[str]) -> CommitContext:
     ):
         return commit_selection_error("command substitution in a pathspec cannot be replayed safely.")
 
-    selection_mode = (
-        next(iter(distinct_modes))
-        if distinct_modes
-        else "only"
-        if pathspecs or pathspec_from_file is not None
-        else "index"
-    )
-    if selection_mode == "all" and (pathspecs or pathspec_from_file is not None):
+    has_pathspecs = bool(pathspecs) or pathspec_from_file is not None
+    default_mode: CommitSelectionMode = "only" if has_pathspecs else "index"
+    selection_mode = next(iter(options.explicit_modes), default_mode)
+    if selection_mode == "all" and has_pathspecs:
         return commit_selection_error("--all cannot be combined with pathspec selection.")
     if selection_mode == "index":
         return {}
@@ -295,17 +302,64 @@ def parse_commit_selection(args: list[str]) -> CommitContext:
     }
     if pathspec_from_file is not None:
         selection["pathspec_from_file"] = pathspec_from_file
-        selection["pathspec_file_nul"] = pathspec_file_nul
+        selection["pathspec_file_nul"] = options.pathspec_file_nul
     return selection
 
 
-def unset_replay_env(git_env: list[str], key: str) -> None:
-    git_env[:] = [assignment for assignment in git_env if assignment.split("=", 1)[0] != key]
+def _unset_replay_env(assignments: list[str], key: str) -> None:
+    assignments[:] = [assignment for assignment in assignments if assignment.split("=", 1)[0] != key]
 
 
-def set_replay_env(git_env: list[str], key: str, value: str) -> None:
-    unset_replay_env(git_env, key)
-    git_env.append(f"{key}={value}")
+def _set_replay_env(assignments: list[str], key: str, value: str) -> None:
+    _unset_replay_env(assignments, key)
+    assignments.append(f"{key}={value}")
+
+
+def _lookup_replay_env(assignments: list[str], key: str) -> Optional[str]:
+    for assignment in assignments:
+        assignment_key, _, assignment_value = assignment.partition("=")
+        if assignment_key == key:
+            return assignment_value
+    return None
+
+
+class _ReplayEnvironment:
+    """Track the command environment and the shell state that can outlive it."""
+
+    __slots__ = ("command_env", "exported_env", "shell_vars")
+
+    def __init__(self, git_env: list[str], shell_git_vars: list[str]) -> None:
+        self.command_env = list(git_env)
+        self.exported_env = list(git_env)
+        self.shell_vars = list(shell_git_vars)
+
+    def assign_shell_vars(self, assignments: list[str]) -> None:
+        for assignment in assignments:
+            key, value = assignment.split("=", 1)
+            if key in COMMIT_REPLAY_ENV_VARS:
+                _set_replay_env(self.shell_vars, key, value)
+
+    def export(self, token: str) -> None:
+        key, separator, value = token.partition("=")
+        if separator:
+            if key not in COMMIT_REPLAY_ENV_VARS:
+                return
+            _set_replay_env(self.shell_vars, key, value)
+        else:
+            existing_value = _lookup_replay_env(self.shell_vars, key)
+            if existing_value is None:
+                return
+            value = existing_value
+        _set_replay_env(self.exported_env, key, value)
+        _set_replay_env(self.command_env, key, value)
+
+    def unexport(self, key: str) -> None:
+        _unset_replay_env(self.exported_env, key)
+        _unset_replay_env(self.command_env, key)
+
+    def unset(self, key: str) -> None:
+        _unset_replay_env(self.shell_vars, key)
+        self.unexport(key)
 
 
 def inherited_replay_env_from_process() -> list[str]:
@@ -431,21 +485,7 @@ def parse_commit_contexts(
     return contexts
 
 
-def lookup_replay_env(assignments: list[str], key: str) -> Optional[str]:
-    for assignment in assignments:
-        assignment_key, _, assignment_value = assignment.partition("=")
-        if assignment_key == key:
-            return assignment_value
-    return None
-
-
-def _apply_export(
-    tokens: list[str],
-    idx: int,
-    git_env: list[str],
-    shell_git_env: list[str],
-    shell_git_vars: list[str],
-) -> int:
+def _apply_export(tokens: list[str], idx: int, replay_env: _ReplayEnvironment) -> int:
     idx += 1
     while idx < len(tokens):
         token = tokens[idx]
@@ -454,28 +494,15 @@ def _apply_export(
             break
         if token == "-n":
             if idx + 1 < len(tokens):
-                unset_replay_env(shell_git_env, tokens[idx + 1])
-                unset_replay_env(git_env, tokens[idx + 1])
+                replay_env.unexport(tokens[idx + 1])
             idx += 2
             continue
-        if token.startswith("-n") and token != "-n":
-            unset_replay_env(shell_git_env, token[2:])
-            unset_replay_env(git_env, token[2:])
+        if token.startswith("-n"):
+            replay_env.unexport(token[2:])
             idx += 1
             continue
-        if _is_assignment(token):
-            key, value = token.split("=", 1)
-            if key in COMMIT_REPLAY_ENV_VARS:
-                set_replay_env(shell_git_vars, key, value)
-                set_replay_env(shell_git_env, key, value)
-                set_replay_env(git_env, key, value)
-            idx += 1
-            continue
-        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", token):
-            exported_value = lookup_replay_env(shell_git_vars, token)
-            if exported_value is not None:
-                set_replay_env(shell_git_env, token, exported_value)
-                set_replay_env(git_env, token, exported_value)
+        if _is_assignment(token) or re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", token):
+            replay_env.export(token)
             idx += 1
             continue
         if token.startswith("-"):
@@ -485,13 +512,7 @@ def _apply_export(
     return idx
 
 
-def _apply_unset(
-    tokens: list[str],
-    idx: int,
-    git_env: list[str],
-    shell_git_env: list[str],
-    shell_git_vars: list[str],
-) -> int:
+def _apply_unset(tokens: list[str], idx: int, replay_env: _ReplayEnvironment) -> int:
     unset_targets_variables = True
     idx += 1
     while idx < len(tokens):
@@ -516,9 +537,7 @@ def _apply_unset(
             idx += 1
             continue
         if unset_targets_variables:
-            unset_replay_env(shell_git_vars, token)
-            unset_replay_env(shell_git_env, token)
-            unset_replay_env(git_env, token)
+            replay_env.unset(token)
         idx += 1
     return idx
 
@@ -597,13 +616,8 @@ def parse_commit_segment(
     depth: int = 0,
 ) -> CommitSegmentResult:
     idx = 0
-    inherited_git_env = git_env
-    inherited_shell_git_vars = shell_git_vars
-    shell_git_env = list(git_env)
-    git_env = list(git_env)
-    shell_git_vars = list(shell_git_vars)
+    replay_env = _ReplayEnvironment(git_env, shell_git_vars)
     shell_env_persists = True
-    pending_shell_git_vars: list[str] = []
 
     while idx < len(tokens) and tokens[idx] in SHELL_KEYWORDS_WITH_SUBSHELL_CLOSE:
         if tokens[idx] == "(":
@@ -612,35 +626,31 @@ def parse_commit_segment(
 
     assignment_start = idx
     while idx < len(tokens) and _is_assignment(tokens[idx]):
-        key, value = tokens[idx].split("=", 1)
-        if key in COMMIT_REPLAY_ENV_VARS:
-            set_replay_env(git_env, key, value)
-            set_replay_env(pending_shell_git_vars, key, value)
         idx += 1
 
-    segment_has_command = idx < len(tokens)
     normalized = normalize_command_prefix(
-        tokens[idx:],
-        inherited_environment=git_env,
+        tokens[assignment_start:],
+        inherited_environment=replay_env.command_env,
         inherited_repository_modifiers=list(git_args),
         shell_keywords_allowed=idx == assignment_start,
     )
-    git_env = _filter_environment_assignments(normalized.environment, COMMIT_REPLAY_ENV_VARS)
+    executable = normalized.executable
+    if idx == len(tokens) or (
+        normalized.shell_builtins_allowed and executable is not None and _basename_no_unescape(executable) == "export"
+    ):
+        replay_env.assign_shell_vars(tokens[assignment_start:idx])
+    replay_env.command_env = _filter_environment_assignments(normalized.environment, COMMIT_REPLAY_ENV_VARS)
     git_args = normalized.repository_modifiers
-    tokens = [normalized.executable, *normalized.arguments] if normalized.executable is not None else []
+    tokens = [executable, *normalized.arguments] if executable is not None else []
 
     def finish(contexts: list[CommitContext]) -> CommitSegmentResult:
         return CommitSegmentResult(
             contexts=contexts,
-            persisted_git_env=shell_git_env if shell_env_persists else inherited_git_env[:],
-            persisted_shell_git_vars=shell_git_vars if shell_env_persists else inherited_shell_git_vars[:],
+            persisted_git_env=replay_env.exported_env if shell_env_persists else git_env[:],
+            persisted_shell_git_vars=replay_env.shell_vars if shell_env_persists else shell_git_vars[:],
         )
 
     if not tokens:
-        if not segment_has_command:
-            for assignment in pending_shell_git_vars:
-                key, value = assignment.split("=", 1)
-                set_replay_env(shell_git_vars, key, value)
         return finish([])
 
     idx = 0
@@ -650,16 +660,11 @@ def parse_commit_segment(
             raise ParseError("shell alias definitions are not supported")
 
         if base == "export" and normalized.shell_builtins_allowed:
-            for assignment in pending_shell_git_vars:
-                key, value = assignment.split("=", 1)
-                set_replay_env(shell_git_vars, key, value)
-            pending_shell_git_vars.clear()
-            idx = _apply_export(tokens, idx, git_env, shell_git_env, shell_git_vars)
+            idx = _apply_export(tokens, idx, replay_env)
             continue
 
         if base == "unset" and normalized.shell_builtins_allowed:
-            pending_shell_git_vars.clear()
-            idx = _apply_unset(tokens, idx, git_env, shell_git_env, shell_git_vars)
+            idx = _apply_unset(tokens, idx, replay_env)
             continue
 
         if base in SHELL_EXECUTABLES:
@@ -670,8 +675,8 @@ def parse_commit_segment(
                 parse_commit_contexts(
                     nested_command,
                     inherited_git_args=git_args,
-                    inherited_git_env=git_env,
-                    inherited_shell_git_vars=list(git_env),
+                    inherited_git_env=replay_env.command_env,
+                    inherited_shell_git_vars=list(replay_env.command_env),
                     depth=depth + 1,
                     include_adds=True,
                 )
@@ -688,7 +693,7 @@ def parse_commit_segment(
     if idx >= len(tokens):
         return finish([])
 
-    context: CommitContext = {"git_args": git_args, "git_env": git_env}
+    context: CommitContext = {"git_args": git_args, "git_env": replay_env.command_env}
     if tokens[idx] == "add":
         context.update(_parse_git_add(tokens[idx + 1 :]))
     elif tokens[idx] == "commit":
