@@ -260,7 +260,7 @@ def user_text(event: JsonObject, platform: Platform, *, strict: bool = True) -> 
 def _mask_fences(text: str) -> str:
     if "```" not in text and "~~~" not in text:
         return text
-    pieces = []
+    pieces: list[str] = []
     end = 0
     opener: tuple[int, str, int, int] | None = None
     list_indents: list[int] = []
