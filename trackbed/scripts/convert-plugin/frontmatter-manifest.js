@@ -7,6 +7,7 @@ const path = require("path");
 const { splitFrontmatter } = require("./frontmatter");
 const {
   isJsonObject,
+  parseJson,
   pathExists,
   readJsonObject,
   readText,
@@ -149,7 +150,7 @@ async function generateManifestEntries(root, relativePaths) {
       `Generating the frontmatter manifest for ${root} failed (exit ${status ?? "signal"})${detail ? `: ${detail}` : ""}`,
     );
   }
-  const manifest = JSON.parse(stdout);
+  const manifest = parseJson(stdout, `${MANIFEST_GENERATOR} (stdout)`);
   if (!isJsonObject(manifest) || !isJsonObject(manifest.components)) {
     throw new Error(
       `Generating the frontmatter manifest for ${root} returned no components.`,
