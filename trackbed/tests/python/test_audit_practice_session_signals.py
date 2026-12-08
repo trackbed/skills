@@ -87,9 +87,29 @@ class SessionSignalsTests(unittest.TestCase):
                 user("continue"),
                 user("No, I meant the signup form"),
                 user("[Request interrupted by user for tool use]"),
-                user("<system_instruction>workspace rules</system_instruction>\nok, go ahead"),
+                user(
+                    [
+                        {"type": "text", "text": "<system-reminder>Background details</system-reminder>"},
+                        {
+                            "type": "text",
+                            "text": "<system_instruction>workspace rules</system_instruction>\nok, go ahead",
+                        },
+                    ]
+                ),
+                user("<system_instruction>workspace rules</system_instruction>\nCaveat: Keep the current design"),
+                user("Caveat: Host notice"),
                 user("<command-name>/trackbed:pr:create</command-name><command-args></command-args>"),
                 user("<local-command-stdout>done</local-command-stdout>"),
+                *(
+                    user(f"<{tag}><{tag}>example</{tag}>\nHost output.\n</{tag}>")
+                    for tag in ("local-command-stdout", "local-command-stderr", "local-command-caveat")
+                ),
+                user("<local-command-stderr>Command stopped before returning."),
+                user("<local-command-stdout><local-command-stdout>Example</local-command-stdout>More output."),
+                user("<local-command-stderr>Unfinished output.\n<system-reminder>Host note.</system-reminder>"),
+                user(
+                    '<system-reminder>Host note.</system-reminder>\n<local-command-stderr source="host">Partial output.'
+                ),
                 user("injected context", isMeta=True),
                 user("background notice", promptSource="system"),
                 user("subagent prompt", isSidechain=True),
@@ -97,12 +117,40 @@ class SessionSignalsTests(unittest.TestCase):
             ]
         )
         prompts = self.run_signals()[0]["prompts"]
-        self.assertEqual(prompts["total"], 5)
+        self.assertEqual(prompts["total"], 6)
         self.assertEqual(prompts["short_nudges"], 2)
         self.assertEqual(prompts["corrections"], 1)
         self.assertEqual(prompts["interrupts"], 1)
         self.assertEqual(prompts["slash_commands"], 1)
         self.assertEqual(prompts["median_first_prompt_chars"], len("Add a login form with validation"))
+
+    def test_literal_local_command_tag_after_host_output_counts_as_prompt(self) -> None:
+        prompt = "<local-command-stderr> is a tag I saw in the log. Explain it."
+        frames = (
+            "<system_instruction>\nWorkspace setup.\n</system_instruction>",
+            "<local-command-stderr>Previous output.</local-command-stderr>",
+        )
+        for frame in frames:
+            self.write_claude([user(f"{frame}\n\n{prompt}")])
+        self.assertEqual(self.run_signals()[0]["prompts"]["total"], 2)
+
+    def test_incomplete_local_output_does_not_hide_a_separate_command(self) -> None:
+        self.write_claude(
+            [
+                user(
+                    [
+                        {"type": "text", "text": "<local-command-stderr>Incomplete output."},
+                        {
+                            "type": "text",
+                            "text": "<command-message>qa</command-message><command-name>/trackbed:qa</command-name>",
+                        },
+                    ]
+                )
+            ]
+        )
+        prompts = self.run_signals()[0]["prompts"]
+        self.assertEqual(prompts["total"], 1)
+        self.assertEqual(prompts["slash_commands"], 1)
 
     def test_checks_after_the_last_edit_mark_a_session_verified(self) -> None:
         self.write_claude([tool_use("e1", "Edit"), tool_use("b1", "Bash", command="npm test"), tool_use("e2", "Write")])
@@ -257,7 +305,12 @@ class SessionSignalsTests(unittest.TestCase):
                     "payload": {
                         "type": "message",
                         "role": "user",
-                        "content": [{"type": "input_text", "text": "Fix the flaky test"}],
+                        "content": [
+                            {
+                                "type": "input_text",
+                                "text": "<system_instruction>workspace rules</system_instruction>\nFix the flaky test",
+                            }
+                        ],
                     },
                 },
                 {
@@ -301,6 +354,7 @@ class SessionSignalsTests(unittest.TestCase):
         self.assertEqual(summary["effort"]["requests_by_level"], {"xhigh": 1})
         self.assertEqual(summary["permissions"]["codex_approval_policies"], {"on-request": 1})
         self.assertEqual(summary["prompts"]["total"], 1)
+        self.assertEqual(summary["prompts"]["median_first_prompt_chars"], len("Fix the flaky test"))
         self.assertEqual(summary["prompts"]["interrupts"], 1)
         self.assertEqual(summary["alignment"]["questions"], 1)
         self.assertEqual(summary["verification"]["sessions_with_edits_and_checks"], 1)

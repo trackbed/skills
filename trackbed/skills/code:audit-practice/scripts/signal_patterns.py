@@ -22,10 +22,7 @@ REVIEW_NAME = re.compile(r"(?<!resolve-)review(?!-reply)", re.IGNORECASE)
 ALIGNMENT_SKILL = re.compile(r"interview|grill|spec|issue-define|discovery|wayfinder|plan", re.IGNORECASE)
 VERIFY_SKILL = re.compile(r"verify[:-]run|verification-before-completion|(?:^|[:-])verify$", re.IGNORECASE)
 
-CONDUCTOR_INSTRUCTION_CLOSE = "</system_instruction>"
-SYSTEM_REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 COMMAND_NAME = re.compile(r"<command-name>\s*/?([^<\s]+)\s*</command-name>")
-NON_PROMPT_PREFIXES = ("<local-command-stdout>", "<local-command-stderr>", "<local-command-caveat>", "Caveat:")
 INTERRUPT_PREFIX = "[Request interrupted by user"
 CODEX_INJECTED_PREFIXES = ("# AGENTS.md instructions for", "<environment_context>", "<user_instructions>")
 
@@ -121,14 +118,6 @@ def classify_command(command: str) -> Tuple[bool, str]:
     if producer and not PROGRAM_NAME.fullmatch(producer):
         producer = "unknown"
     return any(is_check(argv) for argv in segments), producer
-
-
-def prompt_body(text: str) -> str:
-    """Drop host-injected instruction blocks and collapse whitespace."""
-    end = text.rfind(CONDUCTOR_INSTRUCTION_CLOSE)
-    if end != -1:
-        text = text[end + len(CONDUCTOR_INSTRUCTION_CLOSE) :]
-    return " ".join(SYSTEM_REMINDER.sub(" ", text).split())
 
 
 def is_nudge(body: str) -> bool:
