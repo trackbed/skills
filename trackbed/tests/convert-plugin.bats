@@ -649,9 +649,9 @@ SH
 	[ "$status" -eq 1 ]
 	[ "$output" = "build does not support --agents-home." ]
 
-	run node "$isolated/scripts/convert-plugin.js" stats fixture --to opencode
+	run node "$isolated/scripts/convert-plugin.js" stats fixture --to codex
 	[ "$status" -eq 1 ]
-	[ "$output" = "Unknown target: opencode" ]
+	[ "$output" = "stats does not support --to." ]
 
 	run node "$isolated/scripts/convert-plugin.js" uninstall one two
 	[ "$status" -eq 1 ]
