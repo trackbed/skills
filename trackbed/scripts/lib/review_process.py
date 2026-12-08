@@ -136,15 +136,16 @@ def git(*args: str, error: type[Exception], timeout: float, input: bytes | None 
     return result.stdout.decode("utf-8", "replace")
 
 
-def gh_json(*args: str, what: str, error: type[Exception], timeout: float, verb: str = "read") -> Any:
+def gh_json(*args: str, what: str, error: type[Exception], timeout: float, verb: str = "read") -> object:
     """The parsed JSON output, or None for empty output; a failed or unparsable read raises `error` naming `what`."""
     result = run(["gh", *args], timeout)
     if result.returncode != 0:
         raise error(f"could not {verb} {what}: {tail(result.stderr) or f'gh exited {result.returncode}'}")
     try:
-        return json.loads(result.stdout or b"null")
+        value: object = json.loads(result.stdout or b"null")
     except ValueError as problem:
         raise error(f"could not parse {what}: {problem}") from problem
+    return value
 
 
 def is_ancestor(ancestor: str, descendant: str, *, timeout: float) -> bool:

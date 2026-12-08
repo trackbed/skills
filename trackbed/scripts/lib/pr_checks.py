@@ -6,16 +6,16 @@ import json
 import re
 import sys
 from collections.abc import Iterable, Mapping
-from typing import Any, Literal
+from typing import Literal
 
 import review_process
+from json_values import JsonObject, as_list, list_value, object_list_value, object_value
 
 PR_URL_RE = re.compile(r"https://(?P<host>[^/\s]+)/(?P<owner>[^/\s]+)/(?P<name>[^/\s]+)/pull/(?P<number>\d+)")
 
 CheckBucket = Literal["pass", "skipping", "fail", "cancel", "pending"]
 CheckResult = Literal["passing", "failing", "pending", "cancelled"]
 CheckState = Literal[CheckResult, "none"]
-Json = dict[str, Any]
 
 _CONCLUSION_BUCKETS: dict[str, CheckBucket] = {
     "SUCCESS": "pass",
@@ -58,10 +58,15 @@ def rollup_check_state(row: Mapping[str, object], *, cancelled_is_failure: bool 
     return conclusion_state(row.get("conclusion") or row.get("state"), cancelled_is_failure=cancelled_is_failure)
 
 
-def pr_rollup(pr: Json) -> Json:
-    commits = (pr.get("commits") or {}).get("nodes") or [{}]
-    rollup: Json | None = ((commits[0] or {}).get("commit") or {}).get("statusCheckRollup")
-    return {} if rollup is None else rollup
+def pr_rollup(pr: JsonObject) -> JsonObject:
+    commits = object_value(pr.get("commits") or {}, "commits")
+    nodes = list_value(commits.get("nodes") or [], "commits.nodes")
+    if not nodes:
+        return {}
+    first = object_value(nodes[0] or {}, "commits.nodes[0]")
+    commit = object_value(first.get("commit") or {}, "commit")
+    rollup = commit.get("statusCheckRollup")
+    return {} if rollup is None else object_value(rollup, "statusCheckRollup")
 
 
 def summarize_states(states: Iterable[CheckResult]) -> CheckState:
@@ -77,7 +82,7 @@ def read_checks(
     number: int | None = None,
     repo: str | None = None,
     required: bool = False,
-) -> list[Json]:
+) -> list[JsonObject]:
     """Read check rows, including when gh reports failed or pending checks via its exit status."""
     argv = ["gh", "pr", "checks"]
     if number is not None:
@@ -92,7 +97,7 @@ def read_checks(
     if not result.stdout.strip() and re.search(rb"^no (?:required )?checks reported\b", result.stderr, re.MULTILINE):
         return []
     try:
-        rows = json.loads(result.stdout)
+        rows: object = json.loads(result.stdout)
     except ValueError as parse_error:
         message = review_process.tail(result.stderr)
         raise error(f"could not read {label}: {message or f'gh exited {result.returncode}'}") from parse_error
@@ -103,19 +108,20 @@ def read_checks(
     return rows
 
 
-def annotate_reviewer_checks(prs: list[Json]) -> None:
+def annotate_reviewer_checks(prs: list[JsonObject]) -> None:
     """Attach shared CI states to the rollups read by the shell reviewer queue."""
     for pr in prs:
         rollup = pr_rollup(pr)
         if not rollup:
             continue
         rollup["ciState"] = conclusion_state(rollup.get("state"), cancelled_is_failure=False)
-        for check in (rollup.get("contexts") or {}).get("nodes") or []:
+        contexts = object_value(rollup.get("contexts") or {}, "contexts")
+        for check in as_list(contexts.get("nodes")):
             if isinstance(check, dict):
                 check["ciState"] = rollup_check_state(check, cancelled_is_failure=False)
 
 
 if __name__ == "__main__":
-    prs = json.load(sys.stdin)
+    prs = object_list_value(json.load(sys.stdin), "pull requests")
     annotate_reviewer_checks(prs)
     json.dump(prs, sys.stdout)

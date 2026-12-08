@@ -154,6 +154,7 @@
       "trackbed/scripts/generate-protected-artifacts.py",
       "trackbed/scripts/lib/atomic_write.py",
       "trackbed/scripts/lib/inline_page.py",
+      "trackbed/scripts/lib/json_values.py",
       "trackbed/scripts/lib/pr_checks.py",
       "trackbed/scripts/lib/pr_staging.py",
       "trackbed/scripts/lib/git_operations.py",

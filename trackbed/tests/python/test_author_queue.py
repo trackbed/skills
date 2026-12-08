@@ -107,7 +107,7 @@ class FakeHost:
         self.thread_pages: dict[str, Json] = {}
         self.comment_pages: dict[tuple[str, str], Json] = {}
         self.closed: list[Json] = []
-        self.runs: dict[str, list[Json]] = {}
+        self.runs: dict[str, list[Json] | None] = {}
         self.worktrees: list[tuple[str, str | None, list[str]]] = []
         self.dirty: dict[str, str] = {}
         self.heads: dict[str, str] = {}
@@ -438,6 +438,16 @@ class StateTests(QueueCase):
         ]
         self.assertEqual(self.only(pr_node(1, checks=[check("test", "FAILURE", run=7001)]))["state"], "ci-failing")
 
+    def test_a_malformed_workflow_run_list_warns_and_keeps_failed_checks(self) -> None:
+        self.host.runs[HEAD] = None
+        self.host.add(pr_node(1, checks=[check("test", "FAILURE")]))
+
+        document = self.snapshot()
+
+        ci = document["prs"][0]["ci"]
+        self.assertEqual((ci["state"], ci["failing"], ci["superseded"]), ("failing", ["test"], 0))
+        self.assertTrue(any("superseded checks still count" in warning for warning in document["warnings"]))
+
     def test_unread_checks_fail_through_the_rollup(self) -> None:
         node = pr_node(1)
         set_checks(node, [check("test", "SUCCESS")], total=150)
@@ -461,6 +471,25 @@ class StateTests(QueueCase):
     def test_no_checks_and_a_clean_merge_state_is_ready(self) -> None:
         row = self.only(pr_node(1, checks=[]))
         self.assertEqual((row["state"], row["ci"]["state"]), ("ready", "none"))
+
+    def test_an_object_in_place_of_check_nodes_is_ignored(self) -> None:
+        node = pr_node(1)
+        node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"] = {"unexpected": None}
+
+        row = self.only(node)
+
+        self.assertEqual((row["state"], row["ci"]["state"]), ("ready", "none"))
+
+    def test_a_non_iterable_check_connection_returns_a_json_error(self) -> None:
+        node = pr_node(1)
+        node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"] = 42
+        self.host.add(node)
+
+        code, document = self.invoke()
+
+        self.assertEqual((code, document["status"]), (1, "error"))
+        self.assertIn(f"{REPO}#1", document["message"])
+        self.assertIn("contexts.nodes", document["message"])
 
     def test_an_answered_bot_thread_does_not_count(self) -> None:
         reply = comment(ME, "2026-04-01T11:00:00Z")

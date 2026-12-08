@@ -33,6 +33,7 @@ from typing import Any
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 import review_process  # noqa: E402
+from json_values import JsonShapeError, list_value, object_value  # noqa: E402
 from pr_checks import conclusion_state, pr_rollup, rollup_check_state, summarize_states  # noqa: E402
 from review_process import run, tail  # noqa: E402
 from review_threads import THREAD_PAGE_FRAGMENT, classify_thread, login, read_review_threads  # noqa: E402
@@ -185,8 +186,9 @@ def superseded_runs(slug: str, sha: str, warnings: list[str]) -> set[int]:
     """Runs that a newer run of the same workflow and event on the same head replaced; a skipped run replaces none."""
     try:
         data = gh_json("api", f"repos/{slug}/actions/runs?head_sha={sha}&per_page=100", what="workflow runs")
-        runs = [entry for entry in data["workflow_runs"] if isinstance(entry, dict)]
-    except (QueueError, KeyError, TypeError) as error:
+        rows = list_value(object_value(data, "workflow runs")["workflow_runs"], "workflow_runs")
+        runs = [entry for entry in rows if isinstance(entry, dict)]
+    except (QueueError, KeyError, JsonShapeError) as error:
         warnings.append(f"cannot list workflow runs for {slug}@{sha} ({error}); superseded checks still count")
         return set()
     groups: dict[tuple[Any, Any], list[Json]] = {}
@@ -202,10 +204,19 @@ def superseded_runs(slug: str, sha: str, warnings: list[str]) -> set[int]:
 
 def ci_state(node: Json, slug: str, warnings: list[str]) -> Json:
     """CI after dropping checks from superseded runs, with the check names."""
-    rollup = pr_rollup(node)
-    contexts = rollup.get("contexts") or {}
-    every = [check for check in contexts.get("nodes") or [] if isinstance(check, dict)]
-    unread = (contexts.get("totalCount") or len(every)) - len(every)
+    try:
+        rollup = pr_rollup(node)
+        contexts = object_value(rollup.get("contexts") or {}, "contexts")
+        nodes = contexts.get("nodes") or []
+        # The queue has always ignored string characters and object keys as check entries.
+        rows = [] if isinstance(nodes, (dict, str)) else list_value(nodes, "contexts.nodes")
+    except JsonShapeError as problem:
+        raise QueueError(f"could not parse the check rollup of {slug}#{node['number']}: {problem}") from problem
+    every = [check for check in rows if isinstance(check, dict)]
+    total = contexts.get("totalCount") or len(every)
+    if not isinstance(total, int):
+        raise QueueError(f"could not parse the check count of {slug}#{node['number']}")
+    unread = total - len(every)
     if unread > 0:
         warnings.append(f"only the first {len(every)} of {len(every) + unread} checks read for {slug}#{node['number']}")
     replaced = (

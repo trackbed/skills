@@ -541,6 +541,16 @@ EOF
 	assert_json '.prs[0] | [.ci, .unreadChecks]' '["pending",100]'
 }
 
+@test "keeps the reviewer snapshot when check nodes are an object" {
+	serve_search open "$(pr_node 101 'rollup("SUCCESS"; [])
+		| .commits.nodes[0].commit.statusCheckRollup.contexts.nodes = {unexpected:null}')"
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_json '.prs[0] | [.pr, .ci, .failing]' '["acme/widgets#101","passing",[]]'
+}
+
 @test "reports how long each PR has waited since your review was last requested" {
 	serve_search open \
 		"$(pr_node 101 '.timelineItems.nodes = [requested($me; "2026-03-30T09:00:00Z"),
