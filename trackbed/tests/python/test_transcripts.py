@@ -447,13 +447,35 @@ class TranscriptsTests(unittest.TestCase):
         self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
         self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt, truncated=True), prompt)
 
+    def test_compact_conductor_close_consumes_nested_wrappers_with_padded_payloads(self):
+        opener = "<system_instruction>"
+        close = "</system_instruction>"
+        prompt = "\nReview the notes"
+        for nested in (
+            f" {opener} nested setup{close} More host context",
+            f" {opener} first setup{close} and {opener} second setup{close} More host context",
+        ):
+            with self.subTest(nested=nested):
+                self.assertEqual(
+                    transcripts.strip_host_wrappers(f"{opener}Workspace setup{nested}{close}{prompt}"), prompt
+                )
+        for suffix in (prompt, " Review the notes"):
+            self.assertEqual(
+                transcripts.strip_host_wrappers(f"{opener}Mention {opener} in setup{close}{suffix}"), suffix
+            )
+
     def test_frame_close_at_a_block_boundary_keeps_the_next_block(self):
         close = "</system_instruction>"
         preamble = f"<system_instruction>\nWorkspace setup.\n{close}"
-        prompt = f"/trackbed:qa Explain the delimiter.\n{close}\n\nKeep this explanation."
-        self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
+        for prefix in ("", "/help ", "/trackbed:qa "):
+            prompt = f"{prefix}Explain the delimiter.\n{close}\n\nKeep this explanation."
+            with self.subTest(prefix=prefix):
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
+                self.assertEqual(transcripts.strip_host_wrappers([preamble, prompt]), "\n" + prompt)
 
-        first = f"<system_instruction>\nHost preamble quotes the delimiter below.\n{close}"
+    def test_frame_can_close_in_a_later_text_block(self):
+        close = "</system_instruction>"
+        first = f"<system_instruction>\nHost preamble quotes the delimiter `{close}`."
         second = f"Still host context.\n{close}\n\nReview the release notes."
         self.assertEqual(
             transcripts.strip_host_wrappers_from_blocks([first, second]), ["", "\n\nReview the release notes."]
@@ -697,14 +719,23 @@ class TranscriptsTests(unittest.TestCase):
                     self.assertEqual(transcripts.strip_host_wrappers(host + prompt).strip(), prompt.strip())
 
     def test_user_wrapper_examples_enclosed_in_quotes_are_kept(self):
+        examples = (
+            "<system-reminder>first sample</system-reminder> and <system-reminder>second sample</system-reminder>"
+        )
         for prompt in (
             'Explain this XML: "<system-reminder>Literal example.</system-reminder>".',
             "Explain this XML: “<system-reminder>Literal example.</system-reminder>”.",
             "- - > <system-reminder>Literal example.</system-reminder>",
+            f'Explain "{examples}".',
+            rf'Show \" and then explain "{examples}".',
+            f"Explain “{examples}”.",
+            f"It's a sample: 'compare {examples}'.",
         ):
             with self.subTest(prompt=prompt):
                 self.assertEqual(transcripts.strip_host_wrappers(prompt), prompt)
                 self.assertEqual(transcripts.strip_host_wrappers_from_blocks([prompt]), [prompt])
+                reminder = '<system-reminder source="host">Background notes</system-reminder>'
+                self.assertEqual(transcripts.strip_host_wrappers_from_blocks([prompt, reminder]), [prompt, ""])
 
     def test_host_comment_does_not_close_a_conductor_frame(self):
         close = "</system_instruction>"

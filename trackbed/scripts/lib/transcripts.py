@@ -54,6 +54,12 @@ _CONDUCTOR_CLOSE = f"</{_CONDUCTOR_TAG}>"
 _QUOTE_PREFIX = re.compile(r" {0,3}>[ \t]?")
 _QUOTE_LINE = re.compile(rf"^[ \t]*(?:{_LIST_MARKER.pattern})*>[^\n]*", re.MULTILINE)
 _QUOTATION_MARKS = {'"': '"', "'": "'", "“": "”", "‘": "’"}
+_INLINE_QUOTATION = re.compile(
+    r"\\[^\n]|(?P<quotation>"
+    r"""(?<!\w)"(?:\\[^\n]|[^"\\\n])*"(?!\w)"""
+    r"|(?<!\w)'(?:\\[^\n]|[^'\\\n]|(?<=\w)'(?=\w))*'(?!\w)"
+    r"|“[^“”\n]*”|‘(?:[^‘’\n]|(?<=\w)’(?=\w))*’)"
+)
 _HTML_COMMENT_MARKER = re.compile(r"<!--|-->")
 _HOST_WRAPPER_CLOSE = re.compile(rf"</({'|'.join(_HOST_WRAPPER_TAGS)})>", re.IGNORECASE | re.ASCII)
 _LINE_BREAK = re.compile(r"[ \t\r]*(?:\n|$)")
@@ -887,6 +893,9 @@ class _CodeRegions:
             inline, self.inline_pairs = _inline_spans(_mask_spans(inline_mask, breaks))
         self.mask = _mask_spans(fence_mask, inline)
         self.markup = _markup_without_comments(text, self.mask, inline, self.quote_block, block_breaks)
+        self.inline_quotations = [
+            match.span() for match in _INLINE_QUOTATION.finditer(self.markup) if match["quotation"] is not None
+        ]
         self.spans = sorted(fences + inline)
         self.starts = [span.start for span in self.spans]
         self.fences = {span.start for span in fences}
@@ -924,6 +933,9 @@ class _CodeRegions:
         return self.quoted_closes[tag]
 
     def literal_tag(self, text: str, start: int, end: int) -> bool:
+        quotation = bisect_right(self.inline_quotations, (start, end)) - 1
+        if quotation >= 0 and end < self.inline_quotations[quotation][1]:
+            return True
         if _quoted_or_escaped_tag(text, start, end) or (self.markup[start] != "<" and self.mask[start] == "<"):
             return True
         tick = start
@@ -1152,6 +1164,7 @@ def _conductor_end(text: str, code: _CodeRegions, start: int, *, truncated: bool
     after_recovered = None
     checked_span = None
     standalone_legacy = None
+    compact_close = None
     pending = 0
     pending_line = -1
     framed = _LINE_BREAK.match(text, start) is not None
@@ -1201,10 +1214,15 @@ def _conductor_end(text: str, code: _CodeRegions, start: int, *, truncated: bool
                 depth += 1
             continue
 
-        if pending and (framed or _LINE_BREAK.match(text, stop)):
+        if pending:
             pending -= 1
             if not framed and legacy is None:
-                legacy = stop
+                if _LINE_BREAK.match(text, stop):
+                    legacy = stop
+                elif compact_close is None and not _prose_tag(text, offset, stop):
+                    # The opener may be a bare example. Use this close only if
+                    # we find no outer close after it.
+                    compact_close = stop
             continue
         if depth > 1:
             depth -= 1
@@ -1224,7 +1242,8 @@ def _conductor_end(text: str, code: _CodeRegions, start: int, *, truncated: bool
             if framed and standalone and not separator and not attachment:
                 if _adjacent_frame_start(text, stop, require_blank=False) is not None:
                     return stop
-                if code.at_block_end(text, stop) and _NAMESPACED_COMMAND.match(text, stop):
+                if code.at_block_end(text, stop):
+                    # The next text block can quote the same delimiter.
                     return stop
                 if standalone_legacy is None:
                     standalone_legacy = stop
@@ -1243,7 +1262,7 @@ def _conductor_end(text: str, code: _CodeRegions, start: int, *, truncated: bool
             continue
         legacy = stop
         next_opener = _adjacent_frame_start(text, stop, require_blank=False)
-    return recovered or standalone_legacy or legacy
+    return recovered or standalone_legacy or legacy or compact_close
 
 
 def _prose_tag(text: str, start: int, stop: int, *, at_line_end: bool = False) -> bool:
