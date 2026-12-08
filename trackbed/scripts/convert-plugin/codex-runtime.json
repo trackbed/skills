@@ -97,9 +97,6 @@
       "path": "scripts/skill-usage.js"
     },
     {
-      "path": "scripts/visual_evidence_images.py"
-    },
-    {
       "path": "scripts/visual-report.py"
     },
     {

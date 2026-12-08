@@ -36,7 +36,6 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `validate-archive-scope.py` | `code:plan-to-pr`, `pr:fix-ci`, `pr:review-convergence` | `tests/plan-to-pr-validation.bats` |
 | `verify-rewrite-state.sh` | `git:recreate-commits` | `tests/recreate-commits-base.bats` |
 | `visual-report.py` | Review and audit skills that render HTML reports, such as `pr:code-review` and `code:refactor-opportunities` | `tests/python/test_visual_report.py` |
-| `visual_evidence_images.py` | `discovery:interview`, `visual:decisions` | `tests/python/test_visual_decisions_build.py` |
 | `worktree-tree-id.sh` | `verify:run`, `code:refactor-opportunities`, `code:outside-view`, `code:agent-readiness` | `tests/worktree-tree-id.bats` |
 
 ### Protected review artifact filter

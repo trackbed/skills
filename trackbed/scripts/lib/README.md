@@ -32,6 +32,7 @@ scripts and hooks. Calling scripts own command behavior.
 | `skill-usage-report.js` | Usage log filtering for `report`, and aggregation and rendering shared with `scan`. |
 | `skill-usage-scan.js` | Transcript traversal and explicit invocation extraction for `scan`. |
 | `trackbed-runtime.js` | Shares host detection, skill folder resolution, and JSON record guards between `hooks/lib/conductor-slash-command.js` and `scripts/skill-usage.js`. Also resolves settings and state paths and handles plugin version lookup and Codex rollout parsing. |
+| `visual_evidence_images.py` | Validates and embeds raster evidence in decision documents and browser interview rounds. Covered by `tests/python/test_visual_decisions_build.py` and `tests/python/test_interview_ui.py`. |
 
 ## Usage
 
