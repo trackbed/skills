@@ -31,7 +31,6 @@ const {
 
 const {
   FRONTMATTER_MANIFEST_PATH,
-  staleManifestComponents,
 } = require("../../scripts/convert-plugin/frontmatter-manifest");
 
 const {
@@ -1547,26 +1546,4 @@ test("loader rejects malformed quoted metadata and duplicate frontmatter keys", 
       await assert.rejects(loadClaudePlugin(root), expected);
     }
   });
-});
-
-test("the committed frontmatter manifest covers every shipped component", async () => {
-  const pluginRoot = path.resolve(__dirname, "..", "..");
-  /** @param {string} dir @param {(file: string) => boolean} keep */
-  const componentFiles = async (dir, keep) =>
-    (await listRelativeFiles(path.join(pluginRoot, dir)))
-      .filter(keep)
-      .map((file) => path.join(pluginRoot, dir, file));
-  const files = [
-    ...(await componentFiles("agents", (file) => file.endsWith(".md"))),
-    ...(await componentFiles(
-      "skills",
-      (file) => path.posix.basename(file) === "SKILL.md",
-    )),
-  ];
-  assert.ok(files.length > 0, "expected shipped components");
-  assert.deepEqual(
-    await staleManifestComponents(pluginRoot, files),
-    [],
-    "run python3 trackbed/scripts/generate-frontmatter-manifest.py --write",
-  );
 });

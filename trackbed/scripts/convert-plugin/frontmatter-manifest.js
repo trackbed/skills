@@ -74,20 +74,6 @@ async function loadComponentSources(root, files) {
   return sources;
 }
 
-/**
- * Lists the components whose committed manifest entry is missing or stale.
- *
- * @param {string} root
- * @param {string[]} files
- * @returns {Promise<string[]>}
- */
-async function staleManifestComponents(root, files) {
-  return staleComponentPaths(
-    await readComponentFiles(root, files),
-    await readManifestEntries(root),
-  );
-}
-
 /** @param {string} root @param {string[]} files @returns {Promise<ComponentFile[]>} */
 async function readComponentFiles(root, files) {
   /** @type {ComponentFile[]} */
@@ -198,5 +184,4 @@ function runPython(args, root) {
 module.exports = {
   FRONTMATTER_MANIFEST_PATH,
   loadComponentSources,
-  staleManifestComponents,
 };

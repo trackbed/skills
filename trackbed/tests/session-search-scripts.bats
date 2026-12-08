@@ -30,15 +30,13 @@ JSONL
 	[ "$output" = "" ]
 }
 
-@test "extract-metadata filters by cwd and keyword without content output" {
+@test "extract-metadata filters by cwd without content output" {
 	write_codex_session
 
-	run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter demo-repo --keyword debug "$TEST_DIR/codex.jsonl"
+	run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter demo-repo "$TEST_DIR/codex.jsonl"
 
 	[ "$status" -eq 0 ]
 	grep -qF '"platform": "codex"' <<<"$output"
-	grep -qF '"match_count": 1' <<<"$output"
-	grep -qF '"files_matched": 1' <<<"$output"
 	! grep -qF 'sk-abcdefghijklmnopqrstuvwxyz123456' <<<"$output" || false
 }
 
@@ -54,7 +52,7 @@ JSONL
   [ -z "$output" ]
   [[ "$stderr" == *"usage:"*"unrecognized arguments: --keywrod"* ]] || false
 
-  run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" --keyword '--keywrod=demo file.jsonl'
+  run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" --cwd-filter '--keywrod=demo file.jsonl'
   [ "$status" -eq 2 ]
   [ -z "$output" ]
   [[ "$stderr" == *"usage:"*"unrecognized arguments: --keywrod"* ]] || false
@@ -77,7 +75,7 @@ JSONL
   sed 's/demo-repo/excluded-repo/g; s/codex-test-session/excluded-session/g' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/excluded.jsonl"
 
   run python3 "$SCRIPTS/extract-metadata.py" "$TEST_DIR/codex.jsonl" \
-    --cwd-filter demo-repo '--cwd-filter=other repo' '--keyword=debug the auth' \
+    --cwd-filter demo-repo '--cwd-filter=other repo' \
     "$TEST_DIR/other repo.jsonl" "$TEST_DIR/excluded.jsonl"
 
   [ "$status" -eq 0 ]
@@ -90,7 +88,7 @@ JSONL
 @test "extract-metadata rejects stray positionals" {
   write_codex_session
 
-  run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" --keyword debug "$TEST_DIR/codex.jsonl" extra
+  run --separate-stderr python3 "$SCRIPTS/extract-metadata.py" --cwd-filter demo-repo "$TEST_DIR/codex.jsonl" extra
   [ "$status" -eq 2 ]
   [ -z "$output" ]
   [[ "$stderr" == *"usage:"*"expected a .jsonl file"* ]] || false
@@ -107,15 +105,14 @@ JSONL
   [[ "$output" == *'"session": "codex-test-session"'* ]] || false
 }
 
-@test "extract-metadata accepts dash-prefixed cwd and keyword values" {
+@test "extract-metadata accepts dash-prefixed cwd values" {
   write_codex_session
-  sed 's/demo-repo/-archive repo/g; s/Please debug/Please -debug/' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/archive.jsonl"
+  sed 's/demo-repo/-archive repo/g' "$TEST_DIR/codex.jsonl" >"$TEST_DIR/archive.jsonl"
 
-  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter '-archive repo' --keyword -debug "$TEST_DIR/archive.jsonl"
+  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter '-archive repo' "$TEST_DIR/archive.jsonl"
 
   [ "$status" -eq 0 ]
   [[ "$output" == *'"session": "codex-test-session"'* ]] || false
-  [[ "$output" == *'"match_count": 1'* ]] || false
 }
 
 @test "extract-metadata validates arguments before displaying help" {
@@ -129,17 +126,13 @@ JSONL
 }
 
 @test "extract-metadata rejects missing option values" {
-  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter --keyword debug
+  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter
   [ "$status" -eq 2 ]
   [[ "$output" == *"usage:"*"--cwd-filter: expected one argument"* ]] || false
 
-  run python3 "$SCRIPTS/extract-metadata.py" --keyword
+  run python3 "$SCRIPTS/extract-metadata.py" --cwd-filter=
   [ "$status" -eq 2 ]
-  [[ "$output" == *"usage:"*"--keyword: expected one argument"* ]] || false
-
-  run python3 "$SCRIPTS/extract-metadata.py" --keyword=
-  [ "$status" -eq 2 ]
-  [[ "$output" == *"usage:"*"--keyword: expected a non-empty value"* ]] || false
+  [[ "$output" == *"usage:"*"--cwd-filter: expected a non-empty value"* ]] || false
 }
 
 @test "extract-skeleton writes redacted scratch output" {

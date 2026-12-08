@@ -6,7 +6,8 @@
 # Full notice: ../../../scripts/lib/EveryInc-LICENSE
 # Local changes: a Claude cwd, a longer header window that stops once the
 # metadata is complete, path-aware --cwd-filter matching, strict argument
-# parsing, and a separate count for files without recognizable metadata.
+# parsing, a separate count for files without recognizable metadata, and no
+# upstream --keyword counting.
 #
 """Extract session metadata from Claude Code, Codex, and Cursor JSONL files.
 
@@ -49,7 +50,6 @@ from transcripts import (
     decode_json_object,
     iter_json_objects,
     object_field,
-    object_list_field,
     string_field,
 )
 
@@ -223,125 +223,6 @@ def get_last_timestamp(
     return None, diagnostics
 
 
-def _iter_user_assistant_text(
-    filepath: str,
-    diagnostics: TranscriptDiagnostics,
-) -> Iterator[str]:
-    """Yield only user/assistant text while counting malformed content shapes."""
-    try:
-        with open(filepath, "r", encoding="utf-8", errors="replace") as session_file:
-            for obj in iter_json_objects(session_file, diagnostics):
-                try:
-                    # Claude Code: type-tagged top-level
-                    event_type = obj.get("type")
-                    if event_type == "user":
-                        message = object_field(obj, "message")
-                        content = message.get("content")
-                        if isinstance(content, str):
-                            yield content
-                        elif content is not None:
-                            for block in object_list_field(message, "content"):
-                                if block.get("type") == "text":
-                                    yield string_field(block, "text")
-                                # Tool results are intentionally excluded.
-                        continue
-                    if event_type == "assistant":
-                        message = object_field(obj, "message")
-                        for block in object_list_field(message, "content"):
-                            if block.get("type") == "text":
-                                yield string_field(block, "text")
-                            # Tool use and thinking blocks are intentionally excluded.
-                        continue
-
-                    # Codex: payload-typed events
-                    if event_type == "event_msg":
-                        payload = object_field(obj, "payload")
-                        if payload.get("type") == "user_message":
-                            codex_message = string_field(payload, "message")
-                            parts = codex_message.split("</system_instruction>")
-                            yield parts[-1] if parts else codex_message
-                        continue
-                    if event_type == "response_item":
-                        payload = object_field(obj, "payload")
-                        if payload.get("type") == "message" and payload.get("role") == "assistant":
-                            for block in object_list_field(payload, "content"):
-                                if block.get("type") == "output_text":
-                                    yield string_field(block, "text")
-                        continue
-
-                    # Cursor: role-tagged with no top-level type
-                    if obj.get("role") in ("user", "assistant") and "type" not in obj:
-                        message = object_field(obj, "message")
-                        for block in object_list_field(message, "content"):
-                            if block.get("type") == "text":
-                                yield string_field(block, "text")
-                except TranscriptShapeError:
-                    diagnostics.record_parse_error()
-    except (OSError, IOError):
-        diagnostics.record_read_error()
-
-
-class KeywordCounter:
-    """Count non-overlapping matches without retaining the complete transcript."""
-
-    _MARKERS = ("\0", "\x01", "\x02", "\x03", "\ufffe", "\uffff")
-
-    def __init__(self, keyword: str) -> None:
-        self.keyword = keyword
-        self.remainder = ""
-        self.count = 0
-
-    def feed(self, text: str) -> None:
-        combined = self.remainder + text
-        marker = next(
-            (candidate for candidate in self._MARKERS if candidate not in combined),
-            None,
-        )
-        if marker is None:
-            self._feed_without_marker(combined)
-            return
-
-        collapsed = combined.replace(self.keyword, marker)
-        self.count += collapsed.count(marker)
-        unmatched_tail = collapsed[collapsed.rfind(marker) + 1 :]
-        self.remainder = unmatched_tail[-len(self.keyword) + 1 :] if len(self.keyword) > 1 else ""
-
-    def _feed_without_marker(self, combined: str) -> None:
-        """Fall back when unusually broad text contains every reserved marker."""
-        search_from = 0
-        while True:
-            match_at = combined.find(self.keyword, search_from)
-            if match_at < 0:
-                break
-            self.count += 1
-            search_from = match_at + len(self.keyword)
-
-        suffix_start = max(search_from, len(combined) - len(self.keyword) + 1)
-        self.remainder = combined[suffix_start:]
-
-
-def count_keyword_matches(
-    filepath: str,
-    keywords: Sequence[str],
-) -> tuple[dict[str, int], TranscriptDiagnostics]:
-    """Count keywords in checked user/assistant text and return diagnostics."""
-    counters = {keyword: KeywordCounter(keyword.lower()) for keyword in keywords}
-    diagnostics = TranscriptDiagnostics()
-    first_chunk = True
-    for chunk in _iter_user_assistant_text(filepath, diagnostics):
-        if not first_chunk:
-            for counter in counters.values():
-                counter.feed("\n")
-        lowered_chunk = chunk.lower()
-        for counter in counters.values():
-            counter.feed(lowered_chunk)
-        first_chunk = False
-    return (
-        {keyword: counter.count for keyword, counter in counters.items()},
-        diagnostics,
-    )
-
-
 def normalize_cwd(value: str) -> str:
     """Use forward slashes and drop trailing separators."""
     path = value.replace("\\", "/")
@@ -446,7 +327,7 @@ class MetadataArgumentParser(argparse.ArgumentParser):
         super().error(printable)
 
 
-FILTER_OPTIONS = {"--cwd-filter", "--keyword"}
+FILTER_OPTIONS = {"--cwd-filter"}
 
 
 def parse_metadata_args(parser: MetadataArgumentParser, argv: Sequence[str]) -> argparse.Namespace:
@@ -487,7 +368,6 @@ parser.add_argument("-h", "--help", action="store_true", help="show this help me
 parser.add_argument(
     "--cwd-filter", action="append", type=non_empty, default=[], help="filter batch files by working directory"
 )
-parser.add_argument("--keyword", type=non_empty, help="filter batch files by comma-separated keywords")
 parser.add_argument("files", nargs="*", help="JSONL transcript files (default: read stdin)")
 
 args = parse_metadata_args(parser, sys.argv[1:])
@@ -499,7 +379,6 @@ if args.help:
     sys.exit(0)
 
 cwd_filters = expand_cwd_filters(args.cwd_filter)
-keywords = [keyword for keyword in args.keyword.split(",") if keyword] if args.keyword else []
 
 if args.files:
     # Continue processing the batch after individual transcript read or parse errors.
@@ -507,7 +386,6 @@ if args.files:
     parse_errors = 0
     read_errors = 0
     filtered = 0
-    matched = 0
     without_metadata = 0
     for filepath in args.files:
         result, diagnostics, status = process_file(filepath, cwd_filters)
@@ -516,23 +394,8 @@ if args.files:
             filtered += 1
         elif status == "missing":
             without_metadata += 1
-        should_print = status == "kept" and result is not None
-        if should_print and result is not None:
-            if keywords:
-                matches, keyword_diagnostics = count_keyword_matches(
-                    filepath,
-                    keywords,
-                )
-                diagnostics.add(keyword_diagnostics)
-                result["keyword_matches"] = matches
-                match_count = sum(matches.values())
-                result["match_count"] = match_count
-                if match_count == 0:
-                    should_print = False
-                else:
-                    matched += 1
-            if should_print:
-                print(json.dumps(result))
+        if status == "kept" and result is not None:
+            print(json.dumps(result))
 
         parse_errors += diagnostics.partial_errors
         read_errors += diagnostics.read_errors
@@ -548,8 +411,6 @@ if args.files:
         meta["files_without_metadata"] = without_metadata
     if filtered:
         meta["filtered_by_cwd"] = filtered
-    if keywords:
-        meta["files_matched"] = matched
     print(json.dumps(meta))
 else:
     # No file arguments: either single-file stdin mode or empty xargs invocation.
@@ -562,8 +423,6 @@ else:
 
     if first_line is None:
         meta = {"_meta": True, "files_processed": 0, "parse_errors": 0}
-        if keywords:
-            meta["files_matched"] = 0
         print(json.dumps(meta))
     else:
         result, diagnostics = extract_from_lines(itertools.chain((first_line,), lines))
