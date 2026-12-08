@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,6 @@ from unittest.mock import patch
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from lint_skill_contracts import main as lint_main  # noqa: E402
 from lint_skill_contracts import schema as schema_module  # noqa: E402
 from lint_skill_contracts.catalog import render_component_catalog  # noqa: E402
 from lint_skill_contracts.checks import basic  # noqa: E402
@@ -193,18 +193,34 @@ class ValidatedTextContractTest(unittest.TestCase):
                 ],
             )
 
-    def test_inventory_validation_reports_only_the_first_failure(self) -> None:
-        for inventory, message in [
-            ([], "inventory must be an object"),
-            ({}, "inventory glob must be a non-empty string"),
-            ({"glob": 1, "marker": ""}, "inventory glob must be a non-empty string"),
-            ({"glob": "*.md"}, "inventory marker must be a non-empty string"),
-            ({"glob": "*.md", "marker": []}, "inventory marker must be a non-empty string"),
-        ]:
-            with self.subTest(inventory=inventory):
-                failures: list[str] = []
-                self.assertIsNone(basic._normalize_text_contract_inventory("copies", inventory, failures))
-                self.assertEqual(failures, [f"copies: {message}"])
+    def test_text_contract_reports_only_the_first_inventory_validation_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            (root / "a.md").write_text("value: one", encoding="utf-8")
+            for inventory, failures in [
+                (None, []),
+                ([], ["copies: inventory must be an object"]),
+                ({}, ["copies: inventory glob must be a non-empty string"]),
+                ({"glob": 1, "marker": ""}, ["copies: inventory glob must be a non-empty string"]),
+                ({"glob": "*.md"}, ["copies: inventory marker must be a non-empty string"]),
+                ({"glob": "*.md", "marker": []}, ["copies: inventory marker must be a non-empty string"]),
+            ]:
+                with self.subTest(inventory=inventory):
+                    context = basic.LintContext(
+                        root=root,
+                        registry={
+                            "text_contracts": [
+                                {
+                                    "name": "copies",
+                                    "extract_regex": r"value: (\w+)",
+                                    "paths": ["a.md", "a.md"],
+                                    "inventory": inventory,
+                                }
+                            ]
+                        },
+                        schema={},
+                    )
+                    self.assertEqual(basic.check_text_contracts(context).failures, failures)
 
     def test_non_string_and_unknown_normalizers_keep_default_behavior(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -309,10 +325,11 @@ class TextContractInventoryReadsTest(unittest.TestCase):
             self.assertEqual(discoveries.call_count, 2)
             self.assertCountEqual([call.args[0] for call in reads.call_args_list], [root / "a.md", root / "b.md"])
 
-    def test_second_invocation_rereads_content_and_rediscovers_files(self) -> None:
+    def test_repeated_invocations_reread_content_and_rediscover_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir).resolve()
-            (root / "a.md").write_text("marker\nvalue: one\n", encoding="utf-8")
+            path = root / "a.md"
+            path.write_text("marker\nvalue: one\n", encoding="utf-8")
             context = basic.LintContext(
                 root=root,
                 registry={
@@ -328,7 +345,12 @@ class TextContractInventoryReadsTest(unittest.TestCase):
                 schema={},
             )
             self.assertEqual(basic.check_text_contracts(context).failures, [])
-            (root / "a.md").write_text("no contract\n", encoding="utf-8")
+            path.write_text("marker marker\nvalue: one\n", encoding="utf-8")
+            self.assertEqual(
+                basic.check_text_contracts(context).failures,
+                ["copies: a.md contains 2 inventory markers; expected exactly 1"],
+            )
+            path.write_text("no contract\n", encoding="utf-8")
             (root / "b.md").write_text("marker\nvalue: two\n", encoding="utf-8")
             self.assertEqual(
                 basic.check_text_contracts(context).failures,
@@ -473,13 +495,24 @@ class MalformedRegistryShapeTest(unittest.TestCase):
 class JsonObjectLoaderTest(unittest.TestCase):
     def test_linter_entry_point_rejects_a_non_object_registry(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
+            script = str(SCRIPTS_DIR / "lint-skill-contracts.py")
             path = Path(tmp_dir) / "registry.yaml"
             path.write_text("[]", encoding="utf-8")
             with (
-                patch.object(sys, "argv", ["lint-skill-contracts.py", "--registry", str(path)]),
+                patch.object(sys, "path", sys.path.copy()),
+                patch.object(sys, "argv", [script, "--registry", str(path)]),
                 self.assertRaisesRegex(SystemExit, r"registry must be a JSON object; received array\."),
             ):
-                lint_main()
+                runpy.run_path(script, run_name="__main__")
+
+            result = subprocess.run(
+                [sys.executable, "-I", script, "--registry", str(path)],
+                cwd=tmp_dir,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("registry must be a JSON object; received array.", result.stderr)
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "cannot deny read access while running as root")
     def test_unreadable_file_raises_systemexit_with_path_context(self) -> None:

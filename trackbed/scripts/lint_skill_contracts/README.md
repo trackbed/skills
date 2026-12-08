@@ -1,8 +1,7 @@
 # Skill Contract Linter
 
 This package implements the registry-driven checks behind
-[`../lint-skill-contracts.py`](../lint-skill-contracts.py). The compatibility
-script preserves the established CLI; this directory owns the parsing,
+[`../lint-skill-contracts.py`](../lint-skill-contracts.py). This directory owns the parsing,
 validation, synchronization, and reporting behavior.
 
 The package's top-level module exports only `main`. Other consumers, including
@@ -15,7 +14,7 @@ package works without the scripts folder on the import path.
 
 | Area | Owning modules | Start here when |
 | --- | --- | --- |
-| Compatibility entry point | `../lint-skill-contracts.py`, `__init__.py` | The legacy script cannot load the package or reach `main`. |
+| CLI entry point | `../lint-skill-contracts.py`, `__init__.py` | The script cannot load the package or reach `main`. |
 | CLI and reporting | `cli.py` | Arguments, exit status, warning output, or failure output is wrong. |
 | Shared parsing and paths | `frontmatter.py`, `markdown.py`, `strings.py`, `io.py` | Frontmatter values, Markdown table cells, normalized strings, resolved paths, skill discovery, or registry JSON loading are wrong. |
 | Invocable names | `naming.py` | The `trackbed` plugin namespace or a qualified `trackbed:<name>` skill or agent name is wrong. |
@@ -49,7 +48,7 @@ Execution consumes their typed fields and tuple paths. Normalization retains
 valid members of malformed path lists and yields one group at a time to preserve
 validation and execution diagnostic order. Non-string normalizers retain the
 default whitespace behavior. Inventory discovery and text reads share one
-invocation-local cache; standalone inventory calls still accept raw objects.
+invocation-local cache.
 
 ## Investigation Paths
 
@@ -79,7 +78,7 @@ invocation-local cache; standalone inventory calls still accept raw objects.
 
 The focused Python suite covers parsing helpers, schema-backed frontmatter
 behavior, check registration and aggregation, representative specialized
-checks, README helpers, and the compatibility entry point:
+checks, README helpers, and the CLI entry point:
 
 ```bash
 make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_lint_skill_contracts.py
@@ -111,6 +110,7 @@ run is too slow for an edit loop.
 Test sources:
 
 - [`../../tests/python/test_lint_skill_contracts.py`](../../tests/python/test_lint_skill_contracts.py)
+- [`../../tests/python/test_lint_skill_contract_inputs.py`](../../tests/python/test_lint_skill_contract_inputs.py)
 - [`../../tests/python/test_lint_routing_distinctness.py`](../../tests/python/test_lint_routing_distinctness.py)
 - [`../../tests/python/test_lint_invocation_graph.py`](../../tests/python/test_lint_invocation_graph.py)
 - [`../../tests/python/test_lint_shell_blocks.py`](../../tests/python/test_lint_shell_blocks.py)

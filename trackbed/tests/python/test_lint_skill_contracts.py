@@ -6,11 +6,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-if __package__:
-    from .script_loader import load_script
-else:
-    from script_loader import load_script
-
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 SCRIPT_PATH = SCRIPTS_DIR / "lint-skill-contracts.py"
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -1600,20 +1595,6 @@ color: blue
                 "mechanical: agents/missing.md is missing frontmatter field 'description'",
             ],
         )
-
-
-class CompatibilityEntryPointTest(unittest.TestCase):
-    def test_legacy_script_exposes_only_the_entry_point(self) -> None:
-        compat = load_script("lint_skill_contracts_cli", SCRIPT_PATH)
-
-        self.assertTrue(callable(compat.main))
-        self.assertFalse(hasattr(compat, "CHECKS"))
-
-    def test_legacy_script_exposes_main_when_loaded_as_package_name(self) -> None:
-        self.addCleanup(sys.modules.__setitem__, "lint_skill_contracts", sys.modules["lint_skill_contracts"])
-        compat = load_script("lint_skill_contracts", SCRIPT_PATH)
-
-        self.assertTrue(callable(compat.main))
 
 
 SKILL = "trackbed/skills/test:example/SKILL.md"
