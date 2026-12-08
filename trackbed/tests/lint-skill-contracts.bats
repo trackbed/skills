@@ -492,19 +492,19 @@ EOF
   ! grep -qF '"name": "copy-review-ui-relevant-file-types"' "$registry" || false
 }
 
-@test "spec-audit fix-confidence rubric is one shared resource for audit and apply mode" {
+@test "spec-audit uses one skill-local fix-confidence rubric for audit and apply mode" {
   local skills="$BATS_TEST_DIRNAME/../skills"
   local apply_now="$skills/siw:spec-audit/references/apply-now.md"
-  local shared_rubric="$BATS_TEST_DIRNAME/../shared/siw/references/fix-confidence-rubric.md"
-  local shared_reference='${CLAUDE_PLUGIN_ROOT}/shared/siw/references/fix-confidence-rubric.md'
+  local reference='references/fix-confidence-rubric.md'
+  local rubric="$skills/siw:spec-audit/$reference"
 
-  test -f "$shared_rubric"
+  test -f "$rubric"
   [ ! -e "$skills/siw:apply-spec-audit-fixes" ]
-  [ ! -e "$skills/siw:spec-audit/references/fix-confidence-rubric.md" ]
-  grep -qF "$shared_reference" "$apply_now"
-  grep -qF "$shared_reference" "$skills/siw:spec-audit/SKILL.md"
+  [ ! -e "$BATS_TEST_DIRNAME/../shared/siw/$reference" ]
+  assert_required_text "$apply_now" "\`$reference\`"
+  assert_required_text "$skills/siw:spec-audit/SKILL.md" "\`$reference\`"
   grep -qF 'Critical findings in Completeness, Scope, or Rationale Documentation dimensions always require decisions; treat the legacy `Value Proposition` label in older reports as Rationale Documentation.' "$apply_now"
-  grep -qF 'Severity is Critical AND dimension is Completeness, Scope, or Rationale Documentation (`Value Proposition` in legacy reports)' "$shared_rubric"
+  grep -qF 'Severity is Critical AND dimension is Completeness, Scope, or Rationale Documentation (`Value Proposition` in legacy reports)' "$rubric"
 }
 
 @test "spec-audit rationale documentation contract reaches downstream consumers" {

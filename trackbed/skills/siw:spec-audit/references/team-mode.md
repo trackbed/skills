@@ -302,7 +302,7 @@ After the cross-reviewer completes:
 3. Follow `/trackbed:siw:spec-audit` Steps 4-5 for:
    - Assigning global finding IDs (SPEC-001, SPEC-002, etc.)
    - Assigning severity
-   - After final severity assignment and any Work Context caps, re-scoring every finding (including cross-reviewer challenge findings) per `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/fix-confidence-rubric.md` so the final `Fix Confidence` uses the shared tier boundaries, sub-score guardrail, and safety caps, preserving any pre-downgrade Critical safety cap via recorded `original_severity` and the matching report `Severity Note`
+   - After final severity assignment and any Work Context caps, re-scoring every finding (including cross-reviewer challenge findings) per `references/fix-confidence-rubric.md` so the final `Fix Confidence` uses the shared tier boundaries, sub-score guardrail, and safety caps, preserving any pre-downgrade Critical safety cap via recorded `original_severity` and the matching report `Severity Note`
    - Computing dimension scores (Strong/Adequate/Weak/Missing)
    - Cross-referencing existing SIW issues
    - Writing the report to `siw/AUDIT_SPEC_REPORT.md` (or project root), or replying inline if `INLINE_MODE=true`

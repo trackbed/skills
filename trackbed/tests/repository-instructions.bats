@@ -32,7 +32,7 @@ for path in re.findall(r"(?:BATS|NODE|PYTHON)_TEST_FILE=([A-Za-z0-9_./-]+\.(?:ba
     assert (root / "trackbed" / path).is_file(), path
 for owner in ["Setup and installation discovery", "Contract configuration and schemas",
               "Local maintenance skills", "Shared workflow and findings contracts",
-              "Shared audit and writing methods"]:
+              "Ranked codebase audits and implicit state machines", "Shared debugging and writing methods"]:
     assert f"| {owner} |" in code_map, owner
 PYTEST
 	[ "$status" -eq 0 ]

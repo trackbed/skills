@@ -1,4 +1,4 @@
-# Shared Codebase Weakness Audit
+# Codebase Weakness Audit
 
 Identify the highest-leverage weaknesses across maintainability, readability, and correctness, then produce a ranked report. Read-only apart from writing one report; never modify implementation code.
 
@@ -11,7 +11,7 @@ Parse the report options from the remaining arguments:
 - **Output path**: optional `--output <path>`. If omitted, use `CODEBASE_WEAKNESS_REPORT.md` in the directory returned by `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files CODEBASE_WEAKNESS_REPORT.md`. Add `CODEBASE_WEAKNESS_REPORT.html` when `VISUAL_REPORT=true`, and stop before writing if resolution fails. Refuse paths outside the working tree unless the user explicitly confirms.
 - **Finding cap**: optional `--max-findings N`. Default is `20`; cap at `30` unless the user explicitly asks for a broader inventory. Team mode should collect a broader raw candidate pool before final filtering; this cap applies only to active ranked findings in the final report.
 
-Store these as `OUTPUT_PATH` and `MAX_FINDINGS`. The caller resolves the shared rubric and report-template paths from its `SKILL.md`; pass those resolved paths into reviewer prompts rather than asking reviewers to expand plugin-root placeholders.
+Store these as `OUTPUT_PATH` and `MAX_FINDINGS`. The caller resolves the rubric and report-template paths from its `SKILL.md`; pass those resolved paths into reviewer prompts rather than asking reviewers to resolve skill-relative paths.
 
 ## Orientation
 
@@ -28,7 +28,7 @@ Gather quick quantitative signals when available:
 - recurring TODO/FIXME/temporary markers
 - repeated error-handling, validation, or state-management patterns
 
-Read `${CLAUDE_PLUGIN_ROOT}/shared/codebase-audit/references/audit-rubric.md` and `${CLAUDE_PLUGIN_ROOT}/shared/codebase-audit/assets/report-template.md`. Report the resolved scope before scanning: mode, target, file count, primary languages, and output path, plus the planned agent count: nine research reviewers plus one challenge reviewer, or none with `--solo`.
+Read `references/audit-rubric.md` and `assets/weakness-report-template.md`. Report the resolved scope before scanning: mode, target, file count, primary languages, and output path, plus the planned agent count: nine research reviewers plus one challenge reviewer, or none with `--solo`.
 
 ## Team Workflow
 
@@ -112,7 +112,7 @@ Use `--solo` only when:
 - you want a faster, lower-cost pass
 - you only need directional prioritization
 
-Read `${CLAUDE_PLUGIN_ROOT}/shared/codebase-audit/references/audit-rubric.md` before recording findings.
+Read `references/audit-rubric.md` before recording findings.
 
 Scan through three lenses in the main thread. Default multi-agent audits use the Team Workflow above; this section is intentionally lower coverage.
 
@@ -155,7 +155,7 @@ Apply any caller-supplied rejection policy at this point. The Governance & conve
 
 ## Rank and Synthesize
 
-1. Score every surviving finding using the scoring worksheet in `${CLAUDE_PLUGIN_ROOT}/shared/codebase-audit/references/audit-rubric.md`.
+1. Score every surviving finding using the scoring worksheet in `references/audit-rubric.md`.
 2. Assign stable IDs `WA-001`, `WA-002`, ... after sorting.
 3. Sort by priority score, then severity, then confidence. Map rubric confidence 4-5, 3, and 1-2 to `HIGH`, `MED`, and `LOW`, and effort small, medium, and large to `S`, `M`, and `L`.
 4. Group related findings into themes. A theme should describe a shared root cause, not a bucket of vaguely similar symptoms.
@@ -170,7 +170,7 @@ The orchestrator, not a teammate, owns final ranking and report writing. Enforce
 
 ## Write Report
 
-1. Read `${CLAUDE_PLUGIN_ROOT}/shared/codebase-audit/assets/report-template.md`.
+1. Read `assets/weakness-report-template.md`.
 2. Write the report to `OUTPUT_PATH`, overwriting any previous report at that path. Include the resolved scope and date in the header so an overwritten report remains understandable. Write `## Report Provenance` and name the detailed findings section `## Breakdown-Ready Finding Data`, per `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/breakdown-ready-findings.md`.
 3. Include all required sections from the template, including the Team Review block in team mode only; omit that block for `--solo` runs. If no major weakness is found, keep the same header, provenance, scorecard, filtered candidates, impressions, and coverage notes, and write `None.` under `## Breakdown-Ready Finding Data`. Replace the other findings sections with: `No major weaknesses met the evidence bar in this scope.` Explain the scope, evidence reviewed, and residual risks instead of inventing findings.
 4. Treat the report as a working artifact that should not be committed. It is consumed by the user, by `/trackbed:code:breakdown-findings` when turning validated findings into implementation plans, and by `/trackbed:code:outside-view` comparisons. It is retired by `/trackbed:workflow:cleanup-artifacts` when no longer useful, or manual deletion.

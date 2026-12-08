@@ -9,9 +9,9 @@ setup() {
 	cd "$BATS_TEST_DIRNAME/.."
 	REFACTOR_SKILL="skills/code:refactor-opportunities/SKILL.md"
 	RANKED_MODE="skills/code:refactor-opportunities/references/ranked-mode.md"
-	AUDIT_WORKFLOW="shared/codebase-audit/references/audit-workflow.md"
-	AUDIT_RUBRIC="shared/codebase-audit/references/audit-rubric.md"
-	AUDIT_TEMPLATE="shared/codebase-audit/assets/report-template.md"
+	AUDIT_WORKFLOW="skills/code:refactor-opportunities/references/audit-workflow.md"
+	AUDIT_RUBRIC="skills/code:refactor-opportunities/references/audit-rubric.md"
+	AUDIT_TEMPLATE="skills/code:refactor-opportunities/assets/weakness-report-template.md"
 	CONVERGENCE_POLICY="skills/pr:review-convergence/references/review-convergence.md"
 }
 
@@ -48,13 +48,15 @@ setup() {
 	done
 }
 
-@test "ranked mode uses the shared workflow rubric and report schema" {
+@test "ranked mode uses the skill-local workflow rubric and report schema" {
 	local resource
 	for resource in "$AUDIT_WORKFLOW" "$AUDIT_RUBRIC" "$AUDIT_TEMPLATE"; do
-		grep -qF "\${CLAUDE_PLUGIN_ROOT}/$resource" "$REFACTOR_SKILL"
+		grep -qF "\`${resource#skills/code:refactor-opportunities/}\`" "$REFACTOR_SKILL"
 		[ -f "$resource" ]
 	done
-	grep -qF "\${CLAUDE_PLUGIN_ROOT}/$AUDIT_WORKFLOW" "$RANKED_MODE"
+	grep -qF '`references/audit-workflow.md`' "$RANKED_MODE"
+	assert_required_text "$AUDIT_WORKFLOW" '`references/audit-rubric.md`'
+	assert_required_text "$AUDIT_WORKFLOW" '`assets/weakness-report-template.md`'
 	[ ! -e skills/code:refactor-opportunities/references/ranked-rubric.md ]
 	[ ! -e skills/code:refactor-opportunities/assets/ranked-report-template.md ]
 }
@@ -137,8 +139,8 @@ setup() {
 	grep -qF 'then Phase 4 step 10 with `WA-NNN` IDs to hand off one item' "$RANKED_MODE"
 }
 
-@test "refactor opportunities traces implicit state machines through one shared method" {
-	local method="shared/state-machines/references/implicit-state-machines.md"
+@test "refactor opportunities traces implicit state machines through one skill-local method" {
+	local method="skills/code:refactor-opportunities/references/implicit-state-machines.md"
 	local checklist="skills/code:refactor-opportunities/references/checklist.md"
 	local template="skills/code:refactor-opportunities/assets/report-template.md"
 	local shape
@@ -158,12 +160,12 @@ setup() {
 	grep -qF "Do not introduce a state-machine library the repository doesn't already use." "$method"
 
 	grep -qxF '## 11. Implicit State Machines' "$checklist"
-	grep -qF "\${CLAUDE_PLUGIN_ROOT}/$method" "$checklist"
+	grep -qF '`references/implicit-state-machines.md`' "$checklist"
 	grep -qF '**In PR scope,** check only whether the PR does one of these, and record it under the risk shape in parentheses:' "$checklist"
 
 	grep -qF 'refactoring candidates and implicit state machines.' <(sed -n '/^description:/p' "$REFACTOR_SKILL")
 	grep -qF -- '- **Agent 5 — State & Lifecycle**: category 11 (Implicit State Machines) in full, path, and feature scopes' "$REFACTOR_SKILL"
-	grep -qF "Pass it the resolved path of \`\${CLAUDE_PLUGIN_ROOT}/$method\`" "$REFACTOR_SKILL"
+	grep -qF 'Pass it the resolved path of `references/implicit-state-machines.md`' "$REFACTOR_SKILL"
 	grep -qF "each slice traces its machines' writers across the whole scope" "$REFACTOR_SKILL"
 	grep -qF 'With `--for`, it starts with the state the planned change adds to or writes.' "$REFACTOR_SKILL"
 	grep -qF 'In PR scope, skip Agent 5 and pass Agent 2 the same method path' "$REFACTOR_SKILL"
@@ -174,7 +176,7 @@ setup() {
 	grep -qF "go in the report's State Machines section as well as the severity tables" "$REFACTOR_SKILL"
 	grep -qF 'a category 11 machine counts as one location, however many writers it lists' "$REFACTOR_SKILL"
 	grep -qF 'For a category 11 item, add its State Machines block after that block' "$REFACTOR_SKILL"
-	grep -qF -- "- \`\${CLAUDE_PLUGIN_ROOT}/$method\` — the method the Correctness & invariants reviewer uses for state transitions." "$REFACTOR_SKILL"
+	grep -qF -- '- `references/implicit-state-machines.md` — the method the Correctness & invariants reviewer uses for state transitions.' "$REFACTOR_SKILL"
 	local reread decide
 	reread=$(grep -nF 'Re-read the writer and guard behind each category 11 finding rated high' "$REFACTOR_SKILL" | cut -d: -f1)
 	decide=$(grep -nF '6. **Decide whether anything is worth changing.**' "$REFACTOR_SKILL" | cut -d: -f1)
@@ -230,14 +232,14 @@ PY
 	done
 	for template in \
 		"skills/code:refactor-opportunities/assets/report-template.md" \
-		"shared/codebase-audit/assets/report-template.md" \
+		"$AUDIT_TEMPLATE" \
 		"skills/code:agent-readiness/assets/audit-report.md" \
 		"skills/code:outside-view/assets/report-template.md"; do
 		grep -qF '## Report Provenance' "$template"
 		grep -qF '## Breakdown-Ready Finding Data' "$template"
 	done
 	grep -qF '### RO-001:' "skills/code:refactor-opportunities/assets/report-template.md"
-	run grep -qF '## Detailed Findings' "shared/codebase-audit/assets/report-template.md"
+	run grep -qF '## Detailed Findings' "$AUDIT_TEMPLATE"
 	[ "$status" -eq 1 ]
 	grep -qF 'Suggested fix:' "skills/code:agent-readiness/references/dimension-agent.md"
 	run grep -qF 'Findings (with IDs, severity, details)' "skills/code:agent-readiness/SKILL.md"
