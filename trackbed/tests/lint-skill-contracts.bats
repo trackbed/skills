@@ -297,16 +297,14 @@ contracts = {
     for entry in registry["text_contracts"]
 }
 contract_name = "pr-review-collect-review-diff-nul-block"
-legacy_nul = ["--format", "nul"]
 # Review producers opt into stack context; the other consumers read an empty field.
 expected_args = {
     "trackbed/skills/pr:code-review/SKILL.md": ["--strict", "--stack-context"],
-    "trackbed/skills/pr:product-review/SKILL.md": ["--strict", *legacy_nul, "--stack-context"],
-    "trackbed/skills/code:copy-review/SKILL.md": ["--strict", *legacy_nul],
-    "trackbed/skills/pr:convention-review/SKILL.md": ["--strict", *legacy_nul, "--stack-context"],
+    "trackbed/skills/pr:product-review/SKILL.md": ["--strict", "--stack-context"],
+    "trackbed/skills/code:copy-review/SKILL.md": ["--strict"],
+    "trackbed/skills/pr:convention-review/SKILL.md": ["--strict", "--stack-context"],
     "trackbed/skills/pr:overengineering-review/SKILL.md": [
         "--strict",
-        *legacy_nul,
         "--stack-context",
         "--exclude-review-artifacts",
         "--require-local-artifact",

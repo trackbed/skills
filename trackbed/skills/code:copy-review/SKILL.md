@@ -65,7 +65,7 @@ When `SCAN_MODE=false`, run this section. When `SCAN_MODE=true`, skip to Step 6.
 Use the shared plugin script to resolve the base branch and build the unified change scope (committed PR diff + staged + unstaged + untracked). It resolves in this order: explicit `--base`, PR target branch, repository `trackbed.baseBranch`, `CONDUCTOR_DEFAULT_BRANCH`, then `origin/HEAD`/`origin/main`/`origin/master`. It runs in strict mode, so fetch failures stop the workflow with the script's stderr message.
 
 ```bash
-COLLECT_ARGS=(--strict --format nul)
+COLLECT_ARGS=(--strict)
 [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && COLLECT_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
 
 source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh" || exit 1

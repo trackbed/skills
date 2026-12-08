@@ -16,7 +16,7 @@ setup() {
     grep -qE 'COLLECT_ARGS=\(--strict( [^ )]+)* --stack-context\)' "$skill"
     grep -qF "$REFERENCE" "$skill"
   done
-  grep -qF -- '--strict --format nul --stack-context' skills/pr:overengineering-review/SKILL.md
+  grep -qF -- '--strict --stack-context' skills/pr:overengineering-review/SKILL.md
   grep -qF "$REFERENCE" skills/pr:overengineering-review/SKILL.md
   grep -qF 'COLLECT_ARGS=(--strict --stack-context)' skills/pr:triage-risk/SKILL.md
   grep -qF '**Stack:** {STACK_CONTEXT summary}' skills/pr:triage-risk/SKILL.md

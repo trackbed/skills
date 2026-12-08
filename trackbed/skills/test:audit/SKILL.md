@@ -36,10 +36,6 @@ For `changed`, use the shared collector rather than reconstructing Git commands.
 Before running `changed`, disclose that strict base resolution contacts the Git remote and may refresh remote-tracking refs and `FETCH_HEAD`. This is the only permitted persistent-state or external-service side effect; it does not modify repository contents or the working tree.
 
 ```bash
-[ -x "${CLAUDE_PLUGIN_ROOT:-}/scripts/collect-review-diff.sh" ] || {
-  echo "collect-review-diff.sh not found under CLAUDE_PLUGIN_ROOT; stop." >&2
-  exit 1
-}
 COLLECT_ARGS=(--strict)
 [ -n "${BASE_REF_ARG:-}" ] && COLLECT_ARGS+=(--base "$BASE_REF_ARG")
 

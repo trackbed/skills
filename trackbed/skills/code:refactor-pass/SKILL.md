@@ -75,10 +75,6 @@ Before picking simplifications, decide what "recent changes" means for this invo
 2. Otherwise, collect the current branch's unified review scope with the shared plugin script:
 
    ```bash
-   [ -x "${CLAUDE_PLUGIN_ROOT:-}/scripts/collect-review-diff.sh" ] || {
-     echo "collect-review-diff.sh not found under CLAUDE_PLUGIN_ROOT; stop." >&2
-     exit 1
-   }
    source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh" || exit 1
    collect_review_scope --strict || exit 1
    ```
