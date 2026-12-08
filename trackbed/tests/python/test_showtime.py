@@ -538,6 +538,20 @@ class BoardTests(ShowtimeCase):
         self.assertEqual(self.row(board, "turin")["stage"], "checks_running")
         self.assertEqual(self.row(board, "rome")["stage"], "merge_ready")
 
+    def test_malformed_branch_protection_prevents_a_merge_plan(self) -> None:
+        self.host.workspace("perth")
+        self.host.pull_request(12, "me/perth", required=[])
+        for field in ("contexts", "checks"):
+            with self.subTest(field=field):
+                self.host.protection = {field: 1}
+                code, board = self.invoke(
+                    "board", "--conductor", self.host.conductor_file(), "--state-dir", str(self.state)
+                )
+                self.assertEqual((code, board["status"]), (1, "error"))
+                self.assertIn("default branch's protection", board["message"])
+                self.assertIn(f"{field} is not a list", board["message"])
+                self.assertFalse(self.state.exists())
+
     def test_a_required_check_that_has_not_reported_is_pending(self) -> None:
         self.host.rules = [
             {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "build"}]}}
@@ -584,13 +598,19 @@ class BoardTests(ShowtimeCase):
 
     def test_a_pull_request_that_cannot_be_read_blocks_only_its_own_workspace(self) -> None:
         self.host.workspace("hanoi")
-        self.host.pull_request(11, "me/hanoi", reviews=None)
+        self.host.pull_request(11, "me/hanoi")
         self.host.workspace("perth", oid("b"))
         self.host.pull_request(12, "me/perth", oid("b"))
-        board = self.board()
-        self.assertEqual((self.row(board, "hanoi")["stage"], self.row(board, "hanoi")["move"]), ("unreadable_pr", None))
-        self.assertIn("graphql failed", self.row(board, "hanoi")["reasons"][0])
-        self.assertEqual([entry["number"] for entry in board["train"]], [12])
+        invalid = review_page()
+        invalid["data"]["repository"]["pullRequest"]["comments"]["nodes"] = {"invalid": []}
+        for reviews, reason in ((None, "graphql failed"), (invalid, "could not parse the reviews")):
+            with self.subTest(reason=reason):
+                self.host.reviews["11"] = reviews
+                board = self.board()
+                row = self.row(board, "hanoi")
+                self.assertEqual((row["stage"], row["move"]), ("unreadable_pr", None))
+                self.assertIn(reason, row["reasons"][0])
+                self.assertEqual([entry["number"] for entry in board["train"]], [12])
 
     def test_commands_are_counted_across_passes_and_stop_after_two(self) -> None:
         self.host.workspace("cairo", ahead=2)
@@ -841,6 +861,32 @@ class MergeTests(ShowtimeCase):
         self.assertEqual(board.stat().st_mode & 0o777, 0o600)
         code, document = self.merge(12, oid("a"))
         self.assertEqual((code, document["status"]), (1, "refused"))
+
+    def test_merge_cleans_a_saved_board_with_no_held_entries(self) -> None:
+        saved = self.ready()
+        saved["held"] = None
+        board = self.state / "board.json"
+        board.write_text(json.dumps(saved), encoding="utf-8")
+
+        code, document = self.merge(12, oid("a"))
+
+        self.assertEqual((code, document["status"], document["outcome"]), (0, "ok", "merged"))
+        self.assertEqual(len(self.merges()), 1)
+        stored = json.loads(board.read_text())
+        self.assertEqual((stored["train"], stored["held"]), ([], []))
+
+    def test_merge_refuses_a_malformed_held_entry_before_the_request(self) -> None:
+        saved = self.ready()
+        saved["held"] = [None]
+        board = self.state / "board.json"
+        before = json.dumps(saved)
+        board.write_text(before, encoding="utf-8")
+
+        code, document = self.merge(12, oid("a"))
+
+        self.assertEqual((code, document["status"]), (1, "error"))
+        self.assertFalse(self.merges())
+        self.assertEqual(board.read_text(encoding="utf-8"), before)
 
     def test_refuses_what_the_saved_board_did_not_clear(self) -> None:
         code, document = self.merge(12, oid("a"))
