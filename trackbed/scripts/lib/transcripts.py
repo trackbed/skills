@@ -17,15 +17,48 @@ import sys
 import time
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import Dict, Literal, NamedTuple, cast  # noqa: UP035 - Python 3.8 runtime alias
+from typing import Literal, NamedTuple, cast
 
-JsonObject = Dict[str, object]  # noqa: UP006 - evaluated at runtime on Python 3.8
+from json_values import (
+    JsonObject as JsonObject,
+)
+from json_values import (
+    JsonShapeError,
+)
+from json_values import (
+    as_list as as_list,
+)
+from json_values import (
+    as_object as as_object,
+)
+from json_values import (
+    as_str as as_str,
+)
+from json_values import (
+    object_field as object_field,
+)
+from json_values import (
+    object_list_field as object_list_field,
+)
+from json_values import (
+    object_list_value as object_list_value,
+)
+from json_values import (
+    object_value as object_value,
+)
+from json_values import (
+    string_field as string_field,
+)
+from json_values import (
+    string_list_field as string_list_field,
+)
+from json_values import (
+    string_value as string_value,
+)
+
+TranscriptShapeError = JsonShapeError
 DiscoveryPlatform = Literal["claude", "codex"]
 Platform = Literal[DiscoveryPlatform, "cursor"]
-
-
-class TranscriptShapeError(ValueError):
-    """A decoded transcript value does not match a supported checked shape."""
 
 
 class TranscriptDiagnostics:
@@ -59,9 +92,7 @@ def decode_json_object(line: str) -> JsonObject:
         value: object = json.loads(line)
     except ValueError as error:
         raise TranscriptShapeError("invalid JSON") from error
-    if not isinstance(value, dict):
-        raise TranscriptShapeError("top-level JSON value is not an object")
-    return cast(JsonObject, value)
+    return object_value(value, "top-level JSON value")
 
 
 def iter_json_objects(
@@ -104,70 +135,6 @@ def iter_events(
             if platform is None:
                 continue
         yield platform, event
-
-
-def object_value(value: object, field: str) -> JsonObject:
-    """Require a mapping value."""
-    if not isinstance(value, dict):
-        raise TranscriptShapeError(f"{field} is not an object")
-    return cast(JsonObject, value)
-
-
-def object_field(obj: JsonObject, key: str) -> JsonObject:
-    """Read an optional object field, rejecting a present wrong-shaped value."""
-    if key not in obj:
-        return {}
-    return object_value(obj[key], key)
-
-
-def object_list_value(value: object, field: str) -> list[JsonObject]:
-    """Require a list whose elements are all mappings."""
-    if not isinstance(value, list):
-        raise TranscriptShapeError(f"{field} is not a list")
-    return [object_value(item, f"{field}[]") for item in value]
-
-
-def object_list_field(obj: JsonObject, key: str) -> list[JsonObject]:
-    """Read an optional list-of-objects field."""
-    if key not in obj:
-        return []
-    return object_list_value(obj[key], key)
-
-
-def string_value(value: object, field: str) -> str:
-    """Require a string value."""
-    if not isinstance(value, str):
-        raise TranscriptShapeError(f"{field} is not a string")
-    return value
-
-
-def string_field(obj: JsonObject, key: str, default: str = "") -> str:
-    """Read an optional checked string field."""
-    if key not in obj:
-        return default
-    return string_value(obj[key], key)
-
-
-def string_list_field(obj: JsonObject, key: str) -> list[str]:
-    """Read an optional list whose elements are all strings."""
-    if key not in obj:
-        return []
-    value = obj[key]
-    if not isinstance(value, list):
-        raise TranscriptShapeError(f"{key} is not a list")
-    return [string_value(item, f"{key}[]") for item in value]
-
-
-def as_object(value: object) -> JsonObject:
-    return value if isinstance(value, dict) else {}
-
-
-def as_list(value: object) -> list[object]:
-    return value if isinstance(value, list) else []
-
-
-def as_str(value: object) -> str:
-    return value if isinstance(value, str) else ""
 
 
 def shell_command(value: object) -> str:
