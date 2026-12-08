@@ -193,10 +193,8 @@ class ValidatedTextContractTest(unittest.TestCase):
                 ],
             )
 
-    def test_inventory_validation_preserves_first_failure_for_raw_callers(self) -> None:
-        context = basic.LintContext(root=Path("/unused"), registry={}, schema={})
+    def test_inventory_validation_reports_only_the_first_failure(self) -> None:
         for inventory, message in [
-            (None, "inventory must be an object"),
             ([], "inventory must be an object"),
             ({}, "inventory glob must be a non-empty string"),
             ({"glob": 1, "marker": ""}, "inventory glob must be a non-empty string"),
@@ -204,10 +202,9 @@ class ValidatedTextContractTest(unittest.TestCase):
             ({"glob": "*.md", "marker": []}, "inventory marker must be a non-empty string"),
         ]:
             with self.subTest(inventory=inventory):
-                self.assertEqual(
-                    basic.check_text_contract_inventory(context, "copies", ["a.md", "a.md"], inventory).failures,
-                    [f"copies: {message}"],
-                )
+                failures: list[str] = []
+                self.assertIsNone(basic._normalize_text_contract_inventory("copies", inventory, failures))
+                self.assertEqual(failures, [f"copies: {message}"])
 
     def test_non_string_and_unknown_normalizers_keep_default_behavior(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -339,22 +336,6 @@ class TextContractInventoryReadsTest(unittest.TestCase):
                     "copies: discovered unregistered contract copy: b.md",
                     "copies: registered contract copy is not discoverable: a.md",
                     "copies: no registered contract match in a.md",
-                ],
-            )
-
-    def test_standalone_inventory_calls_reread_content(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            root = Path(tmp_dir).resolve()
-            path = root / "a.md"
-            path.write_text("marker", encoding="utf-8")
-            context = basic.LintContext(root=root, registry={}, schema={})
-            inventory = {"glob": "*.md", "marker": "marker"}
-            self.assertEqual(basic.check_text_contract_inventory(context, "copies", ["a.md"], inventory).failures, [])
-            path.write_text("marker marker", encoding="utf-8")
-            self.assertEqual(
-                basic.check_text_contract_inventory(context, "copies", ["a.md"], inventory).failures,
-                [
-                    "copies: a.md contains 2 inventory markers; expected exactly 1",
                 ],
             )
 

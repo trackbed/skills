@@ -79,10 +79,6 @@ def creation_start(command: str) -> int | None:
     return min(starts, default=None)
 
 
-def creates_pull_request(command: str) -> bool:
-    return creation_start(command) is not None
-
-
 def command_directory(command: str, cwd: str, end: int | None = None) -> str:
     """Apply each literal `cd` or `pushd` that runs before offset `end` in `command`."""
     import re
