@@ -109,7 +109,7 @@ Only flag when there is evidence of actual or likely impact — do not speculate
 
 ## 11. Implicit State Machines
 
-State with a finite set of states, more than one writer, and no single owner of its transitions. Before scanning this category, read the shared method at `${CLAUDE_PLUGIN_ROOT}/shared/state-machines/references/implicit-state-machines.md`, using the resolved path the lead passes. It defines what to inventory, how to trace writers, and the risk shapes.
+State with a finite set of states, more than one writer, and no single owner of its transitions. Before scanning this category, read the method at `references/implicit-state-machines.md`, using the resolved path the lead passes. It defines what to inventory, how to trace writers, and the risk shapes.
 
 - Writers of one state that each check their own from-state, with no transition table, guard function, or reducer that all of them use
 - An explicit owner that some writers bypass
@@ -139,7 +139,7 @@ A machine with no concrete risk is not a finding.
 - adds a queued state with no cleanup or exit (shape 2);
 - adds a flag that combines with existing flags into a hidden mode (shape 6).
 
-**Recording:** in addition to the standard fields, record Kind, States, Writers, Owner today, Risks, Proposed owner, and Tests, as the shared method defines them.
+**Recording:** in addition to the standard fields, record Kind, States, Writers, Owner today, Risks, Proposed owner, and Tests, as the method defines them.
 
 ## 12. Special Cases
 

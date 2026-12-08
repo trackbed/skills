@@ -14,7 +14,7 @@ Check every section of the specification against every quality dimension before 
 
 ## Fix-Confidence Rubric
 
-Both workflows score fix confidence with the shared rubric at `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/fix-confidence-rubric.md`. Set the `{fix-confidence rubric path}` placeholder in every auditor and teammate prompt to that absolute path, because agents cannot resolve it on their own.
+Audit and apply mode score fix confidence with `references/fix-confidence-rubric.md`. Set the `{fix-confidence rubric path}` placeholder in every auditor and teammate prompt to its absolute path resolved from this skill's directory, because agents cannot resolve it on their own.
 
 Use `${CLAUDE_PLUGIN_ROOT}/shared/siw/references/handled-findings.md` for handled-finding checks, including in Apply Mode, Team Mode, and Product Mode.
 

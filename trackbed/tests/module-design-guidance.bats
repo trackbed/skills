@@ -218,7 +218,7 @@ setup() {
 	grep -qF 'Special cases: N found; M removed by proposed fixes.' 'skills/code:refactor-opportunities/assets/report-template.md'
 	grep -qF '**Special cases removed:**' 'skills/code:refactor-opportunities/assets/report-template.md'
 	grep -qF '**Special cases serving one requirement.**' "$GLOSSARY"
-	grep -qF 'special cases serving the same requirement' 'shared/codebase-audit/references/audit-workflow.md'
+	grep -qF 'special cases serving the same requirement' 'skills/code:refactor-opportunities/references/audit-workflow.md'
 	local reader
 	for reader in code:refactor-opportunities code:agent-readiness code:api-design pr:code-review; do
 		grep -qF 'id: caldo-untangle-codebase' "skills/$reader/references/sources.yaml"
