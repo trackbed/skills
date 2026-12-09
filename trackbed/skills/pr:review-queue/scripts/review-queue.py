@@ -30,6 +30,7 @@ from queue_common import (  # noqa: E402
     superseded_runs,
     workflow_run_id,
 )
+from json_values import JsonShapeError, as_object, string_value  # noqa: E402
 
 # Requests larger than 25 rich PR nodes can time out in GitHub search.
 SEARCH_PAGE = 25
@@ -128,7 +129,7 @@ def read_ref(ref: str, me: str, warnings: list[str]) -> Json | None:
     owner, name = repo.split("/", 1)
     try:
         data = graphql(PR_QUERY, ref, owner=owner, name=name, number=int(number), me=me)
-        pr = (data.get("repository") or {}).get("pullRequest")
+        pr = as_object(data.get("repository")).get("pullRequest")
         if isinstance(pr, dict) and pr.get("url"):
             return pr
         raise QueueError("GitHub did not return the Pull Request")
@@ -142,7 +143,7 @@ def required_checks(pr: Json, warnings: list[str]) -> set[str | None] | None:
     # isRequired needs the PR number, so no head-only lookup can answer it.
     owner, name = pr_slug(pr).split("/", 1)
     try:
-        data = graphql(REQUIRED_QUERY, "required checks", owner=owner, name=name, number=pr["number"])
+        data: Json = graphql(REQUIRED_QUERY, "required checks", owner=owner, name=name, number=pr["number"])
         pull_request = data["repository"]["pullRequest"]
         contexts = pull_request["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]
         checks = contexts["nodes"]
@@ -292,11 +293,11 @@ def stack_base(pr: Json, default_branch: str | None) -> Json | None:
 def ci_fields(ci: CiRollup) -> Json:
     # Match the snapshot ordering and de-duplication by name and check metadata.
     failing = {(check_name(check), workflow_run_id(check)) for check in ci.failing}
-    running: set[tuple[str | None, str | None, str | None]] = {
+    running = {
         (check_name(check), check.get("startedAt") or check.get("createdAt"), check.get("status") or check.get("state"))
         for check in ci.running
     }
-    cancelled: set[str] = {check["name"] for check in ci.cancelled}
+    cancelled = {string_value(check.get("name"), "check name") for check in ci.cancelled}
     return {
         "ci": ci.state,
         "failing": [
@@ -455,7 +456,7 @@ def snapshot(repo: str | None, all_repos: bool, since: str | None, refs: list[st
 
     by_url: dict[str, Json] = {}
     for query in queries:
-        for pr in search(
+        for candidate in search(
             query + scope,
             PR_FRAGMENT,
             warnings,
@@ -463,7 +464,7 @@ def snapshot(repo: str | None, all_repos: bool, since: str | None, refs: list[st
             limit=SEARCH_LIMIT,
             reviewer=me,
         ):
-            by_url.setdefault(pr["url"], pr)
+            by_url.setdefault(string_value(candidate.get("url"), "Pull Request URL"), candidate)
     for ref in refs:
         if (resolved := read_ref(ref, me, warnings)) is not None:
             by_url.setdefault(resolved["url"], resolved)
@@ -504,7 +505,7 @@ def main() -> int:
         document = snapshot(args.repo, args.all_repos, args.since, args.refs, warnings)
     except UsageError as error:
         parser.error(str(error))
-    except QueueError as error:
+    except (QueueError, JsonShapeError) as error:
         print(f"review-queue.py: {error}", file=sys.stderr)
         return 1
     finally:

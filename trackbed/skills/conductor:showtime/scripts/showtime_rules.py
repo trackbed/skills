@@ -11,12 +11,18 @@ import re
 import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from json_values import (  # noqa: E402
+    JsonObject,
+    JsonShapeError,
+    as_object,
+    as_str,
+    string_list_field,
+)
 from review_threads import classify_thread, login  # noqa: E402
 
-Json = dict[str, Any]
 
 GROUP_WORKING = "working"
 GROUP_NEEDS_ME = "needs_me"
@@ -128,14 +134,14 @@ def issue_key(branch: str) -> str | None:
     return match.group(1).upper() if match else None
 
 
-def driving_chat(chats: list[Json]) -> Json | None:
+def driving_chat(chats: list[JsonObject]) -> JsonObject | None:
     """The chat that decides the workspace's stage: running first, then waiting, then errored, then the most recent."""
     recent_first = sorted(chats, key=lambda chat: str(chat.get("last_message_at") or ""), reverse=True)
     ranked = sorted(recent_first, key=lambda chat: CHAT_PRIORITY.get(str(chat.get("state")), 3))
     return ranked[0] if ranked else None
 
 
-def summarize_threads(threads: list[Json], pr_author: str | None) -> Json:
+def summarize_threads(threads: list[JsonObject], pr_author: str | None) -> dict[str, int]:
     """Count the unresolved review threads by who must act, as `trackbed:pr:shape-up` sorts them.
 
     `ai` threads hold only bot feedback the author has not answered, so shape-up can clear them. A thread
@@ -150,7 +156,9 @@ def summarize_threads(threads: list[Json], pr_author: str | None) -> Json:
     return counts
 
 
-def feedback_facts(decision: str | None, comments: list[Json], reviews: list[Json], pr_author: str | None) -> Json:
+def feedback_facts(
+    decision: str | None, comments: list[JsonObject], reviews: list[JsonObject], pr_author: str | None
+) -> JsonObject:
     """Feedback from people outside review threads that the author has not answered since.
 
     A person's comment on the Pull Request, or a review with a body, counts until the author comments, or
@@ -160,7 +168,7 @@ def feedback_facts(decision: str | None, comments: list[Json], reviews: list[Jso
     followed by an approval. Bots never count here.
     """
 
-    def is_person(node: Json) -> bool:
+    def is_person(node: JsonObject) -> bool:
         author = node.get("author")
         return isinstance(author, dict) and author.get("__typename") == "User" and author.get("login") != pr_author
 
@@ -198,29 +206,33 @@ def feedback_facts(decision: str | None, comments: list[Json], reviews: list[Jso
     }
 
 
-def pr_blockers(pr: Json, default_branch: str) -> list[Json]:
+def pr_blockers(pr: JsonObject, default_branch: str) -> list[dict[str, str]]:
     """Everything that keeps an open Pull Request from the merge gate, each as a code and a sentence part."""
-    found: list[Json] = []
+    found: list[dict[str, str]] = []
 
     def add(code: str, text: str) -> None:
         found.append({"code": code, "text": text})
 
-    checks, threads, stale = pr["checks"], pr["threads"], pr["stale"]
+    checks = cast(JsonObject, pr["checks"])
+    threads = cast("dict[str, int]", pr["threads"])
+    stale = cast(JsonObject, pr["stale"])
     if pr["mergeable"] == "CONFLICTING":
         add("conflict", f"it conflicts with `{pr['base']}`")
     if pr.get("merge_state") == "BEHIND":
         add("behind", f"it is behind `{pr['base']}`, which branch protection requires it to be up to date with")
     if checks["state"] == "failing":
-        add("checks_failing", f"required checks failing: {listed(checks['failing'])}")
+        failing = cast("list[str]", checks["failing"])
+        add("checks_failing", f"required checks failing: {listed(failing)}")
     if stale["stale"]:
-        touched = stale["overlap"] or stale["shared"]
+        touched = cast("list[str]", stale["overlap"]) or cast("list[str]", stale["shared"])
         add("stale", f"its checks are stale: {listed(touched)} changed on `{pr['base']}` since its head commit")
     if threads["ai"]:
         add("ai_threads", f"{threads['ai']} open thread(s) from AI reviewers")
     if threads["human"]:
         add("human_threads", f"{threads['human']} open thread(s) from people")
     if checks["state"] == "pending":
-        add("checks_pending", f"required checks still running: {listed(checks['pending'])}")
+        pending = cast("list[str]", checks["pending"])
+        add("checks_pending", f"required checks still running: {listed(pending)}")
     if pr["mergeable"] == "UNKNOWN":
         add("mergeable_unknown", "GitHub is still working out whether it can merge")
     if pr["draft"]:
@@ -235,14 +247,14 @@ def pr_blockers(pr: Json, default_branch: str) -> list[Json]:
     unresolved = threads["answered"] + threads["unclassified"]
     if unresolved:
         add("threads_open", f"{unresolved} other review thread(s) are still unresolved")
-    if pr["feedback"].get("review_required"):
+    if cast(JsonObject, pr["feedback"]).get("review_required"):
         add("review_required", "it needs an approving review before it can merge")
     if pr.get("merge_state") == "BLOCKED" and not found:
         add("protected", "GitHub reports that branch protection blocks the merge")
     return found
 
 
-def pr_stage(blockers: list[Json]) -> str:
+def pr_stage(blockers: list[dict[str, str]]) -> str:
     """The stage an open Pull Request's blockers put it on, or `gate_passed` when it has none."""
     codes = {blocker["code"] for blocker in blockers}
     if codes & set(SHAPEABLE):
@@ -257,65 +269,86 @@ def pr_stage(blockers: list[Json]) -> str:
     return "gate_passed"
 
 
-def pr_holds(pr: Json) -> list[Json]:
+def pr_holds(pr: JsonObject) -> list[dict[str, str]]:
     """The hold rules a Pull Request matches after it passed the gate; a held one is never merged unattended.
 
     Call it only for a Pull Request with no blocker: the risk report is read only then, so a missing `risk`
     on any other Pull Request would read as a risk that could not be computed.
     """
-    holds: list[Json] = []
-    risk, feedback = pr.get("risk"), pr["feedback"]
+    holds: list[dict[str, str]] = []
+    risk = pr.get("risk")
+    feedback = cast(JsonObject, pr["feedback"])
     if not isinstance(risk, dict) or risk.get("error"):
         reason = risk.get("error") if isinstance(risk, dict) else "no risk report"
         holds.append({"code": "risk_unknown", "text": f"its risk tier could not be computed ({reason})"})
     elif risk.get("floor") == "high":
         holds.append(
-            {"code": "risk_high", "text": f"risk signals report a high tier: {listed(risk.get('signals') or [])}"}
+            {
+                "code": "risk_high",
+                "text": f"risk signals report a high tier: {listed(string_list_field(risk, 'signals'))}",
+            }
         )
     if breaking_change(str(pr.get("title") or ""), str(pr.get("body") or "")):
         holds.append({"code": "breaking_change", "text": "its title or description marks a breaking change"})
     if feedback["changes_requested"]:
-        who = listed(feedback.get("requested_by") or []) or "a reviewer"
+        who = listed(cast("list[str]", feedback.get("requested_by", []))) or "a reviewer"
         holds.append({"code": "person_feedback", "text": f"{who} requested changes"})
     elif feedback["unanswered"]:
-        holds.append({"code": "person_feedback", "text": f"unanswered feedback from {listed(feedback['unanswered'])}"})
+        people = listed(cast("list[str]", feedback["unanswered"]))
+        holds.append({"code": "person_feedback", "text": f"unanswered feedback from {people}"})
     return holds
 
 
-def next_nudge(signature: str, pace: Json) -> Json | None:
+def integer_value(value: object, field: str) -> int:
+    if isinstance(value, (int, float, str)):
+        try:
+            return int(value)
+        except (ValueError, OverflowError) as error:
+            raise JsonShapeError(f"{field} is not an integer") from error
+    raise JsonShapeError(f"{field} is not an integer")
+
+
+def next_nudge(signature: str, pace: JsonObject) -> JsonObject | None:
     """Propose the next delivery, or return None when the same problem already got two."""
-    previous = pace.get("nudge")
-    count = int(previous["count"]) if isinstance(previous, dict) and previous.get("signature") == signature else 0
+    previous = as_object(pace.get("nudge"))
+    count = integer_value(previous["count"], "count") if previous.get("signature") == signature else 0
     return None if count >= NUDGE_LIMIT else {"signature": signature, "count": count + 1}
 
 
-def _result(stage: str, group: str | None, reasons: list[str], **extra: Any) -> Json:
+def _result(stage: str, group: str | None, reasons: list[str], **extra: object) -> JsonObject:
     return {"stage": stage, "group": group, "reasons": reasons, "move": None, "read_tail": False} | extra
 
 
-def _send(command: str, signature: str, chat: Json | None, pace: Json, reasons: list[str], stage: str) -> Json:
+def _send(
+    command: str, signature: str, chat: JsonObject | None, pace: JsonObject, reasons: list[str], stage: str
+) -> JsonObject:
     """Plan one command for an idle chat, or say why it does not go out."""
     if chat is None:
         return _result("no_chat", GROUP_NEEDS_ME, [*reasons, "the workspace has no chat to send a command to"])
-    if chat.get("agent") not in COMMANDS[command]:
+    agent = as_str(chat.get("agent"))
+    if agent not in COMMANDS[command]:
         text = f"its chat runs `{chat.get('agent')}`, which cannot run trackbed skills"
         return _result("agent_unsupported", GROUP_NEEDS_ME, [*reasons, text])
     counted = next_nudge(signature, pace)
     if counted is None:
         text = f"`trackbed:pr:{command}` was sent {NUDGE_LIMIT} times for the same problem"
         return _result("nudge_limit", GROUP_NEEDS_ME, [*reasons, text], read_tail=True)
-    waited, needed = int(chat.get("idle_minutes") or 0), int(pace["idle_minutes"])
-    previous = pace.get("nudge")
-    if isinstance(previous, dict) and previous.get("signature") == signature:
-        waited = min(waited, max(0, (int(pace["now"]) - int(previous["at"])) // 60))
+    waited = cast(int, chat.get("idle_minutes") or 0)
+    needed = integer_value(pace["idle_minutes"], "idle_minutes")
+    previous = as_object(pace.get("nudge"))
+    if previous.get("signature") == signature:
+        elapsed = cast(int, pace["now"]) - integer_value(previous["at"], "at")
+        waited = min(waited, max(0, elapsed // 60))
     if waited < needed:
         move = {"kind": "wait", "command": command, "minutes_left": needed - waited}
         return _result(stage, GROUP_NUDGE, reasons, move=move)
-    move = {"kind": "send", "command": command, "session_id": chat["id"], "message": COMMANDS[command][chat["agent"]]}
+    move = {"kind": "send", "command": command, "session_id": chat["id"], "message": COMMANDS[command][agent]}
     return _result(stage, GROUP_NUDGE, reasons, move=move, nudge=counted, read_tail=True)
 
 
-def workspace_stage(ws: Json, pr: Json | None, past_pr: Json | None, default_branch: str, pace: Json) -> Json:
+def workspace_stage(
+    ws: JsonObject, pr: JsonObject | None, past_pr: JsonObject | None, default_branch: str, pace: JsonObject
+) -> JsonObject:
     """Place one workspace on exactly one stage and name its next move.
 
     `pr` is the open Pull Request on the workspace's branch. `past_pr` is the merged or closed Pull Request whose
@@ -325,7 +358,7 @@ def workspace_stage(ws: Json, pr: Json | None, past_pr: Json | None, default_bra
     The result holds `stage`, `group`, `reasons`, `move`, and `read_tail`, plus `nudge` when a command is
     planned, and `blockers` and `holds` when the Pull Request reached the gate.
     """
-    state, git, chats = ws.get("state"), ws.get("git"), ws.get("chats") or []
+    state, git = ws.get("state"), ws.get("git")
     if state == "failed":
         return _result(
             "setup_failed", GROUP_NEEDS_ME, [f"setup failed: {ws.get('failure_reason') or 'no reason given'}"]
@@ -336,7 +369,7 @@ def workspace_stage(ws: Json, pr: Json | None, past_pr: Json | None, default_bra
         return _result(
             "unreadable", GROUP_NEEDS_ME, [f"its folder could not be read: {ws.get('git_error') or 'unknown error'}"]
         )
-    chat = driving_chat(chats)
+    chat = driving_chat(cast("list[JsonObject]", ws.get("chats", [])))
     if chat is not None and chat.get("state") == "running":
         return _result("working", GROUP_WORKING, ["its chat is running"])
     if chat is not None and chat.get("state") == "waiting_for_user":
@@ -344,7 +377,7 @@ def workspace_stage(ws: Json, pr: Json | None, past_pr: Json | None, default_bra
     if chat is not None and chat.get("state") == "error":
         return _result("chat_error", GROUP_NEEDS_ME, ["its chat stopped on an error"])
 
-    head, dirty, ahead = git["head"], bool(git["dirty"]), int(git["ahead"])
+    head, dirty, ahead = git["head"], bool(git["dirty"]), cast(int, git["ahead"])
     if pr is None and past_pr is not None and past_pr["head_oid"] == head:
         if past_pr["state"] != "MERGED":
             return _result(
@@ -398,17 +431,17 @@ def workspace_stage(ws: Json, pr: Json | None, past_pr: Json | None, default_bra
     return _result("merge_ready", GROUP_MERGE_READY, ["it passes the merge gate"], blockers=[], holds=[])
 
 
-def unreadable_pr(number: int, reason: str) -> Json:
+def unreadable_pr(number: int, reason: str) -> JsonObject:
     """The stage of a Pull Request whose checks or reviews could not be read: nothing is sent and nothing merges."""
     return _result("unreadable_pr", GROUP_NEEDS_ME, [f"Pull Request #{number} could not be read: {reason}"])
 
 
-def unreadable_history(reason: str) -> Json:
+def unreadable_history(reason: str) -> JsonObject:
     """The stage of a workspace whose branch history could not be read, so the creation command is not planned."""
     return _result("unreadable_pr", GROUP_NEEDS_ME, [f"the Pull Requests from its branch could not be read: {reason}"])
 
 
-def orphan_stage(pr: Json, default_branch: str) -> Json:
+def orphan_stage(pr: JsonObject, default_branch: str) -> JsonObject:
     """Place an open Pull Request that has no live workspace: it can join the merge train but cannot be nudged."""
     blockers = pr_blockers(pr, default_branch)
     if blockers:
@@ -435,7 +468,9 @@ def order_train(numbers: Iterable[int], overlaps: dict[int, list[int]]) -> list[
     return sorted(numbers, key=lambda number: (len(overlaps.get(number, [])), number))
 
 
-def plan_sections(rows: list[Json], sections: list[Json] | None, new_id: Callable[[], str]) -> Json | None:
+def plan_sections(
+    rows: list[JsonObject], sections: list[JsonObject] | None, new_id: Callable[[], str]
+) -> JsonObject | None:
     """Which sidebar sections to create and which workspaces to move into them.
 
     A workspace moves only when it is in no section or already in one of showtime's five. One the user
@@ -444,15 +479,18 @@ def plan_sections(rows: list[Json], sections: list[Json] | None, new_id: Callabl
     """
     if sections is None:
         return None
-    by_name = {section["name"]: section["id"] for section in sections if section.get("kind") == "custom"}
+    by_name = {
+        cast(str, section["name"]): cast(str, section["id"]) for section in sections if section.get("kind") == "custom"
+    }
     ours = {by_name[name] for name in SECTION_NAMES.values() if name in by_name}
-    create: list[Json] = []
-    moves: dict[str, Json] = {}
+    create: list[JsonObject] = []
+    moves: dict[str, tuple[str, list[object]]] = {}
     left: list[str] = []
     for row in rows:
-        group, current = row.get("group"), row.get("section_id")
-        if group is None:
+        if row.get("group") is None:
             continue
+        group = cast(str, row["group"])
+        current = row.get("section_id")
         if current is not None and current not in ours:
             left.append(str(row["name"]))
             continue
@@ -462,7 +500,7 @@ def plan_sections(rows: list[Json], sections: list[Json] | None, new_id: Callabl
             create.append({"name": name, "section_id": by_name[name]})
         target = by_name[name]
         if current != target:
-            moves.setdefault(target, {"section_id": target, "name": name, "workspace_ids": []})["workspace_ids"].append(
-                row["id"]
-            )
-    return {"create": create, "moves": list(moves.values()), "left_in_place": left}
+            _, workspace_ids = moves.setdefault(target, (name, []))
+            workspace_ids.append(row["id"])
+    planned = [{"section_id": target, "name": name, "workspace_ids": ids} for target, (name, ids) in moves.items()]
+    return {"create": create, "moves": planned, "left_in_place": left}

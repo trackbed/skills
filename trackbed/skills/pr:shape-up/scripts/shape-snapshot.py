@@ -29,10 +29,11 @@ import sys
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
+from json_values import JsonObject, as_object, as_str  # noqa: E402
 from pr_checks import PR_URL_RE, CheckResult, bucket_state, conclusion_bucket, read_checks, summarize_states  # noqa: E402
 from review_process import run, tail  # noqa: E402
 from review_threads import classify_thread, read_review_threads  # noqa: E402
@@ -42,7 +43,25 @@ LOCAL_TIMEOUT = 60
 NETWORK_TIMEOUT = 120
 PR_FIELDS = "number,url,state,isDraft,baseRefName,headRefName,headRefOid,author"
 OID_RE = review_process.object_id_pattern()
-Json = dict[str, Any]
+
+
+class PullRequest(TypedDict):
+    number: int
+    url: str
+    state: str
+    draft: bool
+    base: str
+    head: str
+    head_oid: str
+    author: str | None
+    host: str
+    owner: str
+    name: str
+
+
+class BaseState(TypedDict):
+    ref: str
+    behind: int
 
 
 class ShapeError(Exception):
@@ -54,44 +73,49 @@ is_ancestor = partial(review_process.is_ancestor, timeout=LOCAL_TIMEOUT)
 valid_branch = partial(review_process.valid_branch, timeout=LOCAL_TIMEOUT)
 
 
-def pull_request() -> Json:
+def pull_request() -> PullRequest:
     """The open Pull Request for the current branch, with the repository parsed from its URL."""
     result = run(["gh", "pr", "view", "--json", PR_FIELDS], LOCAL_TIMEOUT)
     if result.returncode != 0:
         reason = tail(result.stderr) or f"gh exited {result.returncode}"
         raise ShapeError(f"could not read a Pull Request for the current branch: {reason}")
     try:
-        data = json.loads(result.stdout or b"null")
+        data = as_object(json.loads(result.stdout or b"null"))
     except ValueError as error:
         raise ShapeError(f"could not parse the Pull Request: {error}") from error
-    url = PR_URL_RE.fullmatch(data.get("url") or "") if isinstance(data, dict) else None
+    raw_url = as_str(data.get("url"))
+    url = PR_URL_RE.fullmatch(raw_url)
+    head_oid = as_str(data.get("headRefOid"))
+    head, base = as_str(data.get("headRefName")), as_str(data.get("baseRefName"))
+    if url is None:
+        raise ShapeError("could not parse the Pull Request for the current branch")
+    number = int(url["number"])
     if (
-        url is None
-        or data.get("number") != int(url["number"])
-        or not OID_RE.fullmatch(str(data.get("headRefOid")))
-        or not valid_branch(data.get("headRefName"))
-        or not valid_branch(data.get("baseRefName"))
+        data.get("number") != number
+        or not OID_RE.fullmatch(head_oid)
+        or not valid_branch(head)
+        or not valid_branch(base)
     ):
         raise ShapeError("could not parse the Pull Request for the current branch")
     if data.get("state") != "OPEN":
         raise ShapeError(f"Pull Request #{data['number']} is {str(data.get('state')).lower()}, not open")
-    author = data.get("author")
+    author = as_object(data.get("author")).get("login")
     return {
-        "number": data["number"],
-        "url": data["url"],
+        "number": number,
+        "url": raw_url,
         "state": "OPEN",
         "draft": bool(data.get("isDraft")),
-        "base": data["baseRefName"],
-        "head": data["headRefName"],
-        "head_oid": data["headRefOid"],
-        "author": author.get("login") if isinstance(author, dict) else None,
+        "base": base,
+        "head": head,
+        "head_oid": head_oid,
+        "author": author if isinstance(author, str) else None,
         "host": url["host"],
         "owner": url["owner"],
         "name": url["name"],
     }
 
 
-def local_state(pr_head: str) -> Json:
+def local_state(pr_head: str) -> JsonObject:
     """How the checkout relates to the Pull Request head: equal, ahead, behind, diverged, or unknown."""
     head = git("rev-parse", "HEAD").strip()
     if head == pr_head:
@@ -112,7 +136,7 @@ def local_state(pr_head: str) -> Json:
     }
 
 
-def base_state(base: str) -> Json:
+def base_state(base: str) -> BaseState:
     """Fetch the target branch and count its commits the checkout lacks."""
     ref = f"refs/remotes/origin/{base}"
     fetched = run(["git", "fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{base}:{ref}"], NETWORK_TIMEOUT)
@@ -121,12 +145,12 @@ def base_state(base: str) -> Json:
     return {"ref": f"origin/{base}", "behind": int(git("rev-list", "--count", f"HEAD..{ref}"))}
 
 
-def checks_state() -> Json:
+def checks_state() -> JsonObject:
     rows = read_checks(timeout=LOCAL_TIMEOUT, error=ShapeError)
     counts = {"pass": 0, "skipping": 0, "fail": 0, "cancel": 0, "pending": 0}
     states: set[CheckResult] = set()
-    failing: list[Json] = []
-    pending: list[Json] = []
+    failing: list[JsonObject] = []
+    pending: list[JsonObject] = []
     for row in rows:
         bucket = conclusion_bucket(row.get("state"))
         state = bucket_state(bucket)
@@ -139,18 +163,19 @@ def checks_state() -> Json:
     return {"state": summarize_states(states), "counts": counts, "failing": failing, "pending": pending}
 
 
-def summarize_threads(threads: list[Json], pr_author: str | None) -> Json:
-    summary: Json = {"ai_threads": [], "human_threads": 0, "answered_threads": 0}
+def summarize_threads(threads: list[JsonObject], pr_author: str | None) -> JsonObject:
+    ai_threads: list[JsonObject] = []
+    counts = {"human_threads": 0, "answered_threads": 0}
     for thread in threads:
         kind, entry = classify_thread(thread, pr_author)
         if entry is not None:
-            summary["ai_threads"].append(entry)
+            ai_threads.append(entry)
         elif kind in ("human", "answered"):
-            summary[f"{kind}_threads"] += 1
-    return summary
+            counts[f"{kind}_threads"] += 1
+    return {"ai_threads": ai_threads, **counts}
 
 
-def snapshot() -> Json:
+def snapshot() -> JsonObject:
     pr = pull_request()
     local = local_state(pr["head_oid"])
     base = base_state(pr["base"])
@@ -167,7 +192,7 @@ def snapshot() -> Json:
     return {
         "schema_version": SCHEMA_VERSION,
         "status": "ok",
-        "pr": {key: pr[key] for key in public},
+        "pr": {key: value for key, value in pr.items() if key in public},
         "local": local,
         "base": base,
         "checks": checks,

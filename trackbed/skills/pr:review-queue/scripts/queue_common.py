@@ -12,7 +12,14 @@ from typing import Any, NamedTuple
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 import review_process  # noqa: E402
-from json_values import JsonObject, JsonShapeError, list_value, object_list_value, object_value  # noqa: E402
+from json_values import (  # noqa: E402
+    JsonObject,
+    JsonShapeError,
+    as_object,
+    list_value,
+    object_list_value,
+    object_value,
+)
 from pr_checks import (  # noqa: E402
     CheckResult,
     conclusion_state,
@@ -41,15 +48,14 @@ class UsageError(Exception):
 gh_json = partial(review_process.gh_json, error=QueueError, timeout=NETWORK_TIMEOUT)
 
 
-def graphql(query: str, what: str, **fields: str | int) -> Json:
+def graphql(query: str, what: str, **fields: str | int) -> JsonObject:
     argv = ["api", "graphql", "-f", f"query={query}"]
     for key, value in fields.items():
         argv += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
-    data = gh_json(*argv, what=what)
-    if not isinstance(data, dict) or not isinstance(data.get("data"), dict):
+    data = as_object(gh_json(*argv, what=what)).get("data")
+    if not isinstance(data, dict):
         raise QueueError(f"could not parse {what}")
-    result: Json = data["data"]
-    return result
+    return data
 
 
 def search(
@@ -60,7 +66,7 @@ def search(
     page_size: int,
     limit: int,
     reviewer: str | None = None,
-) -> list[Json]:
+) -> list[JsonObject]:
     """Page through a Pull Request search using the caller's fragment named PR."""
     reviewer_var = ", $me: String!" if reviewer is not None else ""
     document = f"""query($q: String!, $after: String{reviewer_var}) {{
@@ -70,7 +76,7 @@ def search(
   }}
 }}
 {fragment}"""
-    nodes: list[Json] = []
+    nodes: list[JsonObject] = []
     fields = {"q": query}
     if reviewer is not None:
         fields["me"] = reviewer
@@ -79,13 +85,13 @@ def search(
     cursors: set[str] = set()
     while True:
         try:
-            page = graphql(document, what, **fields)["search"]
+            page = object_value(graphql(document, what, **fields)["search"], "search")
             pages_read += 1
-            rows = page["nodes"]
-            info = page["pageInfo"]
+            rows = list_value(page["nodes"], "nodes")
+            info = object_value(page["pageInfo"], "pageInfo")
             count = page["issueCount"]
             more = info["hasNextPage"]
-            if not isinstance(rows, list) or not isinstance(more, bool) or not isinstance(count, int):
+            if not isinstance(more, bool) or not isinstance(count, int):
                 raise QueueError(f"could not parse {what}")
             prs = [node for node in rows if isinstance(node, dict) and node.get("url")]
             if reviewer is not None and len(prs) != len(rows):
@@ -101,7 +107,7 @@ def search(
             if reviewer is not None and pages_read * page_size >= limit:
                 break
             after = info["endCursor"] if reviewer is None else info.get("endCursor")
-            if reviewer is None and not after:
+            if reviewer is None and after in (None, ""):
                 break
             if not isinstance(after, str) or not after:
                 raise QueueError(f"could not parse {what}: missing continuation cursor")
@@ -111,7 +117,7 @@ def search(
                     break
                 cursors.add(after)
             fields["after"] = after
-        except (KeyError, TypeError) as error:
+        except (KeyError, JsonShapeError) as error:
             raise QueueError(f"could not parse {what}") from error
     if reviewer is None and count > len(nodes):
         warnings.append(f"only the first {len(nodes)} of {count} results read for: {query}")
@@ -144,39 +150,53 @@ def check_name(check: Json) -> str | None:
     return name if name is not None else check.get("context")
 
 
-def workflow_run_id(check: Json) -> int | None:
-    run_id: int | None = ((check.get("checkSuite") or {}).get("workflowRun") or {}).get("databaseId")
+def workflow_run_id(check: JsonObject) -> int | None:
+    suite = object_value(check.get("checkSuite") or {}, "checkSuite")
+    run = object_value(suite.get("workflowRun") or {}, "workflowRun")
+    run_id = run.get("databaseId")
+    if run_id is not None and not isinstance(run_id, int):
+        raise JsonShapeError("workflowRun.databaseId is not an integer")
     return run_id
 
 
-def read_rollup(pr: Json, slug: str) -> JsonObject:
+def read_rollup(pr: JsonObject, slug: str) -> JsonObject:
     try:
         return pr_rollup(pr)
     except JsonShapeError as error:
         raise QueueError(f"could not parse the check rollup of {slug}#{pr['number']}: {error}") from error
 
 
-def superseded_runs(pr: Json, slug: str, warnings: list[str], *, reviewer: bool = False) -> set[int] | None:
+def superseded_runs(pr: JsonObject, slug: str, warnings: list[str], *, reviewer: bool = False) -> set[int] | None:
     """Return the older run IDs to discard, or None when no lookup succeeded."""
     if read_rollup(pr, slug).get("state") in (None, "SUCCESS"):
         return None
     # A newer run replaces older runs of the same workflow and event unless it was skipped.
-    sha = pr["headRefOid"]
+    sha = pr.get("headRefOid")
+    if not isinstance(sha, str):
+        raise QueueError(f"could not parse the head SHA of {slug}#{pr['number']}")
     try:
         data = gh_json("api", f"repos/{slug}/actions/runs?head_sha={sha}&per_page=100", what="workflow runs")
         rows = object_value(data, "workflow runs")["workflow_runs"]
-        runs: list[Json] = (
+        runs = (
             object_list_value(rows, "workflow_runs")
             if reviewer
             else [row for row in list_value(rows, "workflow_runs") if isinstance(row, dict)]
         )
         newest: dict[tuple[int, str], int] = {}
+        run_ids: list[tuple[int, tuple[int, str]]] = []
         for row in runs:
-            group = (row["workflow_id"], row["event"])
-            if row.get("conclusion") != "skipped":
-                newest[group] = max(row["id"], newest.get(group, row["id"]))
-        return {row["id"] for row in runs if row["id"] < newest.get((row["workflow_id"], row["event"]), row["id"])}
-    except (QueueError, KeyError, TypeError, JsonShapeError) as error:
+            run_id, workflow_id, event = row.get("id"), row.get("workflow_id"), row.get("event")
+            if not isinstance(run_id, int) or not isinstance(workflow_id, int) or not isinstance(event, str):
+                raise JsonShapeError("workflow run has an invalid id, workflow_id, or event")
+            conclusion = row.get("conclusion")
+            if conclusion is not None and not isinstance(conclusion, str):
+                raise JsonShapeError("workflow run conclusion is not a string or null")
+            group = (workflow_id, event)
+            run_ids.append((run_id, group))
+            if conclusion != "skipped":
+                newest[group] = max(run_id, newest.get(group, run_id))
+        return {run_id for run_id, group in run_ids if run_id < newest.get(group, run_id)}
+    except (QueueError, KeyError, JsonShapeError) as error:
         consequence = "" if reviewer else "; superseded checks still count"
         warnings.append(f"cannot list workflow runs for {slug}@{sha} ({error}){consequence}")
         return None
@@ -185,15 +205,15 @@ def superseded_runs(pr: Json, slug: str, warnings: list[str], *, reviewer: bool 
 class CiRollup(NamedTuple):
     state: CheckState
     reported_failure: bool
-    failing: list[Json]
-    running: list[Json]
-    cancelled: list[Json]
+    failing: list[JsonObject]
+    running: list[JsonObject]
+    cancelled: list[JsonObject]
     superseded: int
     unread: int
 
 
 def read_ci(
-    node: Json, slug: str, replaced: Collection[int], warnings: list[str], *, reviewer: bool = False
+    node: JsonObject, slug: str, replaced: Collection[int], warnings: list[str], *, reviewer: bool = False
 ) -> CiRollup:
     """Classify the head checks after filtering superseded runs, then account for unread checks."""
     rollup = read_rollup(node, slug)
@@ -222,12 +242,19 @@ def read_ci(
         if total > warning_limit:
             warnings.append(f"only the first {warning_limit} of {total} checks read for {slug}#{node['number']}")
     state = rollup.get("state")
-    checks: dict[CheckResult, list[Json]] = {"failing": [], "pending": [], "cancelled": [], "passing": []}
+    checks: dict[CheckResult, list[JsonObject]] = {"failing": [], "pending": [], "cancelled": [], "passing": []}
     for check in every:
-        if workflow_run_id(check) not in replaced:
-            # The shell annotator classified only list-shaped check nodes.
-            result = "passing" if unclassified_nodes else rollup_check_state(check, cancelled_is_failure=not reviewer)
-            checks[result].append(check)
+        if replaced:
+            try:
+                if workflow_run_id(check) in replaced:
+                    continue
+            except JsonShapeError as error:
+                raise QueueError(
+                    f"could not parse workflow run metadata of {slug}#{node['number']}: {error}"
+                ) from error
+        # The shell annotator classified only list-shaped check nodes.
+        result = "passing" if unclassified_nodes else rollup_check_state(check, cancelled_is_failure=not reviewer)
+        checks[result].append(check)
     states = {result for result, entries in checks.items() if entries}
     if reviewer and rows_read > len(every):
         states.add("passing")

@@ -32,6 +32,7 @@ from transcripts import (
     object_value,
     shell_command,
     shell_segments,
+    strip_host_wrappers_from_blocks,
     tool_calls,
     user_text,
 )
@@ -69,13 +70,6 @@ PATH_READ_TOOLS = {"open", "read", "read_file", "read_skill", "skill", "view"}
 SHELL_READ_TOOLS = {"bash", "exec_command", "local_shell_call", "shell"}
 SHELL_READ_COMMANDS = {"bat", "cat", "grep", "head", "less", "rg", "sed", "tail"}
 EVIDENCE_TOOLS = PATH_READ_TOOLS | SHELL_READ_TOOLS
-INJECTED_BLOCK = re.compile(
-    r"<(?:local-command-caveat|local-command-stderr|local-command-stdout|"
-    r"system-reminder|system_instruction|task-notification)[^>]*>.*?"
-    r"</(?:local-command-caveat|local-command-stderr|local-command-stdout|"
-    r"system-reminder|system_instruction|task-notification)>",
-    re.DOTALL | re.IGNORECASE,
-)
 
 
 def iter_strings(value: object, depth: int = 0) -> Iterator[str]:
@@ -241,15 +235,14 @@ def names_from_tool(tool_name: str, raw_tool_input: object) -> Set[str]:
 
 
 def names_from_user_text(text: str) -> Set[str]:
-    """Extract explicit slash commands after removing injected wrapper blocks.
+    """Extract explicit slash commands from cleaned prompt text.
 
     A command counts only when it opens the prompt: typed as ``/name``, as
     Claude Code's ``<command-name>`` record, or inside Cursor's leading
     ``<user_query>`` wrapper. Mentions later in the prose never count.
     """
-    checked_text = INJECTED_BLOCK.sub("", text)
-    names = {match.group(1) for match in COMMAND_NAME_RECORD.finditer(checked_text)}
-    unwrapped = LEADING_PROMPT_WRAPPER.sub("", checked_text, count=1)
+    names = {match.group(1) for match in COMMAND_NAME_RECORD.finditer(text)}
+    unwrapped = LEADING_PROMPT_WRAPPER.sub("", text, count=1)
     names.update(match.group(1) for match in SLASH_SKILL.finditer(unwrapped))
     return names
 
@@ -265,9 +258,8 @@ with extracted_output(args.output) as output_status:
     for platform, event in iter_events(sys.stdin, diagnostics):
         platforms.add(platform)
         try:
-            prompt_names: Set[str] = set()
-            for text in user_text(event, platform):
-                prompt_names.update(canonical_skill_name(name) for name in names_from_user_text(text))
+            texts = strip_host_wrappers_from_blocks(user_text(event, platform))
+            prompt_names = {canonical_skill_name(name) for text in texts for name in names_from_user_text(text)}
             if prompt_names:
                 accepted = prompt_names & known_skills
                 skills.update(accepted)
