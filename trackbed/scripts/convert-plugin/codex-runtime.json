@@ -18,6 +18,9 @@
       "dereferenceFiles": ["review-artifacts.sh"]
     },
     {
+      "path": "scripts/siw-issue-reservation"
+    },
+    {
       "path": "shared",
       "rewriteMarkdown": true
     }

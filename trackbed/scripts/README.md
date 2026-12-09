@@ -81,6 +81,9 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 | `lib/` | Runtime: shell, Python, and Node helpers that other scripts source or import | [README](lib/README.md) |
 | `lint_skill_contracts/` | Maintainer: the skill-contract linter package | [README](lint_skill_contracts/README.md) |
 | `schemas/` | Maintainer: the contract schema in `skill-contracts.json`, loaded for the converter by `skill-contracts.js` and read by the linter | none |
+| `siw-issue-reservation/` | Runtime: POSIX shell modules sourced by `siw-issue-reservation.sh` | [Code map](../docs/code-map.md#source-to-test-map) |
+
+The reservation helper loads `siw-issue-reservation/inputs.sh` for validation and owner tokens, `siw-issue-reservation/hashes.sh` for SHA-256, `siw-issue-reservation/claims.sh` for ownership and locks, and `siw-issue-reservation/reservations.sh` for issue IDs. It uses `siw-issue-reservation/publication-state.sh` for state and baselines and `siw-issue-reservation/receipts.sh` for publication evidence.
 
 ## Adding a Script
 

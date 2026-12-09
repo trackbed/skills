@@ -241,6 +241,37 @@ test("canonical plugin build preserves runtime path dependency closure", async (
       "packaged scripts must match the runtime manifest",
     );
 
+    const newOwner = spawnSync(
+      "sh",
+      [
+        path.join(built.pluginRoot, "scripts", "siw-issue-reservation.sh"),
+        "new-owner",
+      ],
+      { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH } },
+    );
+    assert.equal(newOwner.status, 0, newOwner.stderr);
+    assert.match(newOwner.stdout, /^[a-z0-9-]+\n$/);
+
+    for (const scriptDir of [
+      path.join(built.pluginRoot, "scripts"),
+      "~/scripts",
+    ]) {
+      const newOwnerFromPath = spawnSync(
+        "bash",
+        ["siw-issue-reservation.sh", "new-owner"],
+        {
+          cwd: root,
+          encoding: "utf8",
+          env: {
+            HOME: built.pluginRoot,
+            PATH: [scriptDir, "/usr/bin", "/bin"].join(path.delimiter),
+          },
+        },
+      );
+      assert.equal(newOwnerFromPath.status, 0, newOwnerFromPath.stderr);
+      assert.match(newOwnerFromPath.stdout, /^[a-z0-9-]+\n$/);
+    }
+
     // A one-line hook script starts the packaged Python hook runtime, even
     // without CLAUDE_PLUGIN_ROOT; an update notice proves the runtime ran.
     const stateHome = path.join(root, "state");
