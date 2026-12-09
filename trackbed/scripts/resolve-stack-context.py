@@ -50,7 +50,6 @@ import review_process  # noqa: E402
 from json_values import (
     JsonObject,
     JsonShapeError,
-    as_list,
     as_object,
     as_str,
     object_value,
@@ -175,8 +174,10 @@ def detached_pull_request(head_oid: str) -> PullRequest | None:
     """The open same-repository Pull Request whose head commit is `head_oid`."""
     what = "the Pull Request for the detached HEAD commit"
     data = gh_json("api", f"repos/{{owner}}/{{repo}}/commits/{head_oid}/pulls", what=what)
+    if not isinstance(data, list):
+        raise Unknown(f"could not parse {what}: expected a list")
     matches: list[PullRequest] = []
-    for item in as_list(data):
+    for item in data:
         if not isinstance(item, dict) or item.get("state") != "open":
             continue
         try:

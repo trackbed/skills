@@ -529,6 +529,18 @@ class PullRequestChain(StackContextCase):
         self.assertEqual(context["state"], "unknown")
         self.assertIn("could not parse the Pull Request for the detached HEAD commit", context["reason"])
 
+    def test_non_list_detached_lookup_reports_an_unknown_stack(self) -> None:
+        tips = self.layers()
+        git(self.repo, "switch", "-q", "--detach", "layer-b")
+        self.respond(
+            (f"api repos/{{owner}}/{{repo}}/commits/{tips['layer-b']}/pulls", {"stdout": "{}"}),
+        )
+
+        context = self.invoke()
+
+        self.assertEqual(context["state"], "unknown")
+        self.assertIn("the Pull Request for the detached HEAD commit: expected a list", context["reason"])
+
     def chain_from_layer_c(self) -> None:
         self.respond(
             (heads("layer-c"), pulls((13, "layer-c", "layer-b"))),

@@ -448,6 +448,20 @@ class StateTests(QueueCase):
         self.assertEqual((ci["state"], ci["failing"], ci["superseded"]), ("failing", ["test"], 0))
         self.assertTrue(any("superseded checks still count" in warning for warning in document["warnings"]))
 
+    def test_a_malformed_workflow_conclusion_cannot_replace_a_failure(self) -> None:
+        self.host.runs[HEAD] = [
+            {"id": 7001, "workflow_id": 1, "event": "pull_request", "conclusion": "failure"},
+            {"id": 7005, "workflow_id": 1, "event": "pull_request", "conclusion": ["skipped"]},
+        ]
+        checks = [check("test", "FAILURE", run=7001), check("test", "SUCCESS", run=7005)]
+        self.host.add(pr_node(1, checks=checks))
+
+        document = self.snapshot()
+
+        ci = document["prs"][0]["ci"]
+        self.assertEqual((ci["state"], ci["failing"], ci["superseded"]), ("failing", ["test"], 0))
+        self.assertTrue(any("workflow run conclusion" in warning for warning in document["warnings"]))
+
     def test_malformed_search_cursor_cannot_report_an_empty_queue(self) -> None:
         page = {"issueCount": 0, "pageInfo": {"hasNextPage": True, "endCursor": 17}, "nodes": []}
         with mock.patch.object(self.host, "search", side_effect=[{"data": {"search": page}}]):
@@ -489,12 +503,14 @@ class StateTests(QueueCase):
         self.assertIn("workflowRun.databaseId", document["message"])
 
     def test_malformed_stack_relationship_cannot_report_an_unstacked_pr(self) -> None:
-        self.host.add(pr_node(1, baseRefName="release", baseRef={"associatedPullRequests": {"nodes": True}}))
+        for nodes in (True, False, 0, ""):
+            with self.subTest(nodes=nodes):
+                self.host.add(pr_node(1, baseRefName="release", baseRef={"associatedPullRequests": {"nodes": nodes}}))
 
-        code, document = self.invoke()
+                code, document = self.invoke()
 
-        self.assertEqual((code, document["status"]), (1, "error"))
-        self.assertIn("associatedPullRequests.nodes", document["message"])
+                self.assertEqual((code, document["status"]), (1, "error"))
+                self.assertIn("associatedPullRequests.nodes", document["message"])
 
     def test_default_branch_pr_does_not_need_stack_metadata(self) -> None:
         row = self.only(pr_node(1, baseRefName="main", baseRef="malformed"))

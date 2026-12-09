@@ -175,15 +175,17 @@ class LastReview(DeltaCase):
 
     def test_malformed_review_state_falls_back_to_a_full_review(self) -> None:
         tips = self.stack()
-        self.reviewed(
-            self.review(tips["b2"], id=1, submitted_at="2026-10-01T10:00:00Z"),
-            self.review(tips["b2"], id=2, state=["APPROVED"], submitted_at="2026-10-02T10:00:00Z"),
-        )
+        for state in (["APPROVED"], 17, None):
+            with self.subTest(state=state):
+                self.reviewed(
+                    self.review(tips["b2"], id=1, submitted_at="2026-10-01T10:00:00Z"),
+                    self.review(tips["b2"], id=2, state=state, submitted_at="2026-10-02T10:00:00Z"),
+                )
 
-        payload = self.invoke(tips["b2"], tips["a1"])
+                payload = self.invoke(tips["b2"], tips["a1"])
 
-        self.assertEqual(payload["scope"], "full")
-        self.assertIn("expected a string review state", payload["reason"])
+                self.assertEqual(payload["scope"], "full")
+                self.assertIn("expected a string review state", payload["reason"])
 
     def test_unreadable_reviews_fall_back_to_a_full_review(self) -> None:
         tips = self.stack()

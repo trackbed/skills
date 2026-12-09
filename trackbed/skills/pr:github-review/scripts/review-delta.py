@@ -148,10 +148,8 @@ def last_review(reviews: list[object], login: str) -> SelectedReview | None:
             continue
         if not (isinstance(commit, str) and OID_RE.fullmatch(commit) and isinstance(submitted, str)):
             continue
-        if isinstance(state, (list, dict)):
-            raise Fallback("could not parse your earlier reviews: expected a string review state")
         if not isinstance(state, str):
-            continue
+            raise Fallback("could not parse your earlier reviews: expected a string review state")
         has_summary = isinstance(body, str) and bool(body.strip())
         if state not in CODE_REVIEW_STATES and not (state == "COMMENTED" and has_summary):
             continue

@@ -210,7 +210,10 @@ def superseded_runs(slug: str, sha: str, warnings: list[str]) -> set[int]:
             run_id, workflow_id, event = (workflow_run.get(key) for key in ("id", "workflow_id", "event"))
             if not isinstance(run_id, int) or not isinstance(workflow_id, int) or not isinstance(event, str):
                 raise JsonShapeError("workflow run has an invalid id, workflow_id, or event")
-            groups.setdefault((workflow_id, event), []).append((run_id, workflow_run.get("conclusion") == "skipped"))
+            conclusion = workflow_run.get("conclusion")
+            if conclusion is not None and not isinstance(conclusion, str):
+                raise JsonShapeError("workflow run conclusion is not a string or null")
+            groups.setdefault((workflow_id, event), []).append((run_id, conclusion == "skipped"))
     except (QueueError, KeyError, JsonShapeError) as error:
         warnings.append(f"cannot list workflow runs for {slug}@{sha} ({error}); superseded checks still count")
         return set()
@@ -308,7 +311,8 @@ def stacked_on(node: JsonObject, slug: str, default_branch: str | None) -> int |
     if base.get("refUpdateRule") or object_value(base.get("rules") or {}, "rules").get("totalCount"):
         return None
     associated = object_value(base.get("associatedPullRequests") or {}, "associatedPullRequests")
-    for item in list_value(associated.get("nodes") or [], "associatedPullRequests.nodes"):
+    nodes = associated.get("nodes")
+    for item in list_value([] if nodes is None else nodes, "associatedPullRequests.nodes"):
         other = as_object(item)
         if object_value(other.get("headRepository") or {}, "headRepository").get("nameWithOwner") == slug:
             return pr_number(other)
