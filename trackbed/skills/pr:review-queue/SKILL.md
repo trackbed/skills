@@ -32,16 +32,16 @@ If `$ARGUMENTS` contains `--mine`, the user wants their own open Pull Requests i
 Run the bundled script with the user's arguments, each one single-quoted:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/review-queue.sh" [--repo OWNER/NAME | --all-repos] [--since ISO-8601] [OWNER/NAME#N ...]
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/review-queue.py" [--repo OWNER/NAME | --all-repos] [--since ISO-8601] [OWNER/NAME#N ...]
 ```
 
-It needs authenticated `gh`, `jq`, and Python 3.9 or later, and runs under the Bash 3.2 that macOS ships. Both modes classify CI checks with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/pr_checks.py`. Reviewer mode reports cancelled checks separately. It prints `{checkedAt, me, prs: [...]}`, one summarised object per PR:
+It needs authenticated `gh` and Python 3.9 or later. Both modes share search paging and CI rollup, and classify checks with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/pr_checks.py`. Reviewer mode reports cancelled checks separately. It prints `{checkedAt, me, prs: [...]}`, one summarised object per PR:
 
 - **Always:** open PRs that request you personally, in the current directory's GitHub repository. `--repo` names another repository; `--all-repos` spans every repository the token can read, so group the report by repository. Keep the same scope on a recheck.
 - **`--since <previous checkedAt>`:** also PRs you reviewed that changed since then, and PRs that requested you and closed since then. Pass it on every recheck. GitHub removes you from a PR's requested reviewers once you submit a review, so a PR you approved drops out of the base search. A PR merged without your review keeps the request, so only the closed search finds it.
 - **Refs:** PRs to re-query by number. On a recheck, pass every PR from the previous report.
 
-`checkedAt` is taken before the first search, so passing it as the next `--since` misses nothing.
+The snapshot takes `checkedAt` before its first search. The next `--since` search uses that time as its lower bound.
 
 Exit code 2 means malformed arguments, or no GitHub repository in the current directory without `--repo` or `--all-repos`: show the script's message and stop. On any other nonzero exit, report its stderr and stop; never rebuild the queue by hand. Carry each stderr warning into the report's notes: a search capped at its first 100 results, a PR with more than 100 checks, an unreadable ref, or workflow runs that could not be listed.
 

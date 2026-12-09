@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from collections.abc import Iterable, Mapping
 from typing import Literal
 
 import review_process
-from json_values import JsonObject, as_list, list_value, object_list_value, object_value
+from json_values import JsonObject, list_value, object_value
 
 PR_URL_RE = re.compile(r"https://(?P<host>[^/\s]+)/(?P<owner>[^/\s]+)/(?P<name>[^/\s]+)/pull/(?P<number>\d+)")
 
@@ -106,22 +105,3 @@ def read_checks(
     if any(not isinstance(row, dict) for row in rows):
         raise error(f"could not parse {label}")
     return rows
-
-
-def annotate_reviewer_checks(prs: list[JsonObject]) -> None:
-    """Attach shared CI states to the rollups read by the shell reviewer queue."""
-    for pr in prs:
-        rollup = pr_rollup(pr)
-        if not rollup:
-            continue
-        rollup["ciState"] = conclusion_state(rollup.get("state"), cancelled_is_failure=False)
-        contexts = object_value(rollup.get("contexts") or {}, "contexts")
-        for check in as_list(contexts.get("nodes")):
-            if isinstance(check, dict):
-                check["ciState"] = rollup_check_state(check, cancelled_is_failure=False)
-
-
-if __name__ == "__main__":
-    prs = object_list_value(json.load(sys.stdin), "pull requests")
-    annotate_reviewer_checks(prs)
-    json.dump(prs, sys.stdout)

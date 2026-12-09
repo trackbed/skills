@@ -193,6 +193,7 @@
       "trackbed/skills/workflow:suggest-next/scripts/inventory.py",
       "trackbed/skills/pr:shape-up/scripts/shape-snapshot.py",
       "trackbed/skills/pr:review-queue/scripts/author-queue.py",
+      "trackbed/skills/pr:review-queue/scripts/queue_common.py",
       "trackbed/skills/conductor:showtime/scripts/showtime.py",
       "trackbed/skills/conductor:showtime/scripts/showtime_reads.py",
       "trackbed/skills/conductor:showtime/scripts/showtime_requests.py",
@@ -238,6 +239,9 @@
       "trackbed/scripts/lint_skill_contracts/skill_suites.py"
     ],
     "contract_only": {
+      "trackbed/skills/pr:review-queue/scripts/review-queue.py": [
+        "trackbed/tests/pr-review-queue.bats"
+      ],
       "trackbed/skills/pr:code-review/scripts/review-ledger.py": [
         "trackbed/tests/review-execution-guidance.bats"
       ],
@@ -518,9 +522,6 @@
       ],
       "trackbed/skills/pr:rebase/scripts/batch-rebase.sh": [
         "trackbed/tests/pr-rebase-batch.bats"
-      ],
-      "trackbed/skills/pr:review-queue/scripts/review-queue.sh": [
-        "trackbed/tests/pr-review-queue.bats"
       ],
       "trackbed/skills/session:automate-repeats/scripts/discover-sessions.sh": [
         "trackbed/tests/session-search-scripts.bats"

@@ -13,10 +13,12 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from collections.abc import Callable, Sequence
 from contextlib import redirect_stderr, redirect_stdout
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -29,7 +31,9 @@ else:
     from script_loader import load_script
 
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "skills" / "pr:review-queue" / "scripts" / "author-queue.py"
-author_queue = load_script("author_queue", SCRIPT_PATH)
+with mock.patch.object(sys, "path", [str(SCRIPT_PATH.parent), *sys.path]):
+    author_queue = load_script("author_queue", SCRIPT_PATH)
+    review_process = import_module("review_process")
 
 ME = "ana-author"
 REPO = "acme/widgets"
@@ -301,7 +305,7 @@ class QueueCase(unittest.TestCase):
         self.host = host = FakeHost(Path(directory.name))
         # Every command the helper ran must be one the host knows, so an unexpected write cannot pass as a warning.
         self.addCleanup(lambda: self.assertEqual(host.refused, []))
-        for module in (author_queue, author_queue.review_process):
+        for module in (author_queue, review_process):
             patcher = mock.patch.object(module, "run", self.host)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -417,6 +421,16 @@ class StateTests(QueueCase):
         # GitHub's rollup still counts the cancelled check, so it reports the merge state as UNSTABLE.
         checks = [check("test", "CANCELLED", run=7001), check("test", "SUCCESS", run=7005)]
         row = self.only(pr_node(1, checks=checks, mergeStateStatus="UNSTABLE"))
+        self.assertEqual((row["state"], row["ci"]["state"], row["ci"]["superseded"]), ("ready", "passing", 1))
+
+    def test_a_pr_closing_between_search_and_detail_keeps_its_ci_rollup(self) -> None:
+        self.host.runs[HEAD] = [
+            {"id": 7001, "workflow_id": 1, "event": "pull_request", "conclusion": "failure"},
+            {"id": 7005, "workflow_id": 1, "event": "pull_request", "conclusion": "success"},
+        ]
+        # The search fixture reports OPEN, but the detail read sees the closed PR.
+        checks = [check("test", "FAILURE", run=7001), check("test", "SUCCESS", run=7005)]
+        row = self.only(pr_node(1, checks=checks, state="CLOSED", mergeStateStatus="UNSTABLE"))
         self.assertEqual((row["state"], row["ci"]["state"], row["ci"]["superseded"]), ("ready", "passing", 1))
 
     def test_only_a_newer_run_of_the_same_workflow_and_event_supersedes(self) -> None:
@@ -893,6 +907,87 @@ class ScopeTests(QueueCase):
         document = self.snapshot("--all-repos")
         self.assertEqual(document["scope"], "all")
         self.assertEqual(sorted(row["pr"] for row in document["prs"]), ["acme/api#2", f"{REPO}#1"])
+
+    def test_author_search_follows_a_short_page_until_the_result_limit(self) -> None:
+        for number in range(1, 1001):
+            self.host.add(pr_node(number))
+        query = f"is:pr is:open archived:false author:@me repo:{REPO}"
+        found = self.host.search(query)["data"]["search"]["nodes"]
+        chunks = [found[start : start + 100] for start in range(0, 900, 100)]
+        chunks.extend((found[900:999], found[999:]))
+        pages = [
+            {
+                "data": {
+                    "search": {
+                        "issueCount": 1001,
+                        "pageInfo": {"hasNextPage": True, "endCursor": f"page-{index + 1}"},
+                        "nodes": rows,
+                    }
+                }
+            }
+            for index, rows in enumerate(chunks, start=1)
+        ]
+        with mock.patch.object(self.host, "search", side_effect=pages):
+            document = self.snapshot()
+
+        self.assertEqual(len(document["prs"]), 1000)
+        self.assertIn(f"{REPO}#1000", [row["pr"] for row in document["prs"]])
+        self.assertIn(f"only the first 1000 of 1001 results read for: {query}", document["warnings"])
+        searches = [call for call in self.host.calls if f"q={query}" in call]
+        self.assertEqual(len(searches), 11)
+        self.assertTrue(all(re.search(r"\bfirst\s*:\s*100\b", call[4]) is not None for call in searches))
+        for index, call in enumerate(searches[1:], start=2):
+            self.assertIn(f"after=page-{index}", call)
+
+    def test_missing_closed_search_cursor_keeps_the_partial_snapshot(self) -> None:
+        self.host.add(pr_node(1))
+        self.host.closed = [
+            {
+                "number": 8,
+                "title": "Merged one",
+                "url": f"https://github.com/{REPO}/pull/8",
+                "state": "MERGED",
+                "mergedAt": "2026-04-02T09:00:00Z",
+                "repository": {"nameWithOwner": REPO},
+            },
+        ]
+        since = "2026-04-01T00:00:00Z"
+        open_page = self.host.search(f"is:pr is:open archived:false author:@me repo:{REPO}")
+        closed_page = self.host.search(f"is:pr is:closed author:@me closed:>={since} repo:{REPO}")
+        closed_page["data"]["search"]["issueCount"] = 2
+        closed_page["data"]["search"]["pageInfo"]["hasNextPage"] = True
+
+        with mock.patch.object(self.host, "search", side_effect=[open_page, closed_page]):
+            document = self.snapshot("--since", since)
+
+        self.assertEqual([row["pr"] for row in document["prs"]], [f"{REPO}#1"])
+        self.assertEqual([row["pr"] for row in document["closed"]], [f"{REPO}#8"])
+        self.assertTrue(any("only the first 1 of 2 results read" in warning for warning in document["warnings"]))
+
+    def test_repeated_search_cursor_keeps_the_partial_snapshot(self) -> None:
+        self.host.add(pr_node(1))
+        query = f"is:pr is:open archived:false author:@me repo:{REPO}"
+        first = self.host.search(query)
+        first["data"]["search"]["issueCount"] = 2
+        first["data"]["search"]["pageInfo"] = {"hasNextPage": True, "endCursor": "page-2"}
+        repeated = {"data": {"search": {**first["data"]["search"], "nodes": []}}}
+
+        with mock.patch.object(self.host, "search", side_effect=[first, repeated]):
+            document = self.snapshot()
+
+        self.assertEqual([row["pr"] for row in document["prs"]], [f"{REPO}#1"])
+        self.assertTrue(any("repeated continuation cursor" in warning for warning in document["warnings"]))
+
+    def test_author_search_rejects_a_page_without_the_cursor_field(self) -> None:
+        self.host.add(pr_node(1))
+        page = self.host.search(f"is:pr is:open archived:false author:@me repo:{REPO}")
+        page["data"]["search"]["pageInfo"] = {"hasNextPage": True}
+
+        with mock.patch.object(self.host, "search", return_value=page):
+            code, document = self.invoke()
+
+        self.assertEqual((code, document["status"]), (1, "error"))
+        self.assertIn("could not parse the search", document["message"])
 
     def test_since_lists_pull_requests_that_closed(self) -> None:
         self.host.closed = [
