@@ -27,11 +27,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, NoReturn, Sequence, Tuple
+from typing import TYPE_CHECKING, Mapping, NoReturn, Sequence, Tuple, TypedDict
 
 if TYPE_CHECKING:
     Proc = subprocess.CompletedProcess[bytes]
-JsonDict = Dict[str, Any]
 Codes = Tuple[int, ...]
 
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
@@ -39,6 +38,7 @@ RESOLVE_BASE = PLUGIN_SCRIPTS / "resolve-base.sh"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 from atomic_write import atomic_write  # noqa: E402
 from git_operations import git_operations  # noqa: E402
+from json_values import JsonObject, JsonShapeError, object_list_value, object_value  # noqa: E402
 from review_process import noninteractive_environment, object_id_pattern, parse_ls_remote_ref, run_bounded  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -94,7 +94,7 @@ EXIT_CODES = {"ok": 0, "blocked": 1, "error": 2}
 class Stop(Exception):
     """A gate refused (`blocked`) or the helper was invoked incorrectly (`error`)."""
 
-    def __init__(self, reason: str, message: str, details: JsonDict | None = None, status: str = "blocked") -> None:
+    def __init__(self, reason: str, message: str, details: JsonObject | None = None, status: str = "blocked") -> None:
         super().__init__(message)
         self.reason = reason
         self.message = message
@@ -111,9 +111,9 @@ class JsonArgumentParser(argparse.ArgumentParser):
         raise usage_error("usage", message)
 
 
-def parse_arguments(raw: str) -> JsonDict:
+def parse_arguments(raw: str) -> JsonObject:
     tokens = [token for token in ASCII_WHITESPACE_RE.split(raw) if token]
-    parsed: JsonDict = {name: False for name in BOOLEAN_FLAGS.values()}
+    parsed: JsonObject = {name: False for name in BOOLEAN_FLAGS.values()}
     parsed.update(dict.fromkeys(MODEL_FLAGS.values()))
     parsed.update(dict.fromkeys(EFFORT_FLAGS.values()))
     parsed.update(cycles=DEFAULT_CYCLES, cycles_explicit=False, depth=None, rebase_flag=None)
@@ -212,6 +212,13 @@ def repository_object_id_pattern(root: Path) -> re.Pattern[str]:
         raise Stop("git_failed", str(error)) from error
 
 
+class Snapshot(TypedDict):
+    branch: str | None
+    head: str
+    status_entries: list[dict[str, str]]
+    git_operations: list[str]
+
+
 def parse_status(raw: bytes) -> list[dict[str, str]]:
     if not raw:
         return []
@@ -225,8 +232,9 @@ def parse_status(raw: bytes) -> list[dict[str, str]]:
         index += 1
         if len(record) < 4 or record[2:3] != b" ":
             raise Stop("git_failed", "git status returned a malformed record.")
-        entry = {"xy": decode(record[:2]), "path": decode(record[3:])}
-        if entry["xy"][0] in "RC":
+        xy = decode(record[:2])
+        entry = {"xy": xy, "path": decode(record[3:])}
+        if xy[0] in "RC":
             if index >= len(records):
                 raise Stop("git_failed", "git status returned a rename without its source path.")
             entry["orig_path"] = decode(records[index])
@@ -243,7 +251,7 @@ def unmerged_paths(entries: list[dict[str, str]]) -> list[str]:
     return sorted(entry["path"] for entry in entries if entry["xy"] in UNMERGED_CODES)
 
 
-def snapshot(root: Path, object_id: re.Pattern[str]) -> JsonDict:
+def snapshot(root: Path, object_id: re.Pattern[str]) -> Snapshot:
     branch = decode(git(root, "branch", "--show-current").stdout).rstrip("\n")
     head_result = git(root, "rev-parse", "--quiet", "--verify", "HEAD^{commit}", ok=(0, 1))
     head = decode(head_result.stdout).strip()
@@ -258,33 +266,40 @@ def snapshot(root: Path, object_id: re.Pattern[str]) -> JsonDict:
     return {"branch": branch or None, "head": head, "status_entries": entries, "git_operations": operations}
 
 
-def optional_arg_matches(value: Any, pattern: re.Pattern[str]) -> bool:
+def optional_arg_matches(value: object, pattern: re.Pattern[str]) -> bool:
     return value is None or (isinstance(value, str) and pattern.fullmatch(value) is not None)
 
 
-def valid_args(args: Any) -> bool:
-    return (
-        isinstance(args, dict)
-        and isinstance(args.get("issue_id"), str)
-        and ISSUE_ID_RE.fullmatch(args["issue_id"]) is not None
-        and all(isinstance(args.get(key), bool) for key in (*BOOLEAN_FLAGS.values(), "cycles_explicit"))
-        and type(args.get("cycles")) is int
-        and 1 <= args["cycles"] <= 5
+def state_continue_mode(raw: object) -> bool | None:
+    if not isinstance(raw, dict):
+        return None
+    args: JsonObject = raw
+    issue_id, cycles, continue_mode = args.get("issue_id"), args.get("cycles"), args.get("continue_mode")
+    if not (
+        isinstance(continue_mode, bool)
+        and isinstance(issue_id, str)
+        and ISSUE_ID_RE.fullmatch(issue_id) is not None
+        and all(isinstance(args.get(key), bool) for key in BOOLEAN_FLAGS.values() if key != "continue_mode")
+        and isinstance(args.get("cycles_explicit"), bool)
+        and type(cycles) is int
+        and 1 <= cycles <= 5
         and args.get("depth", None) in (None, *DEPTHS)
         and all(optional_arg_matches(args.get(key), MODEL_RE) for key in MODEL_FLAGS.values())
         and all(optional_arg_matches(args.get(key), EFFORT_RE) for key in EFFORT_FLAGS.values())
         and args.get("rebase_flag", None) in (None, *REBASE_FLAGS)
-    )
+    ):
+        return None
+    return continue_mode
 
 
-def write_state(path: str, state: JsonDict) -> None:
+def write_state(path: str, state: JsonObject) -> None:
     try:
         atomic_write(Path(path), json.dumps(state, indent=2, sort_keys=True), mode=0o600)
     except OSError as error:
         raise usage_error("state_write_failed", f"Could not write the state file {path!r}: {error}") from error
 
 
-def create_state(args_state: JsonDict) -> str:
+def create_state(args_state: JsonObject) -> str:
     try:
         handle, path = tempfile.mkstemp(prefix="trackbed-issue-to-pr-", suffix=".json")
     except OSError as error:
@@ -302,40 +317,35 @@ def create_state(args_state: JsonDict) -> str:
     return path
 
 
-def load_state(path: str) -> JsonDict:
+def load_state(path: str) -> tuple[JsonObject, bool]:
     try:
         info = os.lstat(path)
         owner_ok = not hasattr(os, "geteuid") or info.st_uid == os.geteuid()
         if not os.path.isabs(path) or not stat.S_ISREG(info.st_mode) or not owner_ok:
             raise ValueError("not an absolute path to a regular file owned by the current user")
         with open(path, encoding="utf-8") as stream:
-            state = json.load(stream)
-        if not (
-            isinstance(state, dict)
-            and state.get("schema_version") == SCHEMA_VERSION
-            and state.get("tool") == STATE_TOOL
-            and valid_args(state.get("args"))
-        ):
+            state = object_value(json.load(stream), "state")
+        continue_mode = state_continue_mode(state.get("args"))
+        if continue_mode is None or state.get("schema_version") != SCHEMA_VERSION or state.get("tool") != STATE_TOOL:
             raise ValueError("unexpected state document")
     except (OSError, ValueError) as error:
         raise usage_error("state_invalid", f"State file {path!r} is unusable ({error}); rerun `args`.") from error
-    return state
+    return state, continue_mode
 
 
-def command_args(raw: str) -> JsonDict:
+def command_args(raw: str) -> JsonObject:
     parsed = parse_arguments(raw)
     return {"message": "Arguments parsed.", "state_file": create_state(parsed), **parsed}
 
 
-def command_capture(options: argparse.Namespace) -> JsonDict:
-    state = load_state(options.state_file)
-    continue_mode = state["args"]["continue_mode"]
+def command_capture(options: argparse.Namespace) -> JsonObject:
+    state, continue_mode = load_state(options.state_file)
     state.pop("capture", None)
     try:
         root = repository_root()
         current = snapshot(root, repository_object_id_pattern(root))
         entries = current["status_entries"]
-        result = {
+        result: JsonObject = {
             "continue_mode": continue_mode,
             "entry_branch": current["branch"],
             "head": current["head"],
@@ -372,18 +382,18 @@ def require_no_pull_request(root: Path, branch: str) -> None:
     if result.returncode != 0:
         raise failure("gh_failed", argv, result, "gh pr list failed; a CLI error is not evidence of absence.")
     try:
-        listed = json.loads(result.stdout.decode("utf-8"))
+        decoded: object = json.loads(result.stdout.decode("utf-8"))
     except ValueError as error:
         raise Stop("gh_output_malformed", "gh pr list did not return JSON.") from error
-    well_formed = isinstance(listed, list) and all(
-        isinstance(item, dict)
-        and isinstance(item.get("state"), str)
-        and item["state"] in PR_STATES
-        and item.get("headRefName") == branch
+    try:
+        listed = object_list_value(decoded, "gh pr list")
+    except JsonShapeError:
+        listed = None
+    if listed is None or not all(
+        isinstance(state := item.get("state"), str) and state in PR_STATES and item.get("headRefName") == branch
         for item in listed
-    )
-    if not well_formed:
-        raise Stop("gh_output_malformed", "gh pr list returned an unexpected shape.", {"output": str(listed)[:600]})
+    ):
+        raise Stop("gh_output_malformed", "gh pr list returned an unexpected shape.", {"output": str(decoded)[:600]})
     pulls = [{field: item.get(field) for field in PR_FIELDS} for item in listed]
     if any(pull["state"] == "OPEN" for pull in pulls):
         raise Stop("pull_request_open", f"An open Pull Request already uses {branch}.", {"pull_requests": pulls})
@@ -413,20 +423,21 @@ def resolve_base(root: Path) -> str:
         reason = "base_fetch_failed" if result.returncode == 3 else "base_unresolved"
         raise failure(reason, argv, result, "Base resolution failed.")
     try:
-        resolved = json.loads(decode(result.stdout, "base_unresolved"))
+        resolved = object_value(json.loads(decode(result.stdout, "base_unresolved")), "base resolution")
         base, ref = resolved["base_branch"], resolved["base_ref"]
-    except (ValueError, KeyError, TypeError) as error:
+    except (ValueError, KeyError) as error:
         raise Stop("base_unresolved", "resolve-base.sh returned malformed JSON.") from error
     if not isinstance(base, str) or not base or ref != ORIGIN_PREFIX + base:
         raise Stop("base_unresolved", "resolve-base.sh did not return an origin base branch.")
     return base
 
 
-def prove_continuation(root: Path, captured: JsonDict, object_id: re.Pattern[str]) -> JsonDict:
+def prove_continuation(root: Path, captured: JsonObject, object_id: re.Pattern[str]) -> JsonObject:
     base = resolve_base(root)
     remote_ref = f"{ORIGIN_PREFIX}{base}"
     current = snapshot(root, object_id)
-    changed = [key for key in SNAPSHOT_KEYS if current[key] != captured[key]]
+    fields: Mapping[str, object] = current
+    changed = [key for key in SNAPSHOT_KEYS if fields[key] != captured[key]]
     if changed:
         raise Stop("worktree_changed", "The entry state changed after capture.", {"changed": changed})
     output = decode(git(root, "merge-base", "HEAD", remote_ref, reason="merge_base_unresolved").stdout)
@@ -437,7 +448,7 @@ def prove_continuation(root: Path, captured: JsonDict, object_id: re.Pattern[str
         raise Stop("merge_base_not_ancestor", "The merge base is not an ancestor of HEAD.", {"commit": base_commit})
     diff = git(root, *COMMITTED_DIFF_ARGS, "--no-ext-diff", base_commit, "HEAD").stdout
     committed = sorted({decode(path) for path in diff.split(b"\0") if path})
-    dirty = status_paths(captured["status_entries"])
+    dirty = status_paths(current["status_entries"])
     if not committed and not dirty:
         raise Stop("no_local_changes", f"No committed or dirty path differs from origin/{base}.")
     return {
@@ -449,12 +460,11 @@ def prove_continuation(root: Path, captured: JsonDict, object_id: re.Pattern[str
     }
 
 
-def command_check_branch(options: argparse.Namespace) -> JsonDict:
-    state = load_state(options.state_file)
+def command_check_branch(options: argparse.Namespace) -> JsonObject:
+    state, continue_mode = load_state(options.state_file)
     captured = state.get("capture")
     if not isinstance(captured, dict) or any(key not in captured for key in ("repo_root", *SNAPSHOT_KEYS)):
         raise usage_error("state_incomplete", "Run a successful `capture` with this state file first.")
-    continue_mode = state["args"]["continue_mode"]
     root = repository_root()
     if str(root) != captured["repo_root"]:
         raise Stop("repository_changed", "The worktree differs from the captured one.", {"current": str(root)})
@@ -471,7 +481,7 @@ def command_check_branch(options: argparse.Namespace) -> JsonDict:
         local_ref = git(root, "show-ref", "--verify", "--quiet", ref, ok=(0, 1))
         if local_ref.returncode == 0:
             raise Stop("local_branch_exists", f"{ref} already exists in this repository.", {"ref": ref})
-    result: JsonDict = {
+    result: JsonObject = {
         "message": "The issue branch is valid and unpublished.",
         "issue_branch": branch,
         "continue_mode": continue_mode,
@@ -483,7 +493,7 @@ def command_check_branch(options: argparse.Namespace) -> JsonDict:
     return result
 
 
-def command_cleanup(options: argparse.Namespace) -> JsonDict:
+def command_cleanup(options: argparse.Namespace) -> JsonObject:
     load_state(options.state_file)  # Only ever delete this helper's own state document.
     try:
         os.unlink(options.state_file)
@@ -509,8 +519,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def emit(command: str | None, status: str, body: JsonDict) -> int:
-    payload: JsonDict = {"schema_version": SCHEMA_VERSION, "command": command, "status": status, "reason": None}
+def emit(command: str | None, status: str, body: JsonObject) -> int:
+    payload: JsonObject = {"schema_version": SCHEMA_VERSION, "command": command, "status": status, "reason": None}
     payload.update(body)
     sys.stdout.write(json.dumps(payload, sort_keys=True) + "\n")
     return EXIT_CODES[status]

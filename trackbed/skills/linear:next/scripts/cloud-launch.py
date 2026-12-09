@@ -35,9 +35,11 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any, Dict, NamedTuple, NoReturn, Sequence
+from pathlib import Path
+from typing import NamedTuple, NoReturn, Sequence, cast
 
-JsonDict = Dict[str, Any]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from json_values import JsonObject, as_object  # noqa: E402
 
 SCHEMA_VERSION = 1
 CONDUCTOR = "conductor"
@@ -79,7 +81,7 @@ class JsonArgumentParser(argparse.ArgumentParser):
 
 class CliResult(NamedTuple):
     outcome: str
-    data: Any
+    data: object
     detail: str
 
 
@@ -124,11 +126,11 @@ def valid_id(value: object) -> bool:
     return isinstance(value, str) and ID_RE.fullmatch(value) is not None
 
 
-def unavailable(reason: str, message: str) -> JsonDict:
+def unavailable(reason: str, message: str) -> JsonObject:
     return {"status": "unavailable", "reason": reason, "message": message}
 
 
-def detect() -> JsonDict:
+def detect() -> JsonObject:
     is_local = os.environ.get("CONDUCTOR_IS_LOCAL")
     if is_local == "1":
         # The CLI has no credential here; the skill decides from its own tool set whether it can create workspaces.
@@ -145,7 +147,7 @@ def detect() -> JsonDict:
         return unavailable("auth_error", "this workspace's Conductor credential was rejected")
     if lookup.outcome != "ok":
         return unavailable("workspace_lookup_failed", lookup.detail)
-    workspace = lookup.data if isinstance(lookup.data, dict) else {}
+    workspace = as_object(lookup.data)
     if workspace.get("id") != workspace_id or not valid_id(workspace.get("projectId")):
         return unavailable("project_unknown", "Conductor did not report this workspace's project")
     return {
@@ -162,7 +164,7 @@ def session_model() -> str | None:
     if not valid_id(session_id):
         return None
     lookup = run_cli(["session", "get", session_id])
-    model = lookup.data.get("model") if lookup.outcome == "ok" and isinstance(lookup.data, dict) else None
+    model = as_object(lookup.data).get("model") if lookup.outcome == "ok" else None
     return model if isinstance(model, str) and MODEL_RE.fullmatch(model) else None
 
 
@@ -206,7 +208,7 @@ def messages(
     raw_items: Sequence[Sequence[str]],
     adversarial_review: bool = False,
     unstarted: Sequence[str] = (),
-) -> JsonDict:
+) -> JsonObject:
     if os.environ.get("CONDUCTOR_IS_LOCAL") != "1":
         raise Stop("not_local", "messages runs only in a Conductor local workspace; use launch in a cloud workspace.")
     items = validate_items(raw_items)
@@ -228,9 +230,9 @@ def messages(
     }
 
 
-def create_outcome(created: CliResult) -> JsonDict:
+def create_outcome(created: CliResult) -> JsonObject:
     if created.outcome == "ok":
-        answer = created.data if isinstance(created.data, dict) else {}
+        answer = as_object(created.data)
         if valid_id(answer.get("workspaceId")) and valid_id(answer.get("sessionId")):
             deep_link = answer.get("deepLink")
             return {
@@ -270,7 +272,7 @@ def launch(
     raw_items: Sequence[Sequence[str]],
     adversarial_review: bool = False,
     unstarted: Sequence[str] = (),
-) -> JsonDict:
+) -> JsonObject:
     if os.environ.get("CONDUCTOR_IS_LOCAL") != "0":
         raise Stop("not_cloud", "launch runs only in a Conductor cloud workspace.")
     if not valid_id(project_id):
@@ -279,12 +281,12 @@ def launch(
     launch_confirmed = validate_unstarted(unstarted, items)
     if shutil.which(CONDUCTOR) is None:
         raise Stop("cli_missing", "The Conductor CLI is not installed in this workspace.")
-    results: list[JsonDict] = []
+    results: list[JsonObject] = []
     stopped = False
     wait_budget = RATE_LIMIT_WAIT_BUDGET
     for issue, agent, model in items:
         message = first_message(issue, agent, issue in launch_confirmed, adversarial_review)
-        entry: JsonDict = {"issue": issue, "agent": agent, "model": model, "message": message}
+        entry: JsonObject = {"issue": issue, "agent": agent, "model": model, "message": message}
         results.append(entry)
         if stopped:
             entry["outcome"] = "not_started"
@@ -323,9 +325,9 @@ def build_parser() -> JsonArgumentParser:
     return parser
 
 
-def emit(command: str, document: JsonDict) -> int:
+def emit(command: str, document: JsonObject) -> int:
     sys.stdout.write(json.dumps({"schema_version": SCHEMA_VERSION, "command": command, **document}) + "\n")
-    return EXIT_CODES[document["status"]]
+    return EXIT_CODES[cast(str, document["status"])]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -326,6 +326,20 @@ class GhStackTracking(StackContextCase):
         self.assertIsNone(context["review_base"])
         self.assertTrue(any("HTTP 502" in note for note in context["notes"]))
 
+    def test_malformed_fallback_pr_record_cannot_override_the_review_base(self) -> None:
+        tips = self.layers()
+        branches = [
+            self.entry("layer-a", tips["main"]),
+            self.entry("layer-b", tips["layer-a"], pr=[12]),
+        ]
+        self.respond(*self.stack_view(branches), (heads("layer-b"), {"exit": 1, "stderr": "HTTP 502"}))
+
+        context = self.invoke()
+
+        self.assertEqual(context["state"], "unknown")
+        self.assertIsNone(context["review_base"])
+        self.assertIn("gh-stack Pull Request record is not an object", context["reason"])
+
     def test_stack_that_does_not_contain_the_branch_falls_through_to_pull_requests(self) -> None:
         tips = self.layers()
         git(self.repo, "switch", "-q", "-c", "elsewhere", "main")
@@ -488,8 +502,12 @@ class PullRequestChain(StackContextCase):
             "head": {"sha": tips["layer-b"], "ref": "layer-b", "repo": repo},
             "base": {"ref": "layer-a", "repo": repo},
         }
+        unrelated = {**match, "head": {"sha": tips["layer-a"], "repo": repo}, "base": "malformed"}
         self.respond(
-            (f"api repos/{{owner}}/{{repo}}/commits/{tips['layer-b']}/pulls", {"stdout": json.dumps([match])}),
+            (
+                f"api repos/{{owner}}/{{repo}}/commits/{tips['layer-b']}/pulls",
+                {"stdout": json.dumps([unrelated, match])},
+            ),
             (bases("layer-b"), {"stdout": "[]"}),
             (heads("layer-a"), pulls((11, "layer-a", "main"))),
         )
@@ -497,6 +515,31 @@ class PullRequestChain(StackContextCase):
         context = self.invoke()
 
         self.assertEqual((context["state"], context["head"], context["position"]), ("stacked", "layer-b", 2))
+
+    def test_malformed_detached_lookup_reports_an_unknown_stack(self) -> None:
+        tips = self.layers()
+        git(self.repo, "switch", "-q", "--detach", "layer-b")
+        malformed = {"state": "open", "head": "layer-b", "base": {"ref": "layer-a"}}
+        self.respond(
+            (f"api repos/{{owner}}/{{repo}}/commits/{tips['layer-b']}/pulls", {"stdout": json.dumps([malformed])}),
+        )
+
+        context = self.invoke()
+
+        self.assertEqual(context["state"], "unknown")
+        self.assertIn("could not parse the Pull Request for the detached HEAD commit", context["reason"])
+
+    def test_non_list_detached_lookup_reports_an_unknown_stack(self) -> None:
+        tips = self.layers()
+        git(self.repo, "switch", "-q", "--detach", "layer-b")
+        self.respond(
+            (f"api repos/{{owner}}/{{repo}}/commits/{tips['layer-b']}/pulls", {"stdout": "{}"}),
+        )
+
+        context = self.invoke()
+
+        self.assertEqual(context["state"], "unknown")
+        self.assertIn("the Pull Request for the detached HEAD commit: expected a list", context["reason"])
 
     def chain_from_layer_c(self) -> None:
         self.respond(
