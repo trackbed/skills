@@ -28,12 +28,20 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import TypedDict, cast
 
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 import review_process  # noqa: E402
-from json_values import JsonShapeError, list_value, object_value  # noqa: E402
+from json_values import (  # noqa: E402
+    JsonObject,
+    JsonShapeError,
+    as_object,
+    list_value,
+    object_value,
+    string_list_field,
+    string_value,
+)
 from pr_checks import conclusion_state, pr_rollup, rollup_check_state, summarize_states  # noqa: E402
 from review_process import run, tail  # noqa: E402
 from review_threads import THREAD_PAGE_FRAGMENT, classify_thread, login, read_review_threads  # noqa: E402
@@ -105,8 +113,6 @@ fragment PR on PullRequest {
     + THREAD_PAGE_FRAGMENT
 )
 
-Json = dict[str, Any]
-
 
 class QueueError(Exception):
     """GitHub could not be read; the message says why."""
@@ -119,43 +125,49 @@ class UsageError(Exception):
 gh_json = partial(review_process.gh_json, error=QueueError, timeout=NETWORK_TIMEOUT)
 
 
-def graphql(query: str, what: str, **fields: str | int) -> Json:
+def graphql(query: str, what: str, **fields: str | int) -> JsonObject:
     argv = ["api", "graphql", "-f", f"query={query}"]
     for key, value in fields.items():
         argv += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
-    data = gh_json(*argv, what=what)
-    if not isinstance(data, dict) or not isinstance(data.get("data"), dict):
+    result = as_object(gh_json(*argv, what=what)).get("data")
+    if not isinstance(result, dict):
         raise QueueError(f"could not parse {what}")
-    result: Json = data["data"]
     return result
 
 
-def search(query: str, warnings: list[str]) -> list[Json]:
+def search(query: str, warnings: list[str]) -> list[JsonObject]:
     """Every Pull Request the search finds, up to SEARCH_LIMIT."""
-    nodes: list[Json] = []
+    nodes: list[JsonObject] = []
     after: str | None = None
     while True:
         fields = {"q": query} | ({"after": after} if after else {})
         try:
-            result = graphql(SEARCH_QUERY, f"the search `{query}`", **fields)["search"]
-            page = [node for node in result["nodes"] if isinstance(node, dict) and node.get("url")]
-            more, after, count = (
-                result["pageInfo"]["hasNextPage"],
-                result["pageInfo"]["endCursor"],
-                result["issueCount"],
-            )
-        except (KeyError, TypeError) as error:
-            raise QueueError(f"could not parse the search `{query}`") from error
+            data = graphql(SEARCH_QUERY, f"the search `{query}`", **fields)
+            result = object_value(data["search"], "search")
+            page = [node for node in list_value(result["nodes"], "nodes") if isinstance(node, dict) and node.get("url")]
+            page_info = object_value(result["pageInfo"], "pageInfo")
+            more = page_info["hasNextPage"]
+            if not isinstance(more, bool):
+                raise JsonShapeError("hasNextPage is not a boolean")
+            if more and len(nodes) + len(page) < SEARCH_LIMIT:
+                after = string_value(page_info["endCursor"], "endCursor")
+                if not after:
+                    raise JsonShapeError("missing endCursor on a non-final page")
+            count = result["issueCount"]
+            if not isinstance(count, int):
+                raise JsonShapeError("issueCount is not an integer")
+        except (KeyError, JsonShapeError) as error:
+            raise QueueError(f"could not parse the search `{query}`: {error}") from error
         nodes += page
-        if not more or not after or len(nodes) >= SEARCH_LIMIT:
+        if not more or len(nodes) >= SEARCH_LIMIT:
             if count > len(nodes):
                 warnings.append(f"only the first {len(nodes)} of {count} results read for: {query}")
             return nodes
 
 
-def read_prs(refs: Sequence[tuple[str, int]]) -> dict[tuple[str, int], tuple[Json, str | None]]:
+def read_prs(refs: Sequence[tuple[str, int]]) -> dict[tuple[str, int], tuple[JsonObject, str | None]]:
     """Each Pull Request's fields and its repository's default branch, READ_BATCH to a request."""
-    nodes: dict[tuple[str, int], tuple[Json, str | None]] = {}
+    nodes: dict[tuple[str, int], tuple[JsonObject, str | None]] = {}
     for start in range(0, len(refs), READ_BATCH):
         batch = refs[start : start + READ_BATCH]
         by_repo: dict[str, list[tuple[int, int]]] = {}
@@ -173,12 +185,15 @@ def read_prs(refs: Sequence[tuple[str, int]]) -> dict[tuple[str, int], tuple[Jso
         what = "Pull Requests " + ", ".join(f"{slug}#{number}" for slug, number in batch)
         data = graphql(query, what, **variables)
         for r, (slug, prs) in enumerate(by_repo.items()):
-            repository = data.get(f"r{r}") or {}
+            repository = as_object(data.get(f"r{r}"))
+            default_ref = object_value(repository.get("defaultBranchRef") or {}, "defaultBranchRef")
+            name = default_ref.get("name")
+            default = string_value(name, "defaultBranchRef.name") if name is not None else None
             for i, number in prs:
                 node = repository.get(f"p{i}")
                 if not isinstance(node, dict):
                     raise QueueError(f"could not parse {slug}#{number}")
-                nodes[(slug, number)] = (node, (repository.get("defaultBranchRef") or {}).get("name"))
+                nodes[(slug, number)] = (node, default)
     return nodes
 
 
@@ -187,22 +202,27 @@ def superseded_runs(slug: str, sha: str, warnings: list[str]) -> set[int]:
     try:
         data = gh_json("api", f"repos/{slug}/actions/runs?head_sha={sha}&per_page=100", what="workflow runs")
         rows = list_value(object_value(data, "workflow runs")["workflow_runs"], "workflow_runs")
-        runs = [entry for entry in rows if isinstance(entry, dict)]
+        groups: dict[tuple[int, str], list[tuple[int, bool]]] = {}
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            workflow_run: JsonObject = row
+            run_id, workflow_id, event = (workflow_run.get(key) for key in ("id", "workflow_id", "event"))
+            if not isinstance(run_id, int) or not isinstance(workflow_id, int) or not isinstance(event, str):
+                raise JsonShapeError("workflow run has an invalid id, workflow_id, or event")
+            groups.setdefault((workflow_id, event), []).append((run_id, workflow_run.get("conclusion") == "skipped"))
     except (QueueError, KeyError, JsonShapeError) as error:
         warnings.append(f"cannot list workflow runs for {slug}@{sha} ({error}); superseded checks still count")
         return set()
-    groups: dict[tuple[Any, Any], list[Json]] = {}
-    for workflow_run in runs:
-        groups.setdefault((workflow_run.get("workflow_id"), workflow_run.get("event")), []).append(workflow_run)
     replaced: set[int] = set()
     for group in groups.values():
-        latest = max((r["id"] for r in group if r.get("conclusion") != "skipped"), default=None)
+        latest = max((run_id for run_id, skipped in group if not skipped), default=None)
         if latest is not None:
-            replaced |= {r["id"] for r in group if r["id"] < latest}
+            replaced |= {run_id for run_id, _ in group if run_id < latest}
     return replaced
 
 
-def ci_state(node: Json, slug: str, warnings: list[str]) -> Json:
+def ci_state(node: JsonObject, slug: str, warnings: list[str]) -> JsonObject:
     """CI after dropping checks from superseded runs, with the check names."""
     try:
         rollup = pr_rollup(node)
@@ -220,11 +240,25 @@ def ci_state(node: Json, slug: str, warnings: list[str]) -> Json:
     if unread > 0:
         warnings.append(f"only the first {len(every)} of {len(every) + unread} checks read for {slug}#{node['number']}")
     replaced = (
-        superseded_runs(slug, node["headRefOid"], warnings) if rollup.get("state", "SUCCESS") != "SUCCESS" else set()
+        superseded_runs(slug, string_value(node["headRefOid"], "headRefOid"), warnings)
+        if rollup.get("state", "SUCCESS") != "SUCCESS"
+        else set()
     )
-    checks = [
-        c for c in every if ((c.get("checkSuite") or {}).get("workflowRun") or {}).get("databaseId") not in replaced
-    ]
+    checks = every
+    if replaced:
+        checks = []
+        for check in every:
+            try:
+                suite = object_value(check.get("checkSuite") or {}, "checkSuite")
+                run_id = object_value(suite.get("workflowRun") or {}, "workflowRun").get("databaseId")
+                if run_id is not None and not isinstance(run_id, int):
+                    raise JsonShapeError("workflowRun.databaseId is not an integer")
+            except JsonShapeError as error:
+                raise QueueError(
+                    f"could not parse workflow run metadata of {slug}#{node['number']}: {error}"
+                ) from error
+            if run_id not in replaced:
+                checks.append(check)
 
     classified = [(str(c.get("name") or c.get("context")), rollup_check_state(c)) for c in checks]
     states = {state for _, state in classified}
@@ -240,12 +274,19 @@ def ci_state(node: Json, slug: str, warnings: list[str]) -> Json:
     }
 
 
-def open_threads(node: Json, slug: str) -> Json:
+def pr_number(node: JsonObject) -> int:
+    number = node.get("number")
+    if not isinstance(number, int):
+        raise QueueError("could not parse the Pull Request number")
+    return number
+
+
+def open_threads(node: JsonObject, slug: str) -> dict[str, int]:
     """Count the unresolved threads that still need a reply from the author."""
     page = node.get("reviewThreads")
     if not isinstance(page, dict):
         raise QueueError(f"could not parse the review threads of {slug}#{node['number']}")
-    threads = read_review_threads(slug, node["number"], timeout=NETWORK_TIMEOUT, error=QueueError, first_page=page)
+    threads = read_review_threads(slug, pr_number(node), timeout=NETWORK_TIMEOUT, error=QueueError, first_page=page)
     author = login(node)
     counts = {"ai": 0, "human": 0}
     for thread in threads:
@@ -255,28 +296,26 @@ def open_threads(node: Json, slug: str) -> Json:
     return counts
 
 
-def stacked_on(node: Json, slug: str, default_branch: str | None) -> int | None:
+def stacked_on(node: JsonObject, slug: str, default_branch: str | None) -> int | None:
     """The open Pull Request in the same repository whose head branch is this one's base.
 
     As in the reviewer view, a base that is the default branch or that branch protection or a ruleset covers is a
     long-lived branch, such as develop under a release Pull Request, not a stack.
     """
-    base = node.get("baseRef") or {}
-    if (
-        node.get("baseRefName") == default_branch
-        or base.get("refUpdateRule")
-        or (base.get("rules") or {}).get("totalCount")
-    ):
+    if node.get("baseRefName") == default_branch:
         return None
-    nodes = (base.get("associatedPullRequests") or {}).get("nodes") or []
-    for other in nodes:
-        if isinstance(other, dict) and (other.get("headRepository") or {}).get("nameWithOwner") == slug:
-            number: int = other["number"]
-            return number
+    base = object_value(node.get("baseRef") or {}, "baseRef")
+    if base.get("refUpdateRule") or object_value(base.get("rules") or {}, "rules").get("totalCount"):
+        return None
+    associated = object_value(base.get("associatedPullRequests") or {}, "associatedPullRequests")
+    for item in list_value(associated.get("nodes") or [], "associatedPullRequests.nodes"):
+        other = as_object(item)
+        if object_value(other.get("headRepository") or {}, "headRepository").get("nameWithOwner") == slug:
+            return pr_number(other)
     return None
 
 
-def classify(node: Json, ci: Json, threads: Json) -> str:
+def classify(node: JsonObject, ci: JsonObject, threads: dict[str, int]) -> str:
     """The first state in STATES that applies."""
     merge_state = node.get("mergeStateStatus")
     if node.get("isDraft"):
@@ -321,10 +360,11 @@ class Worktrees:
         self.listed = True
         roles = run([str(PLUGIN_SCRIPTS / "resolve-branch-roles.sh"), "--protect-develop"], LOCAL_TIMEOUT)
         try:
-            names = json.loads(roles.stdout)["protected_branches"] if roles.returncode == 0 else None
-        except (ValueError, KeyError, TypeError):
-            names = None
-        if isinstance(names, list) and names and all(isinstance(name, str) for name in names):
+            role_data = object_value(json.loads(roles.stdout), "branch roles") if roles.returncode == 0 else {}
+            names = string_list_field(role_data, "protected_branches")
+        except ValueError:
+            names = []
+        if names:
             self.protected = frozenset(names)
         else:
             why = (
@@ -359,7 +399,7 @@ class Worktrees:
         if branch:
             self.by_branch[branch] = (path, flag)
 
-    def eligibility(self, slug: str, node: Json, base_pr: int | None) -> Json:
+    def eligibility(self, slug: str, node: JsonObject, base_pr: int | None) -> JsonObject:
         """The clean worktree that has the branch checked out at the published head, or why there is none."""
         branch, head = str(node.get("headRefName")), str(node.get("headRefOid"))
         found = self.by_branch.get(branch)
@@ -464,13 +504,19 @@ def stack_reason(path: str) -> str | None:
     return None if membership.group(1) == "none" else "stack member"
 
 
-def next_action(state: str, worktree: Json) -> Json:
+class QueueAction(TypedDict):
+    owner: str
+    action: str
+    skill: str | None
+
+
+def next_action(state: str, worktree: JsonObject) -> QueueAction:
     """Who moves next and how."""
     if state in SHAPE_UP_STATES:
         if worktree["path"]:
             return {"owner": "run", "action": "shape-up", "skill": "trackbed:pr:shape-up"}
         return {"owner": "author", "action": "no-worktree", "skill": None}
-    actions: dict[str, Json] = {
+    actions: dict[str, QueueAction] = {
         "human-feedback": {"owner": "author", "action": "review-reply", "skill": "trackbed:pr:github-review-reply"},
         "ready": {"owner": "author", "action": "merge", "skill": None},
         "ci-running": {"owner": "wait", "action": "wait", "skill": None},
@@ -490,7 +536,9 @@ def current_repository() -> tuple[str | None, str]:
     return None, tail(result.stderr) or f"gh exited {result.returncode}"
 
 
-def report(node: Json, slug: str, default_branch: str | None, worktrees: Worktrees, warnings: list[str]) -> Json:
+def report(
+    node: JsonObject, slug: str, default_branch: str | None, worktrees: Worktrees, warnings: list[str]
+) -> JsonObject:
     ci = ci_state(node, slug, warnings)
     threads = open_threads(node, slug)
     state = classify(node, ci, threads)
@@ -521,7 +569,7 @@ def pr_key(ref: str) -> tuple[str, int]:
     return slug, int(number)
 
 
-def snapshot(scope: str | None, all_repos: bool, since: str | None) -> Json:
+def snapshot(scope: str | None, all_repos: bool, since: str | None) -> JsonObject:
     checked_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     # Read the login first, so a failed sign-in or network is an error document rather than "no repository here".
     me = gh_json("api", "user", what="the GitHub login")
@@ -542,7 +590,16 @@ def snapshot(scope: str | None, all_repos: bool, since: str | None) -> Json:
         )
     qualifier = f" repo:{scope}" if scope else ""
     found = search(f"is:pr is:open archived:false author:@me{qualifier}", warnings)
-    refs = sorted({(n["repository"]["nameWithOwner"], n["number"]) for n in found if n.get("state") == "OPEN"})
+    refs = sorted(
+        {
+            (
+                string_value(object_value(node["repository"], "repository")["nameWithOwner"], "nameWithOwner"),
+                pr_number(node),
+            )
+            for node in found
+            if node.get("state") == "OPEN"
+        }
+    )
     nodes = read_prs(refs)
     unknown = [ref for ref, (node, _) in nodes.items() if node.get("mergeStateStatus") == "UNKNOWN"]
     if unknown:
@@ -550,11 +607,17 @@ def snapshot(scope: str | None, all_repos: bool, since: str | None) -> Json:
         nodes |= read_prs(unknown)
     worktrees = Worktrees(here, warnings)
     prs = [report(node, slug, default, worktrees, warnings) for (slug, _), (node, default) in nodes.items()]
-    prs.sort(key=lambda pr: (OWNERS.index(pr["next"]["owner"]), STATES.index(pr["state"]), pr_key(pr["pr"])))
-    closed: list[Json] = []
+    prs.sort(
+        key=lambda pr: (
+            OWNERS.index(cast(QueueAction, pr["next"])["owner"]),
+            STATES.index(cast(str, pr["state"])),
+            pr_key(cast(str, pr["pr"])),
+        )
+    )
+    closed: list[JsonObject] = []
     if since:
         for node in search(f"is:pr is:closed author:@me closed:>={since}{qualifier}", warnings):
-            slug = node["repository"]["nameWithOwner"]
+            slug = object_value(node["repository"], "repository")["nameWithOwner"]
             closed.append(
                 {
                     "pr": f"{slug}#{node['number']}",
@@ -572,7 +635,7 @@ def snapshot(scope: str | None, all_repos: bool, since: str | None) -> Json:
         "scope": scope or "all",
         "localRepository": here,
         "prs": prs,
-        "closed": sorted(closed, key=lambda pr: pr_key(pr["pr"])),
+        "closed": sorted(closed, key=lambda pr: pr_key(cast(str, pr["pr"]))),
         "warnings": warnings,
     }
 
@@ -592,7 +655,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         document, code = snapshot(args.repo, args.all_repos, args.since), 0
     except UsageError as error:
         parser.error(str(error))
-    except QueueError as error:
+    except (QueueError, JsonShapeError) as error:
         document, code = {"schemaVersion": SCHEMA_VERSION, "status": "error", "message": str(error)}, 1
     print(json.dumps(document, separators=(",", ":")))
     return code

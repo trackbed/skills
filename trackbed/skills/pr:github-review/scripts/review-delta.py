@@ -42,10 +42,11 @@ import sys
 from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
+from json_values import JsonObject, JsonShapeError, as_object, list_value  # noqa: E402
 from review_process import run  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -74,7 +75,12 @@ PATCH_LOG = (
     "--format=commit %H",
 )
 
-Json = dict[str, Any]
+
+class SelectedReview(TypedDict):
+    id: object
+    state: str
+    submitted_at: str
+    commit: str
 
 
 class Fallback(Exception):
@@ -122,25 +128,29 @@ def patch_ids(start: str, end: str) -> dict[str, str]:
     return ids
 
 
-def gh_items(path: str, what: str) -> list[Any]:
+def gh_items(path: str, what: str) -> list[object]:
     pages = gh_json("api", "--paginate", "--slurp", path, what=what)
-    if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
-        raise Fallback(f"could not parse {what}: expected pages of lists")
-    return [item for page in pages for item in page]
+    try:
+        return [item for page in list_value(pages, "pages") for item in list_value(page, "page")]
+    except JsonShapeError as error:
+        raise Fallback(f"could not parse {what}: expected pages of lists") from error
 
 
-def last_review(reviews: list[Any], login: str) -> Json | None:
+def last_review(reviews: list[object], login: str) -> SelectedReview | None:
     """The newest submitted review by `login` that looked at code, as the fields the report shows."""
-    best: Json | None = None
-    for review in reviews:
-        if not isinstance(review, dict):
-            continue
-        user = review.get("user")
+    best: SelectedReview | None = None
+    for item in reviews:
+        review = as_object(item)
+        user = as_object(review.get("user"))
         state, commit, submitted = review.get("state"), review.get("commit_id"), review.get("submitted_at")
         body = review.get("body")
-        if not isinstance(user, dict) or user.get("login") != login:
+        if user.get("login") != login:
             continue
         if not (isinstance(commit, str) and OID_RE.fullmatch(commit) and isinstance(submitted, str)):
+            continue
+        if isinstance(state, (list, dict)):
+            raise Fallback("could not parse your earlier reviews: expected a string review state")
+        if not isinstance(state, str):
             continue
         has_summary = isinstance(body, str) and bool(body.strip())
         if state not in CODE_REVIEW_STATES and not (state == "COMMENTED" and has_summary):
@@ -150,8 +160,8 @@ def last_review(reviews: list[Any], login: str) -> Json | None:
     return best
 
 
-def decision(scope: str, reason: str, **fields: Any) -> Json:
-    payload: Json = {
+def decision(scope: str, reason: str, **fields: object) -> JsonObject:
+    payload: JsonObject = {
         "schema_version": SCHEMA_VERSION,
         "scope": scope,
         "reason": reason,
@@ -166,14 +176,14 @@ def decision(scope: str, reason: str, **fields: Any) -> Json:
     return payload
 
 
-def entries(pairs: list[tuple[str, str]], changed: set[str]) -> list[Json]:
+def entries(pairs: list[tuple[str, str]], changed: set[str]) -> list[JsonObject]:
     return [
         {"oid": oid, "subject": subject, "status": "changed" if oid in changed else "unchanged"}
         for oid, subject in pairs
     ]
 
 
-def appended(old: str, head: str, base: str) -> Json:
+def appended(old: str, head: str, base: str) -> JsonObject:
     """New commits on top of the last reviewed head, with no history rewritten."""
     if has_merges(old, head):
         raise Fallback("merge commits arrived since your last review")
@@ -185,7 +195,7 @@ def appended(old: str, head: str, base: str) -> Json:
     return decision("delta", reason, review_base=old, commits=listed, lower_layers_changed=False)
 
 
-def rewritten(old: str, head: str, base: str, trunk: str) -> Json:
+def rewritten(old: str, head: str, base: str, trunk: str) -> JsonObject:
     """Match this layer's commits to the last reviewed version of it by patch after a rebase or restack."""
     resolved = run(["git", "rev-parse", "--verify", "--quiet", f"{trunk}^{{commit}}"], LOCAL_TIMEOUT)
     trunk_oid = resolved.stdout.decode("utf-8", "replace").strip()
@@ -225,7 +235,7 @@ def rewritten(old: str, head: str, base: str, trunk: str) -> Json:
         if oid in old_ids and old_ids[oid] not in layer_patches
     ]
     lower_changed = any(new_ids.get(oid) not in old_by_patch for oid, _ in lower if oid in new_ids)
-    fields: Json = {"commits": entries(layer, changed), "dropped": dropped, "lower_layers_changed": lower_changed}
+    fields: JsonObject = {"commits": entries(layer, changed), "dropped": dropped, "lower_layers_changed": lower_changed}
     if dropped:
         return decision("full", "reviewed patches were removed or replaced, so the whole layer needs review", **fields)
     if not changed:
@@ -238,7 +248,7 @@ def rewritten(old: str, head: str, base: str, trunk: str) -> Json:
     return decision("delta", reason, review_base=layer[first - 1][0], **fields)
 
 
-def compare(old: str, head: str, base: str, trunk: str) -> Json:
+def compare(old: str, head: str, base: str, trunk: str) -> JsonObject:
     if old == head:
         return decision("unchanged", "no commits were pushed since your last review", lower_layers_changed=False)
     if not has_commit(old):
@@ -252,12 +262,12 @@ def compare(old: str, head: str, base: str, trunk: str) -> Json:
     return rewritten(old, head, base, trunk)
 
 
-def resolve(args: argparse.Namespace) -> Json:
+def resolve(args: argparse.Namespace) -> JsonObject:
     try:
         reviews = gh_items(f"repos/{args.repo}/pulls/{args.pr}/reviews", "your earlier reviews")
+        previous = last_review(reviews, args.self)
     except Fallback as error:
         return decision("full", str(error))
-    previous = last_review(reviews, args.self)
     if previous is None:
         return decision("first", "you have not reviewed this Pull Request yet")
     try:

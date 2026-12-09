@@ -25,15 +25,15 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, NoReturn, Sequence, Tuple
+from typing import TYPE_CHECKING, NoReturn, Sequence, Tuple, cast
 
 if TYPE_CHECKING:
     Proc = subprocess.CompletedProcess[bytes]
-JsonDict = Dict[str, Any]
 Codes = Tuple[int, ...]
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from git_operations import git_operations  # noqa: E402
+from json_values import JsonObject, object_list_value, object_value, string_list_field  # noqa: E402
 from review_process import noninteractive_environment, object_id_pattern, parse_ls_remote_ref, run_bounded  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -72,7 +72,7 @@ EXIT_CODES = {"ok": 0, "blocked": 1, "error": 2, "feature_branch_required": 3, "
 class Stop(Exception):
     """End the run with a non-`ok` status."""
 
-    def __init__(self, status: str, reason: str, message: str, details: JsonDict | None = None) -> None:
+    def __init__(self, status: str, reason: str, message: str, details: JsonObject | None = None) -> None:
         super().__init__(message)
         self.status = status
         self.reason = reason
@@ -80,7 +80,7 @@ class Stop(Exception):
         self.details = details or {}
 
 
-def blocked(reason: str, message: str, details: JsonDict | None = None) -> Stop:
+def blocked(reason: str, message: str, details: JsonObject | None = None) -> Stop:
     return Stop("blocked", reason, message, details)
 
 
@@ -144,7 +144,7 @@ def validate_branch(root: Path, value: str, reason: str, label: str) -> None:
         raise blocked(reason, f"{label} is not a valid branch name.", {"value": value, "stderr": stderr_tail(result)})
 
 
-def step_1(facts: JsonDict) -> Path:
+def step_1(facts: JsonObject) -> Path:
     if shutil.which("gh") is None:
         raise blocked("gh_missing", "MISSING REQUIREMENT: gh CLI not installed. Install from https://cli.github.com.")
     inside = run(["git", "rev-parse", "--is-inside-work-tree"], None, "not_a_repository")
@@ -176,7 +176,7 @@ def step_1(facts: JsonDict) -> Path:
     return root
 
 
-def step_2(root: Path, base_override: str | None, facts: JsonDict, object_id: re.Pattern[str]) -> None:
+def step_2(root: Path, base_override: str | None, facts: JsonObject, object_id: re.Pattern[str]) -> None:
     entry_branch = text(git(root, "branch", "--show-current")).strip() or None
     entry_commit = text(git(root, "rev-parse", "--verify", "HEAD^{commit}", reason="head_unresolved")).strip()
     if not object_id.fullmatch(entry_commit):
@@ -192,9 +192,9 @@ def step_2(root: Path, base_override: str | None, facts: JsonDict, object_id: re
     if result.returncode != 0:
         raise blocked("base_unresolved", "Base resolution failed.", {"stderr": stderr_tail(result)})
     try:
-        resolved = json.loads(text(result))
+        resolved = object_value(json.loads(text(result)), "base resolution")
         source_ref, base_branch = resolved["base_ref"], resolved["base_branch"]
-    except (ValueError, KeyError, TypeError) as error:
+    except (ValueError, KeyError) as error:
         raise blocked("base_unresolved", "resolve-base.sh returned malformed JSON.") from error
     if not isinstance(source_ref, str) or not isinstance(base_branch, str):
         raise blocked("base_unresolved", "resolve-base.sh returned malformed JSON.")
@@ -208,7 +208,7 @@ def step_2(root: Path, base_override: str | None, facts: JsonDict, object_id: re
     facts.update(base_source_ref=source_ref, base_ref=pinned, base_branch=base_branch)
 
 
-def step_4_local(root: Path, facts: JsonDict) -> None:
+def step_4_local(root: Path, facts: JsonObject) -> None:
     status = text(git(root, "status", "--porcelain", "--untracked-files=all"))
     ahead = int(text(git(root, "rev-list", "--count", f"{facts['base_ref']}..HEAD")).strip())
     facts.update(worktree_status=status.rstrip("\n"), ahead_count=ahead)
@@ -221,10 +221,10 @@ def protected_branches(root: Path) -> list[str]:
     if result.returncode != 0:
         raise blocked("branch_roles_unresolved", "Branch roles could not be resolved.", {"stderr": stderr_tail(result)})
     try:
-        names = json.loads(text(result))["protected_branches"]
-    except (ValueError, KeyError, TypeError) as error:
+        names = string_list_field(object_value(json.loads(text(result)), "branch roles"), "protected_branches")
+    except ValueError as error:
         raise blocked("branch_roles_unresolved", "resolve-branch-roles.sh returned malformed branch roles.") from error
-    if not isinstance(names, list) or not names or not all(isinstance(name, str) and name for name in names):
+    if not names or not all(names):
         raise blocked("branch_roles_unresolved", "resolve-branch-roles.sh returned malformed protected branches.")
     return sorted(names)
 
@@ -238,15 +238,15 @@ def changed_paths(root: Path, base_ref: str) -> list[str]:
     return sorted(paths)
 
 
-def step_3(root: Path, options: argparse.Namespace, facts: JsonDict, object_id: re.Pattern[str]) -> str:
-    entry: str | None = facts["entry_branch"]
-    base_branch: str = facts["base_branch"]
+def step_3(root: Path, options: argparse.Namespace, facts: JsonObject, object_id: re.Pattern[str]) -> str:
+    entry = cast("str | None", facts["entry_branch"])
+    base_branch = cast(str, facts["base_branch"])
     protected = protected_branches(root)
     facts["protected_branches"] = protected
     linear = options.linear_issue.upper() if options.linear_issue else None
     facts["linear_issue_id"] = linear
     if entry is not None and entry != base_branch and entry in protected:
-        details = {"entry_branch": entry, "base_branch": base_branch}
+        details: JsonObject = {"entry_branch": entry, "base_branch": base_branch}
         raise blocked("protected_branch_conflict", f"{entry} is a protected branch and differs from the base.", details)
     if entry is not None and entry != base_branch:
         if options.feature_branch is not None and options.feature_branch != entry:
@@ -256,7 +256,7 @@ def step_3(root: Path, options: argparse.Namespace, facts: JsonDict, object_id: 
             )
         feature = entry
     elif options.feature_branch is None:
-        facts["changed_paths"] = changed_paths(root, facts["base_ref"])
+        facts["changed_paths"] = changed_paths(root, cast(str, facts["base_ref"]))
         raise Stop("feature_branch_required", "feature_branch_required", "Name a feature branch, then rerun.")
     else:
         feature = str(options.feature_branch)
@@ -292,20 +292,22 @@ def step_3_5(root: Path, feature: str) -> None:
     argv = ["gh", "pr", "list", "--head", feature, "--state", "open", "--limit", "100", "--json", PR_FIELDS]
     result = run(argv, root, "gh_pr_list_failed", NETWORK_TIMEOUT)
     if result.returncode != 0:
-        details = {"stderr": stderr_tail(result)}
+        details: JsonObject = {"stderr": stderr_tail(result)}
         raise blocked("gh_pr_list_failed", "gh pr list failed; a CLI error is not evidence of absence.", details)
     try:
-        listed = json.loads(text(result))
+        decoded: object = json.loads(text(result))
     except ValueError as error:
         raise blocked("gh_pr_list_failed", "gh pr list did not return JSON.") from error
-    if not isinstance(listed, list) or not all(isinstance(item, dict) for item in listed):
-        raise blocked("gh_pr_list_failed", "gh pr list returned an unexpected shape.")
+    try:
+        listed = object_list_value(decoded, "Pull Requests")
+    except ValueError as error:
+        raise blocked("gh_pr_list_failed", "gh pr list returned an unexpected shape.") from error
     if listed:
         urls = [item.get("url") for item in listed]
         raise blocked("pull_request_open", f"An open Pull Request already uses {feature}.", {"urls": urls})
 
 
-def step_4_4(root: Path, options: argparse.Namespace, facts: JsonDict) -> str | None:
+def step_4_4(root: Path, options: argparse.Namespace, facts: JsonObject) -> str | None:
     """Return the remote mode, or None when the agent must classify the existing remote."""
     action = facts["branch_action"]
     if action in ("use-current", "create-from-entry-head"):
@@ -328,7 +330,7 @@ def step_4_4(root: Path, options: argparse.Namespace, facts: JsonDict) -> str | 
     return "recovery"
 
 
-def step_4_5(root: Path, facts: JsonDict) -> None:
+def step_4_5(root: Path, facts: JsonObject) -> None:
     if facts["branch_action"] == "create-from-entry-head":
         # The branch does not exist yet; recreate-commits and Step 8 resolve it after Step 5 creates it.
         facts["stack_membership"] = "none"
@@ -360,9 +362,9 @@ def commit_flags(parents: list[str], message: str) -> list[str]:
     return flags
 
 
-def unpublished_commits(root: Path, base_ref: str) -> list[JsonDict]:
+def unpublished_commits(root: Path, base_ref: str) -> list[JsonObject]:
     output = text(git(root, "log", "-z", f"--max-count={COMMIT_LIMIT}", "--format=%H%n%P%n%B", f"{base_ref}..HEAD"))
-    commits = []
+    commits: list[JsonObject] = []
     for record in output.split("\0"):
         if not record:
             continue
@@ -373,7 +375,7 @@ def unpublished_commits(root: Path, base_ref: str) -> list[JsonDict]:
     return list(reversed(commits))
 
 
-def preflight(options: argparse.Namespace, facts: JsonDict) -> str:
+def preflight(options: argparse.Namespace, facts: JsonObject) -> str:
     missing = [path.name for path in REQUIRED_SCRIPTS if not os.access(path, os.X_OK)]
     if missing:
         raise Stop("error", "plugin_scripts_missing", "Required plugin scripts are missing.", {"missing": missing})
@@ -399,7 +401,7 @@ def preflight(options: argparse.Namespace, facts: JsonDict) -> str:
             "origin has the branch; classify it with the frozen-endpoint procedure.",
         )
     if mode == "fresh":
-        facts["unpublished_commits"] = unpublished_commits(root, facts["base_ref"])
+        facts["unpublished_commits"] = unpublished_commits(root, cast(str, facts["base_ref"]))
     return "Preflight passed."
 
 
@@ -414,8 +416,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def emit(status: str, reason: str | None, message: str, facts: JsonDict, details: JsonDict | None = None) -> int:
-    payload: JsonDict = {
+def emit(status: str, reason: str | None, message: str, facts: JsonObject, details: JsonObject | None = None) -> int:
+    payload: JsonObject = {
         "schema_version": SCHEMA_VERSION,
         "status": status,
         "reason": reason,
@@ -429,7 +431,7 @@ def emit(status: str, reason: str | None, message: str, facts: JsonDict, details
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    facts: JsonDict = {}
+    facts: JsonObject = {}
     try:
         options = build_parser().parse_args(list(sys.argv[1:] if argv is None else argv))
         message = preflight(options, facts)

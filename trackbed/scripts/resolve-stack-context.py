@@ -40,13 +40,22 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import TypedDict, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import review_process  # noqa: E402
+from json_values import (
+    JsonObject,
+    JsonShapeError,
+    as_list,
+    as_object,
+    as_str,
+    object_value,
+    string_list_field,
+)  # noqa: E402
 from review_process import run, tail  # noqa: E402
 
 RESOLVE_BRANCH_ROLES = Path(__file__).resolve().with_name("resolve-branch-roles.sh")
@@ -59,7 +68,22 @@ GITHUB_URL_RE = re.compile(r"github\.com[:/]")
 UNTRACKED_RE = re.compile(r'current branch "[^"]*" is not part of a stack')
 PR_FIELDS = "number,url,headRefName,headRefOid,baseRefName,isCrossRepository"
 
-Json = dict[str, Any]
+
+class PullRequest(TypedDict):
+    number: int
+    url: str | None
+    head: str
+    base: str
+
+
+class ListedPullRequest(PullRequest):
+    oid: str | None
+
+
+class Layer(TypedDict):
+    branch: str
+    pr: int | None
+    ref: str | None
 
 
 class Unknown(Exception):
@@ -87,7 +111,7 @@ def gh(*args: str) -> subprocess.CompletedProcess[bytes]:
     return run(["gh", *args], NETWORK_TIMEOUT)
 
 
-def object_id(value: Any) -> str | None:
+def object_id(value: object) -> str | None:
     return value if isinstance(value, str) and OID_RE.fullmatch(value) else None
 
 
@@ -104,7 +128,7 @@ def readable_ref(branch: str, pr_head: str | None = None) -> str | None:
     return None
 
 
-def layer(branch: str, pr: int | None, pr_head: str | None = None) -> Json:
+def layer(branch: str, pr: int | None, pr_head: str | None = None) -> Layer:
     return {"branch": branch, "pr": pr, "ref": readable_ref(branch, pr_head)}
 
 
@@ -121,7 +145,7 @@ def has_github_remote() -> bool:
     return False
 
 
-def open_pull_requests(*, head: str = "", base: str = "", unique_head: bool = False) -> list[Json]:
+def open_pull_requests(*, head: str = "", base: str = "", unique_head: bool = False) -> list[ListedPullRequest]:
     """Open same-repository Pull Requests from `head` or into `base`."""
     what = f"open Pull Requests from `{head}`" if head else f"open Pull Requests into `{base}`"
     args = ["pr", "list", "--state", "open", "--limit", "20", "--json", PR_FIELDS]
@@ -129,11 +153,12 @@ def open_pull_requests(*, head: str = "", base: str = "", unique_head: bool = Fa
     data = gh_json(*args, what=what)
     if not isinstance(data, list):
         raise Unknown(f"could not parse {what}: expected a list")
-    pulls = []
+    pulls: list[ListedPullRequest] = []
     for item in data:
         if not isinstance(item, dict) or item.get("isCrossRepository") is not False:
             continue
-        number, head_ref, base_ref = item.get("number"), item.get("headRefName"), item.get("baseRefName")
+        number = item.get("number")
+        head_ref, base_ref = as_str(item.get("headRefName")), as_str(item.get("baseRefName"))
         if not (isinstance(number, int) and number > 0 and valid_branch(head_ref) and valid_branch(base_ref)):
             raise Unknown(f"could not parse {what}: malformed Pull Request entry")
         if (head and head_ref != head) or (base and base_ref != base):
@@ -146,26 +171,35 @@ def open_pull_requests(*, head: str = "", base: str = "", unique_head: bool = Fa
     return pulls
 
 
-def detached_pull_request(head_oid: str) -> Json | None:
+def detached_pull_request(head_oid: str) -> PullRequest | None:
     """The open same-repository Pull Request whose head commit is `head_oid`."""
     what = "the Pull Request for the detached HEAD commit"
     data = gh_json("api", f"repos/{{owner}}/{{repo}}/commits/{head_oid}/pulls", what=what)
-    matches = []
-    for item in data if isinstance(data, list) else []:
+    matches: list[PullRequest] = []
+    for item in as_list(data):
         if not isinstance(item, dict) or item.get("state") != "open":
             continue
-        head, base = item.get("head") or {}, item.get("base") or {}
-        head_repo = (head.get("repo") or {}).get("full_name")
-        if head.get("sha") != head_oid or not head_repo or head_repo != (base.get("repo") or {}).get("full_name"):
-            continue
+        try:
+            head = object_value(item.get("head") or {}, "head")
+            if head.get("sha") != head_oid:
+                continue
+            head_repo = object_value(head.get("repo") or {}, "head.repo").get("full_name")
+            if not head_repo:
+                continue
+            base = object_value(item.get("base") or {}, "base")
+            if head_repo != object_value(base.get("repo") or {}, "base.repo").get("full_name"):
+                continue
+        except JsonShapeError as error:
+            raise Unknown(f"could not parse {what}: {error}") from error
         number, url = item.get("number"), item.get("html_url")
-        if isinstance(number, int) and valid_branch(head.get("ref")) and valid_branch(base.get("ref")):
+        head_ref, base_ref = as_str(head.get("ref")), as_str(base.get("ref"))
+        if isinstance(number, int) and valid_branch(head_ref) and valid_branch(base_ref):
             matches.append(
                 {
                     "number": number,
                     "url": url if isinstance(url, str) else None,
-                    "head": head["ref"],
-                    "base": base["ref"],
+                    "head": head_ref,
+                    "base": base_ref,
                 }
             )
     if len(matches) > 1:
@@ -173,7 +207,7 @@ def detached_pull_request(head_oid: str) -> Json | None:
     return matches[0] if matches else None
 
 
-def stack_view(head: str, notes: list[str]) -> Json | None:
+def stack_view(head: str, notes: list[str]) -> JsonObject | None:
     """gh-stack's view when it tracks `head` locally; None when it does not or is not installed."""
     if gh("stack", "--version").returncode != 0:
         return None
@@ -187,27 +221,26 @@ def stack_view(head: str, notes: list[str]) -> Json | None:
     if not text or UNTRACKED_RE.search(text):
         return None
     try:
-        data = json.loads(text)
+        data = as_object(json.loads(text))
     except ValueError:
         notes.append("gh stack view printed invalid JSON; used Pull Requests")
         return None
+    branches = data.get("branches")
     if (
-        not isinstance(data, dict)
-        or not isinstance(data.get("branches"), list)
+        not isinstance(branches, list)
         or not valid_branch(data.get("trunk"))
-        or not all(isinstance(item, dict) and valid_branch(item.get("name")) for item in data["branches"])
+        or not all(isinstance(item, dict) and valid_branch(item.get("name")) for item in branches)
     ):
         notes.append("gh stack view printed an unexpected stack shape; used Pull Requests")
         return None
     # gh-stack prints the stack even from a branch outside it, so membership needs the head in the list.
-    if head not in [item["name"] for item in data["branches"]]:
+    if head not in [item["name"] for item in branches]:
         return None
     return data
 
 
-def stack_pr_number(entry: Json) -> int | None:
-    pr = entry.get("pr")
-    number = pr.get("number") if isinstance(pr, dict) else None
+def stack_pr_number(entry: JsonObject) -> int | None:
+    number = as_object(entry.get("pr")).get("number")
     return number if isinstance(number, int) and number > 0 else None
 
 
@@ -236,30 +269,35 @@ def newest_downstack_commit(parent: str, recorded: str | None, head_oid: str, no
     return merge_base
 
 
-def gh_stack_context(view: Json, head: str, head_oid: str, notes: list[str]) -> Json:
-    trunk = view["trunk"]
-    entries = view["branches"]
+def gh_stack_context(view: JsonObject, head: str, head_oid: str, notes: list[str]) -> JsonObject:
+    trunk = cast(str, view["trunk"])
+    entries = cast("list[JsonObject]", view["branches"])
     current = next(item for item in entries if item["name"] == head)
     layers = [item for item in entries if item["name"] != trunk and item.get("isMerged") is not True]
     if current not in layers:
         notes.append("gh-stack reports this layer as merged")
         return result("unstacked", head, source="gh-stack", trunk=trunk, notes=notes)
     index = layers.index(current)
-    below = [layer(item["name"], stack_pr_number(item)) for item in layers[:index]]
-    above = [layer(item["name"], stack_pr_number(item)) for item in layers[index + 1 :]]
+    below = [layer(cast(str, item["name"]), stack_pr_number(item)) for item in layers[:index]]
+    above = [layer(cast(str, item["name"]), stack_pr_number(item)) for item in layers[index + 1 :]]
     try:
         pulls = open_pull_requests(head=head, unique_head=True)
-        own_pr = pulls[0] if pulls else None
+        own_pr: Mapping[str, object] | None = pulls[0] if pulls else None
     except Ambiguous as error:
         return result("unknown", head, source="gh-stack", trunk=trunk, reason=str(error), notes=notes)
     except Unknown as error:
+        raw_pr = current.get("pr")
+        try:
+            fallback_pr = object_value(raw_pr, "gh-stack Pull Request record") if raw_pr is not None else {}
+        except JsonShapeError as shape_error:
+            raise Unknown(f"{error}; could not use the fallback: {shape_error}") from shape_error
         notes.append(f"{error}; used gh-stack's Pull Request record")
         number = stack_pr_number(current)
-        pr_state = (current.get("pr") or {}).get("state")
+        pr_state = fallback_pr.get("state")
         own_pr = {"number": number, "url": None, "head": head, "base": None} if number and pr_state == "OPEN" else None
     needs_restack = current.get("needsRebase") is True
     recorded = object_id(current.get("base"))
-    review_base = None
+    review_base: JsonObject | None = None
     if own_pr is None or needs_restack:
         if below:
             parent = below[-1]["branch"]
@@ -289,16 +327,20 @@ def trunk_like() -> set[str]:
     if result.returncode != 0:
         raise Unknown(f"branch roles could not be resolved: {tail(result.stderr)}")
     try:
-        names = json.loads(result.stdout)["protected_branches"]
-    except (ValueError, KeyError, TypeError) as error:
+        roles = object_value(json.loads(result.stdout), "branch roles")
+    except ValueError as error:
         raise Unknown("resolve-branch-roles.sh returned malformed branch roles") from error
-    if not isinstance(names, list) or not names or not all(isinstance(name, str) and name for name in names):
+    try:
+        names = string_list_field(roles, "protected_branches")
+    except ValueError as error:
+        raise Unknown("resolve-branch-roles.sh returned malformed protected branches") from error
+    if not names or not all(names):
         raise Unknown("resolve-branch-roles.sh returned malformed protected branches")
     return set(names)
 
 
-def walk_up(head: str, notes: list[str]) -> list[Json]:
-    above: list[Json] = []
+def walk_up(head: str, notes: list[str]) -> list[Layer]:
+    above: list[Layer] = []
     seen, branch = {head}, head
     while True:
         children = open_pull_requests(base=branch)
@@ -320,9 +362,9 @@ def walk_up(head: str, notes: list[str]) -> list[Json]:
         branch = child["head"]
 
 
-def walk_down(own_pr: Json, notes: list[str]) -> tuple[list[Json], str | None]:
+def walk_down(own_pr: PullRequest, notes: list[str]) -> tuple[list[Layer], str | None]:
     trunks = trunk_like()
-    below: list[Json] = []
+    below: list[Layer] = []
     seen, base = {own_pr["head"]}, own_pr["base"]
     while True:
         if base in trunks or base in seen:
@@ -342,7 +384,7 @@ def walk_down(own_pr: Json, notes: list[str]) -> tuple[list[Json], str | None]:
         base = parents[0]["base"]
 
 
-def pull_request_context(head: str, own_pr: Json | None, notes: list[str]) -> Json:
+def pull_request_context(head: str, own_pr: PullRequest | None, notes: list[str]) -> JsonObject:
     above = walk_up(head, notes)
     below, trunk = walk_down(own_pr, notes) if own_pr else ([], None)
     return result(
@@ -358,33 +400,27 @@ def pull_request_context(head: str, own_pr: Json | None, notes: list[str]) -> Js
     )
 
 
-def label(entry: Json) -> str:
-    return f"`{entry['branch']}`" + (f" (#{entry['pr']})" if entry.get("pr") else "")
+def label(entry: Layer) -> str:
+    return f"`{entry['branch']}`" + (f" (#{entry['pr']})" if entry["pr"] else "")
 
 
-def summarize(context: Json) -> str:
+def summarize(context: JsonObject, parent: Layer | None, above: Sequence[Layer]) -> str:
     state = context["state"]
     if state == "unknown":
         return f"Stack status unknown: {context['reason']}."
     if state == "unstacked":
         return "Not part of a Pull Request stack."
-    above = ", ".join(label(entry) for entry in context["upstack"])
+    above_labels = ", ".join(label(entry) for entry in above)
     if context["position"] is None:
         return (
-            f"Open Pull Requests build on this branch: {above}. "
+            f"Open Pull Requests build on this branch: {above_labels}. "
             "It has no open Pull Request, so layers below it are unknown."
         )
     kind = "gh-stack stack" if context["source"] == "gh-stack" else "chain of stacked Pull Requests"
     trunk = f" on `{context['trunk']}`" if context["trunk"] else ""
-    parent = (
-        label(context["parent"])
-        if context["parent"]
-        else f"the trunk `{context['trunk']}`"
-        if context["trunk"]
-        else "unknown"
-    )
-    text = f"Layer {context['position']} of {context['size']} in a {kind}{trunk}. Parent: {parent}."
-    text += f" Above: {above}." if above else " Top of the stack."
+    parent_label = label(parent) if parent else f"the trunk `{context['trunk']}`" if context["trunk"] else "unknown"
+    text = f"Layer {context['position']} of {context['size']} in a {kind}{trunk}. Parent: {parent_label}."
+    text += f" Above: {above_labels}." if above_labels else " Top of the stack."
     if context["needs_restack"]:
         text += " Needs a restack: the layers below changed after this layer was last rebased."
     return text
@@ -397,15 +433,16 @@ def result(
     source: str | None = None,
     reason: str = "",
     trunk: str | None = None,
-    own_pr: Json | None = None,
-    below: Sequence[Json] = (),
-    above: Sequence[Json] = (),
+    own_pr: Mapping[str, object] | None = None,
+    below: Sequence[Layer] = (),
+    above: Sequence[Layer] = (),
     positioned: bool = False,
     needs_restack: bool | None = None,
-    review_base: Json | None = None,
+    review_base: JsonObject | None = None,
     notes: Sequence[str] = (),
-) -> Json:
-    context: Json = {
+) -> JsonObject:
+    parent = below[-1] if below else None
+    context: JsonObject = {
         "schema_version": SCHEMA_VERSION,
         "state": state,
         "source": source,
@@ -415,18 +452,18 @@ def result(
         "position": len(below) + 1 if positioned and state == "stacked" else None,
         "size": len(below) + 1 + len(above) if positioned and state == "stacked" else None,
         "pr": {"number": own_pr["number"], "url": own_pr["url"], "base": own_pr["base"]} if own_pr else None,
-        "parent": below[-1] if below else None,
+        "parent": parent,
         "downstack": list(below),
         "upstack": list(above),
         "needs_restack": needs_restack,
         "review_base": review_base,
         "notes": list(notes),
     }
-    context["summary"] = summarize(context)
+    context["summary"] = summarize(context, parent, above)
     return context
 
 
-def resolve(head_arg: str | None) -> Json:
+def resolve(head_arg: str | None) -> JsonObject:
     notes: list[str] = []
     head_oid = commit_of("HEAD")
     current = git_output("symbolic-ref", "--quiet", "--short", "HEAD")

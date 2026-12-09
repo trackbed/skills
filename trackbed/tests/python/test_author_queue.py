@@ -448,6 +448,59 @@ class StateTests(QueueCase):
         self.assertEqual((ci["state"], ci["failing"], ci["superseded"]), ("failing", ["test"], 0))
         self.assertTrue(any("superseded checks still count" in warning for warning in document["warnings"]))
 
+    def test_malformed_search_cursor_cannot_report_an_empty_queue(self) -> None:
+        page = {"issueCount": 0, "pageInfo": {"hasNextPage": True, "endCursor": 17}, "nodes": []}
+        with mock.patch.object(self.host, "search", side_effect=[{"data": {"search": page}}]):
+            code, document = self.invoke()
+
+        self.assertEqual((code, document["status"]), (1, "error"))
+        self.assertIn("could not parse the search", document["message"])
+
+    def test_search_uses_the_cursor_to_read_the_next_page(self) -> None:
+        for number in (1, 2):
+            self.host.add(pr_node(number))
+        results = self.host.search(f"is:pr is:open archived:false author:@me repo:{REPO}")["data"]["search"]
+        first = {
+            **results,
+            "nodes": results["nodes"][:1],
+            "pageInfo": {"hasNextPage": True, "endCursor": "page-two"},
+        }
+        second = {**results, "nodes": results["nodes"][1:]}
+        pages = [{"data": {"search": page}} for page in (first, second)]
+
+        with mock.patch.object(self.host, "search", side_effect=pages):
+            document = self.snapshot()
+
+        self.assertEqual([row["pr"] for row in document["prs"]], [f"{REPO}#1", f"{REPO}#2"])
+        self.assertEqual(sum("after=page-two" in call for call in self.host.calls), 1)
+
+    def test_malformed_check_run_id_cannot_report_a_ci_verdict(self) -> None:
+        self.host.runs[HEAD] = [
+            {"id": 7001, "workflow_id": 1, "event": "pull_request", "conclusion": "cancelled"},
+            {"id": 7005, "workflow_id": 1, "event": "pull_request", "conclusion": "success"},
+        ]
+        cancelled = check("test", "CANCELLED", run=7001)
+        cancelled["checkSuite"]["workflowRun"]["databaseId"] = [7001]
+        self.host.add(pr_node(1, checks=[cancelled]))
+
+        code, document = self.invoke()
+
+        self.assertEqual((code, document["status"]), (1, "error"))
+        self.assertIn("workflowRun.databaseId", document["message"])
+
+    def test_malformed_stack_relationship_cannot_report_an_unstacked_pr(self) -> None:
+        self.host.add(pr_node(1, baseRefName="release", baseRef={"associatedPullRequests": {"nodes": True}}))
+
+        code, document = self.invoke()
+
+        self.assertEqual((code, document["status"]), (1, "error"))
+        self.assertIn("associatedPullRequests.nodes", document["message"])
+
+    def test_default_branch_pr_does_not_need_stack_metadata(self) -> None:
+        row = self.only(pr_node(1, baseRefName="main", baseRef="malformed"))
+
+        self.assertIsNone(row["basePr"])
+
     def test_unread_checks_fail_through_the_rollup(self) -> None:
         node = pr_node(1)
         set_checks(node, [check("test", "SUCCESS")], total=150)

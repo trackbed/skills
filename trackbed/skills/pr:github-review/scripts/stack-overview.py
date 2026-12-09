@@ -33,10 +33,11 @@ import sys
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TypedDict, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
+from json_values import JsonObject, JsonShapeError, as_list, as_object, as_str, string_list_field  # noqa: E402
 import risk_classification as classification  # noqa: E402
 from pr_checks import rollup_check_state, summarize_states  # noqa: E402
 from review_process import run, tail  # noqa: E402
@@ -54,7 +55,24 @@ OID_RE = review_process.object_id_pattern()
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 LEADING_NUMBER_RE = re.compile(r"\d+")
 
-Json = dict[str, Any]
+
+class Layer(TypedDict):
+    position: int
+    pr: object
+    title: str
+    url: str | None
+    branch: object
+    head: str
+    draft: bool
+    review_decision: object
+    checks: str
+    needs_restack: bool
+    commits: int
+    files: int
+    added: dict[str, int]
+    deleted: dict[str, int]
+    database_files: list[dict[str, str]]
+    extended_by: list[int]
 
 
 class StackError(Exception):
@@ -71,10 +89,10 @@ def has_object(spec: str) -> bool:
     return run(["git", "cat-file", "-e", spec], LOCAL_TIMEOUT).returncode == 0
 
 
-def read_context(source: str) -> Json:
+def read_context(source: str) -> JsonObject:
     try:
         text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
-        context = json.loads(text)
+        context: object = json.loads(text)
     except (OSError, ValueError) as error:
         raise StackError(f"could not read the stack context: {error}") from error
     if not isinstance(context, dict):
@@ -82,9 +100,10 @@ def read_context(source: str) -> Json:
     return context
 
 
-def stack_layers(context: Json) -> tuple[str, list[int], int]:
+def stack_layers(context: JsonObject) -> tuple[str, list[int], int]:
     """The trunk, each layer's Pull Request number from the bottom up, and the reviewed layer's position."""
-    truncated = next((note for note in context.get("notes", []) if note.startswith("stopped after ")), None)
+    notes = string_list_field(context, "notes")
+    truncated = next((note for note in notes if note.startswith("stopped after ")), None)
     if truncated:
         raise StackError(f"the stack context is incomplete: {truncated}")
     trunk, position, own = context.get("trunk"), context.get("position"), context.get("pr")
@@ -96,10 +115,10 @@ def stack_layers(context: Json) -> tuple[str, list[int], int]:
     ):
         summary = context.get("summary") or context.get("reason") or "the stack context is incomplete"
         raise StackError(f"this is not a stack whose layers are all known: {summary}")
-    head = {"branch": context.get("head"), "pr": own.get("number") if isinstance(own, dict) else None}
+    head = {"branch": context.get("head"), "pr": as_object(own).get("number")}
     below, above = context.get("downstack"), context.get("upstack")
     numbers = []
-    for entry in [*(below if isinstance(below, list) else []), head, *(above if isinstance(above, list) else [])]:
+    for entry in [*as_list(below), head, *as_list(above)]:
         number = entry.get("pr") if isinstance(entry, dict) else None
         if not isinstance(number, int) or number < 1:
             branch = entry.get("branch") if isinstance(entry, dict) else entry
@@ -108,12 +127,14 @@ def stack_layers(context: Json) -> tuple[str, list[int], int]:
     return trunk, numbers, position
 
 
-def pull_request(repo: str, number: int) -> Json:
-    data = gh_json("pr", "view", str(number), "--repo", repo, "--json", PR_FIELDS, what=f"Pull Request #{number}")
+def pull_request(repo: str, number: int) -> JsonObject:
+    data = as_object(
+        gh_json("pr", "view", str(number), "--repo", repo, "--json", PR_FIELDS, what=f"Pull Request #{number}")
+    )
+    head_oid = as_str(data.get("headRefOid"))
     if (
-        not isinstance(data, dict)
-        or data.get("number") != number
-        or not (isinstance(data.get("headRefOid"), str) and OID_RE.fullmatch(data["headRefOid"]))
+        data.get("number") != number
+        or not OID_RE.fullmatch(head_oid)
         or not valid_branch(data.get("headRefName"))
         or not valid_branch(data.get("baseRefName"))
     ):
@@ -123,7 +144,7 @@ def pull_request(repo: str, number: int) -> Json:
     return data
 
 
-def check_chain(trunk: str, pulls: list[Json]) -> None:
+def check_chain(trunk: str, pulls: list[JsonObject]) -> None:
     for index, pull in enumerate(pulls):
         expected = trunk if index == 0 else pulls[index - 1]["headRefName"]
         if pull["baseRefName"] != expected:
@@ -133,7 +154,7 @@ def check_chain(trunk: str, pulls: list[Json]) -> None:
             )
 
 
-def fetch(trunk: str, pulls: list[Json]) -> str:
+def fetch(trunk: str, pulls: list[JsonObject]) -> str:
     """Fetch the trunk and every layer head; return the trunk's tip."""
     refspecs = [f"+refs/heads/{trunk}:refs/remotes/origin/{trunk}", *(f"pull/{p['number']}/head" for p in pulls)]
     result = run(["git", "fetch", "--quiet", "--no-tags", "origin", *refspecs], NETWORK_TIMEOUT)
@@ -154,14 +175,14 @@ def fetch(trunk: str, pulls: list[Json]) -> str:
     return git("rev-parse", "--verify", f"refs/remotes/origin/{trunk}^{{commit}}").strip()
 
 
-def checks(rollup: Any) -> str:
+def checks(rollup: object) -> str:
     """One state for a Pull Request's status checks: `failing`, `pending`, `passing`, or `none`.
 
     Only the latest run of each check counts, so a run cancelled because a newer push superseded it does
     not fail the layer.
     """
-    latest: dict[str, Json] = {}
-    for item in rollup if isinstance(rollup, list) else []:
+    latest: dict[str, JsonObject] = {}
+    for item in as_list(rollup):
         if not isinstance(item, dict):
             continue
         if item.get("__typename") != "CheckRun":
@@ -221,9 +242,9 @@ def numbered(path: str) -> tuple[str, int] | None:
 
 
 def measure_layer(
-    position: int, pull: Json, parent: str, policy: classification.Policy
-) -> tuple[Json, dict[str, tuple[int, int]]]:
-    head = pull["headRefOid"]
+    position: int, pull: JsonObject, parent: str, policy: classification.Policy
+) -> tuple[Layer, dict[str, tuple[int, int]]]:
+    head = cast(str, pull["headRefOid"])
     base = git("merge-base", parent, head).strip()
     counts, changed = numstat(base, head), statuses(base, head)
     added, deleted = dict.fromkeys(GROUPS, 0), dict.fromkeys(GROUPS, 0)
@@ -234,11 +255,12 @@ def measure_layer(
         deleted[group] += minus
         if group == "database":
             database.append({"path": path, "status": changed.get(path, "M")})
-    layer = {
+    url = pull.get("url")
+    layer: Layer = {
         "position": position,
         "pr": pull["number"],
-        "title": pull.get("title") if isinstance(pull.get("title"), str) else "",
-        "url": pull.get("url") if isinstance(pull.get("url"), str) else None,
+        "title": as_str(pull.get("title")),
+        "url": url if isinstance(url, str) else None,
         "branch": pull["headRefName"],
         "head": head,
         "draft": pull.get("isDraft") is True,
@@ -256,10 +278,10 @@ def measure_layer(
 
 
 def hot_files(
-    layers: list[Json], counts: list[dict[str, tuple[int, int]]], stack_base: str, policy: classification.Policy
-) -> list[Json]:
+    layers: list[Layer], counts: list[dict[str, tuple[int, int]]], stack_base: str, policy: classification.Policy
+) -> list[JsonObject]:
     """Files that two or more layers change, the most shared first, with their size at the top of the stack."""
-    touched: dict[str, list[Json]] = {}
+    touched: dict[str, list[dict[str, int]]] = {}
     for layer, layer_counts in zip(layers, counts):
         for path, (plus, minus) in layer_counts.items():
             touched.setdefault(path, []).append({"position": layer["position"], "added": plus, "deleted": minus})
@@ -270,7 +292,7 @@ def hot_files(
     ]
     shared.sort(key=lambda item: (-len(item[1]), -sum(entry["added"] for entry in item[1]), item[0]))
     top = layers[-1]["head"]
-    hot = []
+    hot: list[JsonObject] = []
     for path, entries in shared[:MAX_HOT_FILES]:
         created = not has_object(f"{stack_base}:{path}")
         hot.append(
@@ -286,7 +308,7 @@ def hot_files(
     return hot
 
 
-def link_layers(layers: list[Json], counts: list[dict[str, tuple[int, int]]], policy: classification.Policy) -> None:
+def link_layers(layers: list[Layer], counts: list[dict[str, tuple[int, int]]], policy: classification.Policy) -> None:
     """Record which later layers change the production or database files each layer changed."""
     structural = [
         {path for path in layer_counts if group_of(path, policy) in STRUCTURAL_GROUPS} for layer_counts in counts
@@ -299,7 +321,7 @@ def link_layers(layers: list[Json], counts: list[dict[str, tuple[int, int]]], po
         ]
 
 
-def database_changes(layers: list[Json], stack_base: str, trunk_tip: str, policy: classification.Policy) -> Json:
+def database_changes(layers: list[Layer], stack_base: str, trunk_tip: str, policy: classification.Policy) -> JsonObject:
     """Database files the trunk gained since the stack branched, and numbering clashes in the stack."""
     trunk_added = [
         path
@@ -343,7 +365,7 @@ def database_changes(layers: list[Json], stack_base: str, trunk_tip: str, policy
     }
 
 
-def overview(repo: str, context: Json) -> Json:
+def overview(repo: str, context: JsonObject) -> JsonObject:
     trunk, numbers, position = stack_layers(context)
     pulls = [pull_request(repo, number) for number in numbers]
     check_chain(trunk, pulls)
@@ -353,17 +375,18 @@ def overview(repo: str, context: Json) -> Json:
     notes = (
         [f"the trunk's risk policy is invalid and was ignored: {policy.error}"] if policy.status == "invalid" else []
     )
-    stack_base = git("merge-base", trunk_tip, pulls[0]["headRefOid"]).strip()
+    stack_base = git("merge-base", trunk_tip, cast(str, pulls[0]["headRefOid"])).strip()
     layers, counts = [], []
     parent = trunk_tip
     for index, pull in enumerate(pulls, start=1):
         layer, layer_counts = measure_layer(index, pull, parent, policy)
         layers.append(layer)
         counts.append(layer_counts)
-        parent = pull["headRefOid"]
+        parent = layer["head"]
     link_layers(layers, counts, policy)
     totals = {
-        side: {group: sum(layer[side][group] for layer in layers) for group in GROUPS} for side in ("added", "deleted")
+        "added": {group: sum(layer["added"][group] for layer in layers) for group in GROUPS},
+        "deleted": {group: sum(layer["deleted"][group] for layer in layers) for group in GROUPS},
     }
     return {
         "schema_version": SCHEMA_VERSION,
@@ -393,7 +416,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         result = overview(args.repo, read_context(args.context))
-    except (StackError, classification.TriageError) as error:
+    except (StackError, JsonShapeError, classification.TriageError) as error:
         print(f"stack overview: {error}", file=sys.stderr)
         return 1
     print(json.dumps(result, separators=(",", ":")))
