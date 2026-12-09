@@ -9,7 +9,6 @@
         "detect-project-type.sh",
         "detect-url.sh",
         "read-launch-json.sh",
-        "resolve-package-manager.sh",
         "resolve-port.sh"
       ]
     },
