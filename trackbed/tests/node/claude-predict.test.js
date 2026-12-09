@@ -2,20 +2,22 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { once } = require("node:events");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const {
   predict,
   runSession,
-  stageCase,
   toolAllowed,
   childEnvironment,
   EvalFailure,
   SKILL,
 } = require("../../evals/skill-review/claude-predict");
+const { stageCase } = require("../../evals/skill-review/review-profile");
 const {
   readJson,
+  validatePool,
   validateRun,
   runFile,
 } = require("../../evals/skill-review/eval-state");
@@ -112,6 +114,40 @@ test("A exhausts mid-case, the partial response is discarded, and B supplies a s
     env.ANTHROPIC_EVAL_KEY_B,
   ]);
 });
+
+for (const outcome of ["attempt_timeout", "interrupted"]) {
+  test(`Claude ${outcome} takes precedence over recognized credit exhaustion`, async (t) => {
+    const { env, context } = sandbox(t);
+    env.TRACKBED_LIVE_EVAL_ATTEMPT_TIMEOUT = "20";
+    /** @type {import('../../evals/skill-review/claude-predict').QueryFunction} */
+    const query = ({ options }) =>
+      Object.assign(
+        (async function* () {
+          yield init(options);
+          await once(
+            /** @type {AbortController} */ (options.abortController).signal,
+            "abort",
+          );
+          if (outcome === "interrupted") process.emit("SIGINT");
+          throw new EvalFailure("insufficient_credits");
+        })(),
+        { close() {} },
+      );
+    await assert.rejects(predict(context, env, { query }), {
+      message: `org-a:${outcome}`,
+    });
+    const directory = env.TRACKBED_LIVE_EVAL_STATE;
+    const run = validateRun(readJson(runFile(directory, "test-run")));
+    assert.deepEqual(
+      run.attempts.map((attempt) => attempt.outcome),
+      [outcome],
+    );
+    const pool = validatePool(
+      readJson(path.join(directory, "pool-state.json")),
+    );
+    assert.equal(pool.organizations["org-a"].exhausted_at, null);
+  });
+}
 
 test("all empty organizations pause; a due organization recovers without a calendar reset", async (t) => {
   const { env, context } = sandbox(t);

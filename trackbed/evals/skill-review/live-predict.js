@@ -21,12 +21,54 @@ const {
   registerWorker,
   processAlive,
 } = require("./eval-state");
-const { EvalFailure } = require("./review-profile");
+const { EvalFailure, stageCase } = require("./review-profile");
 
 /** @typedef {import('./live-types').AdapterContext} AdapterContext */
 /** @typedef {import('./live-types').Attempt} Attempt */
 /** @typedef {import('./live-types').Provider} Provider */
 /** @typedef {{key: string, model: string, timeout: number, maxTurns: number, attempt: Attempt, signal: AbortSignal}} SessionConfig */
+/** @typedef {ReturnType<typeof stageCase>} StagedCase */
+
+/** @param {AdapterContext} context @param {SessionConfig} config
+ * @param {(staged: StagedCase, controller: AbortController) => Promise<string>} run
+ * @param {(error: unknown) => string} [classifyError] */
+async function runAttempt(
+  context,
+  config,
+  run,
+  classifyError = () => "runtime_error",
+) {
+  if (config.signal.aborted) throw new EvalFailure("interrupted");
+  const staged = stageCase(context);
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  config.signal.addEventListener("abort", abort, { once: true });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    abort();
+  }, config.timeout);
+
+  let outcome;
+  try {
+    outcome = { prediction: await run(staged, controller) };
+  } catch (error) {
+    outcome = { error };
+  } finally {
+    clearTimeout(timer);
+    config.signal.removeEventListener("abort", abort);
+    fs.rmSync(staged.temporary, { recursive: true, force: true });
+  }
+
+  // Only a provider failure from an uninterrupted attempt may rotate the pool.
+  if (config.signal.aborted) throw new EvalFailure("interrupted");
+  if (timedOut) throw new EvalFailure("attempt_timeout");
+  if ("error" in outcome) {
+    if (outcome.error instanceof EvalFailure) throw outcome.error;
+    throw new EvalFailure(classifyError(outcome.error));
+  }
+  return outcome.prediction;
+}
 
 /** Shared organization rotation for every provider adapter.
  * @template {{now?: () => number}} D
@@ -198,4 +240,4 @@ function runAdapter(predict) {
     );
 }
 
-module.exports = { predictWithPool, runAdapter };
+module.exports = { predictWithPool, runAdapter, runAttempt };

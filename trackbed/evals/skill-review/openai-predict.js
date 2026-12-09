@@ -6,13 +6,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { classifyOpenAIError } = require("./credit-pool");
 const { record } = require("./eval-state");
-const { predictWithPool, runAdapter } = require("./live-predict");
+const { predictWithPool, runAdapter, runAttempt } = require("./live-predict");
 const { PROVIDERS } = require("./providers");
 const {
   PROFILE,
   TOOLS,
   EvalFailure,
-  stageCase,
   toolAllowed,
 } = require("./review-profile");
 
@@ -307,13 +306,9 @@ function addUsage(total, value) {
 
 /** A stateless Responses API tool loop: every request carries the full
  * conversation, including reasoning items, and nothing is stored server-side.
- * @param {AdapterContext} context @param {SessionConfig} config @param {Dependencies} [dependencies] */
-async function runSession(context, config, dependencies = {}) {
-  const staged = stageCase(context);
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  config.signal.addEventListener("abort", abort, { once: true });
-  const timer = setTimeout(abort, config.timeout);
+ * @param {import("./live-predict").StagedCase} staged @param {SessionConfig} config
+ * @param {AbortSignal} signal @param {Dependencies} dependencies */
+async function runConversation(staged, config, signal, dependencies) {
   const send = dependencies.fetch || fetch;
   const usage = { input: 0, cached: 0, output: 0, reasoning: 0 };
   let invoked = false;
@@ -325,7 +320,6 @@ async function runSession(context, config, dependencies = {}) {
     },
   ];
   try {
-    if (config.signal.aborted) throw new EvalFailure("interrupted");
     for (let turn = 0; turn < config.maxTurns; turn++) {
       const response = await createResponse(
         send,
@@ -337,7 +331,7 @@ async function runSession(context, config, dependencies = {}) {
           tools: TOOL_DEFINITIONS,
           store: false,
         },
-        controller.signal,
+        signal,
         config.attempt,
       );
       if (typeof response.model === "string")
@@ -418,24 +412,20 @@ async function runSession(context, config, dependencies = {}) {
     }
     config.attempt.trace.push({ event: "result", detail: "error_max_turns" });
     throw new EvalFailure("incomplete_result");
-  } catch (error) {
-    // A timeout can surface as an aborted body read or retry wait.
-    if (controller.signal.aborted)
-      throw new EvalFailure(
-        config.signal.aborted ? "interrupted" : "attempt_timeout",
-      );
-    if (error instanceof EvalFailure) throw error;
-    throw new EvalFailure("runtime_error");
   } finally {
-    clearTimeout(timer);
-    config.signal.removeEventListener("abort", abort);
     if (usage.input || usage.output)
       config.attempt.trace.push({
         event: "usage",
         detail: `input=${usage.input} cached=${usage.cached} output=${usage.output} reasoning=${usage.reasoning}`,
       });
-    fs.rmSync(staged.temporary, { recursive: true, force: true });
   }
+}
+
+/** @param {AdapterContext} context @param {SessionConfig} config @param {Dependencies} [dependencies] */
+function runSession(context, config, dependencies = {}) {
+  return runAttempt(context, config, (staged, controller) =>
+    runConversation(staged, config, controller.signal, dependencies),
+  );
 }
 
 function runtimeVersion() {
