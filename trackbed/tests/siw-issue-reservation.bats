@@ -14,6 +14,28 @@ teardown() {
   rm -rf "$TMP_ROOT"
 }
 
+@test "siw issue reservation finds its modules when Zsh sh mode searches PATH" {
+  local zsh_bin
+  zsh_bin=$(command -v zsh) || skip "Zsh unavailable"
+  cd "$TMP_ROOT"
+
+  run env PATH="${ISSUE_DEFINE_RESERVATION_HELPER%/*}:/usr/bin:/bin" \
+    "$zsh_bin" --emulate sh "${ISSUE_DEFINE_RESERVATION_HELPER##*/}" new-owner
+
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ ^[a-z0-9-]+$ ]] || false
+}
+
+@test "siw issue reservation follows entry point symlinks to its modules" {
+  ln -s "$ISSUE_DEFINE_RESERVATION_HELPER" "$TMP_ROOT/reservation-target"
+  ln -s reservation-target "$TMP_ROOT/reservation-link"
+
+  run sh "$TMP_ROOT/reservation-link" new-owner
+
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ ^[a-z0-9-]+$ ]] || false
+}
+
 create_reserved_fixture_issue() {
   local helper="$1"
   local siw_dir="$2"
@@ -1456,8 +1478,10 @@ EOF
 # Load only private definitions so stale-call regressions can exercise contracts
 # that the public CLI always prepares in a fresh process.
 load_reservation_functions() {
-  awk '/^\[ "\$#" -ge 1 \] \|\| usage$/ { exit } { print }' \
-    "$ISSUE_DEFINE_RESERVATION_HELPER" >"$TMP_ROOT/reservation-functions.sh"
+  {
+    printf 'set -eu\n'
+    cat "${ISSUE_DEFINE_RESERVATION_HELPER%.sh}"/*.sh
+  } >"$TMP_ROOT/reservation-functions.sh"
 }
 
 @test "siw publication claim decoder preserves legacy framing and rejects invalid state hashes" {

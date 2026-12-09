@@ -464,6 +464,24 @@
       "trackbed/scripts/siw-issue-reservation.sh": [
         "trackbed/tests/siw-issue-reservation.bats"
       ],
+      "trackbed/scripts/siw-issue-reservation/claims.sh": [
+        "trackbed/tests/siw-issue-reservation.bats"
+      ],
+      "trackbed/scripts/siw-issue-reservation/hashes.sh": [
+        "trackbed/tests/siw-issue-reservation.bats"
+      ],
+      "trackbed/scripts/siw-issue-reservation/inputs.sh": [
+        "trackbed/tests/siw-issue-reservation.bats"
+      ],
+      "trackbed/scripts/siw-issue-reservation/publication-state.sh": [
+        "trackbed/tests/siw-issue-reservation.bats"
+      ],
+      "trackbed/scripts/siw-issue-reservation/receipts.sh": [
+        "trackbed/tests/siw-issue-reservation.bats"
+      ],
+      "trackbed/scripts/siw-issue-reservation/reservations.sh": [
+        "trackbed/tests/siw-issue-reservation.bats"
+      ],
       "trackbed/scripts/verify-rewrite-state.sh": [
         "trackbed/tests/recreate-commits-base.bats",
         "trackbed/tests/recreate-commits-sha256.bats"

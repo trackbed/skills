@@ -52,7 +52,7 @@ PYTHON_FORMAT_FILE_PATTERNS = '*.py'
 SHELLCHECK_FILES = \
 	hooks/*.sh \
 	hooks/lib/*.sh \
-	scripts/*.sh \
+	$(filter-out scripts/siw-issue-reservation.sh,$(wildcard scripts/*.sh)) \
 	scripts/dev-server/*.sh \
 	scripts/lib/*.sh \
 	evals/skillopt/scripts/*.sh \
@@ -74,6 +74,7 @@ lint: lint-shell lint-python lint-js skill-contracts check-bats-assertions
 
 lint-shell: check-shell-deps
 	@"$(SHELLCHECK)" --severity=$(SHELLCHECK_SEVERITY) $(SHELLCHECK_FILES)
+	@"$(SHELLCHECK)" -x --check-sourced --severity=$(SHELLCHECK_SEVERITY) scripts/siw-issue-reservation.sh
 	@"$(SHELLCHECK)" --shell=bats --severity=warning --exclude=SC2164 tests/*.bats
 
 lint-python: check-python-deps check-ruff-deps typecheck-python
