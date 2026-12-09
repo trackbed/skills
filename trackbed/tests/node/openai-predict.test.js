@@ -2,6 +2,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { once } = require("node:events");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
@@ -155,6 +156,64 @@ test("A exhausts its credits mid-case; B restarts the case in a fresh conversati
     [keyB, keyB],
   );
 });
+
+for (const outcome of ["attempt_timeout", "interrupted"]) {
+  test(`OpenAI ${outcome} takes precedence over recognized credit exhaustion`, async (t) => {
+    const { env, context } = sandbox(t, "openai");
+    const { fetch, requests } = fakeOpenAI(async (request) => {
+      await once(request.signal, "abort");
+      if (outcome === "interrupted") process.emit("SIGINT");
+      return apiError("credit_balance_exhausted");
+    });
+    await assert.rejects(
+      predict(
+        context,
+        { ...env, TRACKBED_LIVE_EVAL_ATTEMPT_TIMEOUT: "20" },
+        { fetch },
+      ),
+      { message: `org-a:${outcome}` },
+    );
+    assert.equal(requests.length, 1);
+    const directory = env.TRACKBED_LIVE_EVAL_STATE;
+    const run = validateRun(readJson(runFile(directory, "test-run")));
+    assert.deepEqual(
+      run.attempts.map((attempt) => attempt.outcome),
+      [outcome],
+    );
+    const pool = validatePool(
+      readJson(path.join(directory, "pool-state.json")),
+    );
+    assert.equal(pool.organizations["org-a"].exhausted_at, null);
+  });
+}
+
+for (const outcome of ["attempt_timeout", "interrupted"]) {
+  test(`OpenAI discards a completed review after ${outcome}`, async (t) => {
+    const { env, context } = sandbox(t, "openai");
+    env.TRACKBED_LIVE_EVAL_ATTEMPT_TIMEOUT = "20";
+    const review = reviewer("No findings found.");
+    let providerSawCancellation = false;
+    const { fetch } = fakeOpenAI(async (request) => {
+      if (toolResults(request.body).length) {
+        if (outcome === "interrupted") {
+          process.emit("SIGINT");
+          providerSawCancellation = request.signal.aborted;
+        } else {
+          await once(request.signal, "abort");
+        }
+      }
+      return review(request);
+    });
+    await assert.rejects(predict(context, env, { fetch }), {
+      message: `org-a:${outcome}`,
+    });
+    if (outcome === "interrupted") assert.equal(providerSawCancellation, true);
+    const run = validateRun(
+      readJson(runFile(env.TRACKBED_LIVE_EVAL_STATE, "test-run")),
+    );
+    assert.deepEqual(run.completed, {});
+  });
+}
 
 test("spend limits, usage limits, ambiguous quota, and auth failures stop without rotating", async (t) => {
   const { env, context } = sandbox(t, "openai");
