@@ -56,7 +56,7 @@ BASE_PR='{
 } | rollup("SUCCESS"; [check("test"; "SUCCESS"; 7001)])'
 
 setup() {
-	SCRIPT="$BATS_TEST_DIRNAME/../skills/pr:review-queue/scripts/review-queue.sh"
+	SCRIPT="$BATS_TEST_DIRNAME/../skills/pr:review-queue/scripts/review-queue.py"
 	SKILL="$BATS_TEST_DIRNAME/../skills/pr:review-queue/SKILL.md"
 	CONDUCTOR="$BATS_TEST_DIRNAME/../skills/pr:review-queue/references/conductor.md"
 	TMP_DIR="$(mktemp -d)"
@@ -102,7 +102,7 @@ fi
 endpoint=$2
 file=""
 shift 2
-q="" after="" owner="" name="" number="" filter="" query=""
+q="" after="" owner="" name="" number="" me="" filter="" query=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -f | -F)
@@ -112,6 +112,7 @@ while [ $# -gt 0 ]; do
         owner=*) owner=${2#owner=} ;;
         name=*) name=${2#name=} ;;
         number=*) number=${2#number=} ;;
+        me=*) me=${2#me=} ;;
         query=*) query=${2#query=} ;;
       esac
       shift 2
@@ -146,6 +147,11 @@ case "$endpoint" in
     if [ -n "$file" ]; then
       :
     elif [ -n "$q" ]; then
+      case "$query" in
+        *'type: ISSUE, first: 25, after: $after'*) ;;
+        *) fail '{}' "wrong reviewer search page size" ;;
+      esac
+      [ "$me" = "$(jq -r .login "$GH_FIXTURES/user.json")" ] || fail '{}' "wrong reviewer login"
       printf 'search %s%s\n' "$q" "${after:+ after=$after}" >>"$GH_LOG"
       case "$q" in
         *reviewed-by:@me*) kind=reviewed ;;
@@ -155,7 +161,7 @@ case "$endpoint" in
       [ ! -f "$GH_FIXTURES/search-$kind.error" ] || fail "$(cat "$GH_FIXTURES/search-$kind.error")" "search failed"
       file=$GH_FIXTURES/search-$kind${after:+-$after}.json
       [ -f "$file" ] || {
-        printf '%s\n' '{"data":{"search":{"issueCount":0,"nodes":[]}}}'
+        printf '%s\n' '{"data":{"search":{"issueCount":0,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}'
         exit 0
       }
     else
@@ -166,6 +172,13 @@ case "$endpoint" in
     ;;
   repos/*/actions/runs*)
     printf 'runs %s\n' "$endpoint" >>"$GH_LOG"
+    if [ -f "$GH_FIXTURES/fail-repeated-runs-read" ] && [ "$(grep -Fc "runs $endpoint" "$GH_LOG")" -gt 1 ]; then
+      fail '{"message":"Bad Gateway","status":"502"}' "Bad Gateway (HTTP 502)"
+    fi
+    if [ -f "$GH_FIXTURES/malformed-repeated-runs-read" ] && [ "$(grep -Fc "runs $endpoint" "$GH_LOG")" -gt 1 ]; then
+      printf '%s\n' '{"workflow_runs":[null]}'
+      exit 0
+    fi
     sha=${endpoint#*head_sha=}
     file=$GH_FIXTURES/runs-${sha%%&*}.json
     [ -f "$file" ] || fail '{"message":"Not Found","status":"404"}' "Not Found (HTTP 404)"
@@ -203,7 +216,7 @@ pr_node() {
 serve_search() {
 	local kind=$1
 	shift
-	printf '%s\n' "$@" | jq -s '{data: {search: {issueCount: length, nodes: .}}}' >"$GH_FIXTURES/search-$kind.json"
+	serve_search_page "$kind" "" "$#" "" "$@"
 }
 
 # Serves one page of the <kind> search: the page after cursor <after> (empty for
@@ -238,9 +251,8 @@ serve_runs() {
 	jq -n "$JQ_DEFS {workflow_runs: $2} | .total_count = (.workflow_runs | length)" >"$GH_FIXTURES/runs-$1.json"
 }
 
-# Runs the script through /bin/bash, which is Bash 3.2 on macOS.
 run_queue() {
-	run --separate-stderr /bin/bash "$SCRIPT" "$@"
+	run --separate-stderr python3 "$SCRIPT" "$@"
 }
 
 # Asserts that the script's stderr contains $1. Unlike a mid-test [[ ]], a plain
@@ -296,6 +308,29 @@ user
 search is:pr is:open archived:false user-review-requested:@me
 EOF
 	assert_json '[.prs[].pr]' '["acme/gadgets#7","acme/widgets#101"]'
+}
+
+@test "nullable review request rows leave the valid personal request intact" {
+	serve_search open "$(pr_node 101 '.reviewRequests.nodes = [null] + .reviewRequests.nodes')"
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_json '.prs[0].requestedOfMe' true
+	assert_json '.prs[0].requestedTeams' '["platform"]'
+}
+
+@test "unavailable review lists fail the snapshot instead of hiding review activity" {
+	local field
+	for field in reviewRequests myReviews latestReviews; do
+		serve_search open "$(pr_node 101 ".$field.nodes = null")"
+
+		run_queue
+
+		[ "$status" -eq 1 ] || return 1
+		[ -z "$output" ] || return 1
+		assert_stderr_contains "could not read $field for acme/widgets#101" || return 1
+	done
 }
 
 @test "outside a GitHub repository, asks for --repo or --all-repos instead of searching" {
@@ -386,6 +421,7 @@ EOF
 
 	[ "$status" -eq 0 ]
 	assert_stderr_contains "warning: cannot read acme/widgets#999"
+	assert_stderr_contains "Could not resolve to a PullRequest."
 	assert_json '[.prs[].pr]' '["acme/widgets#101"]'
 }
 
@@ -399,6 +435,43 @@ EOF
 	[ -z "$output" ]
 }
 
+@test "an unreadable PR in reviewer search fails instead of printing a partial queue" {
+	serve_search open null "$(pr_node 101)"
+
+	run_queue
+
+	[ "$status" -eq 1 ]
+	[ -z "$output" ]
+	assert_stderr_contains "GitHub returned an unreadable Pull Request"
+}
+
+@test "a search without a promised continuation fails instead of reporting a partial queue" {
+	serve_search_page open "" 2 c1 "$(pr_node 101)"
+	jq '.data.search.pageInfo.endCursor = null' "$GH_FIXTURES/search-open.json" >"$GH_FIXTURES/no-cursor.json"
+	mv "$GH_FIXTURES/no-cursor.json" "$GH_FIXTURES/search-open.json"
+
+	run_queue
+
+	[ "$status" -eq 1 ]
+	[ -z "$output" ]
+	assert_stderr_contains "missing continuation cursor"
+}
+
+@test "retains a successful workflow-run lookup when another PR on the same head cannot read runs" {
+	local checks='rollup("FAILURE"; [check("test"; "CANCELLED"; 7001), check("test"; "SUCCESS"; 7005)])'
+	serve_search open "$(pr_node 101 "$checks")" "$(pr_node 103 "$checks")"
+	touch "$GH_FIXTURES/fail-repeated-runs-read"
+	serve_search closed "$(pr_node 102 "$checks"' | .state = "MERGED"')"
+	serve_runs "$HEAD" '[workflow_run(7001; 1; "pull_request"), workflow_run(7005; 1; "pull_request")]'
+
+	run_queue --since 2026-04-01
+
+	[ "$status" -eq 0 ]
+	assert_stderr_contains "Bad Gateway (HTTP 502)"
+	assert_json '[.prs[].ci]' '["passing","passing","passing"]'
+	assert_json '[.prs[].supersededChecks]' '[1,1,1]'
+}
+
 @test "drops checks from runs that a newer run of the same workflow and event replaced" {
 	serve_search open "$(pr_node 101 'rollup("FAILURE";
 		[check("test"; "CANCELLED"; 7001), check("test"; "SUCCESS"; 7002), check("lint"; "SUCCESS"; 7003)])')"
@@ -410,6 +483,31 @@ EOF
 	[ "$status" -eq 0 ]
 	grep -qx "runs repos/acme/widgets/actions/runs?head_sha=$HEAD&per_page=100" "$GH_LOG"
 	assert_json '.prs[0] | [.ci, .supersededChecks, .cancelled, .failing]' '["passing",1,[],[]]'
+}
+
+@test "malformed workflow runs cannot overwrite a successful lookup for the same head" {
+	local checks='rollup("FAILURE"; [check("test"; "CANCELLED"; 7001), check("test"; "SUCCESS"; 7005)])'
+	serve_search open "$(pr_node 101 "$checks")" "$(pr_node 103 "$checks")"
+	touch "$GH_FIXTURES/malformed-repeated-runs-read"
+	serve_runs "$HEAD" '[workflow_run(7001; 1; "pull_request"), workflow_run(7005; 1; "pull_request")]'
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_stderr_contains "workflow_runs[] is not an object"
+	assert_json '[.prs[] | [.ci, .supersededChecks]]' '[["passing",1],["passing",1]]'
+}
+
+@test "a null check row does not imply unread checks and restore a superseded failure" {
+	serve_search open "$(pr_node 101 'rollup("FAILURE"; [check("test"; "FAILURE"; 7001), check("test"; "SUCCESS"; 7002), null])
+		| .commits.nodes[0].commit.statusCheckRollup.contexts.totalCount = 3')"
+	serve_runs "$HEAD" '[workflow_run(7001; 1; "pull_request"), workflow_run(7002; 1; "pull_request")]'
+	serve_required "acme/widgets#101" "test"
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_json '.prs[0] | [.ci, .supersededChecks, .unreadChecks, .readiness.verdict]' '["passing",1,0,"ready"]'
 }
 
 @test "a skipped run does not replace an earlier run of the same workflow and event" {
@@ -467,6 +565,19 @@ EOF
 	assert_json '.prs[0] | [.ci, [.failing[].name], [.running[].name]]' '["failing",["build"],["test"]]'
 }
 
+@test "reports cancelled reviewer checks separately from failures" {
+	serve_search open "$(pr_node 101 'rollup("FAILURE"; [check("test"; "CANCELLED"; 7001)])')"
+	serve_runs "$HEAD" '[workflow_run(7001; 1; "pull_request") + {conclusion: "cancelled"}]'
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_json '.prs[0].ci' cancelled
+	assert_json '.prs[0].cancelled' '["test"]'
+	assert_json '.prs[0].failing' '[]'
+	assert_json '.prs[0].readiness.cautions' '["CI cancelled"]'
+}
+
 @test "keeps a completed check with an unknown conclusion pending without calling it active" {
 	serve_search open "$(pr_node 101 'rollup("PENDING"; [check("test"; "NEW_CONCLUSION"; 7001)
 		+ {startedAt: minutes_ago(10)}])')"
@@ -518,6 +629,18 @@ EOF
 	assert_json '.prs[0].myLastReview | [.state, .onHead]' '["APPROVED",false]'
 }
 
+@test "a null review slot after an approval preserves the shell queue's last-review selection" {
+	serve_search open \
+		"$(pr_node 101 '.myReviews.nodes = [review("APPROVED"; $head; 0), null, review("PENDING"; $head; 2)]')" \
+		"$(pr_node 102 '.myReviews.nodes = [review("APPROVED"; $head; 0), null, review("COMMENTED"; $head; 1)]')"
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_json '.prs[0] | [.requestedOfMe, .myLastReview, .myPendingComments]' '[true,null,2]'
+	assert_json '.prs[1].myLastReview | [.state, .onHead]' '["COMMENTED",true]'
+}
+
 @test "a failing rollup outranks the first 100 checks when more exist" {
 	serve_search open "$(pr_node 101 'rollup("FAILURE"; [check("test"; "SUCCESS"; 7001)])
 		| .commits.nodes[0].commit.statusCheckRollup.contexts.totalCount = 130')"
@@ -543,7 +666,7 @@ EOF
 
 @test "keeps the reviewer snapshot when check nodes are an object" {
 	serve_search open "$(pr_node 101 'rollup("SUCCESS"; [])
-		| .commits.nodes[0].commit.statusCheckRollup.contexts.nodes = {unexpected:null}')"
+		| .commits.nodes[0].commit.statusCheckRollup.contexts.nodes = {unexpected: check("test"; "FAILURE"; 7001)}')"
 
 	run_queue
 
@@ -604,6 +727,18 @@ EOF
 	[ "$status" -eq 0 ]
 	assert_json '.prs[0] | [.base, .defaultBranch, .basePr, .readiness.verdict]' '["development","main",null,"ready"]'
 	assert_json '.prs[1] | [.ci, .running[0].name, .readiness.verdict, .readiness.cautions]' '["pending","risk-signoff","ready",[]]'
+}
+
+@test "only a pending check younger than two hours counts as running" {
+	serve_search open \
+		"$(pr_node 101 'rollup("PENDING"; [{name: "test", status: "IN_PROGRESS", startedAt: minutes_ago(119)}])')" \
+		"$(pr_node 102 'rollup("PENDING"; [{name: "test", status: "IN_PROGRESS", startedAt: minutes_ago(121)}])')"
+	serve_runs "$HEAD" '[]'
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_json '[.prs[].readiness.cautions]' '[["CI running"],[]]'
 }
 
 @test "reports the open PR that a stacked PR is based on" {
@@ -680,6 +815,26 @@ EOF
 	assert_json '[.prs[].readiness.cautions]' '[["CI running"],["2 unresolved threads from others"],["stacked on #99"],["no CI checks","no description"],["merge state unknown"],["a check that is not required is failing","1 unresolved thread from others"]]'
 }
 
+@test "a null review thread still counts as a readiness caution" {
+	serve_search open "$(pr_node 101 '.reviewThreads.nodes = [null]')"
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_json '.prs[0].otherOpenThreads' 1
+	assert_json '.prs[0].readiness.cautions' '["1 unresolved thread from others"]'
+}
+
+@test "a null label fails the snapshot instead of clearing the readiness blocker" {
+	serve_search open "$(pr_node 101 '.labels.nodes = [null]')"
+
+	run_queue
+
+	[ "$status" -eq 1 ]
+	[ -z "$output" ]
+	assert_stderr_contains "could not read labels for acme/widgets#101"
+}
+
 @test "a failing check counts against readiness only when branch protection requires it" {
 	serve_search open \
 		"$(pr_node 101 'rollup("FAILURE"; [check("test"; "SUCCESS"; 7001), check("optional-lint"; "FAILURE"; 7001)])')" \
@@ -703,6 +858,21 @@ EOF
 	# Without the required checks, a failing check counts as required unless the PR is UNSTABLE.
 	assert_stderr_contains "warning: cannot read the required checks for acme/widgets#104"
 	assert_json '.prs[3].readiness | [.verdict, .blockers]' '["not-ready",["CI failing"]]'
+}
+
+@test "null required-check entries leave the known required checks available" {
+	serve_search open "$(pr_node 101 'rollup("FAILURE"; [check("test"; "FAILURE"; 7001)]) | .mergeStateStatus = "UNSTABLE"')"
+	serve_runs "$HEAD" '[workflow_run(7001; 1; "pull_request") + {conclusion: "failure"}]'
+	serve_required "acme/widgets#101" "test"
+	local fixture="$GH_FIXTURES/required-acme-widgets-101.json"
+	jq '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts.nodes += [null]' "$fixture" >"$fixture.tmp"
+	mv "$fixture.tmp" "$fixture"
+
+	run_queue
+
+	[ "$status" -eq 0 ]
+	assert_json '.prs[0].readiness.blockers' '["CI failing"]'
+	[ -z "$stderr" ]
 }
 
 @test "finds the linked issue in the title, then a Linear link in the description, then the branch name" {
@@ -758,20 +928,6 @@ EOF
 	assert_json '.prs[0].reviewCommand | keys' '["claude","codex"]'
 }
 
-@test "stays portable to the Bash 3.2 that macOS ships" {
-	# Every test runs the script through /bin/bash, so on macOS the whole suite
-	# exercises Bash 3.2. These checks also hold the line where /bin/bash is newer.
-	if [ "$(uname -s)" = Darwin ]; then
-		/bin/bash -c '[ "${BASH_VERSINFO[0]}" -eq 3 ]'
-	fi
-	local code
-	code=$(grep -v '^[[:space:]]*#' "$SCRIPT")
-	[ -z "$(grep -wE 'mapfile|readarray' <<<"$code")" ]
-	# Under set -u, Bash before 4.4 rejects an empty "${name[@]}", so every array
-	# expansion must use the guarded ${name[@]+"${name[@]}"} form.
-	[ -z "$(sed -E 's/\$\{[A-Za-z_]+\[@\]\+"\$\{[A-Za-z_]+\[@\]\}"\}//g' <<<"$code" | grep -E '\$\{[A-Za-z_]+\[@\]')" ]
-}
-
 @test "rejects malformed arguments before calling GitHub" {
 	run_queue --since yesterday
 	[ "$status" -eq 2 ]
@@ -797,7 +953,7 @@ EOF
 }
 
 @test "SKILL.md runs the bundled script and stays read-only" {
-	grep -Fq 'bash "${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/review-queue.sh"' "$SKILL"
+	grep -Fq 'python3 "${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/review-queue.py"' "$SKILL"
 	grep -Fq 'Never submit, approve, or dismiss a review, comment, resolve a thread, re-run a job, update a branch, or merge.' "$SKILL"
 	grep -Fq -- '--since <previous checkedAt>' "$SKILL"
 	grep -Fq '"Asked to review" means `user-review-requested:@me`.' "$SKILL"
@@ -842,7 +998,6 @@ EOF
 	grep -Fq '"check"' "$SCRIPT"
 	grep -Fq '"CI failing"' "$SCRIPT"
 	grep -Fq '"stacked on #' "$SCRIPT"
-	grep -Fq 'def gate_after: 7200;' "$SCRIPT"
 }
 
 @test "SKILL.md uses Conductor only when its tools are present, and reads the reference" {

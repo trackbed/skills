@@ -10,7 +10,7 @@ In Conductor the reviewer view also shows which Pull Requests already have a rev
 
 ## Before you run it
 
-- Both modes need authenticated `gh` and Python 3.9 or later. Reviewer mode also needs `jq`. With `--mine`, Git is needed and worktrees are named only for the repository you run it in.
+- Both modes need authenticated `gh` and Python 3.9 or later. With `--mine`, Git is needed and worktrees are named only for the repository you run it in.
 - Run it inside a clone of a GitHub repository, or pass `--repo` or `--all-repos`.
 - The Conductor part needs a local Conductor workspace whose agent has Conductor's workspace tools. Without them the report is the same, minus the `Workspace` column and the offer.
 
