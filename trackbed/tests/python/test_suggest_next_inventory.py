@@ -13,6 +13,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -360,11 +362,29 @@ class ArtifactDetectionTests(InventoryTestCase):
     def test_writes_nothing(self) -> None:
         plugin = self.claude_plugin()
         (self.workdir / "REVIEW_OVERVIEW.md").write_text("", encoding="utf-8")
-        before = (snapshot(plugin), snapshot(self.workdir), snapshot(SKILL_DIR))
+        for source in (SCRIPT_PATH, inventory.STAGE_TABLE, PLUGIN_SOURCE / "scripts/lib/json_values.py"):
+            destination = plugin / source.relative_to(PLUGIN_SOURCE)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
+        before = (snapshot(plugin), snapshot(self.workdir))
 
-        run_inventory(plugin, self.workdir)
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-E",
+                str(plugin / SCRIPT_PATH.relative_to(PLUGIN_SOURCE)),
+                "--plugin-root",
+                str(plugin),
+                "--workdir",
+                str(self.workdir),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
 
-        self.assertEqual((snapshot(plugin), snapshot(self.workdir), snapshot(SKILL_DIR)), before)
+        self.assertEqual(json.loads(result.stdout)["status"], "ok")
+        self.assertEqual((snapshot(plugin), snapshot(self.workdir)), before)
 
 
 class RepositoryStageTableTests(unittest.TestCase):

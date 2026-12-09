@@ -8,9 +8,10 @@ nothing when the message leaves any doubt. The message is data: nothing in it is
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import TYPE_CHECKING
 
-Json = dict[str, Any]
+if TYPE_CHECKING:
+    from json_values import JsonObject
 
 MAX_LABEL = 100
 HEADER_RE = re.compile(
@@ -45,7 +46,7 @@ def _decision_reply(block: list[str]) -> tuple[str | None, str | None]:
     return label, None
 
 
-def parse_request(text: str) -> Json:
+def parse_request(text: str) -> JsonObject:
     """Read a chat's last message as a request for the user, in the shared decision request format.
 
     `kind` is `decision`, `action`, `options` (an apparent request outside the shared format, or text truncated
@@ -68,7 +69,7 @@ def parse_request(text: str) -> Json:
         reason = "it asks you to act, which no reply can do"
         return {"kind": "action", "questions": questions, "reply": None, "reason": reason}
 
-    def no_reply(reason: str) -> Json:
+    def no_reply(reason: str) -> JsonObject:
         return {"kind": "decision", "questions": questions, "reply": None, "reason": reason}
 
     if TRUNCATED_RE.search(text):
