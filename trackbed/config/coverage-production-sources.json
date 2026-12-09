@@ -407,9 +407,6 @@
       "trackbed/scripts/dev-server/read-launch-json.sh": [
         "trackbed/tests/dev-server-scripts.bats"
       ],
-      "trackbed/scripts/dev-server/resolve-package-manager.sh": [
-        "trackbed/tests/dev-server-scripts.bats"
-      ],
       "trackbed/scripts/dev-server/resolve-port.sh": [
         "trackbed/tests/dev-server-scripts.bats"
       ],

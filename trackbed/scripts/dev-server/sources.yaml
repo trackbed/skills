@@ -21,17 +21,6 @@ sources:
     upstream_commit: 6f9ab03a031c054a8046659926251fb6c149269f
     last_reviewed_at: 2026-06-06
     baseline_hash: ""
-  - id: compound-ce-polish-resolve-package-manager
-    url: https://raw.githubusercontent.com/EveryInc/compound-engineering-plugin/main/skills/ce-polish/scripts/resolve-package-manager.sh
-    title: "EveryInc compound-engineering-plugin - ce-polish package-manager resolver"
-    rationale: "resolve-package-manager.sh is adapted from this source; the copied script header records the upstream path, commit, and MIT license."
-    usage: copied
-    license: "MIT"
-    notice: EveryInc-LICENSE
-    upstream_path: plugins/compound-engineering/skills/ce-polish/scripts/resolve-package-manager.sh
-    upstream_commit: 6f9ab03a031c054a8046659926251fb6c149269f
-    last_reviewed_at: 2026-06-06
-    baseline_hash: ""
   - id: compound-ce-polish-resolve-port
     url: https://raw.githubusercontent.com/EveryInc/compound-engineering-plugin/main/skills/ce-polish/scripts/resolve-port.sh
     title: "EveryInc compound-engineering-plugin - ce-polish port resolver"

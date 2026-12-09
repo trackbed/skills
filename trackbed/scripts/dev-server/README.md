@@ -6,7 +6,6 @@ These scripts provide one detection contract for browser-facing workflows. They 
 
 - `detect-url.sh` resolves a reachable URL or emits a sentinel.
 - `detect-project-type.sh` detects `rails`, `next`, `vite`, `nuxt`, `astro`, `remix`, `sveltekit`, `procfile`, `multiple`, or `unknown`.
-- `resolve-package-manager.sh` detects the JS package manager from lockfiles and emits the dev command tail.
 - `read-launch-json.sh` reads `.claude/launch.json` and emits a selected config as JSON.
 - `framework-registry.sh` is the canonical registry of config-file-backed framework signatures and of dev-server port probes and defaults; `detect-project-type.sh` and `resolve-port.sh` source it.
 - `resolve-port.sh` resolves the intended dev-server port. With `--no-default`, it prints nothing when only a framework default applies, including a port that project files name but that equals the default.
@@ -60,4 +59,4 @@ Do not scan prose files such as `AGENTS.md`, `CLAUDE.md`, READMEs, or issue text
 
 ## Source
 
-`detect-project-type.sh`, `resolve-package-manager.sh`, `read-launch-json.sh`, and `resolve-port.sh` are adapted from `ce-polish` in EveryInc's `compound-engineering-plugin`, reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`. Upstream license: MIT; the complete notice ships as `EveryInc-LICENSE` in this directory, and `sources.yaml` records each copied file's upstream path and commit. `python3 trackbed/scripts/lint-skill-contracts.py` checks that manifest by the same source-provenance rules as skill manifests. `detect-url.sh` is original code that follows ce-polish's guidance.
+`detect-project-type.sh`, `read-launch-json.sh`, and `resolve-port.sh` are adapted from `ce-polish` in EveryInc's `compound-engineering-plugin`, reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`. The complete MIT license notice ships as `EveryInc-LICENSE` in this directory. The `sources.yaml` manifest records each copied file's upstream path and commit. `python3 trackbed/scripts/lint-skill-contracts.py` checks that manifest by the same source-provenance rules as skill manifests. `detect-url.sh` is original code that follows ce-polish's guidance.

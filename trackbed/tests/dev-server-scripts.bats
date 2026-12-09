@@ -117,25 +117,6 @@ MATRIX
   [ "$output" = "unknown" ]
 }
 
-@test "resolve-package-manager prefers pnpm lockfile" {
-  touch "$WORK_DIR/package.json"
-  touch "$WORK_DIR/package-lock.json"
-  touch "$WORK_DIR/pnpm-lock.yaml"
-
-  run "$SCRIPT_DIR/resolve-package-manager.sh" "$WORK_DIR"
-
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "pnpm" ]
-  [ "${lines[1]}" = "dev" ]
-}
-
-@test "resolve-package-manager emits sentinel when package.json is missing" {
-  run "$SCRIPT_DIR/resolve-package-manager.sh" "$WORK_DIR"
-
-  [ "$status" -eq 0 ]
-  [ "$output" = "__NO_PACKAGE_JSON__" ]
-}
-
 @test "resolve-port reads framework config before env default" {
   printf 'export default { server: { port: 5174 } }\n' >"$WORK_DIR/vite.config.ts"
   printf 'PORT=3001\n' >"$WORK_DIR/.env"
