@@ -93,3 +93,20 @@ write_test_hook() {
 	[ -n "$median_ms" ]
 	[[ "$median_ms" =~ ^[0-9]+([.][0-9]+)?$ ]] || false
 }
+
+@test "compares external cache reuse in a disposable copy of the real hooks" {
+	local scratch="$BATS_TEST_TMPDIR/cache comparison café"
+	mkdir "$scratch"
+
+	run env LC_ALL=C PYTHONUTF8=0 TMPDIR="$scratch" \
+		"$HOOKS_DIR/../scripts/benchmark-hook-overhead.sh" \
+		--compare-bytecode-cache --iterations 1 --warmups 0
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Verified deletion parser bytecode loaded from the external cache."* ]] || false
+	[[ "$output" == *"Warm added gating overhead (paired):"* ]] || false
+	[[ "$output" == *"Uncached added gating overhead (paired):"* ]] || false
+	[[ "$output" == *"Warm-cache saving (paired):"* ]] || false
+	[[ "$output" == *"Scratch plugin bytecode files: 0"* ]] || false
+	[ -z "$(ls -A "$scratch")" ]
+}
