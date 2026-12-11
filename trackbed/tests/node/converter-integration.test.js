@@ -302,6 +302,24 @@ test("canonical plugin build preserves runtime path dependency closure", async (
       ),
     );
 
+    const autoFormat = spawnSync(
+      "bash",
+      [path.join(built.pluginRoot, "hooks", "auto-format.sh")],
+      {
+        cwd: root,
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH,
+          TRACKBED_HOOK_STATE_FILE: path.join(root, "hook-state.json"),
+        },
+        input: '{"tool_input":{"file_path":"test.xyz"}}',
+      },
+    );
+    assert.equal(autoFormat.status, 0, autoFormat.stderr);
+    assert.deepEqual(JSON.parse(autoFormat.stdout), {
+      systemMessage: "No formatter configured for .xyz files",
+    });
+
     const policy = await readText(
       path.join(
         built.pluginRoot,

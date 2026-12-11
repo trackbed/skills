@@ -23,8 +23,9 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 HOOK_LIB = PLUGIN_ROOT / "hooks" / "lib"
 PATHS_LIB = PLUGIN_ROOT / "scripts" / "lib" / "trackbed-paths.sh"
 CHECK_ENABLED_LIB = HOOK_LIB / "check-enabled.sh"
-RUNTIME_HOOKS = ("update-check", "skill-usage-stats", "conductor-slash-command")
+RUNTIME_HOOKS = ("auto-format", "update-check", "skill-usage-stats", "conductor-slash-command")
 HOOK_PAYLOADS = {
+    "auto-format": {"tool_input": {"file_path": "test.xyz"}},
     "update-check": {"hook_event_name": "SessionStart", "source": "startup"},
     "skill-usage-stats": {"hook_event_name": "UserPromptSubmit", "prompt": "Run /trackbed:qa", "session_id": "s"},
     "conductor-slash-command": {
@@ -36,6 +37,7 @@ HOOK_PAYLOADS = {
 sys.path.insert(0, str(HOOK_LIB))
 from command_safety.commit import COMMIT_REPLAY_ENV_VARS  # noqa: E402
 from hook_runtime import (  # noqa: E402
+    auto_format,
     block_rm_rf,
     cli,
     commit_selection,
@@ -457,6 +459,7 @@ class HookScriptTest(unittest.TestCase):
             base_env(),
             HOME=str(self.temp / "home"),
             XDG_STATE_HOME=str(state),
+            XDG_CACHE_HOME=str(self.temp / "cache"),
             TRACKBED_HOOK_STATE_FILE=str(toggle),
         )
         for hook_name in RUNTIME_HOOKS:
@@ -466,6 +469,7 @@ class HookScriptTest(unittest.TestCase):
                 self.assertEqual(result.stdout, "{}\n")
                 self.assertEqual(result.stderr, "")
         self.assertFalse(state.exists())
+        self.assertFalse((self.temp / "cache").exists())
         self.assertEqual(list(self.cwd.iterdir()), [])
 
     def test_no_home_or_xdg_base_writes_nothing_into_the_current_directory(self) -> None:
@@ -475,6 +479,32 @@ class HookScriptTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIsInstance(json.loads(result.stdout), dict)
                 self.assertEqual(sorted(path.name for path in self.cwd.iterdir()), [])
+
+    def test_auto_format_diagnostic_write_failure_keeps_the_formatter_status(self) -> None:
+        log = self.cwd / "last-error.log"
+        calls = self.cwd / "formatter-calls"
+        command = [
+            sys.executable,
+            "-c",
+            "import sys; open('formatter-calls', 'a').write('called\\n'); sys.exit(7)",
+        ]
+        with mock.patch.object(auto_format.tempfile, "NamedTemporaryFile", side_effect=OSError):
+            self.assertEqual(auto_format.run_formatter(command, str(self.cwd), log), (False, False))
+        self.assertEqual(calls.read_text(), "called\n")
+        self.assertFalse(log.exists())
+
+    def test_auto_format_uses_the_launchers_logical_path_for_trust(self) -> None:
+        alias = self.temp / "alias"
+        alias.symlink_to(self.cwd, target_is_directory=True)
+        (self.cwd / "CLAUDE.md").write_text("format: echo formatting\n")
+        trust_file = self.temp / "trusted-roots"
+        trust_file.write_text(f"{alias}\n")
+        env = dict(base_env(), PWD=str(alias), TRACKBED_AUTOFORMAT_TRUST_FILE=str(trust_file))
+
+        result = self.run_hook("auto-format", env)
+
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(json.loads(result.stdout), {"systemMessage": "Formatted (CLAUDE.md: echo formatting)"})
 
 
 if __name__ == "__main__":

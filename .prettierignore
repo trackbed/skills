@@ -23,7 +23,8 @@ trackbed/evals/**/fixtures/
 # Vendored browser asset
 trackbed/skills/pr:walkthrough/assets/d3.v7.9.0.min.js
 
-# SKILLS-164 requires one-line launchers for the Python hook runtime.
+# Keep informational hook launchers on one line.
+trackbed/hooks/auto-format.sh
 trackbed/hooks/conductor-slash-command.sh
 trackbed/hooks/skill-usage-stats.sh
 trackbed/hooks/update-check.sh

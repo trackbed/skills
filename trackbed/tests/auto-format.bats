@@ -23,6 +23,13 @@ run_format_hook() {
 	make_format_input "$1" | bash "$HOOK"
 }
 
+run_format_hook_with_isolated_path() {
+	local fake_bin="$TEST_DIR/fake-bin"
+	mkdir -p "$fake_bin"
+	ln -s "$(python3 -c 'import sys; print(sys.executable)')" "$fake_bin/python3"
+	make_format_input "$1" | PATH="$fake_bin" "$BASH" "$HOOK"
+}
+
 trust_current_project() {
 	printf '%s\n' "$TEST_DIR" >"$TRACKBED_AUTOFORMAT_TRUST_FILE"
 }
@@ -553,6 +560,23 @@ EOF
 	[ "$(sed -n '2p' "$FORMATTER_LOG")" = "prettier --write $TEST_DIR/test.ts" ]
 }
 
+@test "runs an executable formatter wrapper without a shebang" {
+	mkdir -p node_modules/.bin
+	cat >node_modules/.bin/prettier <<'EOF'
+[ "$1" = "--write" ] || exit 1
+printf '%s\n' formatted-by-wrapper >>"$2"
+EOF
+	chmod +x node_modules/.bin/prettier
+	echo '{"devDependencies": {"prettier": "^3.0.0"}}' >package.json
+	touch 'test file.js'
+
+	run run_format_hook 'test file.js'
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *'Formatted with Prettier: test file.js'* ]] || false
+	[ "$(cat 'test file.js')" = 'formatted-by-wrapper' ]
+}
+
 @test "reports a truthful failure when detected formatters are unavailable" {
 	export FORMATTER_LOG="$TEST_DIR/formatter.log"
 	create_fake_command biome 127
@@ -569,6 +593,26 @@ EOF
 	[[ "$output" != *'No formatter'* ]] || false
 	[[ "$output" == *'Biome'* ]] || false
 	[[ "$output" == *'Prettier'* ]] || false
+}
+
+@test "debug mode retains a formatter launch error" {
+	export XDG_CACHE_HOME="$BATS_TEST_TMPDIR/xdg-cache"
+	export TRACKBED_AUTOFORMAT_DEBUG=1
+	mkdir -p node_modules/.bin
+	printf '#!%s\n' "$TEST_DIR/missing-interpreter" >node_modules/.bin/prettier
+	chmod +x node_modules/.bin/prettier
+	echo '{"devDependencies": {"prettier": "^3.0.0"}}' >package.json
+	touch test.js
+	local debug_log
+	debug_log=$(formatter_debug_log_file)
+
+	run run_format_hook test.js
+
+	[ "$status" -eq 0 ]
+	has_formatter_failure
+	[[ "$output" == *"Formatter diagnostics: $debug_log"* ]] || false
+	[[ "$output" != *'node_modules/.bin/prettier'* ]] || false
+	grep -Fq 'node_modules/.bin/prettier' "$debug_log"
 }
 
 @test "debug mode retains bounded private formatter stderr without leaking it to JSON" {
@@ -799,13 +843,8 @@ EOF
 	create_fake_command black
 	printf '[tool.ruff]\n[tool.black]\n' >pyproject.toml
 	touch app.py
-	command() {
-		if [ "$*" = '-v ruff' ]; then return 1; fi
-		builtin command "$@"
-	}
-	export -f command
 
-	run run_format_hook "$TEST_DIR/app.py"
+	run run_format_hook_with_isolated_path "$TEST_DIR/app.py"
 
 	[ "$status" -eq 0 ]
 	[[ "$output" == *'Formatted with Black:'* ]] || false
@@ -815,13 +854,8 @@ EOF
 @test "Python reports no formatter when both tools are missing" {
 	printf '[tool.ruff]\n[tool.black]\n' >pyproject.toml
 	touch app.py
-	command() {
-		case "$*" in '-v ruff' | '-v black') return 1 ;; esac
-		builtin command "$@"
-	}
-	export -f command
 
-	run run_format_hook "$TEST_DIR/app.py"
+	run run_format_hook_with_isolated_path "$TEST_DIR/app.py"
 
 	[ "$status" -eq 0 ]
 	has_no_formatter

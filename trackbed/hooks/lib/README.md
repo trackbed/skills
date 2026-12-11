@@ -36,8 +36,7 @@ here would break every gate at once.
 
 ## Python hook runtime
 
-The safety, update-check, skill-usage-stats, and Conductor slash-command
-launchers start `run_hook.py` with their toggle name. The runtime checks the
+The hook launchers start `run_hook.py` with their toggle name. The runtime checks the
 toggle before importing the handler and drains ignored inputs in chunks. An
 enabled safety hook allows silently or blocks with a diagnostic and exit 2.
 Informational hooks print a JSON response and return `{}` with exit 0 on error.
@@ -54,6 +53,7 @@ where a hook first needs them, because two of these hooks run on every prompt.
 | `__init__.py` | Package marker. Imports and re-exports nothing, because every hook executes it. |
 | `core.py` | `setting()` and `resolve_path()` match the Bash helpers in [`scripts/lib/trackbed-paths.sh`](../../scripts/lib/trackbed-paths.sh). Also handles payload input and UTF-8 response output. |
 | `cli.py` | Checks the toggle and dispatches to a handler with the response policy for that hook. |
+| `auto_format.py` | Selects and runs formatters after a file edit, checks project formatter trust, caches detection, and optionally retains bounded diagnostics. |
 | `safety.py` | Validates command metadata and defines the blocking response. |
 | `block_rm_rf.py` | Applies the deletion parser result. |
 | `confirm_review_responses.py` | Validates commit contexts and matches the selected paths against the shared protected report patterns. |
@@ -143,7 +143,7 @@ hooks it runs:
 
 ```bash
 make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_hook_runtime.py
-bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
+bats trackbed/tests/auto-format.bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
 ```
 
 For parser or safety-hook contract changes, run the parser
