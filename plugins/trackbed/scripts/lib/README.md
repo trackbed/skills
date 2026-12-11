@@ -1,0 +1,97 @@
+# Script Helper Library
+
+This directory contains shared shell, Python, and Node helpers used by standalone
+scripts and hooks. Calling scripts own command behavior.
+
+## Files
+
+| File | Responsibility |
+| --- | --- |
+| `atomic_write.py` | Atomically replaces files from UTF-8 text, raw bytes, or a text stream. It uses a unique temporary file in the destination directory and applies the requested file mode before publication. |
+| `branch-roles.sh` | Selects the workbench branch and decides which branches are protected, from `trackbed.baseBranch`, Conductor’s default branch, and the remote default branch; used by `resolve-base.sh` and `pr:rebase` batch mode. |
+| `git_operations.py` | Detects unfinished Git operations in a worktree. The CLI exits 0 when clear, 3 when an operation is found, and 2 when the check fails. |
+| `inline_page.py` | Reads inline assets, escapes page text and JSON script data, pins scripts with a hash-based Content Security Policy, fills templates, and writes pages atomically. Used by the visual report, decisions, walkthrough, and discovery interview builders. |
+| `json_values.py` | Defines the shared JSON object type and field accessors. Checked accessors reject malformed values. Permissive accessors return an empty value when the supplied value has the wrong type. |
+| `pr_checks.py` | Reads Pull Request checks with `gh` and classifies GitHub conclusions. Stale checks fail, and unknown results count as pending. Both review queue modes use the classifier. Reviewer mode reports cancelled checks separately. |
+| `pr_staging.py` | Opens run directories below `.trackbed/` that Git's local exclude file hides, and reads, writes, and locates their manifests, for the helpers that stage Pull Request files; callers own what a staged file may be. |
+| `review_process.py` | Runs bounded Python review commands with noninteractive environments and process-group cleanup, and provides the `run`, `tail`, `git`, `gh_json`, `is_ancestor`, and `valid_branch` helpers; callers supply deadlines, and `git` and `gh_json` raise the caller's exception type. |
+| `review_threads.py` | Reads GitHub review threads and their comment pages for shape-up, showtime, and the author queue. Classifies unresolved threads with an option to count replies to people as answered. |
+| `risk_classification.py` | Classifies paths for risk triage, stack review, and Showtime. Loads the risk policy from a caller-supplied trusted revision. |
+| `risk_patterns.py` | Defines the path and content patterns used by risk triage and the secret patterns used by PR artifact staging. |
+| `risk_report.py` | Runs `risk-signals.py` and validates the report fields used by PR descriptions and review convergence. |
+| `resolve-base.sh` | Provides `resolve_base` for skills. It passes optional overrides to the base resolver, uses strict mode by default, and sets `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` from JSON in the calling Bash shell. |
+| `review-artifacts.sh` | Loads protected report patterns, filters NUL-delimited paths for the review-response hook and review scopes, and excludes generated visual report pages from untracked path lists. |
+| `transcripts.py` | Reads agent JSONL events and identifies user text and tool calls. Shares Claude Code and Codex discovery and shell command splitting between the practice audit and session analysis. |
+| `sources.yaml` | Records the upstream sources and revisions for the shared transcript code. |
+| `EveryInc-LICENSE` | Contains the MIT notice for adapted session code. |
+| `review-scope.sh` | Provides `collect_review_scope` to load repository scope and normalize the caller directory, and `review_untracked_paths` to emit the raw NUL-delimited untracked subset for content handoffs. |
+| `shell-helpers.sh` | Provides required-argument validation, shell assignment quoting, JSON object emit/decode with a single Python guard, bounded command execution, signal cleanup, and a noninteractive review command environment. |
+| `trackbed-paths.sh` | Provides `trackbed_setting` for `TRACKBED_*` settings and resolves state and configuration paths. Shared by every hook through `hooks/lib/check-enabled.sh` and by the setup checker. |
+| `skill-usage-cost.js` | Transcript indexing for `scripts/skill-usage.js cost` and `decisions`, and per-session cost and token summaries and rendering for `cost`. |
+| `skill-usage-decision-requests.js` | Run selection, per-run counts of where a workflow stopped for the user, and rendering for `scripts/skill-usage.js decisions`. |
+| `skill-usage-input.js` | Bounded line streaming, usage log decoding, and diagnostics shared by the usage analysis commands. |
+| `skill-usage-report.js` | Usage log filtering for `report`, and aggregation and rendering shared with `scan`. |
+| `skill-usage-scan.js` | Transcript traversal and explicit invocation extraction for `scan`. |
+| `trackbed-runtime.js` | Shares host detection, skill folder resolution, and JSON record guards between `hooks/lib/conductor-slash-command.js` and `scripts/skill-usage.js`. Also resolves settings and state paths and handles plugin version lookup and Codex rollout parsing. |
+| `visual_evidence_images.py` | Validates and embeds raster evidence in decision documents and browser interview rounds. Covered by `tests/python/test_visual_decisions_build.py` and `tests/python/test_interview_ui.py`. |
+
+## Usage
+
+Resolve the library from the calling script's own location so sourcing works
+regardless of the caller's current directory:
+
+```bash
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck source=lib/shell-helpers.sh
+source "$SCRIPT_DIR/lib/shell-helpers.sh"
+```
+
+Scripts in a subdirectory should adjust the source path from their own
+`SCRIPT_DIR`, for example `"$SCRIPT_DIR/../lib/shell-helpers.sh"`.
+
+Node scripts require helpers relative to their own file, for example
+`require("./lib/trackbed-runtime")`. Node helpers use only Node core modules
+because they ship unchanged into the converted Codex plugin.
+
+## Boundary Rules
+
+- Shell helpers must not change shell options such as `errexit`, `nounset`, or
+  `pipefail`; callers own those policies.
+- Shell helpers must handle their own expected failure paths instead of relying on
+  `set -e`.
+- Keep command-line policy and user-facing success output in the calling
+  script.
+
+## Verification
+
+Run shell lint after changing a shell helper:
+
+```bash
+make -C trackbed lint-shell
+```
+
+Run the focused tests and type check after changing `trackbed-runtime.js`:
+
+```bash
+make -C trackbed test-node-file NODE_TEST_FILE=tests/node/trackbed-runtime.test.js
+make -C trackbed test-node-file NODE_TEST_FILE=tests/node/conductor-slash-command.test.js
+make -C trackbed test-node-file NODE_TEST_FILE=tests/node/skill-usage.test.js
+make -C trackbed test-bats-file BATS_TEST_FILE=tests/conductor-slash-command.bats
+make -C trackbed test-bats-file BATS_TEST_FILE=tests/skill-usage-stats.bats
+make -C trackbed lint-js
+```
+
+Run the focused tests and type check after changing `skill-usage-cost.js`:
+
+```bash
+make -C trackbed test-node-file NODE_TEST_FILE=tests/node/skill-usage-cost.test.js
+make -C trackbed lint-js
+```
+
+Run the focused tests and type check after changing
+`skill-usage-decision-requests.js`:
+
+```bash
+make -C trackbed test-node-file NODE_TEST_FILE=tests/node/skill-usage-decision-requests.test.js
+make -C trackbed lint-js
+```

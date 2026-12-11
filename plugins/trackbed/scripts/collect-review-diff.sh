@@ -1,0 +1,357 @@
+#!/usr/bin/env bash
+#
+# Resolve the PR base and collect the unified review scope:
+# committed PR diff, staged local changes, unstaged local changes, and
+# untracked files.
+
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck source=lib/shell-helpers.sh
+source "$SCRIPT_DIR/lib/shell-helpers.sh"
+# shellcheck source=lib/review-artifacts.sh
+source "$SCRIPT_DIR/lib/review-artifacts.sh"
+
+RESOLVE_ARGS=(--strict)
+OUTPUT_FORMAT="shell"
+DECODE_JSON=false
+COLLECT_OPTION_SEEN=false
+EXCLUDE_REVIEW_ARTIFACTS=false
+LOCAL_ARTIFACT=""
+BASE_SELECTED=false
+STACK_CONTEXT_MODE=false
+COMMITTED_ONLY=false
+STACK_CONTEXT=""
+REVIEW_ARTIFACT_LIST_FILE="$SCRIPT_DIR/../hooks/confirm-review-artifacts.txt"
+
+usage() {
+  cat >&2 << 'USAGE'
+Usage: collect-review-diff.sh [--base <branch-or-ref-or-40-hex-oid>] [--base-commit <40-hex-oid>] [--strict|--tolerate-fetch-failure] [--format shell|json|nul] [--exclude-review-artifacts] [--require-local-artifact <path>] [--stack-context] [--committed-only]
+       collect-review-diff.sh --decode-json
+
+Default output is shell-quoted assignments:
+  BASE_REF BASE_BRANCH MERGE_BASE CHANGED_FILES [STACK_CONTEXT]
+
+JSON output fields:
+  base_ref base_branch merge_base changed_files [stack_context]
+
+NUL output emits the collected fields directly in this order:
+  BASE_REF BASE_BRANCH MERGE_BASE CHANGED_FILES STACK_CONTEXT
+Each field has a trailing NUL byte; changed_files remains newline-delimited.
+Paths in scope are repository-relative and unquoted. A path remaining after
+exclusions is refused if it contains a newline byte.
+STACK_CONTEXT is empty unless --stack-context was given.
+This supports one-invocation, non-evaluating reads with shell read -d ''.
+
+Review-preparation options are opt-in; without them the collected scope and
+legacy output formats are unchanged. One exclusion always applies: an untracked
+visual report page (an .html entry of hooks/confirm-review-artifacts.txt at the
+repository root or directly under siw/) never enters the scope.
+  --exclude-review-artifacts     Drop root and nested paths matching
+                                 hooks/confirm-review-artifacts.txt from the
+                                 collected scope.
+  --require-local-artifact PATH  Fail unless PATH is absent or an untracked,
+                                 regular, non-symlink local file.
+  --committed-only               Collect only the committed tree-to-tree diff;
+                                 ignore index, worktree, and untracked paths.
+  --stack-context                Describe the branch's Pull Request stack
+                                 with resolve-stack-context.py and return it
+                                 as the STACK_CONTEXT JSON document. Without
+                                 an explicit --base or --base-commit, review
+                                 a gh-stack layer that has no open Pull
+                                 Request, or that needs a restack, against
+                                 the base its stack context names. An unknown
+                                 stack uses normal base resolution. Invalid
+                                 JSON from the helper stops collection.
+
+Decoder mode validates JSON from stdin and emits these four fields once as
+NUL-delimited values, with changed_files joined by newlines.
+USAGE
+}
+
+emit_json() {
+  local fields=(
+    "str:base_ref" "$BASE_REF"
+    "str:base_branch" "$BASE_BRANCH"
+    "str:merge_base" "$MERGE_BASE"
+    "lines:changed_files" "$CHANGED_FILES"
+  )
+  [ "$STACK_CONTEXT_MODE" = false ] || fields+=("json:stack_context" "$STACK_CONTEXT")
+  emit_json_object "python3 is required for --format json" "${fields[@]}"
+}
+
+emit_nul() {
+  printf '%s\0' "$BASE_REF" "$BASE_BRANCH" "$MERGE_BASE" "$CHANGED_FILES" "$STACK_CONTEXT"
+}
+
+emit_output() {
+  case "$OUTPUT_FORMAT" in
+    shell)
+      quote_assignment BASE_REF "$BASE_REF"
+      quote_assignment BASE_BRANCH "$BASE_BRANCH"
+      quote_assignment MERGE_BASE "$MERGE_BASE"
+      quote_assignment CHANGED_FILES "$CHANGED_FILES"
+      [ "$STACK_CONTEXT_MODE" = false ] || quote_assignment STACK_CONTEXT "$STACK_CONTEXT"
+      ;;
+    json)
+      emit_json
+      ;;
+    nul)
+      emit_nul
+      ;;
+  esac
+}
+
+decode_json() {
+  read_json_string_fields \
+    "python3 is required to decode collect-review-diff JSON output" \
+    "Invalid collect-review-diff JSON output" \
+    "collect-review-diff JSON" \
+    nul \
+    base_ref base_branch merge_base changed_files:list
+}
+
+parse_resolved_json() {
+  local resolved_json="$1"
+  local decoded
+
+  decoded=$(
+    printf '%s' "$resolved_json" | read_json_string_fields \
+      "python3 is required to parse resolve-base JSON output" \
+      "Invalid resolve-base JSON output" \
+      "resolve-base JSON" \
+      newline \
+      base_ref base_branch merge_base
+  ) || {
+    echo "Base resolution returned malformed JSON; stop." >&2
+    exit 1
+  }
+
+  BASE_REF=$(printf '%s\n' "$decoded" | sed -n '1p')
+  BASE_BRANCH=$(printf '%s\n' "$decoded" | sed -n '2p')
+  MERGE_BASE=$(printf '%s\n' "$decoded" | sed -n '3p')
+}
+
+# The default base resolution cannot scope a gh-stack layer that has no open
+# Pull Request, or one whose parent changed since its last restack; review it
+# against the base its stack context names. The commit pins the newest
+# downstack commit without fetching. Branch names and object IDs never contain
+# tabs, so a tab-separated pair is unambiguous even when the commit is empty.
+apply_stack_review_base() {
+  local review_base review_branch review_commit
+
+  review_base=$(printf '%s' "$STACK_CONTEXT" | python3 -c '
+import json
+import sys
+
+def reject_non_json_constant(value):
+    raise ValueError(f"{value} is not a JSON literal")
+
+try:
+    raw_context = sys.stdin.buffer.read().decode("utf-8")
+    context = json.loads(raw_context, parse_constant=reject_non_json_constant)
+except ValueError as error:
+    sys.exit(f"Stack context helper returned malformed JSON: {error}")
+if sys.argv[1] == "true":
+    sys.exit(0)
+base = context.get("review_base") if isinstance(context, dict) else None
+if isinstance(base, dict) and isinstance(base.get("branch"), str) and base["branch"]:
+    commit = base.get("commit")
+    print(base["branch"] + "\t" + (commit if isinstance(commit, str) else ""))
+' "$BASE_SELECTED") || return 1
+  [ -n "$review_base" ] || return 0
+  IFS=$'\t' read -r review_branch review_commit <<< "$review_base"
+  RESOLVE_ARGS+=(--base "refs/heads/$review_branch")
+  [ -z "$review_commit" ] || RESOLVE_ARGS+=(--base-commit "$review_commit")
+}
+
+# A generated review report is workflow state, never implementation input.
+# Only an untracked local copy is eligible as previous-review state: a tracked,
+# staged, or otherwise changed copy is branch-controlled input, and a symlink or
+# non-regular file can redirect the reader outside the workspace. Fail closed on
+# every one of those, so an unreadable trust state can never be read as state.
+require_local_review_artifact() {
+  local artifact="$1"
+
+  if [ -L "$artifact" ] \
+    || { [ -e "$artifact" ] && [ ! -f "$artifact" ]; } \
+    || git ls-files --error-unmatch -- "$artifact" > /dev/null 2>&1 \
+    || ! git diff --quiet "$MERGE_BASE"...HEAD -- "$artifact" \
+    || ! git diff --quiet --cached -- "$artifact" \
+    || ! git diff --quiet -- "$artifact"; then
+    echo "$artifact must be an untracked local workflow artifact and a regular, non-symlink file; refusing branch-controlled review state." >&2
+    exit 1
+  fi
+}
+
+# A visual report page is review output that a skill writes beside its report
+# with --visual, never review scope: read as a new file it would be reviewed as
+# changed UI. Drop every untracked page from the untracked listing whether or
+# not the caller asked for --exclude-review-artifacts. Pages are written at the
+# repository root or directly under siw/, so only those two places are matched.
+# A tracked file of the same name stays in scope as ordinary content, and a
+# missing artifact list leaves the listing as it is.
+untracked_without_visual_pages() {
+  load_review_artifact_patterns "$REVIEW_ARTIFACT_LIST_FILE" ignore html || return
+  git ls-files --others --exclude-standard -z | untracked_paths_without_visual_pages
+}
+
+# Git's NUL output preserves path bytes that its text output would quote.
+# The public scope field is newline-delimited, so refuse an ambiguous name.
+paths_as_lines() {
+  local path
+  while IFS= read -r -d '' path; do
+    case "$path" in
+      *$'\n'*)
+        echo "Review scope cannot represent a path containing a newline byte; stop." >&2
+        return 1
+        ;;
+    esac
+    printf '%s\n' "$path"
+  done
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --decode-json)
+      DECODE_JSON=true
+      shift
+      ;;
+    --base)
+      COLLECT_OPTION_SEEN=true
+      BASE_SELECTED=true
+      require_value "$1" "${2-}"
+      RESOLVE_ARGS+=(--base "$2")
+      shift 2
+      ;;
+    --base-commit)
+      COLLECT_OPTION_SEEN=true
+      BASE_SELECTED=true
+      require_value "$1" "${2-}"
+      RESOLVE_ARGS+=(--base-commit "$2")
+      shift 2
+      ;;
+    --strict)
+      COLLECT_OPTION_SEEN=true
+      RESOLVE_ARGS+=(--strict)
+      shift
+      ;;
+    --tolerate-fetch-failure)
+      COLLECT_OPTION_SEEN=true
+      RESOLVE_ARGS+=(--tolerate-fetch-failure)
+      shift
+      ;;
+    --exclude-review-artifacts)
+      COLLECT_OPTION_SEEN=true
+      EXCLUDE_REVIEW_ARTIFACTS=true
+      shift
+      ;;
+    --require-local-artifact)
+      COLLECT_OPTION_SEEN=true
+      require_value "$1" "${2-}"
+      LOCAL_ARTIFACT="$2"
+      shift 2
+      ;;
+    --committed-only)
+      COLLECT_OPTION_SEEN=true
+      COMMITTED_ONLY=true
+      shift
+      ;;
+    --stack-context)
+      COLLECT_OPTION_SEEN=true
+      STACK_CONTEXT_MODE=true
+      shift
+      ;;
+    --format)
+      COLLECT_OPTION_SEEN=true
+      require_value "$1" "${2-}"
+      case "$2" in
+        shell | json | nul)
+          OUTPUT_FORMAT="$2"
+          ;;
+        *)
+          echo "--format must be 'shell', 'json', or 'nul'" >&2
+          exit 1
+          ;;
+      esac
+      shift 2
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage
+      exit 1
+      ;;
+  esac
+done
+
+if [ "$DECODE_JSON" = true ]; then
+  if [ "$COLLECT_OPTION_SEEN" = true ]; then
+    echo "--decode-json cannot be combined with collection options" >&2
+    exit 1
+  fi
+  decode_json
+  exit 0
+fi
+
+# All scope paths and local-artifact arguments are relative to the repository
+# root, independent of the directory from which the caller starts a review.
+REPO_ROOT=$(git rev-parse --show-toplevel) || exit 1
+cd -- "$REPO_ROOT" || exit 1
+
+if [ "$EXCLUDE_REVIEW_ARTIFACTS" = true ]; then
+  if ! load_review_artifact_patterns "$REVIEW_ARTIFACT_LIST_FILE" fail; then
+    echo "Review scope requires the artifact list; refusing to filter review scope without it." >&2
+    exit 1
+  fi
+fi
+
+if [ "$STACK_CONTEXT_MODE" = true ]; then
+  # EOF is expected. A successful read means the helper emitted a NUL byte.
+  if IFS= read -r -d '' STACK_CONTEXT < <(python3 "$SCRIPT_DIR/resolve-stack-context.py"); then
+    echo "Stack context helper returned malformed JSON; stop." >&2
+    exit 1
+  fi
+  STACK_CONTEXT=${STACK_CONTEXT%$'\n'}
+  apply_stack_review_base
+fi
+
+RESOLVED=$("$SCRIPT_DIR/resolve-base.sh" --format json "${RESOLVE_ARGS[@]}") || {
+  echo "Base resolution failed; see the message above and stop." >&2
+  exit 1
+}
+parse_resolved_json "$RESOLVED"
+
+if [ -n "$LOCAL_ARTIFACT" ]; then
+  require_local_review_artifact "$LOCAL_ARTIFACT"
+fi
+
+collect_paths() {
+  local diff_options=(--no-ext-diff --no-textconv --no-relative --name-only -z)
+  # Keep the source deletion in scope when a rename moves it to a protected name.
+  if [ "$EXCLUDE_REVIEW_ARTIFACTS" = true ]; then
+    diff_options+=(--no-renames)
+  fi
+  git diff "${diff_options[@]}" "$MERGE_BASE"...HEAD \
+    && if [ "$COMMITTED_ONLY" = false ]; then
+      git diff "${diff_options[@]}" --cached \
+        && git diff "${diff_options[@]}" \
+        && untracked_without_visual_pages
+    fi
+}
+
+CHANGED_FILES=$(
+  if [ "$EXCLUDE_REVIEW_ARTIFACTS" = true ]; then
+    collect_paths | filter_protected_review_artifact_paths unprotected
+  else
+    collect_paths
+  fi | paths_as_lines | sort -u
+) || {
+  echo "Review scope collection failed; stop." >&2
+  exit 1
+}
+
+emit_output
