@@ -607,7 +607,24 @@ SKILLS-241 measured `block-rm-rf`, `confirm-review-responses`, and `guard-pr-cre
 
 A separate Linux trial at `18c8c0be` rotated warm-cache, cache-ineligible, and disabled arms on a clean copy of the same experimental hook code. In the repeat after verification finished, 50 samples per arm and five warmups yielded median added gating latency of 37.9 ms uncached and 17.5 ms cached for `echo hi`, and 37.3 ms uncached and 12.7 ms cached for `git status --short`. The median of the paired differences between the warm and cache-ineligible enabled runs was 23.4 ms for each command. A separate verbose import confirmed that Python loaded the deletion parser's `.pyc` from the external cache. The plugin copy contained zero bytecode files after the trial.
 
-The macOS run establishes the uncached baseline. Shipping executable caching still requires a controlled macOS comparison and a cache location protected by the host's tool write policy.
+The macOS run establishes the uncached baseline. Run the controlled comparison on the same machine and Python installation for all three arms:
+
+```bash
+./trackbed/scripts/benchmark-hook-overhead.sh --compare-bytecode-cache --iterations 50 --warmups 5
+```
+
+This mode copies the hook tree into a temporary directory and rotates warm-cache, uncached, and disabled runs. The warm arm uses an external bytecode prefix. The uncached and disabled arms use the launcher's regular `-B` flag, which still lets Python read its installed standard-library bytecode. The benchmark checks a verbose import trace for a cache hit on the deletion parser and checks that the scratch plugin contains zero bytecode files. Run it without other tests running on the same machine.
+
+Two runs on 2026-12-11 used the hook tree from `1149ac74` and the [benchmark script from this change](../scripts/benchmark-hook-overhead.sh) (Git blob `d0b734fe`). The host ran x86_64 Linux 6.18.56, glibc 2.34, and CPython 3.14.0. Each arm used 50 samples and five warmups. Both runs confirmed the external parser cache hit and zero bytecode files in the scratch plugin. A controlled macOS result is still pending.
+
+| Command | Uncached added gating latency | Warm added gating latency | Paired warm-cache saving |
+| --- | --: | --: | --: |
+| `echo hi` | 32.5–32.7 ms | 4.8–7.2 ms | 19.5–21.3 ms |
+| `git status --short` | 31.8–35.1 ms | 5.0–6.2 ms | 21.2–30.6 ms |
+
+Enabling a persistent cache requires a host policy that lets the hook populate the cache while protecting its files and directory from agent tools. In Claude Code, check both the shell sandbox and the file-tool permissions, including whether the session allows unsandboxed shell commands. A home cache directory is writable by commands in an unrestricted session. See [Claude Code's sandbox reference](https://code.claude.com/docs/en/sandbox-reference#what-runs-outside-the-sandbox).
+
+A Linux probe confirmed that the hook process could write parser bytecode under `~/.cache`. An explicitly sandboxed Codex `:workspace` command could write in the checkout but received a read-only filesystem error when opening the bytecode for writing or creating a file in the cache directory. The unrestricted workspace shell could also write there. The cache is suitable only when the effective host policy enforces the write boundary.
 
 ### Test Structure
 

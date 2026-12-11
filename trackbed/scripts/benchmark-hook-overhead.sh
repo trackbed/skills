@@ -7,7 +7,8 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 
-exec python3 - "$SCRIPT_DIR" "$@" << 'PY'
+# Match the cache verifier's filesystem encoding for paths in the import trace.
+exec python3 -X utf8 - "$SCRIPT_DIR" "$@" << 'PY'
 from __future__ import annotations
 
 import argparse
@@ -64,6 +65,11 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
         type=nonnegative_int,
         default=3,
         help="unmeasured warmup samples per arm and command shape (default: 3)",
+    )
+    parser.add_argument(
+        "--compare-bytecode-cache",
+        action="store_true",
+        help="compare warm-cache, uncached, and disabled safety hooks in a scratch copy",
     )
     return parser.parse_args(arguments)
 
@@ -128,39 +134,43 @@ def benchmark_python_startup(
     ]
 
 
-def benchmark_command(
-    command: str,
-    *,
-    hook_paths: tuple[Path, ...],
-    enabled_env: dict[str, str],
-    disabled_env: dict[str, str],
-    iterations: int,
-    warmups: int,
-) -> tuple[list[int], list[int], dict[str, list[int]]]:
-    payload = json.dumps(
+def command_payload(command: str) -> bytes:
+    return json.dumps(
         {"tool_name": "Bash", "tool_input": {"command": command}},
         separators=(",", ":"),
     ).encode()
 
+
+def sample_parallel_sets(
+    *,
+    payload: bytes,
+    hook_paths: tuple[Path, ...],
+    arms: dict[str, dict[str, str]],
+    iterations: int,
+    warmups: int,
+) -> dict[str, list[int]]:
     for _ in range(warmups):
-        run_parallel_set(hook_paths, payload=payload, env=enabled_env)
-        run_parallel_set(hook_paths, payload=payload, env=disabled_env)
+        for env in arms.values():
+            run_parallel_set(hook_paths, payload=payload, env=env)
 
-    enabled_samples: list[int] = []
-    disabled_samples: list[int] = []
+    samples: dict[str, list[int]] = {name: [] for name in arms}
+    order = tuple(arms)
     for index in range(iterations):
-        arms = (
-            (("enabled", enabled_env), ("disabled", disabled_env))
-            if index % 2 == 0
-            else (("disabled", disabled_env), ("enabled", enabled_env))
-        )
-        for arm_name, arm_env in arms:
-            elapsed_ns = run_parallel_set(hook_paths, payload=payload, env=arm_env)
-            if arm_name == "enabled":
-                enabled_samples.append(elapsed_ns)
-            else:
-                disabled_samples.append(elapsed_ns)
+        start = index % len(order)
+        for arm in order[start:] + order[:start]:
+            elapsed_ns = run_parallel_set(hook_paths, payload=payload, env=arms[arm])
+            samples[arm].append(elapsed_ns)
+    return samples
 
+
+def benchmark_hooks(
+    *,
+    payload: bytes,
+    hook_paths: tuple[Path, ...],
+    enabled_env: dict[str, str],
+    iterations: int,
+    warmups: int,
+) -> dict[str, list[int]]:
     hook_samples: dict[str, list[int]] = {}
     for (hook_name, _), hook_path in zip(HOOKS, hook_paths, strict=True):
         for _ in range(warmups):
@@ -170,7 +180,106 @@ def benchmark_command(
             for _ in range(iterations)
         ]
 
-    return enabled_samples, disabled_samples, hook_samples
+    return hook_samples
+
+
+def paired_difference_ms(first: list[int], second: list[int]) -> float:
+    return median_ms([a - b for a, b in zip(first, second, strict=True)])
+
+
+def benchmark_bytecode_cache(
+    plugin_root: Path,
+    temp_path: Path,
+    enabled_env: dict[str, str],
+    disabled_env: dict[str, str],
+    *,
+    iterations: int,
+    warmups: int,
+) -> None:
+    experiment = temp_path / "plugin"
+    shutil.copytree(
+        plugin_root / "hooks",
+        experiment / "hooks",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
+    launcher = experiment / "hooks/lib/run-safety-hook.sh"
+    original = launcher.read_text(encoding="utf-8")
+    launch = "python3 -I -S -B "
+    if original.count(launch) != 1:
+        raise RuntimeError("expected one isolated, no-bytecode Python launch in run-safety-hook.sh")
+    launcher.write_text(
+        original.replace(
+            launch, 'python3 -I -S "$TRACKBED_BENCHMARK_BYTECODE_OPTION" '
+        ),
+        encoding="utf-8",
+    )
+
+    cache = temp_path / "warm-cache"
+    cache_option = f"-Xpycache_prefix={cache}"
+    # Keep the normal interpreter flags in the baseline, including its
+    # ability to read Python's installed standard-library bytecode.
+    baseline = {
+        "CLAUDE_PLUGIN_ROOT": str(experiment),
+        "TRACKBED_BENCHMARK_BYTECODE_OPTION": "-B",
+    }
+    arms = {
+        "warm": enabled_env | baseline | {"TRACKBED_BENCHMARK_BYTECODE_OPTION": cache_option},
+        "uncached": enabled_env | baseline,
+        "disabled": disabled_env | baseline,
+    }
+    hook_paths = tuple(experiment / "hooks" / filename for _, filename in HOOKS)
+
+    # Populate once even when --warmups=0, then verify the parser import in a
+    # separate process outside the measured samples.
+    payload = command_payload(COMMANDS[0][1])
+    run_parallel_set(hook_paths, payload=payload, env=arms["warm"])
+    trace = subprocess.run(
+        [
+            "python3",
+            "-I",
+            "-S",
+            "-B",
+            "-v",
+            "-X",
+            "utf8",
+            cache_option,
+            str(experiment / "hooks/lib/run_hook.py"),
+            "block-rm-rf",
+        ],
+        input=payload,
+        capture_output=True,
+        cwd=experiment,
+        env=arms["warm"],
+        check=False,
+    )
+    imports = trace.stderr.decode("utf-8", errors="replace").splitlines()
+    parser_bytecode = cache.glob("**/command_safety/rm_rf.*.pyc")
+    if trace.returncode != 0 or not any(
+        f"# code object from {str(path)!r}" in imports for path in parser_bytecode
+    ):
+        raise RuntimeError("Python did not load deletion parser bytecode from the external cache")
+    print("Verified deletion parser bytecode loaded from the external cache.")
+
+    for label, command in COMMANDS:
+        samples = sample_parallel_sets(
+            payload=command_payload(command),
+            hook_paths=hook_paths,
+            arms=arms,
+            iterations=iterations,
+            warmups=warmups,
+        )
+        warm_overhead = paired_difference_ms(samples["warm"], samples["disabled"])
+        uncached_overhead = paired_difference_ms(samples["uncached"], samples["disabled"])
+        warm_saving = paired_difference_ms(samples["uncached"], samples["warm"])
+        print()
+        print(f"Command ({label}): {command}")
+        print(f"  Warm added gating overhead (paired): {warm_overhead:.3f} ms")
+        print(f"  Uncached added gating overhead (paired): {uncached_overhead:.3f} ms")
+        print(f"  Warm-cache saving (paired): {warm_saving:.3f} ms")
+
+    if any(experiment.rglob("*.pyc")):
+        raise RuntimeError("bytecode was written into the scratch plugin")
+    print("\nScratch plugin bytecode files: 0")
 
 
 def benchmark_auto_format_cache_hit(
@@ -235,8 +344,11 @@ def main() -> int:
         "Scope: parallel hook processes only; excludes hook dispatch and the user command"
     )
 
-    with tempfile.TemporaryDirectory(prefix="hook-overhead-benchmark-") as temp_dir:
-        temp_path = Path(temp_dir)
+    temp_root = Path(tempfile.gettempdir()).resolve()
+    if args.compare_bytecode_cache and temp_root.is_relative_to(plugin_root):
+        raise SystemExit("the benchmark temporary directory must be outside the plugin")
+    with tempfile.TemporaryDirectory(prefix="hook-overhead-benchmark-", dir=temp_root) as temp_dir:
+        temp_path = Path(temp_dir).resolve()
         enabled_state = temp_path / "enabled.json"
         disabled_state = temp_path / "disabled.json"
         enabled_state.write_text('{"disabled":[]}\n', encoding="utf-8")
@@ -253,27 +365,41 @@ def main() -> int:
         )
         print(f"Bare Python startup median: {median_ms(startup_samples):.3f} ms")
 
-        for label, command in COMMANDS:
-            enabled, disabled, hook_samples = benchmark_command(
-                command,
-                hook_paths=hook_paths,
-                enabled_env=enabled_env,
-                disabled_env=disabled_env,
+        if args.compare_bytecode_cache:
+            benchmark_bytecode_cache(
+                plugin_root,
+                temp_path,
+                enabled_env,
+                disabled_env,
                 iterations=args.iterations,
                 warmups=args.warmups,
             )
-            paired_overhead = [
-                enabled_ns - disabled_ns
-                for enabled_ns, disabled_ns in zip(enabled, disabled, strict=True)
-            ]
+            return 0
+
+        for label, command in COMMANDS:
+            payload = command_payload(command)
+            samples = sample_parallel_sets(
+                payload=payload,
+                hook_paths=hook_paths,
+                arms={"enabled": enabled_env, "disabled": disabled_env},
+                iterations=args.iterations,
+                warmups=args.warmups,
+            )
+            hook_samples = benchmark_hooks(
+                payload=payload,
+                hook_paths=hook_paths,
+                enabled_env=enabled_env,
+                iterations=args.iterations,
+                warmups=args.warmups,
+            )
 
             print()
             print(f"Command ({label}): {command}")
-            print(f"  Enabled parallel set median: {median_ms(enabled):.3f} ms")
-            print(f"  Disabled parallel set median: {median_ms(disabled):.3f} ms")
+            print(f"  Enabled parallel set median: {median_ms(samples['enabled']):.3f} ms")
+            print(f"  Disabled parallel set median: {median_ms(samples['disabled']):.3f} ms")
             print(
                 "  Added gating overhead median (paired): "
-                f"{median_ms(paired_overhead):.3f} ms"
+                f"{paired_difference_ms(samples['enabled'], samples['disabled']):.3f} ms"
             )
             print("  Enabled per-hook medians:")
             for hook_name, _ in HOOKS:
