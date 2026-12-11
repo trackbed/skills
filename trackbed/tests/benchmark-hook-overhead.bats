@@ -75,8 +75,9 @@ write_test_hook() {
 	write_test_hook "block-rm-rf" "block-rm-rf.sh"
 	write_test_hook "confirm-review-responses" "confirm-review-responses.sh"
 	write_test_hook "guard-pr-create" "guard-pr-create.sh"
-	mkdir -p "$BENCHMARK_ROOT/scripts/lib"
 	cp "$HOOKS_DIR/auto-format.sh" "$BENCHMARK_ROOT/hooks/auto-format.sh"
+	cp "$HOOKS_DIR/lib/run_hook.py" "$BENCHMARK_ROOT/hooks/lib/run_hook.py"
+	cp -R "$HOOKS_DIR/lib/hook_runtime" "$BENCHMARK_ROOT/hooks/lib/"
 
 	run "$BENCHMARK_ROOT/scripts/benchmark-hook-overhead.sh" \
 		--iterations 1 \

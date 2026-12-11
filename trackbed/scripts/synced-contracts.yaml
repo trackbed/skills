@@ -2180,7 +2180,6 @@
         "warn_lines": 500,
         "baseline": {
           "trackbed/evals/skill-review/run-eval.js": 579,
-          "trackbed/hooks/auto-format.sh": 524,
           "trackbed/hooks/confirm-review-responses.sh": 758,
           "trackbed/hooks/lib/command_safety/commit.py": 645,
           "trackbed/hooks/lib/command_safety/prefix.py": 529,

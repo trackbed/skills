@@ -35,7 +35,7 @@ Use `/trackbed:hooks:toggle` to enable or disable hooks:
 
 State is stored in `${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/hook-state.json` by default, with `TRACKBED_HOOK_STATE_FILE` override support and legacy fallback to `hooks/hook-state.json`. When a hook is disabled, the hook script drains stdin before exiting to avoid broken-pipe errors if the runner is piping JSON input.
 
-The safety, update-check, usage-recording, and Conductor slash-command hooks start the Python hook runtime (`hooks/lib/run_hook.py`). It checks the toggle state before loading the handler. Without Python, the safety hooks use the Bash toggle check and block when enabled. The informational hooks print `{}`. The auto-format hook uses the Bash helpers for its toggle and path lookup.
+The hook launchers start the Python runtime (`hooks/lib/run_hook.py`), which checks the toggle state before loading the handler. Without Python, the safety hooks use the Bash toggle check and block when enabled. Auto-format and the other informational hooks print `{}`.
 
 The shared path resolver (`scripts/lib/trackbed-paths.sh`, and `hooks/lib/hook_runtime/core.py` in the Python runtime) uses the override when set. Otherwise it looks under `trackbed/` in `XDG_STATE_HOME` (or `XDG_CONFIG_HOME` for configuration), using the home default when the XDG variable is unset. An explicitly supplied plugin-local file can serve as a fallback. With no existing file, it returns the current default path. If both the XDG base and `HOME` are absent, only an override or existing explicit legacy file can resolve; it never invents a path under `/`.
 
@@ -170,7 +170,7 @@ Detection results are cached in `${XDG_CACHE_HOME:-$HOME/.cache}/claude-format` 
 
 To clear the default cache manually: `trash ~/.cache/claude-format`
 
-If you install or remove a global formatter binary after the first run, clear the cache manually unless one of the watched project config files also changed.
+The hook looks up formatter executables on each run, so installing or removing a global formatter takes effect immediately.
 
 Malformed cache data is ignored and replaced by a fresh detection result.
 

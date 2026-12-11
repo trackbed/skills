@@ -239,6 +239,9 @@
       "trackbed/scripts/lint_skill_contracts/skill_suites.py"
     ],
     "contract_only": {
+      "trackbed/hooks/lib/hook_runtime/auto_format.py": [
+        "trackbed/tests/auto-format.bats"
+      ],
       "trackbed/skills/pr:review-queue/scripts/review-queue.py": [
         "trackbed/tests/pr-review-queue.bats"
       ],

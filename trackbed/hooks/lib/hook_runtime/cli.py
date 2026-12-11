@@ -17,6 +17,7 @@ from .core import EMPTY_RESPONSE, emit, is_hook_enabled, read_input
 # Toggle name, as passed by the hook script and stored in hook-state.json,
 # mapped to the module in this package that implements the hook.
 HOOK_MODULES = {
+    "auto-format": "auto_format",
     "conductor-slash-command": "conductor_slash_command",
     "skill-usage-stats": "skill_usage_stats",
     "update-check": "update_check",
