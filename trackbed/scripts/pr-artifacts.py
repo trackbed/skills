@@ -42,13 +42,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from pr_staging import (  # noqa: E402
     StagingError,
     UnignoredSourceError,
-    fail_if_symlink_chain,
     load_manifest,
     manifest_location,
     open_run,
     reject_uncommitted_repo_file,
     relative_to_directory,
     resolve_repo_root,
+    slugify,
+    source_path,
+    split_source,
+    staged_file,
     write_manifest,
 )
 from review_process import noninteractive_environment, run_bounded  # noqa: E402
@@ -158,17 +161,6 @@ def artifact_type(path: Path, requested: str) -> str:
     return "plan" if requested == "plan" else types[0]
 
 
-def slugify(text: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-    return (slug[:40].strip("-")) or "artifact"
-
-
-def source_path(path_text: str) -> Path:
-    if not path_text or "\n" in path_text or "\x00" in path_text:
-        raise StagingError("artifact path must be one non-empty line")
-    return Path(path_text).expanduser().absolute()
-
-
 def check_source(repo_root: Path, source: Path, *, workflow: bool) -> None:
     reject_uncommitted_repo_file(repo_root, source, tracked_policy="reject" if workflow else "clean")
     if not workflow or source.is_symlink():
@@ -194,14 +186,11 @@ def command_add(args: argparse.Namespace, repo_root: Path, manifest: Path) -> di
     if len(entries) >= MAX_ARTIFACTS:
         raise StagingError(f"a Pull Request gets at most {MAX_ARTIFACTS} artifacts from one run")
 
-    if args.spec is not None:
-        if args.file is not None or args.name is not None:
-            raise StagingError("pass either --spec, or --file with an optional --name")
-        path_text, _separator, name_text = args.spec.partition("#")
-    else:
-        if args.file is None:
-            raise StagingError("pass --spec or --file")
-        path_text, name_text = args.file, args.name or ""
+    if args.spec is not None and (args.file is not None or args.name is not None):
+        raise StagingError("pass either --spec, or --file with an optional --name")
+    if args.spec is None and args.file is None:
+        raise StagingError("pass --spec or --file")
+    path_text, name_text = split_source(args.spec, args.file, args.name)
     source = source_path(path_text)
     workflow = args.source == "workflow"
     check_source(repo_root, source, workflow=workflow)
@@ -220,7 +209,7 @@ def command_add(args: argparse.Namespace, repo_root: Path, manifest: Path) -> di
     if any(entry.get("sha256") == digest for entry in entries):
         raise StagingError(f"{source.name} is already staged")
     index = max((int(entry["file"].split("-", 1)[0]) for entry in entries), default=0) + 1
-    file_name = f"{index:02d}-{slugify(name)}{source.suffix.lower()}"
+    file_name = f"{index:02d}-{slugify(name, 'artifact')}{source.suffix.lower()}"
     destination = manifest.parent / file_name
     if destination.exists():
         raise StagingError(f"{file_name} already exists in the run directory")
@@ -238,17 +227,6 @@ def command_add(args: argparse.Namespace, repo_root: Path, manifest: Path) -> di
     return entry
 
 
-def staged_file(repo_root: Path, manifest: Path, entry: Any, index: int) -> Path:
-    if not isinstance(entry, dict):
-        raise StagingError(f"entries[{index}] must be an object")
-    file_name = entry.get("file")
-    if not isinstance(file_name, str) or not FILE_NAME_PATTERN.fullmatch(file_name):
-        raise StagingError(f"entries[{index}].file is not a staged artifact name")
-    path = manifest.parent / file_name
-    fail_if_symlink_chain(path, repo_root)
-    return path
-
-
 def validated_documents(repo_root: Path, manifest: Path) -> tuple[dict[str, Any], list[str]]:
     """Return the manifest and each staged document's text, read once and checked again.
 
@@ -260,7 +238,7 @@ def validated_documents(repo_root: Path, manifest: Path) -> tuple[dict[str, Any]
         raise StagingError(f"a Pull Request gets at most {MAX_ARTIFACTS} artifacts from one run")
     texts: list[str] = []
     for index, entry in enumerate(payload["entries"]):
-        path = staged_file(repo_root, manifest, entry, index)
+        path = staged_file(repo_root, manifest, entry, index, FILE_NAME_PATTERN)
         text = read_document(path)
         name = entry.get("name")
         if not isinstance(name, str) or clean_name(name) != name:
@@ -286,7 +264,7 @@ def command_remove(args: argparse.Namespace, repo_root: Path, manifest: Path) ->
     index = matches[0]
     if entries[index].get("uploaded") or entries[index].get("unconfirmed"):
         raise StagingError(f"{args.name!r} was already sent to the Pull Request")
-    path = staged_file(repo_root, manifest, entries[index], index)
+    path = staged_file(repo_root, manifest, entries[index], index, FILE_NAME_PATTERN)
     del entries[index]
     write_manifest(manifest, payload)
     result = {"remaining": len(entries), "removed": args.name}
@@ -299,7 +277,8 @@ def command_remove(args: argparse.Namespace, repo_root: Path, manifest: Path) ->
 
 def command_show(args: argparse.Namespace, repo_root: Path, manifest: Path) -> dict[str, Any]:
     for spec in args.check_source:
-        source = source_path(spec.partition("#")[0])
+        path_text, _ = split_source(spec)
+        source = source_path(path_text)
         try:
             source.lstat()
         except (FileNotFoundError, NotADirectoryError):

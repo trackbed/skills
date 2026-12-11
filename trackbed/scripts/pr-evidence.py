@@ -42,8 +42,13 @@ from pr_staging import (  # noqa: E402
     manifest_location,
     open_run,
     reject_uncommitted_repo_file,
+    relative_to_directory,
     resolve_repo_root,
     sha256,
+    slugify,
+    source_path,
+    split_source,
+    staged_file,
     write_manifest,
 )
 
@@ -63,7 +68,7 @@ MAX_ALT_LENGTH = 200
 # directory itself, such as `.trackbed/pr-evidence/` or `.trackbed/pr-evidence/<run-id>/`,
 # names no local file and stays in the body.
 LEFTOVER_PATH_PATTERN = re.compile(r"\.trackbed/pr-evidence/[\w.-]*\w")
-FILE_NAME_PATTERN = re.compile(r"^[0-9]{2}-(before|after|other)-[a-z0-9-]{1,40}\.[a-z0-9]{3,4}$")
+FILE_NAME_PATTERN = re.compile(r"[0-9]{2}-(before|after|other)-[a-z0-9-]{1,40}\.[a-z0-9]{3,4}")
 # Markdown image or link targets and HTML src attributes that point into the evidence directory.
 REFERENCE_PATTERN = re.compile(
     r"(?P<image>!?)\[(?P<alt>[^\]\n]*)\]\((?P<md>\./\.trackbed/pr-evidence/[^)\s]+)\)"
@@ -133,11 +138,6 @@ def infer_role(name: str, alt: str) -> str:
     return "other"
 
 
-def slugify(text: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-    return (slug[:40].strip("-")) or "evidence"
-
-
 def reference_for(run_id: str, file_name: str) -> str:
     return f"./{EVIDENCE_DIR.as_posix()}/{run_id}/{file_name}"
 
@@ -194,25 +194,20 @@ def command_add(args: argparse.Namespace) -> dict[str, Any]:
     if len(entries) >= MAX_ATTACHMENTS:
         raise StagingError(f"gh attaches at most {MAX_ATTACHMENTS} files per Pull Request")
 
-    if args.spec is not None:
-        if args.file is not None:
-            raise StagingError("pass either --spec or --file, not both")
-        path_text, separator, alt_text = args.spec.partition("#")
-        if not separator:
-            alt_text = ""
-    else:
-        if args.file is None:
-            raise StagingError("pass --spec or --file")
-        path_text, alt_text = args.file, args.alt or ""
-    if not path_text or "\n" in path_text or "\x00" in path_text:
-        raise StagingError("attachment path must be one non-empty line")
-    source = Path(path_text).expanduser()
-    if not source.is_absolute():
-        source = Path.cwd() / source
-    source = Path(os.path.abspath(source))
+    if args.spec is not None and args.file is not None:
+        raise StagingError("pass either --spec or --file, not both")
+    if args.spec is None and args.file is None:
+        raise StagingError("pass --spec or --file")
+    path_text, alt_text = split_source(args.spec, args.file, args.alt)
+    source = source_path(path_text)
     if args.source == "reuse":
-        if source.is_relative_to(repo_root):
-            fail_if_symlink_chain(source, repo_root)
+        # Classify each link by its own directory before any later parent segments.
+        for component in (source, *source.parents):
+            if not component.is_symlink():
+                continue
+            link = component.parent.resolve() / component.name
+            if relative_to_directory(link, repo_root) is not None:
+                raise StagingError(f"{component} must not be a symlink")
         reject_uncommitted_repo_file(repo_root, source, tracked_policy="reject")
     kind, _size = check_media_file(source)
     if args.source == "user":
@@ -221,7 +216,7 @@ def command_add(args: argparse.Namespace) -> dict[str, Any]:
     alt = clean_alt(alt_text or source.stem.replace("-", " ").replace("_", " "))
     role = args.role if args.role != "auto" else infer_role(source.name, alt)
     run_id = manifest.parent.name
-    file_name = f"{len(entries) + 1:02d}-{role}-{slugify(alt)}{source.suffix.lower()}"
+    file_name = f"{len(entries) + 1:02d}-{role}-{slugify(alt, 'evidence')}{source.suffix.lower()}"
     destination = manifest.parent / file_name
     if destination.exists():
         raise StagingError(f"{file_name} already exists in the run directory")
@@ -252,19 +247,13 @@ def validated_entries(repo_root: Path, manifest: Path) -> list[dict[str, Any]]:
     run_id = manifest.parent.name
     entries: list[dict[str, Any]] = []
     for index, raw in enumerate(payload["entries"]):
-        if not isinstance(raw, dict):
-            raise StagingError(f"entries[{index}] must be an object")
-        file_name = raw.get("file")
-        if not isinstance(file_name, str) or not FILE_NAME_PATTERN.match(file_name):
-            raise StagingError(f"entries[{index}].file is not a staged evidence name")
-        path = manifest.parent / file_name
-        fail_if_symlink_chain(path, repo_root)
+        path = staged_file(repo_root, manifest, raw, index, FILE_NAME_PATTERN)
         kind, _size = check_media_file(path)
         if raw.get("kind") != kind or raw.get("role") not in ROLES or raw.get("source") not in SOURCES:
             raise StagingError(f"entries[{index}] has an invalid kind, role, or source")
         if raw.get("sha256") != sha256(path):
-            raise StagingError(f"{file_name} changed after it was staged")
-        if raw.get("ref") != reference_for(run_id, file_name):
+            raise StagingError(f"{path.name} changed after it was staged")
+        if raw.get("ref") != reference_for(run_id, path.name):
             raise StagingError(f"entries[{index}].ref does not match its file")
         entries.append({**raw, "alt": clean_alt(str(raw.get("alt", "")))})
     if len(entries) > MAX_ATTACHMENTS:

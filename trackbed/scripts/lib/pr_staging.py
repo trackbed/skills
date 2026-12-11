@@ -30,6 +30,25 @@ class UnignoredSourceError(StagingError):
     """Raised when the publication workflow would commit the source document."""
 
 
+def slugify(text: str, fallback: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug[:40].strip("-") or fallback
+
+
+def split_source(spec: str | None, file: str | None = None, label: str | None = None) -> tuple[str, str]:
+    if spec is None:
+        return file or "", label or ""
+    path, _, spec_label = spec.partition("#")
+    return path, spec_label
+
+
+def source_path(value: str) -> Path:
+    if not value or "\n" in value or "\x00" in value:
+        raise StagingError("source path must be one non-empty line")
+    # Keep parent segments so the filesystem can traverse them after following symlinks.
+    return Path(value).expanduser().absolute()
+
+
 def fail_if_symlink_chain(path: Path, stop: Path) -> None:
     current = path
     while True:
@@ -131,6 +150,17 @@ def load_manifest(manifest: Path, schema_version: int) -> dict[str, Any]:
     if not isinstance(payload.get("entries"), list):
         raise StagingError("manifest entries must be an array")
     return payload
+
+
+def staged_file(repo_root: Path, manifest: Path, entry: object, index: int, pattern: re.Pattern[str]) -> Path:
+    if not isinstance(entry, dict):
+        raise StagingError(f"entries[{index}] must be an object")
+    file_name = entry.get("file")
+    if not isinstance(file_name, str) or not pattern.fullmatch(file_name):
+        raise StagingError(f"entries[{index}].file is not a valid staged filename")
+    path = manifest.parent / file_name
+    fail_if_symlink_chain(path, repo_root)
+    return path
 
 
 def write_manifest(manifest: Path, payload: dict[str, Any]) -> None:
