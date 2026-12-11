@@ -8,6 +8,103 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 ## Unreleased
 
+## [1.4.0] - 2026-12-11
+
+### Added
+
+- Make ship runs publish only through pr:create (#1337)
+- Add a skill that prunes agent instructions (#1338)
+- Add the hindsight review skill (#1319)
+
+### Changed
+
+- Move auto-format to the Python runtime (#1407)
+- Share PR staging helpers (#1405)
+- Remove unused package-manager helper (#1402)
+- Share the live attempt lifecycle (#1403)
+- Split the issue reservation helper (#1404)
+- Port the reviewer queue to Python (#1401)
+- Type JSON in PR workflow scripts (#1400)
+- Type JSON in Showtime and suggest-next (#1399)
+- Remove test-only linter entry points (#1397)
+- Type shared GitHub JSON readers (#1398)
+- Move skill references to their owners (#1396)
+- Move visual evidence image helper (#1395)
+- Finish sharing scope collection (#1393)
+- **BREAKING:** Remove the --to option (#1394)
+- Separate replay state and commit selection (#1386)
+- Share object ID validation (#1389)
+- Centralize the review-diff collector check (#1382)
+- Move preflight details into references (#1381)
+- Centralize marketplace ownership checks (#1383)
+- Share overview update guidance (#1387)
+- Make base resolution JSON-only (#1388)
+- Call the shared plan archive validator (#1384)
+- Narrow validated string IDs (#1380)
+- Record Python startup benchmarks (#1379)
+- Move risk helpers into the scripts library (#1372)
+- Lift features out of report startup (#1378)
+- Consolidate workflow artifact metadata (#1377)
+- Share reviewer rules and tree checks (#1376)
+- Share changed-file discovery (#1375)
+- Split skill usage scanning and reporting (#1373)
+- Split docs site page rendering (#1366)
+- Generate protected report patterns (#1368)
+- Share the inline ADR offer (#1367)
+- Use the risk classifier for lockfiles (#1365)
+- Move the run-state record guard (#1363)
+- Separate rollback from error reporting (#1362)
+- Remove the linter-only frontmatter parser (#1361)
+- Share JSON base resolution across skills (#1360)
+- Share the JSONL reader and record guards (#1354)
+- Share the remaining atomic file writes (#1357)
+- Share frontmatter field names (#1352)
+- Split plan archive validation by kind (#1355)
+- Clarify Windows installation support (#1343)
+- Split base lookup and rewrite setup (#1339)
+- Remove unused parser entry points (#1344)
+- Share atomic file writes (#1340)
+- Centralize Markdown rewriting (#1345)
+- Share Work Context profiles across skills (#1346)
+- Skip Node for payloads without skill markers (#1341)
+- Share inline page helpers (#1336)
+
+### Fixed
+
+- Extract the user's own prompt (#1391)
+- **BREAKING:** Unify CI check classification (#1390)
+- **BREAKING:** Require a caller-supplied diff base (#1385)
+- Share JSON actions for Git rewrites (#1370)
+- Remove module-wide mypy error suppressions (#1371)
+- Check shared review instructions (#1374)
+- Keep stack-context failures in the helper (#1369)
+- Name files in converter JSON parse errors (#1364)
+- Honor remote-qualified workbench branches (#1359)
+- Escape control bytes in shell JSON (#1356)
+- Share the rule for handled audit findings (#1358)
+- Validate plugin eval results (#1353)
+- Recover interrupted plan status transitions (#1351)
+- Keep settled findings settled on reruns (#1349)
+- Stop rewrites during unfinished operations (#1347)
+- Fetch complete review feedback through one helper (#1350)
+- Reject invalid usage and transcript options (#1348)
+- Accept SHA-256 commit IDs in PR preflight (#1342)
+- Remove duplicate skill namespace (#1330)
+- Unify paginated review thread status (#1335)
+- Bound rewrite network calls (#1325)
+- Validate shipped frontmatter values (#1333)
+- Align Node.js and Python runtime requirements (#1328)
+- Honor configured SSH in template discovery (#1329)
+- Reserve IDs for every issue creator (#1332)
+- Match protected report names at any depth (#1334)
+- Validate runtime packaging against a manifest (#1327)
+- Support SHA-256 in commit recreation (#1326)
+- Read risk policy from the default branch (#1323)
+- Share the tracker schema and lint all five status legends (#1321)
+- Preserve local SIW trackers during cleanup (#1320)
+- Honor configured SSH for publishing (#1324)
+- Preserve live resumable fan-out runs (#1322)
+
 ## [1.3.0] - 2026-12-02
 
 ### Added
@@ -1493,6 +1590,7 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 - Preserve skill resources in conversion (#222)
 
+[1.4.0]: https://github.com/trackbed/skills/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/trackbed/skills/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/trackbed/skills/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/trackbed/skills/compare/v1.2.0...v1.2.1
