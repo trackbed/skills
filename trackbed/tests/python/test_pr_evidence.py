@@ -143,7 +143,10 @@ class PrEvidenceTest(unittest.TestCase):
         context.mkdir()
         (self.repo / ".gitignore").write_text("/.context/\n", encoding="utf-8")
         image = self.media("after.png", directory=context)
-        result = self.add("--file", str(image), "--alt", "After: settings", "--source", "reuse")
+        alias = self.repo.parent / "capture-alias"
+        alias.symlink_to(self.outside, target_is_directory=True)
+        source = alias / ".." / image.relative_to(self.repo.parent)
+        result = self.add("--file", str(source), "--alt", "After: settings", "--source", "reuse")
         self.assertEqual(result.returncode, 0, result.stderr)
         ref = json.loads(result.stdout)["ref"]
         image.unlink()
@@ -158,8 +161,26 @@ class PrEvidenceTest(unittest.TestCase):
         self.assertIn("has local changes", self.add("--file", str(source), "--source", "reuse").stderr)
         (self.repo / "indirect").symlink_to(self.outside, target_is_directory=True)
         self.media("external.png")
-        indirect = self.repo / "indirect" / "external.png"
-        self.assertIn("symlink", self.add("--file", str(indirect), "--source", "reuse").stderr)
+        for workspace in (self.repo, self.outside / ".." / self.repo.name):
+            indirect = workspace / "indirect" / "external.png"
+            with self.subTest(path=indirect):
+                self.assertIn("symlink", self.add("--file", str(indirect), "--source", "reuse").stderr)
+
+    def test_reuse_accepts_external_evidence_reached_through_parent_segments(self) -> None:
+        image = self.media("after.png")
+        nested = self.outside / "nested"
+        nested.mkdir()
+        alias = self.repo.parent / "capture-alias"
+        alias.symlink_to(nested, target_is_directory=True)
+        external_checkout_name = self.outside / self.repo.name
+        external_checkout_name.mkdir()
+        (external_checkout_name / "captures").symlink_to(self.outside, target_is_directory=True)
+        source = alias / ".." / self.repo.name / "captures" / image.name
+
+        result = self.add("--file", str(source), "--source", "reuse")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        staged = self.repo / json.loads(result.stdout)["ref"]
+        self.assertEqual(staged.read_bytes(), image.read_bytes())
 
     def test_add_rejects_an_untracked_file_inside_the_repository(self) -> None:
         source = self.media("after.png", directory=self.repo)
@@ -172,6 +193,20 @@ class PrEvidenceTest(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.repo), "add", "after.png"], check=True)
         result = self.add("--spec", f"{source}#After", "--source", "user")
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_add_preserves_parent_traversal_after_a_symlinked_directory(self) -> None:
+        target = self.outside / "target"
+        nested = target / "nested"
+        nested.mkdir(parents=True)
+        link = self.outside / "link"
+        link.symlink_to(nested, target_is_directory=True)
+        source = self.media("after.png", content=PNG + b"intended", directory=target)
+        self.media(source.name, content=PNG + b"different")
+
+        result = self.add("--file", str(link / ".." / source.name), "--source", "user")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        staged = self.repo / json.loads(result.stdout)["ref"]
+        self.assertEqual(staged.read_bytes(), source.read_bytes())
 
     def test_add_rejects_mismatched_content_unsupported_types_and_symlinks(self) -> None:
         fake = self.media("after.png", content=b"API_KEY=secret\n")
