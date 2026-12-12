@@ -18,6 +18,7 @@ from .registry_types import Registry
 from .schema import load_contract_schema
 
 LABEL = "component catalog"
+INVALID_CATALOG_SECTION = f"{LABEL}: component_catalog must be an object"
 DEFAULT_CATALOG_PATH = "trackbed/docs/component-catalog.json"
 DEFAULT_GENERATOR = "trackbed/scripts/generate-component-reference.py"
 DEFAULT_CANONICAL_REFERENCE = "README.md"
@@ -107,7 +108,7 @@ def component_catalog_document(
 ) -> dict[str, Any] | None:
     config = registry["component_catalog"]
     if not isinstance(config, dict):
-        failures.append(f"{LABEL}: component_catalog must be an object")
+        failures.append(INVALID_CATALOG_SECTION)
         return None
     relative = catalog_relative_path(config)
     missing = missing_sync_configs(registry)
@@ -149,9 +150,11 @@ def render_component_catalog(
 
     Returns ``(None, None, [])`` when the registry does not configure a catalog.
     """
-    config = registry.get("component_catalog")
-    if not isinstance(config, dict):
+    if "component_catalog" not in registry:
         return None, None, []
+    config = registry["component_catalog"]
+    if not isinstance(config, dict):
+        return None, None, [INVALID_CATALOG_SECTION]
 
     failures: list[str] = []
     if schema is None:
@@ -171,6 +174,7 @@ def check_component_catalog_drift(
 ) -> None:
     relative, rendered, render_failures = render_component_catalog(root, registry, schema)
     if relative is None:
+        failures.extend(render_failures)
         return
     if rendered is None:
         # Component source metadata diagnostics belong to the README sync checks,

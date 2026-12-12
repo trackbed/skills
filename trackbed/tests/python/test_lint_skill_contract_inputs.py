@@ -29,6 +29,19 @@ from lint_skill_contracts.readme import check_readme_skill_sync, render_readme_c
 
 
 class RegistrySectionTest(unittest.TestCase):
+    def test_bad_catalog_section_is_reported_alongside_other_failures(self) -> None:
+        for value in ("wrong", None):
+            with self.subTest(component_catalog=value):
+                context = LintContext(
+                    root=Path("/unused"),
+                    registry={"component_catalog": value, "hooks_json": "wrong"},
+                    schema={},
+                )
+                self.assertEqual(
+                    run_checks(context).failures,
+                    ["hooks_json must be an object", "component catalog: component_catalog must be an object"],
+                )
+
     def test_bad_sections_report_their_names_and_leave_other_checks_running(self) -> None:
         context = LintContext(
             root=Path("/unused"),
