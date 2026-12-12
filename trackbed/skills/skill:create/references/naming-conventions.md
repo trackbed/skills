@@ -27,7 +27,7 @@ For a shipped Trackbed skill, use exactly these two segments unless an accepted 
 | `discovery` | Requirements gathering | `discovery:interview` |
 | `hooks` | Plugin hook management | `hooks:toggle` |
 | `verify` | Verification, testing | `verify:run` |
-| `workflow` | Workflow procedures and artifact management | `workflow:wizard`, `workflow:cleanup-artifacts` |
+| `workflow` | Workflow procedures and artifact management | `workflow:suggest-next`, `workflow:cleanup-artifacts` |
 | `session` | Session lifecycle | `session:search` |
 | `skill` | Plugin skill tooling | `skill:create` |
 

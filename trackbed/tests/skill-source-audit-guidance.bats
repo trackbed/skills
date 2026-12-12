@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
 	cd "$BATS_TEST_DIRNAME/../.."
 }
@@ -7,6 +9,7 @@ setup() {
 SKILL=".agents/skills/trackbed:skill:audit-sources/SKILL.md"
 NORMALIZATION_RULES=".agents/skills/trackbed:skill:audit-sources/references/normalization-rules.md"
 REPORT_TEMPLATE=".agents/skills/trackbed:skill:audit-sources/references/report-template.md"
+COMPARISON_PROMPT=".agents/skills/trackbed:skill:audit-sources/references/comparison-prompt.md"
 
 @test "source audit routes raw source code through lossless plain-text normalization" {
 	grep -qF 'Use `--type markdown` as the lossless plain-text mode' "$SKILL"
@@ -44,4 +47,11 @@ REPORT_TEMPLATE=".agents/skills/trackbed:skill:audit-sources/references/report-t
 	grep -qF 'Any nonzero exit is a source error: record the helper' "$SKILL"
 	grep -qF '| `github-directory` |' "$NORMALIZATION_RULES"
 	grep -qF '**Directory files:**' "$REPORT_TEMPLATE"
+}
+
+@test "source audit includes reviewer files named in source rationales" {
+	assert_required_text "$COMPARISON_PROMPT" 'Include any `trackbed/agents/<name>.md` file explicitly named in the current entry'
+	assert_required_text "$COMPARISON_PROMPT" 'the agent files named in the source rationale'
+	assert_required_text 'trackbed/skills/pr:code-review/references/sources.yaml' '`trackbed/agents/performance-oracle.md`'
+	assert_required_text 'trackbed/skills/pr:product-review/references/sources.yaml' '`trackbed/agents/product-reviewer.md`'
 }

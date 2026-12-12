@@ -70,7 +70,6 @@
   "siw-transfer-to-linear-guidance.bats": 16,
   "skill-create-guidance.bats": 40,
   "skill-source-audit-guidance.bats": 23,
-  "solution-note-guidance.bats": 27,
   "spec-audit-guidance.bats": 65,
   "stacked-pr-review-guidance.bats": 36,
   "strategy-reader-guidance.bats": 37,

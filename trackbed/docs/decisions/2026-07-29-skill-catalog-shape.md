@@ -272,6 +272,15 @@ The maintainer's explicit removal request waives the normal deprecation and addi
 
 All three source manifests recorded inspiration only, so no notice retires with them. The `docs` domain keeps six skills. Removing these public commands is a breaking migration and must ship in the next major release, v2.0.0.
 
+Removal decision update (2026-12-12): the maintainer requested immediate removal of five public commands, waiving the usual deprecation and additional quarter of observation. This is a breaking change for the next major release, v2.0.0. No other shipped skill invokes these commands. The local 30-day and 90-day reports both show zero recognized invocations of each, but both cover only December 3–7 (294 recognized events, two unrecognized). That short window cannot establish sustained disuse.
+
+- `trackbed:learn:verify-understanding` and `trackbed:docs:solution-note` become direct requests. The practice audit recommends predicting an edge case before checking the code and recording a hard-to-rediscover fix when a check cannot capture the lesson. The quiz log and note refresh workflow retire. Artifact cleanup still recognizes old checklists.
+- `trackbed:product:design-critic` overlaps the product reviewer's checks for hierarchy, trust, and the user's goal. The reviewer now checks recovery from partial or interrupted actions. Concept and screenshot critiques remain direct requests.
+- `trackbed:workflow:wizard` generated a separate script for the user to run. The read-only setup report now gives a manual check and an expected result for integrations. The Bash template and credential-writing helpers retire.
+- `trackbed:code:optimize` required a separate experiment harness, isolated worktrees, and a recovery protocol. The performance reviewer keeps advice on baseline variation and correctness checks. It does not run experiments or spend a judge budget.
+
+The copied wizard template and optimization helpers leave with their bundled notices. The surviving guidance uses original prose and records its inspiration in the consuming skills' source manifests.
+
 ### Overlapping skills
 
 | Case | 30-day use | 90-day use | Verdict under this policy | Reason |
@@ -306,7 +315,7 @@ All three source manifests recorded inspiration only, so no notice retires with 
 | `ci` — `kramme:ci:design-pipeline` | 0 | 0 | repository maintainers | 2026-10-12 | Remove (approved 2026-10-12). Pipeline design becomes an ordinary agent request; the accelerated-removal exception is documented above. |
 | `deps` — `trackbed:deps:audit` | 0 | 0 | repository maintainers | 2027-01-21 | Observe (reviewed 2026-10-21). `trackbed:code:audit-security`, `trackbed:code:harden-security`, and `trackbed:code:migrate` route dependency audits to it, but it still has no recorded use or owner case; a second zero-use review without one makes it a removal or merge candidate. |
 | `hooks` — `trackbed:hooks:toggle` | 0 | 0 | repository maintainers | 2027-01-21 | Keep (reviewed 2026-10-21). Hook toggling has no recorded use, but every hook honors its toggle and Codex hook packaging requires the skill. |
-| `learn` — `trackbed:learn:verify-understanding` | 0 | 0 | repository maintainers | 2027-01-21 | Observe (reviewed 2026-10-21). Its 2 recorded invocations predate the current log, which shows none, and no shipped skill invokes it. |
+| `learn` — `trackbed:learn:verify-understanding` | 0 | 0 | repository maintainers | 2026-12-12 | Remove (approved 2026-12-12). The practice audit keeps the self-check. The `learn` domain retires. |
 | `nx` — `kramme:nx:setup-portless` | 0 | 0 | repository maintainers | 2026-10-21 | Remove (approved 2026-10-21). Portless and Nx target setup become ordinary agent requests; the accelerated-removal exception is documented above. |
 | `prototype` — `kramme:prototype` | 0 | 0 | repository maintainers | 2026-10-12 | Remove (approved 2026-10-12). Request bounded throwaway experiments directly; Wayfinder retains its human-led prototype ticket type. |
 | `research` — `trackbed:research` | 0 | 0 | repository maintainers | 2027-01-21 | Observe (reviewed 2026-10-21). Introduced on 2026-07-09 with no recorded use; it remains the cited-research route, and Wayfinder research tickets invoke it. |
@@ -315,7 +324,7 @@ All three source manifests recorded inspiration only, so no notice retires with 
 | `test` — `trackbed:test:audit` | 0 | 0 | repository maintainers | 2026-11-13 | Keep provisionally through its first quarterly review. It was introduced on 2026-08-13, became the domain's only skill on 2026-10-10, and has no recorded use or consumer. |
 | `text` — `trackbed:text:clarify` | 66 | 66 | repository maintainers | 2027-01-27 | Keep (merged 2026-10-27). Counts combine clarify's 18 and the merged humanize skill's 48 invocations. The Linear and GitHub review workflows call it through the Skill tool for reader-focused rewrites and, with `--humanize`, AI-pattern cleanup. |
 | `visual` — `trackbed:visual:explain` | 8 | 8 | repository maintainers | 2027-02-10 | Keep (reviewed 2026-11-10). A singleton since the 2026-11-10 removal of `trackbed:visual:check-slop`; all 8 invocations came through the Skill tool, `trackbed:deps:audit` routes its visual report option to it, and the domain classifies visual output that no other domain names. |
-| `workflow` — `trackbed:workflow:wizard` | 0 | 0 | repository maintainers | 2027-01-21 | Observe (reviewed 2026-10-21). Introduced on 2026-07-08 with no recorded use or consumer; it produces a distinct human-run procedure artifact, and the domain is also the recorded home for artifact cleanup. Since 2026-10-27 it also holds `trackbed:workflow:cleanup-artifacts`. |
+| `workflow` — `trackbed:workflow:wizard` | 0 | 0 | repository maintainers | 2026-12-12 | Remove (approved 2026-12-12). Setup keeps manual verification guidance. Workflow retains artifact cleanup and next-step suggestions. |
 | `workflow-artifacts` — `kramme:workflow-artifacts:cleanup` | 20 | 20 | repository maintainers | 2026-10-27 | Rehomed as `trackbed:workflow:cleanup-artifacts` (2026-10-27). The existing `workflow` domain classifies artifact cleanup, so the dedicated prefix added no routing information. |
 
 ### Naming outliers

@@ -706,6 +706,7 @@ test("record maps Claude Code plugin skill names to frontmatter names", async (t
     skill("trackbed:pr-create"),
     { prompt: "/trackbed:qa smoke the cart" },
     skill("trackbed:not-a-real-skill"),
+    skill("trackbed:learn-verify-understanding"),
     { prompt: "/kramme-verify-run before the push" },
     skill("trackbed:setup"),
   ]) {
@@ -730,6 +731,7 @@ test("record maps Claude Code plugin skill names to frontmatter names", async (t
       ["trackbed:pr:create", undefined, "tool"],
       ["trackbed:qa", undefined, "explicit"],
       [undefined, "trackbed:not-a-real-skill", "tool"],
+      [undefined, "trackbed:learn-verify-understanding", "tool"],
       ["trackbed:verify:run", undefined, "explicit"],
       ["trackbed:setup", undefined, "tool"],
     ],
@@ -1066,6 +1068,58 @@ test("scan counts Claude Code command-name transcript records", async (t) => {
   assert.deepEqual(
     summary.map((row) => [row.skill, row.total]),
     [["trackbed:qa", 1]],
+  );
+});
+
+test("scan preserves flattened names of retired skills in historical transcripts", async (t) => {
+  const root = await tempDir(t);
+  const claude = path.join(root, "session.jsonl");
+  const codex = path.join(root, "rollout.jsonl");
+  const retired = [
+    "code:optimize",
+    "docs:solution-note",
+    "learn:verify-understanding",
+    "product:design-critic",
+    "workflow:wizard",
+  ];
+  await writeUsageLines(
+    claude,
+    [...retired, "workflow:nonexistent-skill"].map((name) => ({
+      type: "user",
+      session_id: "old-claude-session",
+      message: {
+        content: `<command-name>/trackbed:${name.replaceAll(":", "-")}</command-name>`,
+      },
+    })),
+  );
+  await writeUsageLines(codex, [
+    {
+      type: "session_meta",
+      payload: { id: "old-codex-session", source: "cli" },
+    },
+    {
+      type: "response_item",
+      payload: {
+        type: "message",
+        role: "user",
+        content: [{ type: "input_text", text: "$trackbed:code-optimize" }],
+      },
+    },
+  ]);
+
+  const result = runUsage(["scan", claude, codex, "--json"]);
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  const summary = /** @type {Array<{ skill: string, total: number }>} */ (
+    JSON.parse(result.stdout)
+  );
+  assert.deepEqual(
+    new Map(summary.map((row) => [row.skill, row.total])),
+    new Map(
+      retired.map((name) => [
+        `trackbed:${name}`,
+        name === "code:optimize" ? 2 : 1,
+      ]),
+    ),
   );
 });
 

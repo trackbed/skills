@@ -1736,20 +1736,6 @@
       ]
     },
     {
-      "name": "code-optimize-shell-permission",
-      "path": "trackbed/skills/code:optimize/SKILL.md",
-      "contains": ["permissions:", "  - shell"]
-    },
-    {
-      "name": "code-optimize-source-manifest",
-      "path": "trackbed/skills/code:optimize/references/sources.yaml",
-      "contains": [
-        "compound-ce-optimize",
-        "ce-optimize",
-        "6f9ab03a031c054a8046659926251fb6c149269f"
-      ]
-    },
-    {
       "name": "pr-plan-generation-artifact-shape",
       "path": "trackbed/skills/code:breakdown-findings/SKILL.md",
       "frontmatter": {
@@ -1933,7 +1919,6 @@
       "trackbed:code:harden-security": "Apply secure defaults when code handles untrusted input, authentication, sessions, dependencies, or personal data.",
       "trackbed:code:learn-from-fixes": "Read a window of merged bug fixes and name the from-scratch architecture decisions or feature adjustments that would have prevented them. Read-only.",
       "trackbed:code:migrate": "(experimental) Plan and run framework or library version upgrades, such as Angular, React, or Node, in phases with verification gates.",
-      "trackbed:code:optimize": "(experimental) Run repeatable, metric-driven optimization experiments when a measurable outcome needs variants instead of guess-and-check.",
       "trackbed:code:outside-view": "Rate a codebase with unprimed raters to surface unknown-unknown quality problems, especially in AI-engineered code.",
       "trackbed:code:plan-to-pr": "Implement one self-contained `PR_PLAN_*.md` on a fresh branch, then review, verify, and optionally ship it as a PR.",
       "trackbed:code:prune-instructions": "Turn enforceable agent rules into checks, then delete instruction text that a pre-registered, blinded ablation eval shows does not help.",
@@ -1952,14 +1937,12 @@
       "trackbed:docs:adr": "Write an Architecture Decision Record for a significant, long-lived decision, following the project's existing ADR format.",
       "trackbed:docs:feature-spec": "Write a lightweight PRD-style feature spec before coding, for features that need written alignment but not the full SIW workflow.",
       "trackbed:docs:review": "Review one Markdown document, such as a plan, proposal, or README draft, and get a verdict with severity-ordered findings.",
-      "trackbed:docs:solution-note": "Record a solved problem in `docs/solutions/` after a fix, migration, or lesson; `--refresh` audits existing notes against the code.",
       "trackbed:docs:track-rejected-enhancements": "(experimental) Record rejected enhancement ideas in `.out-of-scope/` and check new requests against them.",
       "trackbed:docs:ubiquitous-language": "Extract a DDD-style glossary of domain terms from the conversation into `UBIQUITOUS_LANGUAGE.md`, flagging ambiguous terms.",
       "trackbed:git:commit-message": "Write commit messages that follow the repository's commit convention, with names-only secret and stray-file checks and AI-attribution rules.",
       "trackbed:git:fixup": "Fold unstaged changes into the commits they belong to on the current branch, validate, and autosquash.",
       "trackbed:git:recreate-commits": "Rewrite unpublished branch history into narrative commits behind a backup ref, unattended unless `--manual`. Not for merged or shared branches.",
       "trackbed:hooks:toggle": "Enable, disable, list, or reset this plugin's hooks.",
-      "trackbed:learn:verify-understanding": "Confirm that you understand a PR, feature, spec, or other topic through questions and a checklist before calling it done.",
       "trackbed:linear:backlog-refine": "Grade a Linear team's open backlog and propose completing, cancelling, merging, splitting, or rewriting issues. Read-only unless `--apply`.",
       "trackbed:linear:breakdown-findings": "Turn reviewed audit, review, scan, or QA findings into coordinated, PR-sized Linear issues.",
       "trackbed:linear:issue-define": "Create or improve a Linear issue that fits one PR; larger work becomes a parent with sub-issues. `--auto` drafts from rough input.",
@@ -1988,7 +1971,6 @@
       "trackbed:pr:triage-risk": "Decide how much review the branch needs: a low, medium, or high risk tier and the review commands to run. Read-only.",
       "trackbed:pr:walkthrough": "Generate a visual HTML walkthrough of a branch or PR; `--report` produces a shareable before/after architecture report.",
       "trackbed:product:describe-behavior": "Document how an existing product behaves from the user's perspective, grounded in code, tests, and the running app.",
-      "trackbed:product:design-critic": "(experimental) Critique product UI and UX, including flows, hierarchy, trust, and jobs-to-be-done, rather than visual polish alone.",
       "trackbed:product:prd": "Write a PRD after prototyping that records which candidate ships and why, how success is measured, and when to roll back; log results after launch.",
       "trackbed:product:review": "(experimental) Review a live product across flows for navigation, discoverability, onboarding, consistency, dead ends, and trust.",
       "trackbed:product:strategy": "Create or update `STRATEGY.md`, a concise product anchor covering problem, users, metrics, active tracks, and non-goals.",
@@ -2011,8 +1993,7 @@
       "trackbed:visual:decisions": "Gather what needs your decision, from a report, a plan, or what it finds open itself, into an offline HTML walkthrough where you record your choices.",
       "trackbed:visual:explain": "Generate a self-contained HTML page that explains a system, change, plan, or data visually; `--onboarding` builds a codebase guide.",
       "trackbed:workflow:cleanup-artifacts": "Delete disposable workflow artifacts such as review, audit, and QA reports, plans, and diagrams; `--siw` retires the `siw/` workspace.",
-      "trackbed:workflow:suggest-next": "Suggest at most three trackbed commands for a task or for the artifacts in your workspace, read from the installed skills. Read-only.",
-      "trackbed:workflow:wizard": "Generate an interactive Bash wizard for manual procedures such as third-party setup, one-off migrations, or CI secrets."
+      "trackbed:workflow:suggest-next": "Suggest at most three trackbed commands for a task or for the artifacts in your workspace, read from the installed skills. Read-only."
     }
   },
   "readme_agent_sync": {
@@ -2064,7 +2045,6 @@
     "inventory": "trackbed/config/coverage-production-sources.json",
     "mechanical_only": [
       "trackbed/skills/docs:ubiquitous-language/SKILL.md",
-      "trackbed/skills/product:design-critic/SKILL.md",
       "trackbed/skills/product:strategy/SKILL.md",
       "trackbed/skills/product:validate-demand/SKILL.md",
       "trackbed/skills/research/SKILL.md"

@@ -218,6 +218,7 @@ After the primary action completes, is the user in a good state?
 
 - Success feedback is clear and confirms what happened
 - The user knows what to do next after completing the action
+- If an action is interrupted, partially succeeds, or loses authorization, the user can tell what took effect and which steps are safe to retry without duplicating work
 - The resulting state is navigable (not a dead end)
 - Related workflows are not broken by the completed action
 

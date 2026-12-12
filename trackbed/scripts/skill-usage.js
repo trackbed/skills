@@ -35,6 +35,13 @@ const LEGACY_SKILL_PREFIX = "kramme:";
 const LEGACY_HYPHENATED_SKILL_PREFIX = "kramme-";
 const PLUGIN_ROOT = path.join(__dirname, "..");
 const SKILLS_DIR = path.join(PLUGIN_ROOT, "skills");
+const RETIRED_SKILL_ALIASES = new Map([
+  ["code-optimize", "code:optimize"],
+  ["docs-solution-note", "docs:solution-note"],
+  ["learn-verify-understanding", "learn:verify-understanding"],
+  ["product-design-critic", "product:design-critic"],
+  ["workflow-wizard", "workflow:wizard"],
+]);
 const SKILL_NAME_PATTERN = `((?:${PLUGIN_SKILL_PREFIX}|(?:${LEGACY_PLUGIN_PREFIX})?kramme[:-])[A-Za-z0-9:_-]+)`;
 const SLASH_SKILL_PATTERN = new RegExp(
   String.raw`(?:^|\s|>)/${SKILL_NAME_PATTERN}`,
@@ -506,24 +513,24 @@ function hasSkillToolShape(toolInput) {
   );
 }
 
-/** @param {unknown} text @returns {string[]} */
-function extractSlashSkillNames(text) {
+/** @param {unknown} text @param {boolean} [includeRetired] @returns {string[]} */
+function extractSlashSkillNames(text, includeRetired = false) {
   if (typeof text !== "string") return [];
   /** @type {string[]} */
   const names = [];
   for (const match of text.matchAll(SLASH_SKILL_PATTERN)) {
-    const name = canonicalSkillName(match[1]);
+    const name = canonicalSkillName(match[1], includeRetired);
     if (name) names.push(name);
   }
   return names;
 }
 
-/** @param {string} text @returns {string[]} */
-function extractCodexSkillNames(text) {
+/** @param {string} text @param {boolean} [includeRetired] @returns {string[]} */
+function extractCodexSkillNames(text, includeRetired = false) {
   /** @type {string[]} */
   const names = [];
   for (const match of text.matchAll(CODEX_SKILL_PATTERN)) {
-    const name = canonicalSkillName(match[1]);
+    const name = canonicalSkillName(match[1], includeRetired);
     if (name) names.push(name);
   }
   return names;
@@ -538,12 +545,13 @@ function extractDirectSkillName(text) {
 
 /**
  * Maps a matched skill spelling to its `trackbed:<frontmatter name>` form.
- * Colon-separated names are recorded as typed; hyphenated names are only
- * trusted when they match a skill shipped next to this script.
+ * Colon-separated names are recorded as typed. Hyphenated names resolve
+ * against shipped skills, with retired aliases available for transcript scans.
  * @param {string} raw
+ * @param {boolean} [includeRetired]
  * @returns {string | null}
  */
-function canonicalSkillName(raw) {
+function canonicalSkillName(raw, includeRetired = false) {
   let name;
   if (raw.startsWith(PLUGIN_SKILL_PREFIX)) {
     name = raw.slice(PLUGIN_SKILL_PREFIX.length);
@@ -567,7 +575,9 @@ function canonicalSkillName(raw) {
       resolveSkillFolder = () => null;
     }
   }
-  const owner = resolveSkillFolder(name)?.name;
+  const owner =
+    resolveSkillFolder(name)?.name ??
+    (includeRetired ? RETIRED_SKILL_ALIASES.get(name) : undefined);
   return owner ? `${PLUGIN_SKILL_PREFIX}${owner}` : null;
 }
 
@@ -700,9 +710,10 @@ async function report(parsed) {
   applyStrictMode(parsed.strict, result.diagnostics);
 }
 
+/** @type {import("./lib/skill-usage-scan").SkillMatchers} */
 const scanSkillMatchers = {
-  extractSlashSkillNames,
-  extractCodexSkillNames,
+  extractSlashSkillNames: (text) => extractSlashSkillNames(text, true),
+  extractCodexSkillNames: (text) => extractCodexSkillNames(text, true),
 };
 
 /** @param {ParsedArgs} parsed */
