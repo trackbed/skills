@@ -59,7 +59,7 @@ SHELLCHECK_FILES = \
 	evals/_lib/*.sh \
 	evals/*/*/scaffold.sh \
 	skills/*/scripts/*.sh \
-	skills/*/assets/*.sh \
+	$(wildcard skills/*/assets/*.sh) \
 	tests/run-tests.sh \
 	$(wildcard tests/test_helper/*.bash tests/test_helper/*.sh) \
 	tests/test_helper/mocks/codex \

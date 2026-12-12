@@ -650,6 +650,21 @@ SH
   [[ "$output" == *"repo with spaces/.venv/bin/shellcheck"* ]] || false
 }
 
+@test "lint-shell includes skill shell assets only when present" {
+  setup_makefile_contract_repo
+  local plugin_dir="$MAKEFILE_CONTRACT_REPO/plugin"
+
+  run make -C "$plugin_dir" --no-print-directory --dry-run lint-shell
+  [ "$status" -eq 0 ]
+  [[ "$output" != *'skills/*/assets/*.sh'* ]] || false
+
+  mkdir -p "$plugin_dir/skills/example/assets"
+  touch "$plugin_dir/skills/example/assets/template.sh"
+  run make -C "$plugin_dir" --no-print-directory --dry-run lint-shell
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'skills/example/assets/template.sh'* ]] || false
+}
+
 @test "test-python discovers repository and maintenance tests" {
   run make -C "$BATS_TEST_DIRNAME/.." --no-print-directory --dry-run test-python
 
