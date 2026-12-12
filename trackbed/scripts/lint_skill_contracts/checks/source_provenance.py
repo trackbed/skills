@@ -101,6 +101,9 @@ def check_source_provenance(context: LintContext) -> CheckResult:
     config = context.registry.get("source_provenance")
     if not config:
         return result
+    if not isinstance(config, dict):
+        result.failures.append("source_provenance must be an object")
+        return result
 
     manifest_glob = config.get("manifest_glob", "trackbed/skills/*/references/sources.yaml")
     snapshot_globs = config.get(

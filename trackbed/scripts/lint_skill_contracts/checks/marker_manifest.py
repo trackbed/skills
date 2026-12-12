@@ -75,6 +75,9 @@ def check_marker_manifests(context: LintContext) -> CheckResult:
     config = context.registry.get("marker_implies_manifest")
     if not config:
         return result
+    if not isinstance(config, dict):
+        result.failures.append("marker_implies_manifest must be an object")
+        return result
 
     pattern = config.get("skill_glob", "trackbed/skills/*/SKILL.md")
     markers = config.get("markers", [])

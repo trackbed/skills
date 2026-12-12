@@ -1,14 +1,21 @@
+// @ts-check
+
 import path from "node:path";
 import { DEFAULT_BRANCH, HOME_PAGE, README_PATH, REPO_URL } from "./config.mjs";
 import { isAbsoluteUrl } from "./markdown.mjs";
 
-/** @param {string | null} [anchor] */
+/**
+ * @param {string} slug
+ * @param {string | null} [anchor]
+ * @param {string | null} [currentPage]
+ */
 export function pageUrl(slug, anchor = null, currentPage = null) {
   if (anchor && slug === currentPage) return `#${anchor}`;
   const pathname = slug === HOME_PAGE ? "/" : `/${slug}/`;
   return anchor ? `${pathname}#${anchor}` : pathname;
 }
 
+/** @param {string} repoPath */
 function encodeRepoPath(repoPath) {
   return encodeURI(repoPath).replaceAll("(", "%28").replaceAll(")", "%29");
 }
@@ -19,6 +26,8 @@ const SITE_PUBLIC_DIR = "site/public/";
 /**
  * A repository path on GitHub as it is at `ref` (a branch, tag, or commit).
  * `kind` is "file", "directory", or "image" (the file's bytes, for `<img>`).
+ * @param {string} repoPath
+ * @param {{ref?: string, kind?: keyof typeof GITHUB_VIEWS, anchor?: string | null}} [options]
  */
 export function githubUrl(
   repoPath,
@@ -28,10 +37,12 @@ export function githubUrl(
   return anchor ? `${url}#${anchor}` : url;
 }
 
+/** @param {string} repoPath */
 export function githubEditUrl(repoPath) {
   return `${REPO_URL}/edit/${DEFAULT_BRANCH}/${encodeRepoPath(repoPath)}`;
 }
 
+/** @param {string} rawPath */
 function decodeLinkPath(rawPath) {
   try {
     return decodeURIComponent(rawPath);
@@ -48,12 +59,13 @@ function decodeLinkPath(rawPath) {
  * `site/public/` is served by the site; any other image points at the file's
  * bytes on GitHub.
  *
- * - `pathKind(repoPath)` returns "file", "directory", or null.
- * - `filePages` maps a repository file to the page that renders all of it.
- * - `readmeAnchors` maps a README anchor to `{ page, anchor }` (see readme.mjs).
- * - `sourceRef` is the branch, tag, or commit that GitHub links point at.
- *
- * Errors do not name the source file; the caller knows it and adds it.
+ * Errors do not name the source file. The caller adds it.
+ * @param {object} options
+ * @param {(repoPath: string) => "file" | "directory" | null} options.pathKind
+ * @param {ReadonlyMap<string, string>} options.filePages Repository paths to page slugs.
+ * @param {ReturnType<typeof import("./readme.mjs").analyzeReadme>["anchors"]} options.readmeAnchors
+ * @param {string} [options.sourceRef] Branch, tag or commit for GitHub links.
+ * @returns {(url: string, context: {sourceFile: string, currentPage: string, image?: boolean}) => string}
  */
 export function createLinkResolver({
   pathKind,

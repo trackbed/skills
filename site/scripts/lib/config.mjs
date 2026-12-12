@@ -1,3 +1,5 @@
+// @ts-check
+
 /**
  * Where every page on the site comes from. Nothing on the site is written by
  * hand: pages are README sections, docs guides, or generated from component
@@ -124,7 +126,9 @@ export const SIDEBAR_AFTER_COMPONENTS = [
   },
 ];
 
-/** Pages whose mentions of a skill or agent are listed on that component's page. */
+/** Pages whose mentions of a skill or agent are listed on that component's page.
+ * @param {string} slug
+ */
 export function listsComponentMentions(slug) {
   return (
     slug === "workflows" ||

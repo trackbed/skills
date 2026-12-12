@@ -1,6 +1,14 @@
+// @ts-check
+
 import GithubSlugger from "github-slugger";
 import { HOME_PAGE, SKILLS_PAGE } from "./config.mjs";
-import { listHeadings, nodeText, parseMarkdown, walk } from "./markdown.mjs";
+import {
+  listHeadings,
+  nodeText,
+  parseMarkdown,
+  sourcePosition,
+  walk,
+} from "./markdown.mjs";
 
 /** Markdown whose two halves can land in different sections of the README. */
 const SPLIT_UNSAFE = new Set([
@@ -26,10 +34,8 @@ export function analyzeReadme(text, { pages, offSite }) {
   const tree = parseMarkdown(text);
   walk(tree, (node) => {
     if (SPLIT_UNSAFE.has(node.type)) {
-      const source = text.slice(
-        node.position.start.offset,
-        node.position.end.offset,
-      );
+      const { start, end } = sourcePosition(node);
+      const source = text.slice(start, end);
       throw new Error(
         `README.md uses a reference-style link or footnote (${source}). Its sections become separate pages, which would lose the definition; write the link inline`,
       );
@@ -108,14 +114,16 @@ export function readSkillCategories(text, readme, skillNames) {
   const section = readme.sections.find(
     (candidate) => candidate.page === SKILLS_PAGE,
   );
+  if (!section) throw new Error("Missing README Skills section");
   const headings = listHeadings(text, readme.tree).filter(
     (heading) => heading.start >= section.start && heading.end <= section.end,
   );
+  /** @type {{title: string, slug: string, skills: string[]}[]} */
   const categories = [];
 
   walk(readme.tree, (node) => {
     if (node.type !== "table") return;
-    const offset = node.position.start.offset;
+    const offset = sourcePosition(node).start;
     if (offset < section.start || offset >= section.end) return;
     const heading = headings.findLast((candidate) => candidate.start < offset);
     if (!heading) return;

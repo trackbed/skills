@@ -22,9 +22,40 @@ from lint_skill_contracts.checks.basic import (  # noqa: E402
     check_required_file_contracts,
     check_text_contracts,
 )
+from lint_skill_contracts.checks.registry import run_checks  # noqa: E402
 from lint_skill_contracts.checks.types import LintContext, TextContract, TextContractInventory  # noqa: E402
 from lint_skill_contracts.io import load_json_object, load_registry  # noqa: E402
 from lint_skill_contracts.readme import check_readme_skill_sync, render_readme_component_sync  # noqa: E402
+
+
+class RegistrySectionTest(unittest.TestCase):
+    def test_bad_catalog_section_is_reported_alongside_other_failures(self) -> None:
+        for value in ("wrong", None):
+            with self.subTest(component_catalog=value):
+                context = LintContext(
+                    root=Path("/unused"),
+                    registry={"component_catalog": value, "hooks_json": "wrong"},
+                    schema={},
+                )
+                self.assertEqual(
+                    run_checks(context).failures,
+                    ["hooks_json must be an object", "component catalog: component_catalog must be an object"],
+                )
+
+    def test_bad_sections_report_their_names_and_leave_other_checks_running(self) -> None:
+        context = LintContext(
+            root=Path("/unused"),
+            registry={
+                "base_diff_scope": "wrong",
+                "marker_implies_manifest": ["wrong"],
+                "source_provenance": 1,
+                "epilogue_forbidden": True,
+                "hooks_json": "wrong",
+                "invocation_graph": ["wrong"],
+            },
+            schema={},
+        )
+        self.assertEqual(run_checks(context).failures, [f"{key} must be an object" for key in context.registry])
 
 
 class ReadmeSkillSyncInputsTest(unittest.TestCase):
@@ -96,6 +127,41 @@ class ReadmeSkillSyncInputsTest(unittest.TestCase):
                 "readme skill sync: start_marker and end_marker must both be strings",
             ],
         )
+
+    def test_agent_and_hook_defaults_are_shared_by_the_catalog(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            agent = root / "trackbed/agents/reviewer.md"
+            agent.parent.mkdir(parents=True)
+            agent.write_text("---\nname: reviewer\ndescription: Review changes\n---\n", encoding="utf-8")
+            hooks = root / "trackbed/hooks/hooks.json"
+            hooks.parent.mkdir()
+            hooks.write_text('{"hooks": {}}', encoding="utf-8")
+            registry = {
+                "component_catalog": {},
+                "readme_agent_sync": {},
+                "readme_hook_sync": {},
+                "readme_skill_sync": {},
+            }
+            (root / "trackbed/skills").mkdir()
+            _, rendered, failures = render_component_catalog(root, registry, {})
+            self.assertEqual(failures, [])
+            self.assertEqual(json.loads(rendered)["agents"][0]["path"], "trackbed/agents/reviewer.md")
+            for key, field in (("readme_agent_sync", "agents_dir"), ("readme_hook_sync", "hooks_json")):
+                with self.subTest(field=field), self.assertRaisesRegex(TypeError, "int"):
+                    render_component_catalog(root, {**registry, key: {field: 42}}, {})
+
+    def test_hook_sync_rejects_non_string_command_settings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            (root / "README.md").write_text("", encoding="utf-8")
+            (root / "hooks.json").write_text('{"hooks": {}}', encoding="utf-8")
+            for field in ("command_path_regex", "plugin_root"):
+                with self.subTest(field=field):
+                    config = {"hooks_json": "hooks.json", field: []}
+                    rendered, failures = render_readme_component_sync(root, {"readme_hook_sync": config})
+                    self.assertIsNone(rendered)
+                    self.assertEqual(failures, [f"readme hook sync: {field} must be a string"])
 
     def test_catalog_keeps_missing_skill_config_diagnostic(self) -> None:
         path, rendered, failures = render_component_catalog(

@@ -18,9 +18,9 @@ toggle behavior here.
 
 ### `command_safety/` module map
 
-Modules depend strictly downward in this table, so a mode can be read, changed,
-and tested without loading the other one. Do not add an upward import: a cycle
-here would break every gate at once.
+Within this package, a module may import only modules listed earlier in the
+table. Keep `rm_rf.py` and `commit.py` independent of each other so that each
+mode can load and run on its own.
 
 | Module | Responsibility |
 | --- | --- |
