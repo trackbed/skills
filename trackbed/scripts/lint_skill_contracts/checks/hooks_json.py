@@ -13,6 +13,9 @@ def check_hooks_json(context: LintContext) -> CheckResult:
     config = context.registry.get("hooks_json")
     if not config:
         return result
+    if not isinstance(config, dict):
+        result.failures.append("hooks_json must be an object")
+        return result
 
     relative_path = config.get("path", "trackbed/hooks/hooks.json")
     path = resolve(context.root, relative_path)

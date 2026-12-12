@@ -18,7 +18,7 @@ from .types import CheckResult, LintContext
 
 
 def mechanical_config(context: LintContext, result: CheckResult) -> dict[str, Any] | None:
-    config: Any = context.registry.get("mechanical", {})
+    config = context.registry.get("mechanical", {})
     if not isinstance(config, dict):
         result.failures.append("mechanical: registry entry must be an object")
         return None

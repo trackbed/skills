@@ -247,7 +247,7 @@ def load_skill_references(
 
 def load_agent_references(
     root: Path,
-    agents_relative: str,
+    agents_relative: str | PurePath,
     failures: list[str],
     *,
     manifest: FrontmatterEntries | None = None,
@@ -295,7 +295,7 @@ def hook_name_from_command(command: str, command_path_regex: str) -> str | None:
     return Path(plugin_relative).name.removesuffix(".sh")
 
 
-def hook_event_label(event: str, matcher: Any) -> str:
+def hook_event_label(event: str, matcher: object) -> str:
     if isinstance(matcher, str) and not is_empty_value(matcher):
         return f"{event} ({matcher})"
     return event
@@ -303,10 +303,10 @@ def hook_event_label(event: str, matcher: Any) -> str:
 
 def load_hook_references(
     root: Path,
-    config: dict[str, Any],
+    config: Mapping[str, object],
     failures: list[str],
 ) -> dict[str, HookReference]:
-    hooks_relative = config.get("hooks_json", "trackbed/hooks/hooks.json")
+    hooks_relative = sync_relative_path(config.get("hooks_json", "trackbed/hooks/hooks.json"))
     hooks_path = resolve(root, hooks_relative)
     if not hooks_path.exists():
         failures.append(f"readme hook sync: registered path is missing: {hooks_relative}")
@@ -329,7 +329,13 @@ def load_hook_references(
         "command_path_regex",
         r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"'\s]+)",
     )
+    if not isinstance(command_path_regex, str):
+        failures.append("readme hook sync: command_path_regex must be a string")
+        return {}
     plugin_root = config.get("plugin_root", "trackbed")
+    if not isinstance(plugin_root, str):
+        failures.append("readme hook sync: plugin_root must be a string")
+        return {}
     descriptions = config.get("descriptions", {})
     if not isinstance(descriptions, dict):
         failures.append("readme hook sync: descriptions must be an object keyed by hook name")
@@ -521,7 +527,7 @@ def sync_relative_path(value: object) -> str | PurePath:
     return value
 
 
-def skill_sync_config(value: object) -> Mapping[str, object]:
+def component_sync_config(value: object) -> Mapping[str, object]:
     if not isinstance(value, dict):
         raise AttributeError(f"'{type(value).__name__}' object has no attribute 'get'")
     return value
@@ -572,13 +578,13 @@ def skill_component_sync(
 
 
 def agent_component_sync(
-    root: Path, config: dict[str, Any], manifest: FrontmatterEntries | None = None
+    root: Path, config: Mapping[str, object], manifest: FrontmatterEntries | None = None
 ) -> ComponentSync:
     label = "readme agent sync"
     agents_relative = config.get("agents_dir", "trackbed/agents")
 
     def load(failures: list[str]) -> dict[str, Any]:
-        references = load_agent_references(root, agents_relative, failures, manifest=manifest)
+        references = load_agent_references(root, sync_relative_path(agents_relative), failures, manifest=manifest)
         return apply_readme_summaries(label, "agent", references, config, failures)
 
     return ComponentSync(
@@ -596,7 +602,7 @@ def agent_component_sync(
     )
 
 
-def hook_component_sync(root: Path, config: dict[str, Any]) -> ComponentSync:
+def hook_component_sync(root: Path, config: Mapping[str, object]) -> ComponentSync:
     return ComponentSync(
         label="readme hook sync",
         config=config,
@@ -624,13 +630,13 @@ def component_syncs(
     syncs: list[ComponentSync] = []
     skill_config = registry.get("readme_skill_sync")
     if skill_config:
-        syncs.append(skill_component_sync(root, skill_sync_config(skill_config), schema, manifest))
+        syncs.append(skill_component_sync(root, component_sync_config(skill_config), schema, manifest))
     agent_config = registry.get("readme_agent_sync")
     if agent_config:
-        syncs.append(agent_component_sync(root, agent_config, manifest))
+        syncs.append(agent_component_sync(root, component_sync_config(agent_config), manifest))
     hook_config = registry.get("readme_hook_sync")
     if hook_config:
-        syncs.append(hook_component_sync(root, hook_config))
+        syncs.append(hook_component_sync(root, component_sync_config(hook_config)))
     return syncs
 
 

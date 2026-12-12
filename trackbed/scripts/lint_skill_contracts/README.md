@@ -39,9 +39,11 @@ generic parsing in the shared helpers, and keep CLI presentation in `cli.py`.
 `LintContext.registry` is the `Registry` TypedDict from `registry_types.py`.
 Functions that take the registry directly annotate it, and check modules get it
 typed through `LintContext`. Both commands use `io.load_registry`, which checks
-the outer JSON object. The `text_contracts` and `readme_skill_sync` sections are
-typed as `object`. Their readers narrow the fields they use. Other sections
-are still `Any`, and `.schema` remains a raw dictionary.
+the outer JSON object. Each section is typed as `object` until its reader
+checks the shape. The README sync readers share `component_sync_config` and
+`sync_relative_path` with the catalog generator. The separate `.schema` field
+remains a raw dictionary.
+
 In `checks/basic.py`, text-contract normalization yields
 immutable `TextContract` and `TextContractInventory` records from `checks/types.py`.
 Execution consumes their typed fields and tuple paths. Normalization retains
