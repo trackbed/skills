@@ -1,5 +1,10 @@
+// @ts-check
+
 import { USAGE_DIR } from "./config.mjs";
-import { nodeText, parseMarkdown, walk } from "./markdown.mjs";
+import { nodeText, parseMarkdown, sourcePosition, walk } from "./markdown.mjs";
+
+/** @import {Skill} from "./components.mjs" */
+/** @import {RootContent, Code} from "mdast" */
 
 /** The `##` sections a usage guide may hold, in the order it must hold them. */
 const USAGE_SECTIONS = [
@@ -13,20 +18,26 @@ const REQUIRED_SECTIONS = ["Examples", "What you get"];
 
 const FLAG = /--[a-z][a-z0-9-]*/g;
 
+/** @param {Pick<Skill, "slug">} skill */
 export function usagePath(skill) {
   return `${USAGE_DIR}/${skill.slug.replace(/^skills\//, "")}.md`;
 }
 
+/** @param {string} text */
 function flagsIn(text) {
   return new Set(text.match(FLAG) ?? []);
 }
 
+/** @param {Set<string>} flags */
 function listFlags(flags) {
   return [...flags].sort().join(", ");
 }
 
-/** The flags a table documents: the ones written in its first column. */
+/** The flags a table documents: the ones written in its first column.
+ * @param {RootContent[]} nodes
+ */
 function documentedFlags(nodes) {
+  /** @type {Set<string>} */
   const flags = new Set();
   for (const node of nodes) {
     walk(node, (candidate) => {
@@ -39,7 +50,9 @@ function documentedFlags(nodes) {
   return flags;
 }
 
+/** @param {RootContent[]} nodes */
 function codeBlocks(nodes) {
+  /** @type {Code[]} */
   const blocks = [];
   for (const node of nodes) {
     walk(node, (candidate) => {
@@ -60,6 +73,8 @@ function codeBlocks(nodes) {
  * says so too.
  *
  * The first validated example also supplies the command at the top of the page.
+ * @param {string} text
+ * @param {Pick<Skill, "name" | "shortName" | "argumentHint">} skill
  */
 export function readUsage(text, skill) {
   const tree = parseMarkdown(text);
@@ -75,6 +90,7 @@ export function readUsage(text, skill) {
     );
   }
 
+  /** @type {{title: string, start: number, nodes: RootContent[]}[]} */
   const found = [];
   for (const node of blocks.slice(1)) {
     if (node.type !== "heading") {
@@ -89,7 +105,7 @@ export function readUsage(text, skill) {
     }
     found.push({
       title: heading,
-      start: node.position.start.offset,
+      start: sourcePosition(node).start,
       nodes: [],
     });
   }
@@ -127,7 +143,7 @@ export function readUsage(text, skill) {
   }
 
   const examples = found.find((section) => section.title === "Examples");
-  const commands = codeBlocks(examples.nodes)
+  const commands = codeBlocks(examples?.nodes ?? [])
     .flatMap((block) => block.value.split("\n"))
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
@@ -151,7 +167,7 @@ export function readUsage(text, skill) {
 
   const leadEnd = found[0].start;
   return {
-    lead: text.slice(title.position.end.offset, leadEnd).trim(),
+    lead: text.slice(sourcePosition(title).end, leadEnd).trim(),
     firstCommand: commands[0],
     sections: text.slice(leadEnd).trim(),
   };
