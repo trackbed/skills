@@ -296,7 +296,6 @@
       ]
     },
     "measured_floors": {
-      "trackbed/scripts/lint_skill_contracts/checks/epilogue.py": 8,
       "trackbed/scripts/lint_skill_contracts/checks/hooks_json.py": 5
     }
   },
