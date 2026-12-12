@@ -100,6 +100,7 @@ The optional `python.measured_floors` map records accepted debt against the per-
 - A top-level `tests/*.bats` suite, a `tests/node/*.test.js` or `tests/python/test_*.py` file, or a maintenance-skill `test_*.py` selects itself.
 - A file anywhere in a skill directory selects the suites that read that skill, as the [skill contract lookup](code-map.md#skill-contract-lookup) derives them.
 - A source in a `contract_only` map selects its Bats contracts.
+- A measured Python or JavaScript source also selects the suites whose `measured_suites` patterns match its repository-relative path in [the coverage inventory](../config/coverage-production-sources.json). These case-sensitive patterns use Python's `fnmatchcase`, so `*` includes subdirectories. Add a mapping when the skill and filename rules miss a measured source. Each suite runs once even if multiple rules match.
 - A JavaScript or Python source in the plugin or a maintenance skill also selects the unit test that shares its name: `tests/node/<name>.test.js` for JavaScript, `tests/python/test_<name>.py` for Python with hyphens read as underscores, and for a maintenance-skill script, `test_<name>.py` beside it.
 
 The target prints each selected suite with the files that selected it, then lists changed files with no mapped suite so you can pick one from [code-map.md](code-map.md#source-to-test-map). With no changes, or none that map, it reports that no tests ran and exits 0. CI and `pr-verify` still run the full suite.
