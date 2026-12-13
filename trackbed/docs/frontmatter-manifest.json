@@ -399,10 +399,10 @@
       }
     },
     "skills/code:refactor-opportunities/SKILL.md": {
-      "frontmatter_sha256": "66e8f352c752c3161828f0085cfc7f1f5eff24ca701ffa8a1f17995802259d61",
+      "frontmatter_sha256": "fe3d657b643a687c87502893208f45a5c8b8777f28bc85913f849bab4d18acec",
       "frontmatter": {
         "name": "code:refactor-opportunities",
-        "description": "Scan the full codebase, current PR, a path, or a feature for refactoring candidates and implicit state machines. Use when the user asks to find refactor opportunities, audit code quality, identify tech debt, wants a codebase health check, or asks what to refactor before a planned change (--for). Flags themes whose fix edits over 500 lines as automation candidates. User-only --ranked ranks the biggest maintainability, readability, and correctness weaknesses into CODEBASE_WEAKNESS_REPORT.md.",
+        "description": "Scan a codebase, PR, path or feature for refactoring candidates and implicit state machines. Flags themes whose fix edits over 500 lines as automation candidates. Use --for to prioritize tech debt before a planned change. User-only --ranked ranks weaknesses in CODEBASE_WEAKNESS_REPORT.md. Not for a general PR review.",
         "disable-model-invocation": false,
         "user-invocable": true,
         "argument-hint": "[--subagent-model <model>] [full | pr | path <file-or-folder> | feature <name>] [--for <spec-file | description>] [--ranked [--solo] [--output <path>] [--max-findings N] [--base <ref>]] [--visual]",
@@ -1090,20 +1090,20 @@
       }
     },
     "skills/skill:create/SKILL.md": {
-      "frontmatter_sha256": "71fe1010c52b351cb53005d61cbd4fdc01255e4b1d621938aae450d2cbb9838a",
+      "frontmatter_sha256": "efc68c9258ebc007f4741f271f8667ef25d98c54e0631eabfe8bcf34657bd760",
       "frontmatter": {
         "name": "skill:create",
-        "description": "Guide the creation of a new Claude Code plugin skill with best-practice structure, optimized frontmatter, and progressive disclosure. Use when creating a new skill from scratch or scaffolding a skill directory. Not for editing or refactoring existing skills.",
+        "description": "Scaffolds a new Claude Code plugin skill and its SKILL.md, frontmatter and resources. Not for editing or reviewing existing skills.",
         "argument-hint": "[skill-name or description]",
         "disable-model-invocation": true,
         "user-invocable": true
       }
     },
     "skills/skill:review/SKILL.md": {
-      "frontmatter_sha256": "e9a79ea53645a69e1cb5575762b7b0c662ad3f45ff3884f67f7317d022ff1382",
+      "frontmatter_sha256": "dbbf29031a1ad84392c1b4f966c725d95f0227bd3679ce4bb630ee5350726d48",
       "frontmatter": {
         "name": "skill:review",
-        "description": "Reviews plugin skills for focused scope, progressive disclosure, portability, safety, retry behavior, and documentation quality. Use when auditing a SKILL.md, skill directory, or proposed skill text against skill-authoring standards. Not for creating new skills, editing skills, or reviewing ordinary application code.",
+        "description": "Audits a SKILL.md, skill directory or proposed skill for routing, scope, permissions, run cost, recovery and documentation. Not for creating or editing skills or reviewing application code.",
         "argument-hint": "[skill-path | skill-name | proposed skill text]",
         "disable-model-invocation": false,
         "user-invocable": true
@@ -1159,10 +1159,10 @@
       }
     },
     "skills/visual:explain/SKILL.md": {
-      "frontmatter_sha256": "1e5744bbf1184ed0da764c305b4290ad4b3e2306fb5eccaeeb743dd210a8f314",
+      "frontmatter_sha256": "ef22c9fdbbc00338dbb6f02eef03fcbf55d2644324f01f818a4ee7e4aa1e5483",
       "frontmatter": {
         "name": "visual:explain",
-        "description": "Generate beautiful, self-contained HTML pages that visually explain systems, code changes, plans, and data. Use when the user asks for a diagram, architecture overview, flowchart, schema, or any visual explanation of technical concepts. Use --onboarding for an interactive onboarding guide that introduces a codebase to newcomers. Also use proactively when about to render a large ASCII table (4+ rows and 3+ columns) \u2014 present it as a styled HTML page instead.",
+        "description": "Generate a self-contained HTML diagram, visual explanation, interactive table or --onboarding guide when requested. Not for ordinary inline tables, comparisons, or decision documents.",
         "argument-hint": "[topic or description | --onboarding [focus-area or audience]]",
         "disable-model-invocation": false,
         "user-invocable": true,

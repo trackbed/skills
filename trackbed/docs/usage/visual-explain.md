@@ -38,4 +38,4 @@ Use it when a picture explains better than prose: an architecture overview, flow
 
 The page is a single file with light and dark themes. Its fonts and diagram libraries load from the network. When the `surf` CLI is installed, the skill may add generated illustrations, and each one is a paid Google Gemini API call.
 
-The agent also uses this skill on its own when it is about to print a table with at least four rows and three columns. It then writes the page and gives you the path without opening a browser. `trackbed:workflow:cleanup-artifacts` can clear the diagrams folder, which all your projects share.
+Ordinary comparisons stay inline regardless of table size. Ask for a visual table or invoke this skill to get a page. Ask for the file only to skip opening it. `trackbed:workflow:cleanup-artifacts` can clear the diagrams folder, which all your projects share.

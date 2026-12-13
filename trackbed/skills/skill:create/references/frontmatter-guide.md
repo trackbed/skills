@@ -10,7 +10,7 @@ Use the source name validated in Phase 3, for example `pr:fix-ci`. The frontmatt
 
 ### `description`
 
-Maximum 1,024 characters. This is the only metadata the agent sees for routing.
+Maximum 1,024 characters. Hosts may show a description, only a name and path, or no entry for an explicit-only skill. Keep authorization checks in the body.
 
 **Rules:**
 

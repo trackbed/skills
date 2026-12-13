@@ -31,7 +31,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/shared/visual/references/css-patterns.md` before gen
 
 3. **Style.** Apply the aesthetic from Prerequisites, keeping hierarchy and orientation cues obvious.
 
-4. **Deliver.** Run the Verification Checkpoint, then produce and open the page per the **Output** section below.
+4. **Deliver.** Run the Verification Checkpoint, then deliver the page per the **Output** section below.
 
 ## Data Gathering
 
@@ -86,4 +86,4 @@ Before generating HTML, produce a structured fact sheet:
 
 Write to `~/.trackbed/diagrams/onboarding-{project-name}.html`, deriving `{project-name}` from the package manifest's `name`, falling back to the repository directory name. Create the directory if needed. Re-running for the same project overwrites the existing file.
 
-Open it in the default browser with the platform commands from `SKILL.md` Step 4 (Deliver); onboarding is always an explicit request. If no browser opens (e.g., a headless environment), skip it. Always report the final file path to the user.
+Unless the user requested a file only, open it in the default browser with the platform commands from `SKILL.md` Step 4 (Deliver). If no browser opens (e.g., a headless environment), skip it. Always report the final file path to the user.

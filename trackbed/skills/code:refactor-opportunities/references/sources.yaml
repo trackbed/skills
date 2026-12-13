@@ -79,3 +79,11 @@ sources:
     baseline_commit: "cac56e1ebd3c279aa9153616cfeac7b174ab90f9"
     license: "MIT license verified from upstream LICENSE.md on 2026-11-19; this skill adapts the concept only and does not copy upstream files."
     baseline_hash: "sha256:587c1b927070f3c28139ad95ac34cc21a7da32618cfeb966cb774e58a865d4c8"
+  - id: openai-latest-model
+    url: https://developers.openai.com/api/docs/guides/latest-model.md
+    title: "OpenAI API Docs - Using GPT-6.3"
+    rationale: "Scale optional delegation and record reads to the scope without reducing coverage."
+    usage: inspiration
+    last_reviewed_at: 2026-12-13
+    fetch_mode: curl-markdown
+    baseline_hash: "sha256:fc86f3c8af44e8db897259ed3c3466d6800133e60dc463c931ca3a815da00f17"

@@ -23,6 +23,8 @@ Use it to check a skill against the skill-authoring standards: focused scope, pr
 
 ## What you get
 
+The review follows a typical run through required reads and delegated work, checking routing, permissions, evidence and opportunities to reduce unnecessary work.
+
 - Findings ordered by severity: Critical, Major, Minor, Nit. Each has a location, the problem, why it matters, and a concrete fix.
 - A snapshot that marks each review area `Pass`, `Watch`, or `Fail`, or `N/A` when it does not apply.
 - For a skill on disk, the results of a static SkillSpector scan when the `skillspector` CLI is installed. High and critical scanner findings are treated as review findings unless inspection shows they are false positives.

@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
 	cd "$BATS_TEST_DIRNAME/.."
 }
@@ -159,7 +161,15 @@ heading_line() {
 	grep -qF "**Avoid hard caps on prose.**" <<<"$section"
 	grep -qF "**Write reports for a reader who did not watch the run.**" <<<"$section"
 	grep -qF "Write for current models: scope every prohibition and stop condition" "$SKILL"
-	for id in anthropic-prompting-claude-fable-5-2 anthropic-prompting-claude-opus-5-5 openai-using-gpt-6-2; do
+	for id in anthropic-prompting-claude-fable-5-2 anthropic-prompting-claude-opus-5-5 openai-latest-model openai-rethinking-skills-astra; do
 		grep -qF "id: $id" "$SOURCES"
 	done
+}
+
+@test "authoring checks installed routing rather than assuming descriptions are visible" {
+	assert_required_text "$SKILL" 'Hosts may omit descriptions'
+	assert_required_text "$BEST_PRACTICES" 'only names and paths'
+	assert_required_text "$BEST_PRACTICES" 'near miss'
+	assert_required_text 'skills/skill:review/SKILL.md' 'caller arguments, authority and evidence'
+	assert_absent_text "$BEST_PRACTICES" 'only** thing the agent sees'
 }

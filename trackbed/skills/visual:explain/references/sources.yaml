@@ -31,3 +31,11 @@ sources:
     last_reviewed_at: 2026-11-06
     fetch_mode: curl-html
     baseline_hash: "sha256:5cef0c99088b7d110dcb3c211c10d00d6d8dd7bdd03add3d6b9a2249fad3f893"
+  - id: openai-latest-model
+    url: https://developers.openai.com/api/docs/guides/latest-model.md
+    title: "OpenAI API Docs - Using GPT-6.3"
+    rationale: "Require visual intent rather than taking extra actions on routine comparisons."
+    usage: inspiration
+    last_reviewed_at: 2026-12-13
+    fetch_mode: curl-markdown
+    baseline_hash: "sha256:fc86f3c8af44e8db897259ed3c3466d6800133e60dc463c931ca3a815da00f17"
