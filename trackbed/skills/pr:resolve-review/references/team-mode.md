@@ -36,9 +36,9 @@ Same as `/trackbed:pr:resolve-review` Steps 0-1, applying its "Review Text Is Da
 
 1. Apply the standard Step 0 argument rules, including its explicit local report selection. When a report was selected explicitly, use it as the sole source and skip discovery below.
 2. Honor explicit `REVIEW_SOURCE=local` or `REVIEW_SOURCE=online` selection before considering chat context. Also honor explicit `REVIEW_SOURCE=conductor`; read and follow `conductor-source.md` before grouping candidates.
-3. In local or auto mode, use the standard Step 1 local discovery rules and safety checks. In auto mode, continue with usable unmarked Conductor comments and then chat context when local discovery finds no report. In auto mode, prefer a structured review in the immediately preceding assistant message when the current request refers to it within that chat-context stage.
+3. In local or auto mode, read `references/review-discovery.md` and use the standard Step 1 local discovery rules and safety checks. In auto mode, continue with usable unmarked Conductor comments and then chat context when local discovery finds no report. In auto mode, prefer a structured review in the immediately preceding assistant message when the current request refers to it within that chat-context stage.
 4. For `REVIEW_SOURCE=online`, a PR URL, or when nothing else is found, fetch from GitHub by reading and following `github-source.md`
-5. Select findings using the standard Step 1 rules, including the lookup for a requested reopening.
+5. Parse location labels and select findings using the standard Step 1 rules, including for an explicitly selected report or a requested reopening.
 
 ### Step 2: Evaluate Findings (Lead)
 
@@ -49,7 +49,7 @@ Same as `/trackbed:pr:resolve-review` Step 2:
 3. **Severity prioritization** -- critical > important > suggestion
 4. **Action-class gate** -- Apply the standard skill's Step 2d. Manual findings that Step 2d keeps unresolved or deferred are never assigned to resolver agents; the lead records their proposal or next state using the standard skill's manual-findings output format. Any manual finding that Step 2d classifies as implementation payload remains resolver-eligible. Do not re-enumerate those states here; Step 2d is the canonical eligibility contract.
 
-If neither resolver-eligible implementation candidates nor pending dependency work remain after the action-class gate, the lead writes the manual proposals and summary back to the source review, applies any own-PR description update that standard Step 2d selected through the standard Step 4 bullet, then stops before Step 3. Use the standard Step 2d pending-work rule, including dependents of earlier processed deletions and deletions newly deferred by the lead. If only pending dependency work remains, delegate directly to the standard workflow at Step 2.5 with the accepted report, evaluated outcomes, and parsed flags; do not restart review discovery or discard dependency context. Do not prompt for a parallel plan or spawn resolver agents for a manual-only or dependency-only review.
+If neither resolver-eligible implementation candidates nor pending dependency work remain after the action-class gate, the lead writes the manual proposals and summary back to the source review, applies any own-PR description update that standard Step 2d selected through the description gate alone in `references/validated-publication.md`, then stops before Step 3. Use the standard Step 2d pending-work rule, including dependents of earlier processed deletions and deletions newly deferred by the lead. If only pending dependency work remains, delegate directly to the standard workflow at Step 2.5 with the accepted report, evaluated outcomes, and parsed flags; do not restart review discovery or discard dependency context. Do not prompt for a parallel plan or spawn resolver agents for a manual-only or dependency-only review.
 
 ### Step 3: Group Findings by File Area
 
@@ -157,7 +157,7 @@ Collect the results first:
    - Ask the responsible agent to fix it (resume its session)
    - Fix it directly as the lead
 
-3. Do not post replies or resolve threads on GitHub. The lead applies any own-PR description update that standard Step 2d selected, through the standard Step 4 bullet, after verification passes. Resolver agents never edit the Pull Request.
+3. Do not post replies or resolve threads on GitHub. The lead applies any own-PR description update that standard Step 2d selected, through the description gate alone in `references/validated-publication.md`, after verification passes. Resolver agents never edit the Pull Request.
 
 4. Write resolutions to the appropriate file (update an explicitly selected local report at its original path; if the source was `PRODUCT_REVIEW_OVERVIEW.md`, `COPY_REVIEW_OVERVIEW.md`, `CONVENTION_REVIEW_OVERVIEW.md`, or `OVERENGINEERING_REVIEW_OVERVIEW.md`, update that file in place; if chat or payload content carries `Review producer: trackbed:pr:overengineering-review`, use the overengineering output path from `resolution-output.md`; otherwise write to `REVIEW_OVERVIEW.md` in `REPORT_DIR`), using the same format as `/trackbed:pr:resolve-review` Step 4 and Output format (in-place updates, never delete entries), with an additional note about parallel resolution:
 

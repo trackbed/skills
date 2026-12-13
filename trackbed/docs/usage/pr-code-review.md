@@ -43,6 +43,8 @@ Review your branch before opening a Pull Request or after a round of fixes. The 
 
 ## What you get
 
+The final counts distinguish new reviewer launches from verified reused results. If a required reviewer cannot run and has no valid result to reuse, the review is incomplete, even for a tiny change.
+
 - `REVIEW_OVERVIEW.md` in the repository root, or in Git-ignored `.context/` in a Conductor workspace: Critical issues, Important issues, and Suggestions, each finding with an ID, a location, a confidence score, and its evidence, followed by a recommended action. With `--inline` the same content arrives as a reply and no file is written.
 - A closing line with the number of review agents that ran.
 - With `--loop`, the fixes in your working tree.

@@ -41,11 +41,14 @@
   [[ "$contract" == *'## Resume an interrupted run'* ]] || false
   [[ "$contract" == *'mktemp -d "${TMPDIR:-/tmp}/trackbed-code-review.XXXXXX"'* ]] || false
   [[ "$contract" == *'review-execution.js" status "$CANDIDATE_RUN"'* ]] || false
-  [[ "$contract" == *'review-execution.js" requeue "$REVIEW_RUN"'* ]] || false
+  [[ "$contract" == *'Only after a match, read `references/resume-run.md`'* ]] || false
+  local recovery
+  recovery="$(cat "$skill/references/resume-run.md")"
+  [[ "$recovery" == *'review-execution.js" requeue "$REVIEW_RUN"'* ]] || false
   [[ "$contract" == *'interrupts running jobs without failing them, so never record those jobs as `failed`'* ]] || false
   [[ "$contract" == *'and no `failed` job'* ]] || false
   [[ "$contract" == *'Team Mode and closeout-loop reruns skip this section and always `init` a fresh run'* ]] || false
-  [[ "$contract" == *'Review resumed: <M> of <N> agent results reused from run <run-id>'* ]] || false
+  [[ "$recovery" == *'Review resumed: <M> of <N> agent results reused from run <run-id>'* ]] || false
   [[ "$contract" == *'A job the host cut off without a result has not failed'* ]] || false
 }
 

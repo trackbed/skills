@@ -187,9 +187,13 @@ import sys
 
 skill, source, team = [pathlib.Path(path).read_text() for path in sys.argv[1:]]
 assert "gh pr view --json reviews,comments" not in skill
-assert "read and follow `references/github-source.md`, which runs `${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py`" in skill
+discovery = (pathlib.Path(sys.argv[1]).parent / "references/review-discovery.md").read_text()
+assert "`references/review-discovery.md`" in skill
+assert "`${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py`" in skill
+assert "read `references/github-source.md`" in skill
+assert "use the GitHub source contract in Step 1" in discovery
 assert "For `REVIEW_SOURCE=online`, a PR URL, or when nothing else is found, fetch from GitHub by reading and following `github-source.md`" in team
-for text in (skill, team, source):
+for text in (skill, team, source, discovery):
     assert not re.search(r"gh api (?!--paginate|graphql)", text), "unpaginated gh api call"
 assert '${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py" -- "$PR_URL"' in source
 for term in ["If the helper exits 3", "`--rest-only`", "A context or REST failure is a blocker",
@@ -227,6 +231,10 @@ for text in [skill, *refs]:
     assert not re.search(r"(?m)^\s*git add (-A|--all)\b", text), "resolve-review still stages everything"
 step3 = skill[skill.index("### Step 3:"):skill.index("### Step 4:")]
 step4 = skill[skill.index("### Step 4:"):skill.index("## Guidelines")]
+assert "**Standalone only** (`IMPLEMENT_ONLY=false`)" in step4
+assert "git commit" not in step4 and "gh pr edit" not in step4
+publication = pathlib.Path(sys.argv[1]).parent / "references/validated-publication.md"
+step4 = step4.replace("`references/validated-publication.md`", publication.read_text())
 for term in ["Record the files each fix changes", 'git diff --name-only "$CHECKPOINT_SHA"',
              "Workflow artifacts are never fix files"]:
     assert term in step3, f"Step 3 lost {term}"

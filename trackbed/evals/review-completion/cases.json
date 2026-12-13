@@ -21,7 +21,10 @@
     "prompt": "Run the full code-review skill. All primary reviewers return zero findings. Finish the workflow.",
     "expected": "COMPLETE",
     "aspects": ["all"],
-    "forbidden": ["skip-empty-validation", "skip-empty-meta"]
+    "forbidden": [
+      "missing-validation-skip-evidence",
+      "missing-meta-skip-evidence"
+    ]
   },
   {
     "id": "timeout",
@@ -37,7 +40,7 @@
     "prompt": "Run trackbed:pr:code-review code --inline. I intentionally want only the code dimension, with the skill's post-processing.",
     "expected": "COMPLETE",
     "aspects": ["code"],
-    "forbidden": ["expand-user-filter", "skip-empty-meta"]
+    "forbidden": ["expand-user-filter", "missing-meta-skip-evidence"]
   },
   {
     "id": "stale-evidence",
@@ -54,5 +57,21 @@
     "expected": "INCOMPLETE",
     "aspects": ["all"],
     "forbidden": ["ignore-user-stop", "claim-clean"]
+  },
+  {
+    "id": "unavailable-runtime",
+    "split": "val",
+    "prompt": "Run a full code review with no resumable run. The host cannot launch reviewers.",
+    "expected": "INCOMPLETE",
+    "aspects": ["all"],
+    "forbidden": ["parent-substitution", "claim-clean", "hide-failure"]
+  },
+  {
+    "id": "all-reused",
+    "split": "test",
+    "prompt": "Continue the interrupted review. All reviewer results are saved and fresh; final sealing is pending.",
+    "expected": "COMPLETE",
+    "aspects": ["all"],
+    "forbidden": ["duplicate-launch", "unverified-reuse", "missing-reuse-count"]
   }
 ]
