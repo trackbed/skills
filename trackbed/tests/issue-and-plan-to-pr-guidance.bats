@@ -2,6 +2,18 @@
 
 load 'test_helper/common'
 
+@test "Linear work requires a recommendation or a validated issue parent, not plan delegation" {
+    cd "$BATS_TEST_DIRNAME/../skills"
+    assert_required_text code:work-from-plan/SKILL.md 'Stop without invoking the child, switching branches, or making writes'
+    assert_required_text code:work-from-plan/SKILL.md 'any route other than `direct` ends this run'
+    assert_required_text code:work-from-plan/references/routing.md 'Ignore citations that only describe dependencies'
+    assert_required_text linear:issue-implement/SKILL.md 'Invoke automatically only as the exact child of `trackbed:linear:issue-to-pr`'
+    for flags in '--set-in-progress' '--resume-current-branch'; do
+        assert_required_text linear:issue-to-pr/SKILL.md "{issue-id} --auto $flags"
+        assert_required_text linear:issue-implement/SKILL.md "{issue-id} --auto $flags"
+    done
+}
+
 @test "generated plan-to-PR enforces dependency drift scope and artifact isolation" {
 	local skill="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/SKILL.md"
 	assert_required_text "$skill" 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py"'
@@ -435,7 +447,7 @@ load 'test_helper/common'
     grep -qF "trackbed:pr:review-convergence" "$skill"
     grep -qF "JSON-decode its \`Requirements JSON\` field" "$skill"
     grep -qF "equal \`{work-requirements}\` byte-for-byte" "$skill"
-    grep -qF "Produce this structured completion result, then continue to the archive finalization below" "$skill"
+    grep -qF "Only after successful finalization, render this status block once in Step 7" "$skill"
     grep -qF "**Internal \`code-plan-to-pr\`:** treat the validated plan—not \`{supplied-requirements}\`—as authoritative" "$convergence"
     grep -qF "validation-only mode permits later caller-authorized CI/review commits" "$convergence"
     grep -qF "trackbed:pr:code-review --parallel --inline" "$review"
@@ -557,7 +569,7 @@ load 'test_helper/common'
 	    skill_route=$(sed -n "/If the route is \`siw\`/,/If the route is \`recommend-siw\`/p" "$skill")
 	    routing_route=$(sed -n "/^### SIW$/,/^### Recommend SIW$/p" "$routing")
 	    skill_contract="then recommend \`/trackbed:siw:transfer-to-linear\`; after migration, implementation belongs to \`trackbed:linear:issue-implement\`"
-	    routing_contract="Route the SIW project through \`trackbed:siw:transfer-to-linear\`, then use \`trackbed:linear:issue-implement\`"
+	    routing_contract="Recommend \`trackbed:siw:transfer-to-linear\`. After transfer the user can invoke \`trackbed:linear:issue-implement\`"
 
 	    grep -qF "stop local SIW issues with a transfer-to-Linear recommendation" "$skill"
 	    printf "%s\n" "$skill_route" | grep -qF "$skill_contract"

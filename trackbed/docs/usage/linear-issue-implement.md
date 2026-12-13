@@ -38,11 +38,11 @@ Use it to start work on one Linear issue. It fetches the issue and the issues an
 ## What you get
 
 - The issue's branch checked out, under the name Linear suggests. A new branch starts from the repository's [base branch](../shipping.md#base-branch).
-- A summary of the issue: requirements, acceptance criteria, and linked context, including anything that could not be opened.
-- A technical plan to confirm, then a choice of approach:
+- In interactive mode, a summary of the issue: requirements, acceptance criteria, and linked context, including anything that could not be opened.
+- In interactive mode, a technical plan to confirm, then a choice of approach:
   - Guided Implementation: step by step, with your review after each task.
   - Context Setup Only: a todo list and starting points, and you drive.
   - Autonomous Implementation: the agent implements, commits as it goes, and runs the project's fast checks.
-- After an autonomous run, a report of the changes, the check results, each acceptance criterion with its evidence, and anything that needs your action outside the repository.
+- With `--auto`, planning still happens but intermediate summaries and plan approval are skipped. You get one report of the changes, the check results, each acceptance criterion with its evidence, and anything that needs your action outside the repository.
 
 When you are ready to publish, run `trackbed:pr:create`. The [shipping guide](../shipping.md#implementing-an-issue-directly) has more detail.

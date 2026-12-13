@@ -47,11 +47,11 @@ sources:
     last_reviewed_at: 2026-11-19
     fetch_mode: curl-markdown
     baseline_hash: "sha256:c20db12661c1cea8594aaf29a20dc2ad460437200f6ffbbbf8d3086b9c724c5d"
-  - id: openai-using-gpt-6-2
+  - id: openai-latest-model
     url: https://developers.openai.com/api/docs/guides/latest-model.md
-    title: "OpenAI API Docs - Using GPT-6.2"
-    rationale: "The same reader rule's ban on carrying run shorthand into user-facing text follows this guide's advice that a final answer stand on its own, without shorthand from tool calls or internal work."
+    title: "OpenAI API Docs - Using GPT-6.3"
+    rationale: "Write self-contained results without internal run shorthand. Keep internal planning separate from a delegated handoff and surface real blockers."
     usage: inspiration
-    last_reviewed_at: 2026-11-19
+    last_reviewed_at: 2026-12-13
     fetch_mode: curl-markdown
-    baseline_hash: "sha256:6cae4cd655aaab31cea56ded3d174545368b31c4603a171676777aff57e3d463"
+    baseline_hash: "sha256:fc86f3c8af44e8db897259ed3c3466d6800133e60dc463c931ca3a815da00f17"

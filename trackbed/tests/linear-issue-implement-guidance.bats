@@ -18,8 +18,8 @@ load 'test_helper/common'
 	    grep -qF "Reject direct, incomplete, mismatched, or duplicate use" "$skill/SKILL.md"
 	    grep -qF "Require current \`HEAD\`, committed paths, and dirty paths to equal the captured entry handoff" "$skill/references/branch-setup.md"
 
-    branch_line=$(grep -nF "[Branch Setup] -> IMMEDIATELY create/switch to Linear'\''s branchName" "$skill/SKILL.md" | head -n1 | cut -d: -f1)
-    reference_line=$(grep -nF "[Reference Mapping] -> Fetch linked Linear issues/docs and record inaccessible assets" "$skill/SKILL.md" | head -n1 | cut -d: -f1)
+    branch_line=$(grep -nF "## Step 2: Branch Setup" "$skill/SKILL.md" | cut -d: -f1)
+    reference_line=$(grep -nF "### 3.2 Map Referenced Linear Context" "$skill/SKILL.md" | cut -d: -f1)
     [ "$branch_line" -lt "$reference_line" ]
   '
 
@@ -71,11 +71,11 @@ load 'test_helper/common'
     branch_line=$(grep -nF "## Step 2: Branch Setup" "$skill" | head -n1 | cut -d: -f1)
     [ "$transition_line" -lt "$branch_line" ]
 
-    diagram_transition=$(grep -nF "[Status Transition] -> ONLY with --set-in-progress" "$skill" | head -n1 | cut -d: -f1)
-    diagram_branch=$(grep -nF "[Branch Setup] -> IMMEDIATELY create/switch" "$skill" | head -n1 | cut -d: -f1)
-    [ "$diagram_transition" -lt "$diagram_branch" ]
   '
 
+	local implementation="$BATS_TEST_DIRNAME/../skills/linear:issue-implement/SKILL.md"
+	assert_required_text "$implementation" 'once no blocking ambiguity remains'
+	assert_required_text "$implementation" 'For a delegated run this is the parent handoff'
 	assert_required_contracts_registered linear-issue-implement-status-transition
 
 	[ "$status" -eq 0 ] || { echo "$output"; false; }

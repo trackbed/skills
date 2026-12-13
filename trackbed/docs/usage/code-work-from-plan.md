@@ -1,6 +1,6 @@
 # code:work-from-plan
 
-Use it to carry out one implementation plan, such as a `PR_PLAN_*.md` file, a pasted plan, or a checklist, on the current branch. It first decides whether the plan is small and clear enough to implement directly: if so, it edits the code and runs fast checks, and if not, it tells you which workflow fits and hands a plan that names a Linear issue to `trackbed:linear:issue-implement`. It does not create a branch, push, open a Pull Request, or watch CI. For the full run from a plan file to a reviewed branch or Pull Request, use `trackbed:code:plan-to-pr`.
+Use it to carry out one implementation plan, such as a `PR_PLAN_*.md` file, a pasted plan, or a checklist, on the current branch. It first decides whether the plan is small and clear enough to implement directly: if so, it edits the code and runs fast checks, and if not, it tells you which workflow fits and recommends `trackbed:linear:issue-implement` for Linear-owned work. It does not create a branch, push, open a Pull Request, or watch CI. For the full run from a plan file to a reviewed branch or Pull Request, use `trackbed:code:plan-to-pr`.
 
 ## Before you run it
 
@@ -29,7 +29,7 @@ Use it to carry out one implementation plan, such as a `PR_PLAN_*.md` file, a pa
 
 ## What you get
 
-- A `PLAN ROUTE:` line with the reason, shown before any edit. `direct` means the run implements the plan. `linear` means the plan names a Linear issue, so the run hands it to `trackbed:linear:issue-implement`. `siw` and `recommend-siw` mean the work needs tracking or more planning first; the run recommends the next step and creates no files. `blocked` means something is missing or contradictory, and you are asked one question.
+- A `PLAN ROUTE:` line with the reason, shown before any edit. `direct` means the run implements the plan. `linear` means Linear owns the task, so you get a command to run yourself without any change to the branch. A citation of a related issue alone does not select that route. `siw` and `recommend-siw` mean the work needs tracking or more planning first; the run recommends the next step and creates no files. `blocked` means something is missing or contradictory, and you are asked one question.
 - For a `direct` plan, edits on the current branch that stay inside the plan's scope, checked at the end with `trackbed:verify:run` in its fast mode.
 - A closeout: the changes made, each completion criterion as `MET`, `UNMET`, or `UNVERIFIED` with evidence, the plan defaults it assumed for open questions, the checks it ran, what it left untouched, and remaining concerns.
 - A `MISSING REQUIREMENT` line and a stop, instead of a guess, when a fact it needs to work safely is absent.

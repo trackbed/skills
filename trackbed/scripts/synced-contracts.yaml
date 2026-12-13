@@ -1690,7 +1690,7 @@
       "name": "linear-issue-implement-reference-mapping",
       "path": "trackbed/skills/linear:issue-implement/SKILL.md",
       "contains": [
-        "[Reference Mapping] -> Fetch linked Linear issues/docs and record inaccessible assets",
+        "Disclose it in the interactive summary or automatic handoff",
         "includeRelations: true",
         "### 3.2 Map Referenced Linear Context",
         "Build a `REFERENCE_MAP` from the issue response, issue description, and comments before planning",

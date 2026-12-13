@@ -39,11 +39,11 @@ sources:
     last_reviewed_at: 2026-11-19
     fetch_mode: curl-markdown
     baseline_hash: "sha256:6171e5c0ada4178cf93c40470f7371df9e7380e8b6514b9fb34e183c914c784a"
-  - id: openai-using-gpt-6-2
+  - id: openai-latest-model
     url: https://developers.openai.com/api/docs/guides/latest-model.md
-    title: "OpenAI API Docs - Using GPT-6.2"
-    rationale: "The same reader rule's ban on carrying run shorthand into user-facing text follows this guide's advice that a final answer stand on its own, without shorthand from tool calls or internal work."
+    title: "OpenAI API Docs - Using GPT-6.3"
+    rationale: "Write self-contained results without internal run shorthand. Render one verified completion result only after archive finalization."
     usage: inspiration
-    last_reviewed_at: 2026-11-19
+    last_reviewed_at: 2026-12-13
     fetch_mode: curl-markdown
-    baseline_hash: "sha256:6cae4cd655aaab31cea56ded3d174545368b31c4603a171676777aff57e3d463"
+    baseline_hash: "sha256:fc86f3c8af44e8db897259ed3c3466d6800133e60dc463c931ca3a815da00f17"

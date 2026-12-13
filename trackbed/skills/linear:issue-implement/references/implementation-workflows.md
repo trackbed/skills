@@ -74,15 +74,9 @@ During Guided or Autonomous implementation, read `{forward-progress-reference}` 
 
 **Goal:** Complete implementation with minimal interaction, verify at end.
 
-1. **Deep Codebase Analysis**
-   - Search for related files using Glob and Grep
-   - Read similar implementations for patterns
-   - Identify all files that need modification
-   - Understand testing patterns in the codebase
+1. **Reuse the exploration and technical plan.** Reopen only the context needed for unresolved questions or a changed assumption.
 
-2. **Create Comprehensive Plan**
-   - Use TodoWrite with detailed task breakdown
-   - Include exploration, implementation, testing, and verification
+2. **Order the work**
    - Order each new or changed interface and the tests that pin it before the implementation behind it, following the technical plan's Interfaces table
 
 3. **Implement Iteratively**
@@ -98,7 +92,9 @@ During Guided or Autonomous implementation, read `{forward-progress-reference}` 
    - Ensure every in-repository acceptance criterion is met, and mark each one met only from evidence for it
    - For a criterion that lives outside the repository, such as a feature flag, console setting, or content, repository state is not evidence. Mark it met only from what the live system shows through an available tool; otherwise list it as pending user action
 
-5. **Present Results**
+5. **Collect results for Step 8**
+
+   For a delegated run, use the parent handoff in Step 8 instead of this standalone template.
 
    ```
    Implementation Complete
