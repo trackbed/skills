@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 @test "explicit and discovered local reviews share legacy location parsing" {
   local resolver="$BATS_TEST_DIRNAME/../skills/pr:resolve-review"
   local parsing
@@ -7,7 +9,7 @@
 
   [[ "$parsing" == *'including an explicitly selected file'* ]] || false
   [[ "$parsing" == *'`- Location:`, `**Location:**`, and legacy `**File:**`'* ]] || false
-  grep -qF 'Parse location labels and select findings using the standard Step 1 rules' "$resolver/references/team-mode.md"
+  assert_required_text "$resolver/references/team-mode.md" 'Parse location labels and select findings using the standard Step 1 rules'
 }
 
 @test "pr resolve review consumes the resolver readiness contract" {

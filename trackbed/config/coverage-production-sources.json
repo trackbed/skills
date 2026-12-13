@@ -656,6 +656,9 @@
       "trackbed/scripts/lib/pr_checks.py",
       "trackbed/scripts/lib/review_threads.py"
     ],
+    "trackbed/tests/python/test_skill_runs.py": [
+      "trackbed/evals/skill-runs/measure.py"
+    ],
     "trackbed/tests/python/test_visual_decisions_build.py": [
       "trackbed/scripts/lib/inline_page.py",
       "trackbed/scripts/lib/visual_evidence_images.py"
