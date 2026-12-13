@@ -1,6 +1,8 @@
 # debug:find-sibling-bugs
 
-Use it after your branch contains a bug fix, to check whether the same flaw exists elsewhere. It works out what the branch fixed and why the old code failed, then searches the rest of the repository for places where the same cause can still produce the problem. It is read-only: it changes no code and writes no file. To diagnose a bug that is not fixed yet, use `trackbed:debug:investigate`.
+After a fix, find other places where the same cause can produce the same bug. For a bug you haven't diagnosed, use `trackbed:debug:investigate`.
+
+**What this changes:** Reports in chat. No code edits or report file.
 
 ## Before you run it
 

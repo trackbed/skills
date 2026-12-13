@@ -1,86 +1,130 @@
 # trackbed
 
-A cross-host agent workflow plugin for Claude Code and Codex that automates the daily development lifecycle:
+Give your coding agent a development workflow in Claude Code or Codex.
 
-- **[Plan](#prepare-with-siw-implement-with-linear)** — requirements discovery, feature specs, and initial issue definition with SIW (Structured Implementation Workflow)
-- **[Build](#implement-and-ship-a-linear-issue)** — guided implementation of Linear issues, up to a full issue-to-PR pipeline
-- **[Review](#review-and-ship-a-pr)** — specialized review agents for code quality, conventions, product, UX, and accessibility
-- **[Test & verify](#inspect-and-test-a-live-app)** — browser-driven QA with evidence capture and project-aware verification runs
-- **[Explain](#visual)** — self-contained HTML diagrams, PR walkthroughs, and codebase onboarding guides
-
-Claude Code is the canonical source, and Codex is a first-class native plugin generated from that same source. Install the host you use, or install both when you want to move between them.
-
-The skills are continually updated for the latest Anthropic and OpenAI models: Claude in Claude Code and GPT in Codex. When either provider releases a new model or new prompting guidance, the skills are revised to follow it. Each skill records the provider guides it follows, and the monthly [source audit](#local-repository-maintenance) flags when one changes.
-
-![A code review report as an interactive page: the verdict first, then the findings by severity, with an outline beside them](site/public/images/visual-report.png)
-
-Add `--visual` to a review, audit, or plan to read its report as a page like this one, shown here with sample findings. See [Visual Reports](trackbed/docs/visual-reports.md).
+Turn a [rough idea into a specification](trackbed/docs/tutorial-plan.md), [review your branch](trackbed/docs/tutorial-review.md) with specialist agents, or take a [Linear issue to green CI](trackbed/docs/tutorial-ship.md). Run one step at a time or hand off the whole workflow.
 
 <!-- prettier-ignore-start -->
 > [!IMPORTANT]
-> Thanks for checking this out. It is my personal workflow, built primarily for myself. It is also a practice arena and showcase: the release, security, CI, portability, and documentation machinery are intentionally maintained as part of the work. I experiment in the open and ship updates quickly, so skills may change or occasionally be removed. Questions are always welcome. Feel free to fork, "steal" ideas, or jump straight to the [sources of inspiration](#attribution).
-
-> [!NOTE]
-> Meaningful parts of this plugin are adapted from projects and practitioners across the agent-tooling community. The [Attribution](#attribution) section credits the specific sources behind individual skills, workflows, and conventions.
+> This is my personal workflow and a place to experiment in the open. I ship updates quickly, so skills may change or disappear. Questions and forks are welcome. [Attribution](#attribution) credits the projects and practitioners whose work I adapted.
 <!-- prettier-ignore-end -->
 
 ## Table of Contents
 
-Using the plugin:
+**[Quick Start](#quick-start) · [Browse documentation](https://trackbed.dev) · [Find a skill](#find-a-skill-by-task)**
 
-- [Quick Start](#quick-start)
-- [Requirements](#requirements)
-- [Installation & Updating](#installation--updating)
-- [Workflows](#workflows)
-- [Configuration](#configuration)
-
-Reference:
-
-- [Skills](#skills)
-- [Agents](#agents)
-- [Hooks](#hooks)
-- [Renamed and Removed Commands](#renamed-and-removed-commands)
-- [Documentation](#documentation)
-- [Related Plugins](#related-plugins)
-- [Releases](#releases)
-
-Contributing & maintenance:
-
-- [Contributing](#contributing)
-- [Development](#development)
-- [Plugin Structure](#plugin-structure)
-- [Adding Components](#adding-components)
-- [Local Repository Maintenance](#local-repository-maintenance)
-- [Attribution](#attribution)
-- [License](#license)
+- **Setup:** [Requirements](#requirements) · [Installation & Updating](#installation--updating) · [Configuration](#configuration)
+- **Learn:** [Tutorials](#tutorials) · [Workflows](#workflows) · [Documentation](#documentation) · [Troubleshooting](trackbed/docs/troubleshooting.md)
+- **Reference:** [Skills](#skills) · [Agents](#agents) · [Hooks](#hooks) · [Renamed and Removed Commands](#renamed-and-removed-commands) · [Related Plugins](#related-plugins) · [Releases](#releases)
+- **Maintain:** [Contributing](#contributing) · [Development](#development) · [Plugin Structure](#plugin-structure) · [Adding Components](#adding-components) · [Local Repository Maintenance](#local-repository-maintenance) · [Attribution](#attribution) · [License](#license)
 
 ## Quick Start
 
-Install in Claude Code, inside a session:
+**Your first five minutes: review a small change.** Open a Git project on a feature branch with a change you've committed but haven't published. You don't need Linear or a browser. You can stop after any step. Review and test times depend on your project.
+
+### Install on one host
+
+**Claude Code** — inside a session:
 
 ```bash
 /plugin marketplace add trackbed/skills
 /plugin install trackbed@trackbed
 ```
 
-Or install in Codex, from your terminal:
+**Codex** — in a terminal:
 
 ```bash
 codex plugin marketplace add trackbed/skills --ref codex-plugin
 codex plugin add trackbed@trackbed
 ```
 
-Then check your environment and try a first workflow:
+Restart your host (or run `/reload-plugins` in Claude Code). Enter the commands below **one at a time in chat**, not in a terminal. Use `/` in Claude Code and `$` in Codex.
 
-```bash
-/trackbed:setup           # read-only check of tools, repository context, and plugin updates
-/trackbed:pr:code-review  # review the changes on your current branch
-/trackbed:verify:run      # run tests, linting, and type checks for changed code
-```
+### Get a review without editing code
 
-In Codex, start skills with `$` instead of `/`, for example `$trackbed:setup`. See [Installation & Updating](#installation--updating) for other install methods, auto-update, and [agent prompts](#install-or-upgrade-with-an-agent) that install or upgrade both hosts at once.
+1. **Check your setup.** `/trackbed:setup` or `$trackbed:setup` installs nothing. Expect `Ready`, `Ready with optional gaps` (check whether you need the missing tool), or `Blocked` (fix the first [required tool](#core-tools) and retry). [Command missing?](trackbed/docs/troubleshooting.md#a-command-is-missing)
+2. **Review the branch.** `/trackbed:pr:code-review` or `$trackbed:pr:code-review` writes a report, not code. In Conductor it can also post diff comments; add `--no-diff-comments` to skip those.
+3. **Read the evidence.** Open `REVIEW_OVERVIEW.md` in the project root, or in `.context/` in Conductor when Git ignores that folder. Check coverage first, then the most severe finding. Here's a sample from a saved-cart feature:
 
-Unsure which skill to run? Describe your task in your own words. For example, `/trackbed:workflow:suggest-next How do I review my branch without editing it?` suggests a command you can choose to run.
+> **Important · CR-001** — Restoring a cart drops the quantity. Save three mugs, reload, and only one returns. The restore function copies the product ID but ignores `quantity`.
+
+### Choose whether to fix it
+
+4. **Optional: apply fixes.** This edits files and commits validated fixes on your branch. It does not push. Run `/trackbed:pr:resolve-review --source local` or `$trackbed:pr:resolve-review --source local`. Example result: `CR-001 addressed · review: preserve saved quantities`.
+5. **Verify.** `/trackbed:verify:run` or `$trackbed:verify:run` runs your project's checks. Look for results like `Lint: PASS · Unit tests: PASS`. A required `SKIPPED` check is still unverified.
+
+[Follow the saved-cart example](trackbed/docs/tutorial-review.md) · [Find another task](#find-a-skill-by-task) · [Other installation methods and updates](#installation--updating) · [Install both hosts with an agent](#install-or-upgrade-with-an-agent)
+
+## Find a Skill by Task
+
+Choose a task to see examples and **what the command changes**. In Codex replace the leading `/` with `$`.
+
+- [I have an idea](#i-have-an-idea)
+- [I have a task](#i-have-a-task)
+- [I have code](#i-have-code)
+- [I'm ready to ship](#ready-to-ship)
+- [I want to improve my codebase](#improve-my-codebase)
+
+### I have an idea
+
+- Clarify a vague idea in an interview: [`/trackbed:discovery:interview`](trackbed/docs/usage/discovery-interview.md)
+- Map an initiative too big to plan in one session: [`/trackbed:discovery:wayfinder`](trackbed/docs/usage/discovery-wayfinder.md)
+- Get a cited answer from primary sources: [`/trackbed:research`](trackbed/docs/usage/research.md)
+- Write a one-page feature spec: [`/trackbed:docs:feature-spec`](trackbed/docs/usage/docs-feature-spec.md)
+- Plan a spec and a set of issues before transferring to Linear: [`/trackbed:siw:init`](trackbed/docs/usage/siw-init.md)
+- Document which prototype to ship and why: [`/trackbed:product:prd`](trackbed/docs/usage/product-prd.md)
+- Record an architecture decision: [`/trackbed:docs:adr`](trackbed/docs/usage/docs-adr.md)
+
+### I have a task
+
+- Create or refine a Linear issue: [`/trackbed:linear:issue-define`](trackbed/docs/usage/linear-issue-define.md)
+- Pick the next Linear issue: [`/trackbed:linear:next`](trackbed/docs/usage/linear-next.md)
+- See an implementation plan before coding: [`/trackbed:linear:issue-implement <ISSUE-ID>`](trackbed/docs/usage/linear-issue-implement.md)
+- Start a Linear issue, implement and verify it, but stop before publishing: [`/trackbed:linear:issue-to-pr <ISSUE-ID>`](trackbed/docs/usage/linear-issue-to-pr.md)
+- Execute a small checklist on this branch: [`/trackbed:code:work-from-plan`](trackbed/docs/usage/code-work-from-plan.md)
+- Implement a plan file on a new branch with review and verification: [`/trackbed:code:plan-to-pr <plan>`](trackbed/docs/usage/code-plan-to-pr.md)
+
+### I have code
+
+**Which review should I run?** Start with code review for general feedback. Pick a narrower question when you already know what matters.
+
+- How much review does this change need? [`/trackbed:pr:triage-risk`](trackbed/docs/usage/pr-triage-risk.md)
+- What bugs or missing tests did I introduce? [`/trackbed:pr:code-review`](trackbed/docs/usage/pr-code-review.md)
+- Is this more complex than the task needs? [`/trackbed:pr:overengineering-review`](trackbed/docs/usage/pr-overengineering-review.md)
+- Does it follow this repository's conventions? [`/trackbed:pr:convention-review`](trackbed/docs/usage/pr-convention-review.md)
+- Want an independent review? This sends tracked files and the diff to another model provider: [`/trackbed:pr:adversarial-review`](trackbed/docs/usage/pr-adversarial-review.md)
+- Does this change work for users, including those using assistive technology? [`/trackbed:pr:product-review`](trackbed/docs/usage/pr-product-review.md)
+- Which project checks pass? [`/trackbed:verify:run`](trackbed/docs/usage/verify-run.md)
+- Can I reproduce a bug? [`/trackbed:debug:investigate`](trackbed/docs/usage/debug-investigate.md)
+- What breaks in the running app? [`/trackbed:qa`](trackbed/docs/usage/qa.md)
+- How do I review someone else's change? [`/trackbed:pr:github-review`](trackbed/docs/usage/pr-github-review.md)
+
+### Ready to ship
+
+**Before you publish:** The first two workflows can rewrite unpublished commits and push to GitHub. The Linear workflow with `--ship` also clears disposable project reports and plans. See [Review and ship a PR](#review-and-ship-a-pr) for the steps.
+
+- Implement and ship a Linear issue through green CI: [`/trackbed:linear:issue-to-pr <ISSUE-ID> --ship`](trackbed/docs/usage/linear-issue-to-pr.md)
+- Publish my branch with confirmation prompts: [`/trackbed:pr:create --manual`](trackbed/docs/usage/pr-create.md)
+- Fix failing CI with pushes, keeping rebase and consolidation prompts: [`/trackbed:pr:fix-ci --manual`](trackbed/docs/usage/pr-fix-ci.md)
+- Draft replies to review comments: [`/trackbed:pr:github-review-reply`](trackbed/docs/usage/pr-github-review-reply.md)
+- See what's waiting on my review: [`/trackbed:pr:review-queue`](trackbed/docs/usage/pr-review-queue.md)
+- See what my own open PRs need: [`/trackbed:pr:review-queue --mine`](trackbed/docs/usage/pr-review-queue.md)
+- Rebase, push fixes and answer AI reviewers unattended: [`/trackbed:pr:shape-up`](trackbed/docs/usage/pr-shape-up.md)
+- Preview actions across Conductor workspaces without starting them: [`/trackbed:conductor:showtime --dry-run`](trackbed/docs/usage/conductor-showtime.md)
+
+### Improve my codebase
+
+- Find refactoring candidates without editing code: [`/trackbed:code:refactor-opportunities`](trackbed/docs/usage/code-refactor-opportunities.md)
+- Learn which design choices could have prevented recent bugs: [`/trackbed:code:learn-from-fixes`](trackbed/docs/usage/code-learn-from-fixes.md)
+- Decide whether to keep, refactor, or rebuild a product: [`/trackbed:code:rebuild-assessment`](trackbed/docs/usage/code-rebuild-assessment.md)
+- Turn a recurring mistake into an enforceable check: [`/trackbed:code:encode-constraint`](trackbed/docs/usage/code-encode-constraint.md)
+- Shorten agent instructions and replace rules with checks: [`/trackbed:code:prune-instructions`](trackbed/docs/usage/code-prune-instructions.md)
+- Plan a framework or library upgrade: [`/trackbed:code:migrate`](trackbed/docs/usage/code-migrate.md)
+- Explain a system or change visually: [`/trackbed:visual:explain`](trackbed/docs/usage/visual-explain.md)
+- Record decisions on findings or tradeoffs: [`/trackbed:visual:decisions`](trackbed/docs/usage/visual-decisions.md)
+- Make a document easier to read: [`/trackbed:text:clarify`](trackbed/docs/usage/text-clarify.md)
+
+Didn't find your task? [Browse every skill](#skills) or [follow a tutorial](#tutorials). For a suggestion without running the suggested commands, ask `/trackbed:workflow:suggest-next How do I review my branch without editing it?`.
 
 ## Requirements
 
@@ -270,115 +314,52 @@ With a non-default Codex home, keep `CODEX_HOME` exported in shells Codex runs, 
 
 ## Workflows
 
-These skills cover the full lifecycle of a change. Most work runs through the middle phases; the situational **Chart** phase up front is for tasks too big or foggy to plan in one pass.
+Start at the step you need. You can review code without a plan, implement a plan without Linear, or publish a branch you wrote yourself. In Codex use `$` instead of `/` in front of each skill.
 
-| Phase | When to use it | Skills |
+When planning or checking a change, consider user experience (UX), developer experience (DX), and agent experience (AX). Any of the three can be unchanged or inapplicable. Preserve behavior and contracts outside the intended change, explain material tradeoffs, and back regression claims with checks.
+
+### Tutorials
+
+Follow one feature in **Market Basket**, a fictional shop, or jump in with the work you already have. Each tutorial shows the decisions, files, and a way to recover when something goes wrong.
+
+| Start with | Follow along | Finish with |
 | --- | --- | --- |
-| **Chart** (situational) | Huge or foggy initiatives whose route can't fit in one session | `/trackbed:discovery:wayfinder` |
-| **Clarify** | Requirements are vague, contested, or half-formed | `/trackbed:discovery:interview` (`--siw` for tracked SIW work) |
-| **Spec** | Turn intent into a written source of truth | `/trackbed:docs:feature-spec`, `/trackbed:siw:init` |
-| **Break down** | Split the spec into tracked issues | `/trackbed:siw:generate-phases` |
-| **Transfer** | Make Linear the implementation source of truth | `/trackbed:siw:transfer-to-linear` |
-| **Implement** | Build one issue at a time | `/trackbed:linear:issue-implement`, `/trackbed:linear:issue-to-pr` |
-| **Review & verify** | Check quality before shipping | `/trackbed:pr:code-review`, `/trackbed:verify:run` |
-
-Most tasks begin at Clarify or Spec and flow into SIW, the local Markdown-based workflow for refining a specification and its first issue set. Approved work then transfers one way to Linear for implementation and Pull Requests. Use `/trackbed:research` whenever a phase needs a cited answer from primary sources, and ask for a throwaway prototype when a disposable experiment would settle one design question.
-
-Feature specs, API design, Linear implementation planning, review resolution, agent-readiness recommendations, skill authoring and review, and completion verification weigh user experience (UX), developer experience (DX), and agent experience (AX) together. They:
-
-- preserve established behavior and contracts outside the intended change;
-- make intentional changes and material tradeoffs explicit;
-- support regression claims with relevant checks.
-
-Unchanged or inapplicable dimensions are fine; the principle never requires extra scope.
+| “Can we save a shopping cart?” | [From idea to Linear project](trackbed/docs/tutorial-plan.md) | A reviewed spec and two issues, or a dry run without Linear |
+| One ready issue | [From Linear issue to green CI](trackbed/docs/tutorial-ship.md) | A verified branch or a published change with passing checks |
+| A branch with a bug | [From messy branch to verified code](trackbed/docs/tutorial-review.md) | A reproduced finding, a local fix, and test evidence |
 
 ### Prepare with SIW, implement with Linear
 
-SIW refines non-trivial work into a spec-driven initial issue set, then migrates the durable planning context into Linear.
+For one small task, start with a [feature spec](trackbed/docs/usage/docs-feature-spec.md) or a [Linear issue](trackbed/docs/usage/linear-issue-define.md). For larger work, the Structured Implementation Workflow (SIW) keeps the spec and initial issues in `siw/` until you approve a one-way transfer to Linear.
 
-```bash
-/trackbed:siw:init                         # link or create a spec, set up siw/ directory
-/trackbed:siw:spec-audit                   # validate and refine the specification
-/trackbed:siw:generate-phases              # break the spec into phased issues
-/trackbed:siw:transfer-to-linear           # migrate specs, decisions, milestones, and issues
-/trackbed:workflow:cleanup-artifacts --siw # retire local SIW files after verified transfer
-```
-
-See the [SIW guide](trackbed/docs/siw.md) for the full workflow reference.
+1. **Plan locally:** `/trackbed:siw:init` creates the spec and tracker. Review the spec with `/trackbed:siw:spec-audit`, then approve the issue breakdown in `/trackbed:siw:generate-phases`.
+2. **Preview:** `/trackbed:siw:transfer-to-linear --dry-run` shows the migration without writing to Linear.
+3. **Transfer:** `/trackbed:siw:transfer-to-linear` writes to Linear after confirmation. Verify the result before [retiring local planning files](trackbed/docs/siw.md#cleanup).
 
 ### Implement and ship a Linear issue
 
-```bash
-/trackbed:linear:issue-to-pr DISC-202 --strict --ship    # implement, review, verify, and open the PR
-/trackbed:linear:issue-to-pr DISC-202 --continue --ship  # resume after an interrupted session
-```
+Both routes can move an issue to In Progress, create its branch, edit files, commit, review, and verify. Start with a clean tree, a connected Linear workspace, and authenticated `gh`. Replace `DISC-202` with your issue ID and **choose one**:
 
-1. **Preflight:** checks Linear's target branch and confirms there is no existing Pull Request or remote branch for it. Needs a clean tree unless you pass `--continue`.
-2. **Start:** moves a Backlog issue to the team's started status, preferring In Progress; any other state asks first unless `--launch-confirmed` covers an unstarted issue. Renames a detected Conductor workspace, best-effort.
-3. **Implement** the issue with `/trackbed:linear:issue-implement`.
-4. **Review:** freezes the issue's requirements and runs [review convergence](trackbed/docs/review.md#review-convergence) on the branch.
-5. **Ship** (`--ship` only): opens the PR and runs `/trackbed:pr:fix-ci` until CI and review feedback are clear.
-6. **Hand off:** a [final report](trackbed/docs/shipping.md#final-reports) that leads with the outcome and what you need to check or decide, then what was built and what review found.
+- **Stop before publishing:** `/trackbed:linear:issue-to-pr DISC-202`.
+- **Publish and fix CI:** `--ship` also removes disposable reports and plans for this project, rewrites local commits with a backup, pushes the new branch, opens the PR, and pushes fixes. It does not merge. Run `/trackbed:linear:issue-to-pr DISC-202 --ship`.
 
-| Flag | Effect |
-| --- | --- |
-| `--ship` | Open the PR and stabilize CI; without it, the run stops after verification |
-| `--strict` | Give every review finding an evidence-based disposition; forces the `full` review profile |
-| `--cycles <1-5>` | Fix-and-rerun budget for review convergence (default 2); review may add one extra cycle without asking |
-| `--depth balanced\|full` | Raise the review profile above the branch's risk floor; it never lowers it |
-| `--adversarial-review` | Also get a review from the model provider opposite your host on medium- and high-risk work; you decide any of its findings the run wants to reject |
-| `--continue` | Resume on the issue's exact unpublished branch; the issue must already be started and every changed path must belong to it |
-| `--launch-confirmed` | Count an earlier yes as the start confirmation, for `unstarted` issues only; `/trackbed:linear:next` workspace launches set it |
-
-`/trackbed:code:plan-to-pr` runs the same pipeline for one `PR_PLAN_*.md` file. The [shipping guide](trackbed/docs/shipping.md) covers preconditions, status changes, and the handoff in full.
+See [options and examples](trackbed/docs/usage/linear-issue-to-pr.md), [resuming an unpublished branch](trackbed/docs/shipping.md#before-implementation), or [the equivalent workflow for a plan file](trackbed/docs/usage/code-plan-to-pr.md).
 
 ### Review and ship a PR
 
-```bash
-/trackbed:pr:code-review    # run specialized review agents on your branch
-/trackbed:pr:resolve-review # fix the findings
-/trackbed:pr:create         # restructure commits and open the PR
-/trackbed:pr:fix-ci         # iterate until CI passes
-/trackbed:pr:shape-up       # later: rebase, fix CI, answer AI reviewers as needed
-```
+**Run one step at a time.** When you invoke `pr:create` and `pr:fix-ci` directly they run unattended by default. The examples keep their prompts. `--manual` does not mean dry run: CI fixes are still pushed. Check [unattended defaults](trackbed/docs/shipping.md#unattended-by-default) before omitting it.
 
-`/trackbed:pr:create` and `/trackbed:pr:fix-ci` run unattended, including history rewrites and force-pushes; add `--manual` to keep their prompts. The [shipping guide](trackbed/docs/shipping.md#unattended-by-default) covers all five skills that work this way.
-
-`/trackbed:pr:shape-up` also runs without prompts of its own: it rebases with a lease, pushes CI fixes, and posts replies to AI reviewers, but never to people. See [shaping up an open Pull Request](trackbed/docs/shipping.md#shaping-up-an-open-pull-request).
-
-In Conductor, `/trackbed:conductor:showtime` takes one pass over every workspace of the repository: it sends idle chats the command they need, asks before merging the Pull Requests that pass its merge gate, and sorts the sidebar. `--auto` merges without asking. See [driving Conductor workspaces to merge](trackbed/docs/shipping.md#driving-conductor-workspaces-to-merge).
-
-More review skills cover product, convention, UX, and GitHub-reviewer flows. Which one should you use?
-
-| Need | Use |
+| What happens | Command |
 | --- | --- |
-| How much review the branch needs, which review commands to run, and which decisions need a human | `/trackbed:pr:triage-risk` |
-| Anything in the branch that looks strange, unusual, or unnecessary | `/trackbed:pr:gut-check` |
-| What you would change if you implemented the branch from scratch | `/trackbed:pr:hindsight` |
-| Independent review by a provider different from the active Claude Code or Codex host | `/trackbed:pr:adversarial-review` |
-| Review my branch and report findings without editing the code | `/trackbed:pr:code-review` |
-| Review my branch, apply eligible fixes to the working tree, and verify them | `/trackbed:pr:code-review --loop` |
-| Convention drift and overcaution vs. established codebase practice | `/trackbed:pr:convention-review` |
-| Needless complexity and unlikely-edge-case hedging vs. what the task requires | `/trackbed:pr:overengineering-review` |
-| Product-value, flow, copy, and edge-case review, plus UX, visual, and accessibility review when UI files changed | `/trackbed:pr:product-review` |
-| Which PRs wait on your review, where each one stands, and whether it looks ready | `/trackbed:pr:review-queue` |
-| Where each of your own open PRs stands and what it needs next | `/trackbed:pr:review-queue --mine` |
-| Review someone else's PR and draft comments locally for me to approve | `/trackbed:pr:github-review` |
-| Triage and respond to review comments on your own PR | `/trackbed:pr:github-review-reply` |
-| Rebase, fix CI, and answer AI reviewer comments on your open PR in one run | `/trackbed:pr:shape-up` |
-| Move every Conductor workspace of the repository toward a merged PR, and merge the ones that are ready | `/trackbed:conductor:showtime` |
-| Implement fixes from local review findings | `/trackbed:pr:resolve-review` |
-| Whether an open PR's title and body still match the branch diff | `/trackbed:pr:generate-description --check` |
+| Write a review report without editing code | `/trackbed:pr:code-review` |
+| Apply fixes and commit locally; a finding about your own PR description can update it on GitHub | `/trackbed:pr:resolve-review` |
+| Run the project's checks without fixing failures | `/trackbed:verify:run` |
+| Confirm how to commit outstanding changes, rewrite unpublished commits, and publish | `/trackbed:pr:create --manual` |
+| Push CI fixes and choose whether to rebase or consolidate commits | `/trackbed:pr:fix-ci --manual` |
 
-`/trackbed:pr:github-review` is report-only by default; it writes a pending review or submits one only when you explicitly ask. A re-review covers only what changed since your last review, and `--stack` maps a whole stack first. Review skills handle stacked Pull Requests one layer at a time, and interrupted reviews resume within 24 hours. The [review guide](trackbed/docs/review.md) covers reviewer models, review convergence, stacks, and GitHub write rules.
+Want one review that edits the working tree? `/trackbed:pr:code-review --loop` fixes and rechecks eligible findings. For reports only, [choose a review](#i-have-code). See [Review Workflows](trackbed/docs/review.md) for stacks, reviewer models, interrupted runs, and GitHub write rules.
 
-New work starts from the repository's workbench branch. Set it with `git config --local trackbed.baseBranch <branch>` when it differs from the remote default; the [shipping guide](trackbed/docs/shipping.md#base-branch) explains how the skills choose it.
-
-`/trackbed:pr:stack` uses stack numbers for remote checkout and whole-stack merges. Checkout recovery restores the original branch before retrying. Partial merges stop on stack-number collisions. Links preserve supplied PR identifiers; bare leading numbers require stack-number and local-branch collision checks, while explicit PR URLs bypass numeric selection.
-
-Before a stack `rebase` or `sync` changes a branch checked out in another Conductor workspace, `/trackbed:pr:stack` and `/trackbed:pr:rebase` name that workspace and wait for your confirmation. They resolve conflicts where gh-stack paused them and pass `--accept-base-change` only when you approve it.
-
-PR creation and rebasing check for unfinished Git operations in the worktree. See [the shipping guide](trackbed/docs/shipping.md#unattended-by-default).
+Once published, [Shape Up](trackbed/docs/shipping.md#shaping-up-an-open-pull-request) can rebase, force-push with a lease, fix CI, and reply to AI reviewers unattended. [Conductor Showtime](trackbed/docs/shipping.md#driving-conductor-workspaces-to-merge) can start workflows across workspaces and merge eligible changes. Preview it with `/trackbed:conductor:showtime --dry-run`.
 
 ### Inspect and test a live app
 
@@ -390,22 +371,18 @@ PR creation and rebasing check for unfinished Git operations in the worktree. Se
 
 ### Quick utilities
 
-```bash
-/trackbed:verify:run          # run tests, linting, and type checks for changed code
-/trackbed:setup               # report missing local workflow dependencies
-/trackbed:visual:explain      # generate an HTML diagram or explainer page
-/trackbed:code:refactor-pass  # simplification + AI-slop pass on recent changes
-/trackbed:code:work-from-plan # route and execute a standalone implementation plan
-```
+[Check the environment](trackbed/docs/usage/setup.md), [run project checks](trackbed/docs/usage/verify-run.md), or [explain a system visually](trackbed/docs/usage/visual-explain.md). To change code, [execute a small plan](trackbed/docs/usage/code-work-from-plan.md) or [simplify recent changes in separate commits](trackbed/docs/usage/code-refactor-pass.md).
 
 ### Read a report as an interactive page
+
+![A sample code review report with the verdict, outline, and findings grouped by severity](site/public/images/visual-report.png)
 
 ```bash
 /trackbed:pr:code-review --visual          # also writes REVIEW_OVERVIEW.html
 /trackbed:code:breakdown-findings --visual # also writes PR_PLAN_INDEX.html
 ```
 
-Skills that write a Markdown report or plan take `--visual` to add one self-contained HTML page beside it. The page opens with the verdict and takes the shape of its report: findings by severity, plans by wave, a QA run by what was tested, questions by rank, an audit by its scorecard.
+On supported skills, `--visual` adds a self-contained HTML page beside the Markdown report. It groups findings by severity, plans by wave, or QA results by what was tested.
 
 An outline of every entry stays beside the text. Step through the entries, accept or dismiss each one, and copy a prompt that tells the agent which to act on. The Markdown file stays the record that other skills read. See [Visual Reports](trackbed/docs/visual-reports.md).
 
@@ -425,6 +402,8 @@ All skills are listed in the [reference below](#skills). Background skills, such
 
 ### Auto Mode
 
+Host permissions are separate from a skill's [unattended defaults](trackbed/docs/shipping.md#unattended-by-default). A skill can run without its own prompts and still need the host's approval to run a tool.
+
 Instead of maintaining a static permission allowlist, use the host's built-in auto mode to reduce approval prompts while retaining its automatic safety checks:
 
 - **Claude Code** — start a session with `claude --permission-mode auto`
@@ -434,50 +413,13 @@ Enable auto mode only in repositories you trust, and review changes before publi
 
 ## Skills
 
-All plugin functionality is delivered through skills. The Invocation column shows who can start each one:
+[Find a skill by task](#find-a-skill-by-task) or browse the full reference below. **Invocation tells you who can start a skill, not whether it edits, commits, or publishes.** Check **What this changes** on the [skill's usage page](trackbed/docs/usage) before running it.
 
-- **User:** only you, from the host's `/` menu (`$` in Codex). These skills set `disable-model-invocation: true` and never auto-run.
-- **User, Auto:** you, or the host when the context matches the skill.
-- **Background:** only the host, automatically. These skills set `user-invocable: false` and don't appear in the menu.
+- **User:** only you can start it, with `/` in Claude Code or `$` in Codex.
+- **User, Auto:** you can start it, or the host can select it under the skill's rules. Some allow only specific [delegated calls](trackbed/docs/concepts.md#who-can-start-a-skill).
+- **Background:** the host applies it automatically. It has no command.
 
-Each row gives a one-line summary. The full description lives in the skill's `SKILL.md`, and the generated [component catalog](trackbed/docs/component-catalog.json) indexes every skill, agent, and hook by name, invocation mode, and source path.
-
-### Find a Skill by Task
-
-| I want to… | Use |
-| --- | --- |
-| Find which trackbed skill fits my task, or what to run next | `/trackbed:workflow:suggest-next` |
-| Turn a vague idea into clear requirements | `/trackbed:discovery:interview` |
-| Chart an initiative too big or foggy to plan in one session | `/trackbed:discovery:wayfinder` |
-| Get a cited answer from primary sources | `/trackbed:research` |
-| Write a feature spec | `/trackbed:docs:feature-spec`, or `/trackbed:siw:init` for tracked work |
-| Write a PRD for the prototype I'm shipping | `/trackbed:product:prd` |
-| Record an architecture decision | `/trackbed:docs:adr` |
-| Create or refine a Linear issue | `/trackbed:linear:issue-define` |
-| Pick the next Linear issue to work on | `/trackbed:linear:next` |
-| Implement and ship a Linear issue | `/trackbed:linear:issue-to-pr` |
-| Implement a saved plan | `/trackbed:code:plan-to-pr` or `/trackbed:code:work-from-plan` |
-| Review my branch | `/trackbed:pr:code-review`, or see [which review to use](#review-and-ship-a-pr) |
-| Open a PR | `/trackbed:pr:create` |
-| Fix failing CI on my PR | `/trackbed:pr:fix-ci` |
-| Get my open PR ready to merge: rebase, green CI, and AI reviewer comments answered | `/trackbed:pr:shape-up` |
-| Move all my Conductor workspaces toward merged PRs | `/trackbed:conductor:showtime` |
-| See which PRs wait on my review | `/trackbed:pr:review-queue` |
-| See what each of my open PRs needs next | `/trackbed:pr:review-queue --mine` |
-| Review someone else's PR | `/trackbed:pr:github-review` |
-| Respond to review comments on my PR | `/trackbed:pr:github-review-reply` |
-| Run tests, linting, and type checks | `/trackbed:verify:run` |
-| Investigate a bug | `/trackbed:debug:investigate` |
-| Learn which design decisions would have prevented recent bugs | `/trackbed:code:learn-from-fixes` |
-| Test a running app | `/trackbed:qa` |
-| Find refactoring candidates or tech debt | `/trackbed:code:refactor-opportunities`, or add `--for <spec>` before building a planned change |
-| Decide whether to keep, refactor, or rebuild a product, with web research on what you would choose today | `/trackbed:code:rebuild-assessment` |
-| Stop agents from repeating a mistake by turning it into a type, lint rule, or check | `/trackbed:code:encode-constraint` |
-| Cut agent instructions to the text that measurably helps, turning enforceable rules into checks first | `/trackbed:code:prune-instructions` |
-| Upgrade a framework or library | `/trackbed:code:migrate` |
-| Explain a system or change visually | `/trackbed:visual:explain` |
-| Decide on findings, tradeoffs, or whatever is still waiting on me, in a document that records my choices | `/trackbed:visual:decisions` |
-| Make a document easier to read | `/trackbed:text:clarify` |
+The [component catalog](trackbed/docs/component-catalog.json) indexes every skill, agent, and hook by name and source path. The skill's `SKILL.md` defines its behavior.
 
 <!-- BEGIN SOURCE-SYNCED SKILL ROWS -->
 
@@ -848,6 +790,8 @@ Regular branch commits should use plain-English commit messages (no Conventional
 
 ## Development
 
+I maintain the release, security, CI, portability, and documentation systems as part of the project, both to practice and to show how the plugin works.
+
 The shell execution fixtures require Bash and zsh. macOS includes both; the Linux bootstrap installs zsh.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers local setup, and the [development guide](trackbed/docs/development.md) has the complete test-target catalog, coverage baselines, pre-PR verification, skill security scans, skill-change evals, and the SkillOpt eval pilot. The short version:
@@ -941,6 +885,8 @@ The [frontmatter manifest](trackbed/docs/frontmatter-manifest.json) supplies ski
 Run `python3 trackbed/scripts/generate-component-reference.py --write` to refresh the component tables in this README and the [component catalog](trackbed/docs/component-catalog.json). Pass `--check` to validate both without writing. `make -C trackbed skill-contracts` checks generated files for drift and warns on README paragraphs of 500 characters or more.
 
 ## Local Repository Maintenance
+
+Claude Code is the canonical plugin source. The native Codex plugin is generated from that source. When Anthropic or OpenAI release new models or prompting guidance, review the affected skills and their declared provider guides in the monthly source audit.
 
 This workspace also includes local maintenance skills under `.agents/skills/`, exposed to Claude Code through the `.claude/skills` symlink. These are for maintaining this repository and are not shipped as part of the public plugin.
 

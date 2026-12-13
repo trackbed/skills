@@ -1,6 +1,8 @@
 # linear:backlog-refine
 
-Use it to groom a Linear team's backlog before planning, so that as many issues as possible are ready for an agent to implement unattended. It grades the issues it collects for clarity, size, freshness, and that readiness. Where an issue falls short, it looks for the missing detail in Linear and in the code, drafts the rewrite, and asks you only what it could not find. It groups related issues, flags conflicts, and proposes an action for each issue. Nothing changes in Linear unless you pass `--apply` and approve each batch. Use `trackbed:linear:next` to pick work or `trackbed:linear:issue-define` to refine one issue through an interview.
+Prepare a team's backlog for planning. Check clarity, size, freshness, and readiness for unattended work. To pick work use `trackbed:linear:next`; to refine one issue use `trackbed:linear:issue-define`.
+
+**What this changes:** Drafts changes first. Only updates Linear with `--apply` and approval of each batch.
 
 ## Before you run it
 

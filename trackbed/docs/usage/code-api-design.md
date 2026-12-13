@@ -1,6 +1,8 @@
 # code:api-design
 
-Use this experimental skill when you add an HTTP endpoint, a public module, or an SDK function, or change the shape of an existing response, error, or input. It settles the interface before the handler is written: input and output types, error cases and status codes, naming, pagination, where input is validated, and whether calls are safe to retry. Where your project already has an error shape, a naming style, or a pagination format, it matches that instead of its own defaults, and it writes no report file. For the full rules on validating untrusted input, use `trackbed:code:harden-security`.
+Settle the interface for an endpoint, public module, or SDK before writing its implementation. This experimental skill follows your project's conventions. For input validation rules, see `trackbed:code:harden-security`.
+
+**What this changes:** Records the interface as a type, OpenAPI stub, or similar contract in the form your project uses. No separate report.
 
 ## Options
 

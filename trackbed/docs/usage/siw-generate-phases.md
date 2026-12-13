@@ -1,6 +1,8 @@
 # siw:generate-phases
 
-Use it when the spec in `siw/` is ready to plan and you want the initial issue set. It reads the spec, breaks the work into phases and small issues with acceptance criteria, sizes, and dependencies, has the breakdown reviewed, and writes the issue files under `siw/` after you approve the plan; it changes no code. A spec that describes one coherent change gets a single issue and no phases. Once the work is in Linear, add issues with `trackbed:linear:issue-define` instead.
+Turn a planning-ready spec into initial issues with acceptance criteria, sizes, and dependencies. A single coherent change gets one issue without phases. After transfer use `trackbed:linear:issue-define`.
+
+**What this changes:** Writes issues and updates the tracker and log in `siw/` after plan approval. `--auto` skips that approval. No code changes.
 
 ## Before you run it
 

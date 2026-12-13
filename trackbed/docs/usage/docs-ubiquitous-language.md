@@ -1,6 +1,8 @@
 # docs:ubiquitous-language
 
-Use it when a conversation has surfaced domain terms your team uses without a shared definition, uses one word for two concepts, or uses two words for one. It extracts those terms from the current conversation into a glossary at `UBIQUITOUS_LANGUAGE.md` in the repository root, picks one canonical term per concept, and flags the ambiguous ones. It writes or updates that file, and shows you what it plans before it does. It is not for general programming vocabulary or code-level type glossaries; to name and scope a single feature, use `trackbed:docs:feature-spec`.
+Turn domain terms from the conversation into a shared glossary. Pick one name per concept and flag ambiguous terms. For feature scope use `trackbed:docs:feature-spec`.
+
+**What this changes:** Creates `UBIQUITOUS_LANGUAGE.md` after confirmation or merges changes into the existing file after showing the proposed terms.
 
 ## Before you run it
 

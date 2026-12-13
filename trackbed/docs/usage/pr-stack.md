@@ -1,6 +1,8 @@
 # pr:stack
 
-Use it when a change should land as a chain of small Pull Requests that build on each other instead of one large one. It builds and maintains the chain with the `gh stack` extension: it creates the branches, pushes them, opens chained draft Pull Requests, rebases the whole stack and pushes the rewritten branches when it syncs, and merges it. For a single independent change, use `trackbed:pr:create`. To decide how to split a large branch first, use `trackbed:code:breakdown-findings --split`.
+Manage a chain of small Pull Requests with `gh stack`. To plan the split first use `trackbed:code:breakdown-findings` with `--split`. For a single change use `trackbed:pr:create`.
+
+**What this changes:** `status` reports only. Other subcommands can create branches, push, open drafts, rebase and push rewritten branches, or merge and delete local branches.
 
 ## Before you run it
 
@@ -19,6 +21,10 @@ Use it when a change should land as a chain of small Pull Requests that build on
 | `status` | Report the base, the branch order with each Pull Request's state, which branches need a rebase, and the suggested next step. |
 
 Without a subcommand, the skill checks whether the current branch is in a stack and chooses from that and from what you ask for.
+
+For remote checkout and whole-stack merges, use the stack number. A bare leading number can collide with a stack number or local branch name. An explicit Pull Request URL avoids numeric selection. A collision stops a partial merge. Checkout recovery restores the original branch before retrying.
+
+Before a stack rebase or sync changes a branch checked out in another Conductor workspace, this skill and `trackbed:pr:rebase` name that workspace and ask for confirmation. They resolve conflicts where gh-stack paused them and pass `--accept-base-change` to gh-stack only with your approval.
 
 ## Options
 

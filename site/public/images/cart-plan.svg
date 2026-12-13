@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 304" role="img" aria-labelledby="title desc">
+  <title id="title">Saved carts: planning the work</title>
+  <desc id="desc">The local discovery brief and specification produce two issues. After approval, transfer them to Linear, keeping restore dependent on save.</desc>
+  <rect width="600" height="304" fill="#f6f8fc"/>
+  <g font-family="system-ui, sans-serif" fill="#18263e">
+    <g font-size="15" font-weight="700" letter-spacing="1.5" fill="#405475">
+      <text x="28" y="36">LOCAL · siw/</text>
+      <text x="340" y="36">LINEAR · SAVED CARTS</text>
+    </g>
+    <g stroke="#b7c9e7" fill="white">
+      <rect x="26" y="56" width="234" height="82" rx="12"/>
+      <rect x="26" y="170" width="234" height="82" rx="12"/>
+    </g>
+    <g stroke="#90cebd" fill="#e4f6ef">
+      <rect x="340" y="56" width="234" height="82" rx="12"/>
+      <rect x="340" y="170" width="234" height="82" rx="12"/>
+    </g>
+    <g font-size="20" font-weight="650">
+      <text x="44" y="89">Brief + spec</text>
+      <text x="44" y="203">Two issue files</text>
+      <text x="358" y="89">SHOP-41</text>
+      <text x="358" y="203">SHOP-42</text>
+    </g>
+    <g font-size="18" fill="#354a69">
+      <text x="44" y="117">One saved cart</text>
+      <text x="44" y="231">Save, then restore</text>
+      <text x="358" y="117">Save snapshot</text>
+      <text x="358" y="231">Restore snapshot</text>
+    </g>
+    <path d="M143 139v25m-6-6 6 6 6-6 M457 139v25m-6-6 6 6 6-6" stroke="#405475" stroke-width="2.5" fill="none"/>
+    <path d="M261 211h36V97h36m-7-7 7 7-7 7" fill="none" stroke="#08735b" stroke-width="3"/>
+    <text x="300" y="285" text-anchor="middle" font-size="18" font-weight="600" fill="#07644f">Preview locally. Confirm once to transfer.</text>
+  </g>
+</svg>

@@ -1,6 +1,8 @@
 # pr:resolve-review
 
-Use it after a review to fix what the review found. It reads the findings, sets aside the ones outside the Pull Request's scope, implements the rest, runs the project's fast checks, and commits. It edits files and commits on the current branch; it never pushes, replies on GitHub, or resolves threads. Its only GitHub write is to the description of your own open Pull Request: when a finding asks for a description change, it makes the change without asking you first. To answer reviewers on GitHub, use `trackbed:pr:github-review-reply`.
+Apply in-scope findings from a review and run fast checks. To answer reviewers use `trackbed:pr:github-review-reply`.
+
+**What this changes:** By default, the skill edits files and commits fixes locally. Its only GitHub write is to the description of your own open Pull Request. Outside `--implement-only`, it updates that description without asking when a finding requests only that change. It never pushes, posts replies, or resolves threads.
 
 ## Before you run it
 

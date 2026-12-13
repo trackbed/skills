@@ -1,6 +1,8 @@
 # docs:track-rejected-enhancements
 
-Use it to remember enhancement ideas your team has turned down, and to check a new request against them. It keeps one short Markdown file per rejected concept in `.out-of-scope/` at the project root, with the reason, the decider, and the requests that asked for it. `record` and `append` write to that folder, and `reconsider` deletes a file after you confirm. The skill is experimental, and it is not for rejected bugs or deferrals; for an architecture decision with rejected alternatives, use `trackbed:docs:adr`.
+Keep a record of rejected enhancements and check new requests against past decisions. This experimental skill is not for bugs or deferrals. For architecture decisions use `trackbed:docs:adr`.
+
+**What this changes:** `record` and `append` write files under `.out-of-scope/`. `reconsider` deletes a record after confirmation.
 
 ## Arguments
 

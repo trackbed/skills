@@ -1,6 +1,8 @@
 # siw:resolve-audit
 
-Use it after `trackbed:siw:spec-audit` when findings need a decision rather than a mechanical fix. It goes through the audit report one finding at a time: it checks whether the finding holds, summarizes it, offers two or three options with a recommendation, and turns the option you pick into a local SIW issue. It creates planning issues under `siw/` and annotates the report; it implements nothing. For fixes that need no decision, use `trackbed:siw:spec-audit` with `--apply`.
+Work through spec audit findings that need a decision. Compare options and choose a resolution. For mechanical fixes use `trackbed:siw:spec-audit` with `--apply`.
+
+**What this changes:** Creates local issues under `siw/` and annotates the report. Does not implement fixes.
 
 ## Before you run it
 

@@ -1,6 +1,8 @@
 # text:clarify
 
-Use it to make a report, guide, document, research note, or summary easier to read and act on. It puts the conclusion or required action first, tightens the structure and wording, and keeps the facts, caveats, citations, technical terms, and tone. It changes a file only after it has shown you the rewrite and you approve the write. It is not for marketing copy, code, configuration, quotations, or legal text.
+Make a report, guide, or summary easier to act on without losing facts, caveats, citations, or tone. Not for marketing copy, code, configuration, quotations, or legal text.
+
+**What this changes:** Shows the rewrite in chat first. Only writes to a file after you approve the destination.
 
 ## Arguments
 

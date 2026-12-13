@@ -24,7 +24,7 @@ export function usagePath(skill) {
 }
 
 /** @param {string} text */
-function flagsIn(text) {
+export function flagsIn(text) {
   return new Set(text.match(FLAG) ?? []);
 }
 
@@ -166,6 +166,22 @@ export function readUsage(text, skill) {
   }
 
   const leadEnd = found[0].start;
+  const hasChangesParagraph = blocks.some((node) => {
+    if (node.type !== "paragraph" || sourcePosition(node).start >= leadEnd) {
+      return false;
+    }
+    const [label, ...description] = node.children;
+    return (
+      label?.type === "strong" &&
+      nodeText(label) === "What this changes:" &&
+      nodeText(description, { includeHtml: false }).trim() !== ""
+    );
+  });
+  if (!hasChangesParagraph) {
+    throw new Error(
+      'explain "**What this changes:**" before the first section',
+    );
+  }
   return {
     lead: text.slice(sourcePosition(title).end, leadEnd).trim(),
     firstCommand: commands[0],

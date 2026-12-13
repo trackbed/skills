@@ -1,6 +1,8 @@
 # linear:issue-define
 
-Use it to create a new Linear issue from a description, or to improve an existing one by passing its ID. It explores the codebase, interviews you, and drafts a structured issue, then writes to Linear only after you approve the draft, unless a `trackbed:linear:breakdown-findings` batch passes `--no-draft-approval`. Every issue must fit one Pull Request, so larger work becomes a parent issue with one sub-issue per Pull Request. It never changes code; to implement the issue, use `trackbed:linear:issue-implement`.
+Create an issue from a description or refine an existing issue by ID. Larger changes become a parent with one sub-issue per Pull Request. For implementation use `trackbed:linear:issue-implement`.
+
+**What this changes:** Writes to Linear after draft approval. A delegated `trackbed:linear:breakdown-findings` batch can skip that prompt. Does not edit code.
 
 ## Before you run it
 

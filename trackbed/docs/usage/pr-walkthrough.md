@@ -1,6 +1,8 @@
 # pr:walkthrough
 
-Use it to give a reviewer a visual tour of a change. By default it builds a guided page for the current branch or its open Pull Request, with four interactive diagrams: system overview, data flow, code dependencies, and user actions. With `--report` it builds a before/after report of a branch, commit, Pull Request, or range instead. It only writes local HTML, so nothing is committed, pushed, or published, and it is for orientation: for actionable review findings, use `trackbed:pr:code-review`.
+Give a reviewer a visual tour of a branch or Pull Request. Use `--report` for a before-and-after view. For actionable findings use `trackbed:pr:code-review`.
+
+**What this changes:** Writes local HTML only. Does not commit, push, or publish.
 
 ## Before you run it
 

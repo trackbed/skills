@@ -1,6 +1,8 @@
 # qa
 
-Use it to test a running web app and get findings with evidence. It opens a few key routes, the routes your branch changed, or one route you name, and records screenshots, console output, and failed requests. It reports problems and recommends fixes; it does not change code. To log bugs you found by hand, use `trackbed:qa:intake`; to trace one bug to its cause, use `trackbed:debug:investigate`.
+Test a running app and collect screenshots, console errors, and failed requests. For manual reports use `trackbed:qa:intake`; for diagnosis use `trackbed:debug:investigate`.
+
+**What this changes:** Writes `QA_REPORT.md` by default and `QA_BASELINE.json` even with `--inline`. Saves evidence and asks before changing shared data. Does not edit code.
 
 ## Before you run it
 

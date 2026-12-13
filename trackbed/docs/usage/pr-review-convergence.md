@@ -1,6 +1,8 @@
 # pr:review-convergence
 
-Use it on a committed branch to review and fix it against a fixed set of requirements before you publish it. It starts with a quick first-read check, runs the code, convention, overengineering, and refactor reviews that apply at the branch's risk level, fixes the findings it accepts in new commits, and ends with the project's full verification. It edits files and commits on your branch, but never pushes, opens a Pull Request, or updates Linear. `trackbed:linear:issue-to-pr` and `trackbed:code:plan-to-pr` run it for you; for one review without fixes, use `trackbed:pr:code-review`.
+Review a committed branch against fixed requirements, fix accepted findings, and run full verification. Both `trackbed:linear:issue-to-pr` and `trackbed:code:plan-to-pr` delegate this step. For a report alone use `trackbed:pr:code-review`.
+
+**What this changes:** Saves review reports, edits code, and commits fixes on the branch. Never pushes, opens a Pull Request, or updates Linear.
 
 ## Before you run it
 

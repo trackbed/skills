@@ -422,11 +422,15 @@ export function buildSite(repoRoot, { sourceRef = DEFAULT_BRANCH } = {}) {
       component,
     ]),
   );
+  const filePages = new Map(
+    GUIDE_PAGES.map((guide) => [`${GUIDES_DIR}/${guide.file}`, guide.slug]),
+  );
+  for (const skill of components.skills) {
+    if (skill.userInvocable) filePages.set(usagePath(skill), skill.slug);
+  }
   const resolveLink = createLinkResolver({
     pathKind,
-    filePages: new Map(
-      GUIDE_PAGES.map((guide) => [`${GUIDES_DIR}/${guide.file}`, guide.slug]),
-    ),
+    filePages,
     readmeAnchors: readme.anchors,
     sourceRef,
   });

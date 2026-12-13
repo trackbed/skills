@@ -1,6 +1,8 @@
 # pr:triage-risk
 
-Use it before review to decide how much review the current branch needs. It combines fixed risk signals, such as changes to auth, migrations, CI, or dependencies and the size of the change, with a read of the diff, and gives you a low, medium, or high tier, the review commands to run, and the decisions that need a person. It is read-only: it never approves, comments, labels, or writes files, and a low tier means a light review is enough, not that the change is approved. To get the review itself, run the commands it recommends, such as `trackbed:pr:code-review`.
+Decide how much review a branch needs. Get a risk tier, recommended commands, and decisions for a person. A low tier is not approval.
+
+**What this changes:** Read-only. Does not run the recommended reviews, approve, comment, label, or write files.
 
 ## Before you run it
 

@@ -1,6 +1,8 @@
 # setup
 
-Use it after you install the plugin, when a skill fails because a tool may be missing, or before you start work in a new workspace. It checks the tools the skills depend on, the repository and workspace you are in, and the plugin's version and update status. It is read-only: it installs nothing and edits no configuration.
+Check your tools, repository, workspace, and plugin versions after installation or when a skill reports a missing dependency.
+
+**What this changes:** Read-only. Reports missing tools and suggested commands without installing anything or editing configuration.
 
 ## Options
 

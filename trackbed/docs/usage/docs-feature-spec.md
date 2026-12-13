@@ -1,6 +1,8 @@
 # docs:feature-spec
 
-Use it before you start a feature that needs written agreement on scope and success criteria, but not the full tracked SIW workflow. It lists its assumptions, waits for your corrections, writes a one-page spec, and stops for your approval. It writes only the spec file and never starts implementation, even when your request also asked for the build. For multi-phase work that needs tracked issues, use `trackbed:siw:init`; when the requirements are still unknown, run `trackbed:discovery:interview` first and pass its plan to this skill.
+Write a one-page feature spec with agreed scope and success criteria. For unknown requirements start with `trackbed:discovery:interview`; for tracked issues use `trackbed:siw:init`.
+
+**What this changes:** Checks assumptions with you, writes only the spec, and stops for approval. Does not implement the feature.
 
 ## Arguments
 

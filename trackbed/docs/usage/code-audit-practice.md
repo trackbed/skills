@@ -1,6 +1,8 @@
 # code:audit-practice
 
-Use it to check how you work with coding agents against eighteen common mistakes, from effort set too high and overlong skills to lax automated checks and babysitting. It reads the repository, your project and user-level Claude Code and Codex configuration, and this repository's recent sessions, then names the few changes to make first. It is read-only: it reads session transcripts only through a script that reports counts, never their text, and it never prints secret values from settings. For a verdict on each configuration entry, use `trackbed:code:audit-agent-config`; for a score of the codebase, use `trackbed:code:agent-readiness`.
+Find which habits to change first across eighteen common mistakes in working with coding agents, from excessive reasoning effort to weak checks. For individual rules use `trackbed:code:audit-agent-config`.
+
+**What this changes:** Read-only. Inspects project and user settings and session counts for this repository. The transcript reader returns counts, not text.
 
 ## Options
 

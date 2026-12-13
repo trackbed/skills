@@ -1,6 +1,6 @@
 # Review Workflows
 
-This guide covers reviewing your own branch, reviewing someone else's Pull Request, and the review phase that the implementation workflows run for you. To choose between the review skills, see [which review to use](../../README.md#review-and-ship-a-pr).
+This guide covers reviewing your own branch, reviewing someone else's Pull Request, and the review phase that implementation workflows run for you. [Choose a review by task](../../README.md#i-have-code) or [walk through a branch with a bug](tutorial-review.md).
 
 | You want to | Read |
 | --- | --- |
@@ -14,13 +14,9 @@ This guide covers reviewing your own branch, reviewing someone else's Pull Reque
 
 ## Code Review
 
-`/trackbed:pr:code-review` runs specialized review agents on the current branch and writes `REVIEW_OVERVIEW.md`, or replies inline with `--inline`.
+**For findings only**, run `/trackbed:pr:code-review`. It writes `REVIEW_OVERVIEW.md`, or replies in chat with `--inline`. In Conductor, add `--no-diff-comments` to skip posting findings on the workspace diff.
 
-```text
-/trackbed:pr:code-review                # review everything that changed on the branch
-/trackbed:pr:resolve-review             # fix the findings it reported
-/trackbed:pr:code-review --no-cleanup   # check the fixes without the cleanup advice
-```
+**To act on the report**, [resolve the findings](usage/pr-resolve-review.md) with `/trackbed:pr:resolve-review`. It edits files and commits fixes locally. It doesn't push, but can update your own open Pull Request's description if a finding calls for it. Recheck with `/trackbed:pr:code-review --no-cleanup` to skip advisory cleanup.
 
 Reviews collect repository-relative paths from the repository root, even when started in a subdirectory. Non-ASCII names, spaces, tabs, quotes, and backslashes retain their spelling. Filenames containing newline bytes stop collection because the shared scope field uses newlines between paths. Each review keeps its own artifact exclusions.
 

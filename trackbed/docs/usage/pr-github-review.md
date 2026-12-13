@@ -1,6 +1,8 @@
 # pr:github-review
 
-Review someone else's Pull Request and get a local report with a recommended verdict and draft comments. You choose whether to create a private draft on GitHub and whether to submit it. For your own branch, use `trackbed:pr:code-review`. To answer reviewers on your own Pull Request, use `trackbed:pr:github-review-reply`.
+Review someone else's Pull Request and get a verdict and draft comments. For your branch use `trackbed:pr:code-review`. For feedback on it use `trackbed:pr:github-review-reply`.
+
+**What this changes:** Writes a local report by default. `--draft-review` creates a private pending review on GitHub. Submitting requires a separate request.
 
 When the review produces inline comments, checking that the author can act on them adds about 30–50 minutes. Add `--no-clarity-check` to skip that step.
 

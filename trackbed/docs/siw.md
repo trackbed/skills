@@ -4,15 +4,13 @@ SIW is the local preparation workflow for complex initiatives. It turns uncertai
 
 ## Quick Start
 
-```bash
-/trackbed:discovery:interview --siw "build a notification system" # optional deep discovery
-/trackbed:siw:init siw/DISCOVERY_BRIEF.md                         # create the SIW container and spec
-/trackbed:siw:spec-audit --apply                                  # validate and safely fix the spec; add --product to pressure-test product quality
-/trackbed:siw:generate-phases                                     # create the initial issue set
-/trackbed:siw:transfer-to-linear --dry-run                        # review the migration plan
-/trackbed:siw:transfer-to-linear                                  # make Linear the source of truth
-/trackbed:workflow:cleanup-artifacts --siw                        # retire local files after verification
-```
+[Follow a saved-cart feature from idea to Linear](tutorial-plan.md) or start at the step you need. Use `$` instead of `/` in Codex.
+
+1. **Write a local brief** with `/trackbed:discovery:interview --siw "build a notification system"`, then create the tracker with `/trackbed:siw:init siw/DISCOVERY_BRIEF.md`. If you already have a spec, [initialize directly from it](usage/siw-init.md).
+2. **Review the spec** with `/trackbed:siw:spec-audit`. Add `--product` to question the proposed product, or `--apply` to edit the spec for mechanical fixes.
+3. **Write local issues** with `/trackbed:siw:generate-phases` after reviewing the proposed breakdown.
+4. **Preview without writing** with `/trackbed:siw:transfer-to-linear --dry-run`.
+5. **Write to Linear** after confirmation with `/trackbed:siw:transfer-to-linear`. Verify the result before asking `/trackbed:workflow:cleanup-artifacts --siw` to delete any local planning files.
 
 `generate-phases` plans a single issue when the spec describes one coherent change that fits a single XS–L task. Larger changes receive a phased breakdown. To add work before transfer, update the spec and rerun it with **Append**; after transfer, use `/trackbed:linear:issue-define`. Use `/trackbed:siw:resolve-audit` when audit findings require decisions rather than mechanical edits.
 

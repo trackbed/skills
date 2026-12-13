@@ -1,6 +1,8 @@
 # browse
 
-Use it to look at a running web app through a real browser: open a page, see how it is structured, take a screenshot, and read the console and network activity. When your request also asks for it, the skill clicks, types, and hovers, and reports what changed on the page. For a structured test pass with a written report, use `trackbed:qa`.
+Inspect a running app in a real browser. Look at the page, console, and network activity, or ask for a specific interaction. For a structured test pass, use `trackbed:qa`.
+
+**What this changes:** Can save screenshots and interact with the live app. Asks before clicks that delete, charge, or send something.
 
 ## Before you run it
 

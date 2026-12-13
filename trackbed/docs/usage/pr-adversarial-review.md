@@ -1,6 +1,8 @@
 # pr:adversarial-review
 
-Use it when you want a second opinion on your branch from a different model provider than the one you are working in: Codex when you run Claude Code, Claude when you run Codex. It runs one read-only review of the committed branch, checks every finding against the code, and reports the result in the conversation. It changes nothing in the repository or on GitHub. For the regular review by specialized agents, use `trackbed:pr:code-review`.
+Ask a second model provider to review your committed changes and check each finding against the code. For a standard review use `trackbed:pr:code-review`.
+
+**What this changes:** Sends tracked files at `HEAD`, the committed diff, and any supplied requirements to the other provider. Replies in chat without repository or GitHub edits.
 
 ## Before you run it
 

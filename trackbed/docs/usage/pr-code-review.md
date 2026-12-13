@@ -1,6 +1,13 @@
 # pr:code-review
 
-Review your branch before opening a Pull Request or after a round of fixes. The default command writes findings to `REVIEW_OVERVIEW.md` and leaves your code alone. Add `--loop` to apply eligible fixes to your working tree and verify them. For UX, visual, and accessibility review, use `trackbed:pr:product-review`.
+Review your branch before publishing or after fixes. For product, visual, and accessibility feedback use `trackbed:pr:product-review`.
+
+**What this changes:** Writes `REVIEW_OVERVIEW.md` and can post Conductor diff comments. Leaves code alone unless you pass `--loop`, which applies eligible fixes and verifies them. Use `--inline` to skip the report file and `--no-diff-comments` to skip comments.
+
+## Before you run it
+
+- Work on a branch with changes relative to its base. Staged, unstaged, and untracked files are included. Use `--base` if the comparison branch is wrong.
+- Check your [core tools](../../../README.md#core-tools), including Node.js 20+ for review completion. If you're new to the report, [follow the saved-cart example](../tutorial-review.md).
 
 ## Arguments
 

@@ -1,6 +1,8 @@
 # session:automate-repeats
 
-Use it to find the work you keep asking agents to do by hand, and the friction that keeps coming back, across recent agent sessions in this repository. It proposes improvements to the skill or subagent that already owns the work, and it can create new skills or subagents for repeated work that nothing covers yet. It never edits an existing skill or subagent. It is not for summarizing one session.
+Look across recent sessions in this repository for recurring work and friction that a skill or agent could address.
+
+**What this changes:** Writes local working files. Proposes edits to existing components without applying them. Creates new skills or agents after confirmation or with `--create` and updates indexes when required.
 
 ## Before you run it
 
