@@ -1,6 +1,8 @@
 # hooks:toggle
 
-Use it to switch one of this plugin's hooks off or back on, or to see which hooks are enabled. Reach for it when a hook fires where you do not want it. It changes only the hook state file. By default that file lives outside the installed plugin, so your choices survive plugin updates.
+Inspect or change which Trackbed hooks run.
+
+**What this changes:** `status` only reads. Enabling, disabling, or resetting hooks changes the hook state file outside the plugin by default, so choices survive upgrades.
 
 ## Arguments
 

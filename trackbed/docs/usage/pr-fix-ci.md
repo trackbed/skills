@@ -1,6 +1,8 @@
 # pr:fix-ci
 
-Use it on a branch whose open Pull Request has failing checks or review feedback to act on. It reads the failing logs and the review comments, makes targeted fixes, commits and pushes them, waits for CI, and repeats until the checks pass and the feedback is handled. By default it runs unattended: it may rebase a branch that is behind its base, and it rewrites history at the end to fold the fix commits into your own commits. It posts no replies; for those, use `trackbed:pr:github-review-reply`.
+Repair failing checks and address review feedback on an open Pull Request. For replies use `trackbed:pr:github-review-reply`.
+
+**What this changes:** Edits, commits, and pushes fixes. By default it may rebase and will consolidate fix commits and force-push with a lease. `--manual` restores rebase and consolidation prompts, not approval of each push.
 
 ## Before you run it
 

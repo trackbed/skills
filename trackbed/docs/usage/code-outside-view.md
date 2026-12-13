@@ -1,6 +1,8 @@
 # code:outside-view
 
-Use it to find quality problems your structured audits do not look for, especially in code written mostly by AI. Several raters explore the code before reading any of the project's instructions and rate it with no rubric; the run then groups their complaints, compares them with the latest ranked weakness audit, and tracks the score across runs. It writes one report and changes no code. For findings ranked by evidence, use `trackbed:code:refactor-opportunities` with `--ranked`.
+Find problems a structured audit missed. Independent readers explore without a rubric, then compare their complaints with the latest ranked `trackbed:code:refactor-opportunities` audit.
+
+**What this changes:** Writes a report with score history and blind spots. Does not edit code.
 
 ## Options
 

@@ -1,6 +1,8 @@
 # pr:generate-description
 
-Use it to write a Pull Request title and description from the branch diff, the commit log, and the linked Linear issue. With `--check`, it instead reports whether an open Pull Request's description still matches the diff. When the current branch already has an open Pull Request, it updates that title and body on GitHub; otherwise it prints them for you to copy. It never creates a Pull Request; use `trackbed:pr:create` for that.
+Draft a title and body from the diff, commits, and linked Linear issue. Use `--check` to compare an existing description against the diff.
+
+**What this changes:** Updates your open Pull Request on GitHub without prompting by default. Prints the text instead if there is no open Pull Request or you pass `--no-update`. Never creates one.
 
 ## Before you run it
 

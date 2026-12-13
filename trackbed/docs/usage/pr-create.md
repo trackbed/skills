@@ -1,6 +1,8 @@
 # pr:create
 
-Use it when your branch is ready and has no Pull Request yet. It commits your uncommitted work, rewrites unpublished commits into a clean sequence unless they are already well formed, writes a title and description, pushes the branch, and opens the Pull Request assigned to you. It runs without asking; pass `--manual` to keep the prompts. For a branch stacked on another feature branch, use `trackbed:pr:stack`.
+Publish a branch that has no Pull Request yet. For a branch stacked on another feature branch, use `trackbed:pr:stack`.
+
+**What this changes:** By default, commits outstanding work, rewrites unpublished commits if needed, pushes, and opens a Pull Request without asking. Can upload screenshots and documents. Use `--manual` for prompts.
 
 ## Before you run it
 

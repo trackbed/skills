@@ -1,6 +1,8 @@
 # code:migrate
 
-Use it to move a project to a new major version of a framework, library, or runtime, such as Angular 19 or Node 22. It reads the official migration guide, finds the affected code, writes a phased plan, and, if you choose, carries the plan out on a new branch, running the project's checks after each phase. It is experimental. For routine dependency updates, use `trackbed:deps:audit` instead.
+Plan a major framework, library, or runtime upgrade from the official migration guide. This skill is experimental. For routine updates use `trackbed:deps:audit`.
+
+**What this changes:** Writes a plan. If you choose to proceed, it creates a branch, edits code and configuration, and checks each phase. `--auto` skips plan and new endpoint confirmations.
 
 ## Before you run it
 

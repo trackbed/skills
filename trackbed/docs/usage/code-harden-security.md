@@ -1,6 +1,8 @@
 # code:harden-security
 
-Use it while you write or change code that handles untrusted input, authentication or sessions, dependencies and lockfiles, personal data, or third-party integrations. The agent then applies secure defaults as it writes the code for your task, and asks before risky changes such as a new authentication flow or a CORS change. It writes no report, and it notes insecure code outside your task instead of fixing it. To audit the security of an existing repository, use `trackbed:code:audit-security`; for a dependency audit, use `trackbed:deps:audit`.
+Apply secure defaults while writing code that handles untrusted input, authentication, dependencies, personal data, or integrations. To review existing code, use `trackbed:code:audit-security`.
+
+**What this changes:** Changes code within your task, asks before risky changes, and flags unrelated problems without fixing them. No separate report.
 
 ## Examples
 

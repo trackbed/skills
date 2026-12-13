@@ -1,6 +1,8 @@
 # linear:review-pr
 
-Use it to check whether an existing Pull Request implements its Linear issue completely and stays within the issue's scope. It lists the issue's requirements, traces each one to the diff, the code, and the tests, and then checks every change in the Pull Request against the issue. It is read-only: it does not edit code, update the issue, or post to GitHub, and it never runs code from the Pull Request. For a full review of someone else's Pull Request, use `trackbed:pr:github-review`, which runs this check for linked issues.
+Compare a Pull Request against its Linear requirements, evidence, and scope. For a full reviewer pass use `trackbed:pr:github-review`.
+
+**What this changes:** Read-only. Never runs code from the Pull Request, edits files, updates Linear, or posts to GitHub.
 
 ## Before you run it
 

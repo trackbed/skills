@@ -1,6 +1,8 @@
 # pr:hindsight
 
-Use it after you finish implementing something, before a review or a Pull Request. If you implemented this from scratch, knowing what you know now, what would you change? The skill drafts a plan from the requirements and compares it with the branch. It leaves project files alone and writes no report. Resolving a remote base can update local Git metadata. To redo the implementation, use `trackbed:code:refactor-pass --rewrite`. For a decision about a whole product, use `trackbed:code:rebuild-assessment`.
+Compare the finished branch with a fresh implementation plan. To redo the implementation use `trackbed:code:refactor-pass` with `--rewrite`.
+
+**What this changes:** Leaves project files alone and writes no report. Looking up the remote base can refresh local Git metadata.
 
 ## Options
 

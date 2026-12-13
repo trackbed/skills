@@ -1,6 +1,8 @@
 # linear:next
 
-Use it when you are deciding what to pick up next from a Linear team. It collects unstarted issues that are assigned to you or unassigned, checks each for value, blockers, and readiness, recommends one, and looks for more that can be worked on in parallel. It can also start issues you confirm from a supported cloud or local Conductor workspace. To clean up the backlog first, use `trackbed:linear:backlog-refine`.
+Rank unstarted issues assigned to you or unassigned by value, blockers, and readiness. To clean up the backlog first, use `trackbed:linear:backlog-refine`.
+
+**What this changes:** Reports a shortlist. Confirming a Conductor launch starts a new workspace running `trackbed:linear:issue-to-pr` with `--ship`, including publication.
 
 ## Before you run it
 

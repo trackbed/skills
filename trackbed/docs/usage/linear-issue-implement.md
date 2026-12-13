@@ -1,6 +1,8 @@
 # linear:issue-implement
 
-Use it to start work on one Linear issue. It fetches the issue and the issues and documents it links to, switches to the issue's branch, explores the codebase, asks about anything unclear, and shows a technical plan before any code changes; you then choose how the implementation proceeds. It creates or switches branches and can edit and commit code; it writes to Linear only with `--set-in-progress`. For the whole route to a reviewed Pull Request, use `trackbed:linear:issue-to-pr`.
+Explore one Linear issue and choose how to proceed after seeing a technical plan. For automated review and optional publication use `trackbed:linear:issue-to-pr`.
+
+**What this changes:** Creates or switches branches and can edit and commit code. Only `--set-in-progress` updates Linear.
 
 ## Before you run it
 

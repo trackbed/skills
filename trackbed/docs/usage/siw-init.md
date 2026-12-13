@@ -1,6 +1,8 @@
 # siw:init
 
-Use it to start a Structured Implementation Workflow (SIW) for work that needs a written spec and a planned issue set before it moves to Linear. It creates the `siw/` folder with a spec, a progress log, and an empty issue tracker, built from spec files you already have, from a discovery interview, or from a few questions. It writes planning files only and changes no code. It defines no issues; that is the job of `trackbed:siw:generate-phases`.
+Start a Structured Implementation Workflow (SIW) from existing specs, an interview, or a few questions. To define the issues next use `trackbed:siw:generate-phases`.
+
+**What this changes:** Creates planning files under `siw/`. Choosing to start fresh can delete existing logs, issues, briefs, and reports. No code changes.
 
 ## Arguments
 

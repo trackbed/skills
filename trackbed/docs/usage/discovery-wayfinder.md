@@ -1,6 +1,8 @@
 # discovery:wayfinder
 
-Use it when an initiative is too large or too uncertain to plan in one session. It charts the open decisions as a local map of tickets under `.context/`, then resolves one ticket per session until the route is clear enough for normal planning. It is planning only: it does not implement the initiative, and it never creates or changes Linear, GitHub, or Jira records. When the route is already clear, use `trackbed:siw:init` or `trackbed:linear:issue-define` instead.
+Map an initiative too large or uncertain for one planning session. Resolve one decision per session, then move to `trackbed:siw:init` or `trackbed:linear:issue-define`.
+
+**What this changes:** Writes a local map under `.context/`. No implementation or changes to Linear, GitHub, or Jira.
 
 ## Before you run it
 

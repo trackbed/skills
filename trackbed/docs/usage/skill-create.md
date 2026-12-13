@@ -1,6 +1,8 @@
 # skill:create
 
-Use it to start a new plugin skill. It asks what the skill should do, how it is triggered, and what it needs, checks that a new skill is warranted, settles the name and frontmatter with you, and then creates the skill's directory with a `SKILL.md` to fill in. It writes new files under `skills/` and never overwrites an existing skill. It does not edit existing skills; to check a skill against the authoring standards, use `trackbed:skill:review`.
+Scaffold a new plugin skill after checking its purpose, name, and triggers with you. To review an existing skill use `trackbed:skill:review`.
+
+**What this changes:** Creates a directory and starter `SKILL.md` under `skills/`. Never overwrites an existing skill.
 
 ## Before you run it
 

@@ -1,6 +1,8 @@
 # git:fixup
 
-Use it when you have uncommitted changes that belong in commits already on your branch, such as fixes after a review. It maps each changed file to the branch commit that last touched it, checks the changes, creates fixup commits, and squashes them into their targets. This rewrites the branch's local history; it does not push. To rebuild the whole history of a branch, use `trackbed:git:recreate-commits`.
+Fold uncommitted fixes into the branch commits that last touched those files. To reorganize the whole branch use `trackbed:git:recreate-commits`.
+
+**What this changes:** Creates fixup commits and squashes them into local history. Can update commit references in the review report. Does not push.
 
 ## Before you run it
 

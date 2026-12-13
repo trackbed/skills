@@ -1,6 +1,8 @@
 # code:refactor-pass
 
-Use it once a feature or fix works, to simplify the recent changes before you merge. It edits files: it removes dead code, straightens logic, and cleans up AI-generated slop such as obvious comments and needless defensive checks, without changing behavior, and it commits each simplification on its own once the project's checks pass. With `--rewrite` it instead scraps a working but hacky implementation and writes it again properly. To scan a whole codebase without changing it, use `trackbed:code:refactor-opportunities`.
+Simplify working code before you merge. For suggestions without edits use `trackbed:code:refactor-opportunities`.
+
+**What this changes:** Commits outstanding in-scope changes as a checkpoint, edits code, and commits each verified simplification separately. `--rewrite` replaces the implementation instead.
 
 ## Before you run it
 

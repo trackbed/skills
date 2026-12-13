@@ -1,6 +1,8 @@
 # code:audit-security
 
-Use it to get an evidence-backed picture of a whole repository's security posture before you start fixing anything. It inventories the attack surface across code, identity, data, integrations, dependencies, CI/CD, infrastructure, secrets, and agent or LLM tooling, maps the trust boundaries, and ranks what it finds. It inspects files statically: it runs no project code, probes no live service, reads no secret values, and applies no fix. To harden code as you write it, use `trackbed:code:harden-security`; for a dependency-only audit, use `trackbed:deps:audit`.
+Get an evidence-backed overview of the repository's security posture and priorities. For dependencies alone, use `trackbed:deps:audit`.
+
+**What this changes:** Reports in chat unless you request a file with `--output`. Runs no project code, contacts no live service, and makes no fixes.
 
 ## Before you run it
 

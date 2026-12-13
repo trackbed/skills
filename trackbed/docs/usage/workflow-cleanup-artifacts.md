@@ -1,6 +1,8 @@
 # workflow:cleanup-artifacts
 
-Use it to delete review, audit, and QA reports, generated plans, evidence under `.context/`, and diagram pages under `~/.trackbed/diagrams/`. By default, it lists what it found and asks what to remove. SIW specifications are kept unless you choose to delete them too.
+Find disposable reports, plans, evidence under `.context/`, and pages under `~/.trackbed/diagrams/` after a workflow finishes.
+
+**What this changes:** Lists files and asks before deletion. `--auto` removes disposable project artifacts without asking. SIW specs require a separate choice.
 
 Only `--siw` offers the local SIW log, open-issues overview, issue directory, and QA intake directory for deletion.
 

@@ -40,6 +40,8 @@ function usageText({
     "",
     `Opens a PR after \`trackbed:code-reviewer\` passes the [gates](../${firstGuide.file}#gates).`,
     "",
+    "**What this changes:** Pushes your branch.",
+    "",
     "## Options",
     "",
     "| Option | Effect |",
@@ -232,6 +234,8 @@ test("renders a skill page from the manifest, summary, usage guide, and mentions
     [
       `Opens a PR after [\`trackbed:code-reviewer\`](/agents/code-reviewer/) passes the [gates](/${firstGuide.slug}/#gates).`,
       "",
+      "**What this changes:** Pushes your branch.",
+      "",
       '```slash title="Claude Code"',
       "/trackbed:pr:create --draft",
       "```",
@@ -284,7 +288,7 @@ test("renders a skill page from the manifest, summary, usage guide, and mentions
       "",
       "## Host description",
       "",
-      "The host shows this text in its command menu, and reads it to decide when to start the skill without being asked.",
+      "The host uses this text for the command menu and skill selection. The skill's rules still govern delegation and what it may change.",
       "",
       "> Publish a PR with &lt;ISSUE-ID> and \\*care\\*. Use when delegated by [`trackbed:git:commit-message`](/skills/git-commit-message/), not by `trackbed:pr:create` itself or `trackbed:git:commit-message`.",
       "",
@@ -301,7 +305,7 @@ test("leaves out what a background, single-host skill does not have", (t) => {
   assert.equal(
     body,
     [
-      "Write commit messages.",
+      "**What this changes:** Write commit messages.",
       "",
       "- **Invocation:** [Background](/skills/)",
       "- **Hosts:** Claude Code",

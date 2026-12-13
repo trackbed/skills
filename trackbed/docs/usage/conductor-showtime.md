@@ -1,6 +1,8 @@
 # conductor:showtime
 
-Use it in Conductor when a repository has several workspaces on their way to a merged Pull Request and you want all of them moved one step. One run is one pass: it places every workspace on a stage, sends a workspace's own chat the command it needs, merges the Pull Requests that pass the merge gate, archives merged workspaces, and sorts the sidebar into five sections. It never edits code itself. It asks before merging and archiving unless you pass `--auto`.
+Move a repository's Conductor workspaces toward merge in one pass. Start with `--dry-run` to preview the whole pass.
+
+**What this changes:** Sends commands that can publish or force-push from idle chats and sorts workspaces. Asks before merging and archiving. `--auto` skips those prompts and answers decision requests.
 
 It can send `trackbed:pr:create` or `trackbed:pr:shape-up` to idle chats in any workspace of the repository. It can also merge your open Pull Requests in the repository at `origin`, including one whose workspace is gone. Conductor applies its **Delete branch on archive** setting, and GitHub applies the repository's branch cleanup setting when a PR merges.
 

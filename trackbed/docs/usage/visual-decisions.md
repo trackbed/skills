@@ -1,6 +1,8 @@
 # visual:decisions
 
-Use it when you have findings, a proposal, or a set of tradeoffs and need to decide what to do about each, or when you want to see everything that is waiting on you. It builds one HTML file: an overview, an index of the items, and a page per item with its evidence, the options and what each gives and costs, a recommendation with its reasoning, and a place to record your own choice, a status, and notes. It works from a report or plan you already have, or finds the open decisions itself, and never reruns the review behind it. For a diagram or explainer use `trackbed:visual:explain`; for a snapshot of a report with accept and dismiss, add `--visual` to the skill that writes the report.
+Compare tradeoffs, record choices, or see what still needs your input. Work from a report, plan, or the conversation. For diagrams use `trackbed:visual:explain`; for a report snapshot use `--visual` on the original skill.
+
+**What this changes:** Writes an offline HTML page and its content file. Recording choices does not apply them or change the source report, Linear, or GitHub.
 
 ## Before you run it
 

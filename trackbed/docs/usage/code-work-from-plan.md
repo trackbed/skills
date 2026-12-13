@@ -1,6 +1,8 @@
 # code:work-from-plan
 
-Use it to carry out one implementation plan, such as a `PR_PLAN_*.md` file, a pasted plan, or a checklist, on the current branch. It first decides whether the plan is small and clear enough to implement directly: if so, it edits the code and runs fast checks, and if not, it tells you which workflow fits and hands a plan that names a Linear issue to `trackbed:linear:issue-implement`. It does not create a branch, push, open a Pull Request, or watch CI. For the full run from a plan file to a reviewed branch or Pull Request, use `trackbed:code:plan-to-pr`.
+Carry out a small implementation plan, pasted checklist, or `PR_PLAN_*.md`. For a new reviewed branch use `trackbed:code:plan-to-pr`.
+
+**What this changes:** Direct work edits the current branch and runs fast checks without publishing. A plan tied to a Linear issue can hand off to `trackbed:linear:issue-implement`, which can switch branches.
 
 ## Before you run it
 

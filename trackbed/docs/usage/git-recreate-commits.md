@@ -1,6 +1,8 @@
 # git:recreate-commits
 
-Use it to turn a branch's working commits into a clean sequence that reads like a story for reviewers. The final content of the branch stays exactly the same; only the commits change. It rewrites history and, when the branch exists on a remote, force-pushes with a lease. It runs without asking by default, so do not use it on merged or shared branches. `trackbed:pr:create` runs it for you when it publishes a branch.
+Reorganize a branch's working commits into a sequence reviewers can follow without changing the final tree. Avoid shared or merged branches.
+
+**What this changes:** Rewrites history and, for a published branch, force-pushes with a lease without asking by default. Use `--manual` for confirmation prompts.
 
 ## Before you run it
 

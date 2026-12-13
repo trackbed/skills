@@ -1,6 +1,8 @@
 # visual:explain
 
-Use it when a picture explains better than prose: an architecture overview, flowchart, sequence diagram, schema, state machine, timeline, dashboard, or data table. It writes one HTML page outside your repository and opens it in your browser. With `--onboarding` it explores the codebase and builds a guide for newcomers. To explain a branch or Pull Request, use `trackbed:pr:walkthrough`.
+Illustrate an architecture, flow, schema, timeline, or table. Use `--onboarding` to guide newcomers through the codebase. For a branch or Pull Request use `trackbed:pr:walkthrough`.
+
+**What this changes:** Writes an HTML page outside the repository and opens it in a browser. Reusing the same name overwrites the page.
 
 ## Arguments
 

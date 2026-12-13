@@ -172,7 +172,7 @@ const HOST_READS = {
     "The host reads this text to decide when to apply the skill. You cannot start it yourself.",
 };
 const HOST_READS_AUTO =
-  "The host shows this text in its command menu, and reads it to decide when to start the skill without being asked.";
+  "The host uses this text for the command menu and skill selection. The skill's rules still govern delegation and what it may change.";
 
 /**
  * @param {Skill} skill
@@ -218,7 +218,7 @@ export function skillPage(skill, related) {
   ].filter((fact) => fact !== null);
 
   const body = [
-    usage?.lead || skill.summary,
+    usage?.lead ?? `**What this changes:** ${skill.summary}`,
     ...examples,
     bulletList(facts),
     usage?.sections,

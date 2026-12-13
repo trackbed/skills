@@ -1,6 +1,8 @@
 # product:review
 
-Use it to review a running application as a whole (experimental). It opens the app in a browser, walks its main flows one step deep, and reports problems with navigation, discoverability, onboarding, consistency, dead ends, friction, trust, and copy. It does not change your code, and in the app it never triggers destructive or irreversible actions such as delete, pay, or send. To review the changes on a branch, use `trackbed:pr:product-review`; to audit a spec before it is built, use `trackbed:siw:spec-audit` with `--product`.
+Walk the main flows of a running app and find problems with navigation, trust, consistency, and copy. This is experimental. For a branch diff use `trackbed:pr:product-review`.
+
+**What this changes:** Uses a browser and writes a report by default. Does not change code or perform destructive or irreversible actions in the app.
 
 ## Before you run it
 

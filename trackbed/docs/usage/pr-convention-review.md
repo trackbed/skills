@@ -1,6 +1,8 @@
 # pr:convention-review
 
-Use it to check whether your branch and uncommitted work depart from how the codebase already does things. It compares the changes with the repository's documented rules and with the practice in comparable files, and it also flags code that is more defensive or more layered than comparable code. Every finding cites the rule or the example files it is measured against. It never edits source. To judge complexity against what the task needs instead, use `trackbed:pr:overengineering-review`.
+Compare your branch and uncommitted changes with documented rules and patterns in similar files. For complexity relative to the task use `trackbed:pr:overengineering-review`.
+
+**What this changes:** Writes a report and can post Conductor diff comments. No source edits. Use `--no-diff-comments` to skip comments.
 
 ## Options
 

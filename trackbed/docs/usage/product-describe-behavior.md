@@ -1,6 +1,8 @@
 # product:describe-behavior
 
-Use it to document how an existing product, app, CLI, or workflow behaves for its users, feature by feature. It reads the source and tests, writes behavior documents in which every claim names its evidence, checks the claims against the running product, and records the mismatches. It writes only inside the corpus folder: it does not change code or tests, and it does not commit or file issues unless you ask for that separately. For a spec of a feature that is not built yet, use `trackbed:docs:feature-spec`; for a one-off review of a live product, use `trackbed:product:review`.
+Document the behavior users see in an app, CLI, or workflow. Compare source and test evidence with the running product. For a one-off review use `trackbed:product:review`.
+
+**What this changes:** Writes behavior documents only inside the corpus folder. No code or test changes. Commits and issue filing require a separate request.
 
 ## Before you run it
 

@@ -24,7 +24,7 @@ export function usagePath(skill) {
 }
 
 /** @param {string} text */
-function flagsIn(text) {
+export function flagsIn(text) {
   return new Set(text.match(FLAG) ?? []);
 }
 
@@ -166,8 +166,14 @@ export function readUsage(text, skill) {
   }
 
   const leadEnd = found[0].start;
+  const lead = text.slice(sourcePosition(title).end, leadEnd).trim();
+  if (!/^\*\*What this changes:\*\* \S/m.test(lead)) {
+    throw new Error(
+      'explain "**What this changes:**" before the first section',
+    );
+  }
   return {
-    lead: text.slice(sourcePosition(title).end, leadEnd).trim(),
+    lead,
     firstCommand: commands[0],
     sections: text.slice(leadEnd).trim(),
   };

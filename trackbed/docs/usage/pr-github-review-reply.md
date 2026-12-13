@@ -1,6 +1,8 @@
 # pr:github-review-reply
 
-Use it on your own Pull Request to work through what reviewers, bots, and apps wrote. It checks each comment against the code, decides what it needs, such as a code change, an explanation, or a question back, and drafts a reply. By default it only writes a plan. It edits code only with `--implement` or when you ask it to address the feedback, and it posts replies or resolves threads only with `--post` and `--resolve`. Only `--auto` commits and pushes, and only the fixes it made. To review someone else's Pull Request, use `trackbed:pr:github-review`; to fix failing checks, use `trackbed:pr:fix-ci`.
+Work through feedback on your own Pull Request. For someone else's change use `trackbed:pr:github-review`.
+
+**What this changes:** Writes a local reply plan by default. Can edit code when asked, post replies with `--post`, and resolve threads with `--resolve`. `--auto` also commits and pushes fixes.
 
 ## Before you run it
 

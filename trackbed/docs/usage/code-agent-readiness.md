@@ -1,6 +1,8 @@
 # code:agent-readiness
 
-Use it to find out how well a codebase suits AI coding agents. It scores five dimensions from 1 to 5 (Fully Typed, Traversable, Test Coverage, Feedback Loops, and Self-Documenting) and turns what it finds into a prioritized refactoring plan. It writes one report file and does not change your code. To audit the agent instructions, skills, and settings themselves, use `trackbed:code:audit-agent-config`; to look for refactoring candidates in general, use `trackbed:code:refactor-opportunities`.
+Score how well your codebase supports coding agents and get a prioritized refactoring plan. To audit the instructions themselves, use `trackbed:code:audit-agent-config`.
+
+**What this changes:** Writes a report, not code. Asks before replacing an earlier report unless you pass `--auto`.
 
 ## Before you run it
 

@@ -1,6 +1,8 @@
 # research
 
-Use it to get a cited answer to one bounded question before you plan or implement: an API fact, a check against source code or a spec, a standard, or how a first-party service behaves. It reads primary sources such as official documentation, source code, specifications, and release notes, uses blogs and other summaries only to find them, and saves one Markdown file in which each finding points to its source. It gathers facts only: it does not decide what to build and does not change code.
+Answer one bounded question from primary sources such as specifications, official docs, and source code. Use this for evidence, not a decision on what to build.
+
+**What this changes:** Looks up sources and saves one cited Markdown file. Does not edit code.
 
 ## Arguments
 

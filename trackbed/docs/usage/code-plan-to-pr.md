@@ -1,6 +1,8 @@
 # code:plan-to-pr
 
-Use it to hand one plan file, sized for a single Pull Request, to the agent and get back a reviewed, verified branch, or with `--ship` an open Pull Request with green CI. The plan is a `PR_PLAN_*.md` from `trackbed:code:breakdown-findings` or a plan file attached to the conversation. The run creates a new branch from your base branch, implements the plan inside the paths it lists, commits, reviews and fixes its own work, and runs the project's checks. To carry out a pasted plan on the current branch, use `trackbed:code:work-from-plan`; for a Linear issue, use `trackbed:linear:issue-to-pr`.
+Turn one `PR_PLAN_*.md` from `trackbed:code:breakdown-findings` or an attached plan into a reviewed, verified branch. For a pasted checklist on the current branch use `trackbed:code:work-from-plan`; for an issue use `trackbed:linear:issue-to-pr`.
+
+**What this changes:** Archives the plan set, creates a branch, edits code, and commits. Only `--ship` rewrites commits for publication, pushes, opens a Pull Request, and pushes CI fixes.
 
 ## Before you run it
 

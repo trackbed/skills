@@ -1,6 +1,8 @@
 # docs:review
 
-Use it to get a review of one Markdown document outside a tracked SIW workflow: requirements, an implementation plan, a strategy draft, a README or guide, a proposal, or a decision draft. It works out what kind of document it is, has a fresh reader restate it, applies the review lenses that fit, and returns a verdict with findings ordered by severity. It never edits the document and does not read source code. For documents under `siw/`, use `trackbed:siw:spec-audit`.
+Get a fresh reader's verdict and severity-ordered findings for a Markdown plan, proposal, README, or guide. For tracked specs use `trackbed:siw:spec-audit`.
+
+**What this changes:** Replies in chat unless you request a report file. Never edits the reviewed document or reads source code.
 
 ## Before you run it
 
