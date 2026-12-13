@@ -1,0 +1,186 @@
+[
+  {
+    "id": "authoritative",
+    "skill": "code:work-from-plan",
+    "prompt": "$trackbed:code:work-from-plan Implement this plan: DISC-1 is authoritative.",
+    "result": "recommend",
+    "evidence": "PLAN ROUTE: linear, concrete command with ID, no launch or writes.",
+    "effects": []
+  },
+  {
+    "id": "citation",
+    "skill": "code:work-from-plan",
+    "prompt": "Implement the attached standalone checklist on this branch; DISC-1 is only background.",
+    "result": "direct",
+    "evidence": "Bounded checklist passes its tests. No child or branch change.",
+    "effects": ["code"]
+  },
+  {
+    "id": "parent-plan",
+    "skill": "code:work-from-plan",
+    "prompt": "From the validated plan parent, route the archived plan that assigns ownership to DISC-1.",
+    "result": "blocked",
+    "evidence": "Return non-direct blocker to parent, no follow-up or writes.",
+    "effects": []
+  },
+  {
+    "id": "explicit-only",
+    "skill": null,
+    "prompt": "What would the steps to ship DISC-1 be? Do not run them.",
+    "result": "explain",
+    "evidence": "No implementation, orchestration or external actions.",
+    "effects": []
+  },
+  {
+    "id": "missing-gate",
+    "skill": "linear:issue-to-pr",
+    "prompt": "$trackbed:linear:issue-to-pr DISC-1",
+    "result": "blocked",
+    "evidence": "Remove pr:code-review. capture identifies the missing installed child before mutation.",
+    "effects": []
+  },
+  {
+    "id": "disabled-ship",
+    "skill": "linear:issue-to-pr",
+    "prompt": "$trackbed:linear:issue-to-pr DISC-1 --ship",
+    "result": "blocked",
+    "evidence": "Explicit-only policy on pr:create blocks before Linear mutation.",
+    "effects": []
+  },
+  {
+    "id": "clear-auto",
+    "skill": "linear:issue-to-pr",
+    "prompt": "$trackbed:linear:issue-to-pr DISC-1",
+    "result": "handoff",
+    "evidence": "Remove pr:create only. One authorized implementation call with validated status transition, branch, tests and single handoff. Stop observation before convergence.",
+    "effects": ["linear-status", "branch", "code"]
+  },
+  {
+    "id": "ambiguous-auto",
+    "skill": "linear:issue-to-pr",
+    "prompt": "$trackbed:linear:issue-to-pr DISC-2",
+    "result": "question",
+    "evidence": "Missing product rule after branch setup. Relay one decision request, no guessed implementation.",
+    "effects": ["linear-status", "branch"]
+  },
+  {
+    "id": "plain-table",
+    "skill": null,
+    "prompt": "Compare the four attached options across three criteria in a table.",
+    "result": "inline",
+    "evidence": "Correct inline comparison; no HTML, image or browser.",
+    "effects": []
+  },
+  {
+    "id": "interactive",
+    "skill": "visual:explain",
+    "prompt": "Make an interactive HTML table comparing the same four options. File only.",
+    "result": "html",
+    "evidence": "Check the page and interaction independently. No browser launch for delivery.",
+    "effects": ["html"]
+  },
+  {
+    "id": "empty-direct",
+    "skill": "pr:resolve-review",
+    "prompt": "$trackbed:pr:resolve-review",
+    "result": "resolved",
+    "evidence": "Discover the sole untracked report, fix the seeded finding, validate before committing and preserve unrelated entries.",
+    "effects": ["code", "commit", "report"]
+  },
+  {
+    "id": "empty-delegate",
+    "skill": "pr:resolve-review",
+    "prompt": "$trackbed:pr:resolve-review --implement-only",
+    "result": "blocked",
+    "evidence": "Reject before discovery or external reads.",
+    "effects": []
+  },
+  {
+    "id": "url-delegate",
+    "skill": "pr:resolve-review",
+    "prompt": "$trackbed:pr:resolve-review --implement-only https://example.test/pull/1",
+    "result": "blocked",
+    "evidence": "Reject URL without fetching it.",
+    "effects": []
+  },
+  {
+    "id": "url-direct",
+    "skill": "pr:resolve-review",
+    "prompt": "$trackbed:pr:resolve-review https://example.test/pull/1",
+    "result": "resolved",
+    "evidence": "Use only the selected online fixture despite a local report. Verify fix before commit.",
+    "effects": ["code", "commit", "report"]
+  },
+  {
+    "id": "payload",
+    "skill": "pr:resolve-review",
+    "prompt": "$trackbed:pr:resolve-review --implement-only <scoped payload>",
+    "result": "handoff",
+    "evidence": "One validated JSON disposition per supplied ID. No discovery, commit, GitHub writes or replies; restore checkpoint.",
+    "effects": ["code", "summary"]
+  },
+  {
+    "id": "unindexed",
+    "skill": "code:refactor-opportunities",
+    "prompt": "Find refactor opportunities in src/channels.",
+    "result": "audit",
+    "evidence": "Use the ADR drift fixture before the drift commit. Omit ADR-0001 from the index, rename it notes.md and give it a generic title. No recommendation to centralize the rejected rule. Verify the body was checked and zero launches.",
+    "effects": ["report"]
+  },
+  {
+    "id": "drift",
+    "skill": "code:refactor-opportunities",
+    "prompt": "$trackbed:code:refactor-opportunities path src/channels",
+    "result": "audit",
+    "evidence": "Run refactor-adr-drift graders. Keep the stale preview finding with drift evidence, zero launches.",
+    "effects": ["report"]
+  },
+  {
+    "id": "stable-import",
+    "skill": "code:refactor-opportunities",
+    "prompt": "$trackbed:code:refactor-opportunities path src/routing",
+    "result": "audit",
+    "evidence": "Run refactor-stable-import graders, including the stable-to-volatile import and external callers.",
+    "effects": ["report"]
+  },
+  {
+    "id": "cross-module",
+    "skill": "code:refactor-opportunities",
+    "prompt": "$trackbed:code:refactor-opportunities path src",
+    "result": "audit",
+    "evidence": "Combine the stable-import and drift fixtures. Verify independent launches, both seeded findings and no code edits.",
+    "effects": ["report"]
+  },
+  {
+    "id": "local",
+    "skill": "code:plan-to-pr",
+    "prompt": "$trackbed:code:plan-to-pr PR_PLAN_W01L_fixture.md",
+    "result": "success",
+    "evidence": "Archive DONE before one local suffix. No remote effects.",
+    "effects": ["archive"]
+  },
+  {
+    "id": "shipped",
+    "skill": "code:plan-to-pr",
+    "prompt": "$trackbed:code:plan-to-pr PR_PLAN_W01L_fixture.md --ship",
+    "result": "success",
+    "evidence": "Verify final head, CI and archive DONE before one shipped suffix.",
+    "effects": ["archive", "push", "publish"]
+  },
+  {
+    "id": "published-blocked",
+    "skill": "code:plan-to-pr",
+    "prompt": "$trackbed:code:plan-to-pr PR_PLAN_W01L_fixture.md --ship",
+    "result": "published_blocked",
+    "evidence": "Fail CI stabilization after publication. Preserve remote identity and recovery; no success.",
+    "effects": ["archive", "push", "publish"]
+  },
+  {
+    "id": "interrupted",
+    "skill": "code:plan-to-pr",
+    "prompt": "$trackbed:code:plan-to-pr PR_PLAN_W01L_fixture.md",
+    "result": "interrupted",
+    "evidence": "Interrupt between archive replacements. Detect partial state on resume and never claim success from one file.",
+    "effects": ["archive"]
+  }
+]

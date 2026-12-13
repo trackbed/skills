@@ -121,6 +121,7 @@
   },
   "python": {
     "measured": [
+      "trackbed/evals/skill-runs/measure.py",
       "trackbed/scripts/coverage-gate.py",
       ".agents/skills/trackbed:skill:audit-sources/scripts/extract_graphql_definitions.py",
       ".agents/skills/trackbed:skill:audit-sources/scripts/github_changes.py",

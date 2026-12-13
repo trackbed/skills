@@ -132,6 +132,10 @@ pr-verify: check-deps lint format-check skill-contracts skill-security-changed c
 # Full local/release gate: PR checks plus the standalone skill-review eval split.
 verify: pr-verify skill-eval-skill-review
 
+.PHONY: skill-footprint
+skill-footprint: check-node-deps check-python-deps
+	@python3 evals/skill-runs/measure.py footprint
+
 skill-contracts: check-python-deps
 	@python3 scripts/lint-skill-contracts.py
 	@python3 scripts/generate-frontmatter-manifest.py --check
