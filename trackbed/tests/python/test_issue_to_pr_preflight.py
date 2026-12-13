@@ -452,6 +452,72 @@ class ArgumentTests(HelperCase):
 
 
 class CaptureTests(RepoCase):
+    def test_checks_installed_metadata_only_for_the_selected_modes(self) -> None:
+        for flags, count in (
+            ("", 8),
+            (" --ship", 11),
+            (" --adversarial-review", 9),
+            (" --ship --adversarial-review", 12),
+        ):
+            result = self.capture(self.start("DISC-1" + flags))
+            self.assert_status(result, "ok")
+            self.assertEqual(len(result["required_children"]), count)
+            self.assertNotIn("description:", json.dumps(result))
+
+    def test_unavailable_child_blocks_capture_without_disclosing_bodies(self) -> None:
+        installed = self.tmp / "skills"
+        state = self.start("DISC-1")
+        for name in self.capture(state)["required_children"]:
+            directory = installed / name
+            directory.mkdir(parents=True)
+            shutil.copyfile(SKILL_DIR.parent / name / "SKILL.md", directory / "SKILL.md")
+        with mock.patch.object(preflight, "SKILLS_DIR", installed):
+            self.assert_status(self.capture(state), "ok")
+            shipping = self.capture(self.start("DISC-1 --ship"))
+            self.assert_status(shipping, "blocked", "child_unavailable")
+            self.assertEqual(len(shipping["details"]["unavailable"]), 3)
+            gate = self.capture(self.start("DISC-1 --adversarial-review"))
+            self.assertEqual(gate["details"]["unavailable"][0]["name"], "pr:adversarial-review")
+            child = installed / "pr:code-review"
+            policy = child / "agents" / "openai.yaml"
+            policy.parent.mkdir()
+            policy.write_text("policy:\n  allow_implicit_invocation: false\n", encoding="utf-8")
+            self.assert_status(self.capture(state), "blocked", "child_unavailable")
+            self.assertNotIn("capture", json.loads(Path(state).read_text(encoding="utf-8")))
+            allow = "policy:\n  allow_implicit_invocation: true\n"
+            policy.write_text("# installed policy\n" + allow, encoding="utf-8")
+            self.assert_status(self.capture(state), "ok")
+            policy.write_text(allow + " " * 4096 + "false", encoding="utf-8")
+            self.assert_status(self.capture(state), "blocked", "child_unavailable")
+            policy.unlink()
+            header = "---\nname: pr:code-review\ndescription: Review\n"
+            enabled = "disable-model-invocation: false\n"
+            for bad_value in ('""', '"unterminated', "# missing", "null", "[Review]", "x" * 4097):
+                (child / "SKILL.md").write_text(
+                    header.replace("Review", bad_value) + enabled + "---\n", encoding="utf-8"
+                )
+                self.assert_status(self.capture(state), "blocked", "child_unavailable")
+            for fields in ("", "disable-model-invocation: true\n", enabled * 2, "invalid\n" + enabled):
+                (child / "SKILL.md").write_text(header + fields + "---\nPRIVATE\n" + enabled, encoding="utf-8")
+                result = self.capture(state)
+                self.assert_status(result, "blocked", "child_unavailable")
+                self.assertEqual(result["details"]["unavailable"][0]["name"], child.name)
+                self.assertNotIn("PRIVATE", json.dumps(result))
+
+    def test_installed_child_accepts_yaml_routing_metadata_without_reading_the_body(self) -> None:
+        child = self.tmp / "pr:code-review"
+        child.mkdir()
+        header = b'---\n# routing\n"name": pr:code-review\n\n'
+        footer = b"disable-model-invocation: false # delegate enabled\n---\n\xff"
+        for description in (
+            b"description: >-\n  Review branch changes.\n  Keep the result local.\n",
+            b"description: |\n  Review branch changes.\n",
+            b"description: 'Review branch\n  changes.' # display text\n",
+        ):
+            with self.subTest(description=description):
+                (child / "SKILL.md").write_bytes(header + description + footer)
+                preflight.check_child(child)
+
     def test_fresh_capture_records_the_entry_state(self) -> None:
         state = self.start("DISC-1")
         payload = self.capture(state)

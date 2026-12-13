@@ -160,6 +160,7 @@
       "trackbed/scripts/lib/git_operations.py",
       "trackbed/scripts/lib/review_process.py",
       "trackbed/scripts/lib/review_threads.py",
+      "trackbed/scripts/lib/skill_frontmatter.py",
       "trackbed/scripts/lib/transcripts.py",
       "trackbed/scripts/lint-skill-contracts.py",
       "trackbed/scripts/lint_skill_contracts/catalog.py",
@@ -632,6 +633,7 @@
       "trackbed/scripts/lint_skill_contracts/schema.py"
     ],
     "trackbed/tests/python/test_lint_skill_contracts.py": [
+      "trackbed/scripts/lib/skill_frontmatter.py",
       "trackbed/scripts/lint_skill_contracts/*.py"
     ],
     "trackbed/tests/python/test_pr_artifacts.py": [

@@ -78,7 +78,7 @@ Continue: $trackbed:linear:issue-to-pr DISC-202 --continue --ship
 
 ## Step 2: Invoke Linear Implementation
 
-Before any repository or Linear mutation, read `references/delegated-skills.md` and complete its installed-skill preflight. Confirm the implementation/review children and convergence gate dependencies are present and model-callable in the installed plugin. When `SHIP_MODE=true`, also confirm the publication children. If any selected check fails, stop before the Linear state gate and report the exact missing or model-disabled skill.
+Before any repository or Linear mutation, read `references/delegated-skills.md` and complete its installed-skill preflight through `capture` below. When `SHIP_MODE=true`, also confirm the publication children in `required_children`. Missing or inconsistent evidence blocks the Linear state gate. Load child instructions only on invocation.
 
 Before allowing the implementation workflow to mutate a branch, perform a read-only new-PR preflight, then apply the Linear state gate:
 

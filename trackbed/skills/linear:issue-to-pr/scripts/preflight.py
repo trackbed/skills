@@ -4,7 +4,7 @@
 The skill keeps Linear lookups, the Linear state gate, and judgment calls. This helper owns the mechanical checks:
 
   args -- '<raw arguments>'                  Parse the skill arguments; create a private state file (`state_file`).
-  capture --state-file PATH                  Record the entry branch, HEAD, status entries, and in-progress Git
+  capture --state-file PATH                  Check installed children, record branch, HEAD, status and in-progress Git
                                              operations, then apply the fresh (clean tree) or continue gate.
   check-branch --state-file PATH --branch B  Validate the Linear branch name, check for an existing Pull Request
                                              and branch conflicts, and in continue mode prove the resume state.
@@ -34,12 +34,14 @@ if TYPE_CHECKING:
 Codes = Tuple[int, ...]
 
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+SKILLS_DIR = Path(__file__).resolve().parents[2]
 RESOLVE_BASE = PLUGIN_SCRIPTS / "resolve-base.sh"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 from atomic_write import atomic_write  # noqa: E402
 from git_operations import git_operations  # noqa: E402
 from json_values import JsonObject, JsonShapeError, object_list_value, object_value  # noqa: E402
 from review_process import noninteractive_environment, object_id_pattern, parse_ls_remote_ref, run_bounded  # noqa: E402
+from skill_frontmatter import frontmatter_boolean_value, read_bounded_frontmatter  # noqa: E402
 
 SCHEMA_VERSION = 1
 STATE_TOOL = "trackbed:linear:issue-to-pr/preflight"
@@ -338,14 +340,69 @@ def command_args(raw: str) -> JsonObject:
     return {"message": "Arguments parsed.", "state_file": create_state(parsed), **parsed}
 
 
+def check_child(directory: Path) -> None:
+    """Check installed routing metadata without reading the skill body."""
+    skill = directory / "SKILL.md"
+    if not skill.is_file():
+        raise ValueError("missing installed skill")
+    fields = read_bounded_frontmatter(skill)
+    description = fields.get("description")
+    if fields.get("name") != directory.name or not isinstance(description, str) or not description.strip():
+        raise ValueError("missing description or mismatched skill name")
+    if frontmatter_boolean_value(fields, "disable-model-invocation") is not False:
+        raise ValueError("missing or disabled model invocation")
+    policy = directory / "agents" / "openai.yaml"
+    try:
+        with policy.open("rb") as stream:
+            policy_bytes = stream.read(4097)
+            lines = [line.partition(b"#")[0].rstrip() for line in policy_bytes.splitlines()]
+            if len(policy_bytes) > 4096 or list(filter(None, lines)) != [
+                b"policy:",
+                b"  allow_implicit_invocation: true",
+            ]:
+                raise ValueError("explicit-only or unsupported agents/openai.yaml policy")
+    except FileNotFoundError:
+        if policy.is_symlink():
+            raise
+
+
+def check_children(arguments: JsonObject) -> list[str]:
+    required = [
+        "linear:issue-implement",
+        "pr:review-convergence",
+        "pr:gut-check",
+        "pr:code-review",
+        "pr:convention-review",
+        "pr:overengineering-review",
+        "code:refactor-opportunities",
+        "verify:run",
+    ]
+    if arguments["ship_mode"]:
+        required.extend(["workflow:cleanup-artifacts", "pr:create", "pr:fix-ci"])
+    if arguments["adversarial_review"]:
+        required.append("pr:adversarial-review")
+    unavailable = []
+    for name in required:
+        directory = SKILLS_DIR / name
+        try:
+            check_child(directory)
+        except (OSError, ValueError) as error:
+            unavailable.append({"name": name, "path": str(directory / "SKILL.md"), "reason": str(error)})
+    if unavailable:
+        raise Stop("child_unavailable", "Required installed skills are not callable.", {"unavailable": unavailable})
+    return required
+
+
 def command_capture(options: argparse.Namespace) -> JsonObject:
     state, continue_mode = load_state(options.state_file)
     state.pop("capture", None)
     try:
+        required = check_children(object_value(state["args"], "args"))
         root = repository_root()
         current = snapshot(root, repository_object_id_pattern(root))
         entries = current["status_entries"]
         result: JsonObject = {
+            "required_children": required,
             "continue_mode": continue_mode,
             "entry_branch": current["branch"],
             "head": current["head"],
