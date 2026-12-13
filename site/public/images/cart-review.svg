@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 209" role="img" aria-labelledby="title desc">
+  <title id="title">Does the cart restore the saved quantity?</title>
+  <desc id="desc">The shopper saves three mugs. Before the fix, the restored cart shows only one. After the fix, it contains three.</desc>
+  <defs>
+    <g id="mug" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+      <path d="M32 9h6a9 9 0 0 1 0 18h-6" fill="none"/>
+      <path d="M2 3h32v27a8 8 0 0 1-8 8H10a8 8 0 0 1-8-8Z" fill="currentColor"/>
+      <path d="M8 11v13" stroke="white" stroke-linecap="round" opacity=".65"/>
+    </g>
+  </defs>
+  <rect width="600" height="209" fill="#f6f8fc"/>
+  <g fill="white" stroke="#c9d5e6">
+    <rect x="16" y="18" width="180" height="173" rx="12"/>
+    <rect x="210" y="18" width="180" height="173" rx="12"/>
+    <rect x="404" y="18" width="180" height="173" rx="12"/>
+  </g>
+  <g color="#355dc9">
+    <use href="#mug" x="31" y="82"/><use href="#mug" x="83" y="82"/><use href="#mug" x="135" y="82"/>
+  </g>
+  <use href="#mug" x="277" y="82" color="#bd4032"/>
+  <g color="#08735b">
+    <use href="#mug" x="419" y="82"/><use href="#mug" x="471" y="82"/><use href="#mug" x="523" y="82"/>
+  </g>
+  <g font-family="system-ui, sans-serif" text-anchor="middle" font-size="19" font-weight="600" fill="#18263e">
+    <text x="106" y="54">Saved cart</text>
+    <text x="300" y="54">Before fix</text>
+    <text x="494" y="54">After fix</text>
+    <text x="106" y="163" fill="#234b9b">3 saved</text>
+    <text x="300" y="163" fill="#a12f22">1 restored</text>
+    <text x="494" y="163" fill="#07644f">3 restored</text>
+  </g>
+</svg>
