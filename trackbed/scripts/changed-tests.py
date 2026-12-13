@@ -25,6 +25,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
+from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -125,6 +126,7 @@ def select_suites(
         for source, suites in inventory[language]["contract_only"].items():
             source_suites.setdefault(source, []).extend(suites)
 
+    measured = set(inventory["python"]["measured"]) | set(inventory["javascript"]["measured"])
     selected: dict[str, list[str]] = {}
     unmapped: list[str] = []
     for path in paths:
@@ -135,6 +137,10 @@ def select_suites(
             skill = skill_of(path, plugin)
             candidates = [(suite, "skill contract") for suite in covering.get(skill or "", [])]
             candidates += [(suite, "contract_only") for suite in source_suites.get(path, [])]
+            if path in measured:
+                for suite, patterns in inventory.get("measured_suites", {}).items():
+                    if any(fnmatchcase(path, pattern) for pattern in patterns):
+                        candidates.append((suite, "measured source"))
             candidates += [(suite, "name match") for suite in name_matches(path, plugin)]
         found = [
             (suite, rule) for suite, rule in candidates if runner_for(suite, plugin) and (repo_root / suite).is_file()

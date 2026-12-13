@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
@@ -120,6 +121,19 @@ class SelectSuitesTests(Fixture):
             sorted(suites), [".agents/skills/audit/scripts/test_normalize.py", "plugin/tests/node/frontmatter.test.js"]
         )
         self.assertEqual(unmapped, [])
+
+    def test_measured_patterns_ignore_unknown_files_and_group_multiple_matches(self) -> None:
+        paths = ["plugin/scripts/a.js", "plugin/scripts/b.js"]
+        suite = "plugin/tests/node/check.test.js"
+        inventory = {
+            **INVENTORY,
+            "javascript": {"measured": paths, "contract_only": {}},
+            "measured_suites": {suite: ["plugin/scripts/*.js", paths[0]]},
+        }
+        unknown = "plugin/scripts/new.js"
+        suites, unmapped = changed_tests.select_suites([*paths, unknown], inventory, self.repo, "plugin")
+        self.assertEqual(suites, {suite: [f"{path} (measured source)" for path in paths]})
+        self.assertEqual(unmapped, [unknown])
 
     def test_a_changed_test_file_selects_itself(self) -> None:
         suites, unmapped = self.select(
@@ -337,6 +351,34 @@ class MainTests(Fixture):
 
 
 class RepositoryInventoryTests(unittest.TestCase):
+    def test_every_measured_source_selects_a_suite_and_each_pattern_matches(self) -> None:
+        root = SCRIPT_PATH.parents[1]
+        inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
+        sources = inventory["python"]["measured"] + inventory["javascript"]["measured"]
+        _, unmapped = changed_tests.select_suites(sources, inventory, root.parent, root.name)
+        self.assertEqual(unmapped, [])
+        for suite, patterns in inventory["measured_suites"].items():
+            self.assertTrue(changed_tests.runner_for(suite, root.name), suite)
+            self.assertTrue((root.parent / suite).is_file(), suite)
+            self.assertTrue(patterns, suite)
+            for pattern in patterns:
+                self.assertTrue(any(fnmatchcase(path, pattern) for path in sources), pattern)
+
+    def test_module_rules_select_only_the_focused_suite(self) -> None:
+        root = SCRIPT_PATH.parents[1]
+        inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
+        for source, test in (
+            ("scripts/convert-plugin/codex-transformer.js", "node/converter-core.test.js"),
+            ("hooks/lib/command_safety/lexer.py", "python/test_git_command_parser.py"),
+            ("hooks/lib/hook_runtime/core.py", "python/test_hook_runtime.py"),
+            ("scripts/lint_skill_contracts/checks/mechanical.py", "python/test_lint_skill_contracts.py"),
+        ):
+            with self.subTest(source=source):
+                path = f"{root.name}/{source}"
+                suites, unmapped = changed_tests.select_suites([path], inventory, root.parent, root.name)
+                self.assertEqual(list(suites), [f"{root.name}/tests/{test}"])
+                self.assertEqual(unmapped, [])
+
     def test_the_real_inventory_maps_a_skill_and_a_source(self) -> None:
         plugin_root = SCRIPT_PATH.parents[1]
         inventory = json.loads((plugin_root / changed_tests.INVENTORY).read_text(encoding="utf-8"))

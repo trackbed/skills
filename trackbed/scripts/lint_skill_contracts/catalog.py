@@ -7,17 +7,18 @@ from typing import Any
 from .io import read_text, resolve
 from .readme import (
     FrontmatterEntries,
+    component_sync_config,
     load_agent_references,
     load_hook_references,
     load_skill_references,
     skill_source_directory,
-    skill_sync_config,
     sync_relative_path,
 )
 from .registry_types import Registry
 from .schema import load_contract_schema
 
 LABEL = "component catalog"
+INVALID_CATALOG_SECTION = f"{LABEL}: component_catalog must be an object"
 DEFAULT_CATALOG_PATH = "trackbed/docs/component-catalog.json"
 DEFAULT_GENERATOR = "trackbed/scripts/generate-component-reference.py"
 DEFAULT_CANONICAL_REFERENCE = "README.md"
@@ -44,7 +45,7 @@ def skill_catalog_entries(
     failures: list[str],
     manifest: FrontmatterEntries | None = None,
 ) -> list[dict[str, str]]:
-    config = skill_sync_config(registry["readme_skill_sync"])
+    config = component_sync_config(registry["readme_skill_sync"])
     skills_relative = sync_relative_path(skill_source_directory(config))
     references = load_skill_references(root, skills_relative, failures, schema, manifest=manifest)
     return [
@@ -63,8 +64,8 @@ def agent_catalog_entries(
     failures: list[str],
     manifest: FrontmatterEntries | None = None,
 ) -> list[dict[str, str]]:
-    config = registry["readme_agent_sync"]
-    agents_relative = config.get("agents_dir", "trackbed/agents")
+    config = component_sync_config(registry["readme_agent_sync"])
+    agents_relative = sync_relative_path(config.get("agents_dir", "trackbed/agents"))
     references = load_agent_references(root, agents_relative, failures, manifest=manifest)
     return [
         {"name": name, "path": f"{agents_relative}/{references[name].source_name}.md"} for name in sorted(references)
@@ -76,7 +77,7 @@ def hook_catalog_entries(
     registry: Registry,
     failures: list[str],
 ) -> list[dict[str, str]]:
-    references = load_hook_references(root, registry["readme_hook_sync"], failures)
+    references = load_hook_references(root, component_sync_config(registry["readme_hook_sync"]), failures)
     return [
         {
             "name": name,
@@ -106,6 +107,9 @@ def component_catalog_document(
     manifest: FrontmatterEntries | None = None,
 ) -> dict[str, Any] | None:
     config = registry["component_catalog"]
+    if not isinstance(config, dict):
+        failures.append(INVALID_CATALOG_SECTION)
+        return None
     relative = catalog_relative_path(config)
     missing = missing_sync_configs(registry)
     if missing:
@@ -146,9 +150,11 @@ def render_component_catalog(
 
     Returns ``(None, None, [])`` when the registry does not configure a catalog.
     """
-    config = registry.get("component_catalog")
-    if not isinstance(config, dict):
+    if "component_catalog" not in registry:
         return None, None, []
+    config = registry["component_catalog"]
+    if not isinstance(config, dict):
+        return None, None, [INVALID_CATALOG_SECTION]
 
     failures: list[str] = []
     if schema is None:
@@ -168,6 +174,7 @@ def check_component_catalog_drift(
 ) -> None:
     relative, rendered, render_failures = render_component_catalog(root, registry, schema)
     if relative is None:
+        failures.extend(render_failures)
         return
     if rendered is None:
         # Component source metadata diagnostics belong to the README sync checks,

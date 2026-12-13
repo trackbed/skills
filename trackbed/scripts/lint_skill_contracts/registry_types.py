@@ -6,34 +6,33 @@ the registry can import it without an import cycle.
 
 from __future__ import annotations
 
-from typing import Any, TypedDict
+from typing import TypedDict
 
 
 class Registry(TypedDict, total=False):
     """Top-level synced-contracts.yaml sections that the linter reads.
 
-    ``io.load_registry`` checks the outer object only. Sections stay
-    ``object`` or ``Any`` here. Readers narrow ``object`` sections before
-    consuming them.
+    ``io.load_registry`` checks the outer object only. Readers narrow
+    each section before consuming it.
     """
 
     text_contracts: object
-    contract_schema: Any
-    base_diff_scope: Any
-    ui_relevance_contracts: Any
-    ordered_heading_contracts: Any
-    required_file_contracts: Any
-    marker_implies_manifest: Any
-    source_provenance: Any
-    epilogue_forbidden: Any
-    hooks_json: Any
-    readme_prose: Any
+    contract_schema: object
+    base_diff_scope: object
+    ui_relevance_contracts: object
+    ordered_heading_contracts: object
+    required_file_contracts: object
+    marker_implies_manifest: object
+    source_provenance: object
+    epilogue_forbidden: object
+    hooks_json: object
+    readme_prose: object
     readme_skill_sync: object
-    readme_agent_sync: Any
-    readme_hook_sync: Any
-    skill_contract_coverage: Any
-    component_catalog: Any
-    routing_distinctness: Any
-    invocation_graph: Any
-    shell_block_baseline: Any
-    mechanical: Any
+    readme_agent_sync: object
+    readme_hook_sync: object
+    skill_contract_coverage: object
+    component_catalog: object
+    routing_distinctness: object
+    invocation_graph: object
+    shell_block_baseline: object
+    mechanical: object

@@ -2043,12 +2043,7 @@
   },
   "skill_contract_coverage": {
     "inventory": "trackbed/config/coverage-production-sources.json",
-    "mechanical_only": [
-      "trackbed/skills/docs:ubiquitous-language/SKILL.md",
-      "trackbed/skills/product:strategy/SKILL.md",
-      "trackbed/skills/product:validate-demand/SKILL.md",
-      "trackbed/skills/research/SKILL.md"
-    ]
+    "mechanical_only": []
   },
   "component_catalog": {
     "path": "trackbed/docs/component-catalog.json",

@@ -24,6 +24,9 @@ def check_epilogue_forbidden(context: LintContext) -> CheckResult:
     config = context.registry.get("epilogue_forbidden")
     if not config:
         return result
+    if not isinstance(config, dict):
+        result.failures.append("epilogue_forbidden must be an object")
+        return result
 
     pattern = config.get("skill_glob", "trackbed/skills/*/SKILL.md")
     forbidden = [

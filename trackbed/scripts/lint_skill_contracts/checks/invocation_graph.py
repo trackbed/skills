@@ -252,6 +252,9 @@ def check_invocation_graph(context: LintContext) -> CheckResult:
     config = context.registry.get("invocation_graph")
     if not config:
         return result
+    if not isinstance(config, dict):
+        result.failures.append("invocation_graph must be an object")
+        return result
 
     skills, owners = skill_inventory(context.root, config.get("skill_glob", DEFAULT_SKILL_GLOB), result.failures)
     allowlist = parse_allowlist(config, result)

@@ -1,11 +1,35 @@
+// @ts-check
+
 import GithubSlugger from "github-slugger";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { toString } from "mdast-util-to-string";
 import { gfm } from "micromark-extension-gfm";
 
+/** @import {Nodes, Parents, Link, Image, Definition, Blockquote, Code, Table} from "mdast" */
+/** @typedef {{start: number, end: number, replacement: string}} Edit */
+
 export { toString as nodeText };
 
+/**
+ * mdast allows synthetic nodes without positions. Source edits require both offsets.
+ * @param {Nodes} node
+ */
+export function sourcePosition(node) {
+  const pos = node.position;
+  if (pos?.start.offset === undefined || pos.end.offset === undefined) {
+    throw new Error(`Missing source offsets for ${node.type}`);
+  }
+  return {
+    start: pos.start.offset,
+    end: pos.end.offset,
+    firstLine: pos.start.line,
+    lastLine: pos.end.line,
+    column: pos.start.column,
+  };
+}
+
+/** @param {string} text */
 export function parseMarkdown(text) {
   return fromMarkdown(text, {
     extensions: [gfm()],
@@ -13,10 +37,14 @@ export function parseMarkdown(text) {
   });
 }
 
-/** Depth-first walk that hands each node its ancestors, outermost first. */
+/** Depth-first walk that hands each node its ancestors, outermost first.
+ * @param {Nodes} node
+ * @param {(node: Nodes, ancestors: Parents[]) => void} visit
+ * @param {Parents[]} [ancestors]
+ */
 export function walk(node, visit, ancestors = []) {
   visit(node, ancestors);
-  if (!node.children) return;
+  if (!("children" in node)) return;
   const next = [...ancestors, node];
   for (const child of node.children) walk(child, visit, next);
 }
@@ -24,25 +52,31 @@ export function walk(node, visit, ancestors = []) {
 /**
  * Every heading in document order with the anchor GitHub gives it, including
  * the `-1`, `-2` suffixes GitHub adds to repeated headings.
+ * @param {string} text
  */
 export function listHeadings(text, tree = parseMarkdown(text)) {
   const slugger = new GithubSlugger();
+  /** @type {{depth: number, title: string, slug: string, start: number, end: number}[]} */
   const headings = [];
   walk(tree, (node) => {
     if (node.type !== "heading") return;
     const title = toString(node);
+    const { start, end } = sourcePosition(node);
     headings.push({
       depth: node.depth,
       title,
       slug: slugger.slug(title),
-      start: node.position.start.offset,
-      end: node.position.end.offset,
+      start,
+      end,
     });
   });
   return headings;
 }
 
-/** Apply non-overlapping `{ start, end, replacement }` edits to `text`. */
+/** Apply non-overlapping `{ start, end, replacement }` edits to `text`.
+ * @param {string} text
+ * @param {Edit[]} edits
+ */
 function applyEdits(text, edits) {
   const ordered = [...edits].sort((a, b) => a.start - b.start || a.end - b.end);
   let result = "";
@@ -61,14 +95,17 @@ function applyEdits(text, edits) {
 
 const ABSOLUTE_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 
+/** @param {string} url */
 export function isAbsoluteUrl(url) {
   return ABSOLUTE_URL.test(url);
 }
 
-/** Where a link, image, or definition's destination sits in the source text. */
+/** Where a link, image, or definition's destination sits in the source text.
+ * @param {string} text
+ * @param {Link | Image | Definition} node
+ */
 function destinationRange(text, node) {
-  const nodeStart = node.position.start.offset;
-  const nodeEnd = node.position.end.offset;
+  const { start: nodeStart, end: nodeEnd } = sourcePosition(node);
   let start;
   let limit = nodeEnd;
 
@@ -80,14 +117,14 @@ function destinationRange(text, node) {
     start = nodeStart + label[0].length;
   } else {
     // `[text](destination "title")`: the destination follows the last child.
-    const lastChild = node.children?.at(-1);
+    const lastChild = node.type === "link" ? node.children.at(-1) : null;
     const open =
       node.type === "image"
         ? // Search inside the image only: an enclosing link's own `](` starts at nodeEnd.
           text.lastIndexOf("](", nodeEnd - 2)
         : text.indexOf(
             "](",
-            lastChild ? lastChild.position.end.offset : nodeStart,
+            lastChild ? sourcePosition(lastChild).end : nodeStart,
           );
     if (open < nodeStart || open >= nodeEnd || text[nodeEnd - 1] !== ")") {
       return null;
@@ -114,6 +151,7 @@ function destinationRange(text, node) {
   return unescaped === node.url ? { start, end } : null;
 }
 
+/** @type {Record<string, string>} */
 const ALERTS = {
   NOTE: "note",
   TIP: "tip",
@@ -122,10 +160,14 @@ const ALERTS = {
   CAUTION: "danger[Caution]",
 };
 
-/** Turn a GitHub alert (`> [!NOTE]`) into the Starlight aside it reads as. */
+/** Turn a GitHub alert (`> [!NOTE]`) into the Starlight aside it reads as.
+ * @param {string} text
+ * @param {number[]} lineStarts
+ * @param {Blockquote} node
+ */
 function alertEdits(text, lineStarts, node) {
-  const firstLine = node.position.start.line;
-  const lastLine = node.position.end.line;
+  const { firstLine, lastLine, end } = sourcePosition(node);
+  /** @param {number} line */
   const lineText = (line) => {
     const start = lineStarts[line - 1];
     const end = line < lineStarts.length ? lineStarts[line] - 1 : text.length;
@@ -154,7 +196,6 @@ function alertEdits(text, lineStarts, node) {
       });
     }
   }
-  const end = node.position.end.offset;
   edits.push({ start: end, end, replacement: "\n:::" });
   return edits;
 }
@@ -164,7 +205,9 @@ export const HOST_COMMAND_LANGUAGE = "slash";
 const SHELL_LANGUAGES = new Set([null, "bash", "sh", "shell", "text"]);
 const HOST_COMMAND = /^[/$][a-z][\w:.-]*(?=\s|$)/;
 
-/** Whether every command line is typed into the host: `/plugin`, `$trackbed:setup`. */
+/** Whether every command line is typed into the host: `/plugin`, `$trackbed:setup`.
+ * @param {string} code
+ */
 function isHostCommandBlock(code) {
   const lines = code
     .split("\n")
@@ -173,10 +216,14 @@ function isHostCommandBlock(code) {
   return lines.length > 0 && lines.every((line) => HOST_COMMAND.test(line));
 }
 
+/**
+ * @param {string} text
+ * @param {Code} node
+ */
 function hostCommandFenceEdit(text, node) {
   if (!SHELL_LANGUAGES.has(node.lang ?? null) || node.meta) return null;
   if (!isHostCommandBlock(node.value)) return null;
-  const start = node.position.start.offset;
+  const { start } = sourcePosition(node);
   const fence = /^(`{3,}|~{3,})[^\n]*/.exec(text.slice(start));
   if (!fence) return null;
   return {
@@ -186,7 +233,12 @@ function hostCommandFenceEdit(text, node) {
   };
 }
 
-/** Edits that remove the columns of `table` whose header is in `headers`. */
+/** Edits that remove the columns of `table` whose header is in `headers`.
+ * @param {string} text
+ * @param {number[]} lineStarts
+ * @param {Table} table
+ * @param {string[]} headers
+ */
 function tableColumnEdits(text, lineStarts, table, headers) {
   if (headers.length === 0) return [];
   const [headerRow, ...rows] = table.children;
@@ -200,16 +252,16 @@ function tableColumnEdits(text, lineStarts, table, headers) {
     for (const index of columns) {
       const cell = row.children[index];
       if (!cell) continue;
-      const start = cell.position.start.offset;
-      let end = cell.position.end.offset;
+      const { start, end } = sourcePosition(cell);
       // The last cell holds the row's closing pipe, which the row keeps.
-      if (index === row.children.length - 1 && text[end - 1] === "|") end -= 1;
-      edits.push({ start, end, replacement: "" });
+      const keepPipe =
+        index === row.children.length - 1 && text[end - 1] === "|";
+      edits.push({ start, end: keepPipe ? end - 1 : end, replacement: "" });
     }
   }
 
   // The delimiter row (`| --- | --- |`) has no node of its own.
-  const lineStart = lineStarts[headerRow.position.end.line];
+  const lineStart = lineStarts[sourcePosition(headerRow).lastLine];
   const lineEnd = text.indexOf("\n", lineStart);
   const line = text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd);
   const cells = line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|");
@@ -272,15 +324,14 @@ export function transformMarkdown(
     lineStarts.push(index + 1);
   }
 
+  /** @type {Edit[]} */
   const edits = [];
-  /** Source ranges that are removed whole; rewrites inside them are moot. */
+  /** Source ranges removed whole. Ignore rewrites inside them. @type {Edit[]} */
   const removed = [];
+  /** @type {string | null} */
   let title = null;
 
   walk(tree, (node, ancestors) => {
-    const start = node.position?.start.offset;
-    const end = node.position?.end.offset;
-
     switch (node.type) {
       case "link":
       case "image":
@@ -302,6 +353,7 @@ export function transformMarkdown(
         );
         const url = inLinkOrHeading ? null : linkForCode(node.value);
         if (url) {
+          const { start, end } = sourcePosition(node);
           edits.push({
             start,
             end,
@@ -311,6 +363,7 @@ export function transformMarkdown(
         break;
       }
       case "heading": {
+        const { start, end } = sourcePosition(node);
         const hashes = /^#{1,6}(?=[ \t]|$)/.exec(text.slice(start, end));
         if (!hashes) {
           throw new Error(`Only "#" headings are supported: ${toString(node)}`);
@@ -335,7 +388,7 @@ export function transformMarkdown(
         break;
       }
       case "blockquote": {
-        if (ancestors.length === 1 && node.position.start.column === 1) {
+        if (ancestors.length === 1 && sourcePosition(node).column === 1) {
           edits.push(...alertEdits(text, lineStarts, node));
         }
         break;

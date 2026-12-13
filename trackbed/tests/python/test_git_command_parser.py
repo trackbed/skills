@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import ast
 import os
+import re
 import shlex
 import sys
 import unittest
@@ -36,6 +38,44 @@ def commit_contexts(
         for name in parser_commit.COMMIT_REPLAY_ENV_VARS:
             os.environ.pop(name, None)
         return parser_commit.commit_contexts(command, parse_error_reason)
+
+
+class ParserImportsTest(unittest.TestCase):
+    def test_imports_follow_the_documented_order_and_keep_modes_independent(self) -> None:
+        guide = (PARSER_LIB_DIR / "README.md").read_text(encoding="utf-8")
+        table = guide.split("### `command_safety/` module map", 1)[1].split("\n## ", 1)[0]
+        modules = re.findall(r"^\| `(\w+)\.py` \|", table, re.MULTILINE)
+        package = PARSER_LIB_DIR / "command_safety"
+        self.assertCountEqual(modules, [path.stem for path in package.glob("*.py")])
+        modes = {"rm_rf", "commit"}
+        for index, name in enumerate(modules):
+            path = package / f"{name}.py"
+            allowed = set(modules[:index]) - modes
+            with self.subTest(module=name):
+                imports = self.package_imports(path.read_text(encoding="utf-8"))
+                self.assertEqual(imports - allowed, set())
+
+    @staticmethod
+    def package_imports(source: str) -> set[str]:
+        imports = set()
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.startswith("command_safety."):
+                        imports.add(alias.name.split(".")[1])
+            elif isinstance(node, ast.ImportFrom):
+                module = node.module or ""
+                if node.level == 1 and module:
+                    imports.add(module.split(".")[0])
+                elif node.level == 1 or module == "command_safety":
+                    imports.update(alias.name for alias in node.names)
+                elif module.startswith("command_safety."):
+                    imports.add(module.split(".")[1])
+        return imports
+
+    def test_detects_relative_and_absolute_imports(self) -> None:
+        source = "from . import commit\nfrom .rm_rf import deletion_reason\nimport command_safety.prefix"
+        self.assertEqual(self.package_imports(source), {"commit", "rm_rf", "prefix"})
 
 
 class GitCommandLexerTest(unittest.TestCase):
