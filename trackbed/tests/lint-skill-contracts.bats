@@ -1086,16 +1086,6 @@ EOF
   [[ "$output" == *"readme_hook_sync"* ]] || false
 }
 
-@test "verify-understanding supports answer option prompts" {
-  local skill_text
-  skill_text="$(cat "$BATS_TEST_DIRNAME/../skills/learn:verify-understanding/SKILL.md")"
-
-  [[ "$skill_text" == *'[--answer-options|--choices]'* ]] || false
-  [[ "$skill_text" == *'`--answer-options` or `--choices`: Prefer verification prompts with explicit answer options.'* ]] || false
-  [[ "$skill_text" == *'After removing invocation options, use the remaining non-option text as the topic.'* ]] || false
-  [[ "$skill_text" == *'still require the human to explain their choice before counting it as demonstrated understanding'* ]] || false
-}
-
 @test "siw transfer-to-linear gates duplicate issue content before creation" {
   local skill_text
   local mapping_text
@@ -1552,8 +1542,6 @@ EOF
     linear-issue-implement-display-template \
     linear-issue-implement-plan-template \
     linear-issue-implement-public-note \
-    code-optimize-shell-permission \
-    code-optimize-source-manifest \
     workflow-artifact-cleanup-names
 }
 

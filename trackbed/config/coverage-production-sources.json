@@ -488,15 +488,6 @@
       "trackbed/scripts/worktree-tree-id.sh": [
         "trackbed/tests/worktree-tree-id.bats"
       ],
-      "trackbed/skills/code:optimize/scripts/experiment-worktree.sh": [
-        "trackbed/tests/optimize-skill.bats"
-      ],
-      "trackbed/skills/code:optimize/scripts/measure.sh": [
-        "trackbed/tests/optimize-skill.bats"
-      ],
-      "trackbed/skills/code:optimize/scripts/parallel-probe.sh": [
-        "trackbed/tests/optimize-skill.bats"
-      ],
       "trackbed/skills/git:fixup/scripts/fixup.sh": [
         "trackbed/tests/pr-create-guidance.bats"
       ],
@@ -548,10 +539,6 @@
       ],
       "trackbed/skills/verify:run/scripts/discovery-cache.sh": [
         "trackbed/tests/verify-run-discovery-cache.bats"
-      ],
-      "trackbed/skills/workflow:wizard/assets/template.sh": [
-        "trackbed/tests/skill-resource-references.bats",
-        "trackbed/tests/workflow-wizard-template.bats"
       ],
       "trackbed/evals/hooks-toggle/hooks-toggle-malformed-state/scaffold.sh": [
         "trackbed/tests/skill-eval-suites.bats"
@@ -775,7 +762,6 @@
     {
       "suite": "trackbed/tests/lint-skill-contracts.bats",
       "skills": [
-        "trackbed/skills/code:optimize/SKILL.md",
         "trackbed/skills/code:plan-to-pr/SKILL.md",
         "trackbed/skills/code:refactor-pass/SKILL.md",
         "trackbed/skills/code:work-from-plan/SKILL.md",

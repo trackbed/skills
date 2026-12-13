@@ -192,7 +192,7 @@ Past sessions record where time went; unless an agent reads them back, the same 
 - **LIKELY:** the sample shows no session-review skill, and no learning notes changed in the last 90 days.
 - **CLEAR:** session reviews or learning updates recur.
 - **Self-check:** When did an agent last read your past sessions looking for repeated friction?
-- **Change:** schedule a recurring session review, and fold what it finds into skills and steering files.
+- **Change:** review past sessions regularly and use recurring problems to improve skills and steering files. Prefer a test or lint rule when it can catch the next occurrence. For a fix that would be hard to rediscover, suggest a short note covering what failed, what worked, how to verify it, and when reuse would be unsafe.
 - **Then:** `/trackbed:session:automate-repeats`, and a monthly rerun of this audit.
 
 ### 17. Too little strategic thinking
@@ -214,8 +214,8 @@ Delegating the typing is the point; delegating the design thinking leaves nobody
 - **LIKELY:** only when opening prompts are very short (a median under about 80 characters) and corrections are frequent.
 - **CLEAR:** rarely provable from artifacts; prefer UNOBSERVABLE.
 - **Self-check:** Before delegating, could you explain the design you want and why? Afterwards, could you explain what changed?
-- **Change:** think through the approach before delegating, and explain the result back to yourself before accepting it.
-- **Then:** `/trackbed:learn:verify-understanding` or `/trackbed:discovery:interview`.
+- **Change:** explain the design before delegating. Afterward, ask the agent to pose one edge case and wait for your prediction. Trace the code together to check your reasoning and revisit any gaps.
+- **Then:** `/trackbed:discovery:interview` if the intended behavior is still unclear.
 
 ## Pairing Rules
 

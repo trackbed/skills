@@ -6,15 +6,11 @@ Source-manifest entries marked `usage: inspiration` record ideas, facts, methods
 
 ## Every — `compound-engineering-plugin`
 
-Copied or adapted scripts and support files in `trackbed:code:optimize`, `trackbed:session:automate-repeats`, and the shared dev-server detection scripts in `trackbed/scripts/dev-server/` come from [`EveryInc/compound-engineering-plugin`](https://github.com/EveryInc/compound-engineering-plugin), licensed under the MIT License. The complete upstream notice is included in `trackbed/skills/code:optimize/references/EveryInc-LICENSE`, `trackbed/scripts/lib/EveryInc-LICENSE` for the session scripts, and `trackbed/scripts/dev-server/EveryInc-LICENSE` for the dev-server scripts.
+Copied or adapted scripts and support files in `trackbed:session:automate-repeats` and `trackbed/scripts/dev-server/` come from [`EveryInc/compound-engineering-plugin`](https://github.com/EveryInc/compound-engineering-plugin), licensed under the MIT License. The complete upstream notice is included in `trackbed/scripts/lib/EveryInc-LICENSE` for the session scripts and `trackbed/scripts/dev-server/EveryInc-LICENSE` for the dev-server scripts.
 
 ## GitHub — `gh-stack`
 
 Portions of `trackbed:pr:stack` are adapted from [`github/gh-stack`](https://github.com/github/gh-stack), licensed under the MIT License. The complete notice is retained in `trackbed/skills/pr:stack/references/github-gh-stack-LICENSE`.
-
-## Matt Pocock — `skills`
-
-The wizard template in `trackbed:workflow:wizard` is adapted from [`mattpocock/skills`](https://github.com/mattpocock/skills), licensed under the MIT License. The complete notice is retained in `trackbed/skills/workflow:wizard/assets/mattpocock-skills-LICENSE`.
 
 ## D3.js
 

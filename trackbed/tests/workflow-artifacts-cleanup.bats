@@ -499,6 +499,11 @@ if actual_visual_contract != expected_visual_contract:
 for entry in artifacts:
     c.materialize(entry, work, home)
 
+note = os.path.join(work, "docs", "solutions", "retry.md")
+os.makedirs(os.path.dirname(note), exist_ok=True)
+with open(note, "w") as stream:
+    stream.write("# Retrying interrupted work\n")
+
 auto = c.candidates(
     [
         a
@@ -514,6 +519,10 @@ for entry in auto:
     c.delete(entry, work, home)
 
 errors = []
+if not any(entry["path"] == ".context/verify-understanding/" for entry in auto):
+    errors.append("auto must still clean up legacy understanding checklists")
+if not os.path.isfile(note):
+    errors.append("auto wrongly deleted a saved solution note")
 if not c.remaining(visual_diagram, work, home):
     errors.append("auto wrongly deleted shared visual diagrams")
 media_paths = {".context/browse/", ".trackbed/copy-review/", ".trackbed/pr-evidence/"}

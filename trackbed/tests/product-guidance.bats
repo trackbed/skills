@@ -14,10 +14,3 @@ load test_helper/common
   assert_required_text "$skill" 'Before writing to a tracked or non-ignored destination, warn that the report may be committed or published and require confirmation even when the user supplied that exact path'
   assert_required_text "$skill" 'stop and obtain fresh confirmation'
 }
-
-@test "design critique makes a tradeoff explicit and leaves the artifact untouched" {
-  local skill="$BATS_TEST_DIRNAME/../skills/product:design-critic/SKILL.md"
-  assert_required_text "$skill" 'Name the tradeoff and choose a side'
-  assert_required_text "$skill" 'Governance and trust implications'
-  assert_required_text "$skill" 'writes no files and makes no changes to the artifact under review'
-}

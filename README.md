@@ -495,9 +495,9 @@ Local specification refinement and initial issue planning before a one-way Linea
 | `/trackbed:siw:resolve-audit` | User | `[audit-report-path] [finding-id(s)] [--auto]` | Resolve spec-audit findings one by one with summaries, alternatives, a recommendation, and SIW issue creation. |
 | `/trackbed:siw:transfer-to-linear` | User | `[siw-dir] [--project <name-or-id>] [--team <team>] [--dry-run] [--skip-done] [--skip-existing\|--retry]` | Move a planned SIW initiative into Linear for good: one project with its documents, milestones, and issues. One-way. |
 
-#### Discovery, Research & Learning
+#### Discovery & Research
 
-Requirements discovery, primary-source research, and checks that you understand a topic.
+Explore requirements, map open decisions, and research questions using primary sources.
 
 | Skill | Invocation | Arguments | Description |
 | --- | --- | --- | --- |
@@ -505,11 +505,10 @@ Requirements discovery, primary-source research, and checks that you understand 
 | `/trackbed:discovery:wayfinder` | User | `[initiative description \| map-path [ticket-id]]` | Chart a huge or foggy initiative as a local decision map and resolve one open question per session until it is ready for planning. |
 | `/trackbed:discovery:interview` | User, Auto | `[topic \| file-path(s) \| siw] [--siw] [--apply] [--visual] [--ui] [--ideate] [--decision-tree] [--research]` | Interview you about a topic, proposal, or spec to uncover requirements, priorities, and non-goals, then write a plan; `--siw` feeds an SIW spec. |
 | `/trackbed:discovery:strategic-inquiry` | User | `[focus, e.g. 'onboarding', src/auth, or omit for whole repo] [--max-questions N] [--output <path>] [--inline] [--visual]` | Generate ranked strategic questions about hidden assumptions, contradictions, and load-bearing decisions in a codebase or area. |
-| `/trackbed:learn:verify-understanding` | User | `[topic: PR, branch, feature, document, spec, etc.] [--answer-options\|--choices]` | Confirm that you understand a PR, feature, spec, or other topic through questions and a checklist before calling it done. |
 
 #### Product
 
-Product direction, demand validation, post-prototype PRDs, behavior documentation, and design critique.
+Product direction, demand validation, post-prototype PRDs, behavior documentation, and live product reviews.
 
 | Skill | Invocation | Arguments | Description |
 | --- | --- | --- | --- |
@@ -517,7 +516,6 @@ Product direction, demand validation, post-prototype PRDs, behavior documentatio
 | `/trackbed:product:validate-demand` | User, Auto | `[idea or evidence] [--output <repo-relative-path>]` | Judge whether a product idea has enough demand evidence to justify more work: GO, PIVOT, KILL, or INSUFFICIENT EVIDENCE. |
 | `/trackbed:product:prd` | User | `[feature name or path to an existing PRD]` | Write a PRD after prototyping that records which candidate ships and why, how success is measured, and when to roll back; log results after launch. |
 | `/trackbed:product:describe-behavior` | User | `[product or surface] [--source <path>] [--output <path>] [--resume]` | Document how an existing product behaves from the user's perspective, grounded in code, tests, and the running app. |
-| `/trackbed:product:design-critic` | User, Auto | `[file-path, screenshot, URL, or product question]` | (experimental) Critique product UI and UX, including flows, hierarchy, trust, and jobs-to-be-done, rather than visual polish alone. |
 | `/trackbed:product:review` | User | `<url\|auto> [--flows <flow1,flow2,...>] [--focus <dimension>] [--inline] [--visual]` | (experimental) Review a live product across flows for navigation, discoverability, onboarding, consistency, dead ends, and trust. |
 
 #### Linear
@@ -575,7 +573,6 @@ Plan-driven implementation, migrations, deprecations, design and security guidan
 | `/trackbed:code:harden-security` | User, Auto | — | Apply secure defaults when code handles untrusted input, authentication, sessions, dependencies, or personal data. |
 | `/trackbed:code:migrate` | User | `<target e.g. 'Angular 19', 'React 19', 'Node 22'> [--auto]` | (experimental) Plan and run framework or library version upgrades, such as Angular, React, or Node, in phases with verification gates. |
 | `/trackbed:code:deprecate` | User | `[deprecation target] [--visual]` | Plan and run the deprecation of code, features, APIs, or persistent data shapes: build the replacement, announce, migrate incrementally, then remove. |
-| `/trackbed:code:optimize` | User | `[spec.yaml \| optimization goal] [--auto]` | (experimental) Run repeatable, metric-driven optimization experiments when a measurable outcome needs variants instead of guess-and-check. |
 | `/trackbed:code:refactor-pass` | User | `[scope ... \| --rewrite]` | Simplify recent changes and clean up AI slop slice by slice without changing behavior; `--rewrite` redoes mediocre recent work properly. |
 | `/trackbed:code:encode-constraint` | User | `[mistake description \| path:line example \| review comment]` | Turn an observed agent mistake or review nit into a type, lint rule, or check that rejects it, proven to fail on the mistake and pass on the repository. |
 | `/trackbed:code:prune-instructions` | User | `[scope-path] [--no-eval] [--eval-dir <path>]` | Turn enforceable agent rules into checks, then delete instruction text that a pre-registered, blinded ablation eval shows does not help. |
@@ -638,7 +635,7 @@ Generate visual output: self-contained HTML pages, diagrams, and decision docume
 
 #### Documentation & Writing
 
-Decision records, specs, solution notes, document review, and plain-language editing.
+Decision records, specs, document review, and plain-language editing.
 
 | Skill | Invocation | Arguments | Description |
 | --- | --- | --- | --- |
@@ -646,7 +643,6 @@ Decision records, specs, solution notes, document review, and plain-language edi
 | `/trackbed:docs:feature-spec` | User | `[feature name, brief description, or origin plan path] [--synthesize\|--auto]` | Write a lightweight PRD-style feature spec before coding, for features that need written alignment but not the full SIW workflow. |
 | `/trackbed:docs:track-rejected-enhancements` | User | `<record\|check\|append\|reconsider> <concept>` | (experimental) Record rejected enhancement ideas in `.out-of-scope/` and check new requests against them. |
 | `/trackbed:docs:review` | User | `[markdown-path] [--trade-offs] [--inline\|--file\|--output <path>] [--visual]` | Review one Markdown document, such as a plan, proposal, or README draft, and get a verdict with severity-ordered findings. |
-| `/trackbed:docs:solution-note` | User | `[problem, lesson, or context] \| --refresh [solution-note-path\|--all] [--apply]` | Record a solved problem in `docs/solutions/` after a fix, migration, or lesson; `--refresh` audits existing notes against the code. |
 | `/trackbed:docs:ubiquitous-language` | User | — | Extract a DDD-style glossary of domain terms from the conversation into `UBIQUITOUS_LANGUAGE.md`, flagging ambiguous terms. |
 | `/trackbed:text:clarify` | User, Auto | `[--humanize] [file-path or text]` | Rewrite prose so readers can understand and act on it quickly; `--humanize` removes AI-writing patterns instead. |
 
@@ -661,7 +657,7 @@ Create and review plugin skills.
 
 #### Workflow & Configuration
 
-Environment checks, verification, next-skill suggestions, artifact cleanup, guided setup scripts, session review, and hook configuration.
+Environment checks, verification, next-skill suggestions, artifact cleanup, session review, and hook configuration.
 
 | Skill | Invocation | Arguments | Description |
 | --- | --- | --- | --- |
@@ -669,7 +665,6 @@ Environment checks, verification, next-skill suggestions, artifact cleanup, guid
 | `/trackbed:verify:run` | User, Auto | `[--fast \| --full] [--force] [--base <branch> [--base-commit <oid>]]` | Run the project's tests, linting, formatting, builds, and type checks for affected code; `--fast` runs the quick tier. |
 | `/trackbed:workflow:cleanup-artifacts` | User, Auto | `[--auto \| --siw]` | Delete disposable workflow artifacts such as review, audit, and QA reports, plans, and diagrams; `--siw` retires the `siw/` workspace. |
 | `/trackbed:workflow:suggest-next` | User, Auto | `[question]` | Suggest at most three trackbed commands for a task or for the artifacts in your workspace, read from the installed skills. Read-only. |
-| `/trackbed:workflow:wizard` | User, Auto | `[procedure description or target script path]` | Generate an interactive Bash wizard for manual procedures such as third-party setup, one-off migrations, or CI secrets. |
 | `/trackbed:hooks:toggle` | User | `<status\|reset\|hook-name> [enable\|disable]` | Enable, disable, list, or reset this plugin's hooks. |
 | `/trackbed:session:automate-repeats` | User | `[session-paths or --recent N] [--effectiveness] [--create\|--auto]` | Review recent agent sessions for repeated work and friction, and suggest skill improvements or new automation. |
 
@@ -752,7 +747,6 @@ Update saved prompts and automation before upgrading; the old names no longer re
 | `/kramme:siw:product-audit` → `/trackbed:siw:spec-audit --product` | Keeps `--auto` and `--inline` and adds the readiness dimensions. Product findings keep `PROD-NNN` IDs but are written to `AUDIT_SPEC_REPORT.md` alongside `SPEC-NNN` findings, are never auto-fixed by `--apply`, and resolve through `/trackbed:siw:resolve-audit`. No skill reads or commit-guards `PRODUCT_AUDIT.md` anymore; SIW spec detection still ignores it, and `/trackbed:workflow:cleanup-artifacts` removes leftover copies. |
 | `/kramme:visual:diagram` → `/trackbed:visual:explain` | Keep the topic argument. Find generated diagrams under `~/.trackbed/diagrams/`. |
 | `/kramme:visual:onboarding` → `/trackbed:visual:explain --onboarding` | Nothing; the focus-area or audience argument, behavior, and `onboarding-{project-name}.html` output are unchanged. |
-| `/kramme:docs:solution-refresh` → `/trackbed:docs:solution-note --refresh` | The note-path and `--all` targets and `--apply` now follow `--refresh`; deletion and consolidation still ask first. |
 | `/kramme:code:weakness-audit` → `/trackbed:code:refactor-opportunities --ranked` | Add `--ranked` and drop `--team`. The `full`, `path`, and `feature` scopes, `--output`, `--max-findings`, `--solo`, and `--base` are kept, and it still writes `CODEBASE_WEAKNESS_REPORT.md` with `WA-NNN` IDs. Ranked mode is user-only, so a model or another skill never starts it; automation must ask the user to run it. |
 | `/kramme:text:humanize` → `/trackbed:text:clarify --humanize` | Takes one file or one text block per run, and treats a single-line argument that merely contains a slash, such as `Fixed in src/api/orders.ts`, as text. The pattern catalog, opt-in voice pass, and confirm-before-write flow are kept. `/trackbed:pr:github-review` keeps its humanize pass, and `/trackbed:pr:github-review-reply` now humanizes drafted replies only with `--humanize`. |
 | `/kramme:pr:plan-split` → `/trackbed:code:breakdown-findings --split` | Keeps `--base <branch>`, `--auto`, the seam strategies, and the SPLIT or KEEP AS ONE decision. It now writes the `PR_PLAN_*.md` set itself instead of printing a handoff. Split plans still carry the worktree Implementation Setup; implement them by hand, then reconcile with `--reconcile`. |
@@ -781,6 +775,11 @@ Update saved prompts and automation before upgrading; the old names no longer re
 | `/trackbed:docs:sync-release` | Ask directly to compare install, usage, architecture, and contract docs against a release range, or use `/trackbed:docs:review` for one document. No replacement keeps the evidence-linked drift report or its `--apply` mode. |
 | `/trackbed:docs:to-markdown` | Ask directly for a conversion, or run MarkItDown yourself: `uvx --from 'markitdown[all]' markitdown <file>`. `/trackbed:setup` no longer checks for `uvx` or `markitdown`. |
 | `/trackbed:docs:update-agents-md` | Ask directly for `AGENTS.md` edits, or use `/trackbed:code:encode-constraint` to turn a rule into a check. Its keyword style rules, pointer checks, and Hard-Cut Greenfield Policy template are no longer shipped. |
+| `/trackbed:learn:verify-understanding` | Ask the agent to quiz you on a change and wait for your reasoning before explaining the answer. Existing checklists remain under `.context/verify-understanding/` until you clean them up. |
+| `/trackbed:docs:solution-note` and `/kramme:docs:solution-refresh` | Ask directly to write or review notes in `docs/solutions/`. Use `/trackbed:code:encode-constraint` when a check can prevent the mistake. |
+| `/trackbed:product:design-critic` | Ask directly for feedback on a concept or screenshot. Use `/trackbed:pr:product-review` for branch changes or `/trackbed:product:review` for a live app. |
+| `/trackbed:workflow:wizard` | Ask for a checklist of manual steps. `/trackbed:setup` checks the environment and explains how to verify integrations. It does not generate scripts. |
+| `/trackbed:code:optimize` | Ask for a benchmark against a repeatable baseline. `/trackbed:pr:code-review performance` reviews performance risks. Trackbed no longer runs optimization experiments in isolated worktrees or scores them with a model. |
 
 ## Documentation
 
@@ -977,10 +976,10 @@ Copied prose, scripts, templates, and substantial assets must be permitted by a 
 
 - `trackbed:architecture-strategist`, `trackbed:design-iterator`, and `trackbed:performance-oracle`: Adapted from the plugin's review agents.
 - `trackbed:product:strategy`: Adapted from skill `ce-strategy`.
-- `trackbed:code:optimize`: Adapted from [ce-optimize](https://github.com/EveryInc/compound-engineering-plugin/tree/6f9ab03a031c054a8046659926251fb6c149269f/plugins/compound-engineering/skills/ce-optimize), reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`.
+- Benchmark guidance for `trackbed:performance-oracle` draws on [ce-optimize](https://github.com/EveryInc/compound-engineering-plugin/tree/6f9ab03a031c054a8046659926251fb6c149269f/plugins/compound-engineering/skills/ce-optimize), reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`.
 - `trackbed:session:automate-repeats`: Adapted from skill `ce-sessions`, including its safe session discovery and extraction scripts reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`.
 - `trackbed:setup`: Informed by skill `ce-setup`, first reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`; its workflow and checker are original.
-- `trackbed:docs:solution-note` (including `--refresh`): Adapted from skills `ce-compound` and `ce-compound-refresh`, reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`.
+- The advice on recording hard-to-reproduce fixes in `trackbed:code:audit-practice` draws on [ce-compound](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-compound).
 - `trackbed:docs:review`: Adapted from [ce-doc-review](https://github.com/EveryInc/compound-engineering-plugin/tree/main/plugins/compound-engineering/skills/ce-doc-review).
 - `trackbed:code:work-from-plan`: Adapted from [ce-work](https://github.com/EveryInc/compound-engineering-plugin/tree/main/plugins/compound-engineering/skills/ce-work) and [ce-plan](https://github.com/EveryInc/compound-engineering-plugin/tree/main/plugins/compound-engineering/skills/ce-plan) as a thin routing adapter, not a full autonomous execution pipeline.
 - `trackbed:linear:issue-implement` showing the issue title before the first write, tool discovery before reporting Linear unavailable, the stop after two failed fixes, and pending user action for acceptance criteria outside the repository: Informed by [ce-work](https://github.com/EveryInc/compound-engineering-plugin/tree/7dc50943bbf959dbe6a93a175e41e5fff8395e00/skills/ce-work), reviewed at commit `7dc50943bbf959dbe6a93a175e41e5fff8395e00`.

@@ -20,7 +20,6 @@
   "trackbed/skills/code:copy-review/SKILL.md": 1,
   "trackbed/skills/code:copy-review/references/walkthrough-capture.md": 2,
   "trackbed/skills/code:harden-security/SKILL.md": 1,
-  "trackbed/skills/code:optimize/SKILL.md": 2,
   "trackbed/skills/code:plan-to-pr/SKILL.md": 1,
   "trackbed/skills/code:plan-to-pr/references/attachment-input.md": 1,
   "trackbed/skills/code:refactor-opportunities/SKILL.md": 2,
@@ -106,6 +105,5 @@
   "trackbed/skills/verify:run/references/completion-claims.md": 2,
   "trackbed/skills/visual:decisions/SKILL.md": 1,
   "trackbed/skills/visual:explain/SKILL.md": 1,
-  "trackbed/skills/workflow:suggest-next/SKILL.md": 1,
-  "trackbed/skills/workflow:wizard/SKILL.md": 1
+  "trackbed/skills/workflow:suggest-next/SKILL.md": 1
 }

@@ -108,7 +108,7 @@ When reviewing code:
 4. Fourth pass: Consider caching and optimization opportunities
 5. Final pass: Project performance at scale
 
-Always provide specific code examples for recommended optimizations. Include benchmarking suggestions where appropriate.
+Always provide specific code examples for recommended optimizations. When proposing a benchmark, name the metric and a correctness check the change must still pass. Recommend repeating the baseline and the candidate on the same workload. Treat a difference within normal run-to-run variation as inconclusive.
 
 ## Special Considerations
 

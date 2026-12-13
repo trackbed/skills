@@ -68,11 +68,6 @@
       "path": "trackbed/skills/code:migrate/SKILL.md"
     },
     {
-      "name": "trackbed:code:optimize",
-      "invocation": "User",
-      "path": "trackbed/skills/code:optimize/SKILL.md"
-    },
-    {
       "name": "trackbed:code:outside-view",
       "invocation": "User",
       "path": "trackbed/skills/code:outside-view/SKILL.md"
@@ -163,11 +158,6 @@
       "path": "trackbed/skills/docs:review/SKILL.md"
     },
     {
-      "name": "trackbed:docs:solution-note",
-      "invocation": "User",
-      "path": "trackbed/skills/docs:solution-note/SKILL.md"
-    },
-    {
       "name": "trackbed:docs:track-rejected-enhancements",
       "invocation": "User",
       "path": "trackbed/skills/docs:track-rejected-enhancements/SKILL.md"
@@ -196,11 +186,6 @@
       "name": "trackbed:hooks:toggle",
       "invocation": "User",
       "path": "trackbed/skills/hooks:toggle/SKILL.md"
-    },
-    {
-      "name": "trackbed:learn:verify-understanding",
-      "invocation": "User",
-      "path": "trackbed/skills/learn:verify-understanding/SKILL.md"
     },
     {
       "name": "trackbed:linear:backlog-refine",
@@ -343,11 +328,6 @@
       "path": "trackbed/skills/product:describe-behavior/SKILL.md"
     },
     {
-      "name": "trackbed:product:design-critic",
-      "invocation": "User, Auto",
-      "path": "trackbed/skills/product:design-critic/SKILL.md"
-    },
-    {
       "name": "trackbed:product:prd",
       "invocation": "User",
       "path": "trackbed/skills/product:prd/SKILL.md"
@@ -461,11 +441,6 @@
       "name": "trackbed:workflow:suggest-next",
       "invocation": "User, Auto",
       "path": "trackbed/skills/workflow:suggest-next/SKILL.md"
-    },
-    {
-      "name": "trackbed:workflow:wizard",
-      "invocation": "User, Auto",
-      "path": "trackbed/skills/workflow:wizard/SKILL.md"
     }
   ],
   "agents": [

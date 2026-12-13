@@ -846,7 +846,7 @@
       }
     },
     {
-      "id": "verify-understanding",
+      "id": "verify-understanding-legacy",
       "path": ".context/verify-understanding/",
       "producer": "trackbed:learn:verify-understanding",
       "cleanup": {

@@ -34,6 +34,8 @@ A skill with no sources to audit may omit the file entirely. An empty file (`sou
 
 Exactly one of `url` and `context7_library` must be set.
 
+When sourced guidance lives in an agent that the skill uses, name its repository-relative `trackbed/agents/<name>.md` path in `rationale` so the comparison includes that file.
+
 ## GitHub-hosted sources
 
 The audit decides change for a GitHub-hosted `url` from upstream commit history, not from a hash. Supported forms:

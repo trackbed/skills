@@ -15,7 +15,7 @@ This is a local repository-maintenance skill under `.agents/skills/`. It is inte
 This skill operates in three modes, picked automatically based on per-skill state:
 
 - **Bootstrap** — no `references/sources.yaml` exists yet for the target skill. Propose one from URLs and library names found in the skill's content.
-- **Audit** — a manifest exists. Detect upstream change for each declared source: GitHub-hosted sources from their commit history through `scripts/github_changes.py`, with a GitHub directory compared as its text files, other web sources by fetching transiently in the local process and comparing the normalized hash with a baseline produced by the same fetch mode. Immutable posts get an availability check only, and vendored runtime libraries are left to dependency review. On change, compare each changed upstream once per consuming skill, against that skill's whole directory and the shared files it names, for additions, removals and reversals, conflicts, and changes already adopted.
+- **Audit** — a manifest exists. Detect upstream change for each declared source: GitHub-hosted sources from their commit history through `scripts/github_changes.py`, with a GitHub directory compared as its text files, other web sources by fetching transiently in the local process and comparing the normalized hash with a baseline produced by the same fetch mode. Immutable posts get an availability check only, and vendored runtime libraries are left to dependency review. Compare each changed upstream once per consuming skill against its directory and the named shared and agent files, looking for additions, removals, reversals, conflicts, and changes already adopted.
 - **Refresh** — after an audit, optionally update hashes, `baseline_commit`, and `last_reviewed_at`.
 
 Fetched source bodies are never repository artifacts. Do not create or commit a `references/sources-snapshot/` directory. Retain only source URLs, original provenance notes, review dates, hashes, upstream commit IDs, and paraphrased audit findings.
@@ -150,7 +150,7 @@ For schema, prompts, normalization rules, and report template, read these resour
 
 - `references/sources-yaml-schema.md` — `sources.yaml` schema, usage and license fields, examples
 - `references/bootstrap-prompt.md` — prompt for proposing a manifest from existing skill content
-- `references/comparison-prompt.md` — prompt for comparing a changed upstream with one consuming skill's directory and the shared files it names: additions, removals and reversals, conflicts, and changes already adopted
+- `references/comparison-prompt.md` — prompt for comparing a changed upstream with the consuming skill's directory and the named shared and agent files
 - `references/normalization-rules.md` — what transient source content `normalize.py` strips and keeps before hashing, and which fetch modes produce comparable hashes
 - `references/report-template.md` — markdown skeleton for the audit report
 - `scripts/normalize.py` — HTML/markdown → normalized text + sha256 hash

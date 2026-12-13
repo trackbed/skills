@@ -23,3 +23,11 @@ sources:
     last_reviewed_at: 2026-11-19
     fetch_mode: curl-markdown
     baseline_hash: "sha256:1190caa9852cc0dd6d1bb87b45da5bd71950280c2caa0953aa0f7b3a40bccdad"
+  - id: nngroup-usability-heuristics
+    url: https://www.nngroup.com/articles/ten-usability-heuristics/
+    title: "Nielsen Norman Group - 10 Usability Heuristics for User Interface Design"
+    rationale: "The recovery guidance in `trackbed/agents/product-reviewer.md` checks whether people can see what took effect and recover after an interrupted action."
+    usage: inspiration
+    last_reviewed_at: 2026-11-06
+    fetch_mode: curl-html
+    baseline_hash: "sha256:ee403b0ba79afdac8895379f2d3f43b52487551201afc994bd6b53f724e01ee3"
