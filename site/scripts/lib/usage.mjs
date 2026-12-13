@@ -166,14 +166,24 @@ export function readUsage(text, skill) {
   }
 
   const leadEnd = found[0].start;
-  const lead = text.slice(sourcePosition(title).end, leadEnd).trim();
-  if (!/^\*\*What this changes:\*\* \S/m.test(lead)) {
+  const hasChangesParagraph = blocks.some((node) => {
+    if (node.type !== "paragraph" || sourcePosition(node).start >= leadEnd) {
+      return false;
+    }
+    const [label, ...description] = node.children;
+    return (
+      label?.type === "strong" &&
+      nodeText(label) === "What this changes:" &&
+      nodeText(description, { includeHtml: false }).trim() !== ""
+    );
+  });
+  if (!hasChangesParagraph) {
     throw new Error(
       'explain "**What this changes:**" before the first section',
     );
   }
   return {
-    lead,
+    lead: text.slice(sourcePosition(title).end, leadEnd).trim(),
     firstCommand: commands[0],
     sections: text.slice(leadEnd).trim(),
   };

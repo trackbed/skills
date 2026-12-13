@@ -59,6 +59,20 @@ test("splits a usage guide into its lead and its sections", () => {
   assert.match(usage.sections, /## What you get\n\n- An open Pull Request\.$/);
 });
 
+test("requires a visible side-effect paragraph in the lead", () => {
+  const warning = "**What this changes:** Publishes the branch.";
+  for (const changes of [
+    `\`\`\`text\n${warning}\n\`\`\``,
+    `<!--\n${warning}\n-->`,
+    "**What this changes:** <!-- description still to come -->",
+  ]) {
+    assert.throws(
+      () => readUsage(guide({ changes }), skill),
+      /What this changes/,
+    );
+  }
+});
+
 test("accepts a skill without flags only without an Options table", () => {
   const plain = { ...skill, argumentHint: "<url>" };
 

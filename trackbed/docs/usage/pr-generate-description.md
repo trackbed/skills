@@ -2,7 +2,7 @@
 
 Draft a title and body from the diff, commits, and linked Linear issue. Use `--check` to compare an existing description against the diff.
 
-**What this changes:** Updates your open Pull Request on GitHub without prompting by default. Prints the text instead if there is no open Pull Request or you pass `--no-update`. Never creates one.
+**What this changes:** Updates your open Pull Request on GitHub without prompting by default. With `--no-update` or without an open Pull Request, it prints the text in chat. For UI changes, even an output-only run can start the local dev server and save screenshots or recordings under `.trackbed/pr-evidence/`. Use `--no-capture` to skip automatic capture.
 
 ## Before you run it
 

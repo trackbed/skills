@@ -2,7 +2,7 @@
 
 Bring your branch up to date with the branch its Pull Request targets. For CI and AI feedback too, use `trackbed:pr:shape-up`.
 
-**What this changes:** A direct command rebases and force-pushes with a lease without verification or confirmation by default. This includes the whole stack for a stacked branch. Use `--manual` for conflict, verification, and confirmation prompts.
+**What this changes:** A direct command rebases and force-pushes with a lease by default, skipping verification and the final push confirmation. For a stacked branch, this covers the whole stack. Changing a branch checked out in another Conductor workspace or accepting a changed stack base always requires confirmation. Use `--manual` for conflict, verification, and push prompts.
 
 ## Before you run it
 

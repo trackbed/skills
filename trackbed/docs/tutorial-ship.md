@@ -72,6 +72,6 @@ Open the link in your actual report. Match the latest commit to the passing chec
 ## If the session stops
 
 - **Before publication:** If Linear shows the issue as started and you are on its exact unpublished branch with only issue-related work, check the [resume conditions](shipping.md#before-implementation). To resume **and authorize publication**, use `/trackbed:linear:issue-to-pr SHOP-41 --continue --ship` or `$trackbed:linear:issue-to-pr SHOP-41 --continue --ship`. Omit `--ship` to stay local.
-- **After publication:** Don't restart issue implementation. For an existing Pull Request, [CI repair](usage/pr-fix-ci.md) commits and pushes fixes. `--manual` keeps the rebase and consolidation questions; it does not stop each push.
+- **After publication:** On the published branch, run `/trackbed:pr:fix-ci --no-consolidate` in Claude Code or `$trackbed:pr:fix-ci --no-consolidate` in Codex. [CI repair](usage/pr-fix-ci.md) pushes fixes and keeps the fix commits separate. If base drift affects the Pull Request, it asks before rebasing.
 
 **Next:** Once the snapshot work lands, [review the restore branch](tutorial-review.md).
