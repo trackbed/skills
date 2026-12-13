@@ -1,28 +1,28 @@
 # Implementing and Shipping
 
-This guide covers the skills that implement work and publish it as a Pull Request. [Workflows](../../README.md#workflows) has the short version of each one.
+This guide covers implementing work and publishing it as a Pull Request. [Follow one issue to green CI](tutorial-ship.md) or [compare workflows](../../README.md#workflows).
+
+**Before you run a command:** `--ship` authorizes publication and CI pushes. The Linear route also removes disposable project plans and reports. Direct publishing and history commands can rewrite commits and push [without prompting](#unattended-by-default); the examples below keep prompts where supported. A run that cannot decide safely stops with a [decision request](#decision-requests).
 
 | You want to | Run | Read |
 | --- | --- | --- |
 | Take a Linear issue to an open Pull Request | `/trackbed:linear:issue-to-pr <ISSUE-ID> --ship` | [Linear Issue to Pull Request](#linear-issue-to-pull-request) |
 | Implement a saved plan the same way | `/trackbed:code:plan-to-pr <plan> --ship` | [Plan to Pull Request](#plan-to-pull-request) |
-| Publish the branch you have | `/trackbed:pr:create` | [Publishing a Pull Request](#publishing-a-pull-request) |
-| Get an open Pull Request ready to merge | `/trackbed:pr:shape-up` | [Shaping Up an Open Pull Request](#shaping-up-an-open-pull-request) |
-| Move every Conductor workspace of a repository toward merge | `/trackbed:conductor:showtime` | [Driving Conductor Workspaces to Merge](#driving-conductor-workspaces-to-merge) |
-| Rewrite a branch's commits into a clear history | `/trackbed:git:recreate-commits` | [Rewriting History](#rewriting-history) |
+| Publish the branch you have | `/trackbed:pr:create --manual` | [Publishing a Pull Request](#publishing-a-pull-request) |
+| Rebase, push fixes, and reply to AI reviewers unattended | `/trackbed:pr:shape-up` | [Shaping Up an Open Pull Request](#shaping-up-an-open-pull-request) |
+| Preview actions across Conductor workspaces without starting them | `/trackbed:conductor:showtime --dry-run` | [Driving Conductor Workspaces to Merge](#driving-conductor-workspaces-to-merge) |
+| Rewrite branch history with confirmation prompts | `/trackbed:git:recreate-commits --manual` | [Rewriting History](#rewriting-history) |
 | Start new work from a branch other than the default | `git config --local trackbed.baseBranch <branch>` | [Base Branch](#base-branch) |
-
-Two things hold across these skills. When a run cannot decide something safely, it stops with a [decision request](#decision-requests). And five of them [run without prompts](#unattended-by-default) unless you pass `--manual`.
 
 ## Linear Issue to Pull Request
 
 `/trackbed:linear:issue-to-pr` takes one Linear issue through implementation, review convergence, verification, and optional publication. The [issue-to-pr definition](../skills/linear:issue-to-pr/SKILL.md) owns Linear sequencing and shipping safeguards.
 
-```text
-/trackbed:linear:issue-to-pr DISC-202 --ship             # implement, review, verify, open the PR, and fix CI
-/trackbed:linear:issue-to-pr DISC-202                    # stop after verification, before anything is published
-/trackbed:linear:issue-to-pr DISC-202 --continue --ship  # resume an interrupted run
-```
+Choose one route, replacing `DISC-202` with your issue ID:
+
+- **Stop before publication:** `/trackbed:linear:issue-to-pr DISC-202`.
+- **Publish and fix CI:** `/trackbed:linear:issue-to-pr DISC-202 --ship`.
+- **Resume an interrupted unpublished run and publish:** `/trackbed:linear:issue-to-pr DISC-202 --continue --ship`.
 
 You get a branch with the implementation committed, a [final report](#final-reports) that starts with what you need to check or decide, and with `--ship` an open Pull Request whose checks pass.
 

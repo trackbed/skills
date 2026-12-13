@@ -5,9 +5,11 @@ import {
   CATALOG_PATH,
   HOME_PAGE,
   HOME_TAB_TITLE,
+  QUICK_START_PAGE,
   README_PATH,
   REPO_URL,
   SKILLS_PAGE,
+  TASKS_PAGE,
 } from "./config.mjs";
 import { HOST_COMMAND_LANGUAGE, nodeText, parseMarkdown } from "./markdown.mjs";
 import { githubEditUrl, pageUrl } from "./routes.mjs";
@@ -362,12 +364,12 @@ export function homePage({
         actions: [
           {
             text: "Quick Start",
-            link: pageUrl("start/quick-start"),
+            link: pageUrl(QUICK_START_PAGE),
             icon: "right-arrow",
           },
           {
-            text: "Browse skills",
-            link: pageUrl(SKILLS_PAGE),
+            text: "Find a skill",
+            link: pageUrl(TASKS_PAGE),
             variant: "minimal",
           },
           {

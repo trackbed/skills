@@ -9,13 +9,13 @@ The site renders sources that already exist in this repository. No page content 
 | Pages | Source |
 | --- | --- |
 | Home, Start Here, Workflows, the Skills and Agents overviews, Reference | `##` sections of the root `README.md` |
-| Guides | The user-facing guides under `trackbed/docs/` |
+| Guides and tutorials | The user-facing guides under `trackbed/docs/` |
 | One page per skill and agent | `trackbed/docs/component-catalog.json` for the list, `trackbed/docs/frontmatter-manifest.json` for metadata, and the README summaries in `trackbed/scripts/synced-contracts.yaml` |
 | The arguments, options, examples, and results on a skill's page | That skill's [usage guide](#usage-guides) under `trackbed/docs/usage/` |
 
 `npm run sync` writes the pages to `src/content/docs/` and the sidebar to `src/generated/site.json`. Both are git-ignored and rebuilt on every run. On the way it:
 
-- rewrites repository links to site pages, or to GitHub for files the site does not carry;
+- rewrites repository links to site pages (including usage guides to their skill pages), or to GitHub for files the site does not carry;
 - links every `` `trackbed:<name>` `` code span to that skill's or agent's page;
 - lists, on each component page, the guides and skills that mention it;
 - puts the Quick Start on the home page, between the README's introduction and its notices;
@@ -34,7 +34,9 @@ Every shipped skill a person can start has a usage guide at `trackbed/docs/usage
 ```markdown
 # pr:create
 
-When to use it, what it does, and what it changes.
+When to use it and what you get.
+
+**What this changes:** Commits outstanding work, can rewrite unpublished commits, pushes, and opens a Pull Request. Use `--manual` for prompts.
 
 ## Before you run it
 
@@ -45,23 +47,29 @@ When to use it, what it does, and what it changes.
 | Option | Effect |
 | --- | --- |
 | `--draft` | Open the Pull Request as a draft. |
+| `--manual` | Confirm before rewriting commits and publishing. |
 
 ## Examples
 
 ## What you get
 ```
 
-Put a typical invocation first in `Examples`. The site displays that command above the options, with a copyable version for each supported host. Use the opening paragraph to say what someone gets from that invocation and what it can change.
+Put a typical invocation first in `Examples`. The site displays that command above the options, with a copyable version for each supported host. Put a separate `**What this changes:**` paragraph before the first section so readers see it before copying a command. State the default, what requires confirmation, and any flags that change important effects. Distinguish writing a report, editing code, committing, rewriting history, publishing, and updating external services. For a read-only skill, say so explicitly.
 
 The sync checks each guide against its skill, and fails when:
 
 - a user-invocable skill has no guide, or a guide matches no such skill;
+- the lead lacks a nonempty `**What this changes:**` paragraph;
 - the title is not the skill's short name, or a heading is not one of the five above, in that order;
 - `Examples` or `What you get` is missing;
 - the flags in the first column of the Options table differ from the flags in the skill's `argument-hint`;
 - an example is not a command for this skill, or uses a flag the `argument-hint` does not list.
 
 So a flag added to or removed from a skill fails the Docs Site job until the guide says so too. The checks cannot tell whether an explanation is true; read the guide against the skill when you change either.
+
+## Workflow examples
+
+Use inline code or fenced command lines starting with `/trackbed:` or `$trackbed:` in Start Here, Workflows, tutorials, and guides. `npm test` checks these commands against host availability and the skill's flags, verifies that task links reach the right skill, and distinguishes implementing an issue from publishing it with `--ship`. It cannot infer intent from prose. Check side effects against the owning `SKILL.md` and show the consequences before each command. Label fictional outputs and use a separate block for each step or alternative.
 
 ## Images
 

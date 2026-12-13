@@ -2,7 +2,7 @@
 
 Apply in-scope findings from a review and run fast checks. To answer reviewers use `trackbed:pr:github-review-reply`.
 
-**What this changes:** By default, edits files and commits fixes locally. Can update your own open Pull Request's description without asking if a finding requests it. Never pushes, posts replies, or resolves threads.
+**What this changes:** By default, the skill edits files and commits fixes locally. Its only GitHub write is to the description of your own open Pull Request. Outside `--implement-only`, it updates that description without asking when a finding requests only that change. It never pushes, posts replies, or resolves threads.
 
 ## Before you run it
 

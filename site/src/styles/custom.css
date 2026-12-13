@@ -19,6 +19,13 @@
   }
 }
 @media (max-width: 50rem) {
+  .sl-markdown-content :is(li, p) > a[href^="/skills/"]:has(> code) {
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+
   .sl-markdown-content table :is(td, th) {
     padding-inline: 0.5rem;
   }
