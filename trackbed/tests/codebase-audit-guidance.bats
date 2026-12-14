@@ -398,3 +398,12 @@ PY
 	grep -qF '## Fixes in recommended order' "$example"
 	grep -qF 'After the Executive Summary, one Fixes section' "$guide"
 }
+
+@test "small refactor scans scale launches and decision reads without narrowing evidence" {
+    assert_required_text "$REFACTOR_SKILL" 'including unindexed titles and statuses'
+    assert_required_text "$REFACTOR_SKILL" 'rejected alternatives, not just filenames'
+    assert_required_text "$REFACTOR_SKILL" 'Before keeping or dropping a finding'
+    assert_required_text "$REFACTOR_SKILL" 'Inline scans keep no fan-out directory and launch zero agents'
+    assert_required_text "$REFACTOR_SKILL" 'special-case and state inventories'
+    assert_required_text "$REFACTOR_SKILL" 'separate modules, broader scopes, PR convergence and explicit parallel requests use the parallel roster'
+}

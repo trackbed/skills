@@ -8,7 +8,7 @@ user-invocable: true
 
 # Work From Plan
 
-Route a standalone implementation plan into the right existing workflow, then execute only when the work is bounded enough for direct current-branch implementation. Use it when the user provides a `PR_PLAN_*.md` file, pasted plan, or one-off implementation checklist that is not already a Linear issue or local SIW preparation artifact; it delegates Linear work, stops local SIW issues with a transfer recommendation, and proceeds directly only for bounded current-branch work.
+Route a standalone implementation plan into the right existing workflow, then execute only when the work is bounded enough for direct current-branch implementation. Use it when the user provides a `PR_PLAN_*.md` file, pasted plan, or one-off implementation checklist that is not already a Linear issue or local SIW preparation artifact; it recommends the Linear workflow for Linear-owned work, stops local SIW issues with a transfer recommendation, and proceeds directly only for bounded current-branch work.
 
 This skill is an adapter, not a full autonomous pipeline. It does not create branches, create Pull Requests, watch CI, push commits, or turn unclear plans into invented requirements.
 
@@ -24,7 +24,7 @@ This skill is an adapter, not a full autonomous pipeline. It does not create bra
 1. Parse the plan input.
 2. Read `references/routing.md`, classify artifact readiness, and classify the plan route.
 3. Gather enough codebase context to validate the route.
-4. Delegate to Linear when already tracked there, or stop local SIW issues with a transfer-to-Linear recommendation.
+4. Recommend Linear implementation when already tracked there, or stop local SIW issues with a transfer-to-Linear recommendation.
 5. Recommend SIW or spec hardening when the artifact is not implementation-ready.
 6. Read `references/direct-execution.md` and proceed directly only for bounded current-branch work.
 7. Verify and close out with changes, per-criterion status, assumptions, verification, and remaining risks.
@@ -87,7 +87,7 @@ Only `implementation-ready` artifacts can route to `direct` implementation. `pro
 
 Read `references/routing.md`, classify artifact readiness, then classify the plan as exactly one of:
 
-- `linear`: the plan references a Linear issue and should be delegated.
+- `linear`: Linear owns this work, not merely a related issue.
 - `siw`: the plan is a local SIW issue that must be transferred before implementation.
 - `recommend-siw`: the plan is large, multi-phase, ambiguous, or durable enough to need local tracking before implementation.
 - `direct`: the plan is bounded enough to implement on the current branch.
@@ -104,7 +104,7 @@ Reason: single bounded docs skill addition, clear affected files, local verifica
 
 Under the `trackbed:code:plan-to-pr` delegation in the Model Invocation Contract, any route other than `direct` ends this run: return the route decision as the blocker, with the minimum `QUESTION` when the route is `blocked`, and skip the route-specific follow-ups below.
 
-If the route is `linear`, invoke `trackbed:linear:issue-implement` with the detected issue identifier when that skill is available. If the Linear MCP server or issue identifier is missing, stop with `MISSING REQUIREMENT`.
+If the route is `linear`, report `PLAN ROUTE: linear` and recommend `/trackbed:linear:issue-implement <ID>` with the actual issue ID. Stop without invoking the child, switching branches, or making writes. If the issue identifier is missing, stop with `MISSING REQUIREMENT`.
 
 If the route is `siw`, do not implement locally. Verify the SIW issue exists, then recommend `/trackbed:siw:transfer-to-linear`; after migration, implementation belongs to `trackbed:linear:issue-implement`. If the SIW issue cannot be found, stop with `MISSING REQUIREMENT`.
 
@@ -170,4 +170,4 @@ POTENTIAL CONCERNS:
 
 List every completion criterion from the plan in the plan's order. Mark it `MET` only with evidence a reader can check, such as the command and its result or the file that satisfies it. Use `UNMET` when the evidence shows it is not satisfied and `UNVERIFIED` with the reason when no check could settle it. Write `none` under `ASSUMPTIONS` when no defaulted open question applied.
 
-If implementation was delegated, summarize the handoff route and do not duplicate the delegated skill's full workflow.
+For a non-direct route, return only the route, evidence and next step or parent blocker; do not claim implementation.

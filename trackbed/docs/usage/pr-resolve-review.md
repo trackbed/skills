@@ -43,6 +43,8 @@ Apply in-scope findings from a review and run fast checks. To answer reviewers u
 
 ## What you get
 
+With no findings supplied, a standalone run discovers reviews. `--implement-only` instead requires a nonempty scoped payload; a URL alone is not a payload. It never discovers other reviews, commits or posts to GitHub.
+
 - The fixes committed on your branch as one `review:` commit, or one per finding with `--granular`. If a check that the fixes broke still fails after one repair attempt, nothing is committed and you are offered a rollback.
 - The review report updated in place with a resolution status and the action taken for each finding. A review from GitHub or Conductor is recorded in `REVIEW_OVERVIEW.md` at the same default location, with a draft reply for each comment.
 - The description of your own Pull Request updated when a finding asks for it, with the change named in the summary. A finding about someone else's Pull Request gets a proposed description instead.

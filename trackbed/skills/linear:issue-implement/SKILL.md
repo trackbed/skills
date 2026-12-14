@@ -8,7 +8,7 @@ user-invocable: true
 
 # Implement Linear Issue
 
-Start implementing a Linear issue through an extensive planning phase before any code changes. Local SIW work must be transferred to Linear first.
+Implement one Linear issue on its verified branch. Plan before editing and tie each completion claim to evidence. Local SIW work must be transferred to Linear first.
 
 ### Model Invocation Contract
 
@@ -17,60 +17,13 @@ Start implementing a Linear issue through an extensive planning phase before any
 - No other parent workflow is authorized by this model-invocation exception. Model invocation changes routing only; retain the issue lookup, status-transition, reference mapping, planning, ambiguity, branch, scope, and verification gates, and never invent the parent-owned resume or status handoff.
 - A model caller may pass `--set-in-progress` only as that exact gated parent, only with the complete status handoff it resolved, and never alongside `--resume-current-branch`. Only a direct user invocation may supply `--set-in-progress` without a handoff, and it then answers this skill's own confirmation for a non-backlog issue.
 
-**IMPORTANT:** Linear issues are typically written for product teams and may be light on technical implementation details. This command emphasizes thorough planning and codebase exploration to translate product requirements into a concrete technical approach before starting implementation.
-
 **Prerequisite:** Requires the Linear MCP server. For work prepared through SIW, run `trackbed:siw:transfer-to-linear` first and invoke this skill with the resulting Linear issue identifier.
 
 Parse `$ARGUMENTS` before Step 1. If `--auto` is present, set `AUTO_MODE=true` and remove the flag before extracting the Linear issue id. `--auto` skips plan and approach confirmation when the technical path is clear, then chooses Autonomous Implementation. It does not bypass dirty-worktree handling, branch verification, missing Linear metadata, or genuinely blocking product/technical ambiguities. Accept the internal `--resume-current-branch` flag only when `AUTO_MODE=true` and the invoking `trackbed:linear:issue-to-pr --continue` workflow supplies its validated issue ID, exact branch, base commit, entry `HEAD`, remote-absence proof, committed paths, and dirty paths as a parent-owned resume handoff. Set `RESUME_CURRENT_BRANCH=true` and remove the flag before issue-ID extraction. Reject direct, incomplete, mismatched, or duplicate use; this internal adapter is not a standalone dirty-tree bypass.
 
 If `--set-in-progress` is present, set `SET_IN_PROGRESS=true` and remove the flag before issue-ID extraction. It is explicit authorization to move the issue to its team's resolved `started` status in Step 1.4 before any branch or code work, and it authorizes no other Linear write. Reject a duplicate `--set-in-progress`, and reject it together with `--resume-current-branch` because a resumed issue is already started. Default `SET_IN_PROGRESS=false`, which leaves every Linear workflow status untouched.
 
-## Process Overview
-
-```
-/trackbed:linear:issue-implement ABC-123
-    |
-    v
-[Validate & Fetch Issue] -> Not found? -> Show error, abort
-    |
-    v
-[Status Transition] -> ONLY with --set-in-progress -> move to started status
-    |
-    v
-[Branch Setup] -> IMMEDIATELY create/switch to Linear's branchName
-    |
-    v
-[Reference Mapping] -> Fetch linked Linear issues/docs and record inaccessible assets
-    |
-    v
-[Parse Requirements] -> Extract acceptance criteria from description
-    |
-    v
-=============== PLANNING PHASE (extensive) ===============
-    |
-    v
-[Codebase Exploration] -> ALWAYS search for patterns/implementations
-    |
-    v
-[Technical Analysis] -> Map product requirements to technical approach
-    |
-    v
-[Upfront Questions] -> Clarify ambiguities before proceeding
-    |
-    v
-[Create Technical Plan] -> Document approach, files, patterns to follow
-    |
-    v
-=================== EXECUTION PHASE ===================
-    |
-    v
-[Approach Selection] -> AskUserQuestion with 3 options
-    |
-    v
-[Execute Workflow] -> Guided / Context-only / Autonomous
-```
-
----
+**Interaction contract.** With `AUTO_MODE=true`, keep the issue analysis, exploration and plan as working context. Continue directly from a clear plan to Autonomous Implementation. Still identify the issue before mutation, verify the branch, honor the status gate and ask about genuine blockers. In a delegated run, relay decisions through the parent and return one implementation handoff, not a series of user reports. Otherwise use the interactive checkpoints below.
 
 ## Step 1: Parse Arguments, Fetch Issue, and Apply the Authorized Status Transition
 
@@ -169,13 +122,6 @@ Claude Code: mcp__linear__list_comments with issueId: {issueUuid}
 Codex: list_comments with issueId: {issueUuid}
 ```
 
-Comments often contain:
-
-- Clarifications from product/design
-- Technical discussions
-- Updated requirements
-- Scope changes
-
 ### 3.2 Map Referenced Linear Context
 
 Build a `REFERENCE_MAP` from the issue response, issue description, and comments before planning. Include:
@@ -186,7 +132,7 @@ Build a `REFERENCE_MAP` from the issue response, issue description, and comments
 
 For each referenced Linear issue, fetch accessible details with `get_issue`/`mcp__linear__get_issue` using `includeRelations: true`. For each referenced Linear document, fetch accessible details with `get_document`/`mcp__linear__get_document` when a stable ID or slug is available. Do not guess document IDs from vague titles.
 
-For every reference, record: `reference`, `type`, `source location`, `access result`, and `implementation relevance`. If a referenced document or asset cannot be opened because of missing permissions, unavailable tools, unsupported file type, expired URL, or missing ID/slug, keep it in `REFERENCE_MAP` as inaccessible and tell the user in Step 3. Do not silently ignore inaccessible referenced context.
+For every reference, record: `reference`, `type`, `source location`, `access result`, and `implementation relevance`. If a referenced document or asset cannot be opened because of missing permissions, unavailable tools, unsupported file type, expired URL, or missing ID/slug, keep it in `REFERENCE_MAP` as inaccessible. Disclose it in the interactive summary or automatic handoff; raise blocking gaps before implementation. Do not silently ignore inaccessible referenced context.
 
 ### 3.3 Parse Issue Description
 
@@ -217,68 +163,13 @@ Analyze the issue description to extract:
 - Accessible details that change requirements, dependencies, or sequencing
 - Inaccessible referenced documents or assets that may require user follow-up
 
-### 3.4 Present Issue Summary
+### 3.4 Issue summary
 
-Show the user what was found:
-
-```
-Linear Issue: {identifier}
-
-Title: {title}
-
-Description:
----
-{description - first 500 chars}
-{if longer: "... [truncated, full description will be used]"}
----
-
-State: {state}
-Priority: {priority}
-Labels: {labels}
-Project: {project}
-
-Recommended Branch: {branchName}
-
-Comments: {count} comments found
-{if comments exist: show key points from recent comments}
-
-Referenced Context:
-- Accessible: {related issues/docs/assets fetched and why they matter | "None found"}
-- Inaccessible: {references the agent could not access and why | "None found"}
-
-Requirements Identified:
-- {requirement 1}
-- {requirement 2}
-- ...
-
-Acceptance Criteria:
-- {criterion 1}
-- {criterion 2}
-- ...
-```
-
----
+Only in interactive mode, summarize the requirements, acceptance criteria and linked context that changes them, including inaccessible references. Do not echo the issue description.
 
 ## Step 4: Codebase Exploration (PLANNING PHASE)
 
-Linear issues are typically product-focused and lack technical implementation details. Explore the codebase until you know which files to change, which patterns to follow, and which constraints apply.
-
-### 4.1 Why This Phase Is Essential
-
-Linear issues often describe:
-
-- **What** the user should be able to do (user stories)
-- **Why** it matters (business value)
-- **Acceptance criteria** (verification conditions)
-
-They typically do NOT describe:
-
-- Which files/modules to modify
-- What patterns to follow
-- How existing similar features are implemented
-- Technical constraints or dependencies
-
-### 4.2 Exploration Steps
+### 4.1 Exploration Steps
 
 Scale these steps to the issue. For a small, well-specified change, the closest existing pattern and its tests can be enough; dispatch the exploration subagent in step 3 when the change spans modules or the issue names no concrete area.
 
@@ -294,7 +185,7 @@ Resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/context-preparat
    - Look for existing implementations of similar functionality
    - Identify relevant modules, services, or components
 
-3. **Dispatch a codebase-exploration subagent** (or run the search directly if subagents are unavailable):
+3. **Only for cross-module or unlocated work**, dispatch a codebase-exploration subagent (or search directly if unavailable):
 
    Pass `{context-preparation-reference}` as a resolved path and include relevant context already loaded. Ask it to read that reference, find existing implementations related to {feature description from issue plus accessible reference context}, and identify the relevant files, patterns, and conventions used in this codebase. In Claude Code this is the `Explore` agent via the Task tool.
 
@@ -303,17 +194,15 @@ Resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/context-preparat
    - Note existing patterns to follow
    - Find test patterns for similar features
 
-### 4.3 Present Findings
+### 4.2 Present Findings
 
-After exploration, present findings to the user:
-
-Read the Codebase Exploration Results template from `references/display-templates.md`.
+Only in interactive mode, present the Codebase Exploration Results from `references/display-templates.md`.
 
 ---
 
 ## Step 5: Upfront Questions (PLANNING PHASE)
 
-Tend towards asking questions rather than plunging into implementation. Fully understand requirements before writing any code.
+Resolve what you can from the issue and code before asking.
 
 ### 5.1 Identify Ambiguities
 
@@ -330,13 +219,13 @@ Review the issue and exploration results to identify:
 
 Collect every question that blocks implementation before asking any of them. In `AUTO_MODE`, first choose conservative defaults when the codebase and issue text clearly support them: prefer the smallest in-scope implementation, prefer the existing local pattern with the strongest precedent, and prefer the narrowest test set that covers the acceptance criteria. If an ambiguity would change product scope, data model, security posture, public API, or user-visible behavior, ask even in `AUTO_MODE`.
 
+If none remain, go to 5.3 without loading question templates. When delegated to an agent, return the complete request to the parent instead of opening a dialog.
+
 Ask the remaining questions together in one decision request: read `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/decision-request.md` and follow it for this request, with the issue identifier as the work item. When there are several, number each one (`Decision 1 of 3`). Give each question the evidence that changes the choice and options that say what each one causes, with the recommended option first and marked `(recommended)`. In the host's question dialog, send every question in one call; when they do not fit in one call, send the request as one message instead. Never wait for one answer before asking the next question. Ask again only about a question that an answer raised.
 
 Read example questions from `references/question-examples.md` when composing the request.
 
 ### 5.3 Create Technical Plan
-
-After gathering answers, create a comprehensive technical plan that translates the product requirements into a concrete implementation approach:
 
 Read the technical plan template from `assets/technical-plan.md` and populate it based on the gathered context and user answers.
 
@@ -344,13 +233,9 @@ Choose the approach by considering user experience (UX: clear, reliable task com
 
 When `RESUME_CURRENT_BRANCH=true`, reconcile every committed and dirty path in the parent resume handoff against the fetched issue, mapped references, codebase evidence, and this completed technical plan. Require the current branch and entry lineage still to match the handoff, require every entry path to be necessary or already-valid work for the issue, and inspect the existing diff before planning further edits. Stop without modifying, staging, stashing, discarding, or resetting anything if a path is unrelated, ambiguous, missing from the working copy, or incompatible with the chosen approach. Record the accepted entry paths and any autonomous decision needed to finish them for the parent reviewer handoff.
 
-**Present this plan to the user and get confirmation before proceeding to implementation approach selection.** If `AUTO_MODE=true`, present the plan, add `AUTO: proceeding with autonomous implementation`, and continue without the confirmation prompt only when no blocking ambiguity remains.
+If `AUTO_MODE=true`, once no blocking ambiguity remains, choose **Autonomous Implementation** and go straight to Step 7. Otherwise present the plan and get confirmation before Step 6.
 
----
-
-## Step 6: Implementation Approach Selection
-
-### 6.1 Present Approach Options
+## Step 6: Implementation Approach Selection (interactive only)
 
 Use AskUserQuestion:
 
@@ -366,21 +251,19 @@ options:
     description: "I'll analyze the codebase, plan, implement, commit as I go, and verify. Check in when done. Best for straightforward tasks."
 ```
 
-If `AUTO_MODE=true`, skip this question and choose **Autonomous Implementation**.
-
 ---
 
 ## Step 7: Workflow Execution by Approach
 
-Read the implementation workflow for the selected approach from `references/implementation-workflows.md`. Follow the Guided, Context Setup, or Autonomous workflow based on the user's choice from Step 6. Resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/forward-progress.md` as `{forward-progress-reference}`, then read it before applying the convention in that workflow.
+Read the implementation workflow for the selected approach from `references/implementation-workflows.md`. Follow the Guided, Context Setup, or Autonomous workflow selected in Step 5 or 6. Resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/forward-progress.md` as `{forward-progress-reference}`, then read it before applying the convention in that workflow.
 
 ---
 
 ## Step 8: Success Output
 
-After setup is complete:
+For Autonomous Implementation, return Step 7’s verified results once, including `{transition-outcome}`. For a delegated run this is the parent handoff: include the exact branch, transition proof or continuation, implementation status, accepted resume paths, assumptions and open decisions, inaccessible context and impact, changed files, per-criterion evidence, fast checks with tree ID and remaining blockers. Do not suggest publication or wait for acknowledgment. A blocker is not success.
 
-Read the Success Output template from `references/display-templates.md`.
+For Guided or Context Setup Only, use the Success Output template from `references/display-templates.md` and distinguish preparation from completed work.
 
 ---
 

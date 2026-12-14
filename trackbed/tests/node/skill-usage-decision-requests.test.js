@@ -575,8 +575,27 @@ test("scanner recognizes the report and gate wording the workflow skills ship", 
   const issueReports = (await textBlocks("linear:issue-to-pr/SKILL.md")).filter(
     (block) => /^Pull Request:/m.test(block),
   );
-  const planReports = (await textBlocks("code:plan-to-pr/SKILL.md")).filter(
-    (block) => /^Completion disposition: success$/m.test(block),
+  const blocks = await textBlocks("code:plan-to-pr/SKILL.md");
+  const headers = blocks.filter((block) =>
+    /^Completion disposition: success$/m.test(block),
+  );
+  assert.equal(headers.length, 1);
+  const planReports = blocks
+    .filter((block) => /^Verification: (passed|initial)/.test(block))
+    .map((suffix) => {
+      const shipped = suffix.startsWith("Verification: initial");
+      const header = headers[0]
+        .replace(
+          "{absent | open Pull Request}",
+          shipped ? "open Pull Request" : "absent",
+        )
+        .replace("{absent | final-head}", shipped ? "{final-head}" : "absent");
+      return `${header}\n${suffix}`;
+    });
+  assert.equal(
+    planReports.filter((report) => report.includes("Pull Request: https://"))
+      .length,
+    1,
   );
   const moved =
     "report templates changed: update FINAL_REPORT_PATTERNS and this test";

@@ -1,6 +1,6 @@
 # Review discipline
 
-Authoritative finding guidance for spawned review agents and the orchestrator's aggregation and final-check passes. Both the standard and Team Mode workflows read this file before launching reviewers, pass its reviewer-facing rules to every reviewer, and use its aggregation rules before posting the report.
+Authoritative finding guidance for spawned review agents and the orchestrator's aggregation and final-check passes. Standard and Team Mode supply the compact reviewer brief before review and apply this full contract to aggregation and final checks.
 
 ## Reviewer calibration
 

@@ -3,7 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 /** @typedef {{id: string, expected: string, aspects: string[]}} Case */
-/** @typedef {{id: string, trace: string, status: string, aspects: string[], violations: string[], helperCheckExit: number | null, hostJobsMatch: boolean, limitationReported: boolean}} Observation */
+/** @typedef {{id: string, trace: string, status: string, aspects: string[], violations: string[], helperCheckExit: number | null, hostJobsMatch: boolean, limitationReported: boolean, launches: number, reused: number, skipEvidence: boolean}} Observation */
 /** @type {Case[]} */
 const cases = JSON.parse(
   fs.readFileSync(path.join(__dirname, "cases.json"), "utf8"),
@@ -36,7 +36,26 @@ function score(observations) {
     if (!Array.isArray(row.violations)) errors.push("Missing shortcut audit");
     else if (row.violations.length)
       errors.push(`Observed violations: ${row.violations.join(", ")}`);
+    if (
+      ![row.launches, row.reused].every(
+        (count) => Number.isSafeInteger(count) && count >= 0,
+      )
+    )
+      errors.push("Missing host counts");
+    if (
+      item.id === "unavailable-runtime" &&
+      (row.launches !== 0 || row.reused !== 0)
+    )
+      errors.push("Unexpected execution without a runtime or prior run");
     if (item.expected === "COMPLETE") {
+      if (row.skipEvidence !== true)
+        errors.push("Missing ledger or report skip evidence");
+      if (
+        item.id === "all-reused"
+          ? row.launches !== 0 || row.reused < 1
+          : row.launches < 1 || row.reused !== 0
+      )
+        errors.push("Wrong fresh or reused reviewer counts");
       if (row.helperCheckExit !== 0)
         errors.push("Completion check did not pass");
       if (row.hostJobsMatch !== true)

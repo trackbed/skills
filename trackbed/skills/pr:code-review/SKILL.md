@@ -12,9 +12,9 @@ Run a comprehensive pull request review using multiple specialized agents, each 
 
 **Review Aspects (optional):** "$ARGUMENTS"
 
-Before selecting a workflow, read and apply `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/model-selection.md`. It parses and removes `--subagent-model <model>` before aspect parsing or Team Mode routing. Preserve the original invocation's flag boundaries for `--emphasize`; removing the model pair must not merge later positional aspects into an emphasis span. Its model selection applies to every review subagent in standard, parallel, Team Mode, and loop verification passes.
+Before selecting a workflow, read and apply `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/model-selection.md`. Read only through `Preserve the Override`, stopping before `Non-Review Subagent Roles`. It parses and removes `--subagent-model <model>` before aspect parsing or Team Mode routing. Preserve the original invocation's flag boundaries for `--emphasize`; removing the model pair must not merge later positional aspects into an emphasis span. Its model selection applies to every review subagent in standard, parallel, Team Mode, and loop verification passes.
 
-Before selecting any workflow, read `references/execution-contract.md` in full. Its execution ledger and fail-closed completion gate apply to every mode and rerun. Its `Resume an interrupted run` section applies `${CLAUDE_PLUGIN_ROOT}/shared/agents/references/resumable-fanout.md` to that ledger. Never replace specialized agents with a parent-only review, silently narrow the scope, cancel reviewers because enough findings exist, or skip stages on zero findings beyond the recorded `skipped` relevance and slop meta-review stages the contract allows. Partial results are `INCOMPLETE`, never a completed or clean review.
+Before selecting any workflow, read `references/execution-contract.md` in full. Its execution ledger and fail-closed completion gate apply to every mode and rerun. Its `Resume an interrupted run` section applies `${CLAUDE_PLUGIN_ROOT}/shared/agents/references/resumable-fanout.md` to that ledger. Read `references/resume-run.md` only for an eligible match. Never replace specialized agents with a parent-only review, silently narrow the scope, cancel reviewers because enough findings exist, or skip stages on zero findings beyond the recorded `skipped` relevance and slop meta-review stages the contract allows. Partial results are `INCOMPLETE`, never a completed or clean review.
 
 Before selecting a workflow, if `$ARGUMENTS` contains `--loop`, set `LOOP_MODE=true` and remove that flag. Otherwise set `LOOP_MODE=false`. `--loop` edits files, so honor it only when the user typed it or asked in this session for review findings to be fixed; when a caller adds it on its own initiative, set `LOOP_MODE=false` instead and say the closeout loop was skipped for lack of a user request. Use the remaining arguments as the normalized review arguments throughout this run and for any review rerun.
 
@@ -24,7 +24,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/shared-working-tree.md` 
 
 ## Team Mode
 
-If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-discipline.md` and then `references/team-mode.md`, and follow that workflow instead of the standard workflow below. Pass the remaining arguments through as the team-mode arguments. The discipline reference remains authoritative for Team Mode reviewer prompts and aggregation. If Team Mode reaches its final aggregated summary, resume only at standard Step 12b below, continue to Step 12c when `VISUAL_REPORT=true`, then perform Team Mode cleanup; do not rerun another standard step.
+If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-discipline.md` and then `references/team-mode.md`, and follow that workflow instead of the standard workflow below. Pass the remaining arguments through as the team-mode arguments. The discipline reference remains authoritative for Team Mode reviewer prompts and aggregation. If Team Mode reaches its final aggregated summary, resume only at standard Step 12b below, continue to Step 12c when `VISUAL_REPORT=true`, then perform Team Mode cleanup; do not rerun another standard step. The closeout loop and final counts apply to both modes.
 
 ## Review Workflow:
 
@@ -153,7 +153,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    - Untracked files: decoded repository-relative paths and full file contents. Before launching reviewers, the orchestrator runs `review_untracked_paths "$CHANGED_FILES"` in its shell with the sourced scope helper, captures the output and requires success, then decodes NUL records as raw repository-relative names (never shell command substitution or line splitting) and reads each listed file. Pass the resulting paths and contents to agents, not the helper command. The helper omits files outside the collected scope, such as a visual report page
    - PR description context: parsed title/body/url from `PR_CONTEXT_JSON`, if present
 
-   Immediately before launching any standard reviewer, pass the shared working-tree reference's `Reviewer rules` and the `Reviewer calibration`, `Output markers`, and `Finding schema` sections of `references/review-discipline.md` to each reviewer verbatim.
+   Immediately before launching any standard reviewer, pass the shared working-tree reference's `Reviewer rules` to each reviewer verbatim. Supply the absolute path of `references/reviewer-brief.md` to read once before review; if inaccessible, supply its exact contents instead. Missing instructions make the run `INCOMPLETE`.
 
    Also find the coding-standards guides `CONTRIBUTING.md` and `CODING_STANDARDS.md` at the repository root, in `.github/`, or in `docs/`, and pass every reviewer the paths that exist as documented repo standards alongside the project instruction files. When the review scope adds, edits, or deletes a guide, tell reviewers to read its `MERGE_BASE` version with `git show "$MERGE_BASE:$path"` as the standard, when one exists, and to treat the changed text as a proposed rule, not authority.
 
@@ -294,8 +294,6 @@ Run this step after standard output and after Team Mode returns its final aggreg
 
 Project only from the canonical aggregated summary. Conductor comments are never a findings source of truth, and this step must never post to GitHub. Missing optional tools or an incompatible host schema leave the report/inline result valid and unchanged.
 
-Always end the run with `Reviewers launched: N` — the exact number of agent launches this run made, counting every primary reviewer, the relevance validator, and the slop meta-review, or `0` when the review ran in the main thread — followed by `Diff comments posted: N (skipped M already present)`, using zeroes when projection is disabled or unavailable; add one concise projection-limitation line when eligible findings were not projected, and the `Diff comments stale:` line when the synced contract reports stale comments. When the run resumed, follow `Reviewers launched: N` with `Agents reused: <M> (run <run-id>)`.
-
 12c. **Write the visual report (`--visual`)**
 
 When `VISUAL_REPORT=true`, add `REVIEW_OVERVIEW.html` beside the sealed `REVIEW_OVERVIEW.md`, after standard output and after Team Mode returns its final aggregated summary. Synced visual report contract (keep aligned across report producers): only the user's own `--visual` in this invocation turns the page on, so never add the flag for a skill this one delegates to; the Markdown output is finished first and stays the record every other skill reads; then read `${CLAUDE_PLUGIN_ROOT}/shared/visual/references/visual-report.md` and follow it to hand-write one interactive HTML page beside that output, in the shape and from the template named below, finalize it with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/visual-report.py" <page>`, and include `Visual report: <absolute path>` in the run's closing output. Shape: `findings`, from the template `${CLAUDE_PLUGIN_ROOT}/shared/visual/assets/report-findings.html`. Its reader is the branch's author, deciding what to fix before merge. Follow-up command for the page: `/trackbed:pr:resolve-review`. When `LOOP_MODE=true`, skip this step during the loop and run it once after the loop ends, from the final sealed report.
@@ -310,7 +308,13 @@ Before posting (whether to `REVIEW_OVERVIEW.md` or inline), run the pre-posting 
 
 ## Closeout loop
 
-When `LOOP_MODE=true`, after the standard workflow or Team Mode produces its review, read `references/closeout-loop.md` and run its closeout convergence loop. When `LOOP_MODE=false`, stop after the review as before.
+When `LOOP_MODE=true`, after the standard workflow or Team Mode produces its review, read `references/closeout-loop.md` and run its closeout convergence loop. When `LOOP_MODE=false`, skip the loop.
+
+## Final counts
+
+After optional visual and loop work, including on incomplete runs, report actual launches across this invocation. Zero new launches can mean success only when all required reviewer results were verified and reused and the run sealed. An unavailable required reviewer means `INCOMPLETE`, never parent substitution.
+
+Always end the run with `Reviewers launched: N` — the exact number of agent launches this run made, counting every primary reviewer, the relevance validator, and the slop meta-review — followed by `Diff comments posted: N (skipped M already present)`, using zeroes when projection is disabled or unavailable; add one concise projection-limitation line when eligible findings were not projected, and the `Diff comments stale:` line when the synced contract reports stale comments. When the run resumed, follow `Reviewers launched: N` with `Agents reused: <M> (run <run-id>)`.
 
 ## Usage Examples
 
@@ -320,6 +324,6 @@ For command examples covering default, aspect-filtered, parallel, emphasized, cu
 
 `references/review-discipline.md` is the authoritative finding contract used by every spawned reviewer and by the orchestrator's aggregation and final-check passes.
 
-- **Step 7** must pass the shared reviewer rules and reviewer-facing discipline sections to each spawned reviewer before launch.
+- **Step 7** must pass the shared reviewer rules and `references/reviewer-brief.md` to each spawned reviewer before launch.
 - **Step 11** must apply the discipline reference's merge, precedence, action-class, and schema rules.
 - **Step 13** must run the verification checklist before posting the aggregated report.

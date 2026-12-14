@@ -6,15 +6,9 @@ Classify the plan before editing files. The route should be explainable from fac
 
 ### Linear
 
-Use `linear` when any of these are true:
+Use `linear` when the plan identifies a Linear issue as the work to implement, says Linear is authoritative, or requires that issue's branch. Extract its identifier from the key or issue URL. Ignore citations that only describe dependencies, examples or prior work. If ownership is ambiguous, use `blocked` rather than guessing.
 
-- The plan names a Linear issue identifier such as `ABC-123`.
-- The plan includes a Linear URL.
-- The plan says the source of truth is Linear or that a Linear branch should be used.
-
-Do not continue directly if the Linear issue is the authoritative tracker. Delegate to `trackbed:linear:issue-implement` so branch setup, comments, metadata, and issue context are handled by the Linear workflow.
-
-If the plan mentions Linear but no issue identifier or URL is present, stop with:
+A standalone `linear` route recommends the issue command in Step 3, never a child launch. A delegated run returns the non-direct blocker to its parent. If Linear owns the work but the ID cannot be determined, stop with:
 
 ```
 MISSING REQUIREMENT: Linear issue identifier is required before implementation.
@@ -28,7 +22,7 @@ Use `siw` only when the source identifies an executable SIW issue:
 - The plan path is an issue file under `siw/issues/ISSUE-*.md`.
 - The plan says the source of truth is a specific SIW issue.
 
-Do not implement the local issue directly. Route the SIW project through `trackbed:siw:transfer-to-linear`, then use `trackbed:linear:issue-implement` with the resulting Linear issue identifier.
+Do not implement the local issue directly. Recommend `trackbed:siw:transfer-to-linear`. After transfer the user can invoke `trackbed:linear:issue-implement` with the resulting issue identifier; do not launch it.
 
 If the plan mentions SIW but no issue can be found or identified, route to `recommend-siw` instead of `siw` so the user gets the next planning step rather than an implementation handoff that cannot run.
 

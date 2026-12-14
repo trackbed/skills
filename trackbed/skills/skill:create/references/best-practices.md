@@ -20,22 +20,16 @@ skill-name/
 
 ## Frontmatter Optimization
 
-The `name` and `description` are the only fields the agent sees before triggering a skill.
+Discovery is host-dependent: the catalog may show only names and paths, omit descriptions or hide explicit-only entries. Pick a distinctive name. Test the installed catalog with an intended request, a near miss for a neighboring skill and an explicit invocation. Check both selection and whether the body rejects unauthorized calls.
 
 - Write descriptions in third person ("Creates...", "Guides...").
 - Include **negative triggers** to prevent false activation.
 - Bad: "React skills." (too vague)
 - Good: "Creates React components using Tailwind CSS. Use for style updates or UI logic changes. Don't use for Vue, Svelte, or vanilla CSS projects."
 
-### Description = system-prompt real estate
+### Description as a routing signal
 
-The description is the **only** thing the agent sees when deciding whether to load a skill. It is rendered into the agent's system prompt alongside every other installed skill in the user's environment — it competes for attention against potentially dozens of other descriptions.
-
-Three failure modes follow from this:
-
-1. **Wrong skill picked.** A vague or misleading description loses to a more specific neighbor — even when this skill is the right one.
-2. **No skill picked.** A description that doesn't name the trigger conditions (keywords, file types, contexts) leaves the agent uncertain, and uncertain agents tend to do nothing rather than load.
-3. **Wrong skill picked falsely.** A description that over-claims (e.g., "for any code task") wins triggers it shouldn't and degrades the user's experience.
+When descriptions are shown, compare with nearby skills: vague wording can miss the intended request, while overbroad claims can win unrelated work.
 
 Treat the description as a **trigger spec**, not a marketing summary:
 
@@ -79,6 +73,8 @@ State the applicable outcome contract before stating any procedure:
 - **Success evidence** — the command, output, or artifact that proves the goal was met.
 
 Be precise about the applicable contract elements and deliberately loose about the rest. Over-specified procedure substitutes the author's guess for the agent's judgment and turns brittle as soon as the real environment differs from the imagined one.
+
+Follow a typical invocation through mandatory references, tool output and repeated child prompts. Replace bulk reads with a scoped lookup and a fallback for incomplete evidence. Keep required independent checks; justify optional fan-out by scope or independent judgment. Compare the caller's permitted arguments, handoff and write authority with the installed child's requirements. Test missing dependencies before mutation and interruption before success. Compare one change at a time at the same host, model, effort and permissions; judge artifacts and trace evidence before cost per successful task.
 
 ### Prefer strategy to procedure
 

@@ -1,6 +1,6 @@
 # Team-Based PR Review
 
-Read and apply `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/model-selection.md` before creating the team. Reuse the standard workflow's selected reviewer model for every teammate and later validation spawn. Preserve `SUBAGENT_MODEL_OVERRIDE` from startup parsing; do not reset it because `--subagent-model` was already removed from the team arguments.
+Read and apply `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/model-selection.md` before creating the team. Read only through `Preserve the Override`, stopping before `Non-Review Subagent Roles`. Reuse the standard workflow's selected reviewer model for every teammate and later validation spawn. Preserve `SUBAGENT_MODEL_OVERRIDE` from startup parsing; do not reset it because `--subagent-model` was already removed from the team arguments.
 
 Run a comprehensive PR review using multi-agent execution. Each reviewer runs with its own context window and can cross-validate findings with other reviewers by checking the code each one cites; agreement alone does not raise a finding's confidence.
 
@@ -54,7 +54,7 @@ Create a multi-agent review session named `pr-review` and use **delegate mode** 
 - **Claude Code:** create an Agent Team.
 - **Codex:** launch equivalent parallel review agents via multi-agent mode.
 
-Pass the shared working-tree reference's `Reviewer rules` to every teammate verbatim. Also pass the `Reviewer calibration`, `Output markers`, and `Finding schema` sections of `references/review-discipline.md` verbatim.
+Pass the shared working-tree reference's `Reviewer rules` to every teammate verbatim. Supply `references/reviewer-brief.md` as in standard Step 7 (absolute path to read once or exact contents); missing instructions mean `INCOMPLETE`.
 
 Before creating the team, follow `Capture the baseline` in the shared working-tree reference.
 

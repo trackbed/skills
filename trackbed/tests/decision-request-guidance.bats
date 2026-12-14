@@ -195,8 +195,8 @@
 	consumers=$(grep -rlF "shared/implementation/references/decision-request.md" skills --include='*.md' | cut -d/ -f2 | sort -u)
 	[ -n "$consumers" ]
 	for consumer in $consumers; do
-		for id in anthropic-prompting-claude-fable-5-2 openai-using-gpt-6-2; do
-			grep -qF "id: $id" "skills/$consumer/references/sources.yaml" || { echo "$consumer does not declare $id"; return 1; }
+		for entry in "id: anthropic-prompting-claude-fable-5-2" "url: https://developers.openai.com/api/docs/guides/latest-model.md"; do
+			grep -qF "$entry" "skills/$consumer/references/sources.yaml" || { echo "$consumer does not declare $entry"; return 1; }
 		done
 	done
 }

@@ -418,6 +418,10 @@ Accepted findings live in `trackbed/config/skillspector-accepted-findings.json`.
 
 Accepted findings are excluded from `--fail-on` threshold calculations only when both path and rule match and the entry is still active. They are still counted in runner output as accepted findings, and the JSON reports remain unchanged. Entries past `expires_at` or `review_after` fail blocking scans (`SKILLSPECTOR_FAIL_ON=high` or `critical`) and warn in advisory scans. Use `--accepted-findings <path>` to test a policy file other than the default registry.
 
+### Skill Run Diagnostics
+
+Run `make -C trackbed skill-footprint` from the repository root to rank converted instructions, including selected startup reads from `scripts/synced-contracts.yaml`. This is an offline size proxy, not measured model use. The [skill run evaluation](../evals/skill-runs/README.md) pairs routing and effect checks with cost per successful task from independent host observations.
+
 ### Review Completion Checks
 
 `/trackbed:pr:code-review` seals each run with local completion evidence; the [review guide](review.md#completion-evidence) describes the contract. Run the completion regression checks with:
@@ -428,7 +432,7 @@ node --test trackbed/tests/node/review-execution.test.js trackbed/tests/node/rev
 
 The execution helper's `record --manifest` command records a batch of reviewer jobs in one call.
 
-The [completion evaluation guide](../evals/review-completion/README.md) provides seven early-stop and control cases for live model checks. Passing fixture tests is not a claim that Astra passed those live cases.
+The [completion evaluation guide](../evals/review-completion/README.md) provides nine early-stop and control cases for live model checks. Passing fixture tests is not a claim that Astra passed those live cases.
 
 ### Cold Reader Isolation Probe
 

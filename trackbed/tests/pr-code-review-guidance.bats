@@ -47,7 +47,14 @@
   [[ "$skill_text" != *"Instruct every reviewer to return these fields for each finding"* ]] || false
   [[ "$skill_text" != *"Manual blocker: <one of the blocker categories above>"* ]] || false
 
-  [[ "$team_text" == *'`Finding schema` sections of `references/review-discipline.md` verbatim'* ]] || false
+  local brief field
+  brief="$(cat "$BATS_TEST_DIRNAME/../skills/pr:code-review/references/reviewer-brief.md")"
+  [[ "$team_text" == *'`references/reviewer-brief.md`'* ]] || false
+  [[ "$skill_text" == *'absolute path of `references/reviewer-brief.md`'* ]] || false
+  for field in 'Finding ID' Severity Location Confidence 'Action class' Owner Evidence 'Relevance status' 'Resolution status' 'Depends on' 'Manual blocker' 'Next human decision' UNVERIFIED 'NOTICED BUT NOT TOUCHING' CONFUSION 'MISSING REQUIREMENT' OVERENGINEERING; do
+    [[ "$discipline_text" == *"$field"* && "$brief" == *"$field"* ]] || false
+  done
+  [[ "$brief" == *'Name every unread file'* && "$brief" == *'read-only'* ]] || false
   [[ "$team_text" == *'exact shared `collect-review-diff.sh` collection flow'* ]] || false
   [[ "$skill_text" == *'REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh")"'* ]] || false
   [[ "$skill_text" == *'Publish the sealed report to `REVIEW_OVERVIEW.md` in `REPORT_DIR` and verify the published file'* ]] || false

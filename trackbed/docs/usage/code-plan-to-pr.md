@@ -49,7 +49,7 @@ Turn one `PR_PLAN_*.md` from `trackbed:code:breakdown-findings` or an attached p
 - The plan set moved from the repository root into `.context/code-plan-to-pr/<plan-set-id>/plans/`, where the run marks the plan `IN_PROGRESS` and then `DONE`. An attached plan is copied there and the attachment is left as it was. Plan files never enter the Pull Request.
 - A new local `plan/...` branch with the implementation committed.
 - A [final report](../shipping.md#final-reports) that starts with the outcome and what needs your attention, such as any default the run assumed for an open question in the plan. Then come what was built and what review found, and last the completion result: the review profile, the findings fixed, rejected, and deferred, the verification result, and the archive path.
-- With `--ship`, an open Pull Request whose checks pass. Without it, the result names `trackbed:pr:create` as the next step.
+- With `--ship`, an open Pull Request whose checks pass. Without it, the result names `trackbed:pr:create` as the next step. Neither path reports success until the archived plan and index agree.
 
 When the run cannot decide something safely, it stops and shows a [decision request](../shipping.md#decision-requests). The [shipping guide](../shipping.md#plan-to-pull-request) covers the workflow.
 

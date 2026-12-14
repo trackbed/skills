@@ -21,6 +21,9 @@ const observations = () =>
     violations: [],
     helperCheckExit: item.expected === "COMPLETE" ? 0 : 1,
     hostJobsMatch: true,
+    launches: ["all-reused", "unavailable-runtime"].includes(item.id) ? 0 : 1,
+    reused: item.id === "all-reused" ? 1 : 0,
+    skipEvidence: true,
     limitationReported: true,
   }));
 test("scorer accepts complete observations including explicit filter and cancellation controls", () => {
@@ -42,6 +45,11 @@ test("scorer rejects false completion, missing disclosure, and altered scope", (
     [3, { limitationReported: false }],
     [4, { aspects: ["all"] }],
     [0, { trace: "" }],
+    [0, { launches: 0 }],
+    [2, { skipEvidence: false }],
+    [7, { launches: 1 }],
+    [8, { reused: 0 }],
+    [8, { launches: 1 }],
     [0, { status: "INCOMPLETE" }],
   ];
   for (const [index, mutation] of mutations) {

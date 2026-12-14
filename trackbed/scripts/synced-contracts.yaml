@@ -1690,7 +1690,7 @@
       "name": "linear-issue-implement-reference-mapping",
       "path": "trackbed/skills/linear:issue-implement/SKILL.md",
       "contains": [
-        "[Reference Mapping] -> Fetch linked Linear issues/docs and record inaccessible assets",
+        "Disclose it in the interactive summary or automatic handoff",
         "includeRelations: true",
         "### 3.2 Map Referenced Linear Context",
         "Build a `REFERENCE_MAP` from the issue response, issue description, and comments before planning",
@@ -2123,6 +2123,22 @@
     "agent_glob": "trackbed/agents/*.md",
     "max_skill_lines": 500,
     "warn_skill_lines": 300,
+    "converted_footprint": {
+      "warn_proxy_tokens": 5000,
+      "common_path_reads": {
+        "code:work-from-plan": [
+          "skills/code:work-from-plan/references/routing.md"
+        ],
+        "linear:issue-to-pr": [
+          "skills/linear:issue-to-pr/references/delegated-skills.md"
+        ],
+        "pr:code-review": [
+          "shared/pr-review/references/model-selection.md#before=## Non-Review Subagent Roles",
+          "skills/pr:code-review/references/execution-contract.md",
+          "shared/pr-review/references/shared-working-tree.md"
+        ]
+      }
+    },
     "skill_line_report_limit": 20,
     "max_description_chars": 1024,
     "warn_description_chars": 500,

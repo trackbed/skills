@@ -116,3 +116,11 @@ sources:
     last_reviewed_at: 2026-07-29
     baseline_commit: "6f9ab03a031c054a8046659926251fb6c149269f"
     baseline_hash: "sha256:4cbdb5f9dc9da6f2d3afb7f531be13341744d98516d3091f0b61a73bde32630a"
+  - id: openai-latest-model
+    url: https://developers.openai.com/api/docs/guides/latest-model.md
+    title: "OpenAI API Docs - Using GPT-6.3"
+    rationale: "Use a compact reviewer brief and preserve independent completion evidence."
+    usage: inspiration
+    last_reviewed_at: 2026-12-13
+    fetch_mode: curl-markdown
+    baseline_hash: "sha256:fc86f3c8af44e8db897259ed3c3466d6800133e60dc463c931ca3a815da00f17"

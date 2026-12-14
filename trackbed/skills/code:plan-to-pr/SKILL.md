@@ -210,15 +210,17 @@ For plan scope, require the handoff's validated scope plan, scope mode, scope ba
 
 ### Stop or Ship
 
-If `SHIP_MODE=false`, do not invoke `trackbed:pr:create`. Produce this structured completion result, then continue to the archive finalization below:
+If `SHIP_MODE=false`, do not invoke `trackbed:pr:create`. If `SHIP_MODE=true`, resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/pr-shipping-contract.md` as `{pr-shipping-contract}` and `${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py` as `{review-feedback-helper}`. Read `references/shipping-contract.md` for this workflow's hook bindings, then read `{pr-shipping-contract}` and follow it completely with those bindings and the resolved helper path. It starts and verifies the publish guard with `${CLAUDE_PLUGIN_ROOT}/scripts/pr-publish-guard.py`, so only `trackbed:pr:create` may create the Pull Request; never run `gh pr create` yourself.
+
+Build the Completion Return Contract from verified state for archive finalization. Only after successful finalization, render this status block once in Step 7. Choose the local or shipped values matching the validated disposition; include only the matching suffix. Never render success for a blocked or interrupted write.
 
 ```text
 Completion disposition: success
 Pre-publication quality and verification: passed
-Publication state: absent
+Publication state: {absent | open Pull Request}
 Work branch: {work-branch}
-Local head/tree: {head} {tree}
-Remote head: absent
+Local head/tree: {final-head} {final-tree}
+Remote head: {absent | final-head}
 Work item: {work-id}
 Implementation: complete
 Review profile: {light|balanced|full} ({floor and reasons from the handoff})
@@ -226,37 +228,27 @@ Quality gates: complete ({standard|strict}; {active gates})
 Skipped gates: {gate + evidence-based reason | none}
 Remediation: {cycles used}/{cycles}; extra cycle={ran|not run}; stop={converged|diminishing returns}
 Findings: 0 blocking unresolved; fixed={count}, rejected={count}, deferred optional={count}, blocked=0
-Verification: passed
-Pull Request: not created (--ship was not supplied)
 Blocker: none
 Recovery: none
+```
+
+Local suffix:
+
+```text
+Verification: passed
+Pull Request: not created (--ship was not supplied)
 Next: $trackbed:pr:create --require-generated-description
 Then: $trackbed:pr:fix-ci --no-consolidate --scope-plan {validated-scope-plan}
 ```
 
-If `SHIP_MODE=true`, resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/pr-shipping-contract.md` as `{pr-shipping-contract}` and `${CLAUDE_PLUGIN_ROOT}/scripts/pr-review-feedback.py` as `{review-feedback-helper}`. Read `references/shipping-contract.md` for this workflow's hook bindings, then read `{pr-shipping-contract}` and follow it completely with those bindings and the resolved helper path. It starts and verifies the publish guard with `${CLAUDE_PLUGIN_ROOT}/scripts/pr-publish-guard.py`, so only `trackbed:pr:create` may create the Pull Request; never run `gh pr create` yourself. On success, produce this structured completion result:
+Shipped suffix:
 
 ```text
-Completion disposition: success
-Pre-publication quality and verification: passed
-Publication state: open Pull Request
-Work branch: {work-branch}
-Local head/tree: {final-head} {final-tree}
-Remote head: {final-head}
-Work item: {work-id}
-Implementation: complete
-Review profile: {light|balanced|full} ({floor and reasons from the handoff})
-Quality gates: complete ({standard|strict}; {active gates})
-Skipped gates: {gate + evidence-based reason | none}
-Remediation: {cycles used}/{cycles}; extra cycle={ran|not run}; stop={converged|diminishing returns}
-Findings: 0 blocking unresolved; fixed={count}, rejected={count}, deferred optional={count}, blocked=0
 Verification: initial tree {verified-tree} passed; final tree {final-tree} {unchanged|passed CI on final head|passed fresh verification}
 CI: {green|none configured}; review feedback addressed; final tree {final-tree}
 CI coverage: {complete mapped CI evidence | local full sweep | incomplete}
 CI remediation: {entry count from the validated CI remediation JSON | none}
 Pull Request: {url}
-Blocker: none
-Recovery: none
 History: narrative rewrite completed before PR creation; CI fix commits retained separately; final remote head matches the clean local tree
 ```
 

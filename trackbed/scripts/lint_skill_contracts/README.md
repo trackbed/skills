@@ -7,8 +7,8 @@ validation, synchronization, and reporting behavior.
 The package's top-level module exports only `main`. Other consumers, including
 [`../generate-component-reference.py`](../generate-component-reference.py) and
 the tests, import from the module that owns each name. Modules in the package
-import each other relatively and never import a top-level script module, so the
-package works without the scripts folder on the import path.
+import each other relatively. The frontmatter checks share the installed decoder
+in [`../lib/skill_frontmatter.py`](../lib/skill_frontmatter.py).
 
 ## Responsibility Map
 
@@ -72,8 +72,7 @@ invocation-local cache.
 - Missing, duplicated, or reordered diagnostics start in `checks/registry.py`
   and `checks/types.py`; only final terminal formatting belongs in `cli.py`.
 - A wrong value in the frontmatter manifest the Codex converter reads starts in
-  `frontmatter_values` in `frontmatter.py`, which decodes the raw values this
-  parser reads. The write-capable consumer is
+  `frontmatter_values` in `../lib/skill_frontmatter.py`. The write-capable consumer is
   [`../generate-frontmatter-manifest.py`](../generate-frontmatter-manifest.py).
 
 ## Tests and Commands

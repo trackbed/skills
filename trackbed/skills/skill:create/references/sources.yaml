@@ -79,11 +79,19 @@ sources:
     last_reviewed_at: 2026-11-19
     fetch_mode: curl-markdown
     baseline_hash: "sha256:6171e5c0ada4178cf93c40470f7371df9e7380e8b6514b9fb34e183c914c784a"
-  - id: openai-using-gpt-6-2
+  - id: openai-latest-model
     url: https://developers.openai.com/api/docs/guides/latest-model.md
-    title: "OpenAI API Docs - Using GPT-6.2"
-    rationale: "The advice to write reports for a reader who did not watch the run follows this guide's advice that a final answer stand on its own."
+    title: "OpenAI API Docs - Using GPT-6.3"
+    rationale: "Write self-contained results without internal run shorthand. Design for the actual discovery surface and verify handoffs, outcomes and cost."
     usage: inspiration
-    last_reviewed_at: 2026-11-19
+    last_reviewed_at: 2026-12-13
     fetch_mode: curl-markdown
-    baseline_hash: "sha256:6cae4cd655aaab31cea56ded3d174545368b31c4603a171676777aff57e3d463"
+    baseline_hash: "sha256:fc86f3c8af44e8db897259ed3c3466d6800133e60dc463c931ca3a815da00f17"
+  - id: openai-rethinking-skills-astra
+    url: https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra.md
+    title: "OpenAI - Rethinking skills and prompts for GPT-6 Astra"
+    rationale: "Review default paths and the evidence of success before adding procedural guidance or delegation."
+    usage: inspiration
+    last_reviewed_at: 2026-12-13
+    fetch_mode: curl-markdown
+    baseline_hash: "sha256:d07f844be242c1bb180f343e2d40ec0e7d2098ac04d70ad890ba9773ef735df7"

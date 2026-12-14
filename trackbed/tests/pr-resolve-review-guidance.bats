@@ -1,5 +1,17 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
+@test "explicit and discovered local reviews share legacy location parsing" {
+  local resolver="$BATS_TEST_DIRNAME/../skills/pr:resolve-review"
+  local parsing
+  parsing="$(sed -n '/^\*\*All modes:\*\*$/,/^Then \*\*list all findings\*\*/p' "$resolver/SKILL.md")"
+
+  [[ "$parsing" == *'including an explicitly selected file'* ]] || false
+  [[ "$parsing" == *'`- Location:`, `**Location:**`, and legacy `**File:**`'* ]] || false
+  assert_required_text "$resolver/references/team-mode.md" 'Parse location labels and select findings using the standard Step 1 rules'
+}
+
 @test "pr resolve review consumes the resolver readiness contract" {
   local resolver_text
   local resolver_conductor_text
@@ -7,7 +19,7 @@
   local resolver_output_text
   local dependency_adr_text
 
-  resolver_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/SKILL.md")"
+  resolver_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/"{SKILL.md,references/review-discovery.md,references/validated-publication.md})"
   resolver_conductor_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/conductor-source.md")"
   resolver_team_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/team-mode.md")"
   resolver_output_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/resolution-output.md")"
@@ -83,9 +95,9 @@
   [[ "$resolver_conductor_text" == *'write through the standard external route to `REVIEW_OVERVIEW.md`'* ]] || false
   [[ "$resolver_conductor_text" == *'Skipped N agent-posted projections; resolve those from their producer overview files.'* ]] || false
   [[ "$resolver_conductor_text" == *'Do not call `DiffComment`, reply to comments, or mark them resolved.'* ]] || false
-  [[ "$resolver_text" == *'OVERENGINEERING_REVIEW_CANDIDATES+=(.context/OVERENGINEERING_REVIEW_OVERVIEW.md)'* ]] || false
-  [[ "$resolver_text" == *'[ -L "$OVERENGINEERING_REVIEW_ARTIFACT" ]'* ]] || false
-  [[ "$resolver_text" == *'git ls-files --error-unmatch "$OVERENGINEERING_REVIEW_ARTIFACT"'* ]] || false
+  [[ "$resolver_text" == *'skip `.context/` altogether if it is a symlink'* ]] || false
+  [[ "$resolver_text" == *'test -L "$path"'* ]] || false
+  [[ "$resolver_text" == *'git ls-files -- "$path"` fails or returns any output'* ]] || false
   [[ "$resolver_text" == *'carries the exact structured marker `Review producer: trackbed:pr:overengineering-review`'* ]] || false
   [[ "$resolver_text" == *'Exclude both `Justified` and `Previously Processed` from the active finding set'* ]] || false
   [[ "$resolver_text" == *"treat \`Verdict: JUDGMENT CALL\` as \`Action class: manual\`"* ]] || false
@@ -123,7 +135,7 @@
   [[ "$resolver_team_text" == *"If neither resolver-eligible implementation candidates nor pending dependency work remain after the action-class gate"* ]] || false
   [[ "$resolver_team_text" == *'If only pending dependency work remains, delegate directly to the standard workflow at Step 2.5'* ]] || false
   [[ "$resolver_team_text" == *'Also honor explicit `REVIEW_SOURCE=conductor`; read and follow `conductor-source.md` before grouping candidates.'* ]] || false
-  [[ "$resolver_team_text" == *'In local or auto mode, use the standard Step 1 local discovery rules and safety checks'* ]] || false
+  [[ "$resolver_team_text" == *'In local or auto mode, read `references/review-discovery.md` and use the standard Step 1 local discovery rules and safety checks'* ]] || false
   [[ "$resolver_team_text" == *'continue with usable unmarked Conductor comments and then chat context when local discovery finds no report'* ]] || false
   [[ "$resolver_team_text" == *'In auto mode, prefer a structured review in the immediately preceding assistant message when the current request refers to it within that chat-context stage.'* ]] || false
   [[ "$resolver_team_text" == *'Remove every dependency-connected component from the parallel candidate set and list it under `Sequential`'* ]] || false
@@ -143,7 +155,7 @@
   local usage_text
   local adr_text
 
-  resolver_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/SKILL.md")"
+  resolver_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/"{SKILL.md,references/review-discovery.md,references/validated-publication.md})"
   resolver_team_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/team-mode.md")"
   resolver_output_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/resolution-output.md")"
   usage_text="$(cat "$BATS_TEST_DIRNAME/../docs/usage/pr-resolve-review.md")"
@@ -161,7 +173,7 @@
   [[ "$resolver_text" == *'PR_BODY_FILE=".context/resolve-review/pr-body-${PR_REF}.md"'* ]] || false
   [[ "$resolver_text" == *'gh pr edit "$PR_REF" --body-file "$PR_BODY_FILE"'* ]] || false
   [[ "$resolver_text" == *'when `headRefOid` differs from `git rev-parse HEAD`'* ]] || false
-  [[ "$resolver_team_text" == *'applies any own-PR description update that standard Step 2d selected through the standard Step 4 bullet, then stops before Step 3.'* ]] || false
+  [[ "$resolver_team_text" == *'applies any own-PR description update that standard Step 2d selected through the description gate alone in `references/validated-publication.md`, then stops before Step 3.'* ]] || false
   [[ "$resolver_text" == *'If the edit fails, keep each finding `deferred`.'* ]] || false
   [[ "$resolver_output_text" == *'- Each Pull Request description update: the Pull Request URL and one line on what changed'* ]] || false
   [[ "$resolver_team_text" == *'Resolver agents never edit the Pull Request.'* ]] || false

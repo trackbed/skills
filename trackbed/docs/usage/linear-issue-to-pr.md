@@ -8,6 +8,7 @@ Take one Linear issue through implementation, review, and verification. For guid
 
 - The Linear MCP server is connected and `gh` is authenticated.
 - The working tree is clean, unless you resume with `--continue`.
+- Before changing Linear, the workflow checks the installed implementation and review skills. Missing or disabled shipping skills block only `--ship`; the adversarial reviewer is required only with `--adversarial-review`.
 - Finish or abort any unfinished Git operation before starting or resuming.
 - The issue has no Pull Request and no remote branch yet.
 - For a fresh run, the issue branch doesn't already exist locally. For `--ship`, have `trash` installed for recoverable cleanup. [Walk through the two routes](../tutorial-ship.md).

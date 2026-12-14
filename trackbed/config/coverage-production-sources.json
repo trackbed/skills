@@ -121,6 +121,7 @@
   },
   "python": {
     "measured": [
+      "trackbed/evals/skill-runs/measure.py",
       "trackbed/scripts/coverage-gate.py",
       ".agents/skills/trackbed:skill:audit-sources/scripts/extract_graphql_definitions.py",
       ".agents/skills/trackbed:skill:audit-sources/scripts/github_changes.py",
@@ -160,6 +161,7 @@
       "trackbed/scripts/lib/git_operations.py",
       "trackbed/scripts/lib/review_process.py",
       "trackbed/scripts/lib/review_threads.py",
+      "trackbed/scripts/lib/skill_frontmatter.py",
       "trackbed/scripts/lib/transcripts.py",
       "trackbed/scripts/lint-skill-contracts.py",
       "trackbed/scripts/lint_skill_contracts/catalog.py",
@@ -632,6 +634,7 @@
       "trackbed/scripts/lint_skill_contracts/schema.py"
     ],
     "trackbed/tests/python/test_lint_skill_contracts.py": [
+      "trackbed/scripts/lib/skill_frontmatter.py",
       "trackbed/scripts/lint_skill_contracts/*.py"
     ],
     "trackbed/tests/python/test_pr_artifacts.py": [
@@ -652,6 +655,9 @@
     "trackbed/tests/python/test_shape_snapshot.py": [
       "trackbed/scripts/lib/pr_checks.py",
       "trackbed/scripts/lib/review_threads.py"
+    ],
+    "trackbed/tests/python/test_skill_runs.py": [
+      "trackbed/evals/skill-runs/measure.py"
     ],
     "trackbed/tests/python/test_visual_decisions_build.py": [
       "trackbed/scripts/lib/inline_page.py",

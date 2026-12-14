@@ -1,6 +1,6 @@
 ---
 name: skill:create
-description: "Guide the creation of a new Claude Code plugin skill with best-practice structure, optimized frontmatter, and progressive disclosure. Use when creating a new skill from scratch or scaffolding a skill directory. Not for editing or refactoring existing skills."
+description: "Scaffolds a new Claude Code plugin skill and its SKILL.md, frontmatter and resources. Not for editing or reviewing existing skills."
 argument-hint: "[skill-name or description]"
 disable-model-invocation: true
 user-invocable: true
@@ -139,7 +139,7 @@ Capture as `artifact_lifecycle` for use in Phase 5.
 
 3. For the description:
 
-   The description is the only metadata the agent sees when deciding whether to load this skill. Treat it as a trigger spec, not a marketing summary. See `references/best-practices.md` for the rationale.
+   Hosts may omit descriptions. Use a distinctive name and treat the description as a trigger spec, not a marketing summary. See `references/best-practices.md` for the rationale.
    - Write in third person ("Creates...", "Guides...", "Runs...")
    - Include what the skill does AND when to use it
    - Add a negative trigger ("Not for...", "Don't use for...")
@@ -258,6 +258,7 @@ After scaffolding, verify the skill against these checks:
 - [ ] All required fields declared: `name`, `description`, `disable-model-invocation`, `user-invocable`
 - [ ] `description` is under 1,024 characters
 - [ ] `description` includes a negative trigger
+- [ ] Check installed routing (positive, near miss, explicit-only), handoff permissions and common-path reads per `references/best-practices.md`.
 - [ ] `argument-hint` present only if the skill accepts arguments
 - [ ] `trackbed-platforms` present only if platform-restricted
 - [ ] Platform-specific tool names, environment variables, MCP prefixes, hook systems, or agent runtimes are either written with a declared fallback or gated with `trackbed-platforms` when no sensible fallback exists

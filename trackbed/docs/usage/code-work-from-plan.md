@@ -1,8 +1,8 @@
 # code:work-from-plan
 
-Carry out a small implementation plan, pasted checklist, or `PR_PLAN_*.md`. For a new reviewed branch use `trackbed:code:plan-to-pr`.
+Carry out a small implementation plan, pasted checklist, or `PR_PLAN_*.md`. For a reviewed branch or Pull Request, use `trackbed:code:plan-to-pr`.
 
-**What this changes:** Direct work edits the current branch and runs fast checks without publishing. A plan tied to a Linear issue can hand off to `trackbed:linear:issue-implement`, which can switch branches.
+**What this changes:** Direct work edits the current branch and runs fast checks without publishing. If Linear owns the work, the skill recommends `trackbed:linear:issue-implement` and stops without editing files or switching branches.
 
 ## Before you run it
 
@@ -31,7 +31,7 @@ Carry out a small implementation plan, pasted checklist, or `PR_PLAN_*.md`. For 
 
 ## What you get
 
-- A `PLAN ROUTE:` line with the reason, shown before any edit. `direct` means the run implements the plan. `linear` means the plan names a Linear issue, so the run hands it to `trackbed:linear:issue-implement`. `siw` and `recommend-siw` mean the work needs tracking or more planning first; the run recommends the next step and creates no files. `blocked` means something is missing or contradictory, and you are asked one question.
+- A `PLAN ROUTE:` line with the reason, shown before any edit. `direct` means the run implements the plan. `linear` means Linear owns the task, so you get a command to run yourself without any change to the branch. A citation of a related issue alone does not select that route. `siw` and `recommend-siw` mean the work needs tracking or more planning first; the run recommends the next step and creates no files. `blocked` means something is missing or contradictory, and you are asked one question.
 - For a `direct` plan, edits on the current branch that stay inside the plan's scope, checked at the end with `trackbed:verify:run` in its fast mode.
 - A closeout: the changes made, each completion criterion as `MET`, `UNMET`, or `UNVERIFIED` with evidence, the plan defaults it assumed for open questions, the checks it ran, what it left untouched, and remaining concerns.
 - A `MISSING REQUIREMENT` line and a stop, instead of a guess, when a fact it needs to work safely is absent.

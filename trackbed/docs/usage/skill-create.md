@@ -29,6 +29,8 @@ Scaffold a new plugin skill after checking its purpose, name, and triggers with 
 
 ## What you get
 
+Check the installed skill with an intended request, a similar request it should decline and an explicit invocation. Verify child permissions and what each common path needs to read.
+
 - `skills/{skill-name}/SKILL.md` with the frontmatter you approved and TODO placeholders for the body.
 - For a skill with supporting files, placeholder files under `references/` and `assets/`, and under `scripts/` for the most complex tier.
 - `references/sources.yaml` when the skill draws on external sources.

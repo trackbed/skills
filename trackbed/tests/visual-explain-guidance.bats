@@ -16,7 +16,8 @@ setup() {
 	grep -qF -- '--onboarding' <(sed -n '/^argument-hint:/p' "$SKILL")
 	grep -qF -- '--onboarding' <(sed -n '/^description:/p' "$SKILL")
 	grep -qF 'read `references/onboarding-mode.md` before Step 1' "$SKILL"
-	grep -qF "Proactive table rendering never uses onboarding mode." "$SKILL"
+	grep -qF "Keep ordinary tables and comparisons inline regardless of size" "$SKILL"
+	! grep -qiF "proactive" "$SKILL" || false
 	grep -qF 'references/onboarding-exploration-dimensions.md' "$MODE"
 	grep -qF 'references/onboarding-explore-agent.md' "$MODE"
 	test -f "skills/visual:explain/references/onboarding-exploration-dimensions.md"

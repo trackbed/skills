@@ -5,7 +5,7 @@ The manifest holds every skill's, agent's, and legacy command's decoded
 frontmatter, keyed by the component's path under the plugin root. Each entry
 also records the SHA-256 of its frontmatter text, so the converter can tell
 when an entry no longer matches its source. The contract linter's parser in
-lint_skill_contracts/frontmatter.py decodes the values.
+lib/skill_frontmatter.py decodes the values.
 
 By default this command checks the committed manifest. Pass --write to update
 it, or --stdout to print a manifest for the given component files (or every
