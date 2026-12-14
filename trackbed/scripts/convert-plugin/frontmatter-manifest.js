@@ -1,7 +1,7 @@
 // @ts-check
 "use strict";
 
-const { spawn } = require("child_process");
+const { captureCommand } = require("./capture-command");
 const crypto = require("crypto");
 const path = require("path");
 const { splitFrontmatter } = require("./frontmatter");
@@ -148,36 +148,11 @@ async function generateManifestEntries(root, relativePaths) {
 /**
  * @param {string[]} args
  * @param {string} root
- * @returns {Promise<{ status: number | null, stdout: string, stderr: string }>}
+ * @returns {Promise<import("./capture-command").CommandResult>}
  */
 function runPython(args, root) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(PYTHON_BIN, args, {
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk) => {
-      stderr += chunk;
-    });
-    child.on("error", (error) => {
-      if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") {
-        reject(
-          new Error(
-            `${path.join(root, FRONTMATTER_MANIFEST_PATH)} is missing or out of date, and regenerating it needs ${PYTHON_BIN}, which was not found on PATH. Install Python 3.10+ and convert again.`,
-            { cause: error },
-          ),
-        );
-        return;
-      }
-      reject(error);
-    });
-    child.on("close", (status) => resolve({ status, stdout, stderr }));
+  return captureCommand(PYTHON_BIN, args, {
+    missingMessage: `${path.join(root, FRONTMATTER_MANIFEST_PATH)} is missing or out of date, and regenerating it needs ${PYTHON_BIN}, which was not found on PATH. Install Python 3.10+ and convert again.`,
   });
 }
 

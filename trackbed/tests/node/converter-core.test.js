@@ -1477,6 +1477,32 @@ test("loader names the generator script when its stdout contains malformed JSON"
   });
 });
 
+test("manifest generation reports signal exits and the final UTF-8 line of Python stderr", async () => {
+  await withTempDir(async (root) => {
+    await createFixturePlugin(root, "manifest-plugin");
+    await writeSkillFile(root, "demo", "---\nname: demo\n---\nBody.\n");
+    const python = path.join(root, "python3");
+    /** @type {[string, RegExp][]} */
+    const cases = [
+      ["exit 7", /failed \(exit 7\): stop ✓$/],
+      ["kill -TERM $$", /failed \(exit signal\): stop ✓$/],
+    ];
+    for (const [exit, expected] of cases) {
+      await writeFile(
+        python,
+        "#!/bin/sh\nprintf 'stdout'\nprintf 'progress\\nstop \\342' >&2\nprintf '\\234\\223\\n' >&2\n" +
+          exit +
+          "\n",
+      );
+      await fs.chmod(python, 0o755);
+      await assert.rejects(
+        withExecutablePath(root, () => loadClaudePlugin(root)),
+        expected,
+      );
+    }
+  });
+});
+
 test("loader reads a fresh committed frontmatter manifest without Python and regenerates a stale one", async () => {
   await withTempDir(async (root) => {
     await createFixturePlugin(root, "manifest-plugin");

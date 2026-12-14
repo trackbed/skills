@@ -15,6 +15,7 @@ This directory contains the implementation behind `scripts/convert-plugin.js`. T
 | `codex-shared-scripts.js` | Builds the plugin cache root expression and rewrites `CLAUDE_PLUGIN_ROOT` references in converted Markdown. |
 | `codex-markdown-resources.js` | Walks source directories and applies the bundle's rewrite to the corresponding copied Markdown files. |
 | `codex-cli.js` | Runs the Codex CLI to register the marketplace, install the plugin, verify the reported install path, and remove both again. |
+| `capture-command.js` | Collects UTF-8 output and exit status for the Codex CLI and Python manifest generator. |
 | `filesystem.js` | Shared safe filesystem helpers for path containment, JSON/text I/O, and copies. |
 | `contracts.d.ts` | Shared converter input/output declarations used by loader, transformer, and builder boundaries. |
 | `frontmatter.js` | Splits frontmatter text from a component body, renders frontmatter, normalizes names, and sanitizes descriptions. |
