@@ -1,6 +1,8 @@
 # pr:overengineering-review
 
-Use it to ask whether your branch, including uncommitted work, does more than the task needs: needless complexity, speculative generality, or handling for edge cases that are very unlikely. One agent looks for candidates, and a second pass tries to justify each one; only candidates with no justification are confirmed. It does not edit code. It measures against what the task requires; to measure against how the codebase already does things, use `trackbed:pr:convention-review`.
+Find complexity that the task doesn't justify, including uncommitted changes. A second pass tries to defend each candidate. For repository norms use `trackbed:pr:convention-review`.
+
+**What this changes:** Writes a report and can post Conductor diff comments. No code edits. Use `--no-diff-comments` to skip comments.
 
 ## Before you run it
 

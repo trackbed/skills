@@ -1,6 +1,8 @@
 # product:validate-demand
 
-Use it to decide whether one concrete product idea has enough real demand evidence to earn more work. It asks, one question at a time, about the target user, what they already do about the problem, today's workaround, the cost of switching, and the smallest thing they would pay for, then gives a verdict: `GO`, `PIVOT`, `KILL`, or `INSUFFICIENT EVIDENCE`. It replies in the conversation and writes a file only when you ask. For broad questions about blind spots, use `trackbed:discovery:strategic-inquiry`; for the product direction in `STRATEGY.md`, use `trackbed:product:strategy`.
+Test whether a specific idea has enough evidence to pursue. Answer one question at a time for a verdict: `GO`, `PIVOT`, `KILL`, or `INSUFFICIENT EVIDENCE`. For broader questions use `trackbed:discovery:strategic-inquiry`.
+
+**What this changes:** Replies in chat and writes a file only when asked.
 
 ## Arguments
 

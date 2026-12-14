@@ -1,6 +1,8 @@
 # verify:run
 
-Use it before you call work done, push, or open a Pull Request, to run the project's own checks on the code your changes affect: formatting, linting, type checking, the build, and tests. It finds the commands in the project's instruction files, its CI configuration, or its project type, and runs every check even when an earlier one fails. It only checks: it never fixes or reformats anything. To repair failing CI on an open Pull Request, use `trackbed:pr:fix-ci`.
+Run your project's checks on affected code before calling work done. It discovers commands from instructions, CI, or project type and continues after failures. For CI fixes use `trackbed:pr:fix-ci`.
+
+**What this changes:** Runs checks without fixing or reformatting source. Can cache commands under `.context/`. An optional regression check temporarily stashes the fix; integration tests may change test data.
 
 ## Before you run it
 

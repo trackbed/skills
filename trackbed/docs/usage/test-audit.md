@@ -1,6 +1,8 @@
 # test:audit
 
-Use it to find tests that cost more to maintain than they protect: low-value, brittle, obsolete, duplicated, or weak tests across a repository, a path, or the tests your branch changed. It is read-only: it changes no tests, code, snapshots, or configuration, and it writes no file. To check whether a Pull Request has enough tests, use `trackbed:pr:code-review`; to run the tests, use `trackbed:verify:run`.
+Find brittle, obsolete, duplicated, or low-value tests across a repository, a path, or branch changes. For missing tests use `trackbed:pr:code-review`; to run tests use `trackbed:verify:run`.
+
+**What this changes:** No changes to tests, code, snapshots, or configuration. Reports in chat. The `changed` comparison may refresh remote-tracking refs.
 
 ## Arguments
 

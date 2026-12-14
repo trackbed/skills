@@ -5,8 +5,15 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSite } from "../lib/build-site.mjs";
-import { CATALOG_PATH, PLUGIN_MANIFEST_PATH } from "../lib/config.mjs";
+import { loadComponents } from "../lib/components.mjs";
+import {
+  CATALOG_PATH,
+  listsComponentMentions,
+  PLUGIN_MANIFEST_PATH,
+  TASKS_PAGE,
+} from "../lib/config.mjs";
 import { isAbsoluteUrl, parseMarkdown, walk } from "../lib/markdown.mjs";
+import { flagsIn } from "../lib/usage.mjs";
 import { writeSite } from "../lib/write-site.mjs";
 
 const repoRoot = path.resolve(
@@ -45,6 +52,45 @@ test("puts every page except the home page in the sidebar, once", () => {
     [...slugs].sort(),
     [...pagesBySlug.keys()].filter((slug) => slug !== "index").sort(),
   );
+});
+
+test("workflow examples use available skills and flags on the named host", () => {
+  const { skills } = loadComponents(repoRoot);
+  const byName = new Map(skills.map((skill) => [skill.name, skill]));
+  for (const { slug, body } of site.pages) {
+    if (!listsComponentMentions(slug)) continue;
+    walk(parseMarkdown(body), (node, ancestors) => {
+      if (node.type !== "code" && node.type !== "inlineCode") return;
+      for (const line of node.value.split("\n")) {
+        const command = line.trim().split(/\s+#/)[0];
+        if (!/^[/$]trackbed:[a-z0-9]/i.test(command)) continue;
+        const name = command.slice(1).split(/\s/)[0];
+        const skill = byName.get(name);
+        const context = `${slug}: ${command}`;
+        assert.ok(skill?.userInvocable, `Not a user command: ${context}`);
+        const host = command.startsWith("$") ? "codex" : "claude-code";
+        assert.ok(skill.hosts.includes(host), `Not on ${host}: ${context}`);
+        const flags = flagsIn(skill.argumentHint ?? "");
+        for (const flag of flagsIn(command)) {
+          assert.ok(flags.has(flag), `Unknown flag ${flag}: ${context}`);
+        }
+        if (slug === TASKS_PAGE && node.type === "inlineCode") {
+          const link = ancestors.find((parent) => parent.type === "link");
+          assert.equal(link?.url, `/${skill.slug}/`, context);
+        }
+      }
+    });
+  }
+});
+
+test("the task finder offers both the unpublished and shipping routes for an issue", () => {
+  const routes = new Set();
+  walk(parseMarkdown(pagesBySlug.get(TASKS_PAGE).body), (node) => {
+    if (node.type !== "inlineCode") return;
+    if (!/^[/$]trackbed:linear:issue-to-pr\s+[^-\s]/.test(node.value)) return;
+    routes.add(flagsIn(node.value).has("--ship"));
+  });
+  assert.deepEqual(routes, new Set([false, true]));
 });
 
 test("leaves no repository-relative link in any page", () => {

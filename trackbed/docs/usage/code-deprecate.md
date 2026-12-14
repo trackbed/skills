@@ -1,6 +1,8 @@
 # code:deprecate
 
-Use it to retire code, a feature, an API version, or a persistent data shape that has a replacement. It first decides whether deprecation is the right call, then works through four steps in order: build the replacement, announce, migrate the callers, and remove the old code. It keeps its state in a plan file, so a later run resumes where the last one stopped, and it edits code along the way. For a framework or library upgrade, use `trackbed:code:migrate`; for a refactor that removes no public surface, use `trackbed:code:refactor-pass`.
+Retire code, a feature, an API version, or a data shape that has a replacement. For a framework upgrade use `trackbed:code:migrate`; to simplify without removing public behavior use `trackbed:code:refactor-pass`.
+
+**What this changes:** Saves progress in a plan and edits code in stages, including migrating callers and removing the old implementation.
 
 ## Before you run it
 

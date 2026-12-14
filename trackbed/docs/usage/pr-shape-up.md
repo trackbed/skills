@@ -1,6 +1,8 @@
 # pr:shape-up
 
-Use it when the current branch has an open Pull Request that you want ready to merge. It takes no arguments: it reads the Pull Request and does only what is needed, which can be a rebase onto the target branch, fixes for failing CI until the checks are green, and fixes and replies for comments from AI reviewers such as CodeRabbit or Copilot. It can force-push the rebased branch with a lease, push fix commits, and post replies on GitHub, but it never replies to a person. For review comments from people, use `trackbed:pr:github-review-reply`.
+Get your open Pull Request ready to merge in one run. For comments from people use `trackbed:pr:github-review-reply`.
+
+**What this changes:** Can rebase and force-push with a lease, push CI fixes, and reply to AI reviewers on GitHub without prompting. Never replies to people.
 
 ## Before you run it
 

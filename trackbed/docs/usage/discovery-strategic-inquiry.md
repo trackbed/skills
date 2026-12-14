@@ -1,6 +1,8 @@
 # discovery:strategic-inquiry
 
-Use it to surface blind spots. It reads what the project says about itself, compares that with the code, its history, and what is missing, and produces a ranked list of strategic questions, each with a brief on how to investigate it. It writes one report file and changes nothing else: it does not fix, file, or implement anything. It is not a defect or quality audit; for those, use `trackbed:code:refactor-opportunities` with `--ranked`, `trackbed:pr:code-review`, or `trackbed:product:review`.
+Find blind spots by comparing what a project says about itself with its code and history. Each ranked question comes with a way to investigate it. For defects use `trackbed:pr:code-review`.
+
+**What this changes:** Writes a report. Does not file issues, implement changes, or fix code.
 
 ## Arguments
 

@@ -13,6 +13,7 @@ function guide(changes = {}) {
   const parts = {
     title: "# pr:create",
     lead: "Opens a Pull Request.",
+    changes: "**What this changes:** Publishes the branch.",
     before: null,
     options: [
       "## Options",
@@ -50,10 +51,26 @@ test("splits a usage guide into its lead and its sections", () => {
     skill,
   );
 
-  assert.equal(usage.lead, "Opens a Pull Request.");
+  assert.equal(
+    usage.lead,
+    "Opens a Pull Request.\n\n**What this changes:** Publishes the branch.",
+  );
   assert.match(usage.sections, /^## Before you run it\n\n- `gh`/);
   assert.match(usage.sections, /## What you get\n\n- An open Pull Request\.$/);
-  assert.equal(readUsage(guide({ lead: null }), skill).lead, "");
+});
+
+test("requires a visible side-effect paragraph in the lead", () => {
+  const warning = "**What this changes:** Publishes the branch.";
+  for (const changes of [
+    `\`\`\`text\n${warning}\n\`\`\``,
+    `<!--\n${warning}\n-->`,
+    "**What this changes:** <!-- description still to come -->",
+  ]) {
+    assert.throws(
+      () => readUsage(guide({ changes }), skill),
+      /What this changes/,
+    );
+  }
 });
 
 test("accepts a skill without flags only without an Options table", () => {
@@ -84,6 +101,8 @@ test("rejects a guide that does not match its skill", () => {
     /the title is "pr:rebase" but the skill is "pr:create"/,
   );
   failure({ title: "Opens things." }, /the first line must be "# pr:create"/);
+  failure({ changes: null }, /What this changes/);
+  failure({ changes: "**What this changes:**" }, /What this changes/);
   failure({ result: null }, /"## What you get" is missing/);
   failure({ result: "## What you get" }, /"## What you get" is empty/);
   failure({ before: "## Notes\n\nText." }, /"Notes" is not a usage section/);

@@ -1,6 +1,8 @@
 # code:copy-review
 
-Use it to find UI text that repeats what the interface already says: a label that restates its icon, helper text that echoes the label, a placeholder that mirrors it. On the base branch it audits the whole codebase; on any other branch it reviews only the text your changes introduce, including uncommitted ones. It writes a report and edits code only when you add `--apply`. It judges whether text is needed, not grammar, tone, or brand voice; for a wider UX review, use `trackbed:pr:product-review`.
+Spot UI text that repeats what the interface already says, such as a label that restates its icon. By default it checks the whole codebase on the base branch and changed copy elsewhere. For a broader review use `trackbed:pr:product-review`.
+
+**What this changes:** Writes a report by default. `--apply` edits your working tree; `--revert` undoes selected edits. Neither commits them.
 
 ## Before you run it
 

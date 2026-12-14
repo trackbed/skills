@@ -1,6 +1,8 @@
 # pr:rebase
 
-Use it when your branch has fallen behind the branch its Pull Request targets. It rebases the current branch onto the latest base and force-pushes it with a lease. A gh-stack branch is rebased and pushed together with the rest of its stack. Typed as a command it runs unattended, resolves conflicts it can, and pushes without verification or confirmation. For generated conflicts it runs the owning generator in a scratch copy when it can verify the outputs and preserve any intended lockfile changes. Pass `--force-push` or `--manual` to keep the conflict and verification gates, or use `trackbed:pr:shape-up` to also fix CI and answer AI reviewers.
+Bring your branch up to date with the branch its Pull Request targets. For CI and AI feedback too, use `trackbed:pr:shape-up`.
+
+**What this changes:** A direct command rebases and force-pushes with a lease by default, skipping verification and the final push confirmation. For a stacked branch, this covers the whole stack. Changing a branch checked out in another Conductor workspace or accepting a changed stack base always requires confirmation. Use `--manual` for conflict, verification, and push prompts.
 
 ## Before you run it
 

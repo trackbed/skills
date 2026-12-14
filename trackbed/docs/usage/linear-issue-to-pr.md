@@ -1,6 +1,8 @@
 # linear:issue-to-pr
 
-Use it to hand one Linear issue to the agent and get back a reviewed, verified branch, or with `--ship` an open Pull Request with green CI. It implements the issue, reviews and fixes its own work against the issue's requirements, and runs the project's checks. To implement without the review and shipping steps, use `trackbed:linear:issue-implement`.
+Take one Linear issue through implementation, review, and verification. For guided implementation alone, use `trackbed:linear:issue-implement`.
+
+**What this changes:** Can start the issue in Linear, create its branch, rename a Conductor workspace, and commit changes. `--ship` also clears disposable project reports and plans, rewrites local commits, pushes, opens a Pull Request, and pushes CI fixes. It does not merge.
 
 ## Before you run it
 
@@ -9,6 +11,7 @@ Use it to hand one Linear issue to the agent and get back a reviewed, verified b
 - Before changing Linear, the workflow checks the installed implementation and review skills. Missing or disabled shipping skills block only `--ship`; the adversarial reviewer is required only with `--adversarial-review`.
 - Finish or abort any unfinished Git operation before starting or resuming.
 - The issue has no Pull Request and no remote branch yet.
+- For a fresh run, the issue branch doesn't already exist locally. For `--ship`, have `trash` installed for recoverable cleanup. [Walk through the two routes](../tutorial-ship.md).
 
 ## Arguments
 

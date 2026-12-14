@@ -1,6 +1,8 @@
 # siw:transfer-to-linear
 
-Use it when the spec and issue set in `siw/` are approved and Linear should take over. It shows a migration plan and, after you approve it, creates one Linear project with the specs and the log as Linear Documents, milestones from the phases, and one issue per SIW issue. The migration is one-way, not a sync: it writes to Linear, adds a `Linear Transfer` section to each migrated issue file, and deletes nothing. To create the issue set first, use `trackbed:siw:generate-phases`.
+Move an approved spec and issue set from `siw/` to Linear once, not as a continuing sync. To prepare the issue set use `trackbed:siw:generate-phases` or [follow a complete example](../tutorial-plan.md).
+
+**What this changes:** `--dry-run` previews only. A confirmed transfer writes the project, documents, milestones, and issues in Linear and records each transfer locally. Deletes nothing.
 
 ## Before you run it
 

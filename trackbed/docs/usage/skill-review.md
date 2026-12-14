@@ -1,6 +1,8 @@
 # skill:review
 
-Use it to check a skill against the skill-authoring standards: focused scope, prompt size, portability, fit for current models, safety, retry behavior, error handling, and documentation. It reads the skill and reports findings in the conversation. It edits nothing and writes no file. To scaffold a new skill, use `trackbed:skill:create`.
+Check a skill's scope, size, portability, fit for current models, safety, retry behavior, and documentation. To scaffold a new skill use `trackbed:skill:create`.
+
+**What this changes:** Reports in chat. Does not write a report file or edit the skill.
 
 ## Arguments
 

@@ -1,6 +1,8 @@
 # code:learn-from-fixes
 
-Use it for a retrospective on recent bug fixes. It reads the fixes merged in a window, by default the last week, works out what in the design allowed each one, and answers one question: if the project were started over from scratch, which architecture decisions or feature adjustments would have made these bugs impossible? For each decision it says what it would cost and whether the project can still adopt it. It is read-only: it changes no code and writes no file. To check whether one fix has siblings elsewhere, use `trackbed:debug:find-sibling-bugs`.
+Look back at merged bug fixes, by default from the last week. Which design decisions would have prevented them, and what would it cost to adopt those decisions now? For related bugs use `trackbed:debug:find-sibling-bugs`.
+
+**What this changes:** Reads history and replies in chat. No code edits or report file.
 
 ## Before you run it
 

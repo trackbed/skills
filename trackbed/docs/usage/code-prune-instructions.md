@@ -1,10 +1,11 @@
 # code:prune-instructions
 
-Use it when your repository's agent instructions have grown and you no longer know which of them help. It reads `AGENTS.md`, `CLAUDE.md`, rule files, skills, and architecture and spec docs, deletes what only repeats the code, and turns each rule a tool can check into a lint rule, type, or test. Then it measures the rest: agents do the same real task with the full instructions, with domain docs only, and with a minimal root file, and the text that does not earn its place is deleted. For read-only verdicts on agent configuration, use `trackbed:code:audit-agent-config`; for one recurring mistake, use `trackbed:code:encode-constraint`.
+Find out which rules in `AGENTS.md`, `CLAUDE.md`, and related files earn their place. Compare a real task with full instructions, domain docs only, and minimal instructions. For read-only advice use `trackbed:code:audit-agent-config`.
+
+**What this changes:** After plan approval, removes redundant instructions and replaces enforceable rules with checks. Leaves edits uncommitted. The default evaluation runs paid agent sessions.
 
 ## Before you run it
 
-- **It edits files.** Checks, deleted prose, and a shorter root file are left uncommitted for you to review. You approve the plan once before any edit.
 - **The eval costs money.** It plans at least three headless Claude Code sessions per condition and task, plus one judgment per usable run. You approve the scheduling budget before the first call. Each attempt, including a retry, reserves its estimated limit plus 10% headroom. Actual charges can exceed that estimate. Use `--no-eval` to stop after the checks and deletions.
 - **It needs the `claude` CLI** on your `PATH` for the eval, and a recently merged change whose tests can be held out works best as the task.
 - **The eval measures Claude Code.** Keep rules specific to Cursor or another host in every condition.

@@ -1,6 +1,8 @@
 # debug:triage-to-issue
 
-Use it to turn one bug into a ticket that someone else, or an agent, can implement later. It investigates the root cause, plans the fix as a series of failing tests and the changes that make them pass, and files one issue in Linear, in your local SIW tracker, or as a Markdown file. It never fixes the bug or edits code. The skill is experimental. To fix the bug now, use `trackbed:debug:investigate`; to log several bugs from a test pass, use `trackbed:qa:intake`.
+Turn one bug into a ticket with a diagnosis and a test-first fix plan. This skill is experimental. To fix the bug use `trackbed:debug:investigate`; for several manual reports use `trackbed:qa:intake`.
+
+**What this changes:** Files an issue in Linear or writes a local SIW issue or Markdown file. Does not implement the fix.
 
 ## Before you run it
 

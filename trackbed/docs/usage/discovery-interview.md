@@ -1,6 +1,8 @@
 # discovery:interview
 
-Use it when requirements are vague, contested, or half-formed. It interviews you about a topic, proposal, or spec in rounds of questions with concrete options, then writes a plan file where you choose. With `--siw` it works on a tracked SIW initiative and writes `siw/DISCOVERY_BRIEF.md` or `siw/SPEC_STRENGTHENING_PLAN.md` instead, and it changes existing spec files only with `--apply`. For an initiative too large or uncertain to plan in one session, use `trackbed:discovery:wayfinder`.
+Clarify a topic, proposal, or specification through rounds of questions with concrete alternatives. For work too uncertain for one session, use `trackbed:discovery:wayfinder`.
+
+**What this changes:** Writes a plan at a location you choose. `--siw` writes a discovery brief or strengthening plan under `siw/`. Only `--apply` edits existing specs.
 
 ## Before you run it
 

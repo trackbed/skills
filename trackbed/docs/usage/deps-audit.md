@@ -1,6 +1,8 @@
 # deps:audit
 
-Use it to find outdated packages, known vulnerabilities, and dependencies that have fallen far behind, and to get an upgrade plan ordered by urgency and risk. It is experimental. By default it only reports: it updates packages only when you pick that choice after the audit. To carry out a major framework or library upgrade, use `trackbed:code:migrate`.
+Check dependency age and known issues, then prioritize upgrades by urgency and risk. This skill is experimental. For a major framework upgrade use `trackbed:code:migrate`.
+
+**What this changes:** Reports first. Only updates packages if you choose that option after the audit.
 
 ## Before you run it
 

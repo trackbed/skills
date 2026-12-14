@@ -1,6 +1,8 @@
 # debug:investigate
 
-Use it to track down a bug, an error, or a regression. It reproduces the problem, narrows it to the code responsible, traces the root cause, and then asks how to proceed: fix it with a regression test, fix it without one, or report only. A fix edits files in your working tree. To file the bug as a ticket for later instead, use `trackbed:debug:triage-to-issue`.
+Reproduce a bug and trace it to its cause. To file a ticket for later instead, use `trackbed:debug:triage-to-issue`.
+
+**What this changes:** Asks whether to report only or edit the working tree to fix the bug, with or without a regression test.
 
 ## Before you run it
 

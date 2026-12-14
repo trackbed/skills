@@ -24,6 +24,7 @@ export const HOME_PAGE = "index";
 export const HOME_TAB_TITLE =
   "trackbed: agent workflows for Claude Code and Codex";
 export const QUICK_START_PAGE = "start/quick-start";
+export const TASKS_PAGE = "start/find-a-skill";
 export const SKILLS_PAGE = "skills";
 export const AGENTS_PAGE = "agents";
 
@@ -33,6 +34,7 @@ export const AGENTS_PAGE = "agents";
  */
 export const README_PAGES = [
   { heading: "Quick Start", slug: QUICK_START_PAGE },
+  { heading: "Find a Skill by Task", slug: TASKS_PAGE },
   { heading: "Requirements", slug: "start/requirements" },
   { heading: "Installation & Updating", slug: "start/installation" },
   { heading: "Configuration", slug: "start/configuration" },
@@ -72,6 +74,9 @@ export const GUIDE_PAGES = [
   { file: "mcp-servers.md", slug: "guides/mcp-servers" },
   { file: "troubleshooting.md", slug: "guides/troubleshooting" },
   { file: "concepts.md", slug: "start/concepts" },
+  { file: "tutorial-plan.md", slug: "tutorials/idea-to-linear" },
+  { file: "tutorial-ship.md", slug: "tutorials/issue-to-green-ci" },
+  { file: "tutorial-review.md", slug: "tutorials/branch-to-verified-code" },
 ];
 
 /** Maintainer docs under `trackbed/docs/` that stay on GitHub. */
@@ -93,10 +98,19 @@ export const SIDEBAR_BEFORE_COMPONENTS = [
     label: "Start Here",
     pages: [
       QUICK_START_PAGE,
+      TASKS_PAGE,
       "start/concepts",
       "start/requirements",
       "start/installation",
       "start/configuration",
+    ],
+  },
+  {
+    label: "Tutorials",
+    pages: [
+      "tutorials/idea-to-linear",
+      "tutorials/issue-to-green-ci",
+      "tutorials/branch-to-verified-code",
     ],
   },
   {
@@ -132,6 +146,7 @@ export const SIDEBAR_AFTER_COMPONENTS = [
 export function listsComponentMentions(slug) {
   return (
     slug === "workflows" ||
+    slug.startsWith("tutorials/") ||
     slug.startsWith("start/") ||
     slug.startsWith("guides/")
   );

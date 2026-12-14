@@ -1,6 +1,8 @@
 # qa:intake
 
-Use it after a manual test pass when you have several bugs to log. You describe one bug at a time, it asks at most two or three short questions, and it files a ticket for each until you say you are done. It creates tickets in Linear, or as local files when Linear is not available. It writes no code and does not edit or close existing tickets. To test a running app automatically, use `trackbed:qa`; for one thoroughly refined ticket, use `trackbed:linear:issue-define`.
+Log bugs from manual testing one at a time. For automated testing use `trackbed:qa`; for one thoroughly refined issue use `trackbed:linear:issue-define`.
+
+**What this changes:** Creates tickets in Linear or local files if Linear is unavailable. Does not edit code or close or change existing tickets.
 
 ## Before you run it
 

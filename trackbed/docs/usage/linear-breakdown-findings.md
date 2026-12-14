@@ -1,6 +1,8 @@
 # linear:breakdown-findings
 
-Use it after a review, audit, scan, or QA run to turn the findings into Linear issues that each fit one Pull Request. It checks the findings against the repository, groups them into themes, orders them by dependency, and hands each theme to `trackbed:linear:issue-define`, which creates the issue without asking you to approve each draft. Pass `--review-each` to approve every draft first. It writes to Linear and never edits repository files. For local `PR_PLAN_*.md` files instead, use `trackbed:code:breakdown-findings`.
+Turn validated findings into dependency-ordered issues sized for one Pull Request each. For local plans use `trackbed:code:breakdown-findings`.
+
+**What this changes:** Creates Linear issues via `trackbed:linear:issue-define` without per-draft approval unless you pass `--review-each`. No repository edits.
 
 ## Before you run it
 

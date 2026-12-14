@@ -1,6 +1,8 @@
 # code:audit-agent-config
 
-Use it to clean up the agent configuration stored in your repository: instruction files such as `CLAUDE.md` and `AGENTS.md`, skills, subagents, hooks, MCP servers, permissions, and memory. It splits them into single rules and entries and gives each one a KEEP, IMPROVE, or REMOVE verdict with evidence. It is read-only: it never edits a file and never reads configuration outside the repository, such as `~/.claude/`. To score how well the codebase itself suits agents, use `trackbed:code:agent-readiness`; to review how you work with agents, use `trackbed:code:audit-practice`.
+Get a KEEP, IMPROVE, or REMOVE verdict for each rule in `CLAUDE.md`, `AGENTS.md`, skills, agents, hooks, and repository settings. For the codebase itself use `trackbed:code:agent-readiness`; for how you work use `trackbed:code:audit-practice`.
+
+**What this changes:** Read-only. Inspects repository configuration, not your home directory, and leaves every file alone.
 
 ## Arguments
 

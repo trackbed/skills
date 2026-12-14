@@ -1,6 +1,8 @@
 # workflow:suggest-next
 
-Use it when you do not know which trackbed command fits a task, or what to run next. It reads the descriptions of your installed skills and the names of trackbed files in the workspace, such as review reports, Pull Request plans, and SIW files, and replies with a short answer and at most three commands. It is read-only: it runs nothing and writes nothing. To choose which Linear issue to work on, use `trackbed:linear:next`.
+Find the right skill or the next step from your task, installed skill descriptions, and workspace artifact names.
+
+**What this changes:** Read-only. Suggests up to three commands without running them or writing files.
 
 ## Arguments
 

@@ -1,6 +1,8 @@
 # code:refactor-opportunities
 
-Use it to find what is worth refactoring in the whole codebase, the current Pull Request, a path, or a feature. It scans for problems such as dead code, duplication, complexity, tight coupling, and implicit state machines, then writes a prioritized report without changing any code. With `--for` it reports only the refactors that would make a planned change easier, and with `--ranked` it ranks the codebase's biggest weaknesses instead. To apply a narrow cleanup, use `trackbed:code:refactor-pass`.
+Find worthwhile refactors across the repository, a branch, or one path. Use `--for` to focus on changes that would help a planned feature, or `--ranked` for the biggest weaknesses.
+
+**What this changes:** Writes a prioritized report. Does not edit code. To make changes, use `trackbed:code:refactor-pass`.
 
 ## Arguments
 

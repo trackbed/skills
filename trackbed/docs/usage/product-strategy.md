@@ -1,6 +1,8 @@
 # product:strategy
 
-Use it to create or update `STRATEGY.md` at the repository root: a short product anchor that covers the target problem, the approach, who it is for, key metrics, active tracks, optional milestones, and non-goals. It asks you only about product decisions it cannot find in the existing file, your notes, or recent reports under `docs/pulse-reports/`, and it writes that one file. It is not for roadmaps or implementation plans; for the spec of a single feature, use `trackbed:docs:feature-spec`.
+Define the product's audience, problem, approach, metrics, active work, and non-goals. This is not a roadmap or implementation plan.
+
+**What this changes:** Creates or updates only `STRATEGY.md` in the repository root.
 
 ## Arguments
 

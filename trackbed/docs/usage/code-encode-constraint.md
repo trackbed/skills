@@ -1,6 +1,8 @@
 # code:encode-constraint
 
-Use it when an agent keeps making the same mistake, or a reviewer keeps leaving the same comment, and you want the repository to reject it from now on. It turns one mistake into the strongest check the repository can enforce: a type or API change that makes the mistake impossible to write, a compiler or lint rule, or a test or check script, each with a failure message that names the fix. It edits files and leaves the changes uncommitted; it never commits, pushes, or opens a Pull Request. To find other places where the same bug occurs, use `trackbed:debug:find-sibling-bugs`; to audit agent instructions, use `trackbed:code:audit-agent-config`.
+Turn a recurring agent mistake or review comment into a type, lint rule, test, or check with a useful failure message. To find other instances first, use `trackbed:debug:find-sibling-bugs`.
+
+**What this changes:** Edits files and leaves the changes uncommitted. Does not push or open a Pull Request.
 
 ## Arguments
 

@@ -1,6 +1,8 @@
 # code:rebuild-assessment
 
-Use it when you are weighing a rewrite, a modernization, or leaving things as they are. It asks whether the product would be built the same way if you started today, and answers with a recommendation to keep, refactor, or rebuild. It reads the repository and its Git history, researches each implementation decision on the public web, and writes one report file. It changes no code and decides nothing for you. For a ranked list of defects in the code as it stands, use `trackbed:code:refactor-opportunities` with `--ranked`; for a version upgrade, use `trackbed:code:migrate`.
+Should you keep, refactor, or rebuild a product? Compare the project's history and implementation with what you would choose today. For a ranked list of defects use `trackbed:code:refactor-opportunities` with `--ranked`.
+
+**What this changes:** Researches alternatives on the public web and writes a recommendation. No code changes.
 
 ## Before you run it
 

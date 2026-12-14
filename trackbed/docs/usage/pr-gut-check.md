@@ -1,6 +1,8 @@
 # pr:gut-check
 
-Use it for a quick first read of your branch before a deeper review or before you open a Pull Request. It answers one question: does anything here look strange, unusual, or unnecessary? There is no rubric, no severity, and no report file, and it changes nothing. For a systematic review, use `trackbed:pr:code-review`.
+Get a quick first impression: does anything on this branch look strange, unnecessary, or out of place? For systematic findings use `trackbed:pr:code-review`.
+
+**What this changes:** Replies in chat without writing a report or editing files.
 
 ## Options
 

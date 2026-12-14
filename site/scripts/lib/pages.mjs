@@ -5,9 +5,11 @@ import {
   CATALOG_PATH,
   HOME_PAGE,
   HOME_TAB_TITLE,
+  QUICK_START_PAGE,
   README_PATH,
   REPO_URL,
   SKILLS_PAGE,
+  TASKS_PAGE,
 } from "./config.mjs";
 import { HOST_COMMAND_LANGUAGE, nodeText, parseMarkdown } from "./markdown.mjs";
 import { githubEditUrl, pageUrl } from "./routes.mjs";
@@ -172,7 +174,7 @@ const HOST_READS = {
     "The host reads this text to decide when to apply the skill. You cannot start it yourself.",
 };
 const HOST_READS_AUTO =
-  "The host shows this text in its command menu, and reads it to decide when to start the skill without being asked.";
+  "The host uses this text for the command menu and skill selection. The skill's rules still govern delegation and what it may change.";
 
 /**
  * @param {Skill} skill
@@ -218,7 +220,7 @@ export function skillPage(skill, related) {
   ].filter((fact) => fact !== null);
 
   const body = [
-    usage?.lead || skill.summary,
+    usage?.lead ?? `**What this changes:** ${skill.summary}`,
     ...examples,
     bulletList(facts),
     usage?.sections,
@@ -362,12 +364,12 @@ export function homePage({
         actions: [
           {
             text: "Quick Start",
-            link: pageUrl("start/quick-start"),
+            link: pageUrl(QUICK_START_PAGE),
             icon: "right-arrow",
           },
           {
-            text: "Browse skills",
-            link: pageUrl(SKILLS_PAGE),
+            text: "Find a skill",
+            link: pageUrl(TASKS_PAGE),
             variant: "minimal",
           },
           {

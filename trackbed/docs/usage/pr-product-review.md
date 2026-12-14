@@ -1,6 +1,8 @@
 # pr:product-review
 
-Use it to review what your changes mean for users: product value, flows, and copy, plus usability, visual consistency, and accessibility when UI files changed. Specialist agents each cover one category, and their findings are filtered down to the ones your changes caused, including uncommitted work. It does not edit code. For code-quality findings, use `trackbed:pr:code-review`.
+Review the branch's impact on product value, flows, and copy, plus usability, visuals, and accessibility for UI changes. For code quality use `trackbed:pr:code-review`.
+
+**What this changes:** Writes a report and can post Conductor diff comments. Does not edit code. Use `--no-diff-comments` to skip comments.
 
 ## Arguments
 

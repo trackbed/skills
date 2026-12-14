@@ -1,6 +1,8 @@
 # product:prd
 
-Use it after prototyping to record which built candidate ships and why, how success is measured, and when the feature rolls back. Run it again after launch to log results. It writes or edits one PRD file and touches nothing else: no code, prototypes, feature flags, or analytics. For a spec before anything is built, use `trackbed:docs:feature-spec`; for a tracked initiative, use `trackbed:siw:init`.
+Record which prototype ships, how to measure success, and when to roll back. Run it again after launch to log results. For a feature you haven't built use `trackbed:docs:feature-spec`.
+
+**What this changes:** Creates or edits one PRD file. No changes to code, prototypes, flags, or analytics.
 
 ## Before you run it
 

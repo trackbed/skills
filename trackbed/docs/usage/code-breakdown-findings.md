@@ -1,6 +1,8 @@
 # code:breakdown-findings
 
-Use it after a review, audit, or QA run to turn validated findings into implementation plans, each sized for one Pull Request. It groups the findings into themes and writes one self-contained plan file per theme, plus an index and a record of what it left out; it never edits product code. `--split` plans how to cut the current branch's changes into smaller Pull Requests instead, and `--reconcile` brings an existing plan set up to date. To create Linear issues from findings, use `trackbed:linear:breakdown-findings`.
+Turn review, audit, or QA findings into plans sized for one Pull Request each. Use `--split` to divide an existing branch or `--reconcile` to refresh the plans. For Linear issues instead, use `trackbed:linear:breakdown-findings`.
+
+**What this changes:** Writes local plan files, an index, and a record of excluded findings. Does not edit product code.
 
 ## Before you run it
 

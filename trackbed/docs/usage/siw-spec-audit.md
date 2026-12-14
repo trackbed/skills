@@ -1,6 +1,8 @@
 # siw:spec-audit
 
-Use it before you break a spec into issues, to find out whether someone could implement it correctly without guessing. It audits the spec for coherence, completeness, clarity, scope, actionability, testability, documented rationale, and technical design, has a cold reader restate it, and checks what it says about existing code against the repository. It writes a report and edits the spec only when you apply fixes. For findings that need a decision, continue with `trackbed:siw:resolve-audit`.
+Check whether someone could implement a spec without guessing. A fresh reader restates the plan, then reviewers check the requirements and technical claims against the repository. For findings that need a decision, continue with `trackbed:siw:resolve-audit`.
+
+**What this changes:** Writes an audit report by default. Can edit the spec when you choose to apply fixes or pass `--apply`, or create local SIW issues if you choose.
 
 ## Arguments
 
