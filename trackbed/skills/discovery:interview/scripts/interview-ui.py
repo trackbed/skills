@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from inline_page import InlinePageError, read_inline_asset, write_page  # noqa: E402
 from interview_ui_answers import describe_answers, read_answers  # noqa: E402
 from interview_ui_page import LIVE, OFFLINE, render_page  # noqa: E402
-from interview_ui_round import read_round  # noqa: E402
+from interview_ui_round import InterviewRound, read_round  # noqa: E402
 from interview_ui_server import RoundServer, serve  # noqa: E402
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
@@ -59,7 +59,7 @@ def load_json(path: Path, what: str) -> Any:
         raise HelperError(f"{path}: {what} is not valid JSON: {error}") from error
 
 
-def load_round(path: Path) -> Optional[dict[str, Any]]:
+def load_round(path: Path) -> Optional[InterviewRound]:
     round_, problems = read_round(load_json(path, "the round file"), path.parent if str(path) != "-" else None)
     for problem in problems:
         print(f"interview-ui: {problem}", file=sys.stderr)
@@ -75,7 +75,7 @@ def session_dir(given: Optional[Path], session_id: str) -> Path:
     return given.expanduser() if given else Path.home() / ".trackbed" / "interviews" / session_id
 
 
-def build_page(round_: dict[str, Any], mode: str, key: str = "", expires_at: int = 0) -> tuple[str, str]:
+def build_page(round_: InterviewRound, mode: str, key: str = "", expires_at: int = 0) -> tuple[str, str]:
     css = read_inline_asset(TOKENS, "</style", pad_newlines=True) + read_inline_asset(
         ASSETS / "interview-ui.css", "</style", pad_newlines=True
     )

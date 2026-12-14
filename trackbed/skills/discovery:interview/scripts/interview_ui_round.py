@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, TypedDict
 
 from interview_ui_fields import Problems, _flag, _ident, _integer, _keys, _labelled, _objects, _texts, text_of
 from interview_ui_figures import FIGURE_KINDS as FIGURE_KINDS, RoundImages, read_figures
@@ -33,6 +33,39 @@ NEXT = ("continue", "wrap-up")
 MAX_QUESTIONS = 8
 MAX_NOTE_CHARS = 2_000
 MAX_TEXT_CHARS = 5_000
+
+
+class Session(TypedDict):
+    id: str
+    title: str
+    topic: str
+
+
+class ProgressEntry(TypedDict):
+    label: str
+    note: str
+    depth: int
+    value: Optional[int]
+    state: Optional[str]
+
+
+class Progress(TypedDict):
+    label: str
+    target: Optional[int]
+    entries: list[ProgressEntry]
+
+
+class _RoundContent(TypedDict):
+    session: Session
+    number: int
+    title: str
+    synthesis: list[str]
+    progress: Optional[Progress]
+    questions: list[dict[str, Any]]
+
+
+class InterviewRound(_RoundContent):
+    fingerprint: str
 
 
 def _recommendation(raw: Any, question: dict[str, Any], where: str, problems: Problems) -> Optional[dict[str, Any]]:
@@ -133,14 +166,14 @@ def _question(raw: dict[str, Any], where: str, problems: Problems, media: RoundI
     return question
 
 
-def _progress(raw: Any, where: str, problems: Problems) -> Optional[dict[str, Any]]:
+def _progress(raw: Any, where: str, problems: Problems) -> Optional[Progress]:
     if raw is None:
         return None
     if not isinstance(raw, dict):
         problems.add(where, "must be an object")
         return None
     _keys(raw, ("label", "target", "entries"), where, problems)
-    progress: dict[str, Any] = {
+    progress: Progress = {
         "label": text_of(raw.get("label"), f"{where}.label", problems, limit=60, required=False) or "Progress",
         "target": None,
         "entries": [],
@@ -150,7 +183,7 @@ def _progress(raw: Any, where: str, problems: Problems) -> Optional[dict[str, An
     for index, entry in enumerate(_objects(raw.get("entries"), f"{where}.entries", problems, low=1, high=16)):
         here = f"{where}.entries[{index}]"
         _keys(entry, ("label", "value", "state", "depth", "note"), here, problems)
-        item: dict[str, Any] = {
+        item: ProgressEntry = {
             "label": text_of(entry.get("label"), f"{here}.label", problems, limit=80),
             "note": text_of(entry.get("note"), f"{here}.note", problems, limit=200, required=False),
             "depth": _integer(entry.get("depth"), f"{here}.depth", problems, low=0, high=4, default=0),
@@ -169,7 +202,7 @@ def _progress(raw: Any, where: str, problems: Problems) -> Optional[dict[str, An
     return progress
 
 
-def read_round(raw: Any, media_dir: Optional[Path] = None) -> tuple[Optional[dict[str, Any]], list[str]]:
+def read_round(raw: Any, media_dir: Optional[Path] = None) -> tuple[Optional[InterviewRound], list[str]]:
     """The round as a checked dictionary, or the problems that stop it from being asked."""
     problems = Problems()
     if not isinstance(raw, dict):
@@ -187,7 +220,7 @@ def read_round(raw: Any, media_dir: Optional[Path] = None) -> tuple[Optional[dic
         problems.add("session", "must be an object with `id` and `title`")
         session_raw = {}
     _keys(session_raw, ("id", "title", "topic"), "session", problems)
-    round_: dict[str, Any] = {
+    round_: _RoundContent = {
         "session": {
             "id": _ident(session_raw.get("id"), "session.id", problems),
             "title": text_of(session_raw.get("title"), "session.title", problems, limit=160),
@@ -212,8 +245,8 @@ def read_round(raw: Any, media_dir: Optional[Path] = None) -> tuple[Optional[dic
     if problems.items:
         return None, problems.items
     canonical = json.dumps(round_, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    round_["fingerprint"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
-    return round_, []
+    fingerprint = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+    return {**round_, "fingerprint": fingerprint}, []
 
 
 def ids_of(entries: list[dict[str, Any]]) -> list[str]:
