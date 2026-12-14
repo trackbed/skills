@@ -1,11 +1,8 @@
 // @ts-check
 "use strict";
 
-const {
-  asRecord,
-  createJsonlObjectReader,
-  stringValue,
-} = require("./trackbed-runtime");
+const { readTranscript } = require("./skill-usage-input");
+const { asRecord, stringValue } = require("./trackbed-runtime");
 
 // The workflows whose runs are measured, in report order.
 const DECISION_WORKFLOW_SKILLS = [
@@ -66,13 +63,10 @@ const FINAL_REPORT_PATTERNS = [
 ];
 
 /**
- * @typedef {{ line: string | null, overlong: boolean }} DecisionLine
- * @typedef {Object} DecisionDeps
- * @property {(file: string) => AsyncIterable<DecisionLine>} readLines
- * @property {(file: string, count: number, reason: string) => void} skipped
- * @property {(file: string, error: unknown) => void} readFailure
+ * @typedef {Object} PromptDeps
  * @property {(text: string) => string[]} promptSkills Plugin skills a user message invokes.
  * @property {(text: string) => string} stripHostInstructions Removes text the host put before the user's own.
+ * @typedef {import("./skill-usage-input").TranscriptDeps & PromptDeps} DecisionDeps
  * @typedef {{ sessionId: string, recordedAt: string, kind: string, skill: string, pluginVersion: string }} DecisionUsageRecord
  * @typedef {{ sessionId: string, skill: string, recordedAt: string, pluginVersion: string }} WorkflowRun
  * @typedef {{ since: Date | null, until: Date | null, pluginVersion: string }} RunFilters
@@ -234,7 +228,7 @@ function countReplyWords(reply) {
  * the user. The measured window opens at the message that invokes `skill` and
  * closes at the workflow's final report.
  * @param {string} skill
- * @param {Pick<DecisionDeps, "promptSkills" | "stripHostInstructions">} deps
+ * @param {PromptDeps} deps
  */
 function createRunScanner(skill, deps) {
   /** @type {RunFacts} */
@@ -425,22 +419,7 @@ function blockText(content) {
  */
 async function scanRunTranscript(file, skill, deps) {
   if (!file) return null;
-  const scanner = createRunScanner(skill, deps);
-  const reader = createJsonlObjectReader();
-  let readSucceeded = true;
-
-  try {
-    for await (const boundedLine of deps.readLines(file)) {
-      const record = reader.readLine(boundedLine);
-      if (record) scanner.read(record);
-    }
-  } catch (error) {
-    readSucceeded = false;
-    deps.readFailure(file, error);
-  }
-
-  reader.reportSkipped((count, reason) => deps.skipped(file, count, reason));
-  return readSucceeded ? scanner.finish() : null;
+  return readTranscript(file, deps, createRunScanner(skill, deps));
 }
 
 /**

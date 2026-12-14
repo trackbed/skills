@@ -15,6 +15,10 @@ const MAX_JSONL_LINE_BYTES = 1024 * 1024;
  * @typedef {import("../skill-usage").UnrecognizedUsageRecord} UnrecognizedUsageRecord
  * @typedef {{ line: string | null, byteLength: number, overlong: boolean, firstNonWhitespaceByte: number | null }} BoundedLine
  * @typedef {{ skippedLines: number, readFailures: number }} UsageDiagnostics
+ * @typedef {Object} TranscriptDeps
+ * @property {(file: string) => AsyncIterable<Pick<BoundedLine, "line" | "overlong">>} readLines
+ * @property {(file: string, count: number, reason: string) => void} skipped
+ * @property {(file: string, error: unknown) => void} readFailure
  */
 
 /**
@@ -106,8 +110,26 @@ async function* readBoundedLines(file) {
  * @param {(error: unknown) => void} onReadFailure
  * @returns {AsyncGenerator<BoundedLine, void, void>}
  */
-async function* readDiagnosedLines(file, onReadFailure) {
-  const lines = readBoundedLines(file);
+function readDiagnosedLines(file, onReadFailure) {
+  return diagnosedLines(() => readBoundedLines(file), onReadFailure);
+}
+
+/**
+ * Only opening or advancing the input can fail a read. Leave errors from
+ * the consumer alone and close the iterator if the consumer stops early.
+ * @template T
+ * @param {() => AsyncIterable<T>} open
+ * @param {(error: unknown) => void} onReadFailure
+ * @returns {AsyncGenerator<T, void, void>}
+ */
+async function* diagnosedLines(open, onReadFailure) {
+  let lines;
+  try {
+    lines = open()[Symbol.asyncIterator]();
+  } catch (error) {
+    onReadFailure(error);
+    return;
+  }
   try {
     while (true) {
       let next;
@@ -121,8 +143,45 @@ async function* readDiagnosedLines(file, onReadFailure) {
       yield next.value;
     }
   } finally {
-    await lines.return();
+    await lines.return?.();
   }
+}
+
+/** @param {UsageDiagnostics} diagnostics @returns {TranscriptDeps} */
+function transcriptInputs(diagnostics) {
+  return {
+    readLines: readBoundedLines,
+    skipped: (file, count, reason) =>
+      recordSkippedLines(diagnostics, file, count, reason),
+    readFailure: (file, error) => recordReadFailure(diagnostics, file, error),
+  };
+}
+
+/**
+ * A transcript yields facts only after a complete read. Bad lines can be
+ * skipped, and still count toward diagnostics if a later read fails.
+ * @template T
+ * @param {string} file
+ * @param {TranscriptDeps} deps
+ * @param {{acceptLine?: (line: string) => boolean, read: (record: Record<string, unknown>) => void, finish: () => T}} scanner
+ * @returns {Promise<T | null>}
+ */
+async function readTranscript(file, deps, scanner) {
+  const reader = createJsonlObjectReader(scanner.acceptLine);
+  let failed = false;
+  const lines = diagnosedLines(
+    () => deps.readLines(file),
+    (error) => {
+      failed = true;
+      deps.readFailure(file, error);
+    },
+  );
+  for await (const line of lines) {
+    const record = reader.readLine(line);
+    if (record) scanner.read(record);
+  }
+  reader.reportSkipped((count, reason) => deps.skipped(file, count, reason));
+  return failed ? null : scanner.finish();
 }
 
 /**
@@ -240,6 +299,8 @@ module.exports = {
   hasDiagnostics,
   readBoundedLines,
   readDiagnosedLines,
+  readTranscript,
+  transcriptInputs,
   readUsageRecords,
   recordReadFailure,
   recordSkippedLines,
