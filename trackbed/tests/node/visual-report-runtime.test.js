@@ -574,6 +574,61 @@ function fakeStorage() {
   };
 }
 
+test("edits follow restored and incoming triage even after the clock rolls back", (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2026-01-15T09:00:00.000Z"));
+  const key = "triage";
+  const storage = fakeStorage();
+  const initial = runtime.sanitizeTriage({
+    a: { decision: "accept", updatedAt: "2026-01-15T10:00:00.000Z" },
+    b: { decision: "dismiss" },
+  });
+  const page = runtime.createTriage(
+    key,
+    runtime.syncTriage(storage, key, initial),
+  );
+  const clear = page.stamp();
+  assert.equal(clear, "2026-01-15T10:00:00.001Z");
+  page.adopt(
+    runtime.syncTriage(storage, key, {
+      decisions: {},
+      cleared: { a: clear, b: clear },
+    }),
+  );
+  assert.deepEqual(page.state.decisions, {});
+
+  const incoming = runtime.sanitizeTriage({
+    a: { decision: null, updatedAt: "2026-01-15T11:00:00.000Z" },
+  });
+  page.adopt(
+    runtime.mergeTriage(page.state, runtime.syncTriage(storage, key, incoming)),
+  );
+  const decision = { decision: "dismiss", note: "", updatedAt: page.stamp() };
+  page.adopt(
+    runtime.syncTriage(storage, key, {
+      decisions: { a: decision },
+      cleared: {},
+    }),
+  );
+  assert.deepEqual(page.state.decisions.a, decision);
+  assert.equal(decision.updatedAt, "2026-01-15T11:00:00.001Z");
+
+  // A newer decision saved elsewhere since the last event still wins.
+  const unseen = {
+    decision: "accept",
+    note: "",
+    updatedAt: "2026-01-15T12:00:00.000Z",
+  };
+  runtime.syncTriage(storage, key, { decisions: { a: unseen }, cleared: {} });
+  page.state.decisions.a = {
+    ...decision,
+    note: "local",
+    updatedAt: page.stamp(),
+  };
+  page.adopt(runtime.syncTriage(storage, key, page.state));
+  assert.deepEqual(page.state.decisions.a, unseen);
+  assert.equal(page.stamp(), "2026-01-15T12:00:00.001Z");
+});
+
 test("triage entries saved by two report tabs both survive", () => {
   const storage = fakeStorage();
   const key = runtime.storageKey("/work/REVIEW_OVERVIEW.html", "2026-01-15");
