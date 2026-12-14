@@ -331,6 +331,113 @@ function fakeStorage() {
 
 const KEY = `${runtime.FORMAT}:v${runtime.SCHEMA_VERSION}:${catalog.documentId}`;
 
+test("edits follow observed choices and clears from the file or another tab", (t) => {
+  t.mock.method(Date, "now", () => Date.parse(NOW));
+  for (const embedded of [true, false]) {
+    for (const notes of ["earlier", ""]) {
+      const storage = fakeStorage();
+      const state = runtime.createDecisionState();
+      const newer = runtime.buildPayload(
+        catalog,
+        {
+          "A-1": record({ notes, updatedAt: "2026-01-16T11:00:00.000Z" }),
+        },
+        NOW,
+      );
+      const older = runtime.buildPayload(
+        catalog,
+        {
+          "A-1": record({ notes: notes ? "" : "obsolete", updatedAt: NOW }),
+        },
+        NOW,
+      );
+      const file = runtime.parsePayload(embedded ? newer : older, catalog);
+      state.adopt(runtime.mergeParsed(catalog, state.records, file));
+      storage.setItem(KEY, JSON.stringify(embedded ? older : newer));
+      state.adopt(
+        runtime.absorbStored(catalog, state.records, storage.getItem(KEY)),
+      );
+      assert.equal(state.records[first.id].notes, notes);
+      assert.equal(state.unsaved, false);
+      state.update(first, { notes: "latest" });
+      state.adopt(runtime.syncStore(storage, KEY, catalog, state.records, NOW));
+      const reopened = runtime.absorbStored(
+        catalog,
+        runtime.mergeParsed(catalog, {}, file),
+        storage.getItem(KEY),
+      );
+      assert.equal(reopened[first.id].notes, "latest");
+      assert.equal(reopened[first.id].updatedAt, "2026-01-16T11:00:00.001Z");
+    }
+  }
+});
+
+test("a save adopts an unseen newer edit, then an explicit import supersedes it", (t) => {
+  t.mock.method(Date, "now", () => Date.parse(NOW));
+  const state = runtime.createDecisionState();
+  const storage = fakeStorage();
+  state.update(first, { notes: "local" });
+  runtime.syncStore(
+    storage,
+    KEY,
+    catalog,
+    {
+      "A-1": record({ notes: "remote", updatedAt: "2026-01-16T11:00:00.000Z" }),
+    },
+    NOW,
+  );
+  state.adopt(runtime.syncStore(storage, KEY, catalog, state.records, NOW));
+  assert.equal(state.records[first.id].notes, "remote");
+  state.acknowledge(state.revision);
+  const incoming = { "A-1": record({ notes: "imported", updatedAt: NOW }) };
+  state.applyImport(
+    runtime.planImport(catalog, state.records, incoming, false),
+    incoming,
+  );
+  assert.equal(state.unsaved, false, "keeping all choices is a no-op");
+  state.applyImport(
+    runtime.planImport(catalog, state.records, incoming, true),
+    incoming,
+  );
+  assert.ok(state.unsaved);
+  const refusing = {
+    ...storage,
+    setItem() {
+      throw new Error("quota");
+    },
+  };
+  assert.throws(
+    () => runtime.syncStore(refusing, KEY, catalog, state.records, NOW),
+    /quota/,
+  );
+  assert.ok(state.unsaved);
+  const saved = runtime.syncStore(storage, KEY, catalog, state.records, NOW);
+  assert.equal(saved[first.id].notes, "imported");
+  assert.equal(saved[first.id].updatedAt, "2026-01-16T11:00:00.001Z");
+});
+
+test("only a copy or save of the current revision clears the leave warning", () => {
+  const state = runtime.createDecisionState();
+  assert.equal(state.unsaved, false);
+  state.update(first, { notes: "one" });
+  const firstCopy = state.revision;
+  state.update(first, { notes: "two" });
+  const secondCopy = state.revision;
+  assert.equal(state.acknowledge(firstCopy), false);
+  assert.ok(state.unsaved);
+  assert.equal(state.acknowledge(secondCopy), true);
+  assert.equal(state.unsaved, false);
+  assert.equal(state.acknowledge(firstCopy), false);
+  assert.equal(
+    state.unsaved,
+    false,
+    "late completion cannot undo a newer save",
+  );
+  state.update(first, { notes: "" });
+  assert.equal(state.acknowledge(secondCopy), false);
+  assert.ok(state.unsaved);
+});
+
 test("two tabs sharing one browser store keep each other's decisions", () => {
   const storage = fakeStorage();
   // Both tabs opened the document before either recorded anything.
