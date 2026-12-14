@@ -474,17 +474,18 @@
       storageWorks = false;
     }
 
+    function draftSnapshot() {
+      return JSON.stringify({
+        drafts,
+        note: roundNote.value,
+        wrapUp: wrapUp.checked,
+      });
+    }
+
     function save() {
       if (!storageWorks) return;
       try {
-        draftStorage().setItem(
-          storageKey,
-          JSON.stringify({
-            drafts,
-            note: roundNote.value,
-            wrapUp: wrapUp.checked,
-          }),
-        );
+        draftStorage().setItem(storageKey, draftSnapshot());
       } catch {
         storageWorks = false;
         say(draftWarning);
@@ -736,15 +737,29 @@
       }
     }
 
+    // The listener accepts one answer. Keep Copy available, but freeze the
+    // answer controls until we know whether this submission was accepted.
+    let editable = true;
+    /** @param {"editing" | "sending" | "copy-only" | "sent"} state */
+    function setSubmissionState(state) {
+      editable = state === "editing" || state === "copy-only";
+      for (const section of Object.values(sections)) section.inert = !editable;
+      roundNote.disabled = !editable;
+      wrapUp.disabled = !editable;
+      sendButton.disabled = state !== "editing";
+    }
+
     async function send() {
       if (sendButton.disabled) return;
-      sendButton.disabled = true;
       if (Date.now() >= config.expiresAt) {
+        setSubmissionState("copy-only");
         warn(
           "The wait for this round has ended. Copy your answers and paste them into the chat.",
         );
         return;
       }
+      setSubmissionState("sending");
+      const submitted = draftSnapshot();
       /** @type {Response | null} */
       let response;
       try {
@@ -761,22 +776,24 @@
         response = null;
       }
       if (!response) {
+        setSubmissionState("copy-only");
         warn(
           "Delivery could not be confirmed. Copy your answers and return to the chat.",
         );
         return;
       }
       if (response.ok) {
+        setSubmissionState("sent");
         warn("");
         try {
-          draftStorage().removeItem(storageKey);
+          if (draftStorage().getItem(storageKey) === submitted)
+            draftStorage().removeItem(storageKey);
         } catch {
           storageWorks = false;
         }
         showSent();
         return;
       }
-      sendButton.disabled = false;
       /** @type {string[]} */
       let problems = [];
       try {
@@ -785,12 +802,14 @@
       } catch {
         problems = [];
       }
+      setSubmissionState("editing");
       warn(
         `These answers were not accepted. ${problems.join(" ") || "Copy your answers and return to the chat."}`,
       );
     }
 
     form.addEventListener("input", (event) => {
+      if (!editable) return;
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
       const section = target.closest("[data-question]");
@@ -808,6 +827,7 @@
     });
     // A typed amount is corrected once the person leaves the field, not under their fingers.
     form.addEventListener("change", (event) => {
+      if (!editable) return;
       const target = event.target;
       if (
         !(target instanceof HTMLInputElement) ||
@@ -820,6 +840,7 @@
       if (question) write(section, question, draftOf(drafts, question));
     });
     form.addEventListener("click", (event) => {
+      if (!editable) return;
       const target = event.target;
       const button =
         target instanceof Element

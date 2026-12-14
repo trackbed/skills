@@ -9,6 +9,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const vm = require("node:vm");
 
 const RUNTIME = path.join(
   __dirname,
@@ -239,3 +240,187 @@ test("what comes back out of storage is trusted for nothing", () => {
 function idOf(entry) {
   return entry.id;
 }
+
+// Boot the real listeners with just an allocation question and the send panel.
+function roundPage(mode = "live", expiresAt = Date.now() + 60000) {
+  class Control {
+    value = "";
+    checked = false;
+    disabled = false;
+    inert = false;
+    hidden = false;
+    textContent = "";
+    /** @type {Record<string, string>} */
+    dataset = {};
+    /** @type {Record<string, (event: unknown) => void>} */
+    listeners = {};
+    /** @param {string} name @param {(event: unknown) => void} listener */
+    addEventListener(name, listener) {
+      this.listeners[name] = listener;
+    }
+    /** @param {string} selector @returns {Control} */
+    querySelector(selector) {
+      return field(selector);
+    }
+    /** @param {string} selector @returns {Control[]} */
+    querySelectorAll(selector) {
+      return ["[data-question]", "[data-view]", "[data-copy]"].includes(
+        selector,
+      )
+        ? [field(selector)]
+        : [];
+    }
+    /** @param {string} selector @returns {Control | null} */
+    closest(selector) {
+      if (!this.dataset.step) return null;
+      return selector === "[data-move], [data-step]" ? this : field(selector);
+    }
+    focus() {}
+  }
+  /** @type {Record<string, Control>} */
+  const controls = {};
+  /** @param {string} selector */
+  function field(selector) {
+    return (controls[selector] ??= new Control());
+  }
+  field("#trackbed-interview-round").textContent = JSON.stringify({
+    ...catalog,
+    questions: [question("effort")],
+  });
+  field("#trackbed-interview-config").textContent = JSON.stringify({
+    mode,
+    expiresAt,
+  });
+  const section = field("[data-question]");
+  section.dataset.question = "effort";
+  field("[data-item]").dataset.item = "flow";
+  field("[data-step]").dataset.step = "1";
+  field("[data-view]").dataset.view = "ask";
+  const storage = new Map();
+  const store = {
+    getItem: storage.get.bind(storage),
+    setItem: storage.set.bind(storage),
+    removeItem: storage.delete.bind(storage),
+  };
+  /** @type {string[]} */
+  const copies = [];
+  /** @type {string[]} */
+  const requests = [];
+  /** @type {(response: unknown) => void} */
+  let respond = () => assert.fail("no request");
+  vm.runInNewContext(fs.readFileSync(RUNTIME, "utf8"), {
+    document: Object.assign(new Control(), {
+      documentElement: { classList: { replace() {} } },
+    }),
+    window: { scrollTo() {}, setTimeout() {} },
+    Element: Control,
+    HTMLElement: Control,
+    HTMLFormElement: Control,
+    HTMLInputElement: Control,
+    HTMLTextAreaElement: Control,
+    HTMLButtonElement: Control,
+    HTMLDialogElement: Control,
+    sessionStorage: store,
+    localStorage: store,
+    navigator: { clipboard: { writeText: copies.push.bind(copies) } },
+    /** @param {string} url @param {{body: string}} options */
+    fetch(url, options) {
+      assert.equal(url, "/answers");
+      requests.push(options.body);
+      return new Promise((resolve) => {
+        respond = resolve;
+      });
+    },
+  });
+  const form = field("[data-form]").listeners;
+  const note = field("[data-round-note]");
+  note.value = "first";
+  form.input({ target: note });
+  return {
+    section,
+    note,
+    wrap: field("[data-wrap-up]"),
+    send: field("[data-send]"),
+    field,
+    storage,
+    copies,
+    requests,
+    form,
+    submit: () => form.submit({ preventDefault() {} }),
+    /** @param {unknown} response */
+    async finish(response) {
+      respond(response);
+      await new Promise((resolve) => setImmediate(resolve));
+    },
+  };
+}
+
+test("a delayed success freezes the submitted answers and clears only that draft", async () => {
+  for (const replace of [false, true]) {
+    const page = roundPage();
+    const [[key, original]] = page.storage;
+    page.submit();
+    page.submit();
+    assert.equal(page.requests.length, 1);
+    assert.equal(JSON.parse(page.requests[0]).note, "first");
+    assert.ok(
+      page.section.inert &&
+        page.note.disabled &&
+        page.wrap.disabled &&
+        page.send.disabled,
+    );
+    page.note.value = "late input";
+    page.form.input({ target: page.note });
+    page.form.input({ target: page.wrap });
+    page.form.click({ target: page.field("[data-step]") });
+    assert.equal(page.storage.get(key), original);
+    if (replace) page.storage.set(key, "another draft");
+    await page.finish({ ok: true });
+    assert.equal(page.storage.get(key), replace ? "another draft" : undefined);
+    assert.equal(page.field("[data-view]").hidden, true);
+    page.submit();
+    assert.equal(page.requests.length, 1);
+  }
+});
+
+test("rejection allows retry, expiry and unknown delivery leave an editable copy, offline only copies", async () => {
+  for (const outcome of ["rejected", "expired", "unknown", "offline"]) {
+    const offline = outcome === "offline";
+    const page = roundPage(
+      offline ? "offline" : "live",
+      outcome === "expired" ? 0 : undefined,
+    );
+    page.submit();
+    if (outcome === "rejected")
+      await page.finish({ ok: false, json: () => ({ problems: ["retry"] }) });
+    if (outcome === "unknown") await page.finish(null);
+    assert.equal(
+      page.requests.length,
+      offline || outcome === "expired" ? 0 : 1,
+    );
+    assert.equal(
+      page.send.disabled,
+      outcome === "expired" || outcome === "unknown",
+    );
+    assert.ok(
+      !page.section.inert && !page.note.disabled && !page.wrap.disabled,
+    );
+    page.note.value = "revised";
+    page.form.input({ target: page.note });
+    assert.equal(JSON.parse([...page.storage.values()][0]).note, "revised");
+    if (offline) page.submit();
+    else page.field("[data-copy]").listeners.click({});
+    assert.equal(JSON.parse(page.copies.at(-1) ?? "").note, "revised");
+    if (outcome === "rejected") {
+      page.form.click({ target: page.field("[data-step]") });
+      assert.equal(
+        JSON.parse([...page.storage.values()][0]).drafts.effort.amounts.flow,
+        5,
+      );
+      page.submit();
+      assert.equal(JSON.parse(page.requests[1]).note, "revised");
+      await page.finish({ ok: true });
+      assert.equal(page.storage.size, 0);
+    }
+  }
+});
