@@ -47,6 +47,7 @@ from queue_common import (  # noqa: E402
     search,
     superseded_runs,
 )
+from git_operations import git_operations  # noqa: E402
 from json_values import (  # noqa: E402
     JsonObject,
     JsonShapeError,
@@ -90,7 +91,6 @@ STATES = (
 SHAPE_UP_STATES = frozenset({"conflicts", "ci-failing", "ai-feedback", "behind"})
 OWNERS = ("author", "run", "wait", "none")
 READY_MERGE_STATES = frozenset({"CLEAN", "HAS_HOOKS", "UNSTABLE"})
-OPERATION_MARKERS = ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG")
 
 SEARCH_FRAGMENT = "fragment PR on PullRequest { number title url state mergedAt closedAt repository { nameWithOwner } }"
 
@@ -310,11 +310,11 @@ def git_dir(path: str) -> Path | None:
 
 
 def worktree_reason(path: str, head: str) -> str | None:
-    directory = git_dir(path)
-    if directory is None:
+    try:
+        if git_operations(Path(path)):
+            return "operation in progress"
+    except ValueError:
         return "worktree unavailable"
-    if any((directory / marker).exists() for marker in OPERATION_MARKERS):
-        return "operation in progress"
     status = run(
         ["git", "-C", path, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"],
         LOCAL_TIMEOUT,
