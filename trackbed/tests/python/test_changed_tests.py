@@ -267,6 +267,20 @@ class ChangedFilesTests(unittest.TestCase):
             ],
         )
 
+    def test_opposing_index_and_worktree_changes_count_once_in_both_modes(self) -> None:
+        path = self.repo / "same.txt"
+        original = path.read_bytes()
+        path.write_text("only in the index\n", encoding="utf-8")
+        git(self.repo, "add", path.name)
+        path.write_bytes(original)
+        for base, resolved in (("main", True), ("missing", False)):
+            for specs in (None, ["*.txt"]):
+                with self.subTest(base=base, specs=specs):
+                    self.assertEqual(
+                        changed_tests.changed_files(base, self.repo, format_pathspecs=specs),
+                        ([path.name], resolved),
+                    )
+
     def test_changes_on_the_base_after_the_branch_point_do_not_count(self) -> None:
         git(self.repo, "checkout", "-q", "main")
         (self.repo / "same.txt").write_text("changed on main\n", encoding="utf-8")

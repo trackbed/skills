@@ -76,9 +76,12 @@ def changed_files(
     diff_option = "--no-renames" if format_pathspecs is None else "--diff-filter=ACMR"
     pathspecs = ("--", *(format_pathspecs or ()))
     paths: set[str] = set()
+    # An unstaged edit can undo a staged one. A single diff against HEAD misses both.
+    comparisons = [("--cached",), ()]
     if committed_diff:
-        paths.update(git_paths(repo_root, "diff", "--name-only", "-z", diff_option, *committed_diff, *pathspecs))
-    paths.update(git_paths(repo_root, "diff", "--name-only", "-z", diff_option, "HEAD", *pathspecs))
+        comparisons.append(committed_diff)
+    for comparison in comparisons:
+        paths.update(git_paths(repo_root, "diff", "--name-only", "-z", diff_option, *comparison, *pathspecs))
     paths.update(git_paths(repo_root, "ls-files", "-z", "--others", "--exclude-standard", *pathspecs))
     if format_pathspecs is not None:
         paths = {path for path in paths if (repo_root / path).exists()}
