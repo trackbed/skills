@@ -100,6 +100,15 @@ class SelectSuitesTests(Fixture):
             sorted(suites), ["plugin/tests/pr-create-guidance.bats", "plugin/tests/python/test_pr_create_preflight.py"]
         )
 
+    def test_shared_and_skill_changes_select_one_suite_with_both_reasons(self) -> None:
+        shared = "plugin/shared/git/references/commit.md"
+        unrelated = "plugin/shared/other/references/commit.md"
+        suite = "plugin/tests/pr-create-guidance.bats"
+        inventory = {**INVENTORY, "shared_suites": {shared: [suite]}}
+        suites, unmapped = changed_tests.select_suites([shared, SKILL, unrelated], inventory, self.repo, "plugin")
+        self.assertEqual(suites[suite], [f"{shared} (shared resource)", f"{SKILL} (skill contract)"])
+        self.assertEqual(unmapped, [unrelated])
+
     def test_a_mapped_source_selects_its_contract_suites_and_name_matched_unit_tests(self) -> None:
         suites, unmapped = self.select("plugin/scripts/risk-signals.py", "plugin/scripts/check.js")
         self.assertEqual(
@@ -365,6 +374,21 @@ class MainTests(Fixture):
 
 
 class RepositoryInventoryTests(unittest.TestCase):
+    def test_shared_references_select_their_guidance_suites_on_their_own(self) -> None:
+        root = SCRIPT_PATH.parents[1]
+        inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
+        for reference, suite in (
+            ("agents/references/resumable-fanout.md", "codebase-audit-guidance.bats"),
+            ("architecture/references/architecture-language.md", "module-design-guidance.bats"),
+            ("findings/references/breakdown-ready-findings.md", "codebase-audit-guidance.bats"),
+        ):
+            with self.subTest(reference=reference):
+                path = f"{root.name}/shared/{reference}"
+                self.assertTrue((root.parent / path).is_file())
+                suites, unmapped = changed_tests.select_suites([path], inventory, root.parent, root.name)
+                self.assertEqual(list(suites), [f"{root.name}/tests/{suite}"])
+                self.assertEqual(unmapped, [])
+
     def test_every_measured_source_selects_a_suite_and_each_pattern_matches(self) -> None:
         root = SCRIPT_PATH.parents[1]
         inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))

@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from interview_ui_figures import inline, render_figures
+from interview_ui_round import InterviewRound, Progress
 from inline_page import csp_meta_tag, csp_policy, escape_html as esc, json_script
 
 LIVE = "live"
@@ -228,7 +229,7 @@ def render_question(question: dict[str, Any], number: int) -> str:
     )
 
 
-def _progress(progress: Optional[dict[str, Any]]) -> str:
+def _progress(progress: Optional[Progress]) -> str:
     if progress is None:
         return ""
     target = progress["target"]
@@ -256,7 +257,7 @@ def _progress(progress: Optional[dict[str, Any]]) -> str:
     )
 
 
-def catalog_of(round_: dict[str, Any]) -> dict[str, Any]:
+def catalog_of(round_: InterviewRound) -> dict[str, Any]:
     """What the runtime needs to know about the round: its identity and each question's shape."""
     questions: list[dict[str, Any]] = []
     for question in round_["questions"]:
@@ -287,7 +288,7 @@ def catalog_of(round_: dict[str, Any]) -> dict[str, Any]:
 
 
 def render_page(
-    round_: dict[str, Any], css: str, script: str, *, mode: str, key: str = "", expires_at: int = 0
+    round_: InterviewRound, css: str, script: str, *, mode: str, key: str = "", expires_at: int = 0
 ) -> tuple[str, str]:
     session = round_["session"]
     number = round_["number"]

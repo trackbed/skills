@@ -18,12 +18,13 @@ from interview_ui_round import (
     NEXT,
     SCHEMA_VERSION,
     STATUSES,
+    InterviewRound,
     check_value,
     ids_of,
 )
 
 
-def read_answers(round_: dict[str, Any], raw: Any) -> tuple[Optional[dict[str, Any]], list[str]]:
+def read_answers(round_: InterviewRound, raw: Any) -> tuple[Optional[dict[str, Any]], list[str]]:
     """The answers to `round_` as a checked dictionary, or the problems that make them unusable."""
     problems = Problems()
     if not isinstance(raw, dict):
@@ -115,7 +116,7 @@ def _in_words(question: dict[str, Any], value: dict[str, Any]) -> str:
     return str(value["text"])
 
 
-def describe_answers(round_: dict[str, Any], answers: dict[str, Any]) -> dict[str, Any]:
+def describe_answers(round_: InterviewRound, answers: dict[str, Any]) -> dict[str, Any]:
     """Checked answers with each one spelled out, for the interviewer to read."""
     by_id = {entry["id"]: entry for entry in answers["answers"]}
     described: list[dict[str, Any]] = []

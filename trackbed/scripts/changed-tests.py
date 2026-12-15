@@ -139,6 +139,7 @@ def select_suites(
         else:
             skill = skill_of(path, plugin)
             candidates = [(suite, "skill contract") for suite in covering.get(skill or "", [])]
+            candidates += [(suite, "shared resource") for suite in inventory.get("shared_suites", {}).get(path, [])]
             candidates += [(suite, "contract_only") for suite in source_suites.get(path, [])]
             if path in measured:
                 for suite, patterns in inventory.get("measured_suites", {}).items():

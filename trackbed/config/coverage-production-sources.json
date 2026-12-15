@@ -297,9 +297,6 @@
       "trackbed/skills/session:automate-repeats/scripts/session_output.py": [
         "trackbed/tests/session-search-scripts.bats"
       ]
-    },
-    "measured_floors": {
-      "trackbed/scripts/lint_skill_contracts/checks/hooks_json.py": 5
     }
   },
   "shell": {
@@ -642,6 +639,7 @@
     "trackbed/tests/python/test_lint_skill_contract_inputs.py": [
       "trackbed/scripts/lint_skill_contracts/catalog.py",
       "trackbed/scripts/lint_skill_contracts/checks/basic.py",
+      "trackbed/scripts/lint_skill_contracts/checks/hooks_json.py",
       "trackbed/scripts/lint_skill_contracts/readme.py",
       "trackbed/scripts/lint_skill_contracts/schema.py"
     ],
@@ -677,6 +675,17 @@
     ],
     "trackbed/tests/python/test_visual_report.py": [
       "trackbed/scripts/lib/inline_page.py"
+    ]
+  },
+  "shared_suites": {
+    "trackbed/shared/agents/references/resumable-fanout.md": [
+      "trackbed/tests/codebase-audit-guidance.bats"
+    ],
+    "trackbed/shared/architecture/references/architecture-language.md": [
+      "trackbed/tests/module-design-guidance.bats"
+    ],
+    "trackbed/shared/findings/references/breakdown-ready-findings.md": [
+      "trackbed/tests/codebase-audit-guidance.bats"
     ]
   },
   "skill_contract_exceptions": [

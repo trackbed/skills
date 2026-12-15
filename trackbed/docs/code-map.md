@@ -13,7 +13,7 @@ Source paths in this map are relative to the repository root unless the entry na
 | Bats | `make -C trackbed test-bats` | `make -C trackbed test-bats-file BATS_TEST_FILE=tests/<name>.bats` |
 | Converter | `make -C trackbed test-convert` (Node converter contracts plus Bats CLI smoke) | `make -C trackbed test-node-file NODE_TEST_FILE=tests/node/converter-core.test.js` (also `converter-build.test.js`, `converter-integration.test.js`, `codex-cli.test.js`, or `codex-hook-compat.test.js`) or `make -C trackbed test-bats-file BATS_TEST_FILE=tests/convert-plugin.bats` |
 
-To run every suite mapped to the files changed on your branch or in your working tree, use `make -C trackbed test-changed`. It applies the [skill contract lookup](#skill-contract-lookup), the `contract_only` maps, focused suites for measured sources, and name matching for unit tests, then lists the changed files it could not map; the rules are in [development.md](development.md#running-tests).
+To run every suite mapped to the files changed on your branch or in your working tree, use `make -C trackbed test-changed`. It applies the [skill contract lookup](#skill-contract-lookup), exact `shared_suites` and `contract_only` mappings, focused suites for measured sources, and name matching for unit tests, then lists the changed files it could not map; the rules are in [development.md](development.md#running-tests).
 
 ## Source to Test Map
 

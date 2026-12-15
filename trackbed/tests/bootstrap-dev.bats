@@ -229,7 +229,7 @@ SH
 
 @test "Node dependency check accepts type declarations without a runtime entry point" {
 	local node_bin dependency
-	node_bin="$(command -v node)"
+	node_bin="$(node -p 'process.execPath')"
 	write_check_tools
 	ln -sf "$node_bin" "$TEST_BIN/node"
 	for dependency in @ianvs/prettier-plugin-sort-imports prettier prettier-plugin-packagejson prettier-plugin-sh typescript yaml; do

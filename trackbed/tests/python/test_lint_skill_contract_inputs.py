@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 import runpy
 import subprocess
 import sys
@@ -56,6 +55,31 @@ class RegistrySectionTest(unittest.TestCase):
             schema={},
         )
         self.assertEqual(run_checks(context).failures, [f"{key} must be an object" for key in context.registry])
+
+
+class HookManifestTest(unittest.TestCase):
+    def test_registry_checks_nested_hooks_and_identifies_the_failing_entry(self) -> None:
+        command = {"type": "command", "command": "echo ok"}
+        valid = {"matcher": "Bash", "hooks": [command]}
+        label = "hooks json: hooks.json PreToolUse[2]"
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            path = root / "hooks.json"
+            context = LintContext(root=root, registry={"hooks_json": {"path": path.name}}, schema={})
+            for entry, expected in (
+                (valid, []),
+                ({"hooks": [command]}, [f"{label} must define a string matcher"]),
+                ({**valid, "matcher": " "}, [f"{label} must define a non-empty matcher"]),
+                ({**valid, "hooks": []}, [f"{label} must define a non-empty hooks list"]),
+                (
+                    {**valid, "hooks": [command, {**command, "type": "unknown"}]},
+                    [f"{label}.hooks[2] has unsupported type 'unknown'; expected one of ['command']"],
+                ),
+            ):
+                with self.subTest(entry=entry):
+                    manifest = {"hooks": {"PreToolUse": [valid, entry]}}
+                    path.write_text(json.dumps(manifest), encoding="utf-8")
+                    self.assertEqual(run_checks(context).failures, expected)
 
 
 class ReadmeSkillSyncInputsTest(unittest.TestCase):
@@ -580,22 +604,16 @@ class JsonObjectLoaderTest(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stderr)
             self.assertIn("registry must be a JSON object; received array.", result.stderr)
 
-    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "cannot deny read access while running as root")
     def test_unreadable_file_raises_systemexit_with_path_context(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            path = Path(tmp_dir) / "registry.yaml"
-            path.write_text("{}", encoding="utf-8")
-            path.chmod(0o000)
-            try:
-                with self.assertRaises(SystemExit) as ctx:
-                    load_json_object(path, "registry")
-            finally:
-                path.chmod(0o644)
+        path = Path("config/registry.yaml")
+        with patch.object(Path, "read_text", side_effect=PermissionError("permission denied")):
+            with self.assertRaises(SystemExit) as ctx:
+                load_json_object(path, "registry")
 
-            message = str(ctx.exception)
-
+        message = str(ctx.exception)
         self.assertIn(str(path), message)
         self.assertIn("cannot read registry", message)
+        self.assertIn("permission denied", message)
 
 
 class DefaultContractSchemaTest(unittest.TestCase):

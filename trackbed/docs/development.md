@@ -89,7 +89,12 @@ The copied-Makefile regression fixture was exercised with Node 20.20.2 and the d
 
 Bats exercises shell integration behavior, so `coverage` reports its complete top-level `tests/*.bats` file/test inventory as a contract proxy rather than claiming line coverage.
 
-Production sources are registered in `trackbed/config/coverage-production-sources.json`. The `coverage` target reconciles that inventory with executable JavaScript, Python, and shell files under the plugin's `evals/`, `hooks/`, and `scripts/` directories. It also discovers JavaScript and shell files in plugin skill-local `scripts/` and `assets/` directories, plus executable files in repository-maintenance skill-local `scripts/` directories under `.agents/skills/`.
+Register production sources in [the coverage inventory](../config/coverage-production-sources.json). The `coverage` target uses [`discover_sources`](../scripts/coverage-gate.py) to match paths and extensions, regardless of executable permissions:
+
+- JavaScript, Python and shell (`.js`, `.py`, `.sh`) under `trackbed/evals/`, `trackbed/hooks/`, `trackbed/scripts/` and the `scripts/` directories of both shipped and repository-maintenance skills (`trackbed/skills/` and `.agents/skills/`).
+- JavaScript and shell in shipped skills' `assets/` directories, plus JavaScript in `trackbed/shared/` asset directories.
+
+Discovery skips symlinks, Python `test_*.py` files and `__init__.py`.
 
 Put JavaScript and Python files in `measured` when the native coverage report includes them consistently across supported runtimes; otherwise put them in `contract_only` and map each source to one or more top-level `trackbed/tests/*.bats` contracts. A contract-only source may still appear incidentally in a native report, but the coverage gate does not require it there or include its Python result in the measured aggregate. Vendored JavaScript assets that are intentionally outside coverage may instead be registered in `javascript.excluded` with a non-empty rationale. Shell sources, including skill assets, use `contract_only`. The Bats runner does not recurse into nested test directories, so mapped contracts must be top-level files. Update the inventory whenever a production source is added, moved, removed, or changes coverage mode.
 
@@ -99,6 +104,7 @@ The optional `python.measured_floors` map records accepted debt against the per-
 
 - A top-level `tests/*.bats` suite, a `tests/node/*.test.js` or `tests/python/test_*.py` file, or a maintenance-skill `test_*.py` selects itself.
 - A file anywhere in a skill directory selects the suites that read that skill, as the [skill contract lookup](code-map.md#skill-contract-lookup) derives them.
+- A shared Markdown file selects the suites listed for its exact repository-relative path in `shared_suites` in the coverage inventory. Add a mapping when a suite checks that reference directly. This selects tests without counting prose as executable coverage.
 - A source in a `contract_only` map selects its Bats contracts.
 - A measured Python or JavaScript source also selects the suites whose `measured_suites` patterns match its repository-relative path in [the coverage inventory](../config/coverage-production-sources.json). These case-sensitive patterns use Python's `fnmatchcase`, so `*` includes subdirectories. Add a mapping when the skill and filename rules miss a measured source. Each suite runs once even if multiple rules match.
 - A JavaScript or Python source in the plugin or a maintenance skill also selects the unit test that shares its name: `tests/node/<name>.test.js` for JavaScript, `tests/python/test_<name>.py` for Python with hyphens read as underscores, and for a maintenance-skill script, `test_<name>.py` beside it.
