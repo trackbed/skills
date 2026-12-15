@@ -12,6 +12,7 @@
       "trackbed/evals/skill-review/run-live-eval.js",
       "trackbed/evals/skill-review/scorer.js",
       "trackbed/scripts/convert-plugin/ask-user-question-parser.js",
+      "trackbed/scripts/convert-plugin/capture-command.js",
       "trackbed/scripts/convert-plugin/codex-cli.js",
       "trackbed/scripts/convert-plugin/codex-markdown-resources.js",
       "trackbed/scripts/convert-plugin/codex-plugin-builder.js",
@@ -572,6 +573,9 @@
       "trackbed/evals/skill-review/live-predict.js",
       "trackbed/evals/skill-review/review-profile.js"
     ],
+    "trackbed/tests/node/codex-cli.test.js": [
+      "trackbed/scripts/convert-plugin/capture-command.js"
+    ],
     "trackbed/tests/node/converter-build.test.js": [
       "trackbed/scripts/convert-plugin/codex-markdown-resources.js",
       "trackbed/scripts/convert-plugin/codex-plugin-builder.js",
@@ -579,6 +583,7 @@
     ],
     "trackbed/tests/node/converter-core.test.js": [
       "trackbed/scripts/convert-plugin/ask-user-question-parser.js",
+      "trackbed/scripts/convert-plugin/capture-command.js",
       "trackbed/scripts/convert-plugin/codex-transformer.js",
       "trackbed/scripts/convert-plugin/filesystem.js",
       "trackbed/scripts/convert-plugin/frontmatter-manifest.js",
@@ -592,12 +597,19 @@
       "trackbed/evals/skill-review/live-predict.js",
       "trackbed/evals/skill-review/review-profile.js"
     ],
+    "trackbed/tests/node/skill-usage-cost.test.js": [
+      "trackbed/scripts/lib/skill-usage-input.js"
+    ],
+    "trackbed/tests/node/skill-usage-decision-requests.test.js": [
+      "trackbed/scripts/lib/skill-usage-input.js"
+    ],
     "trackbed/tests/node/skill-usage.test.js": [
       "trackbed/scripts/lib/skill-usage-input.js",
       "trackbed/scripts/lib/skill-usage-report.js",
       "trackbed/scripts/lib/skill-usage-scan.js"
     ],
     "trackbed/tests/python/test_author_queue.py": [
+      "trackbed/scripts/lib/git_operations.py",
       "trackbed/scripts/lib/pr_checks.py",
       "trackbed/scripts/lib/review_threads.py"
     ],

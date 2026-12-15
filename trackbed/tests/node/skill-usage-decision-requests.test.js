@@ -716,6 +716,7 @@ test("scanRunTranscript reports skipped lines and returns null without a readabl
       yield { line: '{"type":"assistant", broken', overlong: false };
       yield { line: null, overlong: true };
       yield { line: '{"type":"cost-state"}', overlong: false };
+      if (file === "interrupted") throw new Error("read interrupted");
     },
     /** @param {string} _file @param {number} count @param {string} reason */
     skipped: (_file, count, reason) => {
@@ -735,6 +736,21 @@ test("scanRunTranscript reports skipped lines and returns null without a readabl
   assert.equal(await scanRunTranscript("missing", ISSUE_TO_PR, deps), null);
   assert.equal(await scanRunTranscript(undefined, ISSUE_TO_PR, deps), null);
   assert.equal(failures, 1);
+
+  skipped.length = 0;
+  assert.equal(await scanRunTranscript("interrupted", ISSUE_TO_PR, deps), null);
+  assert.deepEqual(skipped, ["1 overlong JSONL", "1 malformed JSONL"]);
+  assert.equal(failures, 2);
+  await assert.rejects(
+    scanRunTranscript("present", ISSUE_TO_PR, {
+      ...deps,
+      promptSkills() {
+        throw new Error("prompt scanner failed");
+      },
+    }),
+    /prompt scanner failed/,
+  );
+  assert.equal(failures, 2);
 });
 
 test("buildDecisionRows aggregates per workflow in report order", () => {

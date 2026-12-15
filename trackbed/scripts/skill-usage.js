@@ -789,9 +789,7 @@ async function cost(parsed) {
   const costReport = require("./lib/skill-usage-cost");
   const {
     createDiagnostics,
-    readBoundedLines,
-    recordReadFailure,
-    recordSkippedLines,
+    transcriptInputs,
   } = require("./lib/skill-usage-input");
   const file = usageFile(parsed);
   const since = parseSince(parsed.since);
@@ -812,13 +810,7 @@ async function cost(parsed) {
     !parsed.file && !configuredUsageFile(),
   );
 
-  /** @type {import("./lib/skill-usage-cost").CostDeps} */
-  const deps = {
-    readLines: readBoundedLines,
-    skipped: (input, count, reason) =>
-      recordSkippedLines(diagnostics, input, count, reason),
-    readFailure: (input, error) => recordReadFailure(diagnostics, input, error),
-  };
+  const deps = transcriptInputs(diagnostics);
   const transcripts = await costReport.indexTranscripts(projectsDir, deps);
   const summaries = [];
   for (const { sessionId, entrySkill } of sessions.entries(since)) {
@@ -843,9 +835,7 @@ async function decisions(parsed) {
   const { indexTranscripts } = require("./lib/skill-usage-cost");
   const {
     createDiagnostics,
-    readBoundedLines,
-    recordReadFailure,
-    recordSkippedLines,
+    transcriptInputs,
   } = require("./lib/skill-usage-input");
   const file = usageFile(parsed);
   const filters = {
@@ -871,10 +861,7 @@ async function decisions(parsed) {
 
   /** @type {import("./lib/skill-usage-decision-requests").DecisionDeps} */
   const deps = {
-    readLines: readBoundedLines,
-    skipped: (input, count, reason) =>
-      recordSkippedLines(diagnostics, input, count, reason),
-    readFailure: (input, error) => recordReadFailure(diagnostics, input, error),
+    ...transcriptInputs(diagnostics),
     promptSkills: extractSlashSkillNames,
     stripHostInstructions: stripConductorInstructions,
   };

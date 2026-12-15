@@ -175,6 +175,26 @@ test("register fails clearly when Codex is missing, refuses the install, or inst
   });
 });
 
+test("registration reports a signal and the last complete line of Codex output", async () => {
+  await withTempDir(async (root) => {
+    const codexPlugin = fixtureCodexPluginPackage();
+    const codexHome = path.join(root, "home");
+    const marketplaceRoot = await createMarketplace(root, codexPlugin);
+    const codex = path.join(root, "codex");
+    await writeFile(
+      codex,
+      "#!/bin/sh\nprintf 'progress\\nstop \\342'\nprintf '\\234\\223\\n'\nkill -TERM $$\n",
+    );
+    await fs.chmod(codex, 0o755);
+    await assert.rejects(
+      withEnv({ PATH: root }, () =>
+        registerCodexPlugin({ codexHome, codexPlugin, marketplaceRoot }),
+      ),
+      /codex plugin marketplace add failed \(exit signal\): stop ✓$/,
+    );
+  });
+});
+
 test("unregister removes the plugin and marketplace and propagates failures", async () => {
   await withTempDir(async (root) => {
     const codexHome = path.join(root, "codex-home");

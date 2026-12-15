@@ -313,6 +313,11 @@
     } catch {
       return records;
     }
+    return mergeParsed(catalog, records, parsed);
+  }
+
+  /** @param {Catalog} catalog @param {Records} records @param {Parsed} parsed */
+  function mergeParsed(catalog, records, parsed) {
     const merged = mergeNewest(records, parsed.records, parsed.cleared);
     for (const item of catalog.items) {
       const time = parsed.cleared[item.id];
@@ -395,6 +400,60 @@
       delete next.earlier;
     }
     return next;
+  }
+
+  // Timestamps order records across tabs. Revisions identify local changes
+  // that a save or a potentially slow clipboard write actually covered.
+  function createDecisionState() {
+    /** @type {Records} */
+    let records = Object.create(null);
+    let lastStamp = 0;
+    let revision = 0;
+    let savedRevision = 0;
+
+    function editStamp() {
+      revision += 1;
+      lastStamp = Math.max(Date.now(), lastStamp + 1);
+      return new Date(lastStamp).toISOString();
+    }
+
+    return {
+      get records() {
+        return records;
+      },
+      get revision() {
+        return revision;
+      },
+      get unsaved() {
+        return revision !== savedRevision;
+      },
+      /** @param {Records} next */
+      adopt(next) {
+        records = next;
+        for (const { updatedAt } of Object.values(records))
+          if (updatedAt) lastStamp = Math.max(lastStamp, Date.parse(updatedAt));
+      },
+      /** @param {ItemInfo} item @param {Change} change */
+      update(item, change) {
+        records[item.id] = applyChange(
+          item,
+          records[item.id] ?? emptyRecord(item),
+          change,
+          editStamp(),
+        );
+      },
+      /** @param {ImportPlan} plan @param {Records} incoming */
+      applyImport(plan, incoming) {
+        for (const id of plan.apply)
+          records[id] = { ...incoming[id], updatedAt: editStamp() };
+      },
+      /** @param {number} snapshot */
+      acknowledge(snapshot) {
+        if (snapshot !== revision) return false;
+        savedRevision = snapshot;
+        return true;
+      },
+    };
   }
 
   /** @param {Catalog} catalog @param {Records} records */
@@ -483,10 +542,12 @@
     choiceAllowed,
     choiceLabel,
     countStatuses,
+    createDecisionState,
     emptyRecord,
     extractState,
     hasContent,
     matchesRecommendation,
+    mergeParsed,
     mergeNewest,
     needsReview,
     parsePayload,
@@ -552,11 +613,8 @@
     const message = need(document, "[data-message]", HTMLElement);
     const baseTitle = document.title;
 
-    /** @type {Records} */
-    let records = Object.create(null);
+    const state = createDecisionState();
     let storageWorks = true;
-    let unsaved = false;
-    let lastStamp = 0;
     /** @type {number | undefined} */
     let saveTimer;
     /** @type {number | undefined} */
@@ -566,12 +624,7 @@
     document.documentElement.classList.replace("no-js", "js");
 
     /** @param {ItemInfo} item */
-    const recordOf = (item) => records[item.id] ?? emptyRecord(item);
-
-    function stamp() {
-      lastStamp = Math.max(Date.now(), lastStamp + 1);
-      return new Date(lastStamp).toISOString();
-    }
+    const recordOf = (item) => state.records[item.id] ?? emptyRecord(item);
 
     /** @param {string} text @param {boolean} [failed] */
     function saveStatus(text, failed) {
@@ -599,16 +652,19 @@
       window.clearTimeout(saveTimer);
       saveTimer = undefined;
       try {
-        records = syncStore(
-          localStorage,
-          storageKey,
-          catalog,
-          records,
-          new Date().toISOString(),
+        const snapshot = state.revision;
+        state.adopt(
+          syncStore(
+            localStorage,
+            storageKey,
+            catalog,
+            state.records,
+            new Date().toISOString(),
+          ),
         );
         render();
         storageWorks = true;
-        unsaved = false;
+        state.acknowledge(snapshot);
         const time = new Date().toLocaleTimeString([], {
           hour: "2-digit",
           minute: "2-digit",
@@ -634,7 +690,7 @@
     }
 
     function render() {
-      const counts = countStatuses(catalog, records);
+      const counts = countStatuses(catalog, state.records);
       for (const item of catalog.items) {
         const record = recordOf(item);
         const review = needsReview(item, record);
@@ -758,8 +814,7 @@
     function update(id, change, typing) {
       const item = byId.get(id);
       if (!item) return;
-      records[id] = applyChange(item, recordOf(item), change, stamp());
-      unsaved = true;
+      state.update(item, change);
       render();
       window.clearTimeout(saveTimer);
       if (typing && storageWorks) {
@@ -1087,7 +1142,9 @@
       if (!(root instanceof HTMLElement)) return undefined;
       // The copy opens the way a new document does; only the choices differ.
       need(root, "#trackbed-decisions-state", HTMLScriptElement).textContent =
-        safeJson(buildPayload(catalog, records, new Date().toISOString()));
+        safeJson(
+          buildPayload(catalog, state.records, new Date().toISOString()),
+        );
       root.classList.replace("js", "no-js");
       for (const node of all(root, "[data-view], [data-item]", HTMLElement))
         node.hidden = false;
@@ -1102,12 +1159,13 @@
     function saveCopy() {
       const page = pageWithChoices();
       if (page === undefined) return;
+      const snapshot = state.revision;
       download(
         page,
         "text/html;charset=utf-8",
         `${catalog.documentId}-with-choices.html`,
       );
-      unsaved = false;
+      state.acknowledge(snapshot);
       announce(
         "Downloading a copy of this document with your choices and notes inside it. Open that file to carry on from it.",
       );
@@ -1118,6 +1176,7 @@
     async function copyPage() {
       const page = pageWithChoices();
       if (page === undefined) return;
+      const snapshot = state.revision;
       try {
         await navigator.clipboard.writeText(page);
       } catch {
@@ -1127,7 +1186,12 @@
         );
         return;
       }
-      unsaved = false;
+      if (!state.acknowledge(snapshot)) {
+        announce(
+          "Copied an earlier version. Copy again to include your latest changes.",
+        );
+        return;
+      }
       announce(
         "Copied this document with your choices and notes inside it. Paste it to the agent, or into a file to keep it.",
       );
@@ -1139,9 +1203,10 @@
       "click",
       () => {
         persist();
+        const snapshot = state.revision;
         const payload = buildPayload(
           catalog,
-          records,
+          state.records,
           new Date().toISOString(),
         );
         download(
@@ -1149,7 +1214,7 @@
           "application/json;charset=utf-8",
           `${catalog.documentId}-choices.json`,
         );
-        unsaved = false;
+        state.acknowledge(snapshot);
         announce(
           "Downloading your choices and notes as a JSON file. Hand it to the agent, or import it here later.",
         );
@@ -1179,7 +1244,7 @@
       if (!pending) return;
       const plan = planImport(
         catalog,
-        records,
+        state.records,
         pending.records,
         importReplace.checked,
       );
@@ -1260,13 +1325,12 @@
       if (!pending) return;
       const plan = planImport(
         catalog,
-        records,
+        state.records,
         pending.records,
         importReplace.checked,
       );
       // An import is the reader's latest edit, so it must outlast older embedded choices on reload.
-      for (const id of plan.apply)
-        records[id] = { ...pending.records[id], updatedAt: stamp() };
+      state.applyImport(plan, pending.records);
       pending = undefined;
       importDialog.close();
       render();
@@ -1311,23 +1375,24 @@
     });
     window.addEventListener("beforeunload", (event) => {
       // Only when this browser cannot keep the choices and no copy was taken.
-      if (!storageWorks && unsaved) event.preventDefault();
+      if (!storageWorks && state.unsaved) event.preventDefault();
     });
     // Another tab saved. Its write already holds this page's last save, so
     // merging is enough; a pending save here merges again before it writes.
     window.addEventListener("storage", (event) => {
       if (event.key !== storageKey) return;
-      records = absorbStored(catalog, records, event.newValue);
+      state.adopt(absorbStored(catalog, state.records, event.newValue));
       render();
     });
 
     // ---------- start ----------
 
     try {
-      records = parsePayload(
+      const embedded = parsePayload(
         JSON.parse(stateBlock.textContent ?? ""),
         catalog,
-      ).records;
+      );
+      state.adopt(mergeParsed(catalog, state.records, embedded));
     } catch {
       announce(
         "The choices stored inside this file could not be read, so it starts without them.",
@@ -1335,15 +1400,13 @@
       );
     }
     try {
-      records = absorbStored(
-        catalog,
-        records,
-        localStorage.getItem(storageKey),
+      state.adopt(
+        absorbStored(catalog, state.records, localStorage.getItem(storageKey)),
       );
       const probe = `${storageKey}:probe`;
       localStorage.setItem(probe, "1");
       localStorage.removeItem(probe);
-      const restored = Object.values(records).filter(hasContent).length;
+      const restored = Object.values(state.records).filter(hasContent).length;
       saveStatus(
         restored
           ? `Restored your choices for ${restored} ${restored === 1 ? catalog.nounOne : catalog.nounMany}. Changes are saved in this browser.`

@@ -364,6 +364,35 @@
   }
 
   /**
+   * A local edit must come after every decision or clear this page has seen,
+   * even if the system clock moved backwards.
+   * @param {string} key @param {TriageState} state
+   */
+  function createTriage(key, state) {
+    let lastStamp = 0;
+    /** @param {TriageState} next */
+    function adopt(next) {
+      state = next;
+      for (const { updatedAt } of Object.values(state.decisions))
+        if (updatedAt) lastStamp = Math.max(lastStamp, Date.parse(updatedAt));
+      for (const time of Object.values(state.cleared))
+        lastStamp = Math.max(lastStamp, Date.parse(time));
+    }
+    adopt(state);
+    return {
+      key,
+      get state() {
+        return state;
+      },
+      adopt,
+      stamp() {
+        lastStamp = Math.max(Date.now(), lastStamp + 1);
+        return new Date(lastStamp).toISOString();
+      },
+    };
+  }
+
+  /**
    * The one way triage reaches this browser's storage. Another tab may have
    * written since this page last looked, so read what is stored, merge both
    * ways, write the result, and hand it back for the page to show. Storage that
@@ -597,6 +626,7 @@
     nextWaitingIndex,
     storageKey,
     sanitizeTriage,
+    createTriage,
     mergeTriage,
     syncTriage,
     buildPrompt,
@@ -773,7 +803,7 @@
       window.location.pathname,
       meta.runId || meta.generated,
     );
-    return { key, state: sanitizeTriage(readStore(key)), lastStamp: 0 };
+    return createTriage(key, sanitizeTriage(readStore(key)));
   }
 
   /** @param {PageInputs} page */
@@ -917,18 +947,12 @@
     };
   }
 
-  /** @param {PageContext} page */
-  function stamp({ triage }) {
-    triage.lastStamp = Math.max(Date.now(), triage.lastStamp + 1);
-    return new Date(triage.lastStamp).toISOString();
-  }
-
   /**
    * @param {PageContext} page
    * @param {TriageState} state
    */
   function showTriage(page, state) {
-    page.triage.state = state;
+    page.triage.adopt(state);
     for (const item of page.items) item.refresh();
     update(page);
   }
@@ -1276,7 +1300,7 @@
     };
     item.decide = (decision) => {
       const { decisions, cleared } = page.triage.state;
-      const now = stamp(page);
+      const now = page.triage.stamp();
       if (decisions[data.id]?.decision === decision) {
         delete decisions[data.id];
         cleared[data.id] = now;
@@ -1301,7 +1325,7 @@
       decisions[data.id] = {
         ...held,
         note: note.value,
-        updatedAt: stamp(page),
+        updatedAt: page.triage.stamp(),
       };
       saveTriage(page);
     });
@@ -1800,7 +1824,7 @@
       }
     });
     clearTriage.addEventListener("click", () => {
-      const now = stamp(page);
+      const now = page.triage.stamp();
       const { decisions, cleared } = page.triage.state;
       for (const id of Object.keys(decisions)) {
         delete decisions[id];

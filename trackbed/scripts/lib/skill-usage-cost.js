@@ -3,10 +3,10 @@
 
 const fs = require("fs");
 const path = require("path");
+const { readTranscript } = require("./skill-usage-input");
 const {
   LEGACY_PLUGIN_PREFIX,
   asRecord,
-  createJsonlObjectReader,
   parseJsonObject,
 } = require("./trackbed-runtime");
 
@@ -19,18 +19,13 @@ const SUBAGENT_FILE_PATTERN = /^agent-(.+)\.jsonl$/;
 const TABLE_AGENT_TYPES = 3;
 
 /**
- * @typedef {{ line: string | null, overlong: boolean }} CostLine
  * @typedef {{ skippedLines: number, readFailures: number }} CostDiagnostics
- * @typedef {Object} CostDeps
- * @property {(file: string) => AsyncIterable<CostLine>} readLines
- * @property {(file: string, count: number, reason: string) => void} skipped
- * @property {(file: string, error: unknown) => void} readFailure
+ * @typedef {import("./skill-usage-input").TranscriptDeps} CostDeps
  * @typedef {{ transcript: string, subagentsDir: string | null }} TranscriptEntry
  * @typedef {{ transcript: string, meta: string }} SubagentEntry
  * @typedef {{ sessionId: string, recordedAt: string, kind: string, skill: string }} CostUsageRecord
  * @typedef {{ sessionId: string, entrySkill: string }} EntrySession
  * @typedef {{ agentType: string, modelOverride: boolean, weightedTokens: number }} SubagentSummary
- * @typedef {{ costUSD: number | null, unknownModelCost: boolean, limitHit: boolean, weightedTokens: number, readSucceeded: boolean }} ScannedTranscriptFacts
  * @typedef {{ costUSD: number | null, unknownModelCost: boolean, limitHit: boolean, weightedTokens: number }} TranscriptFacts
  * @typedef {TranscriptFacts & { hasTranscript: boolean, subagents: SubagentSummary[] }} SessionSummary
  * @typedef {ReturnType<typeof buildRow>} CostRow
@@ -185,17 +180,16 @@ async function listSubagentFiles(dir, sink) {
 async function summarizeSession(entry, deps) {
   if (!entry) return { ...emptyFacts(), hasTranscript: false, subagents: [] };
 
-  const mainScan = await scanTranscript(entry.transcript, deps);
-  const { readSucceeded, ...main } = mainScan;
+  const main = await scanTranscript(entry.transcript, deps);
   /** @type {SubagentSummary[]} */
   const subagents = [];
   const dir = entry.subagentsDir;
   for (const file of dir ? await listSubagentFiles(dir, deps) : []) {
     const meta = await readSubagentMeta(file.meta, deps);
     const scanned = await scanTranscript(file.transcript, deps);
-    subagents.push({ ...meta, weightedTokens: scanned.weightedTokens });
+    subagents.push({ ...meta, weightedTokens: scanned?.weightedTokens ?? 0 });
   }
-  return { ...main, hasTranscript: readSucceeded, subagents };
+  return { ...(main ?? emptyFacts()), hasTranscript: main !== null, subagents };
 }
 
 /** @returns {TranscriptFacts} */
@@ -213,47 +207,37 @@ function emptyFacts() {
  * parsed, and each assistant `message.id` counts once because Claude Code
  * repeats the same usage on every content-block line of a message.
  * @param {string} file @param {CostDeps} deps
- * @returns {Promise<ScannedTranscriptFacts>}
+ * @returns {Promise<TranscriptFacts | null>}
  */
-async function scanTranscript(file, deps) {
+function scanTranscript(file, deps) {
   const result = emptyFacts();
   /** @type {Set<string>} */
   const seenMessages = new Set();
-  const reader = createJsonlObjectReader(
-    (line) => line.includes('"cost-state"') || line.includes('"assistant"'),
-  );
-  let readSucceeded = true;
-
-  try {
-    for await (const boundedLine of deps.readLines(file)) {
-      const record = reader.readLine(boundedLine);
-      if (!record) continue;
+  return readTranscript(file, deps, {
+    acceptLine: (line) =>
+      line.includes('"cost-state"') || line.includes('"assistant"'),
+    read(record) {
       if (record.type === "cost-state") {
         // Snapshots are cumulative, so the last one is the session total.
         if (typeof record.totalCostUSD === "number") {
           result.costUSD = record.totalCostUSD;
           result.unknownModelCost = record.hasUnknownModelCost === true;
         }
-        continue;
+        return;
       }
-      if (record.type !== "assistant") continue;
+      if (record.type !== "assistant") return;
       const message = asRecord(record.message);
       if (record.isApiErrorMessage === true && hasLimitText(message.content)) {
         result.limitHit = true;
       }
       if (typeof message.id === "string") {
-        if (seenMessages.has(message.id)) continue;
+        if (seenMessages.has(message.id)) return;
         seenMessages.add(message.id);
       }
       result.weightedTokens += weightedTokens(message.usage);
-    }
-  } catch (error) {
-    readSucceeded = false;
-    deps.readFailure(file, error);
-  }
-
-  reader.reportSkipped((count, reason) => deps.skipped(file, count, reason));
-  return { ...result, readSucceeded };
+    },
+    finish: () => result,
+  });
 }
 
 /** @param {unknown} content */

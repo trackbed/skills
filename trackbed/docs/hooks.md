@@ -310,6 +310,8 @@ JSON rows have `entrySkill`, `sessions`, `sessionsWithTranscript`, `sessionsWith
 
 `cost` follows the same diagnostics and `--strict` contract as `report`. Unreadable transcript, subagent, or meta files are read failures. Malformed or overlong lines and invalid meta files are skipped lines; a subagent with invalid meta reports as `(unknown)`. Claude Code deletes old transcripts after its cleanup period, so a missing transcript is not a diagnostic; it shows as `sessions` minus `sessionsWithTranscript`. Large tool results exceed the 1 MiB line limit, so real histories usually report a few overlong-line diagnostics.
 
+Both `cost` and `decisions` discard measurements from a transcript if reading stops with an error, even after valid lines. Skipped lines still count toward diagnostics. A subagent launch and its metadata still count when its transcript is unreadable, with zero weighted tokens for that file.
+
 Stdout carries only skill names, agent types, counts, costs, and token weights. Prompts, subagent task descriptions, and paths stay off stdout; stderr diagnostics keep the `file=<path>` format.
 
 ### Count decision requests per workflow

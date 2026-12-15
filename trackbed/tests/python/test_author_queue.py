@@ -33,6 +33,7 @@ else:
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "skills" / "pr:review-queue" / "scripts" / "author-queue.py"
 with mock.patch.object(sys, "path", [str(SCRIPT_PATH.parent), *sys.path]):
     author_queue = load_script("author_queue", SCRIPT_PATH)
+    git_operations = import_module("git_operations")
     review_process = import_module("review_process")
 
 ME = "ana-author"
@@ -155,6 +156,12 @@ class FakeHost:
             self.refused.append(command)
         return subprocess.CompletedProcess(command, code, out.encode(), err.encode())
 
+    def run_bounded(
+        self, argv: Sequence[str], *, cwd: Path, timeout: float, env: dict[str, str]
+    ) -> subprocess.CompletedProcess[bytes]:
+        assert env["GIT_OPTIONAL_LOCKS"] == "0"
+        return self([argv[0], "-C", str(cwd), *argv[1:]], timeout)
+
     def answer(self, argv: list[str]) -> tuple[int, str, str]:
         match argv:
             case ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]:
@@ -225,6 +232,9 @@ class FakeHost:
                 return (1 if any(self.hidden[name][1] for name in names) else 0), "", ""
             case ["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-dir"]:
                 return 0, str(Path(path) / ".git-dir") + "\n", ""
+            case ["git", "-C", path, "rev-parse", *queries, "--show-ref-format"]:
+                assert all(flag == "--git-path" for flag in queries[::2])
+                return 0, "".join(f".git-dir/{marker}\n" for marker in queries[1::2]) + "files\n", ""
             case ["git", "-C", path, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"]:
                 return 0, self.dirty.get(path, ""), ""
             case ["git", "-C", path, "rev-parse", "--verify", "HEAD"]:
@@ -309,6 +319,7 @@ class QueueCase(unittest.TestCase):
             patcher = mock.patch.object(module, "run", self.host)
             patcher.start()
             self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.object(git_operations, "run_bounded", host.run_bounded))
         sleep = mock.patch.object(author_queue.time, "sleep")
         self.sleep = sleep.start()
         self.addCleanup(sleep.stop)
@@ -763,9 +774,12 @@ class WorktreeTests(QueueCase):
         self.assertEqual(self.worktree(), {"path": None, "reason": "not checked out in a local worktree"})
 
     def test_an_operation_in_progress_is_not_eligible(self) -> None:
-        path = self.host.checkout("ana/wid-1")
-        (Path(path) / ".git-dir" / "MERGE_HEAD").write_text(HEAD)
-        self.assertEqual(self.worktree(), {"path": None, "reason": "operation in progress"})
+        directory = Path(self.host.checkout("ana/wid-1")) / ".git-dir"
+        for marker in ("MERGE_HEAD", "BISECT_START", "sequencer"):
+            with self.subTest(marker=marker):
+                (directory / marker).touch()
+                self.assertEqual(self.worktree(), {"path": None, "reason": "operation in progress"})
+                (directory / marker).unlink()
 
     def test_a_rebase_stopped_in_a_detached_worktree_is_an_operation_in_progress(self) -> None:
         path = self.host.checkout(None, name="ana-wid-1")
@@ -823,7 +837,14 @@ class WorktreeTests(QueueCase):
 
     def test_a_worktree_that_cannot_be_inspected_is_unavailable(self) -> None:
         self.host.hidden["config.local"] = ("h", False)
-        cases = ["--git-dir", "status --porcelain", "ls-files", "--git-path index", "update-index", "missing directory"]
+        cases = [
+            "--show-ref-format",
+            "status --porcelain",
+            "ls-files",
+            "--git-path index",
+            "update-index",
+            "missing directory",
+        ]
         for number, failing in enumerate(cases, start=1):
             with self.subTest(failing=failing):
                 path = self.host.checkout(f"ana/wid-{number}")

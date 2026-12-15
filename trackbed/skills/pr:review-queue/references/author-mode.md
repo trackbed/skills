@@ -106,7 +106,7 @@ A worktree is eligible when it belongs to the repository in the current director
 | `agent isolation worktree` | The worktree is under `.claude/worktrees/`. |
 | `protected branches unknown` | The protected branches could not be resolved, so no worktree is named. |
 | `protected branch` | The head branch is one the batch rebase protects: `main`, `master`, `develop`, the configured base branch, or the Conductor or remote default branch. |
-| `operation in progress` | A merge, rebase, cherry-pick, revert, or bisect is in progress there, including a rebase that detached the worktree from the branch. |
+| `operation in progress` | Git is merging, rebasing, cherry-picking, reverting, bisecting, applying a mailbox patch, or running another sequencer operation. This includes a rebase that detached the worktree from the branch. |
 | `dirty worktree` | It has changes, including untracked files, submodule changes, and edits to paths marked assume-unchanged or skip-worktree. |
 | `local head differs from the published head` | The local branch is ahead of, behind, or diverged from the Pull Request head. |
 | `stack member`, `stack membership unknown` | gh-stack or GitHub tracks the branch as part of a stack, or that could not be checked. |

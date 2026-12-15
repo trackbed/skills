@@ -1,14 +1,14 @@
 // @ts-check
 "use strict";
 
-const { spawn } = require("child_process");
+const { captureCommand } = require("./capture-command");
 const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
 
 /**
  * @typedef {import("./contracts").CodexPluginPackage} CodexPluginPackage
- * @typedef {{ status: number | null, stdout: string, stderr: string }} CodexCommandResult
+ * @typedef {import("./capture-command").CommandResult} CodexCommandResult
  * @typedef {{ installedPath: string, version: string }} CodexInstallResult
  */
 
@@ -26,34 +26,9 @@ function defaultCodexHome() {
  * @returns {Promise<CodexCommandResult>}
  */
 function runCodex(args, { codexHome }) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(CODEX_BIN, args, {
-      env: { ...process.env, CODEX_HOME: codexHome },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk) => {
-      stderr += chunk;
-    });
-    child.on("error", (error) => {
-      if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") {
-        reject(
-          new Error(
-            `The ${CODEX_BIN} CLI was not found on PATH. Install it with \`npm install -g @openai/codex\`, or register the built marketplace yourself with \`codex plugin marketplace add <dir>\`.`,
-            { cause: error },
-          ),
-        );
-        return;
-      }
-      reject(error);
-    });
-    child.on("close", (status) => resolve({ status, stdout, stderr }));
+  return captureCommand(CODEX_BIN, args, {
+    env: { ...process.env, CODEX_HOME: codexHome },
+    missingMessage: `The ${CODEX_BIN} CLI was not found on PATH. Install it with \`npm install -g @openai/codex\`, or register the built marketplace yourself with \`codex plugin marketplace add <dir>\`.`,
   });
 }
 

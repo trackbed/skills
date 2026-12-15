@@ -433,6 +433,79 @@ test("summarizeSession excludes a transcript after a read failure", async () => 
   assert.equal(calls.failures, 1);
 });
 
+test("an interrupted main or subagent transcript contributes no partial measurements", async (t) => {
+  const root = await tempDir(t);
+  const main = path.join(root, "main.jsonl");
+  const agent = path.join(root, "subagents", "agent-x.jsonl");
+  await writeJsonl(main, [
+    costState(12, true),
+    {
+      type: "assistant",
+      isApiErrorMessage: true,
+      message: {
+        id: "m",
+        content: [{ type: "text", text: LIMIT_TEXT }],
+        usage: { output_tokens: 10 },
+      },
+    },
+    '{"type":"assistant", broken',
+  ]);
+  await writeJsonl(agent, [assistant("x", { input_tokens: 42 })]);
+  await writeJsonl(path.join(root, "subagents", "agent-x.meta.json"), [
+    { agentType: "reviewer" },
+  ]);
+
+  for (const interrupted of [main, agent]) {
+    const { deps, calls } = createDeps();
+    deps.readLines = async function* (file) {
+      yield* readLines(file);
+      if (file === interrupted) throw new Error("read interrupted");
+    };
+    const summary = await summarizeSession(
+      { transcript: main, subagentsDir: path.dirname(agent) },
+      deps,
+    );
+    const [row] = buildCostRows([{ entrySkill: "demo", summary }]);
+    assert.equal(calls.failures, 1);
+    assert.deepEqual(calls.skipped, ["1 malformed JSONL"]);
+    const readable = interrupted !== main;
+    assert.equal(row.sessionsWithTranscript, Number(readable));
+    assert.equal(row.sessionsWithCost, Number(readable));
+    assert.equal(row.unknownModelCostSessions, Number(readable));
+    assert.equal(row.limitHitSessions, Number(readable));
+    assert.equal(row.totalCostUSD, readable ? 12 : 0);
+    assert.equal(row.mainWeightedTokens, readable ? 50 : 0);
+    assert.equal(row.subagentWeightedTokens, interrupted === agent ? 0 : 42);
+    assert.equal(row.agentTypes[0].launches, 1);
+  }
+});
+
+test("transcript processing errors close the stream and propagate without a read diagnostic", async () => {
+  const { readTranscript } = require("../../scripts/lib/skill-usage-input");
+  const { deps, calls } = createDeps();
+  let closed = false;
+  deps.readLines = async function* () {
+    try {
+      yield { line: JSON.stringify(costState(12)), overlong: false };
+    } finally {
+      closed = true;
+    }
+  };
+  await assert.rejects(
+    readTranscript("main", deps, {
+      read() {
+        throw new Error("scanner failed");
+      },
+      finish() {
+        assert.fail("unfinished transcript");
+      },
+    }),
+    /scanner failed/,
+  );
+  assert.equal(closed, true);
+  assert.equal(calls.failures, 0);
+});
+
 test("cost reports entry-skill rows with diagnostics and excludes Codex sessions", async (t) => {
   const root = await tempDir(t);
   const { usageFile, projects } = await writeFixture(root);
