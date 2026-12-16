@@ -162,6 +162,7 @@
       "trackbed/scripts/lib/git_operations.py",
       "trackbed/scripts/lib/review_process.py",
       "trackbed/scripts/lib/review_threads.py",
+      "trackbed/scripts/lib/shell_segments.py",
       "trackbed/scripts/lib/skill_frontmatter.py",
       "trackbed/scripts/lib/transcripts.py",
       "trackbed/scripts/lint-skill-contracts.py",
