@@ -1023,45 +1023,6 @@ class TranscriptsTests(unittest.TestCase):
         vector = ["printf", "%s", "literal; npm test"]
         self.assertEqual(list(transcripts.shell_segments(transcripts.shell_command(vector))), [vector])
 
-    def test_shell_segments_keep_quoted_and_escaped_operators_in_arguments(self):
-        command = r"""printf '%s' ';' "a&&b" a\|b && (pytest -q) # ignore ; npm lint
-cat path 2>&1
-cat</repo/skills/demo/SKILL.md"""
-        self.assertEqual(
-            list(transcripts.shell_segments(command)),
-            [
-                ["printf", "%s", ";", "a&&b", "a|b"],
-                ["pytest", "-q"],
-                ["cat", "path", "2", ">&", "1"],
-                ["cat", "<", "/repo/skills/demo/SKILL.md"],
-            ],
-        )
-        self.assertEqual(list(transcripts.shell_segments("pytest && echo 'unterminated; npm test")), [])
-
-    def test_shell_segments_handle_line_continuations_and_escaped_comment_boundaries(self):
-        command = "npm " + "\\" + "\n" + r""" ci && printf '%s' one\ #literal && go te""" + "\\" + "\n" + "st ./..."
-        self.assertEqual(
-            list(transcripts.shell_segments(command)),
-            [["npm", "ci"], ["printf", "%s", "one #literal"], ["go", "test", "./..."]],
-        )
-
-    def test_shell_segments_keep_quoted_redirects_and_skip_heredoc_bodies(self):
-        command = """cat <<-'EOF' <<"OTHER"
-	This isn't a command
-	pytest
-	EOF
-sh -c 'fake
-OTHER
-npm install >test && printf '%s' '>'"""
-        self.assertEqual(
-            list(transcripts.shell_segments(command, include_redirections=False)),
-            [["cat"], ["npm", "install"], ["printf", "%s", ">"]],
-        )
-        self.assertEqual(
-            list(transcripts.shell_segments(command)),
-            [["cat", "<<-", "EOF", "<<", "OTHER"], ["npm", "install", ">", "test"], ["printf", "%s", ">"]],
-        )
-
     def test_discovery_respects_relocated_stores_and_deduplicates_codex_roots(self):
         with tempfile.TemporaryDirectory() as temp:
             home = Path(temp).resolve()

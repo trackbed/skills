@@ -207,6 +207,7 @@ test-walkthrough-browser:
 test-python38-compatibility:
 	@"$(PYTHON38)" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 8) else "Use Python 3.8 for this compatibility check")'
 	@"$(PYTHON38)" tests/python/test_session_search_python38.py
+	@"$(PYTHON38)" tests/python/test_shell_segments.py
 	@"$(PYTHON38)" tests/python/test_hook_runtime.py
 
 # Verbose output (shows each test name)
