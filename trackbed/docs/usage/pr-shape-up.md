@@ -23,7 +23,9 @@ Get your open Pull Request ready to merge in one run. For comments from people u
 
 ## What you get
 
-- Only the work the Pull Request needs, in at most three rounds: an unattended rebase, in the first round only, fixes pushed as `[FIX PIPELINE]` commits, and replies to AI reviewers, with the threads those replies settle resolved.
+- Up to three rounds. If the same target branch gains commits while checks run, Shape-Up rebases again without asking and checks the new head, even if the previous head was green. If the Pull Request URL, head branch name, or target branch name changes, Shape-Up stops and reports the change.
+- Fixes pushed as `[FIX PIPELINE]` commits and replies to AI reviewers. Shape-Up resolves the threads those replies settle.
+- A confirmed flaky test can be fixed directly. A workflow rerun can still require separate approval under repository rules.
 - A closing report that says `PR shape: in shape` or `needs attention`, followed by the state of the rebase, CI, and AI review comments and the number of rounds.
 - A "Left for you" list when something remains: blockers, risky conflicts the rebase resolved that you should check, threads it left open and why, and the number of open threads from people.
 - A Pull Request that is already in shape gets the report and nothing else.
