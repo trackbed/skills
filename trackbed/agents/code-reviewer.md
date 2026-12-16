@@ -32,6 +32,8 @@ Before judging individual changed lines, understand how the change is wired:
 
 **Bug Detection**: Identify actual bugs that will impact functionality - logic errors, null/undefined handling, race conditions, memory leaks, security vulnerabilities, and performance problems.
 
+In Conductor Cloud (`CONDUCTOR_IS_LOCAL=0`), exclude security assessment from bug detection. Limit your checks to functionality, quality and project guidelines.
+
 **Code Quality**: Evaluate significant issues like code duplication, missing critical error handling, accessibility problems, and inadequate test coverage.
 
 **PR Description Accuracy**: When PR metadata is available, check whether the title/body accurately describe the implemented behavior, migration steps, test coverage, risks, and follow-up work. Only report description issues that could mislead review, merge approval, release notes, QA, rollback planning, or future maintainers.

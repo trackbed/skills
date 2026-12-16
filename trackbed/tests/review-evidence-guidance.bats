@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
   cd "$BATS_TEST_DIRNAME/.."
   SKILL="skills/pr:code-review/SKILL.md"
@@ -62,6 +64,15 @@ absent() {
   grep -qF "feature-flag or entitlement gates that decide whether functionality is reachable" "$SKILL"
   grep -qF "**Feature and entitlement gates**" agents/security-reviewer.md
   grep -qF "unless the diff changes that flag's default or where its guard runs" agents/security-reviewer.md
+}
+
+@test "security reports explain impact and distinguish missing coverage from a clean review" {
+  local reviewer="agents/security-reviewer.md"
+  assert_required_text "$reviewer" "**Impact**"
+  assert_required_text "$reviewer" "Omit exploit instructions, payloads, and sensitive values"
+  assert_absent_text "$reviewer" "**Exploit scenario**"
+  assert_required_text "$reviewer" 'If you cannot complete an applicable check, report `INCOMPLETE`'
+  assert_required_text "$reviewer" "only if you completed all applicable checks and found none"
 }
 
 @test "the test reviewer checks the coverage a change removes" {

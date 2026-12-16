@@ -42,6 +42,8 @@ Review run: {run ID}
 
 Execution evidence: self-attested; validated locally
 
+{For a completed requirements-reviewer job, insert the exact Conductor Cloud coverage line from references/execution-contract.md. Otherwise omit this line.}
+
 - Normalized aspects: {aspects}
 - Applicability: {every dimension, active/excluded/inapplicable and concrete reason}
 - Review policy: {none | `REVIEW.md` paths read at `MERGE_BASE`}; removed by policy: X; regraded by policy: X; not applied because this scope changes them: {paths | none}; unread: {paths | none}

@@ -509,6 +509,10 @@
       "path": "trackbed/agents/product-reviewer.md"
     },
     {
+      "name": "trackbed:requirements-reviewer",
+      "path": "trackbed/agents/requirements-reviewer.md"
+    },
+    {
       "name": "trackbed:security-reviewer",
       "path": "trackbed/agents/security-reviewer.md"
     },

@@ -162,11 +162,21 @@
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
+    "agents/requirements-reviewer.md": {
+      "frontmatter_sha256": "9d55422340bdeb2a475280a11025dda6747616eabaadd213fa0f6feac6c01afa",
+      "frontmatter": {
+        "name": "requirements-reviewer",
+        "description": "Check changed behavior against documented requirements and existing tests. Used by pr:code-review in Conductor Cloud when the security aspect applies. This reviewer provides no security assessment.",
+        "model": "inherit",
+        "color": "blue",
+        "disallowedTools": "Write, Edit, NotebookEdit"
+      }
+    },
     "agents/security-reviewer.md": {
-      "frontmatter_sha256": "9c9313605327c52e4a182c51d4a03b40970260b122cd549e1bcda1820ade680a",
+      "frontmatter_sha256": "fd4a19935a6d929b841dec6b06fd75e1caa2373d2d4cf772d2dee175166d6d19",
       "frontmatter": {
         "name": "security-reviewer",
-        "description": "Use this agent to review code changes for exploitable security flaws in one pass with four lenses - injection and XSS (user input reaching SQL, command, template, header, or eval sinks), authentication, authorization, IDOR, CSRF, and session handling, secrets, cryptographic misuse, information disclosure, and denial-of-service bounds, and business-logic flaws such as invalid state transitions, TOCTOU races, and numeric edge cases. Use it when a diff touches API routes, auth logic, access checks, DB queries, external calls, user input, crypto, secrets, session state, or business-rule enforcement; not for general code quality, performance, or style review.",
+        "description": "In Conductor Cloud (CONDUCTOR_IS_LOCAL=0), select trackbed:requirements-reviewer for documented behavior only. Elsewhere review changes for security flaws across injection and XSS, access control, data protection, and business logic. Use for API routes, authentication, authorization, database queries, external calls, user input, cryptography, secrets, session state, and business rules.",
         "model": "inherit",
         "color": "red",
         "disallowedTools": "Write, Edit, NotebookEdit"
@@ -719,10 +729,10 @@
       }
     },
     "skills/pr:code-review/SKILL.md": {
-      "frontmatter_sha256": "f7104d6813288f9344eda9a358ba3d7fdacd5b39aaaff7ea061f156b0f2a7880",
+      "frontmatter_sha256": "568bccefa609ad187ce52980535f36934d8c9e0dd5d33b0303e44339bc473883",
       "frontmatter": {
         "name": "pr:code-review",
-        "description": "Review branch changes for tests, errors, types, module architecture, security, performance, slop, lean deletion, refactor fit, and simplification. Outputs REVIEW_OVERVIEW.md with actionable findings, or replies inline with --inline. --team cross-validates; --loop applies fixes and verifies convergence. Not for UX, visual, or accessibility; use trackbed:pr:product-review.",
+        "description": "Review branch changes for tests, errors, types, module architecture, security, performance, slop, lean deletion, refactor fit, and simplification. In Conductor Cloud the security aspect checks documented requirements only. Outputs REVIEW_OVERVIEW.md with actionable findings, or replies inline with --inline. --team cross-validates; --loop applies fixes and verifies convergence. Not for UX, visual, or accessibility; use trackbed:pr:product-review.",
         "argument-hint": "[--subagent-model <model>] [aspects] [--emphasize <dim>...] [--base <branch>] [--previous-review <path>] [--no-cleanup] [--parallel] [parallel] [--team] [--inline] [--visual] [--loop] [--no-diff-comments]",
         "disable-model-invocation": false,
         "user-invocable": true

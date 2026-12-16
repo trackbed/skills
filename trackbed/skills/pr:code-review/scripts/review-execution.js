@@ -44,6 +44,9 @@ const CONDITIONAL = [
   "security",
 ];
 const ADVISORY_CLEANUP = ["lean", "refactor", "simplify"];
+const CLOUD_REVIEWER = "requirements-reviewer";
+const CLOUD_COVERAGE =
+  "Security aspect: documented requirements only (Conductor Cloud). No security assessment performed.";
 const STAGES = [
   "integrity",
   "relevance",
@@ -187,7 +190,7 @@ function jobsFor(plan) {
   const jobs = {};
   /** @type {Ledger["coverage"]} */
   const coverage = {};
-  for (const [dimension, reviewers] of Object.entries(REVIEWERS)) {
+  for (const [dimension, defaults] of Object.entries(REVIEWERS)) {
     const selected = all || plan.aspects.includes(dimension);
     let active = selected;
     let reason = selected
@@ -208,6 +211,13 @@ function jobsFor(plan) {
       active = decision.applicable;
       reason = decision.reason;
     }
+    // Re-derive the host choice on reload so evidence cannot cross review policies.
+    const reviewers =
+      active &&
+      dimension === "security" &&
+      process.env.CONDUCTOR_IS_LOCAL === "0"
+        ? [CLOUD_REVIEWER]
+        : defaults;
     coverage[dimension] = { active, reason, reviewers };
     if (active)
       for (const reviewer of reviewers)
@@ -598,6 +608,31 @@ function defaultReport(root) {
   return path.join(directory, OWN_REPORT);
 }
 
+/** @param {string} report */
+function hasCloudDisclosure(report) {
+  let inCoverage = false;
+  let inComment = false;
+  let fence = "";
+  for (const line of report.split(/\r?\n/)) {
+    // Neither example headings nor example disclosures count as report fields.
+    if (fence) {
+      const marker = line.match(/^ {0,3}(`+|~+)\s*$/)?.[1];
+      if (marker?.startsWith(fence)) fence = "";
+      continue;
+    }
+    if (!inComment) {
+      fence = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1] ?? "";
+      if (fence) continue;
+      if (/^ {0,3}#{1,2}(?:\s|$)/.test(line))
+        inCoverage = /^## Coverage Status(?:$| \()/.test(line);
+      if (inCoverage && line.trimEnd() === CLOUD_COVERAGE) return true;
+    }
+    for (const token of line.matchAll(/<!--|-->/g))
+      inComment = token[0] === "<!--";
+  }
+  return false;
+}
+
 /** @param {Transaction} transaction */
 function reportHash({ requestedDirectory, root, ledger, options, outputs }) {
   validate(outputs, ledger, root);
@@ -646,6 +681,11 @@ function reportHash({ requestedDirectory, root, ledger, options, outputs }) {
     reportText.split("\n").includes("Review status: COMPLETE"),
     "Report status must be COMPLETE",
   );
+  if (ledger.jobs[CLOUD_REVIEWER])
+    requireValue(
+      hasCloudDisclosure(reportText),
+      `Report must state under ## Coverage Status as plain text: ${CLOUD_COVERAGE}`,
+    );
   for (const [id, line] of Object.entries(SKIPPABLE))
     if (ledger.jobs[id]?.status === "skipped")
       requireValue(

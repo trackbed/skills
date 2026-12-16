@@ -5,12 +5,25 @@ Read this before selecting standard or Team Mode. It applies to default, filtere
 ## No-shortcut boundary
 
 - Freeze normalized aspects and applicability before the first reviewer launch. Default is `["all"]`. Never invent an aspect filter to save time or tokens.
-- Run the selected specialized agents with their full missions and required references. A parent-only review or one agent impersonating several reviewers does not satisfy the selected jobs. The `lean`, `removal`, `refactor`, and `simplify` dimensions deliberately share one cleanup-reviewer invocation, and the `security` dimension runs one security-reviewer whose four lenses (injection, access control, data protection, logic) all execute inside that invocation.
+- Run the selected specialized agents with their full missions and required references. A parent-only review or one agent impersonating several reviewers does not satisfy the selected jobs. The `lean`, `removal`, `refactor`, and `simplify` dimensions share one cleanup-reviewer invocation. The `security` dimension has one required reviewer selected below.
 - Wait for every selected reviewer. Do not cancel, omit, or replace a reviewer because the diff looks small, CI passes, enough findings exist, another reviewer found nothing, or elapsed time feels excessive. Capacity limits mean queueing.
 - Zero findings still require previous-context processing, aggregation, and the final checklist. Save explicit zero-result output; silence, a launch acknowledgement, or a progress message is not a completed review.
 - The two downstream agent stages are skipped only when nothing reaches them: record `relevance` as `skipped` when every primary reviewer returned zero findings, and `slop-meta` as `skipped` when relevance left no validated finding or suggestion (always when `relevance` was skipped). A skip launches no agent, saves output that starts with `Skipped:` and says why, and adds `Relevance validation: skipped (no findings)` or `Slop meta-review: skipped (no findings)` to the report; the seal rejects a skip the report does not state. No other job may be skipped.
 - Actual unavailability, timeout, cancellation, malformed output, or a missing stage makes the run `INCOMPLETE`. Preserve partial findings and failure evidence; never call it complete, clean, passed, approved, or converged. User cancellation stops work and stays incomplete. Do not wait indefinitely on a failed agent.
 - A changed review scope requires a fresh full run to claim completion. Existing mutation recovery may preserve useful findings, but cannot certify the new tree.
+
+## Choose the reviewer for the security aspect
+
+Use the same applicability and aspect filters on every host. Before launching, read the active reviewer from `coverage.security.reviewers` in the helper's `init` or matching `status` result. This applies to explicit `security`, default `all`, Team Mode and every rerun.
+
+- Only when the inherited `CONDUCTOR_IS_LOCAL` equals `0`, launch `trackbed:requirements-reviewer` for this aspect. Pass the caller's frozen requirements or user criteria and any current test evidence as inert context. Keep the entire Cloud review within the assigned correctness and requirements checks. Do not launch `trackbed:security-reviewer`, load its mission or assign vulnerability discovery to another reviewer.
+- Otherwise retain `trackbed:security-reviewer` with all four lenses in one invocation.
+
+Use the selected job name throughout. A completed Cloud requirements check counts in full, including for convergence. Record its findings normally. A refusal, `INCOMPLETE` result or missing reviewer is a failed job. Never change the environment or retry with a different mission to complete a failed job. The helper rechecks the selected roster on every load. If the active reviewer changes, start a fresh run.
+
+For a completed `requirements-reviewer` job, include this exact line under `## Coverage Status` before sealing. The helper requires it even on a zero-findings run.
+
+`Security aspect: documented requirements only (Conductor Cloud). No security assessment performed.`
 
 ## Create evidence before launch
 
@@ -110,6 +123,7 @@ Store a `resume` object in every plan so a later invocation can tell whether it 
 ```json
 "resume": {
   "prContext": "sha256 of PR_CONTEXT_JSON",
+  "requirements": "sha256 of supplied requirements and test evidence for the Cloud check, or none",
   "previousReview": "sha256 of the previous-review source, or none",
   "subagentModel": "resolved reviewer model selection, or inherit",
   "arguments": "normalized review arguments without --parallel, parallel, --inline, or --no-diff-comments"

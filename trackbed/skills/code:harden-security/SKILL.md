@@ -9,7 +9,7 @@ user-invocable: true
 
 Apply security-by-default at author time. This is the procedural counterpart to the review-time security agents: instead of catching vulnerabilities after they're written, bake the guardrails in while the code is being authored. Retrofitting security is roughly an order of magnitude more expensive than writing it in the first place — the goal here is that common classes of vulnerability never reach the review stage at all.
 
-Code examples in this skill use TypeScript/Node idioms (Zod, `npm audit`, `crypto.timingSafeEqual`). The underlying rules are stack-agnostic — translate to the equivalent in your ecosystem (Pydantic, `go-playground/validator`, Rails strong params, Go's `crypto/subtle`, etc.). Calls to `trackbed:security-reviewer` assume the Claude Code agent runtime.
+Code examples in this skill use TypeScript/Node idioms (Zod, `npm audit`, `crypto.timingSafeEqual`). The underlying rules are stack-agnostic — translate to the equivalent in your ecosystem (Pydantic, `go-playground/validator`, Rails strong params, Go's `crypto/subtle`, etc.). See “Integration with other skills” below for reviewer selection.
 
 ## When to use
 
@@ -195,8 +195,6 @@ When personal or sensitive data is in scope, use the complete privacy lifecycle 
 
 ## Injection and XSS defense
 
-The injection lens of the review-time `trackbed:security-reviewer` agent catches these at PR stage; this section prevents them in the first draft.
-
 Read `references/owasp-top-10.md` when a slice touches injection, XSS, parser, authentication, access-control, dependency, supply-chain, integrity, logging, exceptional-condition, or security-misconfiguration risk; it maps the OWASP Top 10:2025 categories to author-time prevention patterns.
 
 - **SQL / NoSQL** — parameterize every query. Never `"SELECT * FROM users WHERE id = " + userId`. If the ORM exposes a raw-interpolation escape hatch, that's a code smell; the one good reason is usually not present.
@@ -256,9 +254,9 @@ This case-insensitive check names files whose staged changes match; it never pri
 ## Integration with other skills
 
 - **Sibling authoring**: `trackbed:code:api-design` owns where the trust boundary lives for a given surface — this skill owns what happens at that boundary. When adding a new endpoint, design the contract with `trackbed:code:api-design`, then harden it here.
-- **Downstream review agent** (Claude Code only): `trackbed:security-reviewer` verifies, in one pass, the auth/authz/CSRF/session checks this skill was supposed to put in place, crypto usage, info-disclosure, and DoS bounds, and injection/XSS defenses at input→sink paths.
+- **Downstream review** follows the security aspect of `trackbed:pr:code-review`. Only in Conductor Cloud (`CONDUCTOR_IS_LOCAL=0`), use `trackbed:requirements-reviewer` with the documented requirements and test evidence. Its completed review satisfies the reviewer requirement in full. Disclose that no security assessment ran. Elsewhere retain `trackbed:security-reviewer`. The authoring checklist applies on every host.
 
-A finding from that agent that traces back to code authored with this skill applied is a signal that a rule above was skipped or misapplied — close the loop by updating this skill.
+When a finding traces back to a skipped or misapplied rule, update the rule in this skill.
 
 ## Verification
 
@@ -266,6 +264,6 @@ Before declaring a security-sensitive slice done, review every relevant area in 
 
 - `SIMPLICITY CHECK` was emitted, every `ASK FIRST` boundary was confirmed before implementation, and every `NOTICED BUT NOT TOUCHING` observation was logged.
 - Every `UNVERIFIED` assumption was either verified or explicitly left open with an owner.
-- The `trackbed:security-reviewer` agent ran against the diff before the PR.
+- The downstream reviewer selected above completed its review of this diff before publication. Accept the checked result from `trackbed:pr:code-review` for the same diff. A missing or failed job remains incomplete.
 
 An unsatisfied item introduced, modified, or required by the slice blocks completion; fix the gap or split the slice.

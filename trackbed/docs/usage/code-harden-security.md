@@ -22,4 +22,4 @@ Apply secure defaults while writing code that handles untrusted input, authentic
 - An `UNVERIFIED` line for each safety assumption it could not confirm, and a `NOTICED BUT NOT TOUCHING` line for insecure code nearby that it left alone.
 - For a dependency change, package install scripts stay blocked by default, and the manifest and lockfile diff is reviewed and the dependencies scanned before the change is accepted.
 
-Before the work is called done, the agent checks it against the skill's security checklist and, in Claude Code, runs the `trackbed:security-reviewer` agent on the diff.
+The authoring checklist applies on every host. In [Conductor Cloud](../review.md#conductor-cloud-coverage), a completed check of documented requirements and test evidence satisfies the downstream review step without a security assessment. Elsewhere the downstream reviewer is `trackbed:security-reviewer`.

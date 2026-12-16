@@ -11,6 +11,14 @@ OWASP="skills/code:harden-security/references/owasp-top-10.md"
 CHECKLIST="skills/code:harden-security/references/security-checklist.md"
 BOUNDARY_SYSTEM="skills/code:harden-security/references/boundary-system.md"
 
+@test "the authoring checklist accepts the same completed Cloud reviewer as code review" {
+  assert_required_text "$SKILL" 'Only in Conductor Cloud (`CONDUCTOR_IS_LOCAL=0`), use `trackbed:requirements-reviewer`'
+  assert_required_text "$SKILL" 'Elsewhere retain `trackbed:security-reviewer`'
+  assert_required_text "$SKILL" 'The authoring checklist applies on every host'
+  assert_required_text "$SKILL" 'Accept the checked result from `trackbed:pr:code-review` for the same diff'
+  assert_absent_text "$SKILL" 'The `trackbed:security-reviewer` agent ran against the diff'
+}
+
 @test "routing separates dependency hardening from dependency audits" {
   grep -qF "adding, upgrading, or remediating packages" "$SKILL"
   grep -qF "use \`trackbed:deps:audit\` instead" "$SKILL"

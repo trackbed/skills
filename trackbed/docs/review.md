@@ -77,6 +77,14 @@ A review counts as finished only when every reviewer it planned has reported. To
 
 The [development guide](development.md#review-completion-checks) lists the regression checks and live evaluation cases for this evidence.
 
+### Conductor Cloud Coverage
+
+**A completed code review in Conductor Cloud can proceed to shipping without a security assessment.** When the `security` aspect applies and the host sets `CONDUCTOR_IS_LOCAL=0`, `trackbed:pr:code-review` automatically assigns `trackbed:requirements-reviewer`. This also applies when you request or emphasize `security` explicitly. All other environments keep `trackbed:security-reviewer`.
+
+The Cloud reviewer checks the changed behavior against the supplied requirements, project documentation and test evidence. For example, if two validators share four text sizes, it compares each list with the specified choices and identifies which sizes the tests actually exercised. It reports missing evidence separately.
+
+The report names the reviewer and states that no security assessment ran. A successful check counts in full for review convergence, including reruns and post-CI validation. Failed or missing jobs still block completion. If the host would select a different reviewer, start a fresh review.
+
 ## Reviewer Models
 
 PR review subagents default to the orchestrator's own model. This applies to `pr:code-review`, `pr:product-review`, `pr:convention-review`, and `pr:overengineering-review`, including their validation passes, team modes, and review reruns.

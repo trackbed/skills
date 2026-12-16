@@ -157,7 +157,7 @@ A finding whose claimed failure falls under authentication or authorization, inj
 Apply this pass before emphasis and action-class normalization:
 
 - Treat findings from `trackbed:cleanup-reviewer` as cleanup-dimension findings (`lean`, `removal`, `refactor`, `simplify`). Treat findings labeled `OVERENGINEERING` by any reviewer the same way.
-- Treat unresolved Critical or Important findings from `trackbed:code-reviewer`, `trackbed:silent-failure-hunter`, `trackbed:pr-test-analyzer`, `trackbed:type-design-analyzer`, and `trackbed:security-reviewer` as higher-priority correctness/security findings while active.
+- Treat unresolved Critical or Important findings from `trackbed:code-reviewer`, `trackbed:silent-failure-hunter`, `trackbed:pr-test-analyzer`, `trackbed:type-design-analyzer`, `trackbed:requirements-reviewer`, and `trackbed:security-reviewer` as higher-priority correctness/security findings while active.
 - A cleanup finding collides when its recommendation would remove or weaken validation, auth, authorization, injection protection, data protection, error propagation, test coverage, type invariants, or the concrete fix path of an unresolved correctness/security finding.
 - Do not promote a colliding cleanup finding, classify it as Critical or Important, or assign it `gated_auto`. Either drop it as redundant or unsafe, or keep it as an advisory Suggestion with evidence: `Blocked by the matching correctness/security finding; revisit after that finding is resolved.` After final IDs are assigned, replace the provisional blocker with the blocking `CR-XXX` ID.
 - Preserve the correctness/security finding unchanged. Append cleanup-collision context only when it helps the resolver avoid an unsafe cleanup path.
