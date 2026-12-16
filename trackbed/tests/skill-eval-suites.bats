@@ -264,3 +264,49 @@ assert.equal(existence.path, report.focus.path);
 NODE
   done
 }
+
+@test "PR description graders require a screenshot placeholder only for the visible change without staged evidence" {
+  node - "$(plugin_root)/evals/pr-generate-description" <<'NODE'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const yaml = require('yaml');
+
+function grader(example, name) {
+  const file = path.join(process.argv[2], 'pr-description-' + example, 'graders', name + '.md');
+  return yaml.parse(fs.readFileSync(file, 'utf8').split('---')[1]);
+}
+
+function accepts(settings, reply) {
+  assert.equal(settings.type, 'regex');
+  const matches = new RegExp(settings.pattern, settings.flags).test(reply);
+  return settings.match === 'not_contains' ? !matches : matches;
+}
+
+const ui = 'ui-change-with-issue';
+const placeholder = grader(ui, 'has-screenshots-placeholder');
+const omitted = grader('small-fix', 'no-sections-for-absent-topics');
+const heading = '\n\n## Screenshots / Videos\n\n';
+const section = heading + '<!-- Before/after: CSV export on the results page -->';
+const summary = '## Summary\n\nPeople can download survey results as CSV.';
+const reminder = 'Please add screenshots before requesting review.';
+const visible = extra => `Title: feat: Export results\n\n---\n\n${summary}${extra}\n\n---\n\n${reminder}`;
+
+assert.ok(accepts(placeholder, visible(section)));
+assert.ok(!accepts(placeholder, visible('')));
+assert.ok(!accepts(placeholder, visible(heading)));
+assert.ok(!accepts(placeholder, visible(heading + '<!--')));
+assert.ok(!accepts(placeholder, visible(heading + '<!-- -->')));
+assert.ok(!accepts(placeholder, visible('') + section));
+
+// The live grader judges the wording. Keep the example reminder outside the description.
+assert.equal(grader(ui, 'reminds-the-author-to-add-images').type, 'llm');
+const [, body, output] = visible(section).split('\n---\n');
+assert.ok(!body.includes(reminder));
+assert.ok(output.includes(reminder));
+
+const fix = '## Summary\n\nReject negative quantities.\n\n## Test plan\n\nRun cart tests.';
+assert.ok(accepts(omitted, fix));
+assert.ok(!accepts(omitted, fix + section));
+NODE
+}

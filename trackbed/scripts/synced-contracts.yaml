@@ -1561,7 +1561,7 @@
         "local exclude file",
         "Local environment failure notes such as missing `node_modules`, unavailable Postgres, missing services",
         "Read `${CLAUDE_PLUGIN_ROOT}/shared/writing/references/plain-language-rubric.md` and `references/readability-pass.md`",
-        "Omit the section when the diff changes nothing a reviewer can see and no evidence is staged"
+        "## Screenshots / Videos"
       ]
     },
     {
@@ -1618,7 +1618,7 @@
       "path": "trackbed/skills/pr:generate-description/references/verification-checklist.md",
       "contains": [
         "GitHub PR template lookup completed against the repository default branch",
-        "`## Screenshots / Videos` appears only for UI-facing changes",
+        "## Screenshots / Videos",
         "Local setup or infrastructure failures such as missing `node_modules`, failed package installs, unavailable Postgres, absent Docker services, and port conflicts are omitted from the PR body",
         "## Readability",
         "2. **Said once.** No fact appears twice at the same level of detail.",
