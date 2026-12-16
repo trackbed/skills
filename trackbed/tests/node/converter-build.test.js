@@ -384,6 +384,7 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
     for (const filename of [
       "plan_archive.py",
       "validate-archive-scope.py",
+      "lib/plan_text.py",
       "lib/review_process.py",
     ]) {
       await writeFile(
