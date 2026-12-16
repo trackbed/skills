@@ -9,15 +9,23 @@ const test = require("node:test");
 const { spawnSync } = require("node:child_process");
 const {
   compareResults,
+  summarizeArm,
+} = require("../../scripts/lib/skill-eval-scoring");
+const cli = require("../../scripts/skill-eval-compare");
+const {
   loadSuite,
   main,
   parseOptions,
   renderCandidate,
   renderComparison,
   runnerArguments,
-  summarizeArm,
   toolchainWrapperDir,
-} = require("../../scripts/skill-eval-compare");
+} = cli;
+
+test("the comparison CLI still exports the scoring functions", () => {
+  assert.equal(cli.compareResults, compareResults);
+  assert.equal(cli.summarizeArm, summarizeArm);
+});
 
 /**
  * @param {import("node:test").TestContext} t
@@ -301,7 +309,16 @@ test("a check changes only when its pass rate moves by more than half its runs",
   const steady = status([true, true, true], [true, true, true]);
   assert.equal(steady.status, "unchanged");
   assert.equal(steady.unstable, false);
-  // Five runs: three of five is not more than half.
+  // Exactly half in either direction is still a tie.
+  const half = result({ demo: runsOf([true, true, false, false]) });
+  const all = result({ demo: runsOf([true, true, true, true]) });
+  for (const comparison of [
+    compareResults(half, all),
+    compareResults(all, half),
+  ]) {
+    assert.equal(comparison.rows[0].status, "unchanged");
+    assert.equal(comparison.verdict, "no-difference");
+  }
   assert.equal(
     status(
       [false, false, false, false, false],
@@ -376,6 +393,14 @@ test("the verdict follows the changed checks and totals count compared checks on
 
 test("a comparison is incomplete when a run stopped early or nothing is comparable", () => {
   const complete = result({ demo: runsOf([true, true, true]) });
+  const missing = compareResults(complete, result({ demo: [] }));
+  assert.equal(missing.verdict, "incomplete");
+  assert.equal(missing.rows[0].candidate, null);
+  assert.equal(missing.rows[0].status, "not-compared");
+  assert.deepEqual(missing.totals, {
+    base: { passes: 0, runs: 0 },
+    candidate: { passes: 0, runs: 0 },
+  });
   const partial = compareResults(
     complete,
     result(

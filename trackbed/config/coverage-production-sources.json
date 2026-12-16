@@ -22,6 +22,7 @@
       "trackbed/scripts/convert-plugin/frontmatter-manifest.js",
       "trackbed/scripts/convert-plugin/frontmatter.js",
       "trackbed/scripts/convert-plugin/loader.js",
+      "trackbed/scripts/lib/skill-eval-scoring.js",
       "trackbed/scripts/lib/skill-usage-cost.js",
       "trackbed/scripts/lib/skill-usage-decision-requests.js",
       "trackbed/scripts/lib/skill-usage-input.js",
@@ -593,6 +594,9 @@
     "trackbed/tests/node/openai-predict.test.js": [
       "trackbed/evals/skill-review/live-predict.js",
       "trackbed/evals/skill-review/review-profile.js"
+    ],
+    "trackbed/tests/node/skill-eval-compare.test.js": [
+      "trackbed/scripts/lib/skill-eval-scoring.js"
     ],
     "trackbed/tests/node/skill-usage-cost.test.js": [
       "trackbed/scripts/lib/skill-usage-input.js"
