@@ -209,10 +209,52 @@ async function replaceMarketplace(marketplaceRoot, bundle) {
   );
   try {
     await buildCodexMarketplace(stagingRoot, bundle);
-    await fs.rm(marketplaceRoot, { force: true, recursive: true });
+    await promoteMarketplace(stagingRoot, marketplaceRoot);
+  } catch (error) {
+    // Cleanup must not hide the recovery path if the filesystem stops accepting writes.
+    await fs
+      .rm(stagingRoot, { force: true, recursive: true })
+      .catch((cleanupError) => {
+        console.error(`Could not clean up ${stagingRoot}: ${cleanupError}`);
+      });
+    throw error;
+  }
+}
+
+/** @param {string} stagingRoot @param {string} marketplaceRoot */
+async function promoteMarketplace(stagingRoot, marketplaceRoot) {
+  const { filesystemErrorCode } = require("./convert-plugin/filesystem");
+  const backup = path.join(
+    path.dirname(marketplaceRoot),
+    `.trackbed-backup-${randomUUID()}`,
+  );
+  try {
+    await fs.rename(marketplaceRoot, backup);
+  } catch (error) {
+    if (filesystemErrorCode(error) !== "ENOENT") throw error;
+    return fs.rename(stagingRoot, marketplaceRoot);
+  }
+
+  try {
     await fs.rename(stagingRoot, marketplaceRoot);
-  } finally {
-    await fs.rm(stagingRoot, { force: true, recursive: true });
+  } catch (installError) {
+    try {
+      await fs.rename(backup, marketplaceRoot);
+    } catch (restoreError) {
+      throw new Error(
+        `Could not restore marketplace. Previous marketplace preserved at ${backup}. Installation failed with ${installError}`,
+        { cause: restoreError },
+      );
+    }
+    throw installError;
+  }
+  try {
+    await fs.rm(backup, { recursive: true, force: true });
+  } catch (error) {
+    throw new Error(
+      `Marketplace replaced at ${marketplaceRoot}, but Codex registration has not run. Could not remove backup at ${backup}`,
+      { cause: error },
+    );
   }
 }
 

@@ -426,6 +426,90 @@ plugin add trackbed@trackbed --json" ]
 	[ -f "$MARKETPLACE_ROOT/.agents/plugins/marketplace.json" ]
 }
 
+install_with_failure() {
+	cat >"$TMP_DIR/fail-rename.cjs" <<'JS'
+const fs = require("node:fs/promises");
+const rename = fs.rename;
+const failure = process.env.FAILURE;
+const rm = fs.rm;
+fs.rm = async (dir, ...args) => {
+  if (failure === "cleanup" && dir.includes(".trackbed-build-")) throw new Error("forced cleanup failure");
+  if (failure === "delete" && dir.includes(".trackbed-backup-")) throw new Error("forced delete failure");
+  return rm(dir, ...args);
+};
+let failed = false;
+fs.rename = async (from, to) => {
+  if (failure === "backup" && from === process.env.TARGET) {
+    throw Object.assign(new Error("forced backup failure"), { code: "EACCES" });
+  }
+  if (failure !== "delete" && to === process.env.TARGET) {
+    if (!failed) {
+      failed = true;
+      throw new Error("forced replacement failure");
+    }
+    if (failure !== "replace") throw new Error("forced restore failure");
+  }
+  return rename(from, to);
+};
+JS
+	run_with_fake_codex TARGET="$MARKETPLACE_ROOT" FAILURE="$1" node --require "$TMP_DIR/fail-rename.cjs" \
+		"$SCRIPT" install "$REPO_ROOT" --codex-home "$CODEX_HOME_DIR"
+	[ "$status" -eq 1 ]
+}
+
+@test "failed upgrade restores the original marketplace and retry cleans up" {
+	require_node
+	install_repo_plugin
+	[ "$status" -eq 0 ]
+	printf 'old contents\n' >"$MARKETPLACE_ROOT/stale.txt"
+	cp -R "$MARKETPLACE_ROOT" "$TMP_DIR/original"
+
+	install_with_failure replace
+	[[ "$output" == *"forced replacement failure"* ]] || false
+	diff -r "$TMP_DIR/original" "$MARKETPLACE_ROOT"
+	install_repo_plugin
+	[ "$status" -eq 0 ]
+	[ ! -e "$MARKETPLACE_ROOT/stale.txt" ]
+	[ -f "$MARKETPLACE_ROOT/.agents/plugins/marketplace.json" ]
+	[ "$(ls -A "${MARKETPLACE_ROOT%/*}")" = "trackbed" ]
+}
+
+@test "failed restore reports the preserved marketplace location and both errors" {
+	require_node
+	install_repo_plugin
+	[ "$status" -eq 0 ]
+	printf 'old contents\n' >"$MARKETPLACE_ROOT/stale.txt"
+	install_with_failure cleanup
+	[[ "$output" == *"forced replacement failure"* ]] || false
+	[[ "$output" == *"forced cleanup failure"* ]] || false
+	[[ "$output" == *"forced restore failure"* ]] || false
+	local backups=("${MARKETPLACE_ROOT%/*}"/.trackbed-backup-*)
+	[ "${#backups[@]}" -eq 1 ]
+	[[ "$output" == *"${backups[0]}"* ]] || false
+	[ "$(cat "${backups[0]}/stale.txt")" = "old contents" ]
+	[ -f "${backups[0]}/.agents/plugins/marketplace.json" ]
+}
+
+@test "backup errors distinguish an untouched marketplace from a completed replacement" {
+	require_node
+	install_repo_plugin
+	[ "$status" -eq 0 ]
+	printf 'old contents\n' >"$MARKETPLACE_ROOT/stale.txt"
+	cp "$FAKE_LOG" "$TMP_DIR/before.log"
+
+	install_with_failure backup
+	[[ "$output" == *"forced backup failure"* ]] || false
+	[ "$(cat "$MARKETPLACE_ROOT/stale.txt")" = "old contents" ]
+	[ "$(ls -A "${MARKETPLACE_ROOT%/*}")" = "trackbed" ]
+	cmp "$FAKE_LOG" "$TMP_DIR/before.log"
+
+	install_with_failure delete
+	[[ "$output" == *"Marketplace replaced"*'Codex registration has not run'*"forced delete failure"* ]] || false
+	[ ! -e "$MARKETPLACE_ROOT/stale.txt" ]
+	[ -f "$MARKETPLACE_ROOT/.agents/plugins/marketplace.json" ]
+	cmp "$FAKE_LOG" "$TMP_DIR/before.log"
+}
+
 @test "install accepts a long custom marketplace name" {
 	require_node
 	local marketplace_root
