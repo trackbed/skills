@@ -13,8 +13,14 @@ const helper = path.resolve(
 );
 const { jobsFor } = require(helper);
 
-/** @param {import('node:test').TestContext} t @param {string[]} aspects @param {string[]} active @param {{noCleanup?: boolean, emphasizedDimensions?: string[]}} options */
-function fixture(t, aspects = ["all"], active = [], options = {}) {
+/** @param {import('node:test').TestContext} t @param {string[]} aspects @param {string[]} active @param {{noCleanup?: boolean, emphasizedDimensions?: string[]}} options @param {NodeJS.ProcessEnv} env */
+function fixture(
+  t,
+  aspects = ["all"],
+  active = [],
+  options = {},
+  env = process.env,
+) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "review-execution-test-"));
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   const root = path.join(temp, "repo");
@@ -73,6 +79,7 @@ function fixture(t, aspects = ["all"], active = [], options = {}) {
   function command(action, ...args) {
     return spawnSync(process.execPath, [helper, action, run, ...args], {
       cwd: root,
+      env,
       encoding: "utf8",
       // The convergence check can exceed ten seconds on shared macOS runners.
       timeout: 30000,
@@ -205,7 +212,9 @@ test("default inventory cannot omit always-on and cleanup reviewers; one job per
     "silent-failure-hunter",
     "deslop-reviewer",
     "cleanup-reviewer",
-    "security-reviewer",
+    process.env.CONDUCTOR_IS_LOCAL === "0"
+      ? "requirements-reviewer"
+      : "security-reviewer",
     "relevance",
     "slop-meta",
   ])
@@ -220,6 +229,96 @@ test("default inventory cannot omit always-on and cleanup reviewers; one job per
     ).filter((id) => id === "cleanup-reviewer"),
     ["cleanup-reviewer"],
   );
+});
+
+test("Cloud requirements review seals and passes convergence only with its disclosure", (t) => {
+  const env = { ...process.env, CONDUCTOR_IS_LOCAL: "0" };
+  const f = fixture(t, ["all"], ["security", "types", "tests"], {}, env);
+  const status = JSON.parse(f.ok("status").stdout);
+  assert.deepEqual(status.coverage.security.reviewers, [
+    "requirements-reviewer",
+  ]);
+  assert.equal(status.jobs["requirements-reviewer"].status, "pending");
+  assert.equal(status.jobs["security-reviewer"], undefined);
+  assert.ok(
+    status.jobs["type-design-analyzer"] && status.jobs["pr-test-analyzer"],
+  );
+  f.complete();
+  f.draft();
+  const disclosure =
+    "Security aspect: documented requirements only (Conductor Cloud). No security assessment performed.";
+  assert.ok(
+    f.command("seal", "--report", f.report).stderr.includes(disclosure),
+  );
+  const draft = fs.readFileSync(f.report, "utf8");
+  const withCoverage = (/** @type {string} */ text) =>
+    draft.replace("## Coverage Status", "## Coverage Status\n" + text);
+  for (const invalid of [
+    draft + disclosure,
+    draft + `<!--\n${disclosure}\n-->\n`,
+    withCoverage(`<!--\n${disclosure}\n-->`),
+    withCoverage(`~~~text\n${disclosure}\n~~~`),
+    withCoverage("    " + disclosure),
+  ]) {
+    fs.writeFileSync(f.report, invalid);
+    assert.ok(
+      f.command("seal", "--report", f.report).stderr.includes(disclosure),
+    );
+  }
+  fs.writeFileSync(f.report, withCoverage(disclosure));
+  f.ok("seal", "--report", f.report);
+  const check = ["--report", f.report, "--aspects", "all"];
+  const receipt = JSON.parse(f.ok("check", ...check).stdout);
+  assert.equal(receipt.status, "COMPLETE");
+  assert.equal(
+    receipt.jobs["requirements-reviewer"].agent,
+    "trackbed:requirements-reviewer",
+  );
+  env.CONDUCTOR_IS_LOCAL = "1";
+  assert.match(f.command("check", ...check).stderr, /Coverage changed/);
+});
+
+test("explicit security in Cloud still requires a successful reviewer even without cleanup", (t) => {
+  const env = { ...process.env, CONDUCTOR_IS_LOCAL: "0" };
+  const f = fixture(
+    t,
+    ["security"],
+    ["security"],
+    { noCleanup: true, emphasizedDimensions: ["security"] },
+    env,
+  );
+  f.draft();
+  const check = () => f.command("seal", "--report", f.report).stderr;
+  assert.match(check(), /requirements-reviewer \(pending\)/);
+  env.CONDUCTOR_IS_LOCAL = "1";
+  assert.match(f.command("status").stderr, /Coverage changed/);
+  env.CONDUCTOR_IS_LOCAL = "0";
+  f.finish("requirements-reviewer", "failed");
+  assert.match(check(), /requirements-reviewer \(failed\)/);
+});
+
+test("local, absent and unrecognized Cloud signals keep the original reviewer", (t) => {
+  for (const value of ["1", undefined, "", "false", "00"]) {
+    const env = { ...process.env, CONDUCTOR_IS_LOCAL: value };
+    const f = fixture(t, ["security"], ["security"], {}, env);
+    assert.deepEqual(f.ledger().coverage.security.reviewers, [
+      "security-reviewer",
+    ]);
+    assert.equal(f.ledger().jobs["requirements-reviewer"], undefined);
+  }
+});
+
+test("Cloud leaves inapplicable and filtered security reviews inactive", (t) => {
+  const env = { ...process.env, CONDUCTOR_IS_LOCAL: "0" };
+  for (const f of [
+    fixture(t, ["all"], [], {}, env),
+    fixture(t, ["types"], ["types", "security"], {}, env),
+  ]) {
+    const { coverage, jobs } = f.ledger();
+    assert.equal(coverage.security.active, false);
+    assert.equal(jobs["requirements-reviewer"], undefined);
+    assert.equal(jobs["security-reviewer"], undefined);
+  }
 });
 
 test("architecture is a conditional dimension owned by architecture-strategist", () => {

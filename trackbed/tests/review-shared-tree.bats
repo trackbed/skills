@@ -359,6 +359,7 @@ EOF
     type-design-analyzer
     architecture-strategist
     performance-oracle
+    requirements-reviewer
     security-reviewer
     pr-relevance-validator
   )

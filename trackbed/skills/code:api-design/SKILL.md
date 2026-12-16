@@ -141,4 +141,4 @@ The first interface that comes to mind is rarely the best. Design It Twice draft
 ## Integration with other skills
 
 - **Upstream**: `trackbed:siw:generate-phases` — when a planned phase introduces a new interface, run this skill first to lock the contract before slicing begins.
-- **Downstream review**: the injection and access lenses of the `trackbed:security-reviewer` agent verify the validation and authorization boundaries set here. A contract that declares its validation boundary makes these reviews mechanical.
+- **Downstream review** follows `trackbed:pr:code-review`. In Conductor Cloud the reviewer compares the implementation with the documented contract and test evidence without a security assessment. Elsewhere `trackbed:security-reviewer` checks the validation and authorization boundaries set here.

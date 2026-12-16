@@ -1,6 +1,6 @@
 ---
 name: pr:code-review
-description: "Review branch changes for tests, errors, types, module architecture, security, performance, slop, lean deletion, refactor fit, and simplification. Outputs REVIEW_OVERVIEW.md with actionable findings, or replies inline with --inline. --team cross-validates; --loop applies fixes and verifies convergence. Not for UX, visual, or accessibility; use trackbed:pr:product-review."
+description: "Review branch changes for tests, errors, types, module architecture, security, performance, slop, lean deletion, refactor fit, and simplification. In Conductor Cloud the security aspect checks documented requirements only. Outputs REVIEW_OVERVIEW.md with actionable findings, or replies inline with --inline. --team cross-validates; --loop applies fixes and verifies convergence. Not for UX, visual, or accessibility; use trackbed:pr:product-review."
 argument-hint: "[--subagent-model <model>] [aspects] [--emphasize <dim>...] [--base <branch>] [--previous-review <path>] [--no-cleanup] [--parallel] [parallel] [--team] [--inline] [--visual] [--loop] [--no-diff-comments]"
 disable-model-invocation: false
 user-invocable: true
@@ -72,7 +72,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    - **architecture** - Review module design: interface depth, public-interface changes, internal imports, and locality (if module structure changed)
    - **code** - General code review for project guidelines
    - **slop** - Detect AI-generated code patterns (unnecessary comments, defensive overkill, type workarounds)
-   - **security** - Security review: injection, auth, data protection, business logic (4 specialized agents)
+   - **security** - Documented requirements and test evidence in Conductor Cloud, four-lens security review elsewhere
    - **performance** - Performance and scalability review (algorithmic complexity, query efficiency, memory, caching)
    - **removal** - Identify dead code and create safe removal plans
    - **lean** - Deletion-focused review: avoid owned code when existing code, stdlib, native platform features, or installed dependencies cover the need
@@ -138,7 +138,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
 
    **Stack-specific conditional reviewers** (activate only when the touched stack has the relevant risk surface):
    - `trackbed:performance-oracle` — data-heavy paths, loops over large collections, DB queries, caching, hot paths, rendering bottlenecks, or expensive client bundles
-   - `trackbed:security-reviewer` — API routes, auth logic, authorization checks, DB queries, external calls, user input handling, crypto, secrets, session state, business-rule enforcement, feature-flag or entitlement gates that decide whether functionality is reachable, or production configuration that weakens a protection (credentials allowed for any origin, debug output in production, bypassed security middleware). One invocation runs its four lenses (injection, access control, data protection, logic); never split it into parent-run checks.
+   - `security` — API routes, auth logic, authorization checks, DB queries, external calls, user input handling, crypto, secrets, session state, business-rule enforcement, feature-flag or entitlement gates that decide whether functionality is reachable, or production configuration that weakens a protection (credentials allowed for any origin, debug output in production, bypassed security middleware). Follow `Choose the reviewer for the security aspect` in `references/execution-contract.md`. The ledger selects `trackbed:requirements-reviewer` in Conductor Cloud (`CONDUCTOR_IS_LOCAL=0`) and `trackbed:security-reviewer` elsewhere.
 
    Build `ACTIVE_REVIEW_DIMENSIONS` from the agents that will actually run after aspect filtering and applicability checks. If any emphasized dimension has no active agent in this set, stop with an error telling the user which emphasized dimensions are inactive. Do not cap unrelated findings when the emphasized review never ran.
 
@@ -232,7 +232,7 @@ After validation, slop meta-review, and previous-review processing, apply the `C
 
 After validation, slop meta-review, and previous-review processing, apply emphasis adjustments if `EMPHASIZED_DIMENSIONS` is non-empty. Only use findings from agents that actually ran in Step 7 when deciding what is emphasized vs non-emphasized.
 
-**Dimension-to-agent mapping:** `security` → security-reviewer | `errors` → silent-failure-hunter | `tests` → pr-test-analyzer | `comments` → comment-analyzer | `types` → type-design-analyzer | `architecture` → architecture-strategist | `code` → code-reviewer | `slop` → deslop-reviewer | `performance` → performance-oracle | `removal`, `lean`, `refactor`, `simplify` → cleanup-reviewer, which labels each finding with its dimension; emphasis on one cleanup dimension applies only to findings carrying that label
+**Dimension-to-agent mapping:** `security` → the reviewer in `coverage.security.reviewers` | `errors` → silent-failure-hunter | `tests` → pr-test-analyzer | `comments` → comment-analyzer | `types` → type-design-analyzer | `architecture` → architecture-strategist | `code` → code-reviewer | `slop` → deslop-reviewer | `performance` → performance-oracle | `removal`, `lean`, `refactor`, `simplify` → cleanup-reviewer, which labels each finding with its dimension; emphasis on one cleanup dimension applies only to findings carrying that label
 
 **Promotion rules (per finding, based on source agent):**
 

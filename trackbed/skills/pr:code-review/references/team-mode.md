@@ -94,7 +94,7 @@ Use the same reviewer taxonomy as the standard workflow:
 **Stack-specific conditional reviewers:**
 
 - **performance-oracle** -- If performance-relevant changes detected: data-heavy paths, loops over large collections, DB queries, caching, hot paths, rendering bottlenecks, or expensive client bundles (mission from `agents/performance-oracle.md`)
-- **security-reviewer** -- If security-relevant changes detected (API routes, auth logic, DB queries, external calls, user input handling, crypto, secrets, session state, business-rule enforcement, feature-flag or entitlement gates, production configuration that weakens a protection); one teammate runs all four lenses (mission from `agents/security-reviewer.md`)
+- **security** -- Apply standard Step 6's triggers. Follow `Choose the reviewer for the security aspect` in `references/execution-contract.md` for the mission, inputs and coverage line. Spawn only the teammate in `coverage.security.reviewers` when active, `requirements-reviewer` in Conductor Cloud or `security-reviewer` elsewhere.
 
 When the user passed an explicit aspect filter, spawn only the reviewers matching that filter and the applicable conditions. Spawn **cleanup-reviewer** only when the execution ledger marks at least one cleanup dimension active; `--no-cleanup` can leave only `removal` active or exclude that teammate entirely.
 

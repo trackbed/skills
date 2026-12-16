@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 @test "code review modes and consumers require execution evidence" {
   local root="$BATS_TEST_DIRNAME/.."
   local skill="$root/skills/pr:code-review"
@@ -10,6 +12,25 @@
   [[ "$(cat "$skill/references/closeout-loop.md")" == *'Missing, incomplete, filtered-to-a-different-scope, or stale evidence blocks this loop'* ]] || false
   [[ "$(cat "$skill/references/output-template.md")" != *'Coverage Status (omit when complete)'* ]] || false
   [[ "$(cat "$root/skills/pr:review-convergence/references/review-convergence.md")" == *'--report <saved-report> --aspects all'* ]] || false
+}
+
+@test "standard and team reviews use the Cloud requirements reviewer and disclose coverage through convergence" {
+  local root="$BATS_TEST_DIRNAME/.."
+  local skill="$root/skills/pr:code-review"
+  local contract="$skill/references/execution-contract.md"
+  local gate="$root/skills/pr:review-convergence/references/review-convergence.md"
+  for file in "$skill/SKILL.md" "$skill/references/team-mode.md"; do
+    assert_required_text "$file" 'coverage.security.reviewers'
+    assert_required_text "$file" 'requirements-reviewer'
+  done
+  assert_required_text "$root/agents/security-reviewer.md" 'In Conductor Cloud (CONDUCTOR_IS_LOCAL=0), select trackbed:requirements-reviewer'
+  assert_required_text "$root/agents/code-reviewer.md" 'CONDUCTOR_IS_LOCAL=0'
+  assert_required_text "$root/agents/requirements-reviewer.md" 'Do not perform or delegate vulnerability discovery'
+  assert_required_text "$contract" 'Security aspect: documented requirements only (Conductor Cloud). No security assessment performed.'
+  assert_required_text "$skill/references/output-template.md" 'requirements-reviewer'
+  assert_required_text "$skill/references/review-discipline.md" 'trackbed:requirements-reviewer'
+  assert_required_text "$gate" 'Pass the frozen `{work-requirements}`'
+  assert_required_text "$gate" 'accept that completed Conductor Cloud review in full'
 }
 
 @test "execution helper rejects malformed commands without completing review" {

@@ -8,6 +8,7 @@ Review your branch before publishing or after fixes. For product, visual, and ac
 
 - Work on a branch with changes relative to its base. Staged, unstaged, and untracked files are included. Use `--base` if the comparison branch is wrong.
 - Check your [core tools](../../../README.md#core-tools), including Node.js 20+ for review completion. If you're new to the report, [follow the saved-cart example](../tutorial-review.md).
+- In [Conductor Cloud](../review.md#conductor-cloud-coverage), the `security` aspect checks documented requirements and test evidence. It counts fully toward completion and provides no security assessment. Include acceptance criteria when you have them.
 
 ## Arguments
 
@@ -38,7 +39,7 @@ Review your branch before publishing or after fixes. For product, visual, and ac
 # Review everything that changed on the current branch
 /trackbed:pr:code-review
 
-# Review only security and tests, against the develop branch
+# Request the security and tests aspects against the develop branch
 /trackbed:pr:code-review security tests --base develop
 
 # Review, fix what was found, and review again until it is clean
