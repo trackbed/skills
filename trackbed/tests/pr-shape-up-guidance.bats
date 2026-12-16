@@ -31,7 +31,7 @@ setup() {
 }
 
 @test "shape-up hands work to exactly two skills with pinned arguments" {
-  grep -qF "In every round, invoke \`$BRANCH_PASS\` through the platform skill mechanism, with exactly those three flags." "$SKILL"
+  assert_required_text "$SKILL" "In every round, invoke \`$BRANCH_PASS\` through the platform skill mechanism, with exactly those three flags."
   grep -qF "invoke \`$REPLY_PASS\` through the platform skill mechanism, with exactly those flags and no Pull Request URL or instructions." "$SKILL"
 
   run python3 - "$SKILL" <<'PY'
@@ -99,11 +99,11 @@ PY
 @test "shape-up is bounded and claims only what a fresh snapshot shows" {
   grep -qF '`ROUND` is below 3 and a pass can still do something' "$SKILL"
   grep -qF 'when `review.ai_threads` holds a thread that is not in `LEFT_THREADS`' "$SKILL"
-  grep -qF 'when `needs.rebase` is true, when `needs.ci` is true, or' "$SKILL"
-  grep -qF 'Target movement alone starts another round without confirmation, even after green CI.' "$SKILL"
-  grep -qF 'After round 3, report any remaining drift' "$SKILL"
-  grep -qF 'Each pass checks the base again and obtains its own lease.' "$SKILL"
-  grep -qF 'Keep concerns from every round.' "$SKILL"
+  assert_required_text "$SKILL" 'when `needs.rebase` is true, when `needs.ci` is true, or'
+  assert_required_text "$SKILL" 'Target movement alone starts another round without confirmation, even after green CI.'
+  assert_required_text "$SKILL" 'After round 3, report any remaining drift'
+  assert_required_text "$SKILL" 'Each pass checks the base again and obtains its own lease.'
+  assert_required_text "$SKILL" 'Keep concerns from every round.'
   grep -qF 'Do not wait for an AI reviewer that has not commented yet' "$SKILL"
   grep -qF 'Say `in shape` only when that snapshot has `in_shape: true` and `local.relation: equal`.' "$SKILL"
   grep -qF 'even when every pass reported success' "$SKILL"
@@ -112,7 +112,7 @@ PY
 @test "fix-ci accepts the shape-up branch pass and nothing wider" {
   grep -qE '^description: .*trackbed:pr:rebase, or trackbed:pr:shape-up\."$' "$FIX_CI"
   grep -qF '`trackbed:pr:rebase`, or `trackbed:pr:shape-up`, with the parent'"'"'s exact bounded flags' "$FIX_CI"
-  grep -qF 'exactly `--rebase --shape-up --no-consolidate` for every shape-up branch pass (rounds 1–3)' "$FIX_CI"
+  assert_required_text "$FIX_CI" 'exactly `--rebase --shape-up --no-consolidate` for every shape-up branch pass (rounds 1–3)'
   grep -qF 'Only `trackbed:pr:shape-up` and `trackbed:linear:issue-to-pr` pass `--rebase` as a parent' "$FIX_CI"
   grep -qF 'if `--no-consolidate` is present, set `NO_CONSOLIDATE=true` and `AUTO_MODE=false`' "$FIX_CI"
   grep -qF 'When `PLAN_SCOPE_ACTIVE=false` and `REBASE_MODE=true`, the user already chose' "$FIX_CI"
@@ -163,9 +163,9 @@ PY
 @test "the shape-up delegations are recorded and documented" {
   grep -qE '^- Amended: .*2026-11-10(,|$)' "$ADR"
   grep -qF '### Pull Request shape-up delegations' "$ADR"
-  grep -qF 'which passes exactly `--rebase --shape-up --no-consolidate` in each of up to three rounds' "$ADR"
-  grep -qF 'Each round may rebase once.' "$ADR"
-  grep -qF 'Each round can rebase once without asking' docs/shipping.md
+  assert_required_text "$ADR" 'which passes exactly `--rebase --shape-up --no-consolidate` in each of up to three rounds'
+  assert_required_text "$ADR" 'Each round may rebase once.'
+  assert_required_text docs/shipping.md 'Each round can rebase once without asking'
   grep -qF 'which passes exactly `--post --resolve --bot-only --no-implement --inline`' "$ADR"
   grep -qF 'never invokes `trackbed:pr:rebase` directly' "$ADR"
 
