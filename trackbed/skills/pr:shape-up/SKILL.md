@@ -75,10 +75,12 @@ Shape-up plan for <pr.url>
 
 ## Step 3: Branch Pass
 
-Every need starts here, because each one may change the branch. Require the authorization established in **Boundaries** before delegating. When `ROUND` is 1, invoke `$trackbed:pr:fix-ci --rebase --shape-up --no-consolidate` through the platform skill mechanism, with exactly those three flags. In every later round, invoke `$trackbed:pr:fix-ci --no-rebase --no-consolidate` instead, with exactly those two flags.
+Keep Step 1’s original `pr.url`, `pr.head`, and `pr.base` in the same-session handoff to fix-ci for every round. Never refresh these values from later snapshots or append them to the command. Commits may change on either branch.
 
-- `--rebase --shape-up` settles the rebase question for the first pass and does as much of the rebase as can be done unattended. A branch behind its target is rebased and pushed through the rebase skill's auto mode: it regenerates conflicted generated files such as generated code and lockfiles, resolves every other conflict it can, continues past red flags, and pushes with its pinned lease without waiting for verification. CI is then watched and fixed on the new head, which verifies the rebase. Only a conflict it cannot resolve at all stops the rebase, and the branch is then restored. A branch already in sync is left alone.
-- `--no-rebase` keeps a later pass from rebasing again or asking about it. A target branch that moved during the run stays as it is, and Step 6 reports how far behind the branch is.
+Every need starts here, because each one may change the branch. Require the authorization established in **Boundaries** before delegating. In every round, invoke `$trackbed:pr:fix-ci --rebase --shape-up --no-consolidate` through the platform skill mechanism, with exactly those three flags.
+
+- `--rebase --shape-up` settles the rebase question in every round, even when CI is green or the Pull Request is approved. A branch behind its target is rebased and pushed through the rebase skill's auto mode: it regenerates conflicted generated files such as generated code and lockfiles, resolves every other conflict it can, continues past red flags, and pushes with its pinned lease without waiting for verification. CI is then watched and fixed on the new head, which verifies the rebase. Only a conflict it cannot resolve at all stops the rebase, and the branch is then restored. A branch already in sync is left alone.
+- Allow at most one rebase per round. Each pass checks the base again and obtains its own lease. Keep concerns from every round.
 - `--no-consolidate` keeps the pass's `[FIX PIPELINE]` commits as they are, so history is rewritten only by a rebase the Pull Request needed.
 - The delegated skill owns stack handling, failed-log reading, feedback validation, the fixes, their commits and pushes, the wait for checks, and its retry limit. Do not poll CI, read logs, or edit files alongside it.
 
@@ -89,7 +91,7 @@ Require its `CI remediation JSON:` line on every return and keep it for Step 6, 
 
 ## Step 4: Reply Pass
 
-Run the snapshot again, because the branch pass moved the head. If `local.relation` is no longer `equal`, skip to Step 6. If `review.ai_threads` is empty, skip to Step 5.
+Run the snapshot again, because the branch pass moved the head. If `local.relation` is no longer `equal` or the Pull Request URL, head branch, or target branch changed since Step 1, go to Step 6 with a blocker. If `review.ai_threads` is empty, skip to Step 5.
 
 Otherwise invoke `$trackbed:pr:github-review-reply --post --resolve --bot-only --no-implement --inline` through the platform skill mechanism, with exactly those flags and no Pull Request URL or instructions.
 
@@ -102,13 +104,13 @@ From its result, record each thread as replied and resolved, replied and left op
 
 ## Step 5: Check Again
 
-Run the snapshot again.
+Run the snapshot again. If `local.relation` is no longer `equal` or the Pull Request URL, head branch, or target branch changed since Step 1, go to Step 6 with a blocker.
 
 - `in_shape` is true: go to Step 6.
-- `ROUND` is below 3 and a pass can still do something: add one to `ROUND` and return to Step 3. A pass can still do something when `needs.ci` is true, or when `review.ai_threads` holds a thread that is not in `LEFT_THREADS`.
+- `ROUND` is below 3 and a pass can still do something: add one to `ROUND` and return to Step 3. A pass can still do something when `needs.rebase` is true, when `needs.ci` is true, or when `review.ai_threads` holds a thread that is not in `LEFT_THREADS`.
 - Otherwise: go to Step 6.
 
-A target branch that moved during the run does not start a round by itself, and a later round never rebases; Step 6 reports how far behind the branch is. Do not wait for an AI reviewer that has not commented yet; a later run picks up what it posts.
+Target movement alone starts another round without confirmation, even after green CI. After round 3, report any remaining drift in Step 6 without starting another pass. Do not wait for an AI reviewer that has not commented yet; a later run picks up what it posts.
 
 ## Step 6: Report
 
@@ -124,6 +126,8 @@ Rounds: <ROUND, or 0 when no pass ran>
 ```
 
 Say `in shape` only when that snapshot has `in_shape: true` and `local.relation: equal`. Otherwise say `needs attention`, even when every pass reported success, and whenever the snapshot could not be read.
+
+An unresolved blocker always means `needs attention`. If the branch is still behind, report the remaining distance even if an earlier rebase succeeded.
 
 Then add, when they apply:
 

@@ -212,8 +212,8 @@ Review archives stay local during automatic collection. A direct `/trackbed:pr:c
 
 | Need | What starts it | What handles it |
 | --- | --- | --- |
-| Rebase | The branch is behind the Pull Request's target branch | The first `trackbed:pr:fix-ci --rebase --shape-up --no-consolidate` pass, which rebases through `trackbed:pr:rebase --shape-up` in auto mode |
-| Green CI | A check that was not skipped failed, was cancelled, or is still running | The `trackbed:pr:fix-ci` pass, which fixes and pushes until the checks are green; later rounds pass `--no-rebase` instead of `--rebase --shape-up` |
+| Rebase | The branch is behind the Pull Request's target branch | Each `trackbed:pr:fix-ci --rebase --shape-up --no-consolidate` pass, which rebases through `trackbed:pr:rebase --shape-up` in auto mode |
+| Green CI | A check that was not skipped failed, was cancelled, or is still running | The `trackbed:pr:fix-ci` pass, which fixes and pushes until the checks are green |
 | AI review comments | An unresolved inline thread from a bot or app reviewer, such as CodeRabbit or Copilot, that you have not answered | The `trackbed:pr:fix-ci` pass makes the valid code changes, then `trackbed:pr:github-review-reply --bot-only` posts replies and resolves the threads they settle |
 
 - The skill takes no arguments and never edits, commits, pushes, or posts by itself. The two delegated skills keep every gate they have when you run them directly, and their questions and blockers reach you unchanged.
@@ -222,7 +222,8 @@ Review archives stay local during automatic collection. A direct `/trackbed:pr:c
 - It never answers a person. The `trackbed:pr:fix-ci` pass still validates all review feedback, so it may fix a valid request from a person; reply to people with `/trackbed:pr:github-review-reply`.
 - Feedback an AI reviewer left only in a review summary or a Pull Request comment does not start a run by itself. When the reply pass runs, it covers those too.
 - Your checkout must match the Pull Request head. Push or pull first when it does not.
-- It repeats for at most three rounds, for checks that are not green or AI threads that arrived during the run. Only the first round may rebase, so a target branch that moves during the run is reported, not chased.
+- Shape-Up runs at most three rounds. A new target commit, outstanding checks, or new AI threads can start another round. Each round can rebase once without asking, even after green CI. The report shows any remaining drift.
+- Fix CI investigates suspected flakes before asking for a rerun. It can repair a confirmed test defect directly. Repository approval rules still apply to reruns.
 - The final report says `in shape` only when a fresh read of the Pull Request shows no need left.
 
 The delegation is recorded in the [orchestration-children decision](decisions/2026-08-29-model-invocable-orchestration-children.md#pull-request-shape-up-delegations).

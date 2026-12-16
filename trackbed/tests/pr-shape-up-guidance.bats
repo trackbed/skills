@@ -11,7 +11,6 @@ setup() {
   REPLY="skills/pr:github-review-reply/SKILL.md"
   ADR="docs/decisions/2026-08-29-model-invocable-orchestration-children.md"
   BRANCH_PASS='$trackbed:pr:fix-ci --rebase --shape-up --no-consolidate'
-  LATER_BRANCH_PASS='$trackbed:pr:fix-ci --no-rebase --no-consolidate'
   REPLY_PASS='$trackbed:pr:github-review-reply --post --resolve --bot-only --no-implement --inline'
 }
 
@@ -32,8 +31,7 @@ setup() {
 }
 
 @test "shape-up hands work to exactly two skills with pinned arguments" {
-  grep -qF "When \`ROUND\` is 1, invoke \`$BRANCH_PASS\` through the platform skill mechanism, with exactly those three flags." "$SKILL"
-  grep -qF "In every later round, invoke \`$LATER_BRANCH_PASS\` instead, with exactly those two flags." "$SKILL"
+  grep -qF "In every round, invoke \`$BRANCH_PASS\` through the platform skill mechanism, with exactly those three flags." "$SKILL"
   grep -qF "invoke \`$REPLY_PASS\` through the platform skill mechanism, with exactly those flags and no Pull Request URL or instructions." "$SKILL"
 
   run python3 - "$SKILL" <<'PY'
@@ -42,7 +40,6 @@ text = open(sys.argv[1], encoding="utf-8").read()
 handoffs = re.findall(r"`(\$trackbed:[^ `]+ --[^`]+)`", text)
 assert handoffs == [
     "$trackbed:pr:fix-ci --rebase --shape-up --no-consolidate",
-    "$trackbed:pr:fix-ci --no-rebase --no-consolidate",
     "$trackbed:pr:github-review-reply --post --resolve --bot-only --no-implement --inline",
 ], handoffs
 assert "$trackbed:pr:rebase" not in text and "/trackbed:pr:rebase" not in text
@@ -102,7 +99,11 @@ PY
 @test "shape-up is bounded and claims only what a fresh snapshot shows" {
   grep -qF '`ROUND` is below 3 and a pass can still do something' "$SKILL"
   grep -qF 'when `review.ai_threads` holds a thread that is not in `LEFT_THREADS`' "$SKILL"
-  grep -qF 'does not start a round by itself, and a later round never rebases' "$SKILL"
+  grep -qF 'when `needs.rebase` is true, when `needs.ci` is true, or' "$SKILL"
+  grep -qF 'Target movement alone starts another round without confirmation, even after green CI.' "$SKILL"
+  grep -qF 'After round 3, report any remaining drift' "$SKILL"
+  grep -qF 'Each pass checks the base again and obtains its own lease.' "$SKILL"
+  grep -qF 'Keep concerns from every round.' "$SKILL"
   grep -qF 'Do not wait for an AI reviewer that has not commented yet' "$SKILL"
   grep -qF 'Say `in shape` only when that snapshot has `in_shape: true` and `local.relation: equal`.' "$SKILL"
   grep -qF 'even when every pass reported success' "$SKILL"
@@ -111,13 +112,30 @@ PY
 @test "fix-ci accepts the shape-up branch pass and nothing wider" {
   grep -qE '^description: .*trackbed:pr:rebase, or trackbed:pr:shape-up\."$' "$FIX_CI"
   grep -qF '`trackbed:pr:rebase`, or `trackbed:pr:shape-up`, with the parent'"'"'s exact bounded flags' "$FIX_CI"
-  grep -qF 'exactly `--rebase --shape-up --no-consolidate` for shape-up'"'"'s first branch pass and exactly `--no-rebase --no-consolidate` for each later one' "$FIX_CI"
+  grep -qF 'exactly `--rebase --shape-up --no-consolidate` for every shape-up branch pass (rounds 1–3)' "$FIX_CI"
   grep -qF 'Only `trackbed:pr:shape-up` and `trackbed:linear:issue-to-pr` pass `--rebase` as a parent' "$FIX_CI"
   grep -qF 'if `--no-consolidate` is present, set `NO_CONSOLIDATE=true` and `AUTO_MODE=false`' "$FIX_CI"
   grep -qF 'When `PLAN_SCOPE_ACTIVE=false` and `REBASE_MODE=true`, the user already chose' "$FIX_CI"
   grep -qF 'if `--no-rebase` is present, set `REBASE_MODE=false`, and reject it together with `--rebase` or `--scope-plan`' "$FIX_CI"
   grep -qF 'When `PLAN_SCOPE_ACTIVE=false` and `REBASE_MODE=false`, the caller already chose: take choice 2 below for any non-zero left count without asking.' "$FIX_CI"
   grep -qF 'Invoke `$trackbed:pr:rebase --force-push --base <BASE>` through the platform skill mechanism' "$FIX_CI"
+}
+
+@test "shape-up pins branch names across rounds and stops on retargeting before rebase" {
+  assert_required_text "$SKILL" 'original `pr.url`, `pr.head`, and `pr.base` in the same-session handoff to fix-ci for every round'
+  assert_required_text "$FIX_CI" 'require the original `pr.url`, `pr.head`, and `pr.base`'
+  assert_required_text "$FIX_CI" 'at Step 1, when setting `BASE` in Step 2, and immediately before rebase delegation'
+  assert_required_text "$FIX_CI" 'If the handoff is missing, a read fails, or any field differs, stop with `MISSING REQUIREMENT`'
+  assert_required_text "$FIX_CI" 'If it changed, stop under `--shape-up` and restart Step 2 only for other callers.'
+}
+
+@test "shape-up investigates flaky checks before asking to rerun CI" {
+  assert_required_text "$FIX_CI" 'Under `--shape-up`, investigate a suspected flake before requesting a rerun.'
+  assert_required_text "$FIX_CI" 'validate and fix it through Steps 6–9 even if it predates the branch'
+  assert_required_text "$FIX_CI" 'Preserve the assertion and verify the fix locally.'
+  assert_required_text "$FIX_CI" 'use the one flaky-check retry without prompting when permitted'
+  assert_required_text "$FIX_CI" 'Confirm the run belongs to the current Pull Request head'
+  assert_required_text "$FIX_CI" 'If an explicit repository rule requires separate approval'
 }
 
 @test "github-review-reply is a guarded child of shape-up" {
@@ -145,9 +163,9 @@ PY
 @test "the shape-up delegations are recorded and documented" {
   grep -qE '^- Amended: .*2026-11-10(,|$)' "$ADR"
   grep -qF '### Pull Request shape-up delegations' "$ADR"
-  grep -qF 'which passes exactly `--rebase --shape-up --no-consolidate` in its first round and exactly `--no-rebase --no-consolidate` in each later round' "$ADR"
-  grep -qF 'so a run rebases at most once' "$ADR"
-  grep -qF 'Only the first round may rebase' docs/shipping.md
+  grep -qF 'which passes exactly `--rebase --shape-up --no-consolidate` in each of up to three rounds' "$ADR"
+  grep -qF 'Each round may rebase once.' "$ADR"
+  grep -qF 'Each round can rebase once without asking' docs/shipping.md
   grep -qF 'which passes exactly `--post --resolve --bot-only --no-implement --inline`' "$ADR"
   grep -qF 'never invokes `trackbed:pr:rebase` directly' "$ADR"
 
@@ -166,7 +184,7 @@ PY
 
   assert_required_text "$FIX_CI" 'Only `trackbed:pr:shape-up` passes `--shape-up`'
   assert_required_text "$FIX_CI" 'if `--shape-up` is present, set `SHAPE_UP_REBASE=true`, and reject it without `--rebase`'
-  assert_required_text "$FIX_CI" 'Reject `--shape-up` unless this is the same-session delegation from the authorized first branch pass'
+  assert_required_text "$FIX_CI" 'Reject `--shape-up` unless this is the same-session delegation from an authorized branch pass'
   assert_required_text "$FIX_CI" 'When `SHAPE_UP_REBASE=true`, invoke `$trackbed:pr:rebase --shape-up --base <BASE>` instead'
   assert_required_text "$FIX_CI" 'After a `--shape-up` rebase, also return `Rebase concerns: `'
 

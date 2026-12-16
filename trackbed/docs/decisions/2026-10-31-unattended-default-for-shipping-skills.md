@@ -84,4 +84,4 @@ Two alternatives were rejected. Defaulting to a rebase would force-push an open 
 
 ## Amendment (2026-11-24)
 
-[Shape-up now rebases in auto mode](2026-11-24-shape-up-unattended-rebase.md). `trackbed:pr:shape-up` is user-only, and its first branch pass runs `trackbed:pr:fix-ci --rebase --shape-up`, which invokes `trackbed:pr:rebase --shape-up`. That makes it the one model-initiated call that gets the rebase skill's auto mode. `--auto` stays out of both interfaces; `--shape-up` names the delegation that grants the mode and cannot be combined with `--manual` or `--force-push`. Every other model caller still passes `--force-push`.
+[Shape-up now rebases in auto mode](2026-11-24-shape-up-unattended-rebase.md). `trackbed:pr:shape-up` is user-only, and each branch pass runs `trackbed:pr:fix-ci --rebase --shape-up`, which invokes `trackbed:pr:rebase --shape-up`. That makes it the one model-initiated call that gets the rebase skill's auto mode. `--auto` stays out of both interfaces; `--shape-up` names the delegation that grants the mode and cannot be combined with `--manual` or `--force-push`. Every other model caller still passes `--force-push`.
