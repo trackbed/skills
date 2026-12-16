@@ -44,7 +44,7 @@
   "pr-code-review-guidance.bats": 0,
   "pr-create-guidance.bats": 132,
   "pr-fix-ci-guidance.bats": 0,
-  "pr-generate-description-guidance.bats": 130,
+  "pr-generate-description-guidance.bats": 128,
   "pr-overengineering-review-guidance.bats": 0,
   "pr-product-review-guidance.bats": 0,
   "pr-resolve-review-guidance.bats": 0,

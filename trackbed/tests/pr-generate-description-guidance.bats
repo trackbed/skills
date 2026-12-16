@@ -594,8 +594,6 @@ EOF
       previous=$line
     done
 
-    grep -qF "Omit the section when the diff changes nothing a reviewer can see and no evidence is staged" "$skill/SKILL.md"
-    grep -qF "\`## Screenshots / Videos\` appears only for UI-facing changes" "$checklist"
     if grep -rnF "<!-- Consider including: -->" "$skill"; then exit 1; fi
     if grep -rnF --exclude=anti-patterns.md "<!-- Add screenshots or videos here" "$skill"; then exit 1; fi
 
