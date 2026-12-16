@@ -54,20 +54,23 @@ def run_checks(
         check_result = check(context)
         result.failures.extend(check_result.failures)
         result.warnings.extend(check_result.warnings)
+        result.overflow.extend(check_result.overflow)
     return result
 
 
-def run(root: Path, registry: Registry) -> tuple[list[str], list[str]]:
+def run(root: Path, registry: Registry) -> CheckResult:
     schema_failures: list[str] = []
     schema = load_contract_schema(root, registry, schema_failures)
     context = LintContext(root=root, registry=registry, schema=schema)
     result = run_checks(context)
-    return schema_failures + result.failures, result.warnings
+    result.failures[:0] = schema_failures
+    return result
 
 
-def run_single_skill(root: Path, registry: Registry, skill_path: Path) -> tuple[list[str], list[str]]:
+def run_single_skill(root: Path, registry: Registry, skill_path: Path) -> CheckResult:
     schema_failures: list[str] = []
     schema = load_contract_schema(root, registry, schema_failures)
     context = LintContext(root=root, registry=registry, schema=schema)
     result = check_single_skill(context, skill_path)
-    return schema_failures + result.failures, result.warnings
+    result.failures[:0] = schema_failures
+    return result

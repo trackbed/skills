@@ -98,9 +98,11 @@ def check_readme_prose(context: LintContext) -> CheckResult:
         length = len(normalize_markdown_cell(block))
         if length >= warn_chars:
             long_blocks.append((length, line))
-    for length, line in sorted(long_blocks, key=lambda item: (-item[0], item[1]))[:report_limit]:
-        result.warnings.append(
+    for index, (length, line) in enumerate(sorted(long_blocks, key=lambda item: (-item[0], item[1]))):
+        result.add_ranked_warning(
+            index,
+            report_limit,
             f"{LABEL}: long-paragraph burndown: {readme_relative}:{line} is {length} chars "
-            f"(warn at {warn_chars}); split it, use a list or table, or move the detail to a linked docs page"
+            f"(warn at {warn_chars}); split it, use a list or table, or move the detail to a linked docs page",
         )
     return result

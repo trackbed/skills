@@ -152,30 +152,34 @@ def check_mechanical(context: LintContext) -> CheckResult:
 
     if warn_lines > 0:
         sorted_long_skills = sorted(long_skill_entries, key=lambda item: (-item[0], item[1]))
-        for line_count, relative in sorted_long_skills[:report_limit]:
+        for index, (line_count, relative) in enumerate(sorted_long_skills):
             if line_count > max_lines:
                 status = "over hard budget"
             elif line_count == max_lines:
                 status = "at hard budget"
             else:
                 status = f"{max_lines - line_count} lines below hard budget"
-            result.warnings.append(
+            result.add_ranked_warning(
+                index,
+                report_limit,
                 f"mechanical: long-skill burndown: {relative} has {line_count} lines "
-                f"({status}; warn at {warn_lines}, fail above {max_lines})"
+                f"({status}; warn at {warn_lines}, fail above {max_lines})",
             )
 
     if warn_description > 0:
         sorted_long_descriptions = sorted(long_description_entries, key=lambda item: (-item[0], item[1]))
-        for description_length, relative in sorted_long_descriptions[:description_report_limit]:
+        for index, (description_length, relative) in enumerate(sorted_long_descriptions):
             if description_length > max_description:
                 status = "over hard budget"
             elif description_length == max_description:
                 status = "at hard budget"
             else:
                 status = f"{max_description - description_length} chars below hard budget"
-            result.warnings.append(
+            result.add_ranked_warning(
+                index,
+                description_report_limit,
                 f"mechanical: long-description burndown: {relative} description is {description_length} chars "
-                f"({status}; warn at {warn_description}, fail above {max_description})"
+                f"({status}; warn at {warn_description}, fail above {max_description})",
             )
     return result
 

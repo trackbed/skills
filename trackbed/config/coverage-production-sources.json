@@ -189,6 +189,7 @@
       "trackbed/scripts/lint_skill_contracts/readme_summaries.py",
       "trackbed/scripts/lint_skill_contracts/schema.py",
       "trackbed/scripts/lint_skill_contracts/strings.py",
+      "trackbed/scripts/lint_skill_contracts/warning_comparison.py",
       "trackbed/skills/linear:issue-to-pr/scripts/preflight.py",
       "trackbed/skills/linear:next/scripts/cloud-launch.py",
       "trackbed/skills/pr:create/scripts/pr-create-preflight.py",
@@ -640,8 +641,10 @@
       "trackbed/scripts/lint_skill_contracts/catalog.py",
       "trackbed/scripts/lint_skill_contracts/checks/basic.py",
       "trackbed/scripts/lint_skill_contracts/checks/hooks_json.py",
+      "trackbed/scripts/lint_skill_contracts/cli.py",
       "trackbed/scripts/lint_skill_contracts/readme.py",
-      "trackbed/scripts/lint_skill_contracts/schema.py"
+      "trackbed/scripts/lint_skill_contracts/schema.py",
+      "trackbed/scripts/lint_skill_contracts/warning_comparison.py"
     ],
     "trackbed/tests/python/test_lint_skill_contracts.py": [
       "trackbed/scripts/lib/skill_frontmatter.py",
