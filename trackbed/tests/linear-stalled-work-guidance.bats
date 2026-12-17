@@ -48,7 +48,7 @@ setup() {
   assert_required_text "$skill" '`parentId` set to the issue, `orderBy: "updatedAt"`, and `limit: 1`'
   assert_required_text "$skill" 'so `ABC-12` never matches `ABC-123`'
   assert_required_text "$skill" "A blocker counts only while it is not completed or canceled."
-  assert_required_text "$skill" 'The issue'"'"'s **last activity** is the latest of its `updatedAt`, its newest comment, the latest sub-issue update, and each PR’s `updatedAt`'
+  assert_required_text "$skill" "The issue's **last activity** is the latest of its \`updatedAt\`, its newest comment, the latest sub-issue update, and each PR’s \`updatedAt\`"
   assert_required_text "$skill" "Drop the candidate when its last activity is at or after the cutoff from Step 1."
 }
 
