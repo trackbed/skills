@@ -578,39 +578,35 @@ test("edits follow restored and incoming triage even after the clock rolls back"
   t.mock.method(Date, "now", () => Date.parse("2026-01-15T09:00:00.000Z"));
   const key = "triage";
   const storage = fakeStorage();
-  const initial = runtime.sanitizeTriage({
-    a: { decision: "accept", updatedAt: "2026-01-15T10:00:00.000Z" },
-    b: { decision: "dismiss" },
-  });
-  const page = runtime.createTriage(
+  storage.setItem(
     key,
-    runtime.syncTriage(storage, key, initial),
-  );
-  const clear = page.stamp();
-  assert.equal(clear, "2026-01-15T10:00:00.001Z");
-  page.adopt(
-    runtime.syncTriage(storage, key, {
-      decisions: {},
-      cleared: { a: clear, b: clear },
+    JSON.stringify({
+      a: { decision: "accept", updatedAt: "2026-01-15T10:00:00.000Z" },
+      b: { decision: "dismiss" },
     }),
   );
-  assert.deepEqual(page.state.decisions, {});
+  const page = runtime.createTriage(key, () => storage);
+  page.clear();
+  const clear = "2026-01-15T10:00:00.001Z";
+  assert.deepEqual(page.state, {
+    decisions: {},
+    cleared: { a: clear, b: clear },
+  });
 
-  const incoming = runtime.sanitizeTriage({
+  const other = runtime.createTriage(key, () => storage);
+  const incoming = JSON.stringify({
     a: { decision: null, updatedAt: "2026-01-15T11:00:00.000Z" },
   });
-  page.adopt(
-    runtime.mergeTriage(page.state, runtime.syncTriage(storage, key, incoming)),
-  );
-  const decision = { decision: "dismiss", note: "", updatedAt: page.stamp() };
-  page.adopt(
-    runtime.syncTriage(storage, key, {
-      decisions: { a: decision },
-      cleared: {},
-    }),
-  );
-  assert.deepEqual(page.state.decisions.a, decision);
-  assert.equal(decision.updatedAt, "2026-01-15T11:00:00.001Z");
+  assert.equal(page.receive("other", incoming), false);
+  assert.equal(page.receive(key, "{"), false);
+  assert.equal(page.receive(key, incoming), true);
+  assert.equal(storage.getItem(key)?.includes("11:00"), false);
+  page.decide("a", "dismiss");
+  assert.equal(page.state.decisions.a.updatedAt, "2026-01-15T11:00:00.001Z");
+  other.decide("b", "accept");
+  assert.deepEqual(other.state.decisions.a, page.state.decisions.a);
+  page.receive(key, storage.getItem(key));
+  assert.equal(page.state.decisions.b.decision, "accept");
 
   // A newer decision saved elsewhere since the last event still wins.
   const unseen = {
@@ -619,14 +615,36 @@ test("edits follow restored and incoming triage even after the clock rolls back"
     updatedAt: "2026-01-15T12:00:00.000Z",
   };
   runtime.syncTriage(storage, key, { decisions: { a: unseen }, cleared: {} });
-  page.state.decisions.a = {
-    ...decision,
-    note: "local",
-    updatedAt: page.stamp(),
-  };
-  page.adopt(runtime.syncTriage(storage, key, page.state));
+  page.setNote("a", "local");
   assert.deepEqual(page.state.decisions.a, unseen);
-  assert.equal(page.stamp(), "2026-01-15T12:00:00.001Z");
+  page.decide("a", "accept");
+  assert.equal(page.state.cleared.a, "2026-01-15T12:00:00.001Z");
+  assert.deepEqual(runtime.createTriage(key, () => storage).state, page.state);
+});
+
+test("a saved note survives a stale tab saving another decision", (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2026-01-15T09:00:00.000Z"));
+  const storage = fakeStorage();
+  const openTab = () => runtime.createTriage("triage", () => storage);
+  const first = openTab();
+  first.decide("a", "accept");
+  const stale = openTab();
+  first.setNote("a", "keep");
+  stale.decide("b", "dismiss");
+  const { decisions } = openTab().state;
+  assert.equal(decisions.a.note, "keep");
+  assert.equal(decisions.b.decision, "dismiss");
+});
+
+test("blocked storage keeps decisions and notes for this visit", () => {
+  const page = runtime.createTriage("key", () => null);
+  page.decide("a", "accept");
+  page.setNote("a", "keep");
+  page.decide("a", "dismiss");
+  assert.equal(page.state.decisions.a.note, "keep");
+  page.decide("a", "dismiss");
+  assert.equal(page.setNote("a", "ignored"), false);
+  assert.deepEqual(page.state.decisions, {});
 });
 
 test("triage entries saved by two report tabs both survive", () => {

@@ -483,6 +483,18 @@ window.addEventListener("load", () => {
       const badge = entry.querySelector(".tr-decision");
       const counts = page.querySelector(".tr-triage-counts");
       if (badge?.textContent !== "Run" || !counts?.textContent.includes("1 to run")) continue;
+      accept.click();
+      if (!counts.textContent.includes("0 to run")) continue;
+      accept.click();
+      frame.addEventListener("load", () => {
+        const restored = frame.contentDocument;
+        const button = restored.getElementById(entry.id)?.querySelector(".tr-triage button");
+        const totals = restored.querySelector(".tr-triage-counts");
+        if (button?.getAttribute("aria-pressed") === "true" && totals?.textContent.includes("1 to run"))
+          frame.setAttribute("data-passed", frame.id);
+      }, { once: true });
+      frame.contentWindow.location.reload();
+      continue;
     }
     frame.setAttribute("data-passed", frame.id);
   }
@@ -497,6 +509,7 @@ window.addEventListener("load", () => {
                 [
                     chrome,
                     "--headless=new",
+                    "--virtual-time-budget=3000",
                     "--disable-background-networking",
                     "--disable-dev-shm-usage",
                     f"--user-data-dir={directory / 'chrome'}",
@@ -514,6 +527,7 @@ window.addEventListener("load", () => {
     def test_the_runtime_and_a_matching_policy_are_written_into_the_page(self) -> None:
         done = self.finalize(page())
         self.assertIn(f"<style data-trackbed-runtime>{self.css}</style>", done)
+        self.assertEqual(done.count("<script"), 1)
         self.assertIn(f"<script data-trackbed-runtime>{self.script}</script>", done)
         digest = base64.b64encode(hashlib.sha256(self.script.encode("utf-8")).digest()).decode("ascii")
         policy = re.search(r'<meta http-equiv="Content-Security-Policy" data-trackbed-runtime content="([^"]+)">', done)
