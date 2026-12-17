@@ -364,12 +364,14 @@
   }
 
   /**
-   * A local edit must come after every decision or clear this page has seen,
-   * even if the system clock moved backwards.
-   * @param {string} key @param {TriageState} state
+   * A tab owns its decisions and merges other tabs' edits before each write.
+   * Resolve storage on each access because even the getter can be blocked.
+   * @param {string} key
+   * @param {() => Pick<Storage, "getItem" | "setItem"> | null} getStorage
    */
-  function createTriage(key, state) {
+  function createTriage(key, getStorage) {
     let lastStamp = 0;
+    let state = sanitizeTriage(readStore(getStorage(), key));
     /** @param {TriageState} next */
     function adopt(next) {
       state = next;
@@ -379,17 +381,82 @@
         lastStamp = Math.max(lastStamp, Date.parse(time));
     }
     adopt(state);
+
+    // Every local edit follows all observed edits, even after clock rollback.
+    function stamp() {
+      lastStamp = Math.max(Date.now(), lastStamp + 1);
+      return new Date(lastStamp).toISOString();
+    }
+
+    function save() {
+      const storage = getStorage();
+      if (storage) adopt(syncTriage(storage, key, state));
+    }
+
     return {
-      key,
       get state() {
         return state;
       },
-      adopt,
-      stamp() {
-        lastStamp = Math.max(Date.now(), lastStamp + 1);
-        return new Date(lastStamp).toISOString();
+      /** @param {string} id @param {Decision["decision"]} decision */
+      decide(id, decision) {
+        const { decisions, cleared } = state;
+        if (decisions[id]?.decision === decision) {
+          delete decisions[id];
+          cleared[id] = stamp();
+        } else {
+          decisions[id] = {
+            decision,
+            note: decisions[id]?.note ?? "",
+            updatedAt: stamp(),
+          };
+          delete cleared[id];
+        }
+        const dismissed = decisions[id]?.decision === "dismiss";
+        save();
+        return dismissed;
+      },
+      /** @param {string} id @param {string} note */
+      setNote(id, note) {
+        const held = state.decisions[id];
+        if (!held) return false;
+        state.decisions[id] = { ...held, note, updatedAt: stamp() };
+        save();
+        return true;
+      },
+      clear() {
+        const now = stamp();
+        for (const id of Object.keys(state.decisions)) state.cleared[id] = now;
+        state.decisions = {};
+        save();
+      },
+      // Storage events already represent a write. Never echo one back.
+      /** @param {string | null} changedKey @param {string | null} raw */
+      receive(changedKey, raw) {
+        if (changedKey !== key) return false;
+        let stored;
+        try {
+          stored = raw ? JSON.parse(raw) : null;
+        } catch {
+          return false;
+        }
+        adopt(mergeTriage(state, sanitizeTriage(stored)));
+        return true;
       },
     };
+  }
+
+  /**
+   * @param {Pick<Storage, "getItem"> | null} storage
+   * @param {string} key
+   * @returns {unknown}
+   */
+  function readStore(storage, key) {
+    try {
+      const raw = storage?.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -403,14 +470,7 @@
    * @returns {TriageState}
    */
   function syncTriage(storage, key, state) {
-    /** @type {unknown} */
-    let stored = null;
-    try {
-      const raw = storage.getItem(key);
-      stored = raw ? JSON.parse(raw) : null;
-    } catch {
-      // Unreadable, or storage is blocked: what this page holds stands.
-    }
+    const stored = readStore(storage, key);
     const merged = mergeTriage(state, sanitizeTriage(stored));
     /** @type {Record<string, unknown>} */
     const out = {};
@@ -659,19 +719,6 @@
 
   /**
    * @param {string} key
-   * @returns {unknown}
-   */
-  function readStore(key) {
-    try {
-      const raw = window.localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * @param {string} key
    * @param {unknown} value
    */
   function writeStore(key, value) {
@@ -781,10 +828,18 @@
     };
   }
 
+  function browserStorage() {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+
   /** @returns {Settings} */
   function readSettings() {
     const stored = /** @type {Partial<Settings> | null} */ (
-      readStore(SETTINGS_KEY)
+      readStore(browserStorage(), SETTINGS_KEY)
     );
     return {
       theme:
@@ -803,7 +858,7 @@
       window.location.pathname,
       meta.runId || meta.generated,
     );
-    return createTriage(key, sanitizeTriage(readStore(key)));
+    return createTriage(key, browserStorage);
   }
 
   /** @param {PageInputs} page */
@@ -947,44 +1002,16 @@
     };
   }
 
-  /**
-   * @param {PageContext} page
-   * @param {TriageState} state
-   */
-  function showTriage(page, state) {
-    page.triage.adopt(state);
+  /** @param {PageContext} page */
+  function showTriage(page) {
     for (const item of page.items) item.refresh();
     update(page);
   }
 
-  // Every write goes through here, so a tab never erases what another saved.
-  /** @param {PageContext} page */
-  function saveTriage(page) {
-    /** @type {Pick<Storage, "getItem" | "setItem"> | null} */
-    let storage = null;
-    try {
-      storage = window.localStorage;
-    } catch {
-      // Storage is blocked: the page still works for this visit.
-    }
-    const { key, state } = page.triage;
-    showTriage(page, storage ? syncTriage(storage, key, state) : state);
-  }
-
   /** @param {PageContext} page */
   function wireTriageStorage(page) {
-    // Another tab saved. Its write already holds this page's last save, so
-    // merging is enough.
     window.addEventListener("storage", (event) => {
-      if (event.key !== page.triage.key) return;
-      /** @type {unknown} */
-      let stored;
-      try {
-        stored = event.newValue ? JSON.parse(event.newValue) : null;
-      } catch {
-        return;
-      }
-      showTriage(page, mergeTriage(page.triage.state, sanitizeTriage(stored)));
+      if (page.triage.receive(event.key, event.newValue)) showTriage(page);
     });
   }
 
@@ -1299,35 +1326,14 @@
       if (note.value !== text) note.value = text;
     };
     item.decide = (decision) => {
-      const { decisions, cleared } = page.triage.state;
-      const now = page.triage.stamp();
-      if (decisions[data.id]?.decision === decision) {
-        delete decisions[data.id];
-        cleared[data.id] = now;
-      } else {
-        decisions[data.id] = {
-          decision,
-          note: decisions[data.id]?.note ?? "",
-          updatedAt: now,
-        };
-        delete cleared[data.id];
-      }
       // A dismissed entry closes, so what is left to read stands out.
-      if (decisions[data.id]?.decision === "dismiss") setOpen(false);
-      saveTriage(page);
+      if (page.triage.decide(data.id, decision)) setOpen(false);
+      showTriage(page);
     };
     accept.addEventListener("click", () => item.decide?.("accept"));
     dismiss.addEventListener("click", () => item.decide?.("dismiss"));
     note.addEventListener("input", () => {
-      const { decisions } = page.triage.state;
-      const held = decisions[data.id];
-      if (!held) return;
-      decisions[data.id] = {
-        ...held,
-        note: note.value,
-        updatedAt: page.triage.stamp(),
-      };
-      saveTriage(page);
+      if (page.triage.setNote(data.id, note.value)) showTriage(page);
     });
     node.append(el("div", { class: "tr-triage" }, [accept, dismiss, note]));
     item.refresh();
@@ -1824,15 +1830,10 @@
       }
     });
     clearTriage.addEventListener("click", () => {
-      const now = page.triage.stamp();
-      const { decisions, cleared } = page.triage.state;
-      for (const id of Object.keys(decisions)) {
-        delete decisions[id];
-        cleared[id] = now;
-      }
+      page.triage.clear();
       status.textContent = "";
       manual.hidden = true;
-      saveTriage(page);
+      showTriage(page);
     });
     return { manual, followupSelect };
   }
