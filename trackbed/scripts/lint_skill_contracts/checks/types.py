@@ -19,6 +19,12 @@ class LintContext:
 class CheckResult:
     failures: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # Compare entries beyond display limits and print them if comparison is unavailable.
+    overflow: list[str] = field(default_factory=list)
+
+    def add_ranked_warning(self, index: int, limit: int, warning: str) -> None:
+        target = self.warnings if index < limit else self.overflow
+        target.append(warning)
 
 
 @dataclass(frozen=True)

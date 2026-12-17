@@ -3243,7 +3243,7 @@ EOF
   }
 }
 EOF
-
+  write_file "$TMP_ROOT/trackbed/config/contract-warning-baseline.json" <<< '[]'
   run python3 "$SCRIPT" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml"
 
   [ "$status" -eq 0 ]
@@ -3252,7 +3252,7 @@ EOF
   [[ "$output" == *"::warning::mechanical: long-description burndown: trackbed/skills/alpha/SKILL.md description is 7 chars"* ]] || false
   [[ "$output" == *"::warning::mechanical: long-description burndown: trackbed/skills/zeta/SKILL.md description is 7 chars"* ]] || false
   [[ "$output" == *"::warning::mechanical: long-description burndown: trackbed/skills/middle/SKILL.md description is 6 chars"* ]] || false
-  [[ "$output" != *"long-description burndown: trackbed/skills/at/SKILL.md"* ]] || false
+  [[ "$output" != *"::warning::mechanical: long-description burndown: trackbed/skills/at/SKILL.md"* ]] || false
   [[ "$output" != *"long-description burndown: trackbed/skills/below/SKILL.md"* ]] || false
   [[ "$output" == *"skill contract lint passed."* ]] || false
 }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import runpy
 import subprocess
@@ -13,6 +14,7 @@ from unittest.mock import patch
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+from lint_skill_contracts import cli  # noqa: E402
 from lint_skill_contracts import schema as schema_module  # noqa: E402
 from lint_skill_contracts.catalog import render_component_catalog  # noqa: E402
 from lint_skill_contracts.checks import basic  # noqa: E402
@@ -22,9 +24,149 @@ from lint_skill_contracts.checks.basic import (  # noqa: E402
     check_text_contracts,
 )
 from lint_skill_contracts.checks.registry import run_checks  # noqa: E402
-from lint_skill_contracts.checks.types import LintContext, TextContract, TextContractInventory  # noqa: E402
+from lint_skill_contracts.checks.types import (  # noqa: E402
+    CheckResult,
+    LintContext,
+    TextContract,
+    TextContractInventory,
+)
 from lint_skill_contracts.io import load_json_object, load_registry  # noqa: E402
 from lint_skill_contracts.readme import check_readme_skill_sync, render_readme_component_sync  # noqa: E402
+
+
+class WarningComparisonTest(unittest.TestCase):
+    def report(self, baseline: str | None, warnings: list[str], *, failed: bool = False) -> str:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            if baseline is not None:
+                path = root / "trackbed/config/contract-warning-baseline.json"
+                path.parent.mkdir(parents=True)
+                path.write_text(baseline, encoding="utf-8")
+            failures = ["broken contract"] if failed else []
+            with (
+                patch.object(sys, "argv", ["lint", "--repo-root", directory]),
+                patch.object(cli, "run", return_value=CheckResult(failures, warnings)),
+                patch("sys.stdout", new_callable=io.StringIO) as output,
+            ):
+                self.assertEqual(cli.main(), int(failed))
+            lines = output.getvalue().splitlines()
+            self.assertEqual(
+                [line for line in lines if line.startswith("::warning::")],
+                [f"::warning::{warning}" for warning in warnings],
+            )
+            return output.getvalue()
+
+    def test_unchanged_and_resolved_occurrences(self) -> None:
+        self.assertIn("2 unchanged", self.report('["same", "same"]', ["same", "same"]))
+        self.assertIn(
+            "0 new, 0 worsened, 1 unchanged, 0 improved, 1 resolved",
+            self.report('["same", "same"]', ["same"]),
+        )
+        self.assertIn("1 resolved", self.report('["gone"]', []))
+
+    def test_paragraph_insertions_and_deletions_preserve_unchanged_matches(self) -> None:
+        def paragraph(line: int, length: int) -> str:
+            return f"readme prose: long-paragraph burndown: README.md:{line} is {length} chars (warn at 500)"
+
+        previous = [paragraph(1, 510), paragraph(3, 600)]
+        output = self.report(json.dumps(previous), [paragraph(1, 600)])
+        self.assertIn("0 new, 0 worsened, 1 unchanged, 0 improved, 1 resolved", output)
+
+        inserted = [paragraph(1, 700), paragraph(3, 510), paragraph(5, 600)]
+        output = self.report(json.dumps(previous), inserted)
+        self.assertIn("1 new, 0 worsened, 2 unchanged, 0 improved, 0 resolved", output)
+
+    def test_shrinking_below_threshold_with_stale_allowance_is_an_improvement(self) -> None:
+        previous = ["mechanical: production code size baseline: a.py has 501 lines (at baseline 501; warn at 500)"]
+        current = ["mechanical: production code size baseline can be removed: a.py has 499 lines (warn at 500)"]
+        self.assertIn("0 new, 0 worsened, 0 unchanged, 1 improved", self.report(json.dumps(previous), current))
+
+    def test_removing_top_warning_does_not_make_next_warning_new(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            readme = root / "README.md"
+            readme.write_text("Longest paragraph here.\n\nStill too long.", encoding="utf-8")
+            registry = {"readme_prose": {"warn_paragraph_chars": 5, "report_limit": 1}}
+            result = cli.run(root, registry)
+            self.assertEqual(len(result.warnings), 1)
+            self.assertEqual(len(result.overflow), 1)
+            path = root / "trackbed/config/contract-warning-baseline.json"
+            path.parent.mkdir(parents=True)
+            with (
+                patch.object(cli, "load_registry", return_value=registry),
+                patch.object(sys, "argv", ["lint", "--repo-root", directory]),
+            ):
+                with patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                    cli.main()
+                self.assertIn("Warning comparison unavailable", stdout.getvalue())
+                self.assertEqual(stdout.getvalue().count("::warning::"), 2)
+                self.assertIn(f"::warning::{result.overflow[0]}", stdout.getvalue())
+
+                path.write_text(json.dumps(result.warnings), encoding="utf-8")
+                with patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                    cli.main()
+                self.assertIn(f"New warning: {result.overflow[0]}", stdout.getvalue())
+                self.assertEqual(stdout.getvalue().count("::warning::"), 1)
+
+                path.write_text(json.dumps(result.warnings + result.overflow), encoding="utf-8")
+                for resolved in (0, 1):
+                    if resolved:
+                        readme.write_text("Still too long.", encoding="utf-8")
+                    with patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                        cli.main()
+                    output = stdout.getvalue()
+                    self.assertEqual(output.count("::warning::"), 1)
+                    self.assertIn(
+                        f"0 new, 0 worsened, {2 - resolved} unchanged, 0 improved, {resolved} resolved", output
+                    )
+
+    def test_skipped_budget_does_not_resolve_warnings(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "README.md").write_text("Longest paragraph.\n\nStill too long.", encoding="utf-8")
+            path = root / "trackbed/config/contract-warning-baseline.json"
+            path.parent.mkdir(parents=True)
+            path.write_text('["previous budget warning"]', encoding="utf-8")
+            registry = {
+                "mechanical": {"file_line_budgets": [{"name": "code", "globs": ["*.py"], "warn_lines": 0}]},
+                "readme_prose": {"warn_paragraph_chars": 5, "report_limit": 1},
+            }
+            with (
+                patch.object(cli, "load_registry", return_value=registry),
+                patch.object(sys, "argv", ["lint", "--repo-root", directory]),
+                patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            ):
+                self.assertEqual(cli.main(), 1)
+            output = stdout.getvalue()
+            self.assertIn("::error::mechanical: file line budget", output)
+            self.assertIn("Warning comparison unavailable", output)
+            self.assertNotIn("resolved", output)
+            self.assertEqual(output.count("::warning::"), 2)
+
+    def test_regressions_and_improvements_are_independent(self) -> None:
+        previous = [
+            "mechanical: production code size baseline: a.py has 501 lines (1 line above baseline 500)",
+            "mechanical: long-description burndown: b description is 600 chars (warn at 500)",
+            "gone",
+        ]
+        current = [
+            "mechanical: production code size baseline: a.py has 502 lines (2 lines above baseline 500)",
+            "mechanical: long-description burndown: b description is 550 chars (warn at 500)",
+            "mechanical: test code size budget: unbaselined c.py has 1001 lines (warn at 1000)",
+        ]
+        output = self.report(json.dumps(previous), current)
+        self.assertIn(f"Worsened warning (501 -> 502): {current[0]}", output)
+        self.assertIn(f"New warning: {current[2]}", output)
+        self.assertIn("1 new, 1 worsened, 0 unchanged, 1 improved, 1 resolved", output)
+        failed = self.report(json.dumps(previous), current, failed=True)
+        self.assertIn("::error::broken contract", failed)
+
+    def test_unavailable_baseline_keeps_annotations_without_claiming_success(self) -> None:
+        for baseline in (None, "{", "{}", "[42]"):
+            with self.subTest(baseline=baseline):
+                output = self.report(baseline, ["current"])
+                self.assertIn("Warning comparison unavailable", output)
+                self.assertNotIn("0 new", output)
 
 
 class RegistrySectionTest(unittest.TestCase):

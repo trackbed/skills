@@ -16,6 +16,7 @@ in [`../lib/skill_frontmatter.py`](../lib/skill_frontmatter.py).
 | --- | --- | --- |
 | CLI entry point | `../lint-skill-contracts.py`, `__init__.py` | The script cannot load the package or reach `main`. |
 | CLI and reporting | `cli.py` | Arguments, exit status, warning output, or failure output is wrong. |
+| Warning comparison | `warning_comparison.py` | Snapshot loading, matching or regression counts are wrong. |
 | Shared parsing and paths | `frontmatter.py`, `markdown.py`, `strings.py`, `io.py` | Frontmatter values, Markdown table cells, normalized strings, resolved paths, skill discovery, or registry JSON loading are wrong. |
 | Invocable names | `naming.py` | The `trackbed` plugin namespace or a qualified `trackbed:<name>` skill or agent name is wrong. |
 | Contract schema | `schema.py` | Schema loading, fallback behavior, required frontmatter fields, or source-manifest fields are wrong. |
@@ -101,6 +102,21 @@ registered source:
 ```bash
 python3 trackbed/scripts/lint-skill-contracts.py
 ```
+
+Full runs compare all qualifying warnings with the reviewed
+[warning snapshot](../../config/contract-warning-baseline.json). The summary
+names new and worsened warnings before the original CI annotations. It compares
+line counts, character counts, shell block counts and routing scores by rule
+and subject. README paragraphs match by length within a file because line
+numbers shift. Other messages match verbatim. Display limits apply only to
+the original annotations. The comparison includes entries beyond those limits
+so shortening a list cannot turn an existing warning into a new one. If lint fails, a check may have skipped inputs. A failed run or a
+missing or invalid snapshot disables comparison and shows every warning
+without display limits. Single-skill runs skip comparison.
+
+The snapshot is a sorted JSON array of warning messages without the
+`::warning::` prefix. Update entries only after reviewing the change in debt.
+The snapshot has no effect on rule thresholds, file allowances or exit status.
 
 `--skill <path>` runs only the per-file `SKILL.md` checks from
 `checks/mechanical.py` (frontmatter fields and types, description length, line

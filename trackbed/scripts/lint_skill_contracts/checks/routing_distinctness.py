@@ -155,17 +155,18 @@ def check_routing_distinctness(context: LintContext) -> CheckResult:
             f"(fail at {fail_similarity:.2f}); differentiate the descriptions or add a "
             "routing_distinctness.recorded_boundaries entry with a positive one-clause routing rule"
         )
-    for score, left, right, exempt in sorted(burndown, key=lambda entry: (-entry[0], entry[1], entry[2]))[
-        :report_limit
-    ]:
+    ranked = sorted(burndown, key=lambda entry: (-entry[0], entry[1], entry[2]))
+    for index, (score, left, right, exempt) in enumerate(ranked):
         context_note = (
             f"at or above the {fail_similarity:.2f} failure threshold but exempt: only pairs with both "
             "skills auto-invocable fail, and at least one of these is user-invoked"
             if exempt
             else f"warn at {warn_similarity:.2f}, fail at {fail_similarity:.2f}"
         )
-        result.warnings.append(
-            f"routing distinctness: nearest-pair burndown: {left} and {right} score {score:.2f} ({context_note})"
+        result.add_ranked_warning(
+            index,
+            report_limit,
+            f"routing distinctness: nearest-pair burndown: {left} and {right} score {score:.2f} ({context_note})",
         )
     for score, left, right in sorted(removable, key=lambda entry: (-entry[0], entry[1], entry[2])):
         result.warnings.append(

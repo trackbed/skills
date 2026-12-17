@@ -2174,7 +2174,6 @@
         "warn_lines": 500,
         "baseline": {
           "trackbed/evals/skill-review/run-eval.js": 579,
-          "trackbed/hooks/confirm-review-responses.sh": 758,
           "trackbed/hooks/lib/command_safety/commit.py": 645,
           "trackbed/hooks/lib/command_safety/prefix.py": 529,
           "trackbed/scripts/convert-plugin/codex-transformer.js": 646,
