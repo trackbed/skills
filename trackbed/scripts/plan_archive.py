@@ -17,6 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import Literal, NoReturn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from plan_text import ValidationError, mask_fenced_blocks, opening_metadata, remove_section, section  # noqa: E402
 from review_process import object_id_pattern  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -84,16 +85,6 @@ PULL_REQUEST_RESULT_FIELDS = (
     "Pull Request head branch",
     "Pull Request head OID",
 )
-
-
-class ValidationError(Exception):
-    """A stable user-facing validation failure."""
-
-    def __init__(self, code: str, message: str, details: dict[str, object] | None = None) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.details = details or {}
 
 
 class JsonArgumentParser(argparse.ArgumentParser):
@@ -344,34 +335,6 @@ def read_utf8(path: Path) -> str:
         raise ValidationError("INPUT_NOT_UTF8", "Plan input must be UTF-8 text.") from exc
 
 
-def mask_fenced_blocks(text: str) -> str:
-    """Replace fenced Markdown content with spaces while preserving offsets."""
-    result: list[str] = []
-    fence_character: str | None = None
-    fence_length = 0
-    for line in text.splitlines(keepends=True):
-        boundary = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line.rstrip("\r\n"))
-        if fence_character is None:
-            if boundary is None:
-                result.append(line)
-                continue
-            marker = boundary.group(1)
-            fence_character = marker[0]
-            fence_length = len(marker)
-        elif boundary is not None:
-            marker = boundary.group(1)
-            if marker[0] == fence_character and len(marker) >= fence_length and not boundary.group(2).strip():
-                fence_character = None
-                fence_length = 0
-        result.append(re.sub(r"[^\r\n]", " ", line))
-    return "".join(result)
-
-
-def opening_metadata(text: str) -> str:
-    first_h2 = re.search(r"(?m)^## ", mask_fenced_blocks(text))
-    return text[: first_h2.start()] if first_h2 else text
-
-
 def one_match(pattern: str, text: str, field: str, *, optional: bool = False) -> str | None:
     matches = re.findall(pattern, text, flags=re.MULTILINE)
     if not matches and optional:
@@ -424,21 +387,6 @@ def dependency_labels(value: str, field: str) -> tuple[str, ...]:
             {"field": field},
         )
     return tuple(label_like)
-
-
-def section(text: str, heading: str) -> str | None:
-    level = len(heading) - len(heading.lstrip("#"))
-    pattern = re.compile(rf"(?m)^{re.escape(heading)}\s*$")
-    structure = mask_fenced_blocks(text)
-    matches = list(pattern.finditer(structure))
-    if len(matches) > 1:
-        raise ValidationError("SECTION_DUPLICATE", f"Section appears more than once: {heading}")
-    if not matches:
-        return None
-    start = matches[0].end()
-    next_heading = re.search(rf"(?m)^#{{1,{level}}}\s+", structure[start:])
-    end = start + next_heading.start() if next_heading else len(text)
-    return text[start:end].strip()
 
 
 def normalize_repository_path(context: GitContext, raw_path: str, code: str) -> tuple[str, Path]:
@@ -911,21 +859,6 @@ def root_plan_identity(context: GitContext, metadata: PlanMetadata) -> Validated
 def standalone_manifest(context: GitContext, basename: str, source_oid: str) -> str:
     payload = b"standalone-attachment\0" + basename.encode() + b"\0" + source_oid.encode() + b"\n"
     return f"ps-{hash_stdin(context, payload)}"
-
-
-def remove_section(text: str, heading: str) -> str:
-    structure = mask_fenced_blocks(text)
-    occurrences = list(re.finditer(rf"(?m)^{re.escape(heading)}\s*$", structure))
-    if len(occurrences) > 1:
-        raise ValidationError("LIFECYCLE_DUPLICATE", f"Lifecycle section appears more than once: {heading}")
-    if not occurrences:
-        return text
-    start = occurrences[0].start()
-    next_h2 = re.search(r"(?m)^##\s+", structure[occurrences[0].end() :])
-    end = occurrences[0].end() + next_h2.start() if next_h2 else len(text)
-    prefix = text[:start].rstrip()
-    suffix = text[end:].lstrip()
-    return f"{prefix}\n\n{suffix}" if suffix else f"{prefix}\n"
 
 
 def strip_lifecycle(text: str) -> str:
