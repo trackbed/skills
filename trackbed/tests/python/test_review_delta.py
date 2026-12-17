@@ -118,8 +118,12 @@ class DeltaCase(unittest.TestCase):
         review.update(fields)
         return review
 
-    def invoke(self, head: str, base: str, trunk: str = "main") -> dict[str, Any]:
+    def invoke(
+        self, head: str, base: str, trunk: str = "main", since: str = "", report: tuple[str, str] | None = None
+    ) -> dict[str, Any]:
         argv = ["--repo", "acme/demo", "--pr", "12", "--self", "me", "--head", head, "--base", base, "--trunk", trunk]
+        argv += ["--since", since] if since else []
+        argv += ["--report-head", report[0], "--report-time", report[1]] if report else []
         stdout = io.StringIO()
         with redirect_stdout(stdout):
             code = review_delta.main(argv)
@@ -374,6 +378,115 @@ class RewrittenCommits(DeltaCase):
         )
 
 
+class SinceCommit(DeltaCase):
+    """`--since` compares with an earlier local review instead of reading reviews from GitHub."""
+
+    def test_new_commits_are_reviewed_from_the_named_commit_without_reading_reviews(self) -> None:
+        tips = self.stack()
+        self.responses.write_text("{}", encoding="utf-8")
+
+        payload = self.invoke(tips["b2"], tips["a1"], since=tips["b1"])
+
+        self.assertEqual((payload["scope"], payload["review_base"]), ("delta", tips["b1"]))
+        self.assertEqual(self.statuses(payload), ["unchanged", "changed"])
+        self.assertEqual(
+            payload["last_review"],
+            {"source": "since", "id": None, "state": None, "submitted_at": None, "commit": tips["b1"]},
+        )
+
+    def test_named_commit_wins_over_a_newer_github_review(self) -> None:
+        tips = self.stack()
+        self.reviewed(self.review(tips["b2"]))
+
+        payload = self.invoke(tips["b2"], tips["a1"], since=tips["b1"])
+
+        self.assertEqual((payload["scope"], payload["last_review"]["source"]), ("delta", "since"))
+
+    def test_no_commits_after_the_named_commit_is_unchanged(self) -> None:
+        tips = self.stack()
+        self.responses.write_text("{}", encoding="utf-8")
+
+        payload = self.invoke(tips["b2"], tips["a1"], since=tips["b2"])
+
+        self.assertEqual(payload["scope"], "unchanged")
+
+    def test_restack_after_the_named_commit_matches_patches(self) -> None:
+        tips = self.stack()
+        head = self.restack_with_parent_fix()
+        self.responses.write_text("{}", encoding="utf-8")
+
+        payload = self.invoke(head, git(self.repo, "rev-parse", "layer-a"), since=tips["b2"])
+
+        self.assertEqual((payload["scope"], self.statuses(payload)), ("unchanged", ["unchanged", "unchanged"]))
+
+    def test_github_reviews_record_their_source(self) -> None:
+        tips = self.stack()
+        self.reviewed(self.review(tips["b1"]))
+
+        self.assertEqual(self.invoke(tips["b2"], tips["a1"])["last_review"]["source"], "github")
+
+
+class EarlierReport(DeltaCase):
+    """An earlier local report counts as your last review when it is newer than your last GitHub review."""
+
+    def test_report_without_a_github_review_is_the_last_review(self) -> None:
+        tips = self.stack()
+        self.reviewed()
+
+        payload = self.invoke(tips["b2"], tips["a1"], report=(tips["b1"], "2026-10-01T10:00:00Z"))
+
+        self.assertEqual((payload["scope"], payload["review_base"]), ("delta", tips["b1"]))
+        self.assertEqual(
+            payload["last_review"],
+            {
+                "source": "report",
+                "id": None,
+                "state": None,
+                "submitted_at": "2026-10-01T10:00:00Z",
+                "commit": tips["b1"],
+            },
+        )
+
+    def test_report_newer_than_the_github_review_wins(self) -> None:
+        tips = self.stack()
+        self.reviewed(self.review(tips["a1"], submitted_at="2026-10-01T10:00:00Z"))
+
+        payload = self.invoke(tips["b2"], tips["a1"], report=(tips["b1"], "2026-10-02T10:00:00Z"))
+
+        self.assertEqual((payload["last_review"]["source"], payload["review_base"]), ("report", tips["b1"]))
+
+    def test_github_review_newer_than_the_report_wins(self) -> None:
+        tips = self.stack()
+        self.reviewed(self.review(tips["b2"], submitted_at="2026-10-03T10:00:00Z"))
+
+        payload = self.invoke(tips["b2"], tips["a1"], report=(tips["b1"], "2026-10-02T10:00:00Z"))
+
+        self.assertEqual((payload["last_review"]["source"], payload["scope"]), ("github", "unchanged"))
+
+    def test_unreadable_reviews_still_fall_back_to_a_full_review(self) -> None:
+        tips = self.stack()
+        self.reviewed(exit_code=1, stderr="HTTP 502")
+
+        payload = self.invoke(tips["b2"], tips["a1"], report=(tips["b1"], "2026-10-02T10:00:00Z"))
+
+        self.assertEqual(payload["scope"], "full")
+
+    def test_report_arguments_must_be_complete_and_exclusive(self) -> None:
+        required = ["--repo", "acme/demo", "--pr", "12", "--self", "me", "--head", "a" * 40, "--base", "b" * 40]
+        required += ["--trunk", "main"]
+        for extra in (
+            ["--report-head", "c" * 40],
+            ["--report-time", "2026-10-02T10:00:00Z"],
+            ["--report-head", "c" * 40, "--report-time", "yesterday"],
+            ["--since", "d" * 40, "--report-head", "c" * 40, "--report-time", "2026-10-02T10:00:00Z"],
+        ):
+            stdout = io.StringIO()
+            with self.subTest(extra=extra), redirect_stdout(stdout), mock.patch("sys.stderr", io.StringIO()):
+                with self.assertRaises(SystemExit) as raised:
+                    review_delta.main(required + extra)
+                self.assertEqual((raised.exception.code, stdout.getvalue()), (2, ""))
+
+
 class Preconditions(DeltaCase):
     def test_last_reviewed_commit_that_cannot_be_fetched_needs_a_full_review(self) -> None:
         tips = self.stack()
@@ -391,6 +504,7 @@ class Preconditions(DeltaCase):
             ("--repo", "acme"),
             ("--trunk", "a..b"),
             ("--self", "-x"),
+            ("--since", "abc1234"),
         ):
             argv = {"--repo": "acme/demo", "--pr": "12", "--self": "me", "--head": "a" * 40, "--base": "b" * 40}
             argv["--trunk"] = "main"

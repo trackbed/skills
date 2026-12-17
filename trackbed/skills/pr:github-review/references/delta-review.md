@@ -2,6 +2,8 @@
 
 Load this reference from Step 4a. It decides whether this run reviews the whole Pull Request, only the commits that changed since your last review, or no code at all because nothing in this Pull Request changed. The helper reads your reviews from GitHub and may fetch your last reviewed commit by object ID. It writes nothing to GitHub.
 
+When `EARLIER_REPORT_TIME` is set, from an earlier report that `references/follow-up-review.md` found, that report is your last review if it is newer than your last submitted review. When `SINCE_COMMIT` is set, from `--since` or a Step 15 re-review, your last review is that commit instead, and the helper reads no reviews from GitHub.
+
 Your last review is the newest review you submitted that looked at code: an approval, a change request, a dismissed review, or a comment review with a summary body. Never select a `PENDING` review, even your own. GitHub records every single comment and thread reply as a comment review with no body, so those never count. A commit is unchanged when its whitespace-preserving patch matches a commit in the version of this Pull Request you last reviewed, which is how a rebase or restack is told apart from new work. Removed or replaced reviewed patches require a full review.
 
 ## 1. Compare with your last review
@@ -16,13 +18,14 @@ if [ -z "$TRUNK" ] || TRUNK_REF=$(
   source "$RESOLVE_BASE" && resolve_base "$TRUNK" && printf '%s' "$BASE_REF"
 ); then
   DELTA_JSON=$(python3 "$REVIEW_DELTA" --repo "$PR_NWO" --pr "$PR_NUMBER" --self "$SELF" \
-    --head "$HEAD_OID" --base "$MERGE_BASE" --trunk "$TRUNK_REF") \
+    --head "$HEAD_OID" --base "$MERGE_BASE" --trunk "$TRUNK_REF" ${SINCE_COMMIT:+--since "$SINCE_COMMIT"} \
+    ${EARLIER_REPORT_TIME:+--report-head "$EARLIER_REPORT_HEAD" --report-time "$EARLIER_REPORT_TIME"}) \
     || DELTA_JSON='{"scope":"full","reason":"the re-review helper failed","last_review":null,"commits":[]}'
 fi
 REVIEW_SCOPE=$(printf '%s' "$DELTA_JSON" | jq -r '.scope')
 ```
 
-The helper prints one JSON document with `scope`, a one-sentence `reason`, `last_review` (`id`, `state`, `submitted_at`, `commit`), `review_base`, `commits` (this Pull Request's commits, oldest first, each `changed` or `unchanged`), `dropped` (commits from your last reviewed version whose patch is gone), and `lower_layers_changed`. Every failure falls back to `full`, never to a smaller scope.
+The helper prints one JSON document with `scope`, a one-sentence `reason`, `last_review` (`source`, `id`, `state`, `submitted_at`, `commit`; `source` is `github`, `report` for the earlier report with its time as `submitted_at`, or `since` for `SINCE_COMMIT` with no ID, state, or date), `review_base`, `commits` (this Pull Request's commits, oldest first, each `changed` or `unchanged`), `dropped` (commits from your last reviewed version whose patch is gone), and `lower_layers_changed`. Every failure falls back to `full`, never to a smaller scope.
 
 ## 2. Apply the scope
 
@@ -58,7 +61,7 @@ Fill the report's `Review scope` line:
 - `delta`: `changes since your last review at <short commit>: <changed> of <total> commits`
 - `unchanged`: `no code changed since your last review at <short commit> (<reason>)`
 
-When `last_review` is set, fill `## Since Your Last Review` from `DELTA_JSON`: the review's state, date, and commit; the scope and its reason; each commit with its status; any dropped commits; and these notes when they apply:
+When `last_review` is set, fill `## Since Your Last Review` from `DELTA_JSON`: the review's state, date, and commit, `earlier report on <date> at <commit>` when its `source` is `report`, or `earlier review at <commit> (--since)` when it is `since`; the scope and its reason; each commit with its status; any dropped commits; and these notes when they apply:
 
 - For `delta` and `unchanged`: commits whose patch matches your last review count as already reviewed. That includes commits a restack re-applied unchanged, and a commit that was the top of the layer below at your last review and has since moved into this Pull Request.
 - When `lower_layers_changed` is true: the code below this Pull Request changed since your last review. Unchanged commits here were not reviewed again against it; re-run with `--full` if those changes could affect this Pull Request.

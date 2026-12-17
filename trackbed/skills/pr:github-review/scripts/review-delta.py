@@ -2,7 +2,8 @@
 """Decide how much of a Pull Request a re-review needs: only what changed since your last review.
 
   python3 review-delta.py --repo <owner/name> --pr <number> --self <login> \
-      --head <commit> --base <commit> --trunk <ref>
+      --head <commit> --base <commit> --trunk <ref> \
+      [--since <commit> | --report-head <commit> --report-time <UTC time>]
 
 Run it inside a checkout of the Pull Request's repository. `--head` is the Pull Request head, `--base` is
 the commit this Pull Request's own commits start from (the review's merge base), and `--trunk` is the branch
@@ -11,7 +12,9 @@ whenever it reaches a decision; exit 2 means an invalid invocation.
 
 Your last review is the newest review you submitted that looked at code: an approval, a change request, a
 dismissed review, or a comment review with a summary body. A comment review without a body does not count,
-because GitHub records every single comment and thread reply as one.
+because GitHub records every single comment and thread reply as one. `--report-head` and `--report-time`
+describe an earlier local review report; when it is newer than your last GitHub review, or you have none, it
+is your last review. `--since` names the reviewed commit outright and skips reading reviews from GitHub.
 
 Scopes:
 
@@ -29,7 +32,7 @@ whose patch also existed at your last review. A commit that moved up from below 
 changed; one that was the top of the layer below at your last review counts as reviewed. Every failure
 falls back to `full`, never to a smaller scope.
 
-The helper reads your reviews from GitHub and may fetch your last reviewed commit by object ID. It never
+Without `--since`, the helper reads your reviews from GitHub. It may fetch your last reviewed commit by object ID. It never
 writes to GitHub and never changes branches, the index, or the working tree.
 """
 
@@ -56,6 +59,7 @@ MAX_COMMITS = 500
 OID_RE = review_process.object_id_pattern()
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 LOGIN_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?")
+TIME_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 CODE_REVIEW_STATES = frozenset({"APPROVED", "CHANGES_REQUESTED", "DISMISSED"})
 # Normalize the log output that `git patch-id` hashes, whatever the user's configuration.
 PATCH_LOG = (
@@ -77,9 +81,10 @@ PATCH_LOG = (
 
 
 class SelectedReview(TypedDict):
+    source: str
     id: object
-    state: str
-    submitted_at: str
+    state: str | None
+    submitted_at: str | None
     commit: str
 
 
@@ -139,6 +144,7 @@ def gh_items(path: str, what: str) -> list[object]:
 def last_review(reviews: list[object], login: str) -> SelectedReview | None:
     """The newest submitted review by `login` that looked at code, as the fields the report shows."""
     best: SelectedReview | None = None
+    newest = ""
     for item in reviews:
         review = as_object(item)
         user = as_object(review.get("user"))
@@ -153,8 +159,15 @@ def last_review(reviews: list[object], login: str) -> SelectedReview | None:
         has_summary = isinstance(body, str) and bool(body.strip())
         if state not in CODE_REVIEW_STATES and not (state == "COMMENTED" and has_summary):
             continue
-        if best is None or submitted > best["submitted_at"]:
-            best = {"id": review.get("id"), "state": state, "submitted_at": submitted, "commit": commit}
+        if best is None or submitted > newest:
+            newest = submitted
+            best = {
+                "source": "github",
+                "id": review.get("id"),
+                "state": state,
+                "submitted_at": submitted,
+                "commit": commit,
+            }
     return best
 
 
@@ -261,11 +274,23 @@ def compare(old: str, head: str, base: str, trunk: str) -> JsonObject:
 
 
 def resolve(args: argparse.Namespace) -> JsonObject:
-    try:
-        reviews = gh_items(f"repos/{args.repo}/pulls/{args.pr}/reviews", "your earlier reviews")
-        previous = last_review(reviews, args.self)
-    except Fallback as error:
-        return decision("full", str(error))
+    previous: SelectedReview | None
+    if args.since:
+        previous = {"source": "since", "id": None, "state": None, "submitted_at": None, "commit": args.since}
+    else:
+        try:
+            reviews = gh_items(f"repos/{args.repo}/pulls/{args.pr}/reviews", "your earlier reviews")
+            previous = last_review(reviews, args.self)
+        except Fallback as error:
+            return decision("full", str(error))
+        if args.report_head and (previous is None or args.report_time > (previous["submitted_at"] or "")):
+            previous = {
+                "source": "report",
+                "id": None,
+                "state": None,
+                "submitted_at": args.report_time,
+                "commit": args.report_head,
+            }
     if previous is None:
         return decision("first", "you have not reviewed this Pull Request yet")
     try:
@@ -311,7 +336,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--head", required=True, type=oid)
     parser.add_argument("--base", required=True, type=oid)
     parser.add_argument("--trunk", required=True, type=trunk_ref)
+    parser.add_argument(
+        "--since", type=oid, help="the reviewed commit to compare with, instead of your last GitHub review"
+    )
+    parser.add_argument("--report-head", type=oid, help="the head an earlier local review report covered")
+    parser.add_argument("--report-time", type=pattern(TIME_RE, "a UTC time such as 2026-10-01T10:00:00Z"))
     args = parser.parse_args(argv)
+    if bool(args.report_head) != bool(args.report_time):
+        parser.error("--report-head and --report-time go together")
+    if args.since and args.report_head:
+        parser.error("--since cannot be combined with --report-head")
     print(json.dumps(resolve(args), separators=(",", ":")))
     return 0
 

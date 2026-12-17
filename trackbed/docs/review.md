@@ -287,6 +287,8 @@ When you reviewed a Pull Request before, `pr:github-review` reviews only what ch
 - After a rebase or restack, commits whose patch is unchanged count as already reviewed, so a restack alone runs no code review. Your open threads are still checked against the new code, and linked Linear issues are still audited in full.
 - When the changes cannot be isolated, the whole Pull Request is reviewed. `--full` always reviews all of it.
 - Patch matching preserves whitespace, including string contents and indentation. Removing or replacing a reviewed patch requires a full review; failure to resolve the stack trunk also keeps the full scope.
+- Your last review can also be the local report of an earlier run on this Pull Request, when it is newer than your last submitted review. So the skill can re-review after a review you never submitted.
+- After a review, ask in chat to pull the latest changes and re-review them, in the same conversation or a new one. The re-review lists each earlier finding as addressed, still open, or unclear, and it keeps still-open findings as draft comments. Once a review of another Pull Request has replaced the report, pass the earlier `Reviewed head` with `--since <commit>`.
 
 ### What It Writes to GitHub
 

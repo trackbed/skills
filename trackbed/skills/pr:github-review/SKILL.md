@@ -1,8 +1,8 @@
 ---
 name: pr:github-review
-description: "Review a GitHub PR as the assigned reviewer, including linked Linear issues; --stack reviews its whole PR stack. Report-only by default: writes a local report and drafts inline comments, replies, and a verdict. With confirmation or --draft-review, creates one unsubmitted pending review containing only eligible inline comments. Not for your own branch (trackbed:pr:code-review), replying on your PR (trackbed:pr:github-review-reply), or resolving findings (trackbed:pr:resolve-review)."
-argument-hint: "[--subagent-model <model>] [pr-number|pr-url] [--stack] [--draft-review] [--no-clarity-check] [--base <ref>] [--categories a11y,ux,product,visual] [--code-only] [--sequential] [--fresh] [--full] [--include-bots] [--all-threads] [--inline] [--visual] [--keep-worktree]"
-disable-model-invocation: true
+description: "Review a GitHub PR as the assigned reviewer, with linked Linear issues; --stack reviews its whole stack. Use when asked to review a PR, or to pull its latest changes and re-review them. Report-only by default: a local report, draft inline comments, and a verdict. With confirmation or --draft-review, creates one unsubmitted pending review. Not for your own branch (trackbed:pr:code-review), replying on your PR (trackbed:pr:github-review-reply), or resolving findings (trackbed:pr:resolve-review)."
+argument-hint: "[--subagent-model <model>] [pr-number|pr-url] [--stack] [--draft-review] [--no-clarity-check] [--base <ref>] [--categories a11y,ux,product,visual] [--code-only] [--sequential] [--fresh] [--full] [--since <commit>] [--include-bots] [--all-threads] [--inline] [--visual] [--keep-worktree]"
+disable-model-invocation: false
 user-invocable: true
 permissions:
   - shell
@@ -13,11 +13,17 @@ permissions:
 
 # Review a GitHub PR
 
-Carry out a review of a GitHub pull request you have been asked to review. You are the reviewer, not the author or assignee. The skill fetches the PR into a throwaway git worktree, runs the appropriate review agents against the PR's real diff, checks linked Linear issues when present, and produces a reviewer-facing assessment that can optionally become one pending GitHub review. When you reviewed the PR before, it reviews only what changed since, when that can be isolated. With `--stack`, it instead maps the whole Pull Request stack the PR belongs to and plans the per-layer reviews.
+Carry out a review of a GitHub pull request you have been asked to review. You are the reviewer, not the author or assignee. The skill fetches the PR into a throwaway git worktree, runs the appropriate review agents against the PR's real diff, checks linked Linear issues when present, and produces a reviewer-facing assessment that can optionally become one pending GitHub review. When you reviewed the PR before, it reviews only what changed since, when that can be isolated. After a review, ask it, even in a new session, to pull the latest changes and re-review them. With `--stack`, it instead maps the whole Pull Request stack the PR belongs to and plans the per-layer reviews.
 
 This skill is report-only by default. It always materializes the Markdown review report first and shows it before offering any GitHub write. After the report and draft comments are ready, it offers to create one pending GitHub review containing only the eligible proposed inline comments; that private draft is visible only to you until it is submitted. The explicit `--draft-review` flag supplies that one authorization up front and skips the offer, but the report still comes first. The local report keeps the recommended verdict, rationale, strengths, and other summary context, plus a short prepared review body. The skill submits a review only in Step 14, after you send a separate message naming the action, the PR, and the event; it never chooses a verdict on your behalf.
 
 The subprocess helpers use `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py` for bounded execution and noninteractive environments; each caller retains its deadline and error contract. The stack overview classifies CI checks with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/pr_checks.py`.
+
+### Model Invocation Contract
+
+- Invoke automatically only when the user's current message asks to review someone else's Pull Request, or to pull the latest changes on one and re-review it.
+- Pass the PR number or URL when the user names one, plus the user's request in their words. Add a flag only when the user's message asks for its behavior. Never add `--draft-review` on your own initiative.
+- No parent workflow may delegate to this skill. Model invocation changes routing only: the GitHub Write Gate, the Step 12 offer, and the Step 14 confirmation apply unchanged.
 
 ## GitHub Write Gate
 
@@ -59,6 +65,8 @@ If `$ARGUMENTS` contains `--subagent-model`, or `printenv TRACKBED_REVIEW_SUBAGE
 - `--sequential` → `PARALLEL_REVIEWERS=false`. Each delegated review launches its reviewers one after another.
 - `--parallel` → `PARALLEL_REVIEWERS=true`, the default. It stays accepted so saved prompts keep working. If both `--sequential` and `--parallel` are given, ask the user to pick one and stop.
 - `--full` → `FULL_REVIEW=true`. Review the whole PR diff even when you reviewed the PR before; Step 4a otherwise narrows a re-review to what changed since your last review.
+- Other words, such as `pull the latest changes and re-review`, set no flag: Step 4a finds your earlier review on its own. Words asking to review the whole PR again set `FULL_REVIEW=true`.
+- `--since <commit>` → `SINCE_COMMIT`. Review only what changed since that commit, normally the `Reviewed head` of an earlier report, instead of since your last submitted review. It must be a full 40- or 64-character commit ID, and it cannot be combined with `--full` or `--fresh`; otherwise name the problem and stop.
 - `--fresh` → `SKIP_THREADS=true`. Ignore the existing review conversation and produce a clean first-pass assessment of the whole PR only.
 - `--include-bots` → `INCLUDE_BOTS=true`. Include bot/app comments when mapping the conversation (default: human only).
 - `--all-threads` → `INCLUDE_RESOLVED=true`. Include already-resolved threads and hidden general comments in the map (default: unresolved threads, plus threads you started that someone else resolved).
@@ -66,7 +74,7 @@ If `$ARGUMENTS` contains `--subagent-model`, or `printenv TRACKBED_REVIEW_SUBAGE
 - `--visual` → `VISUAL_REPORT=true`. Add an interactive HTML page beside this skill's own report file; it is never passed to a delegated review. Reject it together with `--inline`: the visual report mirrors the Markdown report file, which inline mode does not write.
 - `--keep-worktree` → `KEEP_WORKTREE=true`. Leave the fetched worktree on disk for manual inspection and report its path.
 
-Defaults: `CREATE_DRAFT_REVIEW=false`, `CLARITY_CHECK=on`, `CODE_ONLY=false`, `PARALLEL_REVIEWERS=true`, `SKIP_THREADS=false`, `FULL_REVIEW=false`, `INCLUDE_BOTS=false`, `INCLUDE_RESOLVED=false`, `INLINE_MODE=false`, `KEEP_WORKTREE=false`, `STACK_MODE=false`, `VISUAL_REPORT=false`.
+Defaults: `CREATE_DRAFT_REVIEW=false`, `CLARITY_CHECK=on`, `CODE_ONLY=false`, `PARALLEL_REVIEWERS=true`, `SKIP_THREADS=false`, `FULL_REVIEW=false`, `SINCE_COMMIT=` (empty), `INCLUDE_BOTS=false`, `INCLUDE_RESOLVED=false`, `INLINE_MODE=false`, `KEEP_WORKTREE=false`, `STACK_MODE=false`, `VISUAL_REPORT=false`.
 
 ## Step 1: Preflight
 
@@ -123,7 +131,9 @@ if [ -z "${PR_SELECTOR:-}" ] && [ -n "$CURRENT_BRANCH" ]; then
 fi
 ```
 
-Only ask which PR to review when no qualifying review-requested PR was found for the current branch. Show the open PRs awaiting your review first:
+When `PR_SELECTOR` is still empty, the request asks for a re-review, and the report at `REPORT_PATH` names a PR in its header, set `PR_SELECTOR` to that PR's URL and say which PR you picked. GitHub removes your review request once you submit a review, so the list below may not show it.
+
+Only ask which PR to review when neither check found one. Show the open PRs awaiting your review first:
 
 ```bash
 if [ -z "$PR_JSON" ] && [ -z "${PR_SELECTOR:-}" ]; then
@@ -253,7 +263,7 @@ When the `STACK_CONTEXT` state is `stacked` or `unknown`, read `${CLAUDE_PLUGIN_
 
 ## Step 4a: Scope a Re-Review
 
-Set `REVIEW_BASE="$BASE_REF"` and `REVIEW_SCOPE=full`. Unless `FULL_REVIEW=true`, `SKIP_THREADS=true`, or `CHANGED_FILES` is empty, set `REVIEW_DELTA="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/review-delta.py"`, `RESOLVE_BASE="${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh"`, and `COLLECT_REVIEW_DIFF="${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh"`, then read `references/delta-review.md` and follow it. It compares the PR with your last review: it may narrow `REVIEW_BASE` and `CHANGED_FILES` to the commits that changed since, or set `REVIEW_SCOPE=unchanged` when no code in this PR changed. `BASE_REF` and `MERGE_BASE` keep the whole PR's scope.
+Set `REVIEW_BASE="$BASE_REF"` and `REVIEW_SCOPE=full`. Unless `FULL_REVIEW=true`, `SKIP_THREADS=true`, or `CHANGED_FILES` is empty, set `REVIEW_DELTA="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/review-delta.py"`, `RESOLVE_BASE="${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh"`, and `COLLECT_REVIEW_DIFF="${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh"`, then read `references/delta-review.md` and follow it. It compares the PR with your last review: the newer of your last submitted review and the earlier report for this PR, or `SINCE_COMMIT` when set. It may narrow `REVIEW_BASE` and `CHANGED_FILES` to the commits that changed since, or set `REVIEW_SCOPE=unchanged` when no code in this PR changed. `BASE_REF` and `MERGE_BASE` keep the whole PR's scope. When a report at `REPORT_PATH`, or an inline report earlier in this conversation, covers this PR, also read `references/follow-up-review.md` and follow its Section 2, which supplies that report to the comparison and loads its findings.
 
 ## Step 5: Classify Scope
 
@@ -295,6 +305,8 @@ Keep the historical anchor and verified current location/evidence separately. An
 
 Also record the matching fresh finding's location (`path:line`, or none). The verification and the cross-reference drive the next step: drafting informed replies and suppressing fresh findings the conversation already raises.
 
+When earlier findings were loaded in Step 4a, check them against the live tree as Section 3 of `references/follow-up-review.md` describes.
+
 If there is no prior activity (or `--fresh` was set), this is a clean first-pass review and the report's conversation sections are simply empty.
 
 Save this step's result per `references/resume.md`.
@@ -324,7 +336,7 @@ If `--keep-worktree` was passed, report the path so the user can inspect or remo
 
 ## Step 9: Draft the Review Comments
 
-Read `references/report-template.md` and `references/comment-drafting.md`. Follow the latter's finding categories, evidence/comment separation, standalone-context rules, conversation deduplication, reply rules, verdict criteria, and prepared review body rules to complete the report fields. Include the per-issue requirement coverage and context gaps from `references/linear-review.md`; Linear-derived findings use the same deduplication and drafting flow.
+Read `references/report-template.md` and `references/comment-drafting.md`. Follow the latter's finding categories, evidence/comment separation, standalone-context rules, conversation deduplication, reply rules, verdict criteria, and prepared review body rules to complete the report fields. Include the per-issue requirement coverage and context gaps from `references/linear-review.md`; Linear-derived findings use the same deduplication and drafting flow. Carry earlier findings forward by Section 4 of `references/follow-up-review.md`.
 
 Set `ANCHOR_CHECK="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/check-comment-anchors.sh"`. Steps 10a and 11 use it to confirm that GitHub can anchor each inline comment. The script validates commit IDs with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh`.
 
@@ -356,7 +368,7 @@ Set the pre-write status according to the eligible inline-comment count and auth
 - otherwise, `CREATE_DRAFT_REVIEW=false` → `DRAFT_REVIEW_STATUS="not created — awaiting authorization"`.
 - otherwise, `CREATE_DRAFT_REVIEW=true` → `DRAFT_REVIEW_STATUS="not created — authorized; creation not attempted yet"`.
 
-Set `SUBMIT_STATUS="not submitted — awaiting confirmation"`. Use `references/report-template.md` to render the full report with those exact statuses. If `INLINE_MODE=true`, present the report in chat and do not write a file. Otherwise write it to `REPORT_PATH`. Include the PR number and title in the header so an overwritten file is unambiguous. Treat the file as a working artifact that should not be committed.
+Set `SUBMIT_STATUS="not submitted — awaiting confirmation"`. Set `REVIEWED_AT` from `date -u +%Y-%m-%dT%H:%M:%SZ` the first time this run writes the report, and keep it on refreshes. Use `references/report-template.md` to render the full report with those exact statuses. If `INLINE_MODE=true`, present the report in chat and do not write a file. Otherwise write it to `REPORT_PATH`. Include the PR number and title in the header so an overwritten file is unambiguous. Treat the file as a working artifact that should not be committed.
 
 **Ordering gate:** the report must have been successfully written, or fully presented inline, before showing the pending-review offer or running any GitHub mutation. Do not merely say the comments are ready. If the report cannot be materialized, stop with the error and do not offer or attempt the GitHub write.
 
@@ -384,7 +396,7 @@ If `INLINE_MODE=true`, return the refreshed full report in chat after the user a
 
 End by telling the user: the review scope from Step 4a, the recommended verdict, the count of findings per severity, the count of threads awaiting your reply, the report path (or that it was returned inline), the clarity-check status, and the exact draft-review outcome. If a pending review was created, give its URL and say it remains unsubmitted for inspection. Show the prepared review body and say that nothing will be posted unless they send a separate message such as `Post the prepared review to PR <number> as request changes`, `as comment`, or `as approve`. Then stop. Say that GitHub was not changed only for statuses that confirm no write occurred (`declined` or `not created — ...`). For `write outcome unknown — ...` or `unexpected state — ...`, say a write may have occurred, surface every available review ID/URL, and tell the user to inspect GitHub without retrying.
 
-Also state which linked Linear issues were reviewed, or why their review was incomplete; when none were found, say so.
+Also state which linked Linear issues were reviewed, or why their review was incomplete; when none were found, say so. Say that after the author pushes, the user can ask to pull the latest changes and re-review them, here or in a new session. A later review of another PR replaces this report; `/trackbed:pr:github-review <number> --since <full HEAD_OID>` still re-reviews from this head.
 
 Finally, mark the run complete and retire its directory per `references/resume.md`, which also gives the reused-results line.
 
@@ -392,14 +404,18 @@ Finally, mark the run complete and retire its directory per `references/resume.m
 
 Run this step only when the user's newest message, sent after the Step 13 handoff, asks to post or submit the review. Set `SUBMIT_CHECK="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/check-submit-confirmation.py"`, carry the current report's `SUBMIT_STATUS` into the reference, then read `references/submit-review.md` and follow it exactly. It passes the message verbatim to the checker, takes the review event only from the checker's output, re-checks the head, re-reads a pending review it will submit in place, and submits the review shown in the report once. If the report already records a submission or uncertain write outcome, preserve that terminal status and do not retry. If the checker refuses the message, quote its reason and example phrase and make no GitHub write.
 
-For any other request after the handoff, such as replying to or resolving threads, apply the GitHub Write Gate: hand back the prepared text and do not run the write.
+For any other request after the handoff except a Step 15 re-review, such as replying to or resolving threads, apply the GitHub Write Gate: hand back the prepared text and do not run the write.
+
+## Step 15: Re-Review the Latest Changes on Request
+
+Run this step only when the user's newest message, sent after the Step 13 handoff, asks to pull the latest changes and review them again. Read `references/follow-up-review.md` and follow its Section 1. It checks that new commits arrived, then runs Steps 2–13 again with `--since` set to the head this review covered. The new run reviews only the commits pushed since, checks whether this review's findings were addressed, and offers any GitHub write again.
 
 ## Artifact Lifecycle
 
 - **Produces first:** `GITHUB_PR_REVIEW_OVERVIEW.md` at `REPORT_PATH` (or an inline reply with `--inline`) before any pending-review offer or GitHub write. A fixed name, overwritten on each run; the header records which PR it covers. It is refreshed after the user declines or an authorized creation attempt finishes.
 - **Optional payload:** one run-unique `.context/github-review-drafts/pr-<number>.<suffix>` file when pending-review creation is authorized by either `--draft-review` or the user's confirmation and the payload directory is verified as Git-ignored. It is the exact pending-review payload, retained as a disposable audit artifact when payload construction begins.
 - **Consumed by:** you, when posting the review to GitHub — via the GitHub UI, the report's manual commands, or a Step 14 confirmation.
-- **Refreshed by:** re-running this skill on the same or a different PR (overwrites the file).
+- **Refreshed by:** re-running this skill on the same or a different PR, including a Step 15 re-review (overwrites the file).
 - **Retired by:** `/trackbed:workflow:cleanup-artifacts`, or manual deletion.
 - **Temporary worktree:** created under a `mktemp` directory during the run and removed in Step 8 unless `--keep-worktree` is set. An interrupted run's worktree is reused or removed when the review resumes.
 - **Stack mode:** `GITHUB_STACK_REVIEW_OVERVIEW.md` at `REPORT_PATH`, or an inline reply with `--inline`, and nothing else. A fixed name, overwritten on each `--stack` run; the header records the stack and each reviewed head. Retired by `/trackbed:workflow:cleanup-artifacts`, or manual deletion.
