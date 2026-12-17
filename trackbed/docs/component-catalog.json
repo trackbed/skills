@@ -259,7 +259,7 @@
     },
     {
       "name": "trackbed:pr:github-review",
-      "invocation": "User",
+      "invocation": "User, Auto",
       "path": "trackbed/skills/pr:github-review/SKILL.md"
     },
     {

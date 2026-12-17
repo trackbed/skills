@@ -4,6 +4,8 @@ Review someone else's Pull Request and get a verdict and draft comments. For you
 
 **What this changes:** Writes a local report by default. `--draft-review` creates a private pending review on GitHub. Submitting requires a separate request.
 
+Claude can also start it when you ask in chat to review someone else's Pull Request, or to pull its latest changes and re-review it. A review Claude starts follows the same rules for GitHub writes.
+
 When the review produces inline comments, checking that the author can act on them adds about 30–50 minutes. Add `--no-clarity-check` to skip that step.
 
 ## Before you run it
@@ -32,11 +34,14 @@ When the review produces inline comments, checking that the author can act on th
 | `--sequential` | Launch the reviewers one after another instead of at the same time. |
 | `--fresh` | Ignore the existing review conversation and review the whole Pull Request as a first pass. |
 | `--full` | Review the whole diff even when you reviewed this Pull Request before. Without it, a re-review covers only what changed since your last review. |
+| `--since <commit>` | Review only what changed since this commit, usually the full `Reviewed head` from an earlier report, even if you never submitted that review. Cannot be combined with `--full` or `--fresh`. |
 | `--include-bots` | Include comments from bots and apps when reading the conversation. By default only people's comments count. |
 | `--all-threads` | Also include resolved threads and hidden comments in the conversation. |
 | `--inline` | Reply with the report in the conversation and write no file. Cannot be combined with `--visual`. |
 | `--visual` | Also write `GITHUB_PR_REVIEW_OVERVIEW.html`, or `GITHUB_STACK_REVIEW_OVERVIEW.html` with `--stack`, an interactive page of the same report. See [Visual Reports](../visual-reports.md). |
 | `--keep-worktree` | Keep the temporary worktree on disk and report its path. |
+
+A saved report can narrow a review only when it is untracked and matches the checksum saved for your GitHub account in this checkout’s Git directory. If the report lists incomplete coverage, the next re-review checks the whole diff again. Use `--inline` if the report path is tracked.
 
 ## Examples
 
@@ -50,6 +55,9 @@ When the review produces inline comments, checking that the author can act on th
 # Map the whole stack before reviewing its layers
 /trackbed:pr:github-review 482 --stack
 
+# Re-review what the author pushed since your earlier review of 482
+/trackbed:pr:github-review 482 pull the latest changes and re-review
+
 # A shorter pass: code only, no clarity check, report in the conversation
 /trackbed:pr:github-review 482 --code-only --no-clarity-check --inline
 ```
@@ -60,6 +68,8 @@ When the review produces inline comments, checking that the author can act on th
 - An offer to create one private pending review with the eligible inline comments. Before accepting, you can ask for changes, such as “Drop the comment about naming and show me the revised draft.” The skill updates the local report and asks again. Only you can see the pending review until you submit it. Its payload is kept under `.context/github-review-drafts/`, which must be ignored by Git.
 - A submitted review only after you send a separate message such as `Post the prepared review to PR 482 as request changes`. It never replies to or resolves threads; it hands you the prepared text.
 - Your checked-out branch left as it is. The temporary worktree is removed unless you pass `--keep-worktree`.
+
+**To re-review after the author pushes**, ask `Pull the latest changes and re-review`, in the same conversation or a new one. The skill fetches the new head and reviews only the commits pushed since your earlier review. That review can be the local report, even if you never submitted it. It also checks whether the earlier findings were addressed and reads the conversation again. As before, it offers to create a pending review. The report is replaced when you review another Pull Request; after that, pass the earlier `Reviewed head` with `--since`.
 
 **To resume an interrupted single-PR review**, run the command again from the same clone with the same review options. For PR 482 with default settings, use `/trackbed:pr:github-review 482`. Leave off `--draft-review` to keep the result local. If a GitHub write had an uncertain outcome, inspect the PR first.
 

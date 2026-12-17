@@ -32,7 +32,7 @@ Hooks provide a third boundary, outside the agent's instructions entirely. `hook
 
 Back pressure is the principle relating the two loops: **grant autonomy in proportion to how cheaply the result can be verified, and withhold it where a wrong result is expensive or irreversible.**
 
-Frontmatter determines whether an agent may start a workflow. For skills with side effects, `AGENTS.md:23` sets `disable-model-invocation: true` by default and points to the accepted exceptions. Of the 88 shipped skills, 44 set this field to true. To reproduce the count from `trackbed/`, run `rg -l "^disable-model-invocation: true$" skills/*/SKILL.md | wc -l` and `ls -d skills/*/ | wc -l`.
+Frontmatter determines whether an agent may start a workflow. For skills with side effects, `AGENTS.md:23` sets `disable-model-invocation: true` by default and points to the accepted exceptions. Of the 88 shipped skills, 43 set this field to true. To reproduce the count from `trackbed/`, run `rg -l "^disable-model-invocation: true$" skills/*/SKILL.md | wc -l` and `ls -d skills/*/ | wc -l`.
 
 Within a workflow, the `--auto` flags apply the same principle one skill at a time. None is a blanket "skip confirmations" switch; each carves out a specific set of decisions it may not make.
 

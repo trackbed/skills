@@ -1,6 +1,6 @@
 # Output template: GITHUB_PR_REVIEW_OVERVIEW.md
 
-Use this structure verbatim when writing `GITHUB_PR_REVIEW_OVERVIEW.md` (or the inline reply with `--inline`). Include every required section even if empty — emit `(0 found)` rather than omitting it. The only conditional sections are `## Coverage Status` (only when a dimension failed or was skipped) and `## Since Your Last Review` (only when Step 4a found an earlier review of yours). Always include `## Draft Review`, `## Prepared Review`, and `## Manual posting` so the reviewer can see exactly what changed on GitHub, what would be posted, and what remains to do. The skill materializes this report before it offers or attempts a pending-review write, then refreshes the report after the user declines or an authorized attempt finishes.
+Use this structure verbatim when writing `GITHUB_PR_REVIEW_OVERVIEW.md` (or the inline reply with `--inline`). Include every required section even if empty — emit `(0 found)` rather than omitting it. The only conditional sections are `## Coverage Status` (only when a dimension failed or was skipped), `## Since Your Last Review` (only when Step 4a found an earlier review of yours), and `## Earlier Findings` (only when Step 4a found an earlier report for this PR). Always include `## Draft Review`, `## Prepared Review`, and `## Manual posting` so the reviewer can see exactly what changed on GitHub, what would be posted, and what remains to do. The skill materializes this report before it offers or attempts a pending-review write, then refreshes the report after the user declines or an authorized attempt finishes.
 
 The report is written for the reviewer to act on. Findings are framed for the PR author, in reviewer voice.
 
@@ -11,7 +11,8 @@ The report is written for the reviewer to act on. Findings are framed for the PR
 - Author: @<author>
 - Branch: <head-ref> → <base-branch>
 - Stack: <stack summary from the stacked Pull Request reference; omit this line when the PR is not stacked>
-- Reviewed head: <head-oid (short)>
+- Reviewed head: <head-oid (full)>
+- Reviewed at: <REVIEWED_AT, a UTC time such as 2026-10-01T10:00:00Z>
 - Review scope: <the Step 4a scope line from `references/delta-review.md`, such as "whole PR (first review)" or "changes since your last review at <commit>: 1 of 6 commits">
 - Files changed: <n> (+<additions> / -<deletions>)
 - Dimensions run: code<, ux/visual/a11y/product> | code only | none — no code changed since your last review
@@ -55,7 +56,7 @@ _Not posted. This is what a confirmed submission would send._
 
 ## Since Your Last Review (omit when you have not reviewed this PR before)
 
-- Last review: <state> on <date> at <commit (short)>
+- Last review: <state> on <date> at <commit (short)> | earlier report on <date> at <commit (short)> | earlier review at <commit (short)> (--since)
 - Scope: <delta | unchanged | full> — <reason>
 
 | Commit      | Subject   | Since your last review |
@@ -64,6 +65,20 @@ _Not posted. This is what a confirmed submission would send._
 
 - No longer in this PR: <short oid and subject of each dropped commit | none>
 - <the applicable notes from `references/delta-review.md` Section 3, ending with: `--full` reviews the whole PR>
+
+## Earlier Findings (omit when Step 4a found no earlier report for this PR)
+
+_What the review at <EARLIER_REPORT_HEAD (short)> found, checked against the new head. Still-open findings also appear in their severity sections below._
+
+- Source: <the earlier report | not available — EARLIER_FINDINGS_STATUS reason>
+- Results: <A addressed, S still open, C can't tell, T in conversation>
+- Earlier pending review: <review ID and URL; addressed comments to delete before you submit it | none>
+
+| Earlier finding | Went to | Result | Current location | What the new code shows |
+| --- | --- | --- | --- | --- |
+| <severity: summary> | pending \| submitted \| local | addressed \| still-open \| cant-tell \| in conversation | <path:line \| —> | <evidence> |
+
+For each `cant-tell` row retain the original revision, anchor, severity, summary, evidence, draft text and destination here as history only.
 
 ## Coverage Status (omit when complete)
 
