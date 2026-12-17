@@ -39,6 +39,7 @@
   "linear-issue-to-pr-guidance.bats": 345,
   "linear-next-guidance.bats": 136,
   "linear-review-pr-guidance.bats": 73,
+  "linear-stalled-work-guidance.bats": 0,
   "module-design-guidance.bats": 117,
   "outside-view-guidance.bats": 0,
   "pr-code-review-guidance.bats": 0,
