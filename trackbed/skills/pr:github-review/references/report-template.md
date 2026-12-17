@@ -78,6 +78,8 @@ _What the review at <EARLIER_REPORT_HEAD (short)> found, checked against the new
 | --- | --- | --- | --- | --- |
 | <severity: summary> | pending \| submitted \| local | addressed \| still-open \| cant-tell \| in conversation | <path:line \| —> | <evidence> |
 
+For each `cant-tell` row retain the original revision, anchor, severity, summary, evidence, draft text and destination here as history only.
+
 ## Coverage Status (omit when complete)
 
 <dimension> not covered: <reason — e.g. product-review agent failed, app not running, --code-only>.

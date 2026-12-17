@@ -2,7 +2,7 @@
 
 Load this reference from Step 10a. The check tests whether each draft inline comment is understood correctly on the first read by its real audience: the PR author, looking at the anchored line on GitHub, possibly in their second language. It also checks that every factual claim in each comment is true. It does not look for new review issues, and it never writes to GitHub. A request for a clarity check is not authorization to create a pending review.
 
-The check covers every drafted inline comment: each fresh actionable item with a `path:line` location and a `Draft comment` body. Draft replies to existing threads are out of scope. It may change bodies and anchors, and split comments, so Step 11 counts the eligible comments only after it finishes. The Step 12 payload and guards are unchanged.
+The check covers every drafted inline comment: fresh actionable items and verified `still-open` earlier findings without a submitted thread, each with a `path:line` location and a `Draft comment` body. Draft replies to existing threads are out of scope. It may change bodies and anchors, and split comments, so Step 11 counts the eligible comments only after it finishes. The Step 12 payload and guards are unchanged.
 
 The flow:
 

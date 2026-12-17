@@ -41,6 +41,8 @@ When the review produces inline comments, checking that the author can act on th
 | `--visual` | Also write `GITHUB_PR_REVIEW_OVERVIEW.html`, or `GITHUB_STACK_REVIEW_OVERVIEW.html` with `--stack`, an interactive page of the same report. See [Visual Reports](../visual-reports.md). |
 | `--keep-worktree` | Keep the temporary worktree on disk and report its path. |
 
+A saved report can narrow a review only when it is untracked and matches the checksum saved for your GitHub account in this checkout’s Git directory. If the report lists incomplete coverage, the next re-review checks the whole diff again. Use `--inline` if the report path is tracked.
+
 ## Examples
 
 ```text

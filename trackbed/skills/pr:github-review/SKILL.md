@@ -106,6 +106,8 @@ SELF=$(gh api user -q .login)
 
 For file output, from `ORIG_ROOT` set `REPORT_STEM` to `GITHUB_STACK_REVIEW_OVERVIEW` in stack mode or `GITHUB_PR_REVIEW_OVERVIEW` otherwise. Run `REPORT_DIR="$("${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --files "$REPORT_STEM.md" "$REPORT_STEM.html")" || exit 1` and set `REPORT_PATH` to `$REPORT_DIR/$REPORT_STEM.md`. Use that path for every write or refresh, including after resuming a run.
 
+For single-PR file output set `LOCAL_REPORT="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/local-report.sh"`. Before reading a saved report for any purpose, including Step 2 selection, require `"$LOCAL_REPORT" check "$ORIG_ROOT" "$REPORT_PATH" "$SELF"` to succeed. Ignore unverified reports. Before each write require `"$LOCAL_REPORT" writable "$ORIG_ROOT" "$REPORT_PATH" "$SELF"` or stop and suggest `--inline`. After each successful write or refresh of this run’s report, run `"$LOCAL_REPORT" record "$ORIG_ROOT" "$REPORT_PATH" "$SELF"` to save its digest and reviewer in the checkout’s Git directory. If recording fails, warn that the report cannot be reused.
+
 ## Step 2: Identify the PR
 
 If `PR_SELECTOR` is empty, first assume the current branch may be the PR to review. Use GitHub's branch-aware PR lookup and continue without asking only when the current branch has an open PR authored by someone else and directly review-requested from you.
@@ -263,7 +265,11 @@ When the `STACK_CONTEXT` state is `stacked` or `unknown`, read `${CLAUDE_PLUGIN_
 
 ## Step 4a: Scope a Re-Review
 
-Set `REVIEW_BASE="$BASE_REF"` and `REVIEW_SCOPE=full`. Unless `FULL_REVIEW=true`, `SKIP_THREADS=true`, or `CHANGED_FILES` is empty, set `REVIEW_DELTA="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/review-delta.py"`, `RESOLVE_BASE="${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh"`, and `COLLECT_REVIEW_DIFF="${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh"`, then read `references/delta-review.md` and follow it. It compares the PR with your last review: the newer of your last submitted review and the earlier report for this PR, or `SINCE_COMMIT` when set. It may narrow `REVIEW_BASE` and `CHANGED_FILES` to the commits that changed since, or set `REVIEW_SCOPE=unchanged` when no code in this PR changed. `BASE_REF` and `MERGE_BASE` keep the whole PR's scope. When a report at `REPORT_PATH`, or an inline report earlier in this conversation, covers this PR, also read `references/follow-up-review.md` and follow its Section 2, which supplies that report to the comparison and loads its findings.
+Set `REVIEW_BASE="$BASE_REF"` and `REVIEW_SCOPE=full`. Unless `FULL_REVIEW=true`, `SKIP_THREADS=true`, or `CHANGED_FILES` is empty, set `REVIEW_DELTA="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/review-delta.py"`, `RESOLVE_BASE="${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh"`, and `COLLECT_REVIEW_DIFF="${CLAUDE_PLUGIN_ROOT}/scripts/collect-review-diff.sh"` and proceed in order. `BASE_REF` and `MERGE_BASE` keep the whole PR's scope.
+
+1. Read `references/follow-up-review.md` and follow its Section 2 **before comparison** instructions to load metadata.
+2. Then read `references/delta-review.md` and follow it. It compares against the newer of your last submitted review and the earlier report for this PR, or `SINCE_COMMIT` when set.
+3. Follow Section 2 **after comparison** to load findings and handle an unchanged head before Step 5.
 
 ## Step 5: Classify Scope
 
@@ -352,7 +358,7 @@ Save this step's result per `references/resume.md`.
 
 ## Step 10a: Check the Draft Comments With Clarity Readers
 
-Find the drafted inline comments: fresh actionable items with a `path:line` location and a `Draft comment` body, not replies to existing threads. Run the clarity check when `CLARITY_CHECK=on` and at least one is drafted. Otherwise set `CLARITY_CHECK_STATUS` to `not run — --no-clarity-check` or `not run — no inline comments drafted`, and continue to Step 11.
+Find the drafted inline comments: fresh actionable items and verified `still-open` earlier findings without a submitted thread, each with a `path:line` location and a `Draft comment` body, not replies to existing threads. Run the clarity check when `CLARITY_CHECK=on` and at least one is drafted. Otherwise set `CLARITY_CHECK_STATUS` to `not run — --no-clarity-check` or `not run — no inline comments drafted`, and continue to Step 11.
 
 When starting the check, tell the user how many draft comments the readers will check and why, alongside the next tool call. For example, “I drafted three inline comments. Readers will check whether the author can act on each one.” On resume, name the remaining stage.
 

@@ -1691,7 +1691,15 @@ step2 = skill[skill.index("## Step 2: Identify the PR"):skill.index("## Step 2a:
 assert "the request asks for a re-review, and the report at `REPORT_PATH` names a PR in its header" in step2
 step4a = skill[skill.index("## Step 4a:"):skill.index("## Step 5:")]
 assert "the newer of your last submitted review and the earlier report for this PR" in step4a
-assert "and follow its Section 2" in step4a
+assert step4a.index("**before comparison**") < step4a.index("read `references/delta-review.md`") < step4a.index("**after comparison**")
+assert 'check "$ORIG_ROOT" "$REPORT_PATH" "$SELF"' in skill[:skill.index("## Step 2:")]
+assert 'record "$ORIG_ROOT" "$REPORT_PATH" "$SELF"' in skill
+assert "if `HEAD_OID` equals `EARLIER_REPORT_HEAD`" in follow_up and "Pause before Step 5" in follow_up
+assert "override the helper result to `full`" in follow_up and "withhold `APPROVE`" in follow_up
+assert "reload every unresolved `cant-tell` entry" in follow_up
+assert "draft text and destination here as history only" in report
+for text in (skill[skill.index("## Step 10a:"):], *(pathlib.Path(sys.argv[2]).with_name(name).read_text() for name in ("draft-review.md", "clarity-check.md"))):
+    assert "verified `still-open` earlier findings without a submitted thread" in text
 assert "Section 3 of `references/follow-up-review.md`" in skill[skill.index("## Step 7:"):skill.index("## Step 8:")]
 assert "Section 4 of `references/follow-up-review.md`" in skill[skill.index("## Step 9:"):skill.index("## Step 10:")]
 assert "Set `REVIEWED_AT` from `date -u +%Y-%m-%dT%H:%M:%SZ`" in skill[skill.index("## Step 11:"):skill.index("## Step 12:")]
@@ -1723,6 +1731,27 @@ assert "## Earlier Findings (omit when Step 4a found no earlier report for this 
 assert "- Reviewed head: <head-oid (full)>" in report and "- Reviewed at: <REVIEWED_AT" in report
 PY
 	[ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+@test "github review trusts only this reviewer's unchanged untracked report" {
+	local root="$BATS_TEST_TMPDIR/repo" helper="$PLUGIN_ROOT/skills/pr:github-review/scripts/local-report.sh"
+	git init -q "$root"
+	root="$(cd "$root" && pwd -P)"
+	local report="$root/GITHUB_PR_REVIEW_OVERVIEW.md"
+	"$helper" writable "$root" "$report" alice
+	echo original > "$report"
+	! "$helper" check "$root" "$report" alice || return 1
+	"$helper" record "$root" "$report" alice
+	"$helper" check "$root" "$report" alice
+	! "$helper" check "$root" "$report" bob || return 1
+	echo edited > "$report"
+	! "$helper" check "$root" "$report" alice || return 1
+	echo original > "$report"
+	git -C "$root" add -f "$report"
+	for mode in writable check record; do
+		run "$helper" "$mode" "$root" "$report" alice
+		[ "$status" -ne 0 ]
+	done
 }
 
 @test "github review passes the earlier report or --since commit to the re-review helper" {

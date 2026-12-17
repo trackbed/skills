@@ -29,6 +29,8 @@ The helper prints one JSON document with `scope`, a one-sentence `reason`, `last
 
 ## 2. Apply the scope
 
+Apply the incomplete coverage override in Section 2 of `references/follow-up-review.md` first. Update both `DELTA_JSON` and `REVIEW_SCOPE` before narrowing the diff.
+
 | `scope` | This run reviews |
 | --- | --- |
 | `first` or `full` | The whole Pull Request. Keep `REVIEW_BASE="$BASE_REF"` and `CHANGED_FILES`. |

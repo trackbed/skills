@@ -4,7 +4,7 @@ Use Section 1 after the draft comments are humanized so the skill can make an ex
 
 ## 1. Select the proposed comments
 
-Build `DRAFT_REVIEW_COMMENTS` from every fresh actionable item that has a concrete head-side diff anchor and a `Draft comment` body after humanization:
+Build `DRAFT_REVIEW_COMMENTS` from fresh actionable items and verified `still-open` earlier findings without a submitted thread, each with a concrete head-side diff anchor and a `Draft comment` body after humanization:
 
 - include Blocking, Important, Suggestions / Nits, and Questions for the Author;
 - exclude Strengths, Already Raised, Pre-existing / Out of Scope, and anything marked `NOTICED BUT NOT TOUCHING`;
