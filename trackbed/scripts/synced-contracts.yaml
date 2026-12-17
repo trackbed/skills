@@ -1952,6 +1952,7 @@
       "trackbed:linear:issue-to-pr": "Take one Linear issue through implementation, review convergence, and verification; `--ship` also opens the PR and fixes CI.",
       "trackbed:linear:next": "Find up to 10 valuable, unstarted Linear issues by default, with plain-language summaries, when deciding what to pick up next.",
       "trackbed:linear:review-pr": "Check that an existing PR implements its Linear issue, tracing each requirement to diff, code, and test evidence. Read-only.",
+      "trackbed:linear:stalled-work": "Find issues that left the backlog and open PRs that have stopped moving, with why each is stuck and whose move it is. Read-only.",
       "trackbed:pr:adversarial-review": "Get one read-only review of your branch from a different model provider than the host you are using.",
       "trackbed:pr:code-review": "Review branch changes and write `REVIEW_OVERVIEW.md`. In Conductor Cloud the security aspect checks documented requirements only.",
       "trackbed:pr:convention-review": "Flag drift from documented rules and established codebase practice, plus overcautious code, with evidence for every finding.",

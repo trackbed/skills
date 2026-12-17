@@ -223,6 +223,11 @@
       "path": "trackbed/skills/linear:review-pr/SKILL.md"
     },
     {
+      "name": "trackbed:linear:stalled-work",
+      "invocation": "User, Auto",
+      "path": "trackbed/skills/linear:stalled-work/SKILL.md"
+    },
+    {
       "name": "trackbed:pr:adversarial-review",
       "invocation": "User, Auto",
       "path": "trackbed/skills/pr:adversarial-review/SKILL.md"

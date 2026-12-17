@@ -79,6 +79,7 @@ Choose a task to see examples and **what the command changes**. In Codex replace
 
 - Create or refine a Linear issue: [`/trackbed:linear:issue-define`](trackbed/docs/usage/linear-issue-define.md)
 - Pick the next Linear issue: [`/trackbed:linear:next`](trackbed/docs/usage/linear-next.md)
+- Find started work that has stalled: [`/trackbed:linear:stalled-work`](trackbed/docs/usage/linear-stalled-work.md)
 - See an implementation plan before coding: [`/trackbed:linear:issue-implement <ISSUE-ID>`](trackbed/docs/usage/linear-issue-implement.md)
 - Start a Linear issue, implement and verify it, but stop before publishing: [`/trackbed:linear:issue-to-pr <ISSUE-ID>`](trackbed/docs/usage/linear-issue-to-pr.md)
 - Execute a small checklist on this branch: [`/trackbed:code:work-from-plan`](trackbed/docs/usage/code-work-from-plan.md)
@@ -462,7 +463,7 @@ Product direction, demand validation, post-prototype PRDs, behavior documentatio
 
 #### Linear
 
-Linear issue tracking. These skills need an authenticated Linear MCP server; `issue-to-pr` and `review-pr` also use the GitHub CLI. See the [shipping guide](trackbed/docs/shipping.md#linear-issue-to-pull-request).
+Linear issue tracking. These skills need an authenticated Linear MCP server; `issue-to-pr`, `review-pr`, and `stalled-work` also use the GitHub CLI. See the [shipping guide](trackbed/docs/shipping.md#linear-issue-to-pull-request).
 
 | Skill | Invocation | Arguments | Description |
 | --- | --- | --- | --- |
@@ -473,6 +474,7 @@ Linear issue tracking. These skills need an authenticated Linear MCP server; `is
 | `/trackbed:linear:issue-to-pr` | User | `<ISSUE-ID> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced\|full>] [--adversarial-review] [--launch-confirmed] [--ship] [--rebase\|--no-rebase] [--implementation-model <model>] [--implementation-effort <level>] [--review-model <model>] [--review-effort <level>]` | Take one Linear issue through implementation, review convergence, and verification; `--ship` also opens the PR and fixes CI. |
 | `/trackbed:linear:next` | User | `[team or selection query] [--state <name>] [--agent-ready] [--interest <preference>] [--mine\|--unassigned\|--both] [--project <name>] [--label <name>] [--count <n>] [--limit <n>\|--all]` | Find up to 10 valuable, unstarted Linear issues by default, with plain-language summaries, when deciding what to pick up next. |
 | `/trackbed:linear:review-pr` | User, Auto | `[PR-number\|PR-url] [ISSUE-ID]` | Check that an existing PR implements its Linear issue, tracing each requirement to diff, code, and test evidence. Read-only. |
+| `/trackbed:linear:stalled-work` | User, Auto | `[team] [--days <n>] [--mine]` | Find issues that left the backlog and open PRs that have stopped moving, with why each is stuck and whose move it is. Read-only. |
 
 #### Pull Requests
 

@@ -710,6 +710,16 @@
         "user-invocable": true
       }
     },
+    "skills/linear:stalled-work/SKILL.md": {
+      "frontmatter_sha256": "77a06cf6602c2a63cc7eed1a07fd5aab6b453a0120450854ecd958a700c435a5",
+      "frontmatter": {
+        "name": "linear:stalled-work",
+        "description": "Requires Linear MCP and gh. Finds started work that stopped moving: Linear issues that left the backlog with no activity since on the issue, its sub-issues, or its PRs, and open PRs nobody has touched. Reports why each is stuck and whose move it is. Use when asked what is stuck, stalled, or forgotten in progress. Read-only. Not for picking unstarted work (trackbed:linear:next), grading the backlog (trackbed:linear:backlog-refine), or your own PRs' state (trackbed:pr:review-queue --mine).",
+        "argument-hint": "[team] [--days <n>] [--mine]",
+        "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
     "skills/pr:adversarial-review/SKILL.md": {
       "frontmatter_sha256": "9ac3aaf8701fafacc002fba8ccb334a15c627e43049a9d62354247d1e251bbab",
       "frontmatter": {
