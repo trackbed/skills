@@ -1,0 +1,15 @@
+sources:
+  - id: fowler-strangler-fig
+    url: https://martinfowler.com/bliki/StranglerFigApplication.html
+    title: "Strangler Fig (Martin Fowler)"
+    rationale: "The refactor option in references/verdict-rubric.md counts replacing components one at a time behind existing boundaries, with temporary code that lets old and new run side by side, as the default route to a redesigned target, and the rebuild bar asks why that route fails before a rebuild is recommended."
+    usage: inspiration
+    last_reviewed_at: 2026-11-29
+    baseline_hash: ""
+  - id: spolsky-never-rewrite
+    url: https://www.joelonsoftware.com/2000/04/06/things-you-should-never-do-part-i/
+    title: "Things You Should Never Do, Part I (Joel Spolsky)"
+    rationale: "The embedded-knowledge inventory in references/verdict-rubric.md, which makes a rebuild recommendation price the fixes and edge-case handling that exist only in the current code, follows this essay's argument about what a from-scratch rewrite discards."
+    usage: inspiration
+    last_reviewed_at: 2026-11-29
+    baseline_hash: ""
