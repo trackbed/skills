@@ -8,6 +8,33 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 ## Unreleased
 
+## [1.5.0] - 2026-12-17
+
+### Added
+
+- Re-review what changed since your last review (#1425)
+- Report stalled issues and open PRs (#1424)
+- Highlight new and worsening contract warnings (#1422)
+- Check documented requirements in Conductor Cloud (#1416)
+
+### Changed
+
+- Separate report triage from browser controls (#1423)
+- Separate Markdown parsing from Git validation (#1421)
+- Separate comparison scoring from execution (#1420)
+- Isolate shell command splitting (#1417)
+- Trim workflow context and measure skill runs (#1412)
+- Help readers find skills by task and see what they change (#1411)
+- **BREAKING:** Retire five Trackbed commands (#1410)
+
+### Fixed
+
+- Restore the previous marketplace when replacement fails (#1418)
+- Let Shape-Up rebase when the target advances during CI (#1415)
+- Cover shared guidance and type interview rounds (#1413)
+- Protect unsaved edits and handle interrupted reads (#1414)
+- Close gaps in test selection and type checking (#1409)
+
 ## [1.4.0] - 2026-12-11
 
 ### Added
@@ -1590,6 +1617,7 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 - Preserve skill resources in conversion (#222)
 
+[1.5.0]: https://github.com/trackbed/skills/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/trackbed/skills/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/trackbed/skills/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/trackbed/skills/compare/v1.2.1...v1.2.2
