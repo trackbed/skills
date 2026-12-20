@@ -32,7 +32,9 @@
       "trackbed/hooks/lib/conductor-slash-command.js",
       "trackbed/scripts/probe-cold-reader-isolation.js",
       "trackbed/scripts/schemas/skill-contracts.js",
-      "trackbed/scripts/skill-eval-compare.js"
+      "trackbed/scripts/skill-eval-compare.js",
+      "trackbed/skills/test:refactor/scripts/playwright-speed-reporter.mjs",
+      "trackbed/skills/test:refactor/scripts/vitest-speed-reporter.mjs"
     ],
     "contract_only": {
       "trackbed/scripts/check-installed-resources.js": [
@@ -66,6 +68,9 @@
         "trackbed/tests/interview-ui-guidance.bats"
       ],
       "trackbed/evals/refactor-opportunities/_project/src/channels/api.js": [
+        "trackbed/tests/skill-eval-suites.bats"
+      ],
+      "trackbed/evals/refactor-opportunities/_project/tests/run.mjs": [
         "trackbed/tests/skill-eval-suites.bats"
       ],
       "trackbed/evals/refactor-opportunities/_project/src/channels/csv.js": [
@@ -206,6 +211,7 @@
       "trackbed/skills/conductor:showtime/scripts/showtime_requests.py",
       "trackbed/skills/conductor:showtime/scripts/showtime_rules.py",
       "trackbed/skills/pr:github-review/scripts/review-delta.py",
+      "trackbed/skills/test:refactor/scripts/speed-table.py",
       "trackbed/skills/pr:github-review/scripts/stack-overview.py",
       "trackbed/skills/pr:review-convergence/scripts/convergence-state.py",
       "trackbed/skills/code:audit-practice/scripts/session-signals.py",

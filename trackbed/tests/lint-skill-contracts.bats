@@ -324,6 +324,7 @@ expected_args = {
     "trackbed/skills/debug:find-sibling-bugs/SKILL.md": ["--strict", "--exclude-review-artifacts"],
     "trackbed/skills/qa/references/diff-scope.md": ["--strict"],
     "trackbed/skills/test:audit/SKILL.md": ["--strict"],
+    "trackbed/skills/test:refactor/SKILL.md": ["--strict"],
     "trackbed/skills/code:breakdown-findings/references/split-mode.md": ["--tolerate-fetch-failure"],
 }
 expected_paths = list(expected_args)
@@ -368,7 +369,11 @@ if "COLLECT_ARGS=(--strict --stack-context)" not in code_review_contract["contai
 
 for consumer_path in expected_paths:
     consumer_text = (repo_root / consumer_path).read_text().replace("`", "")
-    override = "BASE_REF_ARG" if consumer_path == "trackbed/skills/test:audit/SKILL.md" else "BASE_BRANCH_OVERRIDE"
+    override = (
+        "BASE_REF_ARG"
+        if consumer_path in ("trackbed/skills/test:audit/SKILL.md", "trackbed/skills/test:refactor/SKILL.md")
+        else "BASE_BRANCH_OVERRIDE"
+    )
     collect_args = re.search(
         r"^[ \t]*COLLECT_ARGS=\((.*?)\)\n"
         rf'(?=[ \t]*\[ -n "\$\{{{override}:-\}}" \] '

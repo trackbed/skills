@@ -1130,12 +1130,22 @@
       }
     },
     "skills/test:audit/SKILL.md": {
-      "frontmatter_sha256": "b2b6e46d85310aefe99b68c61a65de32bbca48aa44f25f513dac701fa798126b",
+      "frontmatter_sha256": "c1a4f659461cce97041d556e59e02083b3755821940545390e4208444ae0bb12",
       "frontmatter": {
         "name": "test:audit",
-        "description": "Audits an existing test suite for low-value, brittle, obsolete, duplicated, provider-shape-coupled, or weak tests. Produces a read-only, evidence-backed REMOVE / REPAIR / CONSOLIDATE / INVESTIGATE report. Use to find poor-quality tests across a repository or path. Not for generating or ordinarily running tests, PR coverage review, or editing or pruning tests.",
+        "description": "Audits an existing test suite for low-value, brittle, obsolete, duplicated, provider-shape-coupled, or weak tests. Produces a read-only, evidence-backed REMOVE / REPAIR / CONSOLIDATE / INVESTIGATE report. Use to find poor-quality tests across a repository or path. Not for generating or ordinarily running tests, PR coverage review, or editing or pruning tests (use trackbed:test:refactor).",
         "argument-hint": "[full | path <file-or-folder> | changed [--base <ref>]] [--max-findings N]",
         "disable-model-invocation": false,
+        "user-invocable": true
+      }
+    },
+    "skills/test:refactor/SKILL.md": {
+      "frontmatter_sha256": "21e54cda28da0d2ce1a41ed2c161f1e32aa8d7dc45b4813f206efdd56450843b",
+      "frontmatter": {
+        "name": "test:refactor",
+        "description": "Refactors the tests of a file, class, path, or branch to a written standard per test type without changing behavior: moves each test to the fastest level that proves it, proves each removal, pins bugs found, and keeps tests within speed budgets. Use to fix weak, slow, or misplaced tests, including trackbed:test:audit findings. Not for a read-only audit (trackbed:test:audit), production-code cleanup (trackbed:code:refactor-pass), or PR coverage review.",
+        "argument-hint": "[<file-or-folder>... | <class-or-function> | changed [--base <ref>]]",
+        "disable-model-invocation": true,
         "user-invocable": true
       }
     },

@@ -91,7 +91,7 @@ Bats exercises shell integration behavior, so `coverage` reports its complete to
 
 Register production sources in [the coverage inventory](../config/coverage-production-sources.json). The `coverage` target uses [`discover_sources`](../scripts/coverage-gate.py) to match paths and extensions, regardless of executable permissions:
 
-- JavaScript, Python and shell (`.js`, `.py`, `.sh`) under `trackbed/evals/`, `trackbed/hooks/`, `trackbed/scripts/` and the `scripts/` directories of both shipped and repository-maintenance skills (`trackbed/skills/` and `.agents/skills/`).
+- JavaScript, Python and shell (`.js` and `.mjs`, `.py`, `.sh`) under `trackbed/evals/`, `trackbed/hooks/`, `trackbed/scripts/` and the `scripts/` directories of both shipped and repository-maintenance skills (`trackbed/skills/` and `.agents/skills/`).
 - JavaScript and shell in shipped skills' `assets/` directories, plus JavaScript in `trackbed/shared/` asset directories.
 
 Discovery skips symlinks, Python `test_*.py` files and `__init__.py`.

@@ -418,6 +418,11 @@
       "path": "trackbed/skills/test:audit/SKILL.md"
     },
     {
+      "name": "trackbed:test:refactor",
+      "invocation": "User",
+      "path": "trackbed/skills/test:refactor/SKILL.md"
+    },
+    {
       "name": "trackbed:text:clarify",
       "invocation": "User, Auto",
       "path": "trackbed/skills/text:clarify/SKILL.md"

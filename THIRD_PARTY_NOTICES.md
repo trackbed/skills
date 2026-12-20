@@ -12,6 +12,10 @@ Copied or adapted scripts and support files in `trackbed:session:automate-repeat
 
 Portions of `trackbed:pr:stack` are adapted from [`github/gh-stack`](https://github.com/github/gh-stack), licensed under the MIT License. The complete notice is retained in `trackbed/skills/pr:stack/references/github-gh-stack-LICENSE`.
 
+## Marek Kirejczyk — `skills`
+
+`trackbed:test:refactor` adapts the test-type files, parts of `SKILL.md`, and the speed scripts of the `refactor-tests` skill in [`marekkirejczyk/skills`](https://github.com/marekkirejczyk/skills) at commit [`daf174de8ff6f9e3d71c6b2034cd0b7f05e65310`](https://github.com/marekkirejczyk/skills/tree/daf174de8ff6f9e3d71c6b2034cd0b7f05e65310/skills/refactor-tests), licensed under the MIT License. The complete notice is retained in `trackbed/skills/test:refactor/references/marekkirejczyk-skills-LICENSE`.
+
 ## D3.js
 
 `trackbed:pr:walkthrough` vendors D3.js 7.9.0, Copyright 2010–2023 Mike Bostock, under the ISC License. The complete notice is retained in `trackbed/skills/pr:walkthrough/assets/d3-LICENSE`.
