@@ -2,8 +2,34 @@
 
 PROTECTED_REGISTRY="hooks/confirm-review-artifacts.txt"
 
+load test_helper/common
+
 setup() {
   cd "$BATS_TEST_DIRNAME/.."
+}
+
+@test "dedupe mode loads its reference and keeps the default mode's safety contract" {
+  local skill="skills/code:refactor-pass/SKILL.md"
+  local reference="skills/code:refactor-pass/references/dedupe-mode.md"
+
+  assert_required_contracts_registered refactor-pass-dedupe-safety
+  assert_required_text "$skill" 'argument-hint: "[scope ... | --rewrite | --dedupe [scope ...]]"'
+  assert_required_text "$skill" 'read `references/dedupe-mode.md` and follow it in place of default-mode discovery'
+  assert_required_text "$reference" "Chesterton's Fence pre-flight, and steps 3 and 4 of the Simplification Loop"
+  assert_text_order "$reference" "## Phase 1: extract the safe clusters" "## Phase 2: ask about the rest"
+  assert_text_order "$reference" "3. Write the shared function's tests, then the function" "4. Move every call site to the shared function"
+}
+
+@test "duplication findings route to dedupe mode" {
+  assert_required_text "skills/code:refactor-opportunities/SKILL.md" 'offer `/trackbed:code:refactor-pass --dedupe` on the files that hold the copies'
+  python3 - "skills/workflow:suggest-next/references/artifact-stages.json" <<'PY'
+import json, sys
+table = json.load(open(sys.argv[1], encoding="utf-8"))
+entry = next(item for item in table["artifacts"] if item["id"] == "codebase-audit-report")
+assert {"skill": "code:refactor-pass", "args": "--dedupe"} in [
+    {key: step.get(key) for key in ("skill", "args")} for step in entry["next"]
+], entry["next"]
+PY
 }
 
 @test "refactor pass discovers AI slop by default" {
