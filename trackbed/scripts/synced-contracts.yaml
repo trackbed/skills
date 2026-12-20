@@ -607,6 +607,31 @@
   ],
   "required_file_contracts": [
     {
+      "name": "refactor-pass-dedupe-safety",
+      "path": "trackbed/skills/code:refactor-pass/references/dedupe-mode.md",
+      "contains": [
+        "do not launch `trackbed:deslop-reviewer`, and do not pick general simplifications. One cluster is one slice.",
+        "Any difference, however small, sends the cluster to Ask.",
+        "anything in high-stakes code, even when identical (money, auth and permissions, data migrations, concurrency and locking)",
+        "and any cluster whose extraction would edit an existing test in any way, including an import path, a mock, or a snapshot.",
+        "Never a catch-all such as `utils` or `helpers`.",
+        "A replaced published helper stays as a thin re-export of the shared function",
+        "Existing tests pass unmodified, as in default mode.",
+        "Write these tests before any call site moves.",
+        "Never split a cluster across rounds or combine two clusters in one round",
+        "This is the only exception to the requirement in step 3 of the Simplification Loop that `SLICE_PATHS` stay inside `REFACTOR_SCOPE_PATHS`.",
+        "\"${CLAUDE_PLUGIN_ROOT}/scripts/review-artifact-patterns.sh\" --without-protected-artifacts",
+        "Present every Ask cluster in one message, as numbered items.",
+        "An answer permits only the test edits that its item listed.",
+        "A cluster the user does not answer stays as it is.",
+        "require `git status --porcelain` limited to them to print nothing. If it prints anything, do not start the round",
+        "Step 3's instruction to stop when no candidate remains does not apply here, because Phase 2 still runs.",
+        "When the user named no scope, inventory only the code the branch added or changed",
+        "If a case fails, never change its expected value to make it pass: the copies differ.",
+        "Under **unify**, the shared function's new tests expect the chosen behavior's output for the callers it changes"
+      ]
+    },
+    {
       "name": "team-mode-fallback-pr-code-review",
       "path": "trackbed/skills/pr:code-review/references/team-mode.md",
       "contains": [
@@ -693,14 +718,15 @@
       "path": "trackbed/skills/code:refactor-pass/SKILL.md",
       "frontmatter": {
         "name": "code:refactor-pass",
-        "argument-hint": "[scope ... | --rewrite]",
+        "argument-hint": "[scope ... | --rewrite | --dedupe [scope ...]]",
         "disable-model-invocation": true,
         "user-invocable": true
       },
       "contains": [
         "Parse `$ARGUMENTS` before selecting a mode.",
-        "Accept no arguments, exactly one `--rewrite` token, or one or more positional scope tokens with no option-prefixed token.",
-        "Treat accepted positional tokens as the explicit default-mode scope.",
+        "Accept no arguments, exactly one `--rewrite` token, one or more positional scope tokens with no option-prefixed token, or exactly one `--dedupe` token with optional positional scope tokens.",
+        "Treat accepted positional tokens as the explicit default-mode scope, or as the dedupe scope after `--dedupe`.",
+        "read `references/dedupe-mode.md` and follow it in place of default-mode discovery",
         "Do not fall through to default mode.",
         "Default mode includes AI-slop review without a separate flag.",
         "Rewrite mode skips this discovery step",
@@ -1926,7 +1952,7 @@
       "trackbed:code:prune-instructions": "Turn enforceable agent rules into checks, then delete instruction text that a pre-registered, blinded ablation eval shows does not help.",
       "trackbed:code:rebuild-assessment": "Ask whether the product would be built the same way today: research each implementation decision on the web and get a keep, refactor, or rebuild verdict.",
       "trackbed:code:refactor-opportunities": "Find refactoring candidates, tech debt, and implicit state machines in a repo, PR, path, or feature, or before a change (`--for`); `--ranked` ranks weaknesses.",
-      "trackbed:code:refactor-pass": "Simplify recent changes and clean up AI slop slice by slice without changing behavior; `--rewrite` redoes mediocre recent work properly.",
+      "trackbed:code:refactor-pass": "Simplify recent changes and clean up AI slop slice by slice without changing behavior; `--rewrite` redoes mediocre work; `--dedupe` extracts duplicated logic.",
       "trackbed:code:work-from-plan": "Execute one standalone implementation plan, such as a `PR_PLAN_*.md` file or a pasted checklist, as bounded work on the current branch.",
       "trackbed:conductor:showtime": "In Conductor, move every workspace of a repository toward a merged PR: nudge idle chats, merge PRs that pass the gate, archive, and sort the sidebar.",
       "trackbed:debug:find-sibling-bugs": "Use a bug-fix branch as a worked example and search the codebase for other places with the same flaw.",

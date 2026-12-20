@@ -171,6 +171,11 @@
         {
           "skill": "code:refactor-pass",
           "when": "clean up one small area directly"
+        },
+        {
+          "skill": "code:refactor-pass",
+          "args": "--dedupe",
+          "when": "extract one duplication finding's copies into a shared function"
         }
       ]
     },
