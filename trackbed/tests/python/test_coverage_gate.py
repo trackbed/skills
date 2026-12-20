@@ -292,6 +292,12 @@ class CoverageGateTests(unittest.TestCase):
         self.write("plugin/scripts/unmapped.sh", "")
         self.bats(False, "Shell production files missing inventory entries (1): plugin/scripts/unmapped.sh")
 
+    def test_bats_inventory_counts_es_modules_as_javascript(self):
+        self.write("plugin/skills/demo/scripts/reporter.mjs", "")
+        self.bats(
+            False, "JavaScript production files missing inventory entries (1): plugin/skills/demo/scripts/reporter.mjs"
+        )
+
     def test_bats_contract_requires_discovered_suite_with_tests(self):
         self.write(SUITE, "# no tests\n")
         self.bats(False, f"Production contract has no Bats tests: {SUITE}")

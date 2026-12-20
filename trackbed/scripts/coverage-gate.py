@@ -124,7 +124,9 @@ def discover_sources(root: Path, plugin: str, extension: str) -> set[str]:
             for filename in files:
                 candidate = Path(parent) / filename
                 relative = candidate.relative_to(root).as_posix()
-                if not filename.endswith(f".{extension}") or candidate.is_symlink():
+                # Node runs .mjs files as ES modules; they are JavaScript sources too.
+                suffixes = (".js", ".mjs") if extension == "js" else (f".{extension}",)
+                if not filename.endswith(suffixes) or candidate.is_symlink():
                     continue
                 sections = relative[len(directory) + 1 :].split("/")[:-1]
                 if directory in (f"{plugin}/skills", ".agents/skills"):
