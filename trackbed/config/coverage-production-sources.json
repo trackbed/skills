@@ -224,6 +224,7 @@
       "trackbed/scripts/resolve-stack-context.py",
       "trackbed/scripts/pr-artifacts.py",
       "trackbed/scripts/pr-evidence.py",
+      "trackbed/scripts/pr-watch.py",
       "trackbed/scripts/pr-publish-guard.py",
       "trackbed/scripts/summarize-semantic-scan.py",
       "trackbed/scripts/visual-report.py",

@@ -93,6 +93,9 @@
       "path": "scripts/pr-review-feedback.py"
     },
     {
+      "path": "scripts/pr-watch.py"
+    },
+    {
       "path": "scripts/risk-signals.py"
     },
     {
