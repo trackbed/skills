@@ -37,7 +37,7 @@ Remove a test whose every assertion a faster or same-level test already proves, 
 A test moves or goes only after this proof, run once for each thing it asserted:
 
 1. Name the test that covers it. Write that test first if it does not exist yet.
-2. Temporarily break that behaviour in the code, run the remaining tests that exercise it, and confirm one goes red.
-3. Revert the break, and confirm the code is byte-for-byte what it was.
+2. Run the named covering test without the original test and confirm it passes. Temporarily break that behaviour in the code and repeat the same run. The named covering test must fail on that assertion.
+3. Always revert the break, confirm the code is byte-for-byte what it was, and check that the covering test passes again.
 
-With no red test, the verdict is _stays_ until a faster test goes red on that break. Keep the break small and local, never commit it, and never leave it in place across rounds.
+If only another test fails, the proof is missing and the verdict is _stays_. Keep the break small and local, never commit it, and never leave it in place across rounds.

@@ -6,7 +6,7 @@ Read only the section for each runner the scope uses. Prefer the project's own s
 
 Each section gives:
 
-- **Focused**: run one file or one test, for a round's checks and for running each test file alone. Name filters are regular expressions: escape the special characters in a test's name, such as `(`, `)`, `.`, and `?`, or anchor the whole name with `^…$`.
+- **Focused**: run one file or one test, for a round's checks and for running each test file alone. For regex filters, escape metacharacters in the test name first, including `(`, `)`, `.`, and `?`. For an exact match, wrap the escaped full name in `^…$`. Check that the intended test ran.
 - **Shuffled**: run the scope's tests in random order.
 - **Skip**: the marker for a pinned bug's correct-behaviour test.
 - **Whole value / shape**: the deep-equality assertion, and how to match a value by its shape.
@@ -74,7 +74,7 @@ Each section gives:
 | --- | --- | --- | --- |
 | RSpec | `--order random` | `skip "bug: …"` | `rspec_junit_formatter`, when installed |
 | PHPUnit | `--order-by=random` | `$this->markTestSkipped('bug: …')` | `--log-junit <tmp>/pass.xml` |
-| JUnit 5 (Maven, Gradle) | With Maven, pass `-Djunit.jupiter.testmethod.order.default=org.junit.jupiter.api.MethodOrderer$Random` and `-Djunit.jupiter.testclass.order.default=org.junit.jupiter.api.ClassOrderer$Random`. Gradle has no command-line route, so record shuffled runs as unavailable there | `@Disabled("bug: …")` | The Surefire or Gradle test report directory |
+| JUnit 5 (Maven, Gradle) | With Maven, pass `'-Djunit.jupiter.testmethod.order.default=org.junit.jupiter.api.MethodOrderer$Random'` and `'-Djunit.jupiter.testclass.order.default=org.junit.jupiter.api.ClassOrderer$Random'`. Gradle has no command-line route, so record shuffled runs as unavailable there | `@Disabled("bug: …")` | The Surefire or Gradle test report directory |
 | .NET (xUnit, NUnit, MSTest) | No built-in option | `[Fact(Skip = "bug: …")]`, `[Ignore("bug: …")]` | A JUnit logger, when installed |
 | Mocha | No built-in option | `it.skip(...)` | A JUnit reporter, when installed |
 

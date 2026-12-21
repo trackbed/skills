@@ -77,7 +77,7 @@ When the conversation holds a `trackbed:test:audit` report covering this scope, 
 Read `references/refactoring.md` before the first round, and follow its rounds, semantics, splitting, assertion, and pin-then-skip rules. In short:
 
 - Make one change per round, save the touched files first, and run lint, the type check, and the focused tests after it. Green means the next round; red means restore the saved files and take a smaller step.
-- Move or remove a test only after its removal proof: name the covering test, temporarily break the behavior, see a remaining test go red, and revert the break.
+- Move or remove a test only after its removal proof: exclude the original test, temporarily break the behavior, confirm the named covering test fails for that reason, and revert the break.
 - Extract a pure function only where the code holds a real decision, and keep it reachable through its module's real interface.
 - Pin a bug found during the refactor with a test of today's behavior, next to a skipped failing test of the correct behavior. Never fix it in this run.
 - Price a round that splits tests or adds fresh state before making it, and fix slow setup in the order `references/speed.md` gives.
@@ -139,6 +139,6 @@ Leave out an empty section. Close by saying that the changes are uncommitted, an
 | No test command found | Report the locations checked, then stop: a refactor cannot be proved without running tests. |
 | A test in scope fails on the baseline | Report the failure and stop before editing. |
 | A test stays red after a round's smaller step | Restore the round's files, report the change that could not be made safely, and move on to the next planned change. |
-| A removal proof finds no red test | The verdict is _stays_; report the named covering test as too weak to replace it. |
+| The named covering test does not fail for the expected reason | The verdict is _stays_; report the named covering test as too weak to replace it. |
 | The scope is too large for one pass | Finish the inventory, then refactor the slowest or weakest files first, and report the rest as not done. |
 | The runner has no timing source | Measure the suite's CPU time only, and name the runner in the report. |

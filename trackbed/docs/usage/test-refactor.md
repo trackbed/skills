@@ -1,6 +1,6 @@
 # test:refactor
 
-Rewrite the tests of a file, a class, a path, or your branch's changes to a written standard for each test type, without changing what the code does. Each test moves to the fastest level that can prove it, each move or removal is proved by breaking the behavior and seeing another test fail, and the suite is kept within speed budgets. To find weak tests without changing them, use `trackbed:test:audit` first.
+Rewrite the tests of a file, a class, a path, or your branch's changes to a written standard for each test type, without changing what the code does. Each test moves to the fastest level that can prove it, each move or removal is proved by breaking the behavior and seeing the named covering test fail without the original test, and the suite is kept within speed budgets. To find weak tests without changing them, use `trackbed:test:audit` first.
 
 **What this changes:** Edits tests, and production code where a rule calls for it, such as extracting a pure function, without changing behavior. Leaves every change uncommitted in the working tree. Never adds dependencies, configuration, or a project's first browser test, and never commits, pushes, or edits a Pull Request. The `changed` comparison may refresh remote-tracking refs.
 

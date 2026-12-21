@@ -44,8 +44,8 @@ REFERENCES="skills/test:refactor/references"
 
 @test "test refactor pushes tests down and proves every move or removal" {
   assert_required_text "$REFERENCES/push-down.md" "| Level | Stays at this level | Moves down |"
-  assert_required_text "$REFERENCES/push-down.md" "Temporarily break that behaviour in the code, run the remaining tests that exercise it, and confirm one goes red."
-  assert_required_text "$REFERENCES/push-down.md" "With no red test, the verdict is _stays_"
+  assert_required_text "$REFERENCES/push-down.md" "Run the named covering test without the original test"
+  assert_required_text "$REFERENCES/push-down.md" "The named covering test must fail on that assertion."
   assert_required_text "$REFERENCES/push-down.md" "keep it reachable through its module's real interface"
   assert_required_text "$REFERENCES/push-down.md" "Do not build a missing harness"
   assert_required_text "$SKILL" "**Order the rounds:** push down first, then the type rules and missing cases, then the speed fixes."
@@ -62,6 +62,11 @@ REFERENCES="skills/test:refactor/references"
 
 @test "test refactor budgets speed by CPU time and names what it cannot measure" {
   local speed="$REFERENCES/speed.md"
+  assert_required_text "$speed" 'set `budget_ms` to 100 for categories that need fresh real state'
+  assert_required_text "$speed" "Otherwise pass just the initial report."
+  assert_required_text "$REFERENCES/runners.md" "escape metacharacters in the test name first"
+  assert_required_text "$REFERENCES/runners.md" "'-Djunit.jupiter.testmethod.order.default=org.junit.jupiter.api.MethodOrderer\$Random'"
+  assert_required_text "$REFERENCES/runners.md" "'-Djunit.jupiter.testclass.order.default=org.junit.jupiter.api.ClassOrderer\$Random'"
 
   assert_required_text "$speed" "the full suite's CPU time (user + system) rises by no more than 25% against the baseline"
   assert_required_text "$speed" "multiply the new test count by the setup cost per test"

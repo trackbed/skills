@@ -40,21 +40,22 @@ The suite's CPU time can be measured for every runner. Per-test and per-file cos
 - **Tests and files, by category:** one table per package the scope touches, before and after.
   1. Run the whole package once, one file at a time, with its timing source, into `<tmp>/pass.log` (or `<tmp>/pass.xml`, or a directory of reports).
   2. List the run's files with `python3 <skill-dir>/scripts/speed-table.py --files <tmp>/pass.log`.
-  3. Write `<tmp>/map.json`, giving each test file one category, for the files of both the before and the after state. Declare a category for each test type present, with its budget from its type's file, and for each other kind of test the package has, such as component tests, with no `budget_ms`. `Services (fakes)` and `Services (real)` are separate categories, and a file mixing both takes the real one. A file left out shows as `Unclassified`.
+  3. Write `<tmp>/map.json`, giving each test file one category, for the files of both the before and the after state. Use each type's documented budget. For types without one, set `budget_ms` to 100 for categories that need fresh real state, such as a database or subprocess. Omit `budget_ms` only for other unbudgeted categories. `Services (fakes)` and `Services (real)` are separate categories, and a file mixing both takes the real one. A file left out shows as `Unclassified`.
 
      ```json
      {
        "file_budget_ms": 100,
        "categories": [
          { "name": "Pure functions", "budget_ms": 5 },
-         { "name": "Components" }
+         { "name": "Components" },
+         { "name": "Components (real database)", "budget_ms": 100 }
        ],
        "files": { "src/slug.test.ts": "Pure functions" }
      }
      ```
 
   4. List the files over budget with `python3 <skill-dir>/scripts/speed-table.py --map <tmp>/map.json --over <tmp>/pass.log`, and re-run only those files three times, into `<tmp>/rerun-1.log` and so on. Reruns decide what is over budget, by each test's median.
-  5. Print the category table with `python3 <skill-dir>/scripts/speed-table.py --map <tmp>/map.json <tmp>/pass.log <tmp>/rerun-*.log`, and the ten slowest tests and files with `--slowest 10` in place of `--map <tmp>/map.json`.
+  5. Print the category table with `python3 <skill-dir>/scripts/speed-table.py --map <tmp>/map.json <tmp>/pass.log`. For the ten slowest tests and files, replace `--map <tmp>/map.json` with `--slowest 10`. If step 4 produced reruns, append only the report paths it created to both commands. Otherwise pass just the initial report.
 
 **Total** and **Time share** include **Setup**: imports, setup files, and one-time setup and teardown per file. **Avg per test** and **Over budget** use each test's own time, including its per-test setup and teardown. Browser tests get a table of their own. Name tests that another runner owns in the report instead of measuring them.
 
