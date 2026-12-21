@@ -210,7 +210,7 @@ Review archives stay local during automatic collection. A direct `/trackbed:pr:c
 
 ## Shaping Up an Open Pull Request
 
-`/trackbed:pr:shape-up` gets the current branch's open Pull Request ready to merge in one run. It reads the Pull Request first and runs only the passes it needs; a Pull Request that is already in shape gets a report and nothing else.
+`/trackbed:pr:shape-up` gets the current branch's open Pull Request ready to merge in one run. It reads the Pull Request first and runs only the passes it needs. Between rounds it waits for AI reviewers; a Pull Request that is already in shape gets that wait and a report.
 
 | Need | What starts it | What handles it |
 | --- | --- | --- |
@@ -218,17 +218,18 @@ Review archives stay local during automatic collection. A direct `/trackbed:pr:c
 | Green CI | A check that was not skipped failed, was cancelled, or is still running | The `trackbed:pr:fix-ci` pass, which fixes and pushes until the checks are green |
 | AI review comments | An unresolved inline thread from a bot or app reviewer, such as CodeRabbit or Copilot, that you have not answered | The `trackbed:pr:fix-ci` pass makes the valid code changes, then `trackbed:pr:github-review-reply --bot-only` posts replies and resolves the threads they settle |
 
-- The skill takes no arguments and never edits, commits, pushes, or posts by itself. The two delegated skills keep every gate they have when you run them directly, and their questions and blockers reach you unchanged.
+- The skill takes no arguments and never edits, commits, or pushes by itself. Its only post is one `@coderabbitai review` request when CodeRabbit has not reviewed the latest commit. The two delegated skills keep every gate they have when you run them directly, and their questions and blockers reach you unchanged.
 - A direct request or a verified Conductor Showtime handoff authorizes the unattended rebase. Shape-Up checks the sender of a relayed command before delegating.
 - The rebase tries to regenerate eligible files, resolves other conflicts it can, and pushes with a lease without waiting for verification. The CI pass runs on the new head. "Left for you" lists every red flag the rebase bypassed. The pass keeps its `[FIX PIPELINE]` commits separate.
 - It never answers a person. The `trackbed:pr:fix-ci` pass still validates all review feedback, so it may fix a valid request from a person; reply to people with `/trackbed:pr:github-review-reply`.
+- After each round, and when the Pull Request is already in shape, Shape-Up waits for every AI reviewer to review the latest commit. A watcher checks the Pull Request every 20 seconds and wakes the run on the first event, so the wait costs no tokens. Each wait lasts at most 30 minutes. An AI reviewer is a bot that reviewed this Pull Request or one of the repository's ten most recent ones. A reviewer that has not started after three minutes is asked once if it is CodeRabbit, and reported otherwise.
 - Feedback an AI reviewer left only in a review summary or a Pull Request comment does not start a run by itself. When the reply pass runs, it covers those too.
 - Your checkout must match the Pull Request head. Push or pull first when it does not.
 - Shape-Up runs at most three rounds. A new target commit, outstanding checks, or new AI threads can start another round. Each round can rebase once without asking, even after green CI. The report shows any remaining drift.
 - Fix CI investigates suspected flakes before asking for a rerun. It can repair a confirmed test defect directly. Repository approval rules still apply to reruns.
-- The final report says `in shape` only when a fresh read of the Pull Request shows no need left.
+- The final report says `in shape` only when a fresh read of the Pull Request shows no need left and the last wait ended with the reviewers done or not coming.
 
-The delegation is recorded in the [orchestration-children decision](decisions/2026-08-29-model-invocable-orchestration-children.md#pull-request-shape-up-delegations).
+The delegation is recorded in the [orchestration-children decision](decisions/2026-08-29-model-invocable-orchestration-children.md#pull-request-shape-up-delegations), and the wait in the [watcher decision](decisions/2026-12-20-shape-up-waits-for-ai-reviewers.md).
 
 ## Driving Conductor Workspaces to Merge
 

@@ -905,10 +905,10 @@
       }
     },
     "skills/pr:shape-up/SKILL.md": {
-      "frontmatter_sha256": "4d6afb6cabe11c2e3906f88b3545b2b35de39def0b5fb71e4394754251aad718",
+      "frontmatter_sha256": "56f33a3de9ca155b13564d6e52ef9b1dbdfde63238063cb1b54768a69ca4b68b",
       "frontmatter": {
         "name": "pr:shape-up",
-        "description": "Get the current branch's open PR ready to merge in one run, doing only what it needs: rebase when it is behind its target, fix failing CI and watch until checks are green, and fix and answer comments from AI reviewers such as CodeRabbit or Copilot. Not for human review comments, opening a PR, or reviewing code.",
+        "description": "Get the current branch's open PR ready to merge in one run, doing only what it needs: rebase when it is behind its target, fix failing CI and watch until checks are green, and fix and answer comments from AI reviewers such as CodeRabbit or Copilot, waiting for their review. Not for human review comments, opening a PR, or reviewing code.",
         "disable-model-invocation": true,
         "user-invocable": true,
         "permissions": [
