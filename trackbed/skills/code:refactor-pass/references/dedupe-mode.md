@@ -1,8 +1,8 @@
 # Dedupe Mode
 
-Loaded from `SKILL.md` only when `--dedupe` was honored. Give each concept the scope implements more than once a single tested implementation, so a later change to it happens in one place. Copies whose behavior is provably identical are extracted without asking. Every other cluster goes to the user in one batch at the end.
+Loaded from `SKILL.md` only when `--dedupe` was honored. Search for duplicates of the selected logic across the repository. Extract only eligible groups automatically. Collect decisions for the others in Phase 2.
 
-Dedupe mode reuses these `SKILL.md` sections unchanged: When NOT to proceed (plus the default-mode case for code about to be rewritten), Resolve scope, Establish a commit baseline, Markers, the Chesterton's Fence pre-flight, and steps 3 and 4 of the Simplification Loop (revert, clarity judgment, verify, commit, and recovery). It replaces default-mode discovery: do not launch `trackbed:deslop-reviewer`, and do not pick general simplifications. One cluster is one slice.
+Follow the gates in `SKILL.md`, including the default-mode check for code about to be rewritten, Resolve scope, Establish a commit baseline, Markers, the Chesterton's Fence pre-flight, and steps 3 and 4 of the Simplification Loop. Apply the path rules below. Phase 2 overrides step 4's unchanged-test and behavior rules only for explicitly approved test edits and behavior changes. Run full verification with the approved edits in place and keep all rollback requirements. For discovery, do not launch `trackbed:deslop-reviewer`, and do not pick general simplifications. One cluster is one slice.
 
 ## Find clusters
 
@@ -17,36 +17,30 @@ Read-only steps, before any checkpoint:
 1. **Inventory.** Write one line of intent for every function, type, and notable inline block in `REFACTOR_SCOPE_PATHS`, grouped by layer. When the user named no scope, inventory only the code the branch added or changed: the committed `git diff "$MERGE_BASE"...HEAD`, the staged and unstaged diffs, and untracked paths. Unchanged code in those files is not inventoried.
 2. **Search.** For each intent, search the whole repository for other implementations by meaning: domain terms, call patterns, and similar signatures as well as matching text. Note any existing shared helper.
 3. **Cluster.** Keep clusters with at least one copy in the inventoried code. Any other cluster gets a `NOTICED BUT NOT TOUCHING` marker. A chosen cluster includes every copy in the repository, so its extraction also replaces copies outside the scope, such as the older copy of a helper the branch duplicated.
-4. **Compare and sort.** For each cluster, list its call sites as `path:line` and every behavioral difference, then sort it into exactly one group:
-   - **Reuse:** a shared helper already exists, and an in-scope copy meets every Extract now condition against it. The round replaces the copy with a call to the helper.
-   - **Extract now:** clearly one concept, identical behavior, inside one layer or a pure function across layers, outside high-stakes code, and no existing test needs an edit.
-   - **Ask:** any behavioral difference; copies that match but may be separate concepts, such as a request type and a database row type; anything in high-stakes code, even when identical (money, auth and permissions, data migrations, concurrency and locking); and any cluster whose extraction would edit an existing test in any way, including an import path, a mock, or a snapshot.
-   - **Report only:** cross-layer duplication that is not a shareable pure function. Fixing it moves a rule between layers, which is a different change. Emit `NOTICED BUT NOT TOUCHING`.
+4. **Compare and sort.** Record each caller as `path:line` and compare every copy, including any shared helper. Take the first matching rule:
+   - **Report only:** type-only duplication or cross-layer logic that cannot be shared as a pure function. Emit `NOTICED BUT NOT TOUCHING`. Never offer these for extraction or approval.
+   - **Ask:** any behavioral difference or uncertainty about shared intent, anything in high-stakes code, even when identical (money, auth and permissions, data migrations, concurrency and locking), and any cluster whose extraction would edit an existing test in any way, including an import path, a mock, or a snapshot.
+   - **Reuse:** an existing helper meets the Extract now conditions against every copy in the repository. Redirect all copies to it.
+   - **Extract now:** every copy implements the same concept with identical behavior, within one layer or as a pure function across layers. If equivalence is uncertain, ask.
 
 If no cluster is Reuse, Extract now, or Ask, report the clusters found, say the scope has no duplication to fix, and stop without verifying, checkpointing, editing, or committing.
 
 ## Identical behavior
 
-Copies are identical only after you compare every branch of each one and find the same result for all of these:
+For each branch, choose an example that reaches it and trace that example through every implementation. Include missing, empty, malformed and null values. Try values on either side of each cutoff and check how units and rounding affect the result. For dates and strings, repeat the comparison under different time zones and locales.
 
-- boundaries, rounding, and units
-- empty, null, and invalid input
-- time zones, locale, and text handling
-- errors thrown or swallowed
-- side effects, their order, and logging
-
-Any difference, however small, sends the cluster to Ask. Run the Fence on each copy as well: when git history shows one copy changed for a bug fix the others never received, that is a difference, and the Ask item cites the commit.
+Record what a caller observes. Compare returned values, exceptions and recovery paths, then compare the sequence of writes, log entries and other effects. Check the history of each copy for a fix missing from its siblings and cite the commit. Unless Report only applies, any mismatch or missing proof goes to Ask.
 
 ## Shape of the extraction
 
 - A **pure function** wherever the copies allow, named for the concept in the project's naming style.
 - In the **nearest existing module for its subject**, or a new module named for the subject. Never a catch-all such as `utils` or `helpers`.
 - Inside one layer by default. Across layers, extract only a pure function, placed where the project's dependency rules allow.
-- **External contracts keep working:** published package exports, public API routes and fields, database tables and columns, serialized keys, event names, environment variables, config keys, CLI flags, and names a framework or interface you don't own requires. A replaced published helper stays as a thin re-export of the shared function, and the report lists it.
+- **External contracts keep working:** published package exports, public API routes and fields, database tables and columns, serialized keys, event names, environment variables, config keys, CLI flags, and names a framework or interface you don't own requires. Re-export a published helper only if its signature and behavior stay intact. Otherwise keep a thin adapter at the old export that passes its original defaults explicitly. Test each public entry point with omitted arguments where defaults differ.
 
 ## Tests
 
-Existing tests pass unmodified, as in default mode. Dedupe mode adds tests and never edits existing ones without the user's answer:
+Existing tests pass unmodified in Phase 1. Phase 2 permits only the specific edits the user approves.
 
 - The shared function gets its own tests in the project's usual test location for its module. When that module already has a test file, add new cases without changing existing ones.
 - Build the cases from examples taken from every former call site: the inputs each site passes and the output its copy produces today, including the boundary values found while comparing behavior. Write expected values out literally; never compute them with the function under test.
@@ -58,42 +52,42 @@ Existing tests pass unmodified, as in default mode. Dedupe mode adds tests and n
 Before the first round of either phase, run Establish a commit baseline and require the green unchanged baseline from the Simplification Loop. Then apply every Reuse and Extract now cluster, one cluster per round, without asking. With none, go to Phase 2. Each round:
 
 1. Emit a `SIMPLICITY CHECK` naming the cluster and the shared function.
-2. Run the Fence on every copy the round will delete.
+2. Run the Fence on every copy the round will delete. Complete the path checks below before the first edit.
 3. Write the shared function's tests, then the function, and run those tests. A Reuse round only adds the missing cases that Tests requires. If a case fails, never change its expected value to make it pass: the copies differ. Record the paths changed so far as `SLICE_PATHS`, revert them as step 3 of the Simplification Loop directs, and move the cluster to Ask with the failing example.
 4. Move every call site to the shared function, then delete the old copies and any pass-through wrappers.
-5. Record `SLICE_PATHS` and continue with steps 3 and 4 of the Simplification Loop. Commit the round as one commit.
+5. Record the actual paths as `SLICE_PATHS`. Compare staged, unstaged and untracked changes against the pre-round inventory before staging. If any change falls outside the plan, stop without staging or reverting unrelated work and report the unexpected paths. Otherwise follow steps 3 and 4 of the Simplification Loop. Commit the round as one commit.
 
-Never split a cluster across rounds or combine two clusters in one round; step 3's advice to split a large diff does not apply, because a partial extraction leaves one more copy than it found.
+Never split a cluster across rounds or combine two clusters in one round. A partial extraction leaves another copy behind.
 
-**Slice paths.** A round's `SLICE_PATHS` must cover the in-scope paths it changes and may also include, for that cluster only, the files that hold its other copies and call sites, the shared function's module, its test file, and in Phase 2 the existing tests its answer lets you edit. This is the only exception to the requirement in step 3 of the Simplification Loop that `SLICE_PATHS` stay inside `REFACTOR_SCOPE_PATHS`. Pass the widened set through `"${CLAUDE_PLUGIN_ROOT}/scripts/review-artifact-patterns.sh" --without-protected-artifacts`. If the helper drops a path, revert the round and move the cluster to Ask.
+### Path checks for both phases
 
-**Uncommitted work outside the scope.** The checkpoint commits only `REFACTOR_SCOPE_PATHS`, so a round's commit would take in any uncommitted change in an out-of-scope path, and its revert would discard it. Before the round's first edit, list the paths outside `REFACTOR_SCOPE_PATHS` that it will change and require `git status --porcelain` limited to them to print nothing. If it prints anything, do not start the round: leave the cluster in place and report those paths, so the user can commit that work or add the paths to the scope and run again.
+Plan every write before editing. Beyond `REFACTOR_SCOPE_PATHS`, include only this cluster's copies, callers, shared module, its tests and any Phase 2 test edits listed for approval. This is the only exception to the requirement in step 3 of the Simplification Loop that `SLICE_PATHS` stay inside `REFACTOR_SCOPE_PATHS`.
+
+- Pass the complete plan as NUL-delimited repository-relative paths to `"${CLAUDE_PLUGIN_ROOT}/scripts/review-artifact-patterns.sh" --without-protected-artifacts`. Stop on helper failure. If it drops any path, leave the entire cluster untouched and report it. Approval cannot override this check.
+- From the repository root, require `git --literal-pathspecs status --porcelain --untracked-files=all --ignore-submodules=none -- "${planned_paths[@]}"` to succeed with empty output for the entire nonempty plan, including in-scope files. Check each proposed new path separately for an existing entry, including ignored files and dangling symlinks (`-e` or `-L`). On any error, dirty path or collision, skip the cluster without edits and report why.
+- Record the pre-round repository status including all untracked files and submodule changes. Keep the planned paths separate from the actual changes used for rollback.
 
 If verification fails, revert the round as step 4 of the Simplification Loop directs and move the cluster to Ask with the failing check. If step 3's clarity judgment rejects the round, revert it as step 3 directs, leave the cluster in place with the reason, and continue with the next round. Step 3's instruction to stop when no candidate remains does not apply here, because Phase 2 still runs.
 
-After the last round, sweep: search the scope again for each extracted concept. Any copy left over gets its own round, or an Ask item when it differs.
+After Phase 1, search the whole repository again for each extracted concept. Apply the full Compare and sort rules to every remaining copy together with its shared helper, retaining the original scope connection. Only Reuse and Extract now may start another automatic round. Keep rejected or blocked copies in the report.
 
 ## Phase 2: ask about the rest
 
-Present every Ask cluster in one message, as numbered items. Each item gives:
+Before waiting, record the current HEAD and each proposal's complete write plan. Run the path checks now so no protected or dirty cluster reaches the approval list.
 
-- the call sites, as `path:line`
-- the shared intention, in one line
-- every exact difference, or `identical; high-stakes: <area>`
-- every existing test the extraction would edit, and the edit
-- the proposed function signature
-- your recommendation: **unify** on one behavior (name which), **keep the differences** as explicit options, or **leave separate**
+Present every Ask cluster in one message, as numbered items. Explain what each caller needs, citing its `path:line`. Show a concrete example for each discrepancy or name the risk that requires a decision even though results match. Show the proposed signature, write paths and exact edits to existing tests, including expected values for each choice.
 
-Recommend leaving separate when keeping the differences would take more than three options. Then wait for the user's answers.
+Recommend one option and explain its effect on each caller. **Unify** selects a named result for all callers. **Keep the differences** preserves each result through explicit parameters. Prefer **leave separate** if the function would need more than three options. Wait for the user's choices.
 
-Apply each answered cluster in the same session as its own round, with the Phase 1 order, slice paths, and verification. An answer permits only the test edits that its item listed. Under **unify**, the shared function's new tests expect the chosen behavior's output for the callers it changes, still written out literally, in place of the output their copies produce today. A **unify** answer also lets the expected values change in the tests of the callers whose behavior it changes; keep each one written out in its test, and name those callers in the commit message. A cluster the user does not answer stays as it is.
+Only explicit approval to unify or keep the differences starts a round. Leave separate, missing answers and ambiguous answers authorize no edits. Before each approved round, require HEAD to match the recorded commit, recheck every planned path and confirm the proposal still matches the code. If HEAD changed unexpectedly, stop. If paths or assumptions changed, skip that proposal and report it. Advance the expected HEAD only to the verified commit from this run's preceding round. Reassess overlapping proposals against that commit before using any approval.
+
+Follow Phase 1's round order. An answer permits only the test edits that its item listed. For unification, write the chosen literal results in the shared tests and approved caller tests, then name the affected callers in the commit message. Otherwise preserve each caller's original results. All tests must pass. On failure revert the round and report the failing check without retrying under the same approval.
 
 ## Report
 
 End with:
 
-- each cluster extracted or reused, with its commit, plus wrappers removed and re-exports kept
-- each user decision, and every caller whose behavior changed because of one
-- clusters left in place, and why
-- Report-only duplication and copies outside the scope, as `NOTICED BUT NOT TOUCHING` markers
+- commits grouped by concept, naming the helper used, removed wrappers and any retained adapters or re-exports
+- approved choices and their effects on individual callers
+- reasons for skipping clusters, with `NOTICED BUT NOT TOUCHING` for report-only groups and untouched copies outside scope
 - the verification result before the first round and after the last

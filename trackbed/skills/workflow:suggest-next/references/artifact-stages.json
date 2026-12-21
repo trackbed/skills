@@ -175,7 +175,7 @@
         {
           "skill": "code:refactor-pass",
           "args": "--dedupe",
-          "when": "extract one duplication finding's copies into a shared function"
+          "when": "scan branch changes for duplicates. To target an audit finding, pass its source files after --dedupe"
         }
       ]
     },

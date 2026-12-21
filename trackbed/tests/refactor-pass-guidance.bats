@@ -17,6 +17,10 @@ setup() {
   assert_required_text "$skill" 'read `references/dedupe-mode.md` and follow it in place of default-mode discovery'
   assert_required_text "$reference" "Chesterton's Fence pre-flight, and steps 3 and 4 of the Simplification Loop"
   assert_text_order "$reference" "## Phase 1: extract the safe clusters" "## Phase 2: ask about the rest"
+  assert_text_order "$reference" "**Report only:**" "**Ask:**"
+  assert_text_order "$reference" "**Ask:**" "**Reuse:**"
+  assert_text_order "$reference" "Complete the path checks" "3. Write the shared function's tests"
+  assert_text_order "$reference" "Before waiting, record the current HEAD" "Wait for the user's choices"
   assert_text_order "$reference" "3. Write the shared function's tests, then the function" "4. Move every call site to the shared function"
 }
 
@@ -26,9 +30,8 @@ setup() {
 import json, sys
 table = json.load(open(sys.argv[1], encoding="utf-8"))
 entry = next(item for item in table["artifacts"] if item["id"] == "codebase-audit-report")
-assert {"skill": "code:refactor-pass", "args": "--dedupe"} in [
-    {key: step.get(key) for key in ("skill", "args")} for step in entry["next"]
-], entry["next"]
+step = next(step for step in entry["next"] if step["skill"] == "code:refactor-pass" and step.get("args") == "--dedupe")
+assert "branch changes" in step["when"] and "pass its source files" in step["when"], step
 PY
 }
 

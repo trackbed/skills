@@ -1,6 +1,6 @@
 ---
 name: code:refactor-pass
-description: "Perform a refactor pass focused on simplicity after recent changes, including AI-slop cleanup for unnecessary comments, defensive noise, weak typing, over-engineering, and style drift. Use for a narrow cleanup, simplification, dead-code removal, or suspected AI-generated code; --rewrite redoes mediocre recent work properly, and --dedupe extracts duplicated logic into one tested function. Applies Chesterton's Fence and rejects changes that require modifying tests."
+description: "Perform a refactor pass focused on simplicity after recent changes, including AI-slop cleanup for unnecessary comments, defensive noise, weak typing, over-engineering, and style drift. Use for a narrow cleanup, simplification, dead-code removal, or suspected AI-generated code; --rewrite redoes mediocre recent work properly, and --dedupe extracts duplicated logic into one tested function. Applies Chesterton's Fence and requires approval for dedupe edits to existing tests."
 argument-hint: "[scope ... | --rewrite | --dedupe [scope ...]]"
 disable-model-invocation: true
 user-invocable: true
@@ -18,7 +18,7 @@ Parse `$ARGUMENTS` before selecting a mode. Accept no arguments, exactly one `--
 
 - **Default mode:** use when no arguments were passed, or when positional scope tokens were passed for a refactor, cleanup, simplification, or dead-code removal. Follow the slice-by-slice simplification loop.
 - **Rewrite mode:** use when the sole argument is `--rewrite`, or when no arguments were passed and the user explicitly asks to scrap, redo, or reimplement a working but hacky solution elegantly. Validate the current-session context, then follow the rewrite process instead of the default scope-resolution and simplification loop.
-- **Dedupe mode:** use when `--dedupe` was passed. Resolve scope as in default mode, then read `references/dedupe-mode.md` and follow it in place of default-mode discovery. It reuses this file's gates, checkpoint, markers, Fence, and verify-and-commit contract, adds tests only for the shared function it extracts, and defines the one exception to slice-path containment.
+- **Dedupe mode:** use when `--dedupe` was passed. Resolve scope as in default mode, then read `references/dedupe-mode.md` and follow it in place of default-mode discovery. It reuses this file's gates, checkpoint, markers, Fence, and verify-and-commit contract, with the reference's exceptions for slice paths and explicitly approved Phase 2 changes to behavior and existing tests.
 
 ## Rewrite mode Step 0: Validate context
 

@@ -423,10 +423,10 @@
       }
     },
     "skills/code:refactor-pass/SKILL.md": {
-      "frontmatter_sha256": "a2927fa057989c608e0cc1b74f13886e89782da33f146b15ceb70bcafa19a5e3",
+      "frontmatter_sha256": "1372936a316bc2a30e08a3b39493c96be86d822f19a30a4b08391f3d3f53d3b2",
       "frontmatter": {
         "name": "code:refactor-pass",
-        "description": "Perform a refactor pass focused on simplicity after recent changes, including AI-slop cleanup for unnecessary comments, defensive noise, weak typing, over-engineering, and style drift. Use for a narrow cleanup, simplification, dead-code removal, or suspected AI-generated code; --rewrite redoes mediocre recent work properly, and --dedupe extracts duplicated logic into one tested function. Applies Chesterton's Fence and rejects changes that require modifying tests.",
+        "description": "Perform a refactor pass focused on simplicity after recent changes, including AI-slop cleanup for unnecessary comments, defensive noise, weak typing, over-engineering, and style drift. Use for a narrow cleanup, simplification, dead-code removal, or suspected AI-generated code; --rewrite redoes mediocre recent work properly, and --dedupe extracts duplicated logic into one tested function. Applies Chesterton's Fence and requires approval for dedupe edits to existing tests.",
         "argument-hint": "[scope ... | --rewrite | --dedupe [scope ...]]",
         "disable-model-invocation": true,
         "user-invocable": true
