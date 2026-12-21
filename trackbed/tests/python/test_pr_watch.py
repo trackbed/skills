@@ -155,6 +155,19 @@ class DecideCase(unittest.TestCase):
         pr = pull_request(checks=[GREEN, rabbit_check(None, "IN_PROGRESS")], threads=threads)
         self.assertEqual(decide(pr, reviewers={"coderabbitai"}), "")
 
+    def test_pending_reviewer_check_overrides_completed_evidence(self) -> None:
+        pending = rabbit_check(None, "IN_PROGRESS")
+        for threads in ([], [thread(RABBIT, RABBIT)]):
+            reviewed = pull_request(checks=[GREEN, pending], reviews=[review(RABBIT)], threads=threads)
+            succeeded = pull_request(checks=[GREEN, rabbit_check(), pending], threads=threads)
+            self.assertEqual(decide(reviewed, 200), "")
+            self.assertEqual(decide(succeeded, 200, reviewers={"coderabbitai"}), "")
+
+    def test_threads_do_not_bypass_a_missing_reviewer(self) -> None:
+        pr = pull_request(threads=[thread(COPILOT, COPILOT)], reviews=[review(COPILOT)])
+        self.assertEqual(decide(pr, 179, reviewers={"coderabbitai"}), "")
+        self.assertEqual(decide(pr, 180, reviewers={"coderabbitai"}), "unreviewed coderabbitai")
+
     def test_a_reviewer_check_is_review_progress_not_ci(self) -> None:
         pr = pull_request(checks=[GREEN, rabbit_check("FAILURE")])
         self.assertEqual(decide(pr, 30, reviewers={"coderabbitai"}), "")
@@ -334,12 +347,49 @@ class WatchCase(unittest.TestCase):
     def test_times_out_with_the_last_check_line(self) -> None:
         self.host.polls = [pull_request(checks=[RUNNING])]
         code, lines = self.watch("--timeout", "120")
-        self.assertEqual((code, lines), (0, ["timeout (after 60s)", "test=PENDING"]))
+        self.assertEqual((code, lines), (0, ["timeout (after 120s)", "test=PENDING"]))
+
+    def test_partial_check_list_cannot_finish_a_wait(self) -> None:
+        pr = pull_request(checks=[GREEN] * 100, reviews=[review(RABBIT)])
+        contexts = pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]
+        contexts["pageInfo"] = {"hasNextPage": True}
+        self.host.polls = [pr]
+        for flags in ((), ("--checks-only", "--until-finished")):
+            code, lines = self.watch(*flags)
+            self.assertEqual(code, 1)
+            self.assertIn("more than 100 check contexts", lines[0])
+            self.assertIn("hasNextPage", " ".join(self.host.calls[-1]))
+        contexts["pageInfo"]["hasNextPage"] = False
+        self.assertEqual(self.watch()[1][0], "ready (after 0s)")
+
+    def test_each_request_uses_only_the_remaining_time(self) -> None:
+        self.host.polls = [pull_request(checks=[GREEN, rabbit_check()])]
+        budgets = []
+
+        def slow(argv: Sequence[str], timeout: float) -> subprocess.CompletedProcess[bytes]:
+            budgets.append(timeout)
+            self.clock.sleep(min(50, timeout))
+            return self.host(argv, timeout)
+
+        with mock.patch.object(pr_watch, "run", slow), mock.patch.object(review_process, "run", slow):
+            self.assertEqual(self.watch("--timeout", "120")[1][0], "timeout (after 120s)")
+            self.assertEqual(budgets, [60, 60, 20])
+            budgets.clear()
+            self.assertEqual(self.watch("--timeout", "15")[1][0], "timeout (after 15s)")
+            self.assertEqual(budgets, [15])
+
+    def test_foreground_restarts_preserve_grace_but_reset_the_deadline(self) -> None:
+        self.host.polls = [pull_request()]
+        self.assertEqual(self.watch("--timeout", "120")[1][0], "timeout (after 120s)")
+        resume = ("--timeout", "120", "--elapsed", "120")
+        self.assertEqual(self.watch(*resume)[1][0], "unreviewed coderabbitai (after 60s)")
+        self.host.polls = [pull_request(checks=[])]
+        self.assertEqual(self.watch("--checks-only", *resume)[1][0], "ready (after 60s)")
 
     def test_the_last_read_ends_within_the_timeout(self) -> None:
         self.host.polls = [pull_request(checks=[RUNNING])]
-        self.assertEqual(self.watch()[1][0], "timeout (after 1740s)")
-        self.assertEqual(self.watch("--timeout", "60")[1][0], "timeout (after 0s)")
+        self.assertEqual(self.watch()[1][0], "timeout (after 1800s)")
+        self.assertEqual(self.watch("--timeout", "60")[1][0], "timeout (after 60s)")
 
     def test_a_read_failure_is_retried_and_three_in_a_row_are_an_error(self) -> None:
         failure = (1, "", "HTTP 502: Bad Gateway")
@@ -386,6 +436,7 @@ class WatchCase(unittest.TestCase):
         for argv in (
             ["--timeout", "0"],
             ["--timeout", "soon"],
+            ["--elapsed", "-1"],
             ["--ignore-thread", "a b"],
             ["7"],
             ["--until-finished"],
