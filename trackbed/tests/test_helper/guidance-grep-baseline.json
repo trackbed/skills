@@ -75,6 +75,7 @@
   "stacked-pr-review-guidance.bats": 36,
   "strategy-reader-guidance.bats": 37,
   "test-audit-guidance.bats": 96,
+  "test-refactor-guidance.bats": 0,
   "text-clarify-guidance.bats": 99,
   "unattended-default-guidance.bats": 57,
   "verification-cadence-guidance.bats": 48,

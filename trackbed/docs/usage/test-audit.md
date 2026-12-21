@@ -1,6 +1,6 @@
 # test:audit
 
-Find brittle, obsolete, duplicated, or low-value tests across a repository, a path, or branch changes. For missing tests use `trackbed:pr:code-review`; to run tests use `trackbed:verify:run`.
+Find brittle, obsolete, duplicated, or low-value tests across a repository, a path, or branch changes. For missing tests use `trackbed:pr:code-review`; to run tests use `trackbed:verify:run`; to fix the tests it finds use `trackbed:test:refactor`.
 
 **What this changes:** No changes to tests, code, snapshots, or configuration. Reports in chat. The `changed` comparison may refresh remote-tracking refs.
 
@@ -42,4 +42,4 @@ Find brittle, obsolete, duplicated, or low-value tests across a repository, a pa
 - The leads it rejected after a closer look, and the areas it could not audit.
 - No file and no changes. The reply ends by saying so.
 
-The skill mostly reads. It runs an existing test command only when it can show that the command changes nothing. To act on a finding, ask for that change as a separate request.
+The skill mostly reads. It runs an existing test command only when it can show that the command changes nothing. To act on findings, run `trackbed:test:refactor` on the files they name, or ask for the change as a separate request.

@@ -1,6 +1,6 @@
 ---
 name: test:audit
-description: "Audits an existing test suite for low-value, brittle, obsolete, duplicated, provider-shape-coupled, or weak tests. Produces a read-only, evidence-backed REMOVE / REPAIR / CONSOLIDATE / INVESTIGATE report. Use to find poor-quality tests across a repository or path. Not for generating or ordinarily running tests, PR coverage review, or editing or pruning tests."
+description: "Audits an existing test suite for low-value, brittle, obsolete, duplicated, provider-shape-coupled, or weak tests. Produces a read-only, evidence-backed REMOVE / REPAIR / CONSOLIDATE / INVESTIGATE report. Use to find poor-quality tests across a repository or path. Not for generating or ordinarily running tests, PR coverage review, or editing or pruning tests (use trackbed:test:refactor)."
 argument-hint: "[full | path <file-or-folder> | changed [--base <ref>]] [--max-findings N]"
 disable-model-invocation: false
 user-invocable: true
@@ -12,7 +12,7 @@ Audit the value and maintenance cost of an existing test suite. Return evidence-
 
 **Arguments:** "$ARGUMENTS"
 
-This skill is strictly read-only for repository contents and the working tree. Treat repository test commands as untrusted code. Before execution, trace package scripts, Make or task targets, test-runner configuration, plugins, global setup and teardown, and fixtures or hooks until the invoked code is known. Run an existing test or coverage command only when that complete trace proves it cannot modify repository files, persistent environment state, or external services. If the trace is incomplete or any side effect remains possible, do not execute it; continue with static analysis and record an audit gap. Never update snapshots or accept new baselines. Applying a recommendation is a separate follow-up the user must request explicitly.
+This skill is strictly read-only for repository contents and the working tree. Treat repository test commands as untrusted code. Before execution, trace package scripts, Make or task targets, test-runner configuration, plugins, global setup and teardown, and fixtures or hooks until the invoked code is known. Run an existing test or coverage command only when that complete trace proves it cannot modify repository files, persistent environment state, or external services. If the trace is incomplete or any side effect remains possible, do not execute it; continue with static analysis and record an audit gap. Never update snapshots or accept new baselines. Applying a recommendation is a separate follow-up the user must request explicitly. `trackbed:test:refactor` applies findings to a scope with removal proofs.
 
 ## 1. Parse Scope
 
@@ -151,7 +151,7 @@ Scope: {resolved scope} Frameworks: {frameworks} Inventory: {N test files review
 - {unreadable, unmapped, unexecutable, or ambiguous areas}
 ```
 
-Include only findings with checkable evidence. If none survive, say so and report what was inspected; do not manufacture cleanup work. Close by stating that no files were changed and that applying selected findings requires a separate request.
+Include only findings with checkable evidence. If none survive, say so and report what was inspected; do not manufacture cleanup work. Close by stating that no files were changed and that applying selected findings requires a separate request, such as `/trackbed:test:refactor` on the files the findings name.
 
 ## Error Handling
 
@@ -163,4 +163,4 @@ Include only findings with checkable evidence. If none survive, say so and repor
 | History is unavailable or shallow | Mark regression-purpose conclusions as limited and use INVESTIGATE instead of REMOVE when history is necessary. |
 | Generated tests or snapshots dominate scope | Identify their maintained generator or source; audit that source and sample generated output without recommending direct edits. |
 | Scope is too large for semantic review in one pass | Complete the structural inventory, prioritize candidates by likely value and risk, audit a representative cross-framework slice, and disclose the unaudited remainder. |
-| User asks for edits during the audit | Finish the read-only report first, then treat implementation as a separate explicit follow-up. |
+| User asks for edits during the audit | Finish the read-only report first, then treat implementation as a separate explicit follow-up, such as `/trackbed:test:refactor`. |

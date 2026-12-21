@@ -22,6 +22,11 @@ export default defineConfig(
     languageOptions: { globals: globals.browser, sourceType: "script" },
   },
   {
+    // Test-runner reporters that run inside a project's own Vitest or Playwright.
+    files: ["skills/*/scripts/*.mjs"],
+    languageOptions: { globals: globals.node, sourceType: "module" },
+  },
+  {
     // Type-aware rules need each file in a TypeScript project, so they apply
     // to exactly the files jsconfig.json type-checks.
     files: jsconfig.include,

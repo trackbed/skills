@@ -118,6 +118,8 @@ Choose a task to see examples and **what the command changes**. In Codex replace
 - Find refactoring candidates without editing code: [`/trackbed:code:refactor-opportunities`](trackbed/docs/usage/code-refactor-opportunities.md)
 - Learn which design choices could have prevented recent bugs: [`/trackbed:code:learn-from-fixes`](trackbed/docs/usage/code-learn-from-fixes.md)
 - Decide whether to keep, refactor, or rebuild a product: [`/trackbed:code:rebuild-assessment`](trackbed/docs/usage/code-rebuild-assessment.md)
+- Find weak, duplicated, or obsolete tests without editing them: [`/trackbed:test:audit`](trackbed/docs/usage/test-audit.md)
+- Rewrite a path's tests to a standard and prove each removal: [`/trackbed:test:refactor <path>`](trackbed/docs/usage/test-refactor.md)
 - Turn a recurring mistake into an enforceable check: [`/trackbed:code:encode-constraint`](trackbed/docs/usage/code-encode-constraint.md)
 - Shorten agent instructions and replace rules with checks: [`/trackbed:code:prune-instructions`](trackbed/docs/usage/code-prune-instructions.md)
 - Plan a framework or library upgrade: [`/trackbed:code:migrate`](trackbed/docs/usage/code-migrate.md)
@@ -518,6 +520,7 @@ Plan-driven implementation, migrations, deprecations, design and security guidan
 | `/trackbed:code:migrate` | User | `<target e.g. 'Angular 19', 'React 19', 'Node 22'> [--auto]` | (experimental) Plan and run framework or library version upgrades, such as Angular, React, or Node, in phases with verification gates. |
 | `/trackbed:code:deprecate` | User | `[deprecation target] [--visual]` | Plan and run the deprecation of code, features, APIs, or persistent data shapes: build the replacement, announce, migrate incrementally, then remove. |
 | `/trackbed:code:refactor-pass` | User | `[scope ... \| --rewrite \| --dedupe [scope ...]]` | Simplify recent changes and clean up AI slop slice by slice without changing behavior; `--rewrite` redoes mediocre work; `--dedupe` extracts duplicated logic. |
+| `/trackbed:test:refactor` | User | `[<file-or-folder>... \| <class-or-function> \| changed [--base <ref>]]` | Rewrite a file's, path's, or branch's tests to a standard per test type: move each to its fastest level, prove each removal, and keep within speed budgets. |
 | `/trackbed:code:encode-constraint` | User | `[mistake description \| path:line example \| review comment]` | Turn an observed agent mistake or review nit into a type, lint rule, or check that rejects it, proven to fail on the mistake and pass on the repository. |
 | `/trackbed:code:prune-instructions` | User | `[scope-path] [--no-eval] [--eval-dir <path>]` | Turn enforceable agent rules into checks, then delete instruction text that a pre-registered, blinded ablation eval shows does not help. |
 

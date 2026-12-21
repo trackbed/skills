@@ -338,6 +338,7 @@
         "trackbed/skills/debug:find-sibling-bugs/SKILL.md",
         "trackbed/skills/qa/references/diff-scope.md",
         "trackbed/skills/test:audit/SKILL.md",
+        "trackbed/skills/test:refactor/SKILL.md",
         "trackbed/skills/code:breakdown-findings/references/split-mode.md"
       ]
     },
@@ -349,6 +350,7 @@
         "trackbed/skills/qa/references/diff-scope.md",
         "trackbed/skills/verify:run/SKILL.md",
         "trackbed/skills/test:audit/SKILL.md",
+        "trackbed/skills/test:refactor/SKILL.md",
         "trackbed/skills/code:refactor-pass/SKILL.md",
         "trackbed/skills/git:fixup/SKILL.md",
         "trackbed/skills/pr:github-review/SKILL.md"
@@ -2026,6 +2028,7 @@
       "trackbed:skill:create": "Scaffold a new plugin skill with best-practice structure, frontmatter, and progressive disclosure.",
       "trackbed:skill:review": "Review a skill for focused scope, progressive disclosure, portability, safety, and documentation quality.",
       "trackbed:test:audit": "Find low-value, brittle, obsolete, or duplicated tests and get a read-only report of what to remove, repair, or consolidate.",
+      "trackbed:test:refactor": "Rewrite a file's, path's, or branch's tests to a standard per test type: move each to its fastest level, prove each removal, and keep within speed budgets.",
       "trackbed:text:clarify": "Rewrite prose so readers can understand and act on it quickly; `--humanize` removes AI-writing patterns instead.",
       "trackbed:verify:run": "Run the project's tests, linting, formatting, builds, and type checks for affected code; `--fast` runs the quick tier.",
       "trackbed:visual:decisions": "Gather what needs your decision, from a report, a plan, or what it finds open itself, into an offline HTML walkthrough where you record your choices.",
