@@ -8,6 +8,14 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 ## Unreleased
 
+## [1.6.0] - 2026-12-21
+
+### Added
+
+- Add test:refactor to simplify and speed up tests (#1427)
+- Add opt-in duplicate extraction to refactor-pass (#1428)
+- Wait for AI reviews on the latest commit in Shape-Up (#1429)
+
 ## [1.5.0] - 2026-12-17
 
 ### Added
@@ -1617,6 +1625,7 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 - Preserve skill resources in conversion (#222)
 
+[1.6.0]: https://github.com/trackbed/skills/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/trackbed/skills/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/trackbed/skills/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/trackbed/skills/compare/v1.2.2...v1.3.0
