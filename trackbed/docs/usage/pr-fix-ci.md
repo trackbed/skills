@@ -42,6 +42,7 @@ Repair failing checks and address review feedback on an open Pull Request. For r
 
 - Fix commits pushed to the Pull Request, each prefixed `[FIX PIPELINE]`. Only the files a fix changed are committed; uncommitted work you had before the run stays untouched.
 - After CI passes, the fix commits folded into the original commits and the branch force-pushed with a lease pinned before the rewrite, unless you passed `--no-consolidate` or chose to keep them under `--manual`.
+- Waiting for CI costs no tokens: a watcher checks the Pull Request every 20 seconds, in the background where the agent host supports it, and wakes the run when checks finish, fail, or stall for 30 minutes.
 - No silenced checks: it does not skip hooks, add suppression comments, or disable tests without your approval.
 - A closing line, `CI remediation JSON: [...]`, that lists each failure and feedback item it looked at, what it decided, and why.
 

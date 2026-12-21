@@ -39,3 +39,11 @@ sources:
     last_reviewed_at: 2026-11-19
     fetch_mode: curl-markdown
     baseline_hash: "sha256:6cae4cd655aaab31cea56ded3d174545368b31c4603a171676777aff57e3d463"
+  - id: marekkirejczyk-baby-sitting-watch
+    url: https://raw.githubusercontent.com/marekkirejczyk/skills/daf174de8ff6f9e3d71c6b2034cd0b7f05e65310/skills/baby-sitting/scripts/watch.sh
+    title: "marekkirejczyk/skills - baby-sitting watch.sh"
+    rationale: "The CI wait runs the shared Pull Request watcher in the background, an idea taken from this script: one GraphQL poll every 20 seconds that exits on the first event, so waiting costs no tokens."
+    usage: inspiration
+    last_reviewed_at: 2026-12-20
+    baseline_commit: "daf174de8ff6f9e3d71c6b2034cd0b7f05e65310"
+    baseline_hash: "sha256:1d5a90e96f3d588773e1610861aa07538e364bbfea4bb5e9cfe6cbaca5e7c743"

@@ -7,3 +7,19 @@ sources:
     last_reviewed_at: 2026-11-06
     baseline_commit: "301b02b12bff98e4688e6984af6556802322bbde"
     baseline_hash: "sha256:f0c5ed754057eb0c1e027e2587f59de816651feb5e837242296c43ea21cf621d"
+  - id: marekkirejczyk-dont-repeat-yourself
+    url: https://raw.githubusercontent.com/marekkirejczyk/skills/daf174de8ff6f9e3d71c6b2034cd0b7f05e65310/skills/dont-repeat-yourself/SKILL.md
+    title: "marekkirejczyk/skills - dont-repeat-yourself (MIT)"
+    rationale: "Ideas behind --dedupe mode, rewritten in this repository's words: clustering copies by intent with the two-copy and three-copy thresholds, pass-through wrappers as copies, the identical-behavior checklist, high-stakes code always going to the user, pure subject-named extractions tested with examples from every call site before the sites move, the cross-layer limit, the branch rule that replaces the older copy too, and a safe extraction phase followed by one numbered question batch. Reviewed at upstream commit daf174de8ff6f9e3d71c6b2034cd0b7f05e65310."
+    usage: inspiration
+    last_reviewed_at: 2026-12-20
+    fetch_mode: curl-markdown
+    baseline_hash: "sha256:7b0408da064595df8974de4617567ec2d9275a7361ff7231c9159d4a635e3fe5"
+  - id: marekkirejczyk-self-documented-code
+    url: https://raw.githubusercontent.com/marekkirejczyk/skills/daf174de8ff6f9e3d71c6b2034cd0b7f05e65310/skills/self-documented-code/SKILL.md
+    title: "marekkirejczyk/skills - self-documented-code (MIT)"
+    rationale: "The list of external contracts that --dedupe mode keeps working: published exports, public API routes and fields, database names, serialized keys, event names, environment variables, config keys, CLI flags, and framework-required names. Reviewed at upstream commit daf174de8ff6f9e3d71c6b2034cd0b7f05e65310."
+    usage: inspiration
+    last_reviewed_at: 2026-12-20
+    fetch_mode: curl-markdown
+    baseline_hash: "sha256:03ecbc90210ddc90ffa657210e18f1b0dbc56a55604b6a2eb9af5ff81547006e"

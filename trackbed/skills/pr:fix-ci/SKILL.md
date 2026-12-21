@@ -132,7 +132,7 @@ gh pr checks --json name,state,bucket,link,workflow
 
 The `bucket` field categorizes state into: `pass`, `fail`, `pending`, `skipping`, or `cancel`.
 
-**Important:** If any **post-hoc review-commenting bots** still have `pending` checks, wait before proceeding. These are services that post additional feedback comments to the PR once their checks complete — error trackers, coverage reporters, AI review bots, and hosted linter/code-analysis services (e.g. Sentry, Codecov, Cursor Bugbot, Seer). Key the wait on the category — does this check belong to a service that comments after completion? — not on any specific bot name. Waiting avoids duplicate work.
+**Important:** If any **post-hoc review-commenting bots** still have `pending` checks, wait before proceeding. Run the Step 9 watcher with `--checks-only --until-finished`, so a check that already failed does not end the wait early. On `ready` or `red`, continue to Step 4; handle every other event as Step 9 says. These are services that post additional feedback comments to the PR once their checks complete — error trackers, coverage reporters, AI review bots, and hosted linter/code-analysis services (e.g. Sentry, Codecov, Cursor Bugbot, Seer). Key the wait on the category — does this check belong to a service that comments after completion? — not on any specific bot name. Waiting avoids duplicate work.
 
 ### Step 4: Gather review feedback
 
@@ -231,13 +231,13 @@ Read and follow the fixup commit flow from `references/fixup-flow.md`. This cove
 
 ### Step 9: Wait for CI
 
-```bash
-gh pr checks --watch --interval 30
-```
+Read `${CLAUDE_PLUGIN_ROOT}/shared/git/references/pr-watch.md` and run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pr-watch.py" --checks-only` as it describes: in the background where the host wakes you when it exits, otherwise in the foreground. It exits on the first event:
 
-This waits until all checks complete. Exit code 0 means all passed, exit code 1 means failures.
-
-If the watch hangs well past expected runtimes (rule of thumb: >30 minutes for a typical PR pipeline), a check is likely stuck pending — runner outage, missing webhook, or an external bot that never reported back. Cancel the watch, name the stuck check, and surface `CONFUSION` so the user can decide whether to retry, ignore, or escalate.
+- `ready` (every check finished and none failed) or `red <checks>`: continue to Step 10.
+- `conflict`: the Pull Request no longer merges into its base, so CI cannot finish. Return to Step 2 once per invocation, which decides about the rebase under its usual rules. If this invocation already rebased or Step 2 keeps the base, stop with a `MISSING REQUIREMENT` that names the conflict.
+- `merged` or `closed`: stop and report it. Nothing is left to fix.
+- `timeout`: after 30 minutes a check is likely stuck pending, through a runner outage, a missing webhook, or an external bot that never reported back. Name the pending checks from line 2 and surface `CONFUSION` so the user can decide whether to retry, ignore, or escalate.
+- `error <why>`: GitHub could not be read. Stop with the reason as the blocker.
 
 ### Step 10: Repeat
 

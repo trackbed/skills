@@ -1,23 +1,24 @@
 ---
 name: code:refactor-pass
-description: "Perform a refactor pass focused on simplicity after recent changes, including AI-slop cleanup for unnecessary comments, defensive noise, weak typing, over-engineering, and style drift. Use for a narrow cleanup, simplification, dead-code removal, suspected AI-generated code, or an explicit request to redo mediocre recent work properly with --rewrite. Applies Chesterton's Fence, rejects changes that require modifying tests, and keeps the default mode slice-by-slice."
-argument-hint: "[scope ... | --rewrite]"
+description: "Perform a refactor pass focused on simplicity after recent changes, including AI-slop cleanup for unnecessary comments, defensive noise, weak typing, over-engineering, and style drift. Use for a narrow cleanup, simplification, dead-code removal, or suspected AI-generated code; --rewrite redoes mediocre recent work properly, and --dedupe extracts duplicated logic into one tested function. Applies Chesterton's Fence and requires approval for dedupe edits to existing tests."
+argument-hint: "[scope ... | --rewrite | --dedupe [scope ...]]"
 disable-model-invocation: true
 user-invocable: true
 ---
 
 # Refactor Pass
 
-Perform a simplification pass on recent changes: remove dead code, straighten logic, drop excessive parameters, remove AI-generated slop, and verify with build/tests after each change. Default mode always checks the resolved scope for both general simplifications and high-confidence AI-slop patterns. Work one simplification at a time. In rewrite mode, scrap a working-but-hacky implementation and reimplement it elegantly from what you learned. Preserve behavior exactly in either mode.
+Perform a simplification pass on recent changes: remove dead code, straighten logic, drop excessive parameters, remove AI-generated slop, and verify with build/tests after each change. Default mode always checks the resolved scope for both general simplifications and high-confidence AI-slop patterns. Work one simplification at a time. In rewrite mode, scrap a working-but-hacky implementation and reimplement it elegantly from what you learned. In dedupe mode, give each duplicated concept one tested implementation. Preserve behavior exactly in every mode; only a user's answer in dedupe mode can approve a behavior change.
 
 This skill edits files, so it runs only after explicit user invocation. In default mode, it commits each verified slice.
 
 ## Select mode
 
-Parse `$ARGUMENTS` before selecting a mode. Accept no arguments, exactly one `--rewrite` token, or one or more positional scope tokens with no option-prefixed token. Treat accepted positional tokens as the explicit default-mode scope. If `--rewrite` is combined with scope tokens, or any other option token is present, STOP, name the unsupported input, and show the valid invocation shapes. Do not fall through to default mode.
+Parse `$ARGUMENTS` before selecting a mode. Accept no arguments, exactly one `--rewrite` token, one or more positional scope tokens with no option-prefixed token, or exactly one `--dedupe` token with optional positional scope tokens. Treat accepted positional tokens as the explicit default-mode scope, or as the dedupe scope after `--dedupe`. If `--rewrite` is combined with scope tokens, `--dedupe` with `--rewrite` or a second `--dedupe`, or any other option token is present, STOP, name the unsupported input, and show the valid invocation shapes. Do not fall through to default mode.
 
 - **Default mode:** use when no arguments were passed, or when positional scope tokens were passed for a refactor, cleanup, simplification, or dead-code removal. Follow the slice-by-slice simplification loop.
 - **Rewrite mode:** use when the sole argument is `--rewrite`, or when no arguments were passed and the user explicitly asks to scrap, redo, or reimplement a working but hacky solution elegantly. Validate the current-session context, then follow the rewrite process instead of the default scope-resolution and simplification loop.
+- **Dedupe mode:** use when `--dedupe` was passed. Resolve scope as in default mode, then read `references/dedupe-mode.md` and follow it in place of default-mode discovery. It reuses this file's gates, checkpoint, markers, Fence, and verify-and-commit contract, with the reference's exceptions for slice paths and explicitly approved Phase 2 changes to behavior and existing tests.
 
 ## Rewrite mode Step 0: Validate context
 
@@ -41,13 +42,14 @@ Only proceed in rewrite mode if all three conditions are met.
 - When the user asks for "a refactor pass", "cleanup", "simplification", or "dead-code removal" on recent work.
 - When recent code may contain AI-generated slop such as obvious comments, defensive overkill, type workarounds, excessive logging, copy-paste artifacts, or style drift. Default mode checks these without a separate flag.
 - When the user asks to scrap a working-but-mediocre fix and redo it properly; select rewrite mode.
+- When the same logic is implemented more than once, such as a helper the branch duplicated or a duplication finding from `trackbed:code:refactor-opportunities`; dedupe mode handles it, and only an explicit `--dedupe` selects that mode. Without the flag, suggest rerunning with it instead of switching modes.
 - On a narrow scope — typically the diff of the current branch or a few files. Not for codebase-wide scans (use `trackbed:code:refactor-opportunities` for that).
 
 ## When NOT to proceed
 
 After selecting the mode, apply this gate before changing code.
 
-In either mode, do not proceed if:
+In every mode, do not proceed if:
 
 - **You don't understand it yet.** Simplifying code you don't fully understand is how subtle behavior gets deleted. Read the code and the tests first; when in doubt, leave it.
 - **It's performance-critical and the alternatives are slower.** "Cleaner" is not a goal that overrides measured performance. Check benchmarks before simplifying hot paths.

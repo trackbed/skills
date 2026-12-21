@@ -423,11 +423,11 @@
       }
     },
     "skills/code:refactor-pass/SKILL.md": {
-      "frontmatter_sha256": "f965e0b500a141f9fc94babfdde46259d835d662a2ddf7b6d7e3c98f716fc943",
+      "frontmatter_sha256": "1372936a316bc2a30e08a3b39493c96be86d822f19a30a4b08391f3d3f53d3b2",
       "frontmatter": {
         "name": "code:refactor-pass",
-        "description": "Perform a refactor pass focused on simplicity after recent changes, including AI-slop cleanup for unnecessary comments, defensive noise, weak typing, over-engineering, and style drift. Use for a narrow cleanup, simplification, dead-code removal, suspected AI-generated code, or an explicit request to redo mediocre recent work properly with --rewrite. Applies Chesterton's Fence, rejects changes that require modifying tests, and keeps the default mode slice-by-slice.",
-        "argument-hint": "[scope ... | --rewrite]",
+        "description": "Perform a refactor pass focused on simplicity after recent changes, including AI-slop cleanup for unnecessary comments, defensive noise, weak typing, over-engineering, and style drift. Use for a narrow cleanup, simplification, dead-code removal, or suspected AI-generated code; --rewrite redoes mediocre recent work properly, and --dedupe extracts duplicated logic into one tested function. Applies Chesterton's Fence and requires approval for dedupe edits to existing tests.",
+        "argument-hint": "[scope ... | --rewrite | --dedupe [scope ...]]",
         "disable-model-invocation": true,
         "user-invocable": true
       }
@@ -905,10 +905,10 @@
       }
     },
     "skills/pr:shape-up/SKILL.md": {
-      "frontmatter_sha256": "4d6afb6cabe11c2e3906f88b3545b2b35de39def0b5fb71e4394754251aad718",
+      "frontmatter_sha256": "56f33a3de9ca155b13564d6e52ef9b1dbdfde63238063cb1b54768a69ca4b68b",
       "frontmatter": {
         "name": "pr:shape-up",
-        "description": "Get the current branch's open PR ready to merge in one run, doing only what it needs: rebase when it is behind its target, fix failing CI and watch until checks are green, and fix and answer comments from AI reviewers such as CodeRabbit or Copilot. Not for human review comments, opening a PR, or reviewing code.",
+        "description": "Get the current branch's open PR ready to merge in one run, doing only what it needs: rebase when it is behind its target, fix failing CI and watch until checks are green, and fix and answer comments from AI reviewers such as CodeRabbit or Copilot, waiting for their review. Not for human review comments, opening a PR, or reviewing code.",
         "disable-model-invocation": true,
         "user-invocable": true,
         "permissions": [

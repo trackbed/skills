@@ -171,6 +171,11 @@
         {
           "skill": "code:refactor-pass",
           "when": "clean up one small area directly"
+        },
+        {
+          "skill": "code:refactor-pass",
+          "args": "--dedupe",
+          "when": "scan branch changes for duplicates. To target an audit finding, pass its source files after --dedupe"
         }
       ]
     },

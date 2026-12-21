@@ -23,6 +23,7 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `pr-evidence.py` | `pr:create`, `pr:generate-description` | `tests/python/test_pr_evidence.py` |
 | `pr-publish-guard.py` | `pr:create`, and `linear:issue-to-pr` and `code:plan-to-pr` through the PR shipping contract; the `guard-pr-create` hook reads its state | `tests/python/test_pr_publish_guard.py` |
 | `pr-review-feedback.py` | `pr:github-review`, `pr:github-review-reply`, `pr:resolve-review`, shared PR shipping contract | `tests/python/test_pr_review_feedback.py` |
+| `pr-watch.py` | `pr:fix-ci` CI wait, `pr:shape-up` wait for AI reviewers; run as `shared/git/references/pr-watch.md` describes | `tests/python/test_pr_watch.py` |
 | `report-dir.sh` | Code review, audit, and QA report workflows | `tests/report-dir.bats` |
 | `resolve-base.sh` | Branch-aware skills such as `pr:generate-description`, `git:recreate-commits`, `code:plan-to-pr`, and `linear:issue-implement` | `tests/resolve-base.bats` |
 | `resolve-branch-roles.sh` | PR creation preflight, author queue, stack-context resolution, fixup, single-branch rebase, and commit conventions | `tests/resolve-branch-roles.bats` |
