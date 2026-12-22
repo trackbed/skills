@@ -44,6 +44,8 @@ When the review produces inline comments, checking that the author can act on th
 
 A saved report can narrow a review only when it is untracked and matches the checksum saved for your GitHub account in this checkout’s Git directory. If the report lists incomplete coverage, the next re-review checks the whole diff again. Use `--inline` if the report path is tracked.
 
+The code review it runs always uses the [`full` level](pr-code-review.md#options), whatever the Pull Request's risk.
+
 ## Examples
 
 ```text

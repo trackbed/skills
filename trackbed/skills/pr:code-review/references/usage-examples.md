@@ -2,11 +2,18 @@
 
 Load this only when the user asks for examples or when validating argument parsing behavior.
 
-## Full review
+## Default review
 
 ```text
 /trackbed:pr:code-review
-# Runs all applicable reviewers, including lean/refactor/simplify cleanup dimensions
+# Runs the applicable reviewers for the branch's risk floor; the report names any it left out
+```
+
+## Full review
+
+```text
+/trackbed:pr:code-review --depth full
+# Runs all applicable reviewers, including lean/refactor/simplify cleanup dimensions, whatever the risk floor
 ```
 
 ## Specific aspects

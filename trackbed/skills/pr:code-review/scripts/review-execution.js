@@ -7,15 +7,23 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFileSync, spawn } = require("node:child_process");
 const { createInterface } = require("node:readline");
+const {
+  LEVELS,
+  chooseLevel,
+  levelDisclosure,
+  skippedAtLevel,
+  validDepth,
+} = require("./review-level.js");
 
 /**
- * @typedef {{aspects: string[], noCleanup?: boolean, emphasizedDimensions?: string[],
+ * @typedef {import("./review-level.js").ReviewLevel} ReviewLevel
+ * @typedef {{aspects: string[], noCleanup?: boolean, depth?: string, emphasizedDimensions?: string[],
  * applicability?: Record<string, {applicable: boolean, reason: string}>, context?: string, resume?: unknown}} Plan
  * @typedef {{kind: string, agent: string, status: string, agentId?: string, started?: number,
  * finished?: number, outputHash?: string, interrupted?: {agentId?: string, started?: number, reason: string}[]}} Job
  * @typedef {{head: string, baseOid: string, index: string, files: string}} Scope
  * @typedef {{version: number, runId: string, created: string, evidence: string, root: string,
- * base: string, scope: Scope, planHash: string, coverage: Record<string, {active: boolean, reason: string, reviewers: string[]}>,
+ * base: string, scope: Scope, planHash: string, coverage: Record<string, import("./review-level.js").Coverage>, level?: ReviewLevel,
  * sequence: number, jobs: Record<string, Job>, reportHash?: string}} Ledger
  */
 /** @type {Record<string, string[]>} */
@@ -148,8 +156,8 @@ function snapshot(root, base) {
     files: jsonHash(files),
   };
 }
-/** @param {Plan} plan */
-function jobsFor(plan) {
+/** @param {Plan} plan @param {ReviewLevel} [level] */
+function jobsFor(plan, level) {
   requireValue(
     Array.isArray(plan.aspects) && plan.aspects.length > 0,
     "Plan needs normalized aspects",
@@ -161,6 +169,10 @@ function jobsFor(plan) {
   requireValue(
     !Object.hasOwn(plan, "noCleanup") || typeof plan.noCleanup === "boolean",
     "Plan noCleanup must be a boolean",
+  );
+  requireValue(
+    validDepth(plan.depth),
+    "Plan depth must be balanced or full; it can only raise the level",
   );
   const emphasized = Object.hasOwn(plan, "emphasizedDimensions")
     ? plan.emphasizedDimensions
@@ -221,6 +233,15 @@ function jobsFor(plan) {
         ? [CLOUD_REVIEWER]
         : defaults;
     coverage[dimension] = { active, reason, reviewers };
+    if (active && skippedAtLevel(dimension, plan, level)) {
+      active = false;
+      coverage[dimension] = {
+        active,
+        reason: `skipped at ${level?.level} level (${level?.reason}): ${reason}`,
+        reviewers,
+        skippedByLevel: true,
+      };
+    }
     if (active)
       for (const reviewer of reviewers)
         jobs[reviewer] = { kind: "reviewer", agent: `trackbed:${reviewer}` };
@@ -260,7 +281,7 @@ function validatePlan(plan, ledger, root) {
     ledger.version === 2 && ledger.planHash === jsonHash(plan),
     "Plan changed or unsupported ledger",
   );
-  const derived = jobsFor(plan);
+  const derived = jobsFor(plan, ledger.level);
   requireValue(
     JSON.stringify(ledger.coverage) === JSON.stringify(derived.coverage),
     "Coverage changed",
@@ -479,12 +500,15 @@ function init(options, root) {
     "init needs --plan and --base",
   );
   const plan = readJson(options.plan);
-  const { jobs, coverage } = jobsFor(plan);
+  jobsFor(plan); // Reject an invalid plan before measuring risk.
   requireValue(
     typeof plan.context === "string" && plan.context.trim(),
     "Plan needs scope, PR metadata and previous-review context evidence",
   );
+  // Capture the scope first, so a change during the measurement makes the run stale.
   const scope = snapshot(root, options.base);
+  const level = chooseLevel(plan, root, options.base);
+  const { jobs, coverage } = jobsFor(plan, level);
   /** @type {Ledger} */
   const ledger = {
     version: 2,
@@ -496,6 +520,7 @@ function init(options, root) {
     scope,
     planHash: jsonHash(plan),
     coverage,
+    level,
     sequence: 0,
     jobs: Object.fromEntries(
       Object.entries(jobs).map(([id, job]) => [
@@ -504,7 +529,11 @@ function init(options, root) {
       ]),
     ),
   };
-  return { plan, ledger };
+  return {
+    plan,
+    ledger,
+    levelDisclosure: levelDisclosure(coverage, level),
+  };
 }
 
 /** @param {Transaction} transaction */
@@ -535,6 +564,9 @@ function status({ plan, ledger, options, outputs }) {
       scopeFresh,
       aspects: plan.aspects,
       noCleanup: plan.noCleanup ?? false,
+      depth: plan.depth ?? null,
+      level: ledger.level ?? null,
+      levelDisclosure: levelDisclosure(ledger.coverage, ledger.level),
       emphasizedDimensions: plan.emphasizedDimensions ?? [],
       resume: plan.resume ?? null,
       coverage: ledger.coverage,
@@ -615,9 +647,9 @@ function defaultReport(root) {
   return path.join(directory, OWN_REPORT);
 }
 
-/** @param {string} report */
-function hasCloudDisclosure(report) {
-  let inCoverage = false;
+/** @param {string} report @param {string} disclosure @param {RegExp} section */
+function hasDisclosure(report, disclosure, section) {
+  let inSection = false;
   let inComment = false;
   let fence = "";
   for (const line of report.split(/\r?\n/)) {
@@ -630,9 +662,8 @@ function hasCloudDisclosure(report) {
     if (!inComment) {
       fence = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1] ?? "";
       if (fence) continue;
-      if (/^ {0,3}#{1,2}(?:\s|$)/.test(line))
-        inCoverage = /^## Coverage Status(?:$| \()/.test(line);
-      if (inCoverage && line.trimEnd() === CLOUD_COVERAGE) return true;
+      if (/^ {0,3}#{1,2}(?:\s|$)/.test(line)) inSection = section.test(line);
+      if (inSection && line.trimEnd() === disclosure) return true;
     }
     for (const token of line.matchAll(/<!--|-->/g))
       inComment = token[0] === "<!--";
@@ -690,9 +721,14 @@ function reportHash({ requestedDirectory, root, ledger, options, outputs }) {
   );
   if (ledger.jobs[CLOUD_REVIEWER])
     requireValue(
-      hasCloudDisclosure(reportText),
+      hasDisclosure(reportText, CLOUD_COVERAGE, /^## Coverage Status(?:$| \()/),
       `Report must state under ## Coverage Status as plain text: ${CLOUD_COVERAGE}`,
     );
+  const reduced = levelDisclosure(ledger.coverage, ledger.level);
+  requireValue(
+    !reduced || hasDisclosure(reportText, reduced, /^# PR Review Summary\s*$/),
+    `Report must state directly under # PR Review Summary as plain text: ${reduced}`,
+  );
   for (const [id, line] of Object.entries(SKIPPABLE))
     if (ledger.jobs[id]?.status === "skipped")
       requireValue(
@@ -736,6 +772,18 @@ function check(transaction) {
         JSON.stringify(options.aspects.split(",")),
       "Review aspect scope does not match consumer requirement",
     );
+  // A consumer that expects the full set must name a lower level before it can accept one.
+  const accepted = options.depth ?? (options.aspects ? "full" : "light");
+  requireValue(
+    LEVELS.includes(accepted),
+    "check --depth must be light, balanced, or full",
+  );
+  const reduced = levelDisclosure(ledger.coverage, ledger.level);
+  requireValue(
+    !reduced ||
+      LEVELS.indexOf(ledger.level?.level ?? "full") >= LEVELS.indexOf(accepted),
+    `Consumer requires level ${accepted}. ${reduced}`,
+  );
   return { result: complete(ledger) };
 }
 
@@ -763,7 +811,7 @@ const COMMANDS = /** @type {const} */ ({
   record: { options: ["manifest"], mode: "write", run: record, mutation: true },
   seal: { options: ["report"], mode: "write", evidence: "all", run: seal },
   check: {
-    options: ["report", "aspects"],
+    options: ["report", "aspects", "depth"],
     mode: "read",
     evidence: "all",
     run: check,
@@ -886,8 +934,14 @@ async function main(argv) {
           !ledger,
           "Run directory already initialized; use a fresh run directory",
         );
-        const state = init(options, root);
-        return { write: state, result: JSON.stringify(state.ledger) };
+        const { levelDisclosure: disclosure, ...write } = init(options, root);
+        return {
+          write,
+          result: JSON.stringify({
+            ...write.ledger,
+            levelDisclosure: disclosure,
+          }),
+        };
       }
       requireValue(plan && ledger, "Missing SQLite review state");
       validatePlan(plan, ledger, root);

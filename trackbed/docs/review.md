@@ -25,7 +25,7 @@ Code, product, GitHub, review reply, convention, overengineering, and copy revie
 A run does this:
 
 1. It finds the base branch and collects what changed: committed, staged, unstaged, and untracked files.
-2. It starts the reviewers that apply to those files, such as the ones for tests, error handling, types, security, and performance.
+2. It measures the change's risk, then starts the reviewers that apply to those files at that [level](#review-levels), such as the ones for tests, error handling, types, security, and performance.
 3. It filters out findings your changes did not cause, and flags review suggestions that would themselves add clutter.
 4. It writes the report. Nothing in your code changes unless you pass `--loop`.
 
@@ -40,6 +40,14 @@ A repository can steer reviews with files it already keeps:
 - `pr:code-review` and `pr:convention-review` read `CONTRIBUTING.md` and `CODING_STANDARDS.md` at the repository root, in `.github/`, or in `docs/` as documented standards.
 - `pr:code-review` also reads `REVIEW.md` at the repository root and in every ancestor directory of a changed file. Every reviewer gets the checks it adds, and its severity definitions, exclusions, and caps apply once during aggregation. `## Coverage Status` counts the findings the policy removed or regraded.
 - Both skills read these files as they exist at the merge base, so a branch cannot loosen its own review. A changed `REVIEW.md` is reported as not applied.
+
+### Review Levels
+
+A default review runs at `light`, `balanced`, or `full`, chosen from the deterministic risk floor of everything under review, including uncommitted work. Below `full` it leaves out advisory reviewers only; the [usage guide](usage/pr-code-review.md#options) lists them.
+
+- `--depth balanced|full` raises the level. `--team`, explicit aspects (including a typed `all`), and risk signals that cannot be read always use `full`.
+- A reduced report opens with a line naming each skipped reviewer and why, and cannot be sealed without it.
+- `pr:github-review` and `pr:review-convergence` always run code review with `--depth full`. Convergence scales through its own [review profiles](#review-profiles).
 
 ### Skipping Advisory Cleanup
 
@@ -65,7 +73,7 @@ This is how code review decides what to recommend when findings overlap. It uses
 
 ### Completion Evidence
 
-A review counts as finished only when every reviewer it planned has reported. To prove that, `/trackbed:pr:code-review` records a frozen applicability plan, actual invocation IDs, saved reviewer results, and every required post-processing stage. Default `all` runs every applicable reviewer; explicit aspect filters remain supported.
+A review counts as finished only when every reviewer it planned has reported. To prove that, `/trackbed:pr:code-review` records a frozen applicability plan, actual invocation IDs, saved reviewer results, and every required post-processing stage. Default `all` runs every applicable reviewer the review level includes; explicit aspect filters remain supported.
 
 - All modes, including `--team`, `--inline`, and loop reruns, require a locally validated completion seal tied to the current Git scope and exact report.
 - Missing reviewers, skipped stages, or stale evidence mean `INCOMPLETE`, even with zero findings.

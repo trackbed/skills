@@ -74,6 +74,21 @@ load 'test_helper/common'
   [[ "$contract" == *'A job the host cut off without a result has not failed'* ]] || false
 }
 
+@test "review level comes from the helper, is disclosed, and callers keep the full set" {
+  local skill="$BATS_TEST_DIRNAME/../skills/pr:code-review"
+  run node --test --test-name-pattern '^(each level|a level never|a ledger without)' "$BATS_TEST_DIRNAME/node/review-level.test.js"
+  [ "$status" -eq 0 ]
+  assert_concepts "$skill/SKILL.md" "Comprehensive PR Review" "only the review level the helper records may leave out" "never leave one out because the change looks small"
+  assert_concepts "$skill/SKILL.md" "Review Workflow:" "raises the review level and never lowers it" "\`all\` is passed as an aspect" "in Team Mode"
+  assert_concepts "$skill/references/execution-contract.md" "Review level" "model never chooses it" "can lower it"
+  assert_concepts "$skill/references/execution-contract.md" "Review level" "\`levelDisclosure\`" "copy it unchanged" "directly under \`# PR Review Summary\`"
+  assert_concepts "$skill/references/execution-contract.md" "Review level" "below \`full\`" "not a full review"
+  assert_concepts "$skill/references/team-mode.md" "Step 1: Determine Review Scope" "save \`depth\` as \`full\`"
+  assert_concepts "$skill/references/closeout-loop.md" "Workflow" "pass that level as \`--depth\`" "never lowers the level"
+  assert_concepts "$BATS_TEST_DIRNAME/../skills/pr:github-review/SKILL.md" "Step 6: Run the Reviews" "--no-diff-comments --depth full"
+  assert_concepts "$(review_convergence_policy)" "Gate 1: Regular Code Review" "\`--depth full\` to every"
+}
+
 @test "execution helper usage lists the status and requeue commands" {
   run node "$BATS_TEST_DIRNAME/../skills/pr:code-review/scripts/review-execution.js" status
   [ "$status" -ne 0 ]

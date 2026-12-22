@@ -14,7 +14,7 @@ Review your branch before publishing or after fixes. For product, visual, and ac
 
 | Argument | Meaning |
 | --- | --- |
-| `[aspects]` | Review only these aspects: `comments`, `tests`, `errors`, `types`, `architecture`, `code`, `slop`, `security`, `performance`, `removal`, `lean`, `refactor`, `simplify`, or `all`. Without any, every aspect that applies to the changed files runs. |
+| `[aspects]` | Review only these aspects: `comments`, `tests`, `errors`, `types`, `architecture`, `code`, `slop`, `security`, `performance`, `removal`, `lean`, `refactor`, `simplify`, or `all`. Without any, the aspects that apply to the changed files run, at the [level](#options) the change's risk calls for. Naming aspects runs all of them, and `all` runs every aspect that applies, like `--depth full`. |
 | `[parallel]` | Deprecated spelling of `--parallel`. |
 
 ## Options
@@ -23,21 +23,35 @@ Review your branch before publishing or after fixes. For product, visual, and ac
 | --- | --- |
 | `--base <branch>` | Compare against `<branch>` instead of the detected base branch. |
 | `--emphasize <dim>...` | Give these aspects more weight: a matching suggestion can be raised to Important. Takes the same aspect names, except `all`. |
+| `--depth <balanced\|full>` | Raise the [review level](#options). `full` runs every applicable reviewer. It never lowers the level. |
 | `--no-cleanup` | Skip the advisory cleanup aspects `lean`, `refactor`, and `simplify`. Useful for a second pass over a small fix. |
 | `--previous-review <path>` | Read an earlier review from this file instead of the default report path for this run. |
 | `--inline` | Reply with the findings in the conversation and write no file. Cannot be combined with `--visual`. |
 | `--visual` | Also write `REVIEW_OVERVIEW.html`, an interactive page of the same findings. See [Visual Reports](../visual-reports.md). |
 | `--loop` | After the review, apply fixes and review again until the findings are resolved. This edits files. |
-| `--team` | Run the reviewers as a team that checks each other's findings. In Claude Code this needs Agent Teams enabled. |
+| `--team` | Run the reviewers as a team that checks each other's findings, always at the `full` level. In Claude Code this needs Agent Teams enabled. |
 | `--parallel` | Launch the reviewers at the same time instead of one after another. |
 | `--subagent-model <model>` | Run the review agents on this model: a model class, a model ID, or `inherit`. See [Reviewer Models](../review.md#reviewer-models). |
 | `--no-diff-comments` | In a Conductor workspace, do not post the findings as comments on the diff. |
+
+**Review level.** A small, low-risk change gets fewer reviewers. The level comes from the [same risk signals](../review.md#review-levels) `trackbed:pr:triage-risk` uses, such as changed paths and size, and nothing written in the change can lower it.
+
+| Risk | Level | Left out |
+| --- | --- | --- |
+| Low | `light` | `slop`, `types`, `architecture`, `lean`, `refactor`, `simplify` |
+| Medium | `balanced` | `slop`, `lean`, `refactor`, `simplify` |
+| High, or signals that cannot be read | `full` | nothing |
+
+A lighter review says so in its first line and names each reviewer it skipped. For every reviewer, pass `--depth full` or ask for a full review.
 
 ## Examples
 
 ```text
 # Review everything that changed on the current branch
 /trackbed:pr:code-review
+
+# Run every applicable reviewer, whatever the risk
+/trackbed:pr:code-review --depth full
 
 # Request the security and tests aspects against the develop branch
 /trackbed:pr:code-review security tests --base develop

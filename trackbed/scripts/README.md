@@ -31,13 +31,13 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `resolve-stack-membership.sh` | `pr:create`, `pr:fix-ci`, `pr:rebase`, `pr:review-queue`, `pr:stack`, `git:recreate-commits` | `tests/resolve-stack-membership.bats` |
 | `review-artifact-patterns.sh` | `pr:code-review`, `code:refactor-pass` | `tests/review-artifact-patterns.bats` |
 | `review-tree-fingerprint.sh` | `pr:code-review`, `pr:product-review`, `pr:generate-description` | `tests/review-shared-tree.bats` |
-| `risk-signals.py` | `pr:triage-risk`, `pr:generate-description`, `pr:review-convergence`, `conductor:showtime` | `tests/python/test_risk_signals.py` |
+| `risk-signals.py` | `pr:triage-risk`, `pr:generate-description`, `pr:review-convergence`, `pr:code-review`, `conductor:showtime` | `tests/python/test_risk_signals.py` |
 | `siw-issue-reservation.sh` | `siw:generate-phases`, `debug:triage-to-issue`, `qa:intake`, `siw:resolve-audit`, `siw:spec-audit`, `workflow:cleanup-artifacts` | `tests/siw-issue-reservation.bats` |
 | `skill-usage.js` | `skill-usage-stats` hook, `session:automate-repeats` | `tests/node/skill-usage.test.js` |
 | `validate-archive-scope.py` | `code:plan-to-pr`, `pr:fix-ci`, `pr:review-convergence` | `tests/plan-to-pr-validation.bats` |
 | `verify-rewrite-state.sh` | `git:recreate-commits` | `tests/recreate-commits-base.bats` |
 | `visual-report.py` | Review and audit skills that render HTML reports, such as `pr:code-review` and `code:refactor-opportunities` | `tests/python/test_visual_report.py` |
-| `worktree-tree-id.sh` | `verify:run`, `code:refactor-opportunities`, `code:outside-view`, `code:agent-readiness` | `tests/worktree-tree-id.bats` |
+| `worktree-tree-id.sh` | `verify:run`, `pr:code-review`, `code:refactor-opportunities`, `code:outside-view`, `code:agent-readiness` | `tests/worktree-tree-id.bats` |
 
 ### Protected review artifact filter
 

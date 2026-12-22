@@ -19,7 +19,7 @@ Apply this workflow only when `LOOP_MODE` is true, which requires the user's own
 ## Workflow
 
 1. **Read the review result**
-   - Before acting or declaring termination, run the producer execution helper's `check` against the exact latest report and normalized aspects as defined in `references/execution-contract.md`. Missing, incomplete, filtered-to-a-different-scope, or stale evidence blocks this loop, even when no findings remain. Report the incomplete run and recovery needed; do not certify termination from a partial review. Every rerun needs a fresh run directory and seal.
+   - Before acting or declaring termination, run the producer execution helper's `check` against the exact latest report and normalized aspects as defined in `references/execution-contract.md`, adding `--depth` with that review's recorded level. Missing, incomplete, filtered-to-a-different-scope, or stale evidence blocks this loop, even when no findings remain. Report the incomplete run and recovery needed; do not certify termination from a partial review. Every rerun needs a fresh run directory and seal.
    - If `--inline` was used, inspect the inline review response.
    - Otherwise, read `REVIEW_OVERVIEW.md` from `REPORT_DIR`, the report directory `SKILL.md` Step 2 resolved.
    - If the review reports degraded coverage or failed reviewers, tell the user which dimensions were not covered before acting on findings.
@@ -40,7 +40,7 @@ Apply this workflow only when `LOOP_MODE` is true, which requires the user's own
 
 4. **Verify, rerun, and gate termination**
    - Run focused tests, type checks, lint, or build commands that cover the code changed while resolving review findings.
-   - After review-triggered code changes, rerun this skill's review phase with the same normalized review arguments. Restore `--subagent-model <model>` from a non-empty `SUBAGENT_MODEL_OVERRIDE` in every nested review invocation; preserve explicit `inherit` as well. Do not add `--loop` to the nested review invocation; return to this workflow after the new result is ready.
+   - After review-triggered code changes, rerun this skill's review phase with the same normalized review arguments. When the previous pass ran at `balanced` or `full`, also pass that level as `--depth`, so a fix never lowers the level within a loop. Restore `--subagent-model <model>` from a non-empty `SUBAGENT_MODEL_OVERRIDE` in every nested review invocation; preserve explicit `inherit` as well. Do not add `--loop` to the nested review invocation; return to this workflow after the new result is ready.
    - Before stopping the loop, delegate the accept/terminate assessment to an independent verifier with its own context window. This gate runs on every termination path, including when step 2 rejected every finding and no rerun happened. Skip it only when the latest review reported no Critical or Important findings at all, since there is no accept/reject judgment to check.
      - **Claude Code:** run the assessment in a subagent.
      - **Codex:** run the assessment in an equivalent task sub-agent.
@@ -54,7 +54,7 @@ Apply this workflow only when `LOOP_MODE` is true, which requires the user's own
    - End every loop run with a three-block summary in the final chat response, after the verifier's verdict and before the closing `Reviewers launched` lines that `SKILL.md` Step 12b requires. Keep it out of `REVIEW_OVERVIEW.md`, because the seal covers the exact report bytes.
    - `CHANGES MADE`: each file the loop edited, the finding ID it resolves, the focused verification that ran, and whether the edits are still uncommitted.
    - `THINGS I DIDN'T TOUCH`: every declined Critical or Important finding with its step 2 reason, manual findings left for a human, Suggestions and FYI the loop never triaged, and any push it did not make.
-   - `POTENTIAL CONCERNS`: how termination was decided (independent verifier, labeled self-certification, unverified because the verifier failed, or an unresolved reviewer disagreement), degraded coverage, remaining `UNVERIFIED` findings, and eligible findings left for `/trackbed:pr:resolve-review`.
+   - `POTENTIAL CONCERNS`: how termination was decided (independent verifier, labeled self-certification, unverified because the verifier failed, or an unresolved reviewer disagreement), reviewers the review level left out, degraded coverage, remaining `UNVERIFIED` findings, and eligible findings left for `/trackbed:pr:resolve-review`.
    - Include no reviewer transcripts and no replay of the execution ledger; the sealed report's `## Coverage Status` stays the evidence record.
 
 ## Artifact Lifecycle
