@@ -33,7 +33,7 @@ fi
 
 When the guard sets `DRAFT_REVIEW_STATUS`, skip the remaining creation steps and continue to the report. Preserve the completed findings even though the GitHub write was blocked.
 
-Check whether this reviewer already owns a pending review:
+Check whether this reviewer already owns a pending review, or already posted this one:
 
 ```bash
 if ! PENDING_REVIEWS_JSON=$(gh api --paginate --slurp \
@@ -47,6 +47,16 @@ elif ! PENDING_REVIEW_IDS=$(printf '%s' "$PENDING_REVIEWS_JSON" \
 elif [ -n "$PENDING_REVIEW_IDS" ]; then
   echo "You already have a pending review on this PR (review ID(s): $PENDING_REVIEW_IDS). No second review was created. Open the existing draft in GitHub, or submit/delete it before re-running with --draft-review." >&2
   DRAFT_REVIEW_STATUS="not created — pending review already exists"
+elif ! POSTED_REVIEW_URL=$(printf '%s' "$PENDING_REVIEWS_JSON" \
+  | jq -r --arg self "$SELF" --arg head "$HEAD_OID" --arg body "$PREPARED_REVIEW_BODY" '
+    def text: gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+    first(.[][] | select($body != "" and .user.login == $self and .state != "PENDING" and .commit_id == $head
+      and ((.body // "") | text) == ($body | text)) | .html_url // "posted")'); then
+  echo "GitHub returned an invalid review response; no draft review was created." >&2
+  DRAFT_REVIEW_STATUS="not created — existing-review response invalid"
+elif [ -n "$POSTED_REVIEW_URL" ]; then
+  echo "This review was already posted, for example from the review queue: $POSTED_REVIEW_URL. No draft review was created." >&2
+  DRAFT_REVIEW_STATUS="not created — this review was already posted"
 fi
 ```
 
@@ -164,3 +174,13 @@ fi
 Do not call `POST /repos/{owner}/{repo}/pulls/{pull_number}/reviews/{review_id}/events` in Step 12. That endpoint submits the pending review; only Step 14 may call it, after the user's separate confirmed action.
 
 Report the review ID, URL, retained run-unique payload path, and omitted-item count. Report an exact included comment count only when the response proves a pending review was created; report `0` for confirmed no-write outcomes and `unknown (<N> attempted)` for outcome-unknown or unexpected-state outcomes. Tell the user to inspect and edit the pending review's inline comments in GitHub before choosing Approve, Comment, or Request changes. If the post-write head check marked the review stale or unverifiable, tell the user not to submit it.
+
+## 5. Save the review for the review queue
+
+Skip this section with `INLINE_MODE=true` or `AUTO_MODE=true`, and never run it after a submission attempt. It writes one file in this checkout's Git directory and nothing to GitHub. `trackbed:pr:review-queue` can then show the verdict and post the review as comments, only after the user picks it there.
+
+Run it after every report write or refresh in Steps 11 and 12, because a saved review no longer counts once its report changes. Pass the body and `DRAFT_REVIEW_COMMENTS_JSON` exactly as the report shows them, `<verdict>` as `approve`, `comment`, or `request-changes`, and `<omitted>` as the number of proposed comments Section 1 left out because GitHub cannot anchor them. Add `--incomplete` when a delegated review failed or Coverage Status names a gap; a dimension the user turned off is not a gap.
+
+`jq -cn --arg body "$PREPARED_REVIEW_BODY" --argjson comments "$DRAFT_REVIEW_COMMENTS_JSON" '{body: $body, comments: $comments}' | python3 "$SAVE_PREPARED" --root "$ORIG_ROOT" --report "$REPORT_PATH" --repo "$PR_NWO" --pr "$PR_NUMBER" --self "$SELF" --head "$HEAD_OID" --base "$PR_BASE_BRANCH" --verdict <verdict> --omitted <omitted> [--incomplete]`
+
+When it fails, continue the review and say in the handoff that the review queue cannot offer this review.
