@@ -10,12 +10,15 @@ import math
 import re
 import sys
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from decisions_model import Evidence
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from visual_evidence_images import ImageProblem, embed_image  # noqa: E402
+
+if TYPE_CHECKING:
+    from json_values import JsonObject
 
 EVIDENCE_TYPES = ("image", "table", "excerpt", "chart")
 ORIGINS = ("source", "added")
@@ -32,14 +35,19 @@ class Collector(Protocol):
 
     def problem(self, where: str, message: str) -> None: ...
 
-    def text(self, raw: dict[str, Any], key: str, where: str, *, required: bool = False, limit: int = 4000) -> str: ...
+    def text(self, raw: JsonObject, key: str, where: str, *, required: bool = False, limit: int = 4000) -> str: ...
 
-    def lines(self, raw: dict[str, Any], key: str, where: str, *, required: bool = False) -> list[str]: ...
+    def lines(self, raw: JsonObject, key: str, where: str, *, required: bool = False) -> list[str]: ...
 
-    def unknown_keys(self, raw: dict[str, Any], allowed: tuple[str, ...], where: str) -> None: ...
+    def unknown_keys(self, raw: JsonObject, allowed: tuple[str, ...], where: str) -> None: ...
 
 
-def read_evidence(reader: Collector, raw: Any, where: str) -> Evidence | None:
+def read_evidence(reader: Collector, raw: object, where: str) -> Evidence | None:
+    """One entry, or None when it is not an object or its type is unknown.
+
+    Every other problem is reported to `reader` and leaves the entry incomplete. Something made for the
+    document must say what it was made from, and a chart always counts as made for it.
+    """
     if not isinstance(raw, dict):
         reader.problem(where, "must be an object")
         return None
@@ -106,6 +114,7 @@ def read_evidence(reader: Collector, raw: Any, where: str) -> Evidence | None:
 
 
 def read_image(reader: Collector, name: str, evidence: Evidence, where: str) -> None:
+    """Embed the image file `name` in `evidence`, and count it. `name` is also its source when none was given."""
     if not name:
         return
     path = Path(name).expanduser()
@@ -122,7 +131,7 @@ def read_image(reader: Collector, name: str, evidence: Evidence, where: str) -> 
     reader.image_count += 1
 
 
-def is_amount(value: Any) -> bool:
+def is_amount(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
 
 
@@ -134,7 +143,8 @@ def amount_text(value: float, unit: str) -> str:
     return f"{number}{unit}" if unit == "%" else f"{number} {unit}"
 
 
-def read_chart(reader: Collector, raw: dict[str, Any], evidence: Evidence, where: str) -> None:
+def read_chart(reader: Collector, raw: JsonObject, evidence: Evidence, where: str) -> None:
+    """Fill in the bars, the emphasized labels, and the limit line. Every value is zero or more, on one scale."""
     unit = reader.text(raw, "unit", where, limit=12)
     rows = raw.get("rows")
     if not isinstance(rows, list):

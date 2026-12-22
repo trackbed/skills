@@ -79,6 +79,11 @@ def render_chart(entry: Evidence) -> str:
 
 
 def render_evidence(item: Item) -> str:
+    """The evidence section, or "" for an item without any.
+
+    Entries keep the order the content gives them, except that all images share one gallery, placed where
+    the first image is.
+    """
     if not item.evidence:
         return ""
     images = [entry for entry in item.evidence if entry.kind == "image"]

@@ -8,7 +8,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 from decisions_evidence import read_evidence
 from decisions_model import (
@@ -23,6 +23,9 @@ from decisions_model import (
     Option,
     Section,
 )
+
+if TYPE_CHECKING:
+    from json_values import JsonObject
 
 TONES = ("critical", "high", "medium", "low", "good", "neutral")
 MAX_ITEMS = 200
@@ -54,7 +57,8 @@ class Reader:
     def problem(self, where: str, message: str) -> None:
         self.problems.append(f"{where}: {message}")
 
-    def text(self, raw: dict[str, Any], key: str, where: str, *, required: bool = False, limit: int = 4000) -> str:
+    def text(self, raw: JsonObject, key: str, where: str, *, required: bool = False, limit: int = 4000) -> str:
+        """The trimmed text of a field, or "" when it is missing or not text. Text over `limit` is still returned."""
         value = raw.get(key)
         if value is None:
             if required:
@@ -67,7 +71,7 @@ class Reader:
             self.problem(f"{where}.{key}", f"is longer than {limit} characters")
         return value.strip()
 
-    def lines(self, raw: dict[str, Any], key: str, where: str, *, required: bool = False) -> list[str]:
+    def lines(self, raw: JsonObject, key: str, where: str, *, required: bool = False) -> list[str]:
         """A string, or a list of strings: paragraphs or list entries."""
         value = raw.get(key)
         if value is None:
@@ -83,7 +87,7 @@ class Reader:
             self.problem(f"{where}.{key}", "must not be empty")
         return cleaned
 
-    def entries(self, raw: dict[str, Any], key: str, where: str) -> list[Any]:
+    def entries(self, raw: JsonObject, key: str, where: str) -> list[object]:
         value = raw.get(key)
         if value is None:
             return []
@@ -92,14 +96,15 @@ class Reader:
             return []
         return value
 
-    def unknown_keys(self, raw: dict[str, Any], allowed: tuple[str, ...], where: str) -> None:
+    def unknown_keys(self, raw: JsonObject, allowed: tuple[str, ...], where: str) -> None:
         for key in raw:
             if key not in allowed:
                 self.problem(f"{where}.{key}", f"is not a field this format has; the fields are {', '.join(allowed)}")
 
     # ----- document -----
 
-    def read(self, raw: Any) -> Model | None:
+    def read(self, raw: object) -> Model | None:
+        """The model, usable only when `problems` is empty. None when the content or its document is no object."""
         if not isinstance(raw, dict):
             self.problem("content", "must be a JSON object with schemaVersion, document, and items")
             return None
@@ -127,7 +132,12 @@ class Reader:
             return None
         return Model(document, items)
 
-    def read_document(self, raw: Any, item_ids: set[str]) -> Document | None:
+    def read_document(self, raw: object, item_ids: set[str]) -> Document | None:
+        """The document around the items, or None when it is not an object.
+
+        `item_ids` are the ids that were read, which the start and the order may name; an item belongs to at
+        most one group of the order. `generated` falls back to today and `itemNoun` to "decision".
+        """
         where = "document"
         if not isinstance(raw, dict):
             self.problem(where, "is required and must be an object")
@@ -255,7 +265,7 @@ class Reader:
 
     # ----- items -----
 
-    def read_labels(self, raw: dict[str, Any], where: str) -> list[Label]:
+    def read_labels(self, raw: JsonObject, where: str) -> list[Label]:
         labels: list[Label] = []
         for index, entry in enumerate(self.entries(raw, "labels", where)):
             spot = f"{where}.labels[{index}]"
@@ -274,7 +284,8 @@ class Reader:
             self.problem(f"{where}.labels", "holds more than four entries")
         return labels
 
-    def read_options(self, raw: dict[str, Any], where: str) -> list[Option]:
+    def read_options(self, raw: JsonObject, where: str) -> list[Option]:
+        """The options, lettered by position. Recorded choices name them by id, so CUSTOM and NO_CHANGE are taken."""
         options: list[Option] = []
         option_ids: set[str] = set()
         raw_options = self.entries(raw, "options", where)
@@ -309,7 +320,8 @@ class Reader:
             options.append(option)
         return options
 
-    def read_no_change(self, raw: dict[str, Any], where: str) -> tuple[str, str]:
+    def read_no_change(self, raw: JsonObject, where: str) -> tuple[str, str]:
+        """The label and description of leaving things as they are; both empty when that is not offered."""
         no_change, no_change_description = "No change", "Leave things as they are."
         raw_no_change = raw.get("noChange", True)
         if raw_no_change is False:
@@ -323,7 +335,12 @@ class Reader:
             self.problem(f"{where}.noChange", "must be true, false, or an object with label and description")
         return no_change, no_change_description
 
-    def read_item(self, raw: Any, where: str) -> Item | None:
+    def read_item(self, raw: object, where: str) -> Item | None:
+        """One item, or None when it is not an object.
+
+        The recommendation is required, and it may name only a choice this item offers, or none at all with
+        the reason why. The fingerprint is left empty: `fingerprint_model` fills it in once all is read.
+        """
         if not isinstance(raw, dict):
             self.problem(where, "must be an object")
             return None

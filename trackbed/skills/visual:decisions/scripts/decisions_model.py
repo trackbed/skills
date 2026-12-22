@@ -9,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
-from typing import Any
 
 FORMAT = "trackbed-decisions"
 SCHEMA_VERSION = 1
@@ -35,6 +34,8 @@ class Option:
 
 @dataclass
 class Evidence:
+    """One entry of evidence. `kind` says which of the commented groups below is filled in."""
+
     kind: str
     label: str
     caption: str
@@ -69,6 +70,12 @@ class Label:
 
 @dataclass
 class Item:
+    """One thing to decide.
+
+    `no_change` is empty when leaving things as they are is not offered. `recommended` is an option id,
+    NO_CHANGE, or empty when nothing is recommended, which `reasoning` then explains.
+    """
+
     id: str
     title: str
     labels: list[Label]
@@ -94,6 +101,8 @@ class Item:
 
 @dataclass
 class Group:
+    """A step of the suggested order. `items` holds item ids, and an item is in at most one group."""
+
     label: str
     title: str
     summary: list[str]
@@ -142,7 +151,8 @@ def squash(value: str) -> str:
     return " ".join(value.split())
 
 
-def digest(value: Any) -> str:
+def digest(value: object) -> str:
+    """A short hash of a JSON value, the same whatever order its keys were added in."""
     canonical = json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
 
@@ -174,6 +184,7 @@ def fingerprint_item(item: Item) -> str:
 
 
 def fingerprint_model(model: Model) -> None:
+    """Fill in every item's fingerprint and the document's, which changes when any item's does."""
     for item in model.items:
         item.fingerprint = fingerprint_item(item)
     model.document.fingerprint = digest(
@@ -182,6 +193,7 @@ def fingerprint_model(model: Model) -> None:
 
 
 def allowed_choices(item: Item) -> set[str]:
+    """What a record's option may be: a different approach is always allowed, no change only when offered."""
     choices = {option.id for option in item.options} | {CUSTOM}
     if item.no_change:
         choices.add(NO_CHANGE)

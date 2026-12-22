@@ -8,8 +8,8 @@ keeps the reader's record.
 from __future__ import annotations
 
 import json
-from typing import Any
 
+from decisions_choices import RecordedChoices
 from decisions_item import item_href, label_chips, paragraphs, render_item
 from decisions_model import STATUSES, Document, Item, Model, squash
 from inline_page import csp_meta, json_script
@@ -314,7 +314,8 @@ def render_dialogs() -> str:
     )
 
 
-def render_page(model: Model, seed: dict[str, Any], css: str, script: str) -> str:
+def render_page(model: Model, seed: RecordedChoices, css: str, script: str) -> str:
+    """The whole page. `seed` holds the choices it opens with; its policy allows only `script`, by hash."""
     document = model.document
     by_id = {item.id: item for item in model.items}
     catalog = {
