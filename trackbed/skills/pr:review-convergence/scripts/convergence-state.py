@@ -34,8 +34,9 @@ Subcommands:
   commit-boundary --archive-key KEY --work-id ID --message MSG
                   [--scope-mode none|exact-files|containment] [--scope-path P ...]
                   -- PATH...
-      Classify every dirty path, stage only the named paths, commit, and prove the
-      committed tree equals the staged tree that passed focused verification.
+      Require this work item's ledger, classify every dirty path, stage only the
+      named paths, commit, and prove the committed tree equals the staged tree that
+      passed focused verification.
 
 Exit codes: 0 success, 1 validation failure, 2 usage error, 3 commit hooks changed
 the committed tree (the commit exists; focused verification must rerun).
@@ -262,8 +263,10 @@ def _load_ledger(path: Path) -> ConvergenceLedger:
         raise ValidationError(f"{path} is not a regular file")
     if not path.exists():
         raise ValidationError(f"{path} does not exist; run `ledger init` first")
-    with path.open(encoding="utf-8") as handle:
-        data: object = json.load(handle)
+    try:
+        data: object = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise ValidationError(f"{path} is not valid JSON: {error}") from error
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
         raise ValidationError(f"{path} is not a convergence ledger")
     return cast(ConvergenceLedger, data)
@@ -568,6 +571,9 @@ def commit_boundary(
     normalized_scope = [_normalize_path(path) for path in scope_paths]
     for path in normalized:
         _check_scope(path, scope_mode, normalized_scope)
+    recorded_work_id = _load_ledger(ledger_path(key)).get("work_id")
+    if recorded_work_id != work_id:
+        raise ValidationError(f"the cycle ledger belongs to {recorded_work_id!r}, not {work_id!r}")
     root = repository_root()
     dirty = _dirty_paths(root)
     extras = sorted(set(dirty) - set(normalized))

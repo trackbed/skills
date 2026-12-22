@@ -262,6 +262,36 @@ class ConvergenceStateTests(unittest.TestCase):
         _, summary, _ = self.invoke("ledger", "summary", "--archive-key", "pr-review-convergence")
         self.assertEqual(summary["commits"][0]["commit"], payload["commit"])
 
+    def test_commit_boundary_checks_its_ledger_before_committing(self) -> None:
+        ledger = self.repo / ".context" / "pr-review-convergence" / "reviews" / "cycle-ledger.json"
+        ledgers = {
+            "missing": (None, "ledger init"),
+            "another work item": ('{"work_id": "ABC-2", "entries": []}', "ABC-2"),
+            "invalid JSON": ("{not json", "not valid JSON"),
+            "invalid UTF-8": (b"\xff", "not valid JSON"),
+        }
+        for name, (content, expected) in ledgers.items():
+            with self.subTest(ledger=name):
+                (self.repo / "src.txt").write_text(f"{name}\n", encoding="utf-8")
+                before = run_git(self.repo, "rev-parse", "HEAD")
+                if content is not None:
+                    ledger.write_bytes(content if isinstance(content, bytes) else content.encode())
+                code, _, err = self.invoke(
+                    "commit-boundary",
+                    "--archive-key",
+                    "pr-review-convergence",
+                    "--work-id",
+                    "ABC-1",
+                    "--message",
+                    "Fix review finding for ABC-1",
+                    "--",
+                    "src.txt",
+                )
+                self.assertEqual(run_git(self.repo, "rev-parse", "HEAD"), before)
+                self.assertEqual(code, 1)
+                self.assertIn(expected, err)
+                self.assertEqual(run_git(self.repo, "diff", "--cached", "--name-only"), "")
+
     def test_commit_boundary_stops_on_unrelated_dirty_paths(self) -> None:
         self._init_ledger()
         (self.repo / "src.txt").write_text("two\n", encoding="utf-8")
