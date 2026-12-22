@@ -50,6 +50,11 @@ def _heredoc_feeds_shell_stdin(command_prefix: str) -> bool:
 
 
 def strip_heredoc_bodies(command: str) -> tuple[str, list[str]]:
+    """Blank each heredoc body and return the command with the substitutions those bodies would run.
+
+    Line breaks stay. A body that a shell runs as commands stays too, as does one whose command began on an
+    earlier line. A quoted delimiter stops expansion, so those bodies yield no substitutions.
+    """
     lines = command.splitlines(keepends=True)
     stripped_lines: list[str] = []
     pending_heredocs: list[PendingHeredoc] = []
@@ -103,6 +108,7 @@ def _queue_heredocs(scanner: HeredocScanner, line: str, pending_heredocs: list[P
 
 
 def normalize_newlines(command: str) -> str:
+    """Drop heredoc bodies and comments, join backslash-continued lines, and turn other unquoted newlines into `;`."""
     command, _ = strip_heredoc_bodies(command)
     command = strip_shell_comments(command)
     normalized: list[str] = []
@@ -246,6 +252,7 @@ def tokenize(command: str) -> list[str]:
 
 
 def split_segments(tokens: list[str]) -> Iterator[tuple[list[str], Optional[str]]]:
+    """Yield each command's tokens with the control operator that ends it, or None at the end of the input."""
     current: list[str] = []
     for token in tokens:
         if token in CONTROL_TOKENS:
@@ -259,6 +266,11 @@ def split_segments(tokens: list[str]) -> Iterator[tuple[list[str], Optional[str]
 
 
 def replace_command_substitutions(command: str) -> tuple[str, list[str]]:
+    """Replace each substitution with an indexed placeholder and return the substitutions' text.
+
+    Substitutions from heredoc bodies come first and have no placeholder in the command, so callers must also
+    inspect the entries that no token refers to. Raises ValueError for an unterminated substitution.
+    """
     command, heredoc_body_substitutions = strip_heredoc_bodies(command)
     command = strip_shell_comments(command)
     # Start with any substitutions extracted from unquoted heredoc

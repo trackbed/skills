@@ -38,6 +38,7 @@ _BUCKET_STATES: dict[CheckBucket, CiCheckResult] = {
 
 
 def conclusion_bucket(result: object) -> CheckBucket:
+    """An unknown or missing conclusion counts as pending."""
     return _CONCLUSION_BUCKETS.get(result, "pending") if isinstance(result, str) else "pending"
 
 
@@ -52,12 +53,14 @@ def conclusion_state(result: object, *, cancelled_is_failure: bool = True) -> Ci
 
 
 def rollup_check_state(row: Mapping[str, object], *, cancelled_is_failure: bool = True) -> CiCheckResult:
+    """A check run that has not completed is pending, whatever its conclusion says."""
     if row.get("status") not in (None, "COMPLETED"):
         return "pending"
     return conclusion_state(row.get("conclusion") or row.get("state"), cancelled_is_failure=cancelled_is_failure)
 
 
 def pr_rollup(pr: JsonObject) -> JsonObject:
+    """Return the check rollup of the first commit in a GraphQL Pull Request, empty when it has none."""
     commits = object_value(pr.get("commits") or {}, "commits")
     nodes = list_value(commits.get("nodes") or [], "commits.nodes")
     if not nodes:
@@ -69,6 +72,7 @@ def pr_rollup(pr: JsonObject) -> JsonObject:
 
 
 def summarize_states(states: Iterable[CiCheckResult]) -> CheckState:
+    """Return the state that decides the whole set: failing, then pending, cancelled, and passing."""
     seen = set(states)
     precedence: tuple[CiCheckResult, ...] = ("failing", "pending", "cancelled", "passing")
     return next((state for state in precedence if state in seen), "none")

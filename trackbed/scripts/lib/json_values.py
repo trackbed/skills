@@ -66,12 +66,15 @@ def string_list_field(obj: JsonObject, key: str) -> list[str]:
 
 
 def as_object(value: object) -> JsonObject:
+    """Return a mapping unchanged and anything else as an empty one."""
     return value if isinstance(value, dict) else {}
 
 
 def as_list(value: object) -> list[object]:
+    """Return a list unchanged and anything else as an empty one."""
     return value if isinstance(value, list) else []
 
 
 def as_str(value: object) -> str:
+    """Return a string unchanged and anything else as an empty one."""
     return value if isinstance(value, str) else ""

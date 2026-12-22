@@ -19,6 +19,7 @@ class SourceManifestEntry:
 
 
 def parse_sources_manifest(path: Path) -> list[SourceManifestEntry]:
+    """Read `key: value` lines without a YAML parser. A `- key:` line starts a new entry at any indentation."""
     entries: list[SourceManifestEntry] = []
     current: SourceManifestEntry | None = None
 
@@ -79,6 +80,11 @@ def allow_empty_field_keys(config: JsonObject, failures: list[str]) -> set[tuple
 
 
 def check_marker_manifests(context: LintContext) -> CheckResult:
+    """Require a complete source manifest beside every skill that contains a port marker.
+
+    An `allow_empty_fields` exception excuses an empty required field but not a missing one, and fails once it
+    matches nothing.
+    """
     result = CheckResult()
     config = context.registry.get("marker_implies_manifest")
     if not config:

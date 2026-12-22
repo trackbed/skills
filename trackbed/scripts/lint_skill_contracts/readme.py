@@ -96,6 +96,7 @@ def generated_readme_block_bounds(
     failures: list[str],
     label: str = "readme skill sync",
 ) -> tuple[int, int] | None:
+    """Return the block's half-open line range, from the configured markers or else the section headings."""
     lines = readme.splitlines()
     start_marker = config.get("start_marker")
     end_marker = config.get("end_marker")
@@ -193,6 +194,7 @@ def reference_frontmatter(
     failures: list[str],
     manifest: FrontmatterEntries | None,
 ) -> Mapping[str, object] | None:
+    """Read from the manifest when one is given, otherwise from the source file."""
     relative = rel(path, root)
     if manifest is not None:
         entry = manifest.get(rel(path, root / "trackbed"))
@@ -309,6 +311,11 @@ def load_hook_references(
     config: Mapping[str, object],
     failures: list[str],
 ) -> dict[str, HookReference]:
+    """Return one reference per hook script in the manifest, joining the events it is registered for.
+
+    Descriptions come from the registry config because hooks.json has none. A command that names no plugin script
+    and a hook without a description are reported and left out.
+    """
     hooks_relative = sync_relative_path(config.get("hooks_json", "trackbed/hooks/hooks.json"))
     hooks_path = resolve(root, hooks_relative)
     if not hooks_path.exists():
@@ -432,6 +439,7 @@ class ComponentSync(Generic[ReferenceT]):
         self._check_row_values(documented, references, failures)
 
     def render(self, readme: str, failures: list[str]) -> str | None:
+        """Return the README with this kind's rows regenerated, or None when the source or the row set is invalid."""
         references = self.loader(failures)
         if self.table_header:
             if failures:

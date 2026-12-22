@@ -46,6 +46,7 @@ SAFETY_HOOKS = {
 
 
 def run_safety_hook(hook_name: str, module_name: str, parse_reason: str, uses_cwd: bool = False) -> int:
+    """Return 0 to allow the command or 2 to block it. Unreadable input and handler errors block."""
     from .safety import BlockCommand, block, read_command, read_cwd
 
     try:

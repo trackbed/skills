@@ -35,6 +35,7 @@ def validate_strings(values: object) -> None:
 
 
 def validate_contexts(value: object) -> list[CommitContext]:
+    """Raise BlockCommand unless every parser field has the type and selection mode the replay expects."""
     if not isinstance(value, list):
         raise BlockCommand(SCHEMA_REASON)
     for context in value:
@@ -60,6 +61,7 @@ def validate_contexts(value: object) -> list[CommitContext]:
 
 
 def protected_paths(root: str, list_path: str, paths: BinaryIO) -> bytes:
+    """Return the NUL-delimited subset of `paths` that matches the protected report patterns."""
     import subprocess
 
     # Keep shell glob semantics and list loading shared with the review tools.
@@ -81,6 +83,7 @@ def protected_paths(root: str, list_path: str, paths: BinaryIO) -> bytes:
 
 
 def check(command: str, parse_reason: str) -> None:
+    """Raise BlockCommand when a commit would include a protected report or cannot be inspected."""
     contexts = validate_contexts(commit_contexts(command, parse_reason))
     if not contexts:
         return

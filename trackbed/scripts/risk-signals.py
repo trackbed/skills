@@ -139,6 +139,7 @@ def resolve_commit(root: str, rev: str) -> str:
 
 
 def default_policy_revision(root: str) -> tuple[str, str]:
+    """Return origin's default branch and its commit, trying main and then master when origin/HEAD is unset."""
     candidates: tuple[str, ...]
     try:
         origin_head = os.fsdecode(git(root, "symbolic-ref", "--quiet", f"{ORIGIN_REFS}HEAD").rstrip(b"\n"))
@@ -207,6 +208,10 @@ def scan_line(change: FileChange, line_no: int, text: str, signals: Signals, sca
 
 
 def apply_patch(changes: list[FileChange], patch: str, signals: Signals) -> None:
+    """Count each file's added and deleted lines and scan the added ones.
+
+    Raises TriageError when the patch does not cover the same files as the raw diff.
+    """
     preamble, *sections = SECTION_START_RE.split(patch)
     if preamble:
         raise TriageError("patch output did not start with a file header")
@@ -264,6 +269,7 @@ def apply_path_signals(changes: list[FileChange], policy: Policy, signals: Signa
 
 
 def apply_shape_signals(changes: list[FileChange], signals: Signals) -> RiskTotals:
+    """Record the size, deletion, and missing-test signals and return the totals they were judged on."""
     code = [change for change in changes if change.kind == "code" and (change.is_source or not change.binary)]
     code_lines = sum(change.added + change.deleted for change in code)
     size_evidence = f"{code_lines} code lines in {len(code)} code files"

@@ -115,6 +115,7 @@ def read_project_text(path: Path) -> str:
 
 
 def detect_formatters(root: Path) -> Detection:
+    """Detect formatters by searching the config text without parsing it, so any mention of a tool counts."""
     package_json = read_project_text(root / "package.json")
     pyproject_toml = read_project_text(root / "pyproject.toml")
     directive = DIRECTIVE.search(read_project_text(root / "CLAUDE.md"))
@@ -161,6 +162,7 @@ def formatter_cache_key(root: str) -> Path | None:
 
 
 def load_detection(root: Path, cache_file: Path) -> Detection | None:
+    """Return the cached detection, or None when a watched config is newer or the record is malformed."""
     try:
         cache_mtime = cache_file.stat().st_mtime_ns
         for name in WATCHED_CONFIGS:
@@ -271,6 +273,11 @@ def format_directive(command: str, root: str, diagnostic_log: Path | None) -> tu
 
 
 def format_file(file_path: str, abs_path: str, root: str) -> str:
+    """Run the first formatter that succeeds and return the hook's JSON message.
+
+    A trusted CLAUDE.md command runs alone, with no fallback when it fails. An untrusted one never runs, and the
+    project's npm format script is then skipped too.
+    """
     cache_key = None
     with contextlib.suppress(OSError):
         cache_key = formatter_cache_key(root)

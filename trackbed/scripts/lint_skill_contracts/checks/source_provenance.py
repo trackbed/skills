@@ -96,6 +96,7 @@ def _check_copied_source(
 
 
 def check_source_provenance(context: LintContext) -> CheckResult:
+    """Require a declared usage for every source and a license, notice, path, and fixed revision for copied ones."""
     result = CheckResult()
     config = context.registry.get("source_provenance")
     if not config:

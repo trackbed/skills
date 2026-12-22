@@ -105,6 +105,7 @@ def remote_heads(endpoint: str, names: list[str]) -> dict[str, str]:
 
 
 def capture(state_file: Path, remote: str) -> None:
+    """Write the snapshot that later steps trust. Raises FileExistsError rather than replace an earlier one."""
     names = inventory()
     if not remote or remote.startswith("-") or any(c.isspace() for c in remote):
         raise ValueError("Invalid remote name")
@@ -130,6 +131,10 @@ def capture(state_file: Path, remote: str) -> None:
 
 
 def load(state_file: Path) -> StackSnapshot:
+    """Return the snapshot after checking that it still describes this repository's active stack.
+
+    A malformed snapshot raises ValueError, KeyError, or TypeError; `main` reports each as a stop.
+    """
     state = json.loads(state_file.read_text())
     if state["schema"] != 1 or state["repository"] != repository():
         raise ValueError("Snapshot belongs to another repository or schema")
@@ -214,6 +219,7 @@ def require_prepared(state: StackSnapshot) -> None:
 
 
 def publish(state: StackSnapshot) -> None:
+    """Push every branch in one atomic push with the leases from capture, then confirm the remote heads."""
     names = state["branches"]
     if not names:
         print("No active branches to publish")

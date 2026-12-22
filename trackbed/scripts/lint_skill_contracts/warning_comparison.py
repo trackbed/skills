@@ -25,6 +25,10 @@ def _warning_measure(warning: str) -> tuple[str, float]:
 
 
 def compare_contract_warnings(root: Path, warnings: list[str]) -> list[str]:
+    """Return a line for each new or worsened warning and a final count.
+
+    Raises OSError or ValueError when the snapshot cannot be used.
+    """
     path = root / "trackbed/config/contract-warning-baseline.json"
     baseline = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(baseline, list) or not all(isinstance(item, str) and item.strip() for item in baseline):

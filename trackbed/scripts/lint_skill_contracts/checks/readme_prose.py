@@ -66,6 +66,7 @@ def positive_int(value: object) -> int | None:
 
 
 def check_readme_prose(context: LintContext) -> CheckResult:
+    """Warn about long README paragraphs. Only an invalid config or a missing README fails."""
     result = CheckResult()
     config = context.registry.get("readme_prose")
     if config is None:

@@ -418,6 +418,12 @@ def allows_private_artifacts(target: dict[str, str]) -> bool:
 
 
 def command_upload(args: argparse.Namespace, repo_root: Path, manifest: Path) -> UploadReport:
+    """Create one artifact per staged document and record every outcome in the manifest.
+
+    An entry is marked `unconfirmed` before its request and keeps the mark when the outcome is unknown. Later calls
+    skip it, so no document is sent twice. A workflow document without `public_ok` goes only to a private or
+    internal repository. An unknown outcome or a status in STOP_STATUSES leaves the remaining documents unsent.
+    """
     match = PR_URL_PATTERN.fullmatch(args.pr_url)
     if match is None or match["repo"] in (".", ".."):
         raise StagingError("--pr-url must be https://<host>/<owner>/<repo>/pull/<number>")

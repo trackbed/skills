@@ -52,6 +52,7 @@ def load_contract_schema(
     registry: Registry,
     failures: list[str],
 ) -> ContractSchema:
+    """Load the registry's schema, reporting an unusable file and falling back to the packaged one."""
     path = contract_schema_path(root, registry)
     try:
         schema = load_contract_schema_file(path)

@@ -130,6 +130,7 @@ def check_fixture_matrix(
     fixtures: list[JsonObject],
     result: CheckResult,
 ) -> None:
+    """Check that the matcher and the canonical document both give each fixture path its expected result."""
     path = resolve(context.root, canonical_path)
     if not path.exists():
         result.failures.append(f"{label}: canonical path is missing: {canonical_path}")

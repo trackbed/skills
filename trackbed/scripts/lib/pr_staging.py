@@ -137,6 +137,7 @@ def open_run(repo_root: Path, directory: Path, schema_version: int) -> StagedRun
 
 
 def manifest_location(repo_root: Path, directory: Path, manifest_arg: str) -> Path:
+    """Return the manifest path after checking that it is a Git-ignored run's own file, reached through no symlink."""
     manifest = Path(manifest_arg).expanduser()
     if not manifest.is_absolute():
         raise StagingError("--manifest must be an absolute path")
@@ -202,6 +203,7 @@ def relative_to_directory(path: Path, directory: Path) -> Path | None:
 
 
 def tracked_path(repo_root: Path, relative: Path) -> Path | None:
+    """Return the index's spelling of `relative`, which can differ in case, or None when Git does not track it."""
     # Git spells index entries literally, even when the filesystem accepts a case alias.
     result = run_git(repo_root, "ls-files", "-z", "--", f":(icase,literal){relative}")
     if result.returncode != 0:

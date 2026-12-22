@@ -53,6 +53,7 @@ def recorded_boundary_pairs(
     discovered: set[str],
     result: CheckResult,
 ) -> set[frozenset[str]]:
+    """Return every pair within each recorded boundary, so one entry covers all the skills it lists."""
     entries = config.get("recorded_boundaries", [])
     pairs: set[frozenset[str]] = set()
     if not isinstance(entries, list):
@@ -85,6 +86,11 @@ def recorded_boundary_pairs(
 
 
 def check_routing_distinctness(context: LintContext) -> CheckResult:
+    """Score every pair of skill descriptions and report the pairs that are too alike.
+
+    A pair at the failure threshold fails only inside `fail_population`. Otherwise a pair at the warning threshold
+    is a ranked warning. A recorded boundary exempts its pair, and warns once the pair no longer needs it.
+    """
     result = CheckResult()
     config = context.registry.get("routing_distinctness")
     if config is None:

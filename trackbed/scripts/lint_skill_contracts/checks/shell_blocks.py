@@ -108,6 +108,7 @@ def load_baseline(path: Path, relative: str, result: CheckResult) -> dict[str, i
 
 
 def check_shell_blocks(context: LintContext) -> CheckResult:
+    """Fail when a file has more shell blocks than its baseline, and warn when the baseline can be lowered."""
     result = CheckResult()
     config = context.registry.get("shell_block_baseline")
     if config is None:

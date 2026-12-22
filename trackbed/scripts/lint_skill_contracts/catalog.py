@@ -130,6 +130,7 @@ def component_catalog_document(
     failures: list[str],
     manifest: FrontmatterEntries | None = None,
 ) -> ComponentCatalog | None:
+    """Build the catalog, or return None once any failure is recorded, so a partial one is never rendered."""
     config = registry["component_catalog"]
     if not isinstance(config, dict):
         failures.append(INVALID_CATALOG_SECTION)

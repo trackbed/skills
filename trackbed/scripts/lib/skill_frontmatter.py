@@ -313,6 +313,12 @@ def _block_scalar(lines: list[str], header: str, parent_indent: int) -> str:
 
 
 def _raw_frontmatter_values(text: str, *, strict: bool) -> dict[str, str | list[str]]:
+    """Split the frontmatter into each field's undecoded scalar, or its list of sequence items.
+
+    Quoted values keep their quotes. Block scalars come back resolved, as `_BlockScalar`, so the decoder leaves
+    them alone. A mapping inside a sequence is reduced to `"{"`. A duplicate field raises ValueError. A line that
+    is no field is skipped, or raises when `strict`, which also drops comments after plain values.
+    """
     block = frontmatter_block(text)
     if block is None:
         return {}

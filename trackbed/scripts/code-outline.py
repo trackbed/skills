@@ -296,6 +296,10 @@ class Resolver:
         return found
 
     def resolve(self, language: str, kind: str, keys: list[str]) -> str | None:
+        """Return the listed file that the first matching key names, or None.
+
+        An absolute import can also match by path suffix, but only when one file fits.
+        """
         for key in keys:
             # Sorting puts a module file ("a.ts") before a folder index ("a/index.ts") of the same name.
             matches = sorted(self.exact.get((language, key), ()))
@@ -475,6 +479,12 @@ def write_outline(path: Path, by_folder: dict[str, list[SourceFile]]) -> dict[st
 
 
 def run(args: argparse.Namespace) -> OutlineReport:
+    """Write outline.md, folders.tsv, and imports.tsv to the output directory and return the JSON report.
+
+    Paths that are unreadable or outside the root count as missing. Without usable history, commit counts are
+    "unknown" and there are no direction leads. Raises OutlineError when the list cannot be read or the output
+    cannot be written.
+    """
     root = Path(args.root).resolve()
     out = Path(args.out)
     try:

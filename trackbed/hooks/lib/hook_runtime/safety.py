@@ -22,6 +22,7 @@ def launcher_bash() -> str:
 
 
 def read_command(payload: bytes) -> str:
+    """Return the payload's shell command, empty when it has none. Raises ValueError for malformed metadata."""
     metadata = json.loads(payload.decode("utf-8"))
     if not isinstance(metadata, dict):
         raise ValueError("Expected a hook input object")

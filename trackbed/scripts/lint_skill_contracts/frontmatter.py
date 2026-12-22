@@ -82,6 +82,7 @@ def expected_invocation(
     frontmatter: Mapping[str, object],
     schema: ContractSchema | None = None,
 ) -> str:
+    """Return the README's Invocation value. User invocation is opt-in and model invocation is opt-out."""
     from .schema import skill_frontmatter_field_by_loader_property
 
     user_invocable_field = skill_frontmatter_field_by_loader_property(

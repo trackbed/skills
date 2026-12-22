@@ -341,6 +341,7 @@ def trunk_like() -> set[str]:
 
 
 def walk_up(head: str, notes: list[str]) -> list[Layer]:
+    """Return the layers above `head`, nearest first. Where several target one branch, list them all and stop."""
     above: list[Layer] = []
     seen, branch = {head}, head
     while True:
@@ -364,6 +365,7 @@ def walk_up(head: str, notes: list[str]) -> list[Layer]:
 
 
 def walk_down(own_pr: StackPullRequest, notes: list[str]) -> tuple[list[Layer], str | None]:
+    """Return the layers below, lowest first, and the trunk, or None when the walk stopped before reaching it."""
     trunks = trunk_like()
     below: list[Layer] = []
     seen, base = {own_pr["head"]}, own_pr["base"]
