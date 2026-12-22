@@ -448,6 +448,11 @@
       "path": "trackbed/skills/workflow:cleanup-artifacts/SKILL.md"
     },
     {
+      "name": "trackbed:workflow:plan-investigations",
+      "invocation": "User",
+      "path": "trackbed/skills/workflow:plan-investigations/SKILL.md"
+    },
+    {
       "name": "trackbed:workflow:suggest-next",
       "invocation": "User, Auto",
       "path": "trackbed/skills/workflow:suggest-next/SKILL.md"

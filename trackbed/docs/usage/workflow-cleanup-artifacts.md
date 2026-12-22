@@ -9,7 +9,7 @@ Only `--siw` offers the local SIW log, open-issues overview, issue directory, an
 ## Before you run it
 
 - Install `trash` so deleted files can be restored from the system Trash. Without it, files are deleted permanently after a second confirmation and directories are skipped.
-- Cleanup selects `REBUILD_ASSESSMENT.md` only when it carries the rebuild-assessment report marker below its title. This check also applies in `--auto` mode.
+- Cleanup selects `REBUILD_ASSESSMENT.md` and `INVESTIGATION_FINDINGS.md` only when they carry their producer's report marker below the title. This check also applies in `--auto` mode.
 
 ## Options
 

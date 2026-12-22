@@ -219,6 +219,23 @@
       ]
     },
     {
+      "id": "investigation-findings",
+      "artifact_ids": ["investigation-findings"],
+      "stage": "Findings from several investigations are merged; they may not be planned or fixed yet.",
+      "next": [
+        {
+          "skill": "code:breakdown-findings",
+          "args": "<report-path>",
+          "when": "plan the findings as PR-sized changes"
+        },
+        {
+          "skill": "linear:breakdown-findings",
+          "args": "<report-path>",
+          "when": "track the findings as Linear issues"
+        }
+      ]
+    },
+    {
       "id": "strategic-inquiry",
       "artifact_ids": ["strategic-inquiry"],
       "stage": "Strategic questions are written; they may still be open.",

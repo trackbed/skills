@@ -1232,6 +1232,16 @@
         "user-invocable": true
       }
     },
+    "skills/workflow:plan-investigations/SKILL.md": {
+      "frontmatter_sha256": "cd414004a8acbf09261647a3be7eeb4c8835a5b1807272cc2bd7894cf8f54dd4",
+      "frontmatter": {
+        "name": "workflow:plan-investigations",
+        "description": "Suggests which codebase-wide investigations fit this repository, ranked with the reason, rough cost, and skill for each. Starts the user's picks in their own Conductor workspaces, or prints the commands; --collect merges the finished reports into one findings list for the breakdown skills. Use for 'what should we investigate or audit here?'. Not for the next step of current work (trackbed:workflow:suggest-next), strategic questions (trackbed:discovery:strategic-inquiry), or PR review.",
+        "argument-hint": "[focus or budget] | --collect [<report-path> ...]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
     "skills/workflow:suggest-next/SKILL.md": {
       "frontmatter_sha256": "efa681cdb49cf965d47b4e47a7ea51853dd40caac3d3967c17803661ba19e3ae",
       "frontmatter": {
