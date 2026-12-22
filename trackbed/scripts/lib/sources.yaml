@@ -5,6 +5,12 @@ sources:
     rationale: "Documents how to disable SSH askpass without changing the configured SSH command."
     usage: inspiration
     last_reviewed_at: 2026-12-03
+  - id: openai-codex-rollout-policy
+    url: https://raw.githubusercontent.com/openai/codex/main/codex-rs/rollout/src/policy.rs
+    title: "OpenAI Codex - rollout persistence policy"
+    rationale: "Defines which events paginated and legacy threads save, which codex_events.py relies on to count each prompt, command, edit, and MCP call once."
+    usage: inspiration
+    last_reviewed_at: 2026-12-22
   - id: compound-ce-sessions-discover-sessions
     url: https://raw.githubusercontent.com/EveryInc/compound-engineering-plugin/main/skills/ce-compound/scripts/session-history/discover-sessions.sh
     title: "EveryInc compound-engineering-plugin - session discovery"

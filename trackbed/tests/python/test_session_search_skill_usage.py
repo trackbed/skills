@@ -180,7 +180,7 @@ class SessionSkillUsageTests(unittest.TestCase):
         self.assertEqual(evidence["skills"], ["trackbed:qa"])
         self.assertEqual(evidence["skill_events"], 1)
 
-    def test_ignores_unsupported_raw_custom_tool_inputs(self):
+    def test_counts_skill_reads_inside_codex_exec_scripts(self):
         session = "\n".join(
             (
                 json.dumps(
@@ -207,8 +207,8 @@ class SessionSkillUsageTests(unittest.TestCase):
         )
 
         evidence = self.run_skill_usage(session, "trackbed:qa")
-        self.assertEqual(evidence["skills"], [])
-        self.assertEqual(evidence["skill_events"], 0)
+        self.assertEqual(evidence["skills"], ["trackbed:qa"])
+        self.assertEqual(evidence["skill_events"], 1)
         self.assertEqual(evidence["unknown_skill_events"], 0)
         self.assertEqual(evidence["parse_errors"], 0)
 

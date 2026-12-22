@@ -30,10 +30,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 
 import signal_patterns as patterns
+from codex_events import COMMAND_TOOLS, EDIT_TOOL, CodexNormalizer, CodexPrompt, CodexRecord
 from host_wrappers import strip_host_wrappers
 from transcripts import (
     JsonObject,
     TranscriptDiagnostics,
+    TranscriptShapeError,
     as_list,
     as_object,
     as_str,
@@ -89,6 +91,12 @@ class SessionStats:
         if patterns.VERIFY_SKILL.search(name):
             self.mark_check()
 
+    def mark_edit(self) -> None:
+        if not self.counts["edits"]:
+            self.explore_before_first_edit = self.counts["explorations"]
+        self.counts["edits"] += 1
+        self.last_edit_at = self.sequence
+
     def mark_check(self) -> None:
         self.counts["checks"] += 1
         self.last_check_at = self.sequence
@@ -99,10 +107,7 @@ class SessionStats:
         group = patterns.tool_group(name)
         self.tallies["tool_calls"][group] += 1
         if name in patterns.EDIT_TOOLS:
-            if not self.counts["edits"]:
-                self.explore_before_first_edit = self.counts["explorations"]
-            self.counts["edits"] += 1
-            self.last_edit_at = self.sequence
+            self.mark_edit()
         elif name in patterns.EXPLORE_TOOLS:
             self.counts["explorations"] += 1
         elif name.endswith("AskUserQuestion") or name.startswith("request_user_input"):
@@ -116,15 +121,33 @@ class SessionStats:
         elif name == "Skill" and detail:
             self.add_skill(detail)
         elif name in patterns.SHELL_TOOLS and command:
-            checked, program = patterns.classify_command(command)
-            if checked:
-                self.mark_check()
-            if program in patterns.EXPLORE_PROGRAMS:
-                self.counts["explorations"] += 1
+            program = self.add_command(command)
             if program:
-                self.tallies["program_calls"][program] += 1
                 return f"{group}\0{program}"
         return group
+
+    def add_command(self, command: str) -> str:
+        """Count what one shell command did and return the program that produced its output."""
+        checked, program = patterns.classify_command(command)
+        if checked:
+            self.mark_check()
+        if program in patterns.EXPLORE_PROGRAMS:
+            self.counts["explorations"] += 1
+        if program:
+            self.tallies["program_calls"][program] += 1
+        return program
+
+    def add_codex_records(self, records: Iterable[CodexRecord]) -> None:
+        """Count Codex prompts, shell commands, and edits; the caller counts the calls and output behind them."""
+        for record in records:
+            if isinstance(record, CodexPrompt):
+                self.add_prompt(strip_host_wrappers(record.blocks))
+                continue
+            self.sequence += 1
+            if record.kind == "command":
+                self.add_command(record.text)
+            elif record.kind == "edit":
+                self.mark_edit()
 
     def add_output(self, key: str, chars: int) -> None:
         """Add output size to the tool, and shell program, that `add_tool_call` named in `key`."""
@@ -236,6 +259,7 @@ def parse_codex(
     """Count one Codex transcript; None, counted in `stats`, for a subagent thread or one outside the prefixes."""
     session = SessionStats("codex")
     output_keys: dict[str, str] = {}
+    events = CodexNormalizer()
     for index, (_, record) in enumerate(iter_events(lines, diagnostics, "codex")):
         payload = message_payload(record, "codex", strict=False)
         kind, item = record.get("type"), payload.get("type")
@@ -248,6 +272,10 @@ def parse_codex(
                 stats["sessions_outside_prefix"] += 1
                 return None
         session.see_timestamp(record.get("timestamp"))
+        try:
+            session.add_codex_records(events.feed(record))
+        except TranscriptShapeError:
+            diagnostics.record_parse_error()
         if kind == "session_meta":
             session.cwd = session.cwd or as_str(payload.get("cwd"))
         elif kind == "turn_context":
@@ -257,20 +285,18 @@ def parse_codex(
                     session.tallies[tally][value] += 1
         elif kind == "event_msg" and item == "turn_aborted":
             session.counts["interrupts"] += 1
-        elif kind == "response_item" and item == "message" and payload.get("role") == "user":
-            blocks = user_text(record, "codex", strict=False)
-            raw_prefix = next((prefix for block in blocks if (prefix := block.lstrip())), "")
-            if not raw_prefix.startswith(patterns.CODEX_INJECTED_PREFIXES):
-                session.add_prompt(strip_host_wrappers(blocks))
         elif kind == "response_item" and item in ("function_call_output", "custom_tool_call_output"):
             key = output_keys.get(as_str(payload.get("call_id")), "unknown")
             session.add_output(key, result_chars(payload.get("output")))
         else:
             for call in tool_calls(record, "codex", strict=False):
-                key = session.add_tool_call(
-                    call.name, codex_command(payload) if call.name in patterns.SHELL_TOOLS else ""
-                )
-                output_keys[call.call_id] = key
+                if call.name in COMMAND_TOOLS or call.name == EDIT_TOOL:
+                    program = patterns.classify_command(codex_command(payload))[1] if call.name != EDIT_TOOL else ""
+                    session.tallies["tool_calls"][call.name] += 1
+                    output_keys[call.call_id] = f"{call.name}\0{program}" if program else call.name
+                else:
+                    output_keys[call.call_id] = session.add_tool_call(call.name)
+    session.add_codex_records(events.finish())
     return session
 
 

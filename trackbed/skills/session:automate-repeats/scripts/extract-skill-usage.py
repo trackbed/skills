@@ -18,9 +18,10 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Iterator, Optional, Set
+from typing import Iterable, Iterator, Optional, Set
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from codex_events import COMMAND_TOOLS, CodexNormalizer, CodexPrompt, CodexRecord
 from host_wrappers import strip_host_wrappers_from_blocks
 from session_output import extracted_output
 from transcripts import (
@@ -54,6 +55,10 @@ args = parser.parse_args()
 SKILL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 SKILL_PATH = re.compile(r"(?:^|[/\\])skills[/\\]([A-Za-z0-9][A-Za-z0-9._:-]{0,127})[/\\]SKILL\.md\b")
 SLASH_SKILL = re.compile(r"^\s*/([A-Za-z0-9][A-Za-z0-9._:-]{0,127})(?=$|\s)")
+# Codex users type $name, which Codex can save as the link [$name](path).
+DOLLAR_SKILL = re.compile(
+    r"^\s*(?:\$([A-Za-z0-9][A-Za-z0-9._:-]{0,127})(?=$|\s)|\[\$([A-Za-z0-9][A-Za-z0-9._:-]{0,127})\]\([^()\n]*\))"
+)
 # Claude Code records a typed slash command as a user message that opens with
 # <command-message>…</command-message><command-name>/name</command-name>.
 COMMAND_NAME_RECORD = re.compile(
@@ -232,17 +237,30 @@ def names_from_tool(tool_name: str, raw_tool_input: object) -> Set[str]:
     return names
 
 
-def names_from_user_text(text: str) -> Set[str]:
-    """Extract explicit slash commands from cleaned prompt text.
+def names_from_user_text(text: str, platform: str) -> Set[str]:
+    """Extract explicit skill commands from cleaned prompt text.
 
     A command counts only when it opens the prompt: typed as ``/name``, as
-    Claude Code's ``<command-name>`` record, or inside Cursor's leading
-    ``<user_query>`` wrapper. Mentions later in the prose never count.
+    ``$name`` in Codex, as Claude Code's ``<command-name>`` record, or inside
+    Cursor's leading ``<user_query>`` wrapper. Mentions later in the prose
+    never count.
     """
     names = {match.group(1) for match in COMMAND_NAME_RECORD.finditer(text)}
     unwrapped = LEADING_PROMPT_WRAPPER.sub("", text, count=1)
     names.update(match.group(1) for match in SLASH_SKILL.finditer(unwrapped))
+    if platform == "codex":
+        names.update(match.group(1) or match.group(2) for match in DOLLAR_SKILL.finditer(unwrapped))
     return names
+
+
+def names_from_codex_records(records: Iterable[CodexRecord]) -> Iterator[Set[str]]:
+    """Yield the names in each Codex prompt and shell command."""
+    for record in records:
+        if isinstance(record, CodexPrompt):
+            texts = strip_host_wrappers_from_blocks(record.blocks)
+            yield {name for text in texts for name in names_from_user_text(text, "codex")}
+        elif record.kind == "command":
+            yield names_from_shell_reads({"cmd": record.text})
 
 
 with extracted_output(args.output) as output_status:
@@ -253,36 +271,41 @@ with extracted_output(args.output) as output_status:
     unknown_skill_events = 0
     near_miss_skill_events = 0
 
+    codex_events = CodexNormalizer()
+
+    def count_names(names: Set[str]) -> None:
+        """Count one prompt or tool call that named skills."""
+        global skill_events, unknown_skill_events, near_miss_skill_events
+        detected = {canonical_skill_name(name) for name in names}
+        accepted = detected & known_skills
+        skills.update(accepted)
+        if accepted:
+            skill_events += 1
+        unknown_names = detected - known_skills
+        if unknown_names:
+            unknown_skill_events += 1
+            if any(is_near_miss(name) for name in unknown_names):
+                near_miss_skill_events += 1
+
     for platform, event in iter_events(sys.stdin, diagnostics):
         platforms.add(platform)
         try:
-            texts = strip_host_wrappers_from_blocks(user_text(event, platform))
-            prompt_names = {canonical_skill_name(name) for text in texts for name in names_from_user_text(text)}
-            if prompt_names:
-                accepted = prompt_names & known_skills
-                skills.update(accepted)
-                if accepted:
-                    skill_events += 1
-                unknown_names = prompt_names - known_skills
-                if unknown_names:
-                    unknown_skill_events += 1
-                    if any(is_near_miss(name) for name in unknown_names):
-                        near_miss_skill_events += 1
+            if platform == "codex":
+                for names in names_from_codex_records(codex_events.feed(event)):
+                    count_names(names)
+            else:
+                texts = strip_host_wrappers_from_blocks(user_text(event, platform))
+                count_names({name for text in texts for name in names_from_user_text(text, platform)})
 
             for call in tool_calls(event, platform):
-                detected = {canonical_skill_name(name) for name in names_from_tool(call.name, call.input)}
-                if detected:
-                    accepted = detected & known_skills
-                    skills.update(accepted)
-                    if accepted:
-                        skill_events += 1
-                    unknown_names = detected - known_skills
-                    if unknown_names:
-                        unknown_skill_events += 1
-                        if any(is_near_miss(name) for name in unknown_names):
-                            near_miss_skill_events += 1
+                # The normalizer already reported Codex shell commands.
+                if platform != "codex" or call.name not in COMMAND_TOOLS:
+                    count_names(names_from_tool(call.name, call.input))
         except TranscriptShapeError:
             diagnostics.record_parse_error()
+
+    for names in names_from_codex_records(codex_events.finish()):
+        count_names(names)
 
     result = {
         "_meta": True,
