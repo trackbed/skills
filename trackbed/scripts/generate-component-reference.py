@@ -70,11 +70,8 @@ def main() -> int:
 
     failures: list[str] = []
     readme_relative = readme_relative_for_component_sync(registry, failures)
-    if failures or readme_relative is None:
-        report_failures(
-            "component reference sync failed:",
-            failures or ["component reference sync did not produce rendered content"],
-        )
+    if readme_relative is None:
+        report_failures("component reference sync failed:", failures)
         return 1
 
     manifest: dict[str, object] | None = None

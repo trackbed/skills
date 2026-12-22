@@ -8,12 +8,11 @@ from typing import TypedDict
 from .io import read_text, resolve
 from .readme import (
     FrontmatterEntries,
-    component_sync_config,
+    agent_source_directory,
     load_agent_references,
     load_hook_references,
     load_skill_references,
     skill_source_directory,
-    sync_relative_path,
 )
 from .registry_types import Registry
 from .schema import ContractSchema, load_contract_schema
@@ -58,19 +57,21 @@ def catalog_relative_path(config: Mapping[str, object]) -> str:
     return path if isinstance(path, str) and path else DEFAULT_CATALOG_PATH
 
 
-def missing_sync_configs(registry: Registry) -> list[str]:
-    return [key for key in REQUIRED_SYNC_CONFIGS if not isinstance(registry.get(key), dict)]
+def sync_configs(registry: Registry) -> dict[str, Mapping[str, object]]:
+    configs = {key: registry.get(key) for key in REQUIRED_SYNC_CONFIGS}
+    return {key: config for key, config in configs.items() if isinstance(config, dict)}
 
 
 def skill_catalog_entries(
     root: Path,
-    registry: Registry,
+    config: Mapping[str, object],
     schema: ContractSchema | None,
     failures: list[str],
     manifest: FrontmatterEntries | None = None,
 ) -> list[SkillCatalogEntry]:
-    config = component_sync_config(registry["readme_skill_sync"])
-    skills_relative = sync_relative_path(skill_source_directory(config))
+    skills_relative = skill_source_directory(config, failures)
+    if skills_relative is None:
+        return []
     references = load_skill_references(root, skills_relative, failures, schema, manifest=manifest)
     return [
         {
@@ -84,12 +85,13 @@ def skill_catalog_entries(
 
 def agent_catalog_entries(
     root: Path,
-    registry: Registry,
+    config: Mapping[str, object],
     failures: list[str],
     manifest: FrontmatterEntries | None = None,
 ) -> list[CatalogEntry]:
-    config = component_sync_config(registry["readme_agent_sync"])
-    agents_relative = sync_relative_path(config.get("agents_dir", "trackbed/agents"))
+    agents_relative = agent_source_directory(config, failures)
+    if agents_relative is None:
+        return []
     references = load_agent_references(root, agents_relative, failures, manifest=manifest)
     return [
         {"name": name, "path": f"{agents_relative}/{references[name].source_name}.md"} for name in sorted(references)
@@ -98,10 +100,10 @@ def agent_catalog_entries(
 
 def hook_catalog_entries(
     root: Path,
-    registry: Registry,
+    config: Mapping[str, object],
     failures: list[str],
 ) -> list[HookCatalogEntry]:
-    references = load_hook_references(root, component_sync_config(registry["readme_hook_sync"]), failures)
+    references = load_hook_references(root, config, failures)
     return [
         {
             "name": name,
@@ -136,7 +138,8 @@ def component_catalog_document(
         failures.append(INVALID_CATALOG_SECTION)
         return None
     relative = catalog_relative_path(config)
-    missing = missing_sync_configs(registry)
+    configs = sync_configs(registry)
+    missing = [key for key in REQUIRED_SYNC_CONFIGS if key not in configs]
     if missing:
         failures.append(
             f"{LABEL}: {relative} is generated from README sync metadata; registry is missing {', '.join(missing)}"
@@ -146,9 +149,9 @@ def component_catalog_document(
     document: ComponentCatalog = {
         "generated_by": config.get("generated_by", DEFAULT_GENERATOR),
         "canonical_reference": config.get("canonical_reference", DEFAULT_CANONICAL_REFERENCE),
-        "skills": skill_catalog_entries(root, registry, schema, failures, manifest),
-        "agents": agent_catalog_entries(root, registry, failures, manifest),
-        "hooks": hook_catalog_entries(root, registry, failures),
+        "skills": skill_catalog_entries(root, configs["readme_skill_sync"], schema, failures, manifest),
+        "agents": agent_catalog_entries(root, configs["readme_agent_sync"], failures, manifest),
+        "hooks": hook_catalog_entries(root, configs["readme_hook_sync"], failures),
     }
     if failures:
         return None

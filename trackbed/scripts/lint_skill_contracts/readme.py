@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from pathlib import Path, PurePath
-from typing import Generic, TypeVar, cast
+from pathlib import Path
+from typing import Generic, TypeVar
 
 from .frontmatter import (
     expected_invocation,
@@ -27,6 +27,8 @@ from .strings import is_empty_value, shorten
 
 FrontmatterEntries = Mapping[str, object]
 
+DEFAULT_README = "README.md"
+DEFAULT_HOOKS_JSON = "trackbed/hooks/hooks.json"
 HOOK_COMMAND_PATH_REGEX = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"'\s]+)")
 
 
@@ -56,6 +58,14 @@ class HookReference:
 
 
 ReferenceT = TypeVar("ReferenceT", bound="SkillReference | AgentReference | HookReference")
+
+
+def string_setting(config: Mapping[str, object], key: str, default: str, label: str, failures: list[str]) -> str | None:
+    value = config.get(key, default)
+    if isinstance(value, str):
+        return value
+    failures.append(f"{label}: {key} must be a string")
+    return None
 
 
 def skill_reference_from_frontmatter(
@@ -197,7 +207,7 @@ def reference_frontmatter(
 
 def load_skill_references(
     root: Path,
-    skills_relative: str | PurePath,
+    skills_relative: str,
     failures: list[str],
     schema: ContractSchema | None = None,
     *,
@@ -237,7 +247,7 @@ def load_skill_references(
 
 def load_agent_references(
     root: Path,
-    agents_relative: str | PurePath,
+    agents_relative: str,
     failures: list[str],
     *,
     manifest: FrontmatterEntries | None = None,
@@ -301,7 +311,10 @@ def load_hook_references(
     Descriptions come from the registry config because hooks.json has none. A command that names no plugin script
     and a hook without a description are reported and left out.
     """
-    hooks_relative = sync_relative_path(config.get("hooks_json", "trackbed/hooks/hooks.json"))
+    label = "readme hook sync"
+    hooks_relative = string_setting(config, "hooks_json", DEFAULT_HOOKS_JSON, label, failures)
+    if hooks_relative is None:
+        return {}
     hooks_path = resolve(root, hooks_relative)
     if not hooks_path.exists():
         failures.append(f"readme hook sync: registered path is missing: {hooks_relative}")
@@ -320,9 +333,8 @@ def load_hook_references(
         failures.append(f"readme hook sync: {hooks_relative} must contain an object field 'hooks'")
         return {}
 
-    plugin_root = config.get("plugin_root", "trackbed")
-    if not isinstance(plugin_root, str):
-        failures.append("readme hook sync: plugin_root must be a string")
+    plugin_root = string_setting(config, "plugin_root", "trackbed", label, failures)
+    if plugin_root is None:
         return {}
     descriptions = config.get("descriptions", {})
     if not isinstance(descriptions, dict):
@@ -391,8 +403,8 @@ class ComponentSync(Generic[ReferenceT]):
     label: str
     config: Mapping[str, object]
     root: Path
-    readme_relative: object
-    source_relative: object
+    readme_relative: str
+    source_relative: str
     kind: str
     loader: Callable[[list[str]], dict[str, ReferenceT]]
     name_from_cell: Callable[[str], str | None]
@@ -401,10 +413,10 @@ class ComponentSync(Generic[ReferenceT]):
     table_header: tuple[str, ...] = ()
     source_label: str = "source metadata"
     source_file: str | None = None
-    allow_readme_only: frozenset[object] = frozenset()
+    allow_readme_only: frozenset[str] = frozenset()
 
     def check(self, failures: list[str]) -> None:
-        readme_path = resolve(self.root, sync_relative_path(self.readme_relative))
+        readme_path = resolve(self.root, self.readme_relative)
         if not readme_path.exists():
             failures.append(f"{self.label}: registered path is missing: {self.readme_relative}")
             return
@@ -501,43 +513,40 @@ class ComponentSync(Generic[ReferenceT]):
                     )
 
 
-def sync_relative_path(value: object) -> str | PurePath:
-    if not isinstance(value, (str, PurePath)):
-        path_type = type(Path()).__name__
-        raise TypeError(f"unsupported operand type(s) for /: '{path_type}' and '{type(value).__name__}'")
-    return value
+def skill_source_directory(config: Mapping[str, object], failures: list[str]) -> str | None:
+    return string_setting(config, "skills_dir", "trackbed/skills", "readme skill sync", failures)
 
 
-def component_sync_config(value: object) -> Mapping[str, object]:
-    if not isinstance(value, dict):
-        raise AttributeError(f"'{type(value).__name__}' object has no attribute 'get'")
-    return value
-
-
-def skill_source_directory(config: Mapping[str, object]) -> object:
-    return config.get("skills_dir", "trackbed/skills")
+def agent_source_directory(config: Mapping[str, object], failures: list[str]) -> str | None:
+    return string_setting(config, "agents_dir", "trackbed/agents", "readme agent sync", failures)
 
 
 def skill_component_sync(
     root: Path,
     config: Mapping[str, object],
     schema: ContractSchema | None,
+    failures: list[str],
     manifest: FrontmatterEntries | None = None,
-) -> ComponentSync[SkillReference]:
+) -> ComponentSync[SkillReference] | None:
     label = "readme skill sync"
-    skills_relative = skill_source_directory(config)
+    readme_relative = string_setting(config, "readme", DEFAULT_README, label, failures)
+    skills_relative = skill_source_directory(config, failures)
+    allow_readme_only = config.get("allow_readme_only_skills", [])
+    if not isinstance(allow_readme_only, list) or not all(isinstance(name, str) for name in allow_readme_only):
+        failures.append(f"{label}: allow_readme_only_skills must be an array of strings")
+        return None
+    if readme_relative is None or skills_relative is None:
+        return None
 
     def load(failures: list[str]) -> dict[str, SkillReference]:
-        references = load_skill_references(
-            root, sync_relative_path(skills_relative), failures, schema, manifest=manifest
-        )
+        references = load_skill_references(root, skills_relative, failures, schema, manifest=manifest)
         return apply_readme_summaries(label, "skill", references, config, failures)
 
     return ComponentSync(
         label=label,
         config=config,
         root=root,
-        readme_relative=config.get("readme", "README.md"),
+        readme_relative=readme_relative,
         source_relative=skills_relative,
         kind="skill",
         loader=load,
@@ -551,25 +560,31 @@ def skill_component_sync(
         row_renderer=render_skill_reference_row,
         source_label="source metadata" if readme_summaries_configured(config) else "SKILL.md frontmatter",
         source_file="SKILL.md",
-        allow_readme_only=frozenset(cast("Iterable[object]", config.get("allow_readme_only_skills", []))),
+        allow_readme_only=frozenset(allow_readme_only),
     )
 
 
 def agent_component_sync(
-    root: Path, config: Mapping[str, object], manifest: FrontmatterEntries | None = None
-) -> ComponentSync[AgentReference]:
+    root: Path,
+    config: Mapping[str, object],
+    failures: list[str],
+    manifest: FrontmatterEntries | None = None,
+) -> ComponentSync[AgentReference] | None:
     label = "readme agent sync"
-    agents_relative = config.get("agents_dir", "trackbed/agents")
+    readme_relative = string_setting(config, "readme", DEFAULT_README, label, failures)
+    agents_relative = agent_source_directory(config, failures)
+    if readme_relative is None or agents_relative is None:
+        return None
 
     def load(failures: list[str]) -> dict[str, AgentReference]:
-        references = load_agent_references(root, sync_relative_path(agents_relative), failures, manifest=manifest)
+        references = load_agent_references(root, agents_relative, failures, manifest=manifest)
         return apply_readme_summaries(label, "agent", references, config, failures)
 
     return ComponentSync(
         label=label,
         config=config,
         root=root,
-        readme_relative=config.get("readme", "README.md"),
+        readme_relative=readme_relative,
         source_relative=agents_relative,
         kind="agent",
         loader=load,
@@ -580,13 +595,20 @@ def agent_component_sync(
     )
 
 
-def hook_component_sync(root: Path, config: Mapping[str, object]) -> ComponentSync[HookReference]:
+def hook_component_sync(
+    root: Path, config: Mapping[str, object], failures: list[str]
+) -> ComponentSync[HookReference] | None:
+    label = "readme hook sync"
+    readme_relative = string_setting(config, "readme", DEFAULT_README, label, failures)
+    hooks_relative = string_setting(config, "hooks_json", DEFAULT_HOOKS_JSON, label, failures)
+    if readme_relative is None or hooks_relative is None:
+        return None
     return ComponentSync(
-        label="readme hook sync",
+        label=label,
         config=config,
         root=root,
-        readme_relative=config.get("readme", "README.md"),
-        source_relative=config.get("hooks_json", "trackbed/hooks/hooks.json"),
+        readme_relative=readme_relative,
+        source_relative=hooks_relative,
         kind="hook",
         loader=lambda failures: load_hook_references(root, config, failures),
         name_from_cell=hook_name_from_readme_cell,
@@ -596,23 +618,35 @@ def hook_component_sync(root: Path, config: Mapping[str, object]) -> ComponentSy
     )
 
 
+AnyComponentSync = ComponentSync[SkillReference] | ComponentSync[AgentReference] | ComponentSync[HookReference]
+
+
+def sync_section(key: str, registry: Registry, failures: list[str]) -> Mapping[str, object] | None:
+    config = registry.get(key)
+    if not config:
+        return None
+    if not isinstance(config, dict):
+        failures.append(f"{key} must be an object")
+        return None
+    return config
+
+
 def component_syncs(
     root: Path,
     registry: Registry,
     schema: ContractSchema | None,
+    failures: list[str],
     manifest: FrontmatterEntries | None = None,
-) -> list[ComponentSync[SkillReference] | ComponentSync[AgentReference] | ComponentSync[HookReference]]:
-    syncs: list[ComponentSync[SkillReference] | ComponentSync[AgentReference] | ComponentSync[HookReference]] = []
-    skill_config = registry.get("readme_skill_sync")
-    if skill_config:
-        syncs.append(skill_component_sync(root, component_sync_config(skill_config), schema, manifest))
-    agent_config = registry.get("readme_agent_sync")
-    if agent_config:
-        syncs.append(agent_component_sync(root, component_sync_config(agent_config), manifest))
-    hook_config = registry.get("readme_hook_sync")
-    if hook_config:
-        syncs.append(hook_component_sync(root, component_sync_config(hook_config)))
-    return syncs
+) -> list[AnyComponentSync]:
+    """Build the configured syncs, reporting and skipping any with a malformed setting."""
+    syncs: list[AnyComponentSync | None] = []
+    if config := sync_section("readme_skill_sync", registry, failures):
+        syncs.append(skill_component_sync(root, config, schema, failures, manifest))
+    if config := sync_section("readme_agent_sync", registry, failures):
+        syncs.append(agent_component_sync(root, config, failures, manifest))
+    if config := sync_section("readme_hook_sync", registry, failures):
+        syncs.append(hook_component_sync(root, config, failures))
+    return [sync for sync in syncs if sync is not None]
 
 
 def check_component_syncs(
@@ -622,7 +656,7 @@ def check_component_syncs(
     failures: list[str],
 ) -> None:
     """Compare the README's skill, agent, and hook rows with their sources, skipping kinds the registry omits."""
-    for sync in component_syncs(root, registry, schema):
+    for sync in component_syncs(root, registry, schema, failures):
         sync.check(failures)
 
 
@@ -660,21 +694,24 @@ def replace_generated_readme_block(
 def readme_relative_for_component_sync(
     registry: Registry,
     failures: list[str],
-) -> str | PurePath | None:
-    configs: list[object] = [
-        registry.get("readme_skill_sync"),
-        registry.get("readme_agent_sync"),
-        registry.get("readme_hook_sync"),
-    ]
-    readme_values: set[object] = {config.get("readme", "README.md") for config in configs if isinstance(config, dict)}
+) -> str | None:
+    label = "component reference sync"
+    readme_values: set[str] = set()
+    for key in ("readme_skill_sync", "readme_agent_sync", "readme_hook_sync"):
+        config = registry.get(key)
+        if not isinstance(config, dict):
+            continue
+        readme_relative = string_setting(config, "readme", DEFAULT_README, label, failures)
+        if readme_relative is None:
+            return None
+        readme_values.add(readme_relative)
     if not readme_values:
-        failures.append("component reference sync: registry has no README sync config")
+        failures.append(f"{label}: registry has no README sync config")
         return None
     if len(readme_values) > 1:
-        failures.append("component reference sync: README sync configs must target the same README file")
+        failures.append(f"{label}: README sync configs must target the same README file")
         return None
-    relative = next(iter(readme_values))
-    return None if relative is None else sync_relative_path(relative)
+    return readme_values.pop()
 
 
 def render_readme_component_sync(
@@ -694,7 +731,7 @@ def render_readme_component_sync(
         return None, [f"component reference sync: registered path is missing: {readme_relative}"]
 
     rendered: str | None = read_text(readme_path)
-    for sync in component_syncs(root, registry, schema, manifest):
+    for sync in component_syncs(root, registry, schema, failures, manifest):
         if rendered is None:
             break
         rendered = sync.render(rendered, failures)

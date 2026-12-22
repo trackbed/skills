@@ -52,7 +52,7 @@ from lint_skill_contracts.readme import (  # noqa: E402
 )
 from lint_skill_contracts.readme_summaries import apply_readme_summaries  # noqa: E402
 from lint_skill_contracts.registry_types import Registry  # noqa: E402
-from lint_skill_contracts.schema import DEFAULT_CONTRACT_SCHEMA  # noqa: E402
+from lint_skill_contracts.schema import DEFAULT_CONTRACT_SCHEMA, ContractSchema  # noqa: E402
 
 
 class MarkdownTableHelpersTest(unittest.TestCase):
@@ -248,7 +248,7 @@ class FrontmatterContractHelpersTest(unittest.TestCase):
             skill_path.write_text(text, encoding="utf-8")
             failures: list[str] = []
             reference = load_skill_references(root, "skills", failures, schema)["trackbed:test"]
-            catalog = skill_catalog_entries(root, {"readme_skill_sync": {"skills_dir": "skills"}}, schema, failures)
+            catalog = skill_catalog_entries(root, {"skills_dir": "skills"}, schema, failures)
         self.assertEqual(failures, [])
         display = "/trackbed:test" if user_invocable else "trackbed:test"
         arguments = "`[path]`" if user_invocable else "—"
@@ -955,6 +955,11 @@ class ReadmeSummariesTest(unittest.TestCase):
             encoding="utf-8",
         )
 
+    def _check_skills(self, root: Path, failures: list[str]) -> None:
+        sync = skill_component_sync(root, SUMMARY_SKILL_SYNC, DEFAULT_CONTRACT_SCHEMA, failures)
+        assert sync is not None
+        sync.check(failures)
+
     def test_rendered_rows_show_summaries_instead_of_source_descriptions(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
@@ -973,11 +978,11 @@ class ReadmeSummariesTest(unittest.TestCase):
             root = Path(tmp_dir)
             self._write_tree(root, "Sample skill")
             stale: list[str] = []
-            skill_component_sync(root, SUMMARY_SKILL_SYNC, DEFAULT_CONTRACT_SCHEMA).check(stale)
+            self._check_skills(root, stale)
 
             self._write_readme(root, "Short sample summary")
             synced: list[str] = []
-            skill_component_sync(root, SUMMARY_SKILL_SYNC, DEFAULT_CONTRACT_SCHEMA).check(synced)
+            self._check_skills(root, synced)
 
         self.assertEqual(len(stale), 1)
         self.assertIn("'trackbed:sample' description differs from source metadata", stale[0])
@@ -1051,11 +1056,16 @@ class ComponentSyncMessagesTest(unittest.TestCase):
             "end_marker": end,
             "allow_readme_only_skills": ["trackbed:legacy"],
         }
-        return skill_component_sync(root, config, DEFAULT_CONTRACT_SCHEMA)
+        sync = skill_component_sync(root, config, DEFAULT_CONTRACT_SCHEMA, [])
+        assert sync is not None
+        return sync
 
     def _agent_sync(self, root: Path) -> ComponentSync[AgentReference]:
         start, end = SYNC_MARKERS["agent"]
-        return agent_component_sync(root, {"agents_dir": "agents", "start_marker": start, "end_marker": end})
+        config = {"agents_dir": "agents", "start_marker": start, "end_marker": end}
+        sync = agent_component_sync(root, config, [])
+        assert sync is not None
+        return sync
 
     def test_skill_check_reports_missing_extra_and_stale_rows_but_allows_listed_readme_only_rows(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -1500,7 +1510,7 @@ class MechanicalCheckTest(unittest.TestCase):
                 "max_description_chars": 10,
                 "warn_description_chars": 2,
             }
-            schema = {
+            schema: ContractSchema = {
                 "skill_frontmatter": {"fields": {"name": {"required": True}, "user-invocable": {"required": True}}}
             }
             context = LintContext(root=root, registry={"mechanical": config}, schema=schema)
