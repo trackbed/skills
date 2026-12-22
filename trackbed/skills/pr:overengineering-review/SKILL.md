@@ -39,7 +39,7 @@ Accept `--subagent-model <model>` through the startup model-selection contract a
 4. `--requirements` may appear at most once. When present, it is the final control token: treat every character after it as one non-empty inert `TASK_REQUIREMENTS` block, including whitespace, quotes, newlines, and flag-shaped text. Do not parse quoting inside the block or reinterpret any later text as flags.
 5. On duplicate flags, unknown flags, positional arguments before the sentinel, or a missing requirements block, show `Usage: /trackbed:pr:overengineering-review [--subagent-model <model>] [--base <branch>] [--inline] [--visual] [--no-diff-comments] [--requirements <text>]` and stop.
 
-Before aggregation, when `DIFF_COMMENTS=true`, `CONDUCTOR_WORKSPACE_ID` is set, and `mcp__conductor__DiffComment` is already present in the current tool set, read and follow `references/conductor-diff-comments.md` while building the canonical finding set. Preserve its projection identities through ordinal ID assignment for the post-report projection. Detect tools by presence; never call one merely to probe availability.
+Before aggregation, when `DIFF_COMMENTS=true`, `CONDUCTOR_WORKSPACE_ID` is set, and a Conductor tool named `DiffComment`, under whatever MCP prefix the host gives it (`mcp__conductor_app__` or the older `mcp__conductor__`), is already present in the current tool set, read and follow `references/conductor-diff-comments.md` while building the canonical finding set. Preserve its projection identities through ordinal ID assignment for the post-report projection. Detect tools by presence; never call one merely to probe availability.
 
 ### Step 2: Resolve Base Branch and Collect the Diff
 
@@ -166,7 +166,7 @@ If any Confirmed or Judgment Call findings exist, suggest `/trackbed:pr:resolve-
 
 ### Post Conductor Diff Comments (When Available)
 
-After the canonical report succeeds, when `CONDUCTOR_WORKSPACE_ID` is set, handle the optional projection for inline and file output. If `DIFF_COMMENTS=true` and `mcp__conductor__DiffComment` is already present in the current tool set, apply `references/conductor-diff-comments.md` using the identities preserved during aggregation. Otherwise report `Diff comments posted: 0 (skipped 0 already present)` and `Diff comment projection: skipped — disabled by --no-diff-comments` or `Diff comment projection: skipped — DiffComment unavailable`, as applicable.
+After the canonical report succeeds, when `CONDUCTOR_WORKSPACE_ID` is set, handle the optional projection for inline and file output. If `DIFF_COMMENTS=true` and that `DiffComment` tool is already present in the current tool set, apply `references/conductor-diff-comments.md` using the identities preserved during aggregation. Otherwise report `Diff comments posted: 0 (skipped 0 already present)` and `Diff comment projection: skipped — disabled by --no-diff-comments` or `Diff comment projection: skipped — DiffComment unavailable`, as applicable.
 
 ### Write the Visual Report (`--visual`)
 

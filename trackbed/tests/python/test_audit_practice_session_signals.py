@@ -195,6 +195,7 @@ class SessionSignalsTests(unittest.TestCase):
             [
                 tool_use("q1", "AskUserQuestion"),
                 tool_use("q2", "mcp__conductor__AskUserQuestion"),
+                tool_use("q3", "mcp__conductor_app__AskUserQuestion"),
                 tool_use("p1", "ExitPlanMode"),
                 tool_use("r1", "Read"),
                 tool_use("g1", "Bash", command="rg -n pattern src"),
@@ -211,7 +212,7 @@ class SessionSignalsTests(unittest.TestCase):
             ]
         )
         summary = self.run_signals()[0]
-        self.assertEqual(summary["alignment"]["questions"], 2)
+        self.assertEqual(summary["alignment"]["questions"], 3)
         self.assertEqual(summary["alignment"]["plan_approvals"], 1)
         self.assertEqual(summary["alignment"]["sessions_with_edits_and_alignment"], 1)
         self.assertEqual(summary["alignment"]["sessions_corrected_without_alignment"], 1)

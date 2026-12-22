@@ -194,7 +194,7 @@ load 'test_helper/common'
     pin "scripts/cloud-launch.py\" detect" "$skill"
     pin "A cloud workspace is one where \`CONDUCTOR_IS_LOCAL\` is \`0\`, and a local workspace one where it is \`1\`." "$skill"
     pin "On \`not_cloud\`, end without mentioning Conductor." "$skill"
-    pin "On \`local\`, continue only when Conductor'"'"'s \`CreateWorkspace\` tool (\`mcp__conductor__CreateWorkspace\`) is already present in the current tool set. Detect it by presence; never call it to probe." "$skill"
+    pin "On \`local\`, continue only when a Conductor tool named \`CreateWorkspace\`, under whatever MCP prefix the host gives it (\`mcp__conductor_app__\` or the older \`mcp__conductor__\`), is already present in the current tool set. Detect it by presence; never call it to probe." "$skill"
     pin "On \`ok\`, or on \`local\` with \`CreateWorkspace\` present, read \`references/cloud-launch.md\` and follow it" "$skill"
     pin "Nothing here runs without the user'"'"'s explicit yes in this run." "$launch"
     pin "Only an explicit yes to this question in this session enables it" "$launch"

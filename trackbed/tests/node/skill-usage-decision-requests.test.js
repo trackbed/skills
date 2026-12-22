@@ -118,7 +118,7 @@ function uses(id, toolId, name, input = {}) {
 
 /** @param {string} id @param {string} toolId @param {string} header @param {string} question @param {string[]} [labels] */
 function asks(id, toolId, header, question, labels = []) {
-  return uses(id, toolId, "mcp__conductor__AskUserQuestion", {
+  return uses(id, toolId, "mcp__conductor_app__AskUserQuestion", {
     questions: [
       { header, question, options: labels.map((label) => ({ label })) },
     ],

@@ -38,7 +38,7 @@ Accept `--subagent-model <model>` through the startup model-selection contract a
 4. `--no-diff-comments` may appear at most once. Set `DIFF_COMMENTS=false` when present and `true` otherwise. `--baseline <path>` may appear at most once and must be followed by a non-flag value. Store it as `BASELINE_PATH`. Require its parent to be an existing real directory that Git ignores (`git check-ignore -q -- <parent>/`), and require the path itself to be absent or a regular non-symlink file; stop otherwise. When the file exists, parse it as the baseline ledger defined in `references/baseline-mining.md`; treat unparseable content as an empty ledger and say so in the report.
 5. Reject duplicate flags, unknown flags, positional arguments, missing values, and invalid thresholds before reading project files, fetching, or launching reviewers. Show: `Usage: /trackbed:pr:convention-review [--subagent-model <model>] [--base <branch>] [--threshold 0-100] [--baseline <path>] [--inline] [--visual] [--no-diff-comments]` and stop.
 
-Before aggregation, when `DIFF_COMMENTS=true`, `CONDUCTOR_WORKSPACE_ID` is set, and `mcp__conductor__DiffComment` is already present in the current tool set, read and follow `references/conductor-diff-comments.md` while building the canonical finding set. Preserve its projection identities through ordinal ID assignment for the post-report projection. Detect tools by presence; never call one merely to probe availability.
+Before aggregation, when `DIFF_COMMENTS=true`, `CONDUCTOR_WORKSPACE_ID` is set, and a Conductor tool named `DiffComment`, under whatever MCP prefix the host gives it (`mcp__conductor_app__` or the older `mcp__conductor__`), is already present in the current tool set, read and follow `references/conductor-diff-comments.md` while building the canonical finding set. Preserve its projection identities through ordinal ID assignment for the post-report projection. Detect tools by presence; never call one merely to probe availability.
 
 ### Step 2: Load the Baseline-Mining Protocol
 
@@ -241,7 +241,7 @@ Otherwise:
 
 ### Post Conductor Diff Comments (When Available)
 
-After the canonical report succeeds, when `CONDUCTOR_WORKSPACE_ID` is set, handle the optional projection for inline and file output. If `DIFF_COMMENTS=true` and `mcp__conductor__DiffComment` is already present in the current tool set, apply `references/conductor-diff-comments.md` using the identities preserved during aggregation. Otherwise report `Diff comments posted: 0 (skipped 0 already present)` and `Diff comment projection: skipped — disabled by --no-diff-comments` or `Diff comment projection: skipped — DiffComment unavailable`, as applicable.
+After the canonical report succeeds, when `CONDUCTOR_WORKSPACE_ID` is set, handle the optional projection for inline and file output. If `DIFF_COMMENTS=true` and that `DiffComment` tool is already present in the current tool set, apply `references/conductor-diff-comments.md` using the identities preserved during aggregation. Otherwise report `Diff comments posted: 0 (skipped 0 already present)` and `Diff comment projection: skipped — disabled by --no-diff-comments` or `Diff comment projection: skipped — DiffComment unavailable`, as applicable.
 
 ### Write the Visual Report (`--visual`)
 

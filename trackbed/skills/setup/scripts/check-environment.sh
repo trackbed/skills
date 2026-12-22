@@ -723,7 +723,7 @@ report_row tool_status "codex" "npm install -g @openai/codex" "codex --version"
 "$render_section" integrations Integrations
 report_row "$render_connector" "Linear" "Connector authentication is not reliably inspectable from shell."
 report_row "$render_connector" "Figma" "Connector authentication is not reliably inspectable from shell."
-report_row "$render_connector" "Conductor MCP" "MCP tool availability is not inspectable from shell; check for mcp__conductor__* tools in the host, such as CreateWorkspace and CreateSession for starting local workspaces and chats."
+report_row "$render_connector" "Conductor MCP" "MCP tool availability is not inspectable from shell; check for mcp__conductor_app__* tools (mcp__conductor__* in older Conductor versions) in the host, such as CreateWorkspace and CreateSession for starting local workspaces and chats."
 
 "$render_section" context Context
 report_row "$render_context" "repoRoot" "Repo root" "$(detect_repo_root)"

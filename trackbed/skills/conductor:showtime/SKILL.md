@@ -29,7 +29,7 @@ The helper uses `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py` for bounde
 
 ## Step 1: Check the Host and Read the Arguments
 
-This skill needs Conductor's `ListWorkspaces`, `ListSessions`, `ListSessionMessages`, and `SendSessionMessage` tools, each named `mcp__conductor__<Name>`. Detect a tool by its presence and never call one to probe. A tool the host lists by name and loads on demand is present: load it before its first call. When one of the four is missing, say that showtime runs only in a local Conductor workspace, and stop.
+This skill needs Conductor's `ListWorkspaces`, `ListSessions`, `ListSessionMessages`, and `SendSessionMessage` tools, under whatever MCP prefix the host gives them (`mcp__conductor_app__` or the older `mcp__conductor__`). Detect a tool by its presence and never call one to probe. A tool the host lists by name and loads on demand is present: load it before its first call. When one of the four is missing, say that showtime runs only in a local Conductor workspace, and stop.
 
 Parse `$ARGUMENTS`:
 

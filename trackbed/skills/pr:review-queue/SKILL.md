@@ -132,7 +132,7 @@ When a tool for the repository's tracker is available, such as Linear's `get_iss
 
 ## Step 5: Find Each PR's Conductor Workspace
 
-Run this step only when Conductor's `ListWorkspaces` and `ListSessions` tools (`mcp__conductor__ListWorkspaces`, `mcp__conductor__ListSessions`) are already in the tool set. Detect them by presence; never call one to probe. A tool the host lists by name and loads on demand is present: load it. Without them, skip Steps 5 and 7, leave the `Workspace` column out of the report, and do not mention Conductor.
+Run this step only when Conductor's `ListWorkspaces` and `ListSessions` tools, under whatever MCP prefix the host gives them (`mcp__conductor_app__` or the older `mcp__conductor__`), are already in the tool set. Detect them by presence; never call one to probe. A tool the host lists by name and loads on demand is present: load it. Without them, skip Steps 5 and 7, leave the `Workspace` column out of the report, and do not mention Conductor.
 
 Read `references/conductor.md` and follow its "Find Workspaces and Reviews" section. It matches each PR that waits on you to the local workspaces and chats that review it, and says where each review stands.
 
@@ -167,6 +167,6 @@ Read `references/conductor.md` and follow its "Find Workspaces and Reviews" sect
 
 ## Step 7: Offer to Start Reviews in Conductor
 
-Run this step only when Step 5 ran and Conductor's `CreateWorkspace` tool (`mcp__conductor__CreateWorkspace`) is also in the tool set. Follow the "Start Reviews" section of `references/conductor.md`. It ends the report with one offer to review the PRs that have no workspace yet, each in its own new workspace whose first message runs `trackbed:pr:github-review`, and it starts only the PRs the user then confirms.
+Run this step only when Step 5 ran and Conductor's `CreateWorkspace` tool, under either prefix, is also in the tool set. Follow the "Start Reviews" section of `references/conductor.md`. It ends the report with one offer to review the PRs that have no workspace yet, each in its own new workspace whose first message runs `trackbed:pr:github-review`, and it starts only the PRs the user then confirms.
 
 When this step makes no offer, close by offering `/trackbed:pr:github-review <PR URL>` for the PR the user wants to review next.

@@ -18,7 +18,7 @@ Check each candidate from the repository root (skip `.context/` altogether if it
 
 **Fetching from GitHub** (treated as **external reviews**): use the GitHub source contract in Step 1.
 
-**Fetching from Conductor** (treated as **external reviews**): when `CONDUCTOR_WORKSPACE_ID` is set and `mcp__conductor__GetDiffComments` is present, detect the tool by presence without probing it, then apply the Conductor source contract in Step 1. Use the runtime-exposed schema instead of hard-coding tool parameters.
+**Fetching from Conductor** (treated as **external reviews**): when `CONDUCTOR_WORKSPACE_ID` is set and a Conductor tool named `GetDiffComments`, under whatever MCP prefix the host gives it (`mcp__conductor_app__` or the older `mcp__conductor__`), is present, detect the tool by presence without probing it, then apply the Conductor source contract in Step 1. Use the runtime-exposed schema instead of hard-coding tool parameters.
 
 **By source mode:**
 

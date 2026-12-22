@@ -290,7 +290,7 @@ Otherwise:
 
 12b. **Post Conductor diff comments (when available)**
 
-Run this step after standard output and after Team Mode returns its final aggregated summary. When `DIFF_COMMENTS=true`, `CONDUCTOR_WORKSPACE_ID` is set, and `mcp__conductor__DiffComment` is present in the current tool set, read and follow `Conductor diff comments` in `references/output-template.md`. Detect tools by presence; never call one merely to probe availability. Use the runtime-exposed schema rather than hard-coding tool parameters.
+Run this step after standard output and after Team Mode returns its final aggregated summary. When `DIFF_COMMENTS=true`, `CONDUCTOR_WORKSPACE_ID` is set, and a Conductor tool named `DiffComment`, under whatever MCP prefix the host gives it (`mcp__conductor_app__` or the older `mcp__conductor__`), is present in the current tool set, read and follow `Conductor diff comments` in `references/output-template.md`. Detect tools by presence; never call one merely to probe availability. Use the runtime-exposed schema rather than hard-coding tool parameters.
 
 Project only from the canonical aggregated summary. Conductor comments are never a findings source of truth, and this step must never post to GitHub. Missing optional tools or an incompatible host schema leave the report/inline result valid and unchanged.
 
