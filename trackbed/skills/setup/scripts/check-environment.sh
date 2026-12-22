@@ -24,24 +24,29 @@ source "$PLUGIN_ROOT/scripts/lib/shell-helpers.sh"
 source "$PLUGIN_ROOT/scripts/lib/trackbed-paths.sh"
 
 OUTPUT_FORMAT="text"
+REQUIRED_ONLY=false
 
 # Avoid here-documents and here-strings in this script: bash before 5.1 backs
 # them with a temp file, which a sandbox that blocks writes refuses.
 usage() {
   printf '%s\n' \
-    'Usage: check-environment.sh [--json] [--help]' \
+    'Usage: check-environment.sh [--json] [--required] [--help]' \
     '' \
     'Runs a read-only health check for common trackbed workflow dependencies.' \
     '' \
     'Options:' \
-    '  --json   Print machine-readable JSON' \
-    '  --help   Show this help'
+    '  --json      Print machine-readable JSON' \
+    '  --required  Check only the required tools' \
+    '  --help      Show this help'
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --json)
       OUTPUT_FORMAT="json"
+      ;;
+    --required)
+      REQUIRED_ONLY=true
       ;;
     --help | -h)
       usage
@@ -89,6 +94,7 @@ tool_status() {
   local minimum_version="${4:-}"
   local version_probe_cmd="${5:-}"
   local label="${6:-$name}"
+  local impact="${7:-}"
   local status="missing"
   local path=""
   local version=""
@@ -102,10 +108,10 @@ tool_status() {
     else
       version=$("$name" --version 2> /dev/null | head -1 || true)
     fi
-    if [ -n "$minimum_version" ]; then
-      if [ -z "$version_probe_cmd" ] || ! probed_version=$(sh -c "$version_probe_cmd" 2> /dev/null); then
-        status="error"
-      elif version_at_least "$probed_version" "$minimum_version"; then
+    if [ -n "$version_probe_cmd" ] && ! probed_version=$(sh -c "$version_probe_cmd" 2> /dev/null); then
+      status="error"
+    elif [ -n "$minimum_version" ]; then
+      if version_at_least "$probed_version" "$minimum_version"; then
         status="ok"
       else
         comparison_status=$?
@@ -118,22 +124,23 @@ tool_status() {
     fi
   fi
 
-  "$render_tool" "$label" "$status" "$path" "$version" "$install"
+  "$render_tool" "$label" "$status" "$path" "$version" "$install" "$impact"
 }
 
 json_tool() {
-  local name="$1" status="$2" path="$3" version="$4" install="$5"
+  local name="$1" status="$2" path="$3" version="$4" install="$5" impact="$6"
 
-  printf '{"name":"%s","status":"%s","path":"%s","version":"%s","install":"%s"}' \
+  printf '{"name":"%s","status":"%s","path":"%s","version":"%s","install":"%s","impact":"%s"}' \
     "$(json_escape "$name")" \
     "$status" \
     "$(json_escape "$path")" \
     "$(json_escape "$version")" \
-    "$(json_escape "$install")"
+    "$(json_escape "$install")" \
+    "$(json_escape "$impact")"
 }
 
 text_tool() {
-  local name="$1" status="$2" path="$3" version="$4" install="$5"
+  local name="$1" status="$2" path="$3" version="$4" install="$5" impact="$6"
 
   if [ "$status" = "ok" ]; then
     if [ -n "$version" ]; then
@@ -147,6 +154,9 @@ text_tool() {
     printf '[error]    %-14s %s (%s); runtime probe failed; repair: %s\n' "$name" "$path" "$version" "$install"
   else
     printf '[missing] %-14s install: %s\n' "$name" "$install"
+  fi
+  if [ "$status" != "ok" ] && [ -n "$impact" ]; then
+    printf '          Without it, %s.\n' "$impact"
   fi
 }
 
@@ -698,14 +708,25 @@ else
   printf 'trackbed setup health check\n'
 fi
 
-python_version_probe="python3 -c 'import sys; print(f\"{sys.version_info.major}.{sys.version_info.minor}\")'"
+# The tool-check hook runs this probe at session start. Isolated mode keeps
+# PYTHONPATH from loading Python files out of the workspace.
+python_version_probe="python3 -I -S -B -c 'import sys; print(f\"{sys.version_info.major}.{sys.version_info.minor}\")'"
 
+# The tool-check hook reads this section through --required --json. The last
+# argument completes "Without it, ...".
 "$render_section" required Required
-report_row tool_status "bash" "Install Bash (Git Bash on Windows)" "bash --version"
-report_row tool_status "git" "Install Xcode Command Line Tools or git" "git --version"
-report_row tool_status "jq" "brew install jq (macOS) or apt install jq (Linux)" "jq --version"
-report_row tool_status "python3" "Install Python 3.8+ for hooks" "python3 --version" "3.8" "$python_version_probe"
-report_row tool_status "node" "Install Node.js 20+; the skill-usage-stats and conductor-slash-command hooks do nothing without it" "node --version" "20" "node -p 'process.versions.node'"
+report_row tool_status "bash" "Install Bash (Git Bash on Windows)" "bash --version" "" "bash --version" "" "hooks and most helper scripts cannot run"
+report_row tool_status "git" "Install Xcode Command Line Tools or git" "git --version" "" "git --version" "" "commit, review, and Pull Request skills cannot run"
+report_row tool_status "jq" "brew install jq (macOS) or apt install jq (Linux)" "jq --version" "" "jq --version" "" "workflow scripts that read JSON fail"
+report_row tool_status "python3" "Install Python 3.8+ for hooks" "python3 --version" "3.8" "$python_version_probe" "" "the safety hooks block every Bash command and the other hooks do nothing"
+report_row tool_status "node" "Install Node.js 20+: brew install node (macOS) or https://nodejs.org (Linux)" "node --version" "20" "node -p 'process.versions.node'" "" "code review cannot record that it completed, skill usage is not recorded, and a /trackbed command that starts a Conductor chat may not run"
+
+if [ "$REQUIRED_ONLY" = true ]; then
+  if [ "$OUTPUT_FORMAT" = "json" ]; then
+    printf ']}\n'
+  fi
+  exit 0
+fi
 
 "$render_section" recommended Recommended
 report_row tool_status "python3" "Install Python 3.10+ for helpers that require it" "python3 --version" "3.10" "$python_version_probe" "Python helpers"

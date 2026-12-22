@@ -110,12 +110,13 @@ def read_state(state_file: str) -> tuple[int, str, str]:
     )
 
 
-def write_state(state_file: str, checked_at: int, latest: str, seen: str) -> None:
+def write_json_state(state_file: str, state: dict[str, object]) -> None:
+    """Replace the state file in one step. A write failure keeps the old file and is ignored."""
     temporary = f"{state_file}.{os.getpid()}"
     try:
         os.makedirs(os.path.dirname(state_file) or ".", exist_ok=True)
         with open(temporary, "w", encoding="utf-8") as handle:
-            json.dump({"checkedAt": checked_at, "latestVersion": latest, "seenVersion": seen}, handle)
+            json.dump(state, handle)
             handle.write("\n")
         os.replace(temporary, state_file)
     except OSError:
@@ -221,7 +222,7 @@ def check_for_updates(root: str, host: str, installed: str, state_file: str) -> 
                     f"{update_hint} Changelog: {CHANGELOG_URL}"
                 )
 
-    write_state(state_file, checked_at, latest, seen)
+    write_json_state(state_file, {"checkedAt": checked_at, "latestVersion": latest, "seenVersion": seen})
     if not messages:
         return EMPTY_RESPONSE
     return json.dumps({"systemMessage": "\n".join(messages)}, ensure_ascii=False, separators=(",", ":"))

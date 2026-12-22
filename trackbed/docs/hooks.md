@@ -1,6 +1,6 @@
 # Hook Reference
 
-Hooks run on their own around the host's work: before a shell command, after a file edit, when a session starts. The [hook table](../../README.md#hooks) lists all seven with the event each one listens to. This page covers how to switch a hook off and what each one does in detail.
+Hooks run on their own around the host's work: before a shell command, after a file edit, when a session starts. The [hook table](../../README.md#hooks) lists all eight with the event each one listens to. This page covers how to switch a hook off and what each one does in detail.
 
 | Hook | What it does for you |
 | --- | --- |
@@ -8,6 +8,7 @@ Hooks run on their own around the host's work: before a shell command, after a f
 | [`confirm-review-responses`](#confirm-review-responses) | Blocks commits that include protected review artifacts. |
 | [`guard-pr-create`](#guard-pr-create) | Keeps a `--ship` run from opening its Pull Request outside `trackbed:pr:create`. |
 | [`auto-format`](#auto-format) | Formats a file after the agent edits it, with your project's formatter. |
+| [`tool-check`](#tool-check) | Warns you when a tool the plugin requires is missing or too old. |
 | [`update-check`](#update-check) | Tells you when a newer plugin version is out. |
 | [`skill-usage-stats`](#skill-usage-stats) | Records which skills you use, locally. |
 | [`conductor-slash-command`](#conductor-slash-command) | Runs a `/trackbed:*` command you type at the start of a new Conductor chat. |
@@ -190,6 +191,25 @@ The hook automatically skips:
 - **Source maps**: `*.map`
 - **Minified files**: `*.min.js`, `*.min.css`
 
+## tool-check
+
+`tool-check` warns you when a tool from the `Required` section of `/trackbed:setup` is missing, too old, or does not run. The warning names the tool, what does not work without it, and how to install it. The hook never installs anything, and it says nothing when every tool works.
+
+It runs when a new session starts, not on resume, `/clear`, or compaction. It checks at most once a day for each set of tool locations, so the warning appears in one chat a day until the tool works. An app that finds the tools in other places gets its own check, so a session that has every tool does not hide the warning in an app that lacks one. The hook runs `skills/setup/scripts/check-environment.sh --required --json`, so both use the same tools, minimum versions, and wording.
+
+How the warning reaches you depends on the host:
+
+- **Claude Code and Codex** receive it as the hook's `systemMessage`, which they show to you. It does not enter the model's context.
+- **Conductor** does not display hook messages. When `CONDUCTOR_WORKSPACE_PATH` is set, the hook also adds context that asks the model to end its reply with the warning, and not to install the tool unless you ask.
+
+The hook sees the `PATH` of the app that started the session. If a tool works in your terminal but the hook reports it missing, add its directory to that app's `PATH`.
+
+The time and tool locations of each check from the last day are stored in `${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/tool-check.json`; set `TRACKBED_TOOL_CHECK_FILE` to override the path. To check again before the day is over, delete that file and start a new session, or run `/trackbed:setup`. Turn the hook off with `/trackbed:hooks:toggle tool-check disable`.
+
+The hook returns `{}` when Python, Bash, or file locking is unavailable, when the state path cannot be resolved, or when the check fails or takes longer than five seconds. A failed check is not retried until the next day. Without Python, the safety hooks report the problem instead, because they block Bash commands.
+
+See [the decision record](decisions/2026-12-22-session-start-tool-check.md) for the alternatives.
+
 ## update-check
 
 `update-check` runs when a new session starts: it is registered on `SessionStart` with the `startup` matcher, so resuming, `/clear`, and compaction do not run it. It can show two notices. Both arrive as the hook's `systemMessage`, which the host shows to you; the hook prints no plain stdout or `additionalContext`, which would go into the model's context:
@@ -213,7 +233,7 @@ The fetch is one HTTPS request a day per state file. It sends nothing beyond wha
 
 The hook returns `{}` if Python or file locking is unavailable, the state path cannot be resolved, or the installed manifest lacks a release version. Malformed state is treated as a first run. A failed remote check or missing `curl` suppresses the availability notice while the local installed-version check can still run.
 
-The check runs synchronously because Claude Code never shows a background (`async`) hook's `systemMessage` to the user; it goes to the model on the next turn instead. Claude Code lets you type while `SessionStart` hooks run, but its first response waits for them, which is why the fetch has a two-second limit and runs at most once a day. Agent SDK clients, which may include Conductor, can receive the message as an informational event, and whether it is displayed depends on the client.
+The check runs synchronously because Claude Code never shows a background (`async`) hook's `systemMessage` to the user; it goes to the model on the next turn instead. Claude Code lets you type while `SessionStart` hooks run, but its first response waits for them, which is why the fetch has a two-second limit and runs at most once a day. Agent SDK clients decide whether to display it. Conductor 0.107.1 does not, so update notices are not visible there.
 
 Claude Code's own auto-update is off by default for this marketplace. Turning it on under `/plugin` → Marketplaces → `trackbed` makes the available-version notice rare, because Claude Code then updates the plugin in the background and shows its own `Plugin updated` message. Codex has no auto-update; it shows `systemMessage` as a warning and asks you to review and trust a new or changed plugin hook before it runs.
 

@@ -244,6 +244,7 @@
       "trackbed/hooks/skill-usage-stats.sh": [
         "trackbed/tests/skill-usage-stats.bats"
       ],
+      "trackbed/hooks/tool-check.sh": ["trackbed/tests/tool-check.bats"],
       "trackbed/hooks/update-check.sh": ["trackbed/tests/update-check.bats"],
       "trackbed/scripts/benchmark-hook-overhead.sh": [
         "trackbed/tests/benchmark-hook-overhead.bats"
