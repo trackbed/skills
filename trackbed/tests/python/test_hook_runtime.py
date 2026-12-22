@@ -291,8 +291,7 @@ class UnreadableCommitTest(unittest.TestCase):
             input=json.dumps(payload),
             cwd=str(cwd or self.repo),
             env=dict(self.environment(), **env),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             text=True,
             check=False,
         )
@@ -393,7 +392,7 @@ class UnreadableCommitTest(unittest.TestCase):
         self.assert_blocked(
             f'cd {other} && git add "$F" && {self.COMMIT}',
             f'cd ../other/nested && git add "$F" && {self.COMMIT}',
-            f'git -C ../other add "$F" && git -C ../other commit -m test',
+            'git -C ../other add "$F" && git -C ../other commit -m test',
             f'(cd ../other; git add "$F"; {self.COMMIT})',
             f'cd "$DIR" && git add "$F" && {self.COMMIT}',
             f'cd - && git add "$F" && {self.COMMIT}',
