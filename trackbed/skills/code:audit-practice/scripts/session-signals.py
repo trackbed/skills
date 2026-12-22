@@ -24,8 +24,8 @@ import statistics
 import sys
 import time
 from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
-from typing import Callable, DefaultDict, Dict, Iterable, List, Optional, Sequence, Set
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 
@@ -53,10 +53,10 @@ class SessionStats:
         self.platform = platform
         self.cwd = self.first_ts = self.last_ts = ""
         self.counts: Counter[str] = Counter()
-        self.tallies: DefaultDict[str, Counter[str]] = defaultdict(Counter)
+        self.tallies: defaultdict[str, Counter[str]] = defaultdict(Counter)
         self.tool_max: Counter[str] = Counter()
-        self.thinking_ms: List[float] = []
-        self.first_prompt_chars: Optional[int] = None
+        self.thinking_ms: list[float] = []
+        self.first_prompt_chars: int | None = None
         self.aligned_by_skill = False
         self.explore_before_first_edit = self.sequence = 0
         self.last_edit_at = self.last_check_at = -1
@@ -157,8 +157,8 @@ def under_prefix(cwd: str, prefixes: Sequence[str]) -> bool:
 
 def parse_claude(lines: Iterable[str], diagnostics: TranscriptDiagnostics) -> SessionStats:
     session = SessionStats("claude")
-    output_keys: Dict[str, str] = {}
-    seen_requests: Set[str] = set()
+    output_keys: dict[str, str] = {}
+    seen_requests: set[str] = set()
     for _, record in iter_events(lines, diagnostics, "claude"):
         kind = record.get("type")
         if kind not in ("user", "assistant") or record.get("isSidechain") is True:
@@ -222,10 +222,10 @@ def parse_claude(lines: Iterable[str], diagnostics: TranscriptDiagnostics) -> Se
 
 
 def parse_codex(
-    lines: Iterable[str], diagnostics: TranscriptDiagnostics, stats: Dict[str, int], prefixes: Sequence[str]
-) -> Optional[SessionStats]:
+    lines: Iterable[str], diagnostics: TranscriptDiagnostics, stats: dict[str, int], prefixes: Sequence[str]
+) -> SessionStats | None:
     session = SessionStats("codex")
-    output_keys: Dict[str, str] = {}
+    output_keys: dict[str, str] = {}
     for index, (_, record) in enumerate(iter_events(lines, diagnostics, "codex")):
         payload = message_payload(record, "codex", strict=False)
         kind, item = record.get("type"), payload.get("type")
@@ -264,7 +264,7 @@ def parse_codex(
     return session
 
 
-def median(values: Sequence[float]) -> Optional[float]:
+def median(values: Sequence[float]) -> float | None:
     return round(statistics.median(values), 1) if values else None
 
 
@@ -272,10 +272,10 @@ def top(counter: Counter[str], limit: int) -> JsonObject:
     return dict(counter.most_common(limit))
 
 
-def summarize(sessions: List[SessionStats], args: argparse.Namespace, stats: Dict[str, int]) -> JsonObject:
+def summarize(sessions: list[SessionStats], args: argparse.Namespace, stats: dict[str, int]) -> JsonObject:
     changed = [s for s in sessions if s.counts["edits"]]
     asked = [s.counts["questions"] for s in sessions if s.counts["questions"]]
-    tally: DefaultDict[str, Counter[str]] = defaultdict(Counter)
+    tally: defaultdict[str, Counter[str]] = defaultdict(Counter)
     tool_max: Counter[str] = Counter()
     for session in sessions:
         for name, counter in session.tallies.items():
@@ -371,9 +371,9 @@ def bounded_int(low: int, high: int) -> Callable[[str], int]:
     return parse
 
 
-def normalize_prefixes(raw: Sequence[str]) -> List[str]:
+def normalize_prefixes(raw: Sequence[str]) -> list[str]:
     """Absolute and symlink-resolved forms of each prefix, without trailing slashes."""
-    prefixes: List[str] = []
+    prefixes: list[str] = []
     for value in raw:
         absolute = os.path.abspath(os.path.expanduser(value))
         for form in (absolute, os.path.realpath(absolute)):
@@ -383,7 +383,7 @@ def normalize_prefixes(raw: Sequence[str]) -> List[str]:
     return prefixes
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Summarize recent agent sessions as aggregate practice signals.")
     parser.add_argument("--cwd-prefix", action="append", required=True, help="repository or worktree path; repeatable")
     parser.add_argument("--days", type=bounded_int(1, 365), default=30)
@@ -395,7 +395,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     keys = ("files_considered", "unreadable_files", "unparsed_lines", "skipped_subagent_threads")
     stats = dict.fromkeys((*keys, "sessions_outside_prefix"), 0)
-    sessions: List[SessionStats] = []
+    sessions: list[SessionStats] = []
     cutoff = time.time() - args.days * 86400
     diagnostics = TranscriptDiagnostics()
     for _, platform, path in discover(
@@ -407,7 +407,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         try:
             with path.open(encoding="utf-8", errors="replace") as lines:
                 if platform == "claude":
-                    session: Optional[SessionStats] = parse_claude(lines, diagnostics)
+                    session: SessionStats | None = parse_claude(lines, diagnostics)
                 else:
                     session = parse_codex(lines, diagnostics, stats, args.cwd_prefix)
         except OSError:

@@ -7,11 +7,12 @@ the person enters, sends it back, and shows the submission result.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
+from inline_page import csp_meta_tag, csp_policy, json_script
+from inline_page import escape_html as esc
 from interview_ui_figures import inline, render_figures
 from interview_ui_round import InterviewRound, Progress
-from inline_page import csp_meta_tag, csp_policy, escape_html as esc, json_script
 
 LIVE = "live"
 OFFLINE = "offline"
@@ -64,15 +65,18 @@ def _choice(question: dict[str, Any], name: str) -> str:
             f'<textarea id="{ident}-text" rows="2" maxlength="2000" data-other-text></textarea></div></div>'
         )
     hint = '<p class="ti-help">Choose every one that applies.</p>' if question["multiple"] else ""
-    return f'<fieldset class="ti-options"><legend class="ti-sr">{inline(question["title"])}</legend>{options}</fieldset>{hint}'
+    legend = f'<legend class="ti-sr">{inline(question["title"])}</legend>'
+    return f'<fieldset class="ti-options">{legend}{options}</fieldset>{hint}'
 
 
 def _rank(question: dict[str, Any], name: str) -> str:
     items = "".join(
         f'<li data-item="{esc(item["id"])}"><span class="ti-place" data-place>{index}</span>'
         f'<span class="ti-item-text">{_described(item)}</span><span class="ti-moves">'
-        f'<button type="button" class="ti-icon" data-move="-1" aria-label="Move {esc(item["label"])} up">&uarr;</button>'
-        f'<button type="button" class="ti-icon" data-move="1" aria-label="Move {esc(item["label"])} down">&darr;</button>'
+        f'<button type="button" class="ti-icon" data-move="-1" aria-label="Move {esc(item["label"])} '
+        'up">&uarr;</button>'
+        f'<button type="button" class="ti-icon" data-move="1" aria-label="Move {esc(item["label"])} '
+        'down">&darr;</button>'
         "</span></li>"
         for index, item in enumerate(question["items"], 1)
     )
@@ -112,7 +116,8 @@ def _allocate(question: dict[str, Any], name: str) -> str:
         label = esc(item["label"])
         items += (
             f'<li data-item="{esc(item["id"])}"><label for="{ident}">{_described(item)}</label>'
-            f'<span class="ti-amount"><button type="button" class="ti-icon" data-step="-1" aria-label="Less for {label}">'
+            '<span class="ti-amount"><button type="button" class="ti-icon" data-step="-1" aria-label="Less '
+            f'for {label}">'
             f'&minus;</button><input type="number" id="{ident}" min="0" max="{question["total"]}" '
             f'step="{question["step"]}" value="0" inputmode="numeric" data-amount>'
             f'<button type="button" class="ti-icon" data-step="1" aria-label="More for {label}">+</button></span>'
@@ -120,7 +125,8 @@ def _allocate(question: dict[str, Any], name: str) -> str:
         )
     return (
         f'<p class="ti-left" data-left role="status"></p><ul class="ti-allocate">{items}</ul>'
-        f'<p class="ti-help">Spread {question["total"]} {esc(question["unit"])} across these. More means it matters more.</p>'
+        f'<p class="ti-help">Spread {question["total"]} {esc(question["unit"])} across these. More means it '
+        "matters more.</p>"
     )
 
 
@@ -229,7 +235,7 @@ def render_question(question: dict[str, Any], number: int) -> str:
     )
 
 
-def _progress(progress: Optional[Progress]) -> str:
+def _progress(progress: Progress | None) -> str:
     if progress is None:
         return ""
     target = progress["target"]
@@ -349,7 +355,8 @@ def render_page(
         '<p class="ti-count" data-count></p>'
         f'<p class="ti-actions"><button type="submit" class="ti-button ti-primary" data-send>{send}</button>{copy}</p>'
         f'<p class="ti-help" data-send-help>{how}</p>'
-        '<div class="ti-own" data-copy-box hidden><label for="ti-copy-text">Copy this and paste it into the chat</label>'
+        '<div class="ti-own" data-copy-box hidden><label for="ti-copy-text">Copy this and paste it into the '
+        "chat</label>"
         '<textarea id="ti-copy-text" rows="6" readonly data-copy-text></textarea></div>'
         "</section></form></div>\n"
         '<div class="ti-after" data-view="sent" hidden><h1 tabindex="-1">Answers sent</h1>'

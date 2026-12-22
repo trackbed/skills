@@ -10,7 +10,7 @@ import math
 import re
 import sys
 from pathlib import Path
-from typing import Any, Optional, Protocol
+from typing import Any, Protocol
 
 from decisions_model import Evidence
 
@@ -39,7 +39,7 @@ class Collector(Protocol):
     def unknown_keys(self, raw: dict[str, Any], allowed: tuple[str, ...], where: str) -> None: ...
 
 
-def read_evidence(reader: Collector, raw: Any, where: str) -> Optional[Evidence]:
+def read_evidence(reader: Collector, raw: Any, where: str) -> Evidence | None:
     if not isinstance(raw, dict):
         reader.problem(where, "must be an object")
         return None
@@ -157,7 +157,8 @@ def read_chart(reader: Collector, raw: dict[str, Any], evidence: Evidence, where
     if isinstance(raw.get("rows"), list) and not MIN_BARS <= len(rows) <= MAX_BARS:
         reader.problem(
             f"{where}.rows",
-            f"needs {MIN_BARS} to {MAX_BARS} bars; state a single number in a sentence, and put a longer list in a table",
+            f"needs {MIN_BARS} to {MAX_BARS} bars; state a single number in a sentence, and put a longer list "
+            "in a table",
         )
     if evidence.bars and not any(value > 0 for _, value, _ in evidence.bars):
         reader.problem(f"{where}.rows", "has no value above zero, so there is nothing to draw")

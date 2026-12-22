@@ -23,7 +23,6 @@ from json_values import (  # noqa: E402
 )
 from review_threads import classify_thread, login  # noqa: E402
 
-
 GROUP_WORKING = "working"
 GROUP_NEEDS_ME = "needs_me"
 GROUP_NUDGE = "nudge"

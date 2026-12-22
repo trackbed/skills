@@ -16,9 +16,10 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Iterable, Sequence
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, cast
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from atomic_write import atomic_write  # noqa: E402
@@ -66,7 +67,7 @@ def sha256_file(path: Path) -> str:
     return sha256_bytes(path.read_bytes())
 
 
-def git_bytes(repo: Path, args: Sequence[str], check: bool = True, *, env: Optional[Dict[str, str]] = None) -> bytes:
+def git_bytes(repo: Path, args: Sequence[str], check: bool = True, *, env: dict[str, str] | None = None) -> bytes:
     result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=False, env=env)
     if check and result.returncode != 0:
         detail = result.stderr.decode("utf-8", "replace").strip()
@@ -74,11 +75,11 @@ def git_bytes(repo: Path, args: Sequence[str], check: bool = True, *, env: Optio
     return result.stdout
 
 
-def git(repo: Path, args: Sequence[str], check: bool = True, *, env: Optional[Dict[str, str]] = None) -> str:
+def git(repo: Path, args: Sequence[str], check: bool = True, *, env: dict[str, str] | None = None) -> str:
     return git_bytes(repo, args, check, env=env).decode("utf-8", "replace")
 
 
-def worktree_files(repo: Path) -> Set[str]:
+def worktree_files(repo: Path) -> set[str]:
     """Include checked-in files and repository-local instructions Claude loads even when ignored."""
     listed = git(repo, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
     local = git(
@@ -88,7 +89,7 @@ def worktree_files(repo: Path) -> Set[str]:
     return set(filter(None, (listed + local).split("\0")))
 
 
-def frontmatter_value(source: Path, key: str) -> Optional[str]:
+def frontmatter_value(source: Path, key: str) -> str | None:
     """Read the value on a top-level frontmatter key, including an empty value before a block list."""
     with source.open(encoding="utf-8-sig", errors="replace") as handle:
         if handle.readline().strip() != "---":
@@ -103,7 +104,7 @@ def frontmatter_value(source: Path, key: str) -> Optional[str]:
     return None
 
 
-def read_object(path: Path) -> Dict[str, Any]:
+def read_object(path: Path) -> dict[str, Any]:
     data = read_json(path)
     if not isinstance(data, dict):
         raise PlanError(f"{path} must hold a JSON object")
@@ -121,7 +122,7 @@ def matches_text(path: str, entry: str) -> bool:
     return path == entry
 
 
-def text_tier(path: str, text_under_test: Dict[str, str]) -> Optional[str]:
+def text_tier(path: str, text_under_test: dict[str, str]) -> str | None:
     if path in text_under_test:
         return text_under_test[path]
     for entry, tier in text_under_test.items():
@@ -149,9 +150,9 @@ def contained_path(root: Path, relative: str) -> Path:
     return target
 
 
-def instruction_imports(root: Path, files: Set[str], roots: Set[str]) -> Set[str]:
+def instruction_imports(root: Path, files: set[str], roots: set[str]) -> set[str]:
     pending = list(roots & files)
-    imported: Set[str] = set()
+    imported: set[str] = set()
     while pending:
         current = pending.pop()
         source = root / current
@@ -165,7 +166,7 @@ def instruction_imports(root: Path, files: Set[str], roots: Set[str]) -> Set[str
     return imported
 
 
-def money(value: Any) -> Optional[Decimal]:
+def money(value: Any) -> Decimal | None:
     if not isinstance(value, (int, float, str)) or isinstance(value, bool):
         return None
     try:
@@ -176,27 +177,27 @@ def money(value: Any) -> Optional[Decimal]:
 
 
 class Plan:
-    def __init__(self, eval_dir: Path, data: Dict[str, Any]):
+    def __init__(self, eval_dir: Path, data: dict[str, Any]):
         self.eval_dir = eval_dir
         self.data = data
 
     @property
-    def text_under_test(self) -> Dict[str, str]:
-        return cast(Dict[str, str], self.data["text_under_test"])
+    def text_under_test(self) -> dict[str, str]:
+        return cast(dict[str, str], self.data["text_under_test"])
 
     @property
-    def conditions(self) -> Dict[str, Dict[str, Any]]:
-        return cast(Dict[str, Dict[str, Any]], self.data["conditions"])
+    def conditions(self) -> dict[str, dict[str, Any]]:
+        return cast(dict[str, dict[str, Any]], self.data["conditions"])
 
     @property
-    def tasks(self) -> List[Dict[str, Any]]:
-        return cast(List[Dict[str, Any]], self.data["tasks"])
+    def tasks(self) -> list[dict[str, Any]]:
+        return cast(list[dict[str, Any]], self.data["tasks"])
 
     @property
     def replicates(self) -> int:
         return int(self.data["replicates"])
 
-    def task(self, task_id: str) -> Dict[str, Any]:
+    def task(self, task_id: str) -> dict[str, Any]:
         for task in self.tasks:
             if task["id"] == task_id:
                 return task
@@ -208,7 +209,7 @@ class Plan:
             fail(f"plan path escapes the eval directory: {relative}")
         return resolved
 
-    def rubric_criteria(self) -> Dict[str, Decimal]:
+    def rubric_criteria(self) -> dict[str, Decimal]:
         entries = RUBRIC_ENTRY.findall(self.path(self.data["rubric"]).read_text(encoding="utf-8"))
         criteria = {name: Decimal(points) for name, points in entries}
         require(bool(criteria) and len(criteria) == len(entries), "rubric must list unique criterion IDs and points")
@@ -216,7 +217,7 @@ class Plan:
         require(sum(criteria.values()) == money(self.data["rubric_points"]), "rubric points must sum to rubric_points")
         return criteria
 
-    def named_files(self) -> List[str]:
+    def named_files(self) -> list[str]:
         names = [self.data["rubric"]]
         for task in self.tasks:
             names.append(task["prompt"])
@@ -288,7 +289,8 @@ def validate(plan: Plan) -> None:
             command = probe.get("cmd")
             require(
                 isinstance(command, list) and bool(command) and all(isinstance(part, str) and part for part in command),
-                f'probe {probe.get("name")}: cmd must be a non-empty list of arguments; wrap shell syntax as ["sh", "-c", "..."]',
+                f"probe {probe.get('name')}: cmd must be a non-empty list of arguments; wrap shell syntax as "
+                '["sh", "-c", "..."]',
             )
             require(float(probe.get("points", 0)) > 0, f"probe {probe.get('name')} needs positive points")
             for target in probe.get("files", {}):
@@ -306,7 +308,7 @@ def validate(plan: Plan) -> None:
     require(rule.get("scope") == "every-task", "prune_rule.scope must be `every-task`")
     comparisons = rule.get("comparisons") or []
     require(bool(comparisons), "prune_rule.comparisons is empty")
-    chain: List[str] = []
+    chain: list[str] = []
     for pair in comparisons:
         require(len(pair) == 2 and all(name in plan.conditions for name in pair), f"bad comparison: {pair}")
         if chain:
@@ -345,7 +347,7 @@ def resolve_commit(repo: Path, ref: str) -> str:
     return git(repo, ["rev-parse", "--verify", f"{ref}^{{commit}}"]).strip()
 
 
-def overlay_files(repo: Path, overlay: str, text_under_test: Dict[str, str]) -> Dict[str, bytes]:
+def overlay_files(repo: Path, overlay: str, text_under_test: dict[str, str]) -> dict[str, bytes]:
     """Text-under-test files and contents, from the working tree or a commit."""
     if overlay == WORKTREE:
         for entry in text_under_test:
@@ -359,7 +361,7 @@ def overlay_files(repo: Path, overlay: str, text_under_test: Dict[str, str]) -> 
             if source.is_file():
                 files[path] = source.read_bytes()
         return files
-    listed: Dict[str, bytes] = {}
+    listed: dict[str, bytes] = {}
     for tree_entry in filter(None, git_bytes(repo, ["ls-tree", "-r", "-z", overlay]).split(b"\0")):
         metadata, raw_path = tree_entry.split(b"\t", 1)
         listed[os.fsdecode(raw_path)] = metadata.split()[0]
@@ -370,14 +372,15 @@ def overlay_files(repo: Path, overlay: str, text_under_test: Dict[str, str]) -> 
     for path in paths:
         if listed[path] == b"120000":
             fail(
-                f"historical overlay {overlay} treats {path} as a symlink; register its repository-relative target instead"
+                f"historical overlay {overlay} treats {path} as a symlink; register its repository-relative "
+                "target instead"
             )
     return {path: git_bytes(repo, ["show", f"{overlay}:{path}"]) for path in sorted(paths)}
 
 
-def fingerprint(plan: Plan, repo: Path) -> Dict[str, Any]:
-    resolved: Dict[str, Dict[str, str]] = {}
-    text: Dict[str, Dict[str, str]] = {}
+def fingerprint(plan: Plan, repo: Path) -> dict[str, Any]:
+    resolved: dict[str, dict[str, str]] = {}
+    text: dict[str, dict[str, str]] = {}
     for task in plan.tasks:
         overlay = task.get("overlay_from", WORKTREE)
         resolved[task["id"]] = {
@@ -420,7 +423,7 @@ def check_patch_paths(plan: Plan, repo: Path) -> None:
                     fail(f"task {task['id']}: hidden path {entry} overlaps enforcement patch path {path}")
 
 
-def write_lock(plan: Plan, repo: Path, replace: bool) -> Dict[str, Any]:
+def write_lock(plan: Plan, repo: Path, replace: bool) -> dict[str, Any]:
     lock_path = plan.eval_dir / LOCK_NAME
     if (plan.eval_dir / "paid-attempts.json").exists() or any((plan.eval_dir / "runs").rglob("transcript.jsonl")):
         fail("runs already exist; pre-registration is frozen. Start a new eval directory to change the plan.")
@@ -432,13 +435,14 @@ def write_lock(plan: Plan, repo: Path, replace: bool) -> Dict[str, Any]:
     return lock
 
 
-def verify_lock(plan: Plan, repo: Path) -> Dict[str, Any]:
+def verify_lock(plan: Plan, repo: Path) -> dict[str, Any]:
     lock = read_object(plan.eval_dir / LOCK_NAME)
     current = fingerprint(plan, repo)
     changed = [key for key, value in current.items() if lock.get(key) != value]
     if changed:
         fail(
-            f"pre-registration changed since {lock.get('created_at')}: {', '.join(changed)}. Results from this eval directory no longer count."
+            f"pre-registration changed since {lock.get('created_at')}: {', '.join(changed)}. Results from this "
+            "eval directory no longer count."
         )
     check_patch_paths(plan, repo)
     return lock

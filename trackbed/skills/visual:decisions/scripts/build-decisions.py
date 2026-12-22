@@ -18,18 +18,17 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 # Running the builder must leave the installed plugin as it was: no bytecode beside these modules.
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 
-from inline_page import InlinePageError, read_inline_asset, write_page  # noqa: E402
-
 from decisions_choices import Carried, carry_choices, load_choices  # noqa: E402
 from decisions_content import Reader  # noqa: E402
 from decisions_model import FORMAT, SCHEMA_VERSION, BuildError, fingerprint_model  # noqa: E402
 from decisions_page import render_page  # noqa: E402
+from inline_page import InlinePageError, read_inline_asset, write_page  # noqa: E402
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 ASSETS = SKILL_DIR / "assets"
@@ -38,7 +37,7 @@ TOKENS = SKILL_DIR.parents[1] / "shared" / "visual" / "assets" / "report-tokens.
 LARGE_PAGE_BYTES = 40 * 1024 * 1024
 
 
-def build(data: Path, output: Path, choices: Optional[Path], base_dir: Path) -> tuple[int, dict[str, Any]]:
+def build(data: Path, output: Path, choices: Path | None, base_dir: Path) -> tuple[int, dict[str, Any]]:
     try:
         raw = json.loads(data.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError) as error:
@@ -96,7 +95,7 @@ def build(data: Path, output: Path, choices: Optional[Path], base_dir: Path) -> 
     return 0, report
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build a self-contained decision document from a content file.")
     parser.add_argument("--data", required=True, type=Path, help="the content file (JSON)")
     parser.add_argument("--output", required=True, type=Path, help="the .html file to write")

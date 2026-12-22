@@ -22,7 +22,7 @@ import sys
 from datetime import datetime, timezone
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple, cast
+from typing import cast
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
@@ -66,7 +66,7 @@ def parse_scalar(raw: str) -> object:
     return value
 
 
-def parse_frontmatter(text: str) -> Optional[JsonObject]:
+def parse_frontmatter(text: str) -> JsonObject | None:
     """Parse the top-level scalar keys of a SKILL.md frontmatter block; return None without one."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
@@ -86,7 +86,7 @@ def parse_frontmatter(text: str) -> Optional[JsonObject]:
         key, _, rest = line.partition(":")
         rest = rest.strip()
         if rest in BLOCK_SCALAR_INDICATORS:
-            block: List[str] = []
+            block: list[str] = []
             while index < end and (not lines[index].strip() or lines[index].startswith((" ", "\t"))):
                 block.append(lines[index].strip())
                 index += 1
@@ -97,7 +97,7 @@ def parse_frontmatter(text: str) -> Optional[JsonObject]:
     return data
 
 
-def read_manifest(root: Path) -> Tuple[str, str, str]:
+def read_manifest(root: Path) -> tuple[str, str, str]:
     """Return (plugin name, host, command prefix); the converter writes `.codex-plugin` only for Codex."""
     for directory, host, prefix in ((".codex-plugin", "codex", "$"), (".claude-plugin", "claude-code", "/")):
         manifest = root / directory / "plugin.json"
@@ -118,13 +118,13 @@ def qualified(name: str, plugin: str) -> str:
     return name if name.startswith(f"{plugin}:") else f"{plugin}:{name}"
 
 
-def load_skills(root: Path, plugin: str, prefix: str) -> Tuple[List[JsonObject], List[JsonObject]]:
+def load_skills(root: Path, plugin: str, prefix: str) -> tuple[list[JsonObject], list[JsonObject]]:
     skills_dir = root / "skills"
     if not skills_dir.is_dir():
         raise InventoryError(f"no skills directory at {skills_dir}")
 
-    skills: List[JsonObject] = []
-    skipped: List[JsonObject] = []
+    skills: list[JsonObject] = []
+    skipped: list[JsonObject] = []
     for path in sorted(skills_dir.glob("*/SKILL.md")):
         folder = path.parent.name
         try:
@@ -160,7 +160,7 @@ def load_skills(root: Path, plugin: str, prefix: str) -> Tuple[List[JsonObject],
     return skills, skipped
 
 
-def read_artifact_entries(path: Path) -> List[JsonObject]:
+def read_artifact_entries(path: Path) -> list[JsonObject]:
     try:
         table: object = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
@@ -171,7 +171,7 @@ def read_artifact_entries(path: Path) -> List[JsonObject]:
     return [object_value(entry, f"{path}: artifacts[]") for entry in entries]
 
 
-def load_stage_table(plugin_root: Path) -> List[JsonObject]:
+def load_stage_table(plugin_root: Path) -> list[JsonObject]:
     catalog = read_artifact_entries(plugin_root / CATALOG)
     by_id = {artifact["id"]: artifact for artifact in catalog}
     protected = [
@@ -203,14 +203,14 @@ def modified(path: Path) -> str:
     return stamp.replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def match_pattern(workdir: Path, pattern: str) -> List[Path]:
+def match_pattern(workdir: Path, pattern: str) -> list[Path]:
     want_dir = pattern.endswith("/")
     clean = pattern.rstrip("/")
     candidates = sorted(workdir.glob(clean)) if any(char in clean for char in "*?[") else [workdir / clean]
     return [candidate for candidate in candidates if (candidate.is_dir() if want_dir else candidate.is_file())]
 
 
-def rank_after_anchors(found: List[JsonObject], rank_after: Dict[str, List[str]]) -> List[JsonObject]:
+def rank_after_anchors(found: list[JsonObject], rank_after: dict[str, list[str]]) -> list[JsonObject]:
     """Move each artifact whose `rank_after` entry also matched to just after the last of those entries."""
     present = {artifact["id"] for artifact in found}
     deferred = [artifact for artifact in found if present.intersection(rank_after.get(cast(str, artifact["id"]), []))]
@@ -223,15 +223,15 @@ def rank_after_anchors(found: List[JsonObject], rank_after: Dict[str, List[str]]
 
 
 def find_artifacts(
-    workdir: Path, plugin: str, prefix: str, installed: Set[str], stages: List[JsonObject]
-) -> List[JsonObject]:
-    found: List[Tuple[str, JsonObject]] = []
-    rank_after: Dict[str, List[str]] = {}
+    workdir: Path, plugin: str, prefix: str, installed: set[str], stages: list[JsonObject]
+) -> list[JsonObject]:
+    found: list[tuple[str, JsonObject]] = []
+    rank_after: dict[str, list[str]] = {}
     for entry in stages:
         artifact_id = string_value(entry["id"], "id")
         rank_after[artifact_id] = string_list_field(entry, "rank_after")
-        matches: List[Path] = []
-        for pattern in cast(List[str], entry["paths"]) + cast(List[str], entry["context_paths"]):
+        matches: list[Path] = []
+        for pattern in cast(list[str], entry["paths"]) + cast(list[str], entry["context_paths"]):
             for match in match_pattern(workdir, pattern):
                 if match not in matches:
                     matches.append(match)
@@ -285,7 +285,7 @@ def build(plugin_root: Path, workdir: Path) -> JsonObject:
     }
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only skill and artifact inventory for suggest-next.")
     parser.add_argument("--plugin-root", required=True, help="installed plugin root that holds skills/")
     parser.add_argument("--workdir", default=".", help="directory to check for workflow artifacts")

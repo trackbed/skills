@@ -10,14 +10,15 @@ import hmac
 import json
 import threading
 import time
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Callable, Optional
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 HOST = "127.0.0.1"
 KEY_HEADER = "X-Trackbed-Key"
 MAX_BODY_BYTES = 256 * 1024
-Check = Callable[[Any], "tuple[Optional[dict[str, Any]], list[str]]"]
+Check = Callable[[Any], "tuple[dict[str, Any] | None, list[str]]"]
 SaveAnswers = Callable[[dict[str, Any]], None]
 
 
@@ -41,7 +42,7 @@ class RoundServer(ThreadingHTTPServer):
         self.policy = policy
         self.check = check
         self.save_answers = save_answers
-        self.answers: Optional[dict[str, Any]] = None
+        self.answers: dict[str, Any] | None = None
         self.submission_lock = threading.Lock()
         self.done = threading.Event()
 
@@ -65,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         """The helper's own output is the record; requests are not logged."""
 
-    def _send(self, status: int, body: bytes, content_type: str, extra: Optional[dict[str, str]] = None) -> None:
+    def _send(self, status: int, body: bytes, content_type: str, extra: dict[str, str] | None = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -156,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.done.set()
 
 
-def serve(server: RoundServer, expires_at: int, announce: Callable[[RoundServer], None]) -> Optional[dict[str, Any]]:
+def serve(server: RoundServer, expires_at: int, announce: Callable[[RoundServer], None]) -> dict[str, Any] | None:
     """Serve until the round is answered or the wait runs out; the answers, or None."""
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
     thread.start()

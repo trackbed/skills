@@ -8,7 +8,6 @@ from typing import Dict, Iterator, List, Optional, Pattern
 
 from atomic_write import atomic_text_writer
 
-
 _SENSITIVE_PATTERNS: List[Pattern[str]] = [
     re.compile(r"(?i)\b(authorization\s*:\s*bearer\s+)[A-Za-z0-9._~+/=-]{12,}"),
     re.compile(r"(?i)\b((?:api[_-]?key|token|secret|password|passwd|pwd)\s*[:=]\s*)[^\s'\"`;&|]{8,}"),

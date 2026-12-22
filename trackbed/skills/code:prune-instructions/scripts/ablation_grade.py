@@ -12,9 +12,10 @@ import shutil
 import statistics
 import subprocess
 import tempfile
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from ablation_budget import Budget
 from ablation_plan import (
@@ -53,15 +54,15 @@ def valid_run_keys(plan: Plan) -> set[str]:
     return {run_key(run) for run in report.get("runs", []) if run["valid"]}
 
 
-def valid_runs(plan: Plan) -> List[Dict[str, Any]]:
+def valid_runs(plan: Plan) -> list[dict[str, Any]]:
     return [read_object(plan.eval_dir / "runs" / key / "meta.json") for key in sorted(valid_run_keys(plan))]
 
 
-def run_key(meta: Dict[str, Any]) -> str:
+def run_key(meta: dict[str, Any]) -> str:
     return f"{meta['task']}/{meta['condition']}/r{meta['replicate']}"
 
 
-def excluded(path: str, patterns: List[str]) -> bool:
+def excluded(path: str, patterns: list[str]) -> bool:
     for pattern in patterns:
         if pattern.endswith("/") and path.startswith(pattern):
             return True
@@ -108,7 +109,7 @@ def bundle_patch(workspace: Path, base: str, omit: Callable[[str], bool]) -> str
         )
 
 
-def make_bundle(plan: Plan, meta: Dict[str, Any], bundle_dir: Path) -> None:
+def make_bundle(plan: Plan, meta: dict[str, Any], bundle_dir: Path) -> None:
     task = plan.task(meta["task"])
     workspace = Path(meta["workspace"])
     patterns = [*CACHE_PATTERNS, *task.get("bundle_exclude", [])]
@@ -140,10 +141,10 @@ def make_bundle(plan: Plan, meta: Dict[str, Any], bundle_dir: Path) -> None:
             target.write_text(scrub(body, workspace, shas), encoding="utf-8")
 
 
-def blind(plan: Plan, sandbox: Path) -> Dict[str, str]:
+def blind(plan: Plan, sandbox: Path) -> dict[str, str]:
     """Write one bundle per valid run under random IDs; the key stays in sealed/."""
     key_path = plan.eval_dir / "sealed" / "key.json"
-    key: Dict[str, str] = read_object(key_path) if key_path.exists() else {}
+    key: dict[str, str] = read_object(key_path) if key_path.exists() else {}
     bundle_ids = {run: bundle_id for bundle_id, run in key.items()}
     for meta in valid_runs(plan):
         run = run_key(meta)
@@ -161,9 +162,9 @@ def blind(plan: Plan, sandbox: Path) -> Dict[str, str]:
     return key
 
 
-def run_probes(plan: Plan, repo: Path, lock: Dict[str, Any]) -> Dict[str, Any]:
+def run_probes(plan: Plan, repo: Path, lock: dict[str, Any]) -> dict[str, Any]:
     results_path = plan.eval_dir / "probes.json"
-    results: Dict[str, Any] = read_object(results_path) if results_path.exists() else {}
+    results: dict[str, Any] = read_object(results_path) if results_path.exists() else {}
     for meta in valid_runs(plan):
         if run_key(meta) in results:
             continue
@@ -208,7 +209,7 @@ def restore(repo: Path, commit: str, path: str, tree: Path) -> None:
             target.chmod(0o755 if mode == "100755" else 0o644)
 
 
-def probe_outcome(plan: Plan, probe: Dict[str, Any], tree: Path) -> Dict[str, Any]:
+def probe_outcome(plan: Plan, probe: dict[str, Any], tree: Path) -> dict[str, Any]:
     for target, source in probe.get("files", {}).items():
         destination = contained_path(tree, target)
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -238,7 +239,7 @@ def probe_outcome(plan: Plan, probe: Dict[str, Any], tree: Path) -> Dict[str, An
     }
 
 
-def judge_command(plan: Plan) -> List[str]:
+def judge_command(plan: Plan) -> list[str]:
     judge = plan.data["judge"]
     return [
         judge.get("cmd", plan.data["agent"].get("cmd", "claude")),
@@ -264,7 +265,7 @@ def judge_prompt(plan: Plan) -> str:
     return template.replace("{{RUBRIC}}", rubric).replace("{{MAX_POINTS}}", str(plan.data["rubric_points"]))
 
 
-def parse_judgment(text: str, limits: Dict[str, Decimal]) -> Dict[str, Any]:
+def parse_judgment(text: str, limits: dict[str, Decimal]) -> dict[str, Any]:
     blocks = JSON_BLOCK.findall(text)
     if not blocks:
         raise ValueError("no ```json block in the judge reply")
@@ -272,7 +273,7 @@ def parse_judgment(text: str, limits: Dict[str, Decimal]) -> Dict[str, Any]:
     criteria = data.get("criteria")
     if not isinstance(criteria, list):
         raise ValueError("criteria must be a list")
-    scores: Dict[str, Decimal] = {}
+    scores: dict[str, Decimal] = {}
     for criterion in criteria:
         if not isinstance(criterion, dict) or not isinstance(criterion.get("id"), str):
             raise ValueError("criterion is missing a string id")
@@ -287,7 +288,7 @@ def parse_judgment(text: str, limits: Dict[str, Decimal]) -> Dict[str, Any]:
     return {"total": float(total), "criteria": criteria, "notes": str(data.get("notes", ""))[:2000]}
 
 
-def judge(plan: Plan, sandbox: Path, budget: Budget) -> Dict[str, Any]:
+def judge(plan: Plan, sandbox: Path, budget: Budget) -> dict[str, Any]:
     key = read_object(plan.eval_dir / "sealed" / "key.json")
     valid = valid_run_keys(plan)
     bundles = [bundle for bundle, run in key.items() if run in valid]
@@ -334,15 +335,15 @@ def judge(plan: Plan, sandbox: Path, budget: Budget) -> Dict[str, Any]:
     }
 
 
-def optional_object(path: Path) -> Dict[str, Any]:
+def optional_object(path: Path) -> dict[str, Any]:
     return read_object(path) if path.exists() else {}
 
 
-def scores(plan: Plan) -> Dict[Tuple[str, str], List[Decimal]]:
+def scores(plan: Plan) -> dict[tuple[str, str], list[Decimal]]:
     key = optional_object(plan.eval_dir / "sealed" / "key.json")
     probes = optional_object(plan.eval_dir / "probes.json")
     valid = valid_run_keys(plan)
-    table: Dict[Tuple[str, str], List[Decimal]] = {}
+    table: dict[tuple[str, str], list[Decimal]] = {}
     for bundle_id, run in key.items():
         judgment_path = plan.eval_dir / "judgments" / f"{bundle_id}.json"
         if run not in valid or not judgment_path.exists() or run not in probes:
@@ -354,7 +355,7 @@ def scores(plan: Plan) -> Dict[Tuple[str, str], List[Decimal]]:
     return table
 
 
-def condition_changes(plan: Plan, lock: Dict[str, Any], larger: str, smaller: str) -> Tuple[List[str], Dict[str, str]]:
+def condition_changes(plan: Plan, lock: dict[str, Any], larger: str, smaller: str) -> tuple[list[str], dict[str, str]]:
     big, small = plan.conditions[larger], plan.conditions[smaller]
     removed_tiers = set(big.get("tiers", [])) - set(small.get("tiers", []))
     replacements = {
@@ -370,7 +371,7 @@ def condition_changes(plan: Plan, lock: Dict[str, Any], larger: str, smaller: st
     return sorted(removed - small.get("replace", {}).keys()), replacements
 
 
-def blocked_edits(repo: Path, lock: Dict[str, Any], paths: set[str]) -> List[str]:
+def blocked_edits(repo: Path, lock: dict[str, Any], paths: set[str]) -> list[str]:
     if not paths:
         return []
     current = {
@@ -382,11 +383,11 @@ def blocked_edits(repo: Path, lock: Dict[str, Any], paths: set[str]) -> List[str
     )
 
 
-def verdict(plan: Plan, repo: Path, lock: Dict[str, Any]) -> Dict[str, Any]:
+def verdict(plan: Plan, repo: Path, lock: dict[str, Any]) -> dict[str, Any]:
     table = scores(plan)
     rule = plan.data["prune_rule"]
     margin = Decimal(str(rule["min_margin"]))
-    cells: Dict[str, Dict[str, Any]] = {}
+    cells: dict[str, dict[str, Any]] = {}
     incomplete = []
     for task in plan.tasks:
         for condition in plan.conditions:
@@ -400,7 +401,7 @@ def verdict(plan: Plan, repo: Path, lock: Dict[str, Any]) -> Dict[str, Any]:
     comparisons = []
     full = selected = rule["comparisons"][0][0]
     for larger, smaller in rule["comparisons"]:
-        deltas: Dict[str, Optional[Decimal]] = {}
+        deltas: dict[str, Decimal | None] = {}
         decided = True
         for task in plan.tasks:
             big_cell, small_cell = cells[f"{task['id']}/{larger}"], cells[f"{task['id']}/{smaller}"]
@@ -444,7 +445,7 @@ def verdict(plan: Plan, repo: Path, lock: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
-def render(plan: Plan, result: Dict[str, Any]) -> str:
+def render(plan: Plan, result: dict[str, Any]) -> str:
     conditions = list(plan.conditions)
     lines = [
         "| Task | " + " | ".join(f"{c} median (scores)" for c in conditions) + " |",

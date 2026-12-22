@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import fcntl
+from collections.abc import Iterator
 from contextlib import contextmanager
 from decimal import Decimal
 from threading import Lock
-from typing import Any, Dict, Iterator, Optional
+from typing import Any
 from uuid import uuid4
 
 from ablation_plan import Plan, PlanError, money, read_object, write_json
@@ -29,10 +30,10 @@ class Budget:
                 raise PlanError("another registration, build, or paid command is active for this eval") from None
             yield
 
-    def attempts(self) -> Dict[str, Any]:
+    def attempts(self) -> dict[str, Any]:
         return read_object(self.path) if self.path.exists() else {}
 
-    def reserve(self, operation: str, cap: Any) -> Optional[str]:
+    def reserve(self, operation: str, cap: Any) -> str | None:
         with self.guard:
             attempts = self.attempts()
             spent, reserved = totals(attempts)
@@ -60,7 +61,7 @@ class Budget:
             del attempts[attempt]
             write_json(self.path, attempts)
 
-    def status(self) -> Dict[str, Any]:
+    def status(self) -> dict[str, Any]:
         spent, reserved = totals(self.attempts())
         return {
             "approved_budget_usd": float(self.limit),
@@ -70,7 +71,7 @@ class Budget:
         }
 
 
-def totals(attempts: Dict[str, Any]) -> tuple[Decimal, Decimal]:
+def totals(attempts: dict[str, Any]) -> tuple[Decimal, Decimal]:
     spent = reserved = Decimal(0)
     for attempt in attempts.values():
         if attempt["cost"] is None:

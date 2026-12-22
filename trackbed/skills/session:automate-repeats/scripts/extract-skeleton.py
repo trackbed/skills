@@ -35,9 +35,8 @@ import argparse
 import json
 import re
 import sys
-from typing import Callable, TypedDict
-
 from pathlib import Path
+from typing import Callable, TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from session_output import extracted_output, redact_sensitive

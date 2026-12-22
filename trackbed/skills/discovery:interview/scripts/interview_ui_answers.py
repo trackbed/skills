@@ -7,7 +7,7 @@ complete answer carries a value.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from interview_ui_fields import Problems, text_of
 from interview_ui_round import (
@@ -24,7 +24,7 @@ from interview_ui_round import (
 )
 
 
-def read_answers(round_: InterviewRound, raw: Any) -> tuple[Optional[dict[str, Any]], list[str]]:
+def read_answers(round_: InterviewRound, raw: Any) -> tuple[dict[str, Any] | None, list[str]]:
     """The answers to `round_` as a checked dictionary, or the problems that make them unusable."""
     problems = Problems()
     if not isinstance(raw, dict):

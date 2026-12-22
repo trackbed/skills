@@ -35,7 +35,8 @@ from json_values import (  # noqa: E402
     object_value,
 )
 from pr_checks import PR_URL_RE, conclusion_state, read_checks, summarize_states  # noqa: E402
-from review_process import run as run, tail as tail  # noqa: E402  # re-exported for showtime.py
+from review_process import run as run  # noqa: E402  # re-exported for showtime.py
+from review_process import tail as tail  # noqa: E402  # re-exported for showtime.py
 from review_threads import THREAD_PAGE_FRAGMENT, read_review_threads  # noqa: E402
 
 LOCAL_TIMEOUT = 60

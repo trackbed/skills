@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 FORMAT = "trackbed-decisions"
 SCHEMA_VERSION = 1
@@ -131,7 +131,7 @@ class Model:
     document: Document
     items: list[Item]
 
-    def item(self, item_id: str) -> Optional[Item]:
+    def item(self, item_id: str) -> Item | None:
         for item in self.items:
             if item.id == item_id:
                 return item

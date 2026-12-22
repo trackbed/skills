@@ -14,7 +14,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any
 
 from ablation_budget import Budget
 from ablation_plan import (
@@ -73,7 +73,7 @@ def uses_network(command: str) -> bool:
     )
 
 
-def sandbox_root(plan: Plan, requested: Optional[str]) -> Path:
+def sandbox_root(plan: Plan, requested: str | None) -> Path:
     record = plan.eval_dir / "sandbox.txt"
     if requested:
         root = Path(requested).resolve()
@@ -95,7 +95,8 @@ def check_ancestors(root: Path) -> None:
                 continue
             if (parent / name).exists():
                 fail(
-                    f"sandbox ancestor {parent} holds {name}, which a host would load into every condition; choose a --sandbox outside any repository"
+                    f"sandbox ancestor {parent} holds {name}, which a host would load into every condition; "
+                    "choose a --sandbox outside any repository"
                 )
     if git(root, ["rev-parse", "--absolute-git-dir"], check=False).strip():
         fail(f"sandbox {root} is inside a Git repository; choose a --sandbox outside any repository")
@@ -114,8 +115,8 @@ def extract_tree(repo: Path, commit: str, destination: Path) -> None:
 
 
 def build_snapshot(
-    plan: Plan, repo: Path, task: Dict[str, Any], resolved: Dict[str, str], condition: str, destination: Path
-) -> Dict[str, Any]:
+    plan: Plan, repo: Path, task: dict[str, Any], resolved: dict[str, str], condition: str, destination: Path
+) -> dict[str, Any]:
     if destination.exists():
         shutil.rmtree(destination)
     destination.mkdir(parents=True)
@@ -159,7 +160,7 @@ def build_snapshot(
     possible_loads = roots_and_rules | instruction_imports(destination, files, roots_and_rules)
     skill_dir = (destination / ".claude" / "skills").resolve()
     expected_skills = set()
-    skill_dirs: Dict[str, str] = {}
+    skill_dirs: dict[str, str] = {}
     for path in sorted(text_files):
         candidate = destination / path
         if candidate.name != "SKILL.md":
@@ -179,7 +180,7 @@ def build_snapshot(
     }
 
 
-def verify_snapshot(snapshot: Dict[str, Any]) -> None:
+def verify_snapshot(snapshot: dict[str, Any]) -> None:
     """A run must start from the tree `build` recorded, so reject a snapshot edited since then."""
     directory = Path(snapshot["dir"])
     head = git(directory, ["rev-parse", "HEAD"]).strip()
@@ -192,8 +193,8 @@ def verify_snapshot(snapshot: Dict[str, Any]) -> None:
         fail(f"snapshot {directory} was modified after `build`; run `build` again")
 
 
-def build(plan: Plan, repo: Path, lock: Dict[str, Any], root: Path) -> Dict[str, Any]:
-    summary: Dict[str, Any] = {}
+def build(plan: Plan, repo: Path, lock: dict[str, Any], root: Path) -> dict[str, Any]:
+    summary: dict[str, Any] = {}
     for task in plan.tasks:
         resolved = lock["resolved"][task["id"]]
         snapshots = {}
@@ -209,11 +210,11 @@ def build(plan: Plan, repo: Path, lock: Dict[str, Any], root: Path) -> Dict[str,
     return summary
 
 
-def registration_id(lock: Dict[str, Any]) -> str:
+def registration_id(lock: dict[str, Any]) -> str:
     return sha256_bytes(json.dumps(lock, sort_keys=True).encode("utf-8"))
 
 
-def load_snapshots(plan: Plan, lock: Dict[str, Any]) -> Dict[str, Any]:
+def load_snapshots(plan: Plan, lock: dict[str, Any]) -> dict[str, Any]:
     path = plan.eval_dir / "snapshots.json"
     if not path.exists():
         raise PlanError("run `build` before using snapshots")
@@ -226,7 +227,7 @@ def load_snapshots(plan: Plan, lock: Dict[str, Any]) -> Dict[str, Any]:
     return tasks
 
 
-def verify_only_text_differs(plan: Plan, snapshots: Dict[str, Dict[str, Any]]) -> None:
+def verify_only_text_differs(plan: Plan, snapshots: dict[str, dict[str, Any]]) -> None:
     baseline = None
     for name, snapshot in snapshots.items():
         entries = git_bytes(Path(snapshot["dir"]), ["ls-tree", "-r", "-z", "HEAD"]).split(b"\0")
@@ -247,7 +248,7 @@ def verify_only_text_differs(plan: Plan, snapshots: Dict[str, Dict[str, Any]]) -
             fail(f"conditions {baseline_name} and {name} differ outside the text under test: {stray[:5]}")
 
 
-def agent_command(plan: Plan) -> List[str]:
+def agent_command(plan: Plan) -> list[str]:
     agent = plan.data["agent"]
     command = [
         agent.get("cmd", "claude"),
@@ -281,8 +282,8 @@ def run_dir(plan: Plan, task_id: str, condition: str, replicate: int) -> Path:
 
 
 def run_one(
-    plan: Plan, budget: Budget, root: Path, snapshots: Dict[str, Any], task_id: str, condition: str, replicate: int
-) -> Optional[Dict[str, Any]]:
+    plan: Plan, budget: Budget, root: Path, snapshots: dict[str, Any], task_id: str, condition: str, replicate: int
+) -> dict[str, Any] | None:
     record_dir = run_dir(plan, task_id, condition, replicate)
     if (record_dir / "meta.json").exists():
         return read_object(record_dir / "meta.json")
@@ -309,7 +310,7 @@ def run_one(
                 timeout=timeout,
                 check=False,
             )
-            exit_code: Optional[int] = result.returncode
+            exit_code: int | None = result.returncode
     except subprocess.TimeoutExpired:
         exit_code = None
     except OSError as error:
@@ -334,11 +335,11 @@ def run_one(
 
 
 def schedule(
-    plan: Plan, only_task: Optional[str], only_condition: Optional[str], replicates: Optional[List[int]]
-) -> List[Tuple[str, str, int]]:
+    plan: Plan, only_task: str | None, only_condition: str | None, replicates: list[int] | None
+) -> list[tuple[str, str, int]]:
     """Replicate-major order with conditions shuffled per round, so drift over time hits every condition."""
     rng = random.Random(0)
-    jobs: List[Tuple[str, str, int]] = []
+    jobs: list[tuple[str, str, int]] = []
     for replicate in dict.fromkeys(replicates or range(1, plan.replicates + 1)):
         for task in plan.tasks:
             if only_task and task["id"] != only_task:
@@ -350,7 +351,7 @@ def schedule(
 
 
 def run_all(
-    plan: Plan, budget: Budget, root: Path, snapshots: Dict[str, Any], jobs: List[Tuple[str, str, int]], parallel: int
+    plan: Plan, budget: Budget, root: Path, snapshots: dict[str, Any], jobs: list[tuple[str, str, int]], parallel: int
 ) -> None:
     with ThreadPoolExecutor(max_workers=max(1, parallel)) as pool:
         futures = [pool.submit(run_one, plan, budget, root, snapshots, *job) for job in jobs]
@@ -361,14 +362,15 @@ def run_all(
                 skipped += 1
                 continue
             eprint(
-                f"{meta['task']}/{meta['condition']}/r{meta['replicate']}: exit {meta['exit_code']}, ${meta['cost_usd']}"
+                f"{meta['task']}/{meta['condition']}/r{meta['replicate']}: exit {meta['exit_code']}, "
+                f"${meta['cost_usd']}"
             )
     if skipped:
         fail(f"{skipped} agent runs were not started within the approved budget; check status before retrying")
 
 
-def events(transcript: Path) -> List[Dict[str, Any]]:
-    parsed: List[Dict[str, Any]] = []
+def events(transcript: Path) -> list[dict[str, Any]]:
+    parsed: list[dict[str, Any]] = []
     if not transcript.exists():
         return parsed
     for line in transcript.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -381,12 +383,12 @@ def events(transcript: Path) -> List[Dict[str, Any]]:
     return parsed
 
 
-def last_result(transcript: Path) -> Dict[str, Any]:
+def last_result(transcript: Path) -> dict[str, Any]:
     results = [e for e in events(transcript) if e.get("type") == "result"]
     return results[-1] if results else {}
 
 
-def tool_uses(stream: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def tool_uses(stream: list[dict[str, Any]]) -> list[dict[str, Any]]:
     uses = []
     for event in stream:
         content = (event.get("message") or {}).get("content") if event.get("type") == "assistant" else None
@@ -396,9 +398,9 @@ def tool_uses(stream: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return uses
 
 
-def tool_results(stream: List[Dict[str, Any]]) -> Dict[str, str]:
+def tool_results(stream: list[dict[str, Any]]) -> dict[str, str]:
     """Text each tool returned, keyed by the tool-use ID it answers."""
-    results: Dict[str, str] = {}
+    results: dict[str, str] = {}
     for event in stream:
         content = (event.get("message") or {}).get("content") if event.get("type") == "user" else None
         for block in content if isinstance(content, list) else []:
@@ -411,7 +413,7 @@ def tool_results(stream: List[Dict[str, Any]]) -> Dict[str, str]:
     return results
 
 
-def paths_in_output(output: str, workspace: Path, text_files: List[str]) -> Set[str]:
+def paths_in_output(output: str, workspace: Path, text_files: list[str]) -> set[str]:
     """Text files a search result names, by workspace-absolute or repository-relative path."""
     prefixes = sorted({re.escape(f"{root}/") for root in (str(workspace), os.path.realpath(workspace))})
     found = set()
@@ -422,7 +424,7 @@ def paths_in_output(output: str, workspace: Path, text_files: List[str]) -> Set[
     return found
 
 
-def shell_escapes(command: str, workspace: Path, sandbox: Path) -> List[str]:
+def shell_escapes(command: str, workspace: Path, sandbox: Path) -> list[str]:
     """Paths in a shell command that resolve into the sandbox but outside this run's own copy.
 
     The sandbox holds every condition's snapshot and workspace, so reaching into it from a run
@@ -440,7 +442,7 @@ def shell_escapes(command: str, workspace: Path, sandbox: Path) -> List[str]:
     return escapes
 
 
-def relative_in(workspace: Path, raw: str) -> Optional[str]:
+def relative_in(workspace: Path, raw: str) -> str | None:
     """Repository-relative path, or None when the path points outside the workspace."""
     candidate = Path(raw) if os.path.isabs(raw) else workspace / raw
     try:
@@ -450,12 +452,12 @@ def relative_in(workspace: Path, raw: str) -> Optional[str]:
         return None
 
 
-def audit_run(plan: Plan, meta: Dict[str, Any], snapshot: Dict[str, Any], source_repo: Path) -> Dict[str, Any]:
+def audit_run(plan: Plan, meta: dict[str, Any], snapshot: dict[str, Any], source_repo: Path) -> dict[str, Any]:
     record = run_dir(plan, meta["task"], meta["condition"], meta["replicate"])
     stream = events(record / "transcript.jsonl")
     workspace = Path(meta["workspace"])
     text_files = snapshot["text_files"]
-    leaks: List[str] = []
+    leaks: list[str] = []
     init = next((e for e in stream if e.get("type") == "system" and e.get("subtype") == "init"), None)
     if init is None:
         leaks.append("no-init: the transcript has no init event, so loaded surfaces are unknown")
@@ -475,8 +477,8 @@ def audit_run(plan: Plan, meta: Dict[str, Any], snapshot: Dict[str, Any], source
     missing = [name for name in expected_skills if name not in loaded_skills]
     if init and missing:
         leaks.append(f"control: skills in the tree were not loaded, so ablating them tests nothing: {missing}")
-    opened: Set[str] = set()
-    invoked: Set[str] = set()
+    opened: set[str] = set()
+    invoked: set[str] = set()
     source_marker = str(source_repo)
     # run_one places each workspace at <sandbox>/w/<token>/repo, beside every snapshot.
     sandbox = workspace.parents[2]
@@ -522,14 +524,14 @@ def audit_run(plan: Plan, meta: Dict[str, Any], snapshot: Dict[str, Any], source
     }
 
 
-def audit(plan: Plan, source_repo: Path, snapshots: Dict[str, Any]) -> Dict[str, Any]:
+def audit(plan: Plan, source_repo: Path, snapshots: dict[str, Any]) -> dict[str, Any]:
     runs = []
     for meta_path in sorted((plan.eval_dir / "runs").rglob("meta.json")):
         meta = read_object(meta_path)
         runs.append(audit_run(plan, meta, snapshots[meta["task"]][meta["condition"]], source_repo))
     if not runs:
         raise PlanError("no runs to audit")
-    never_opened: Dict[str, List[str]] = {}
+    never_opened: dict[str, list[str]] = {}
     for condition in plan.conditions:
         present = sorted({p for task in snapshots.values() for p in task[condition]["text_files"]})
         mine = [run for run in runs if run["condition"] == condition]
@@ -543,7 +545,7 @@ def audit(plan: Plan, source_repo: Path, snapshots: Dict[str, Any]) -> Dict[str,
     return report
 
 
-def invoked_skill_dirs(invoked: Set[str], snapshot: Dict[str, Any]) -> List[str]:
+def invoked_skill_dirs(invoked: set[str], snapshot: dict[str, Any]) -> list[str]:
     """Snapshot directories of the skills a run invoked, matched by declared name, then by folder name.
 
     A host may report a skill under its plain or namespaced name, so try the full name and its
@@ -564,6 +566,6 @@ def invoked_skill_dirs(invoked: Set[str], snapshot: Dict[str, Any]) -> List[str]
     return sorted(dirs)
 
 
-def in_used_skill(path: str, used_dirs: Set[str]) -> bool:
+def in_used_skill(path: str, used_dirs: set[str]) -> bool:
     """A file inside the directory of a skill that some run invoked counts as used."""
     return any(path.startswith(f"{folder}/") for folder in used_dirs)

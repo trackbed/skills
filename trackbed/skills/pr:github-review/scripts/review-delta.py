@@ -32,8 +32,8 @@ whose patch also existed at your last review. A commit that moved up from below 
 changed; one that was the top of the layer below at your last review counts as reviewed. Every failure
 falls back to `full`, never to a smaller scope.
 
-Without `--since`, the helper reads your reviews from GitHub. It may fetch your last reviewed commit by object ID. It never
-writes to GitHub and never changes branches, the index, or the working tree.
+Without `--since`, the helper reads your reviews from GitHub. It may fetch your last reviewed commit by object ID.
+It never writes to GitHub and never changes branches, the index, or the working tree.
 """
 
 from __future__ import annotations

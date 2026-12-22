@@ -34,7 +34,14 @@ from typing import TypedDict
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
 from json_values import JsonObject, as_object, as_str  # noqa: E402
-from pr_checks import PR_URL_RE, CheckResult, bucket_state, conclusion_bucket, read_checks, summarize_states  # noqa: E402
+from pr_checks import (  # noqa: E402
+    PR_URL_RE,
+    CheckResult,
+    bucket_state,
+    conclusion_bucket,
+    read_checks,
+    summarize_states,
+)
 from review_process import run, tail  # noqa: E402
 from review_threads import classify_thread, read_review_threads  # noqa: E402
 

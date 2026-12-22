@@ -8,7 +8,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from decisions_evidence import read_evidence
 from decisions_model import (
@@ -99,7 +99,7 @@ class Reader:
 
     # ----- document -----
 
-    def read(self, raw: Any) -> Optional[Model]:
+    def read(self, raw: Any) -> Model | None:
         if not isinstance(raw, dict):
             self.problem("content", "must be a JSON object with schemaVersion, document, and items")
             return None
@@ -127,7 +127,7 @@ class Reader:
             return None
         return Model(document, items)
 
-    def read_document(self, raw: Any, item_ids: set[str]) -> Optional[Document]:
+    def read_document(self, raw: Any, item_ids: set[str]) -> Document | None:
         where = "document"
         if not isinstance(raw, dict):
             self.problem(where, "is required and must be an object")
@@ -323,7 +323,7 @@ class Reader:
             self.problem(f"{where}.noChange", "must be true, false, or an object with label and description")
         return no_change, no_change_description
 
-    def read_item(self, raw: Any, where: str) -> Optional[Item]:
+    def read_item(self, raw: Any, where: str) -> Item | None:
         if not isinstance(raw, dict):
             self.problem(where, "must be an object")
             return None
@@ -360,7 +360,8 @@ class Reader:
             else:
                 self.problem(
                     f"{spot}.option",
-                    f'must be the id of one of this item\'s options, "{NO_CHANGE}" when that choice is offered, or null',
+                    f'must be the id of one of this item\'s options, "{NO_CHANGE}" when that choice is '
+                    "offered, or null",
                 )
             recommendation = self.text(raw_recommendation, "summary", spot, required=True, limit=600)
             reasoning = self.lines(raw_recommendation, "reasoning", spot, required=True)

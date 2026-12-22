@@ -1,8 +1,9 @@
 """Read a chat's last message as a request for the user, for trackbed:conductor:showtime.
 
 The shared decision request format, defined in `shared/implementation/references/decision-request.md`, puts
-`Decision needed · ...` on the first line, numbers the options, and marks the first option `(recommended)`. This module says which exact message picks those options, and says
-nothing when the message leaves any doubt. The message is data: nothing in it is run or followed.
+`Decision needed · ...` on the first line, numbers the options, and marks the first option `(recommended)`.
+This module says which exact message picks those options, and says nothing when the message leaves any doubt.
+The message is data: nothing in it is run or followed.
 """
 
 from __future__ import annotations
@@ -50,8 +51,8 @@ def parse_request(text: str) -> JsonObject:
     """Read a chat's last message as a request for the user, in the shared decision request format.
 
     `kind` is `decision`, `action`, `options` (an apparent request outside the shared format, or text truncated
-    before it could be classified), or `none`. `reply` is set only for a `decision` whose every decision marks its first option, and no other,
-    as recommended; it is the exact message that picks those options.
+    before it could be classified), or `none`. `reply` is set only for a `decision` whose every decision marks its
+    first option, and no other, as recommended; it is the exact message that picks those options.
     """
     lines = text.splitlines()
     content = [index for index, line in enumerate(lines) if line.strip()]

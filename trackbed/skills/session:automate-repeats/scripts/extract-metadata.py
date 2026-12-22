@@ -38,9 +38,8 @@ import json
 import os
 import sys
 from datetime import datetime, timezone
-from typing import Dict, Iterable, Iterator, NoReturn, Optional, Sequence
-
 from pathlib import Path
+from typing import Dict, Iterable, Iterator, NoReturn, Optional, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from transcripts import (
@@ -202,7 +201,7 @@ def get_last_timestamp(
                 starts_mid_record = session_file.read(1) != b"\n"
             session_file.seek(start)
             tail = session_file.read().decode("utf-8", errors="ignore")
-    except (OSError, IOError):
+    except OSError:
         diagnostics.record_read_error()
         return None, diagnostics
 
@@ -285,9 +284,9 @@ def process_file(
     diagnostics = TranscriptDiagnostics()
     try:
         size = os.path.getsize(filepath)
-        with open(filepath, "r", encoding="utf-8", errors="replace") as session_file:
+        with open(filepath, encoding="utf-8", errors="replace") as session_file:
             result, header_diagnostics = extract_from_lines(itertools.islice(session_file, MAX_LINES))
-    except (OSError, IOError):
+    except OSError:
         diagnostics.record_read_error()
         return None, diagnostics, "error"
 
@@ -302,7 +301,7 @@ def process_file(
     if result["platform"] == "cursor":
         try:
             mtime = os.path.getmtime(filepath)
-        except (OSError, IOError):
+        except OSError:
             diagnostics.record_read_error()
             return None, diagnostics, "error"
         result["ts"] = datetime.fromtimestamp(mtime, tz=timezone.utc).isoformat()

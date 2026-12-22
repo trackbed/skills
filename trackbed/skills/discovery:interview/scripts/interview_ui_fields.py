@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 
@@ -59,7 +59,7 @@ def _ident(raw: Any, where: str, problems: Problems) -> str:
     return raw
 
 
-def _integer(raw: Any, where: str, problems: Problems, *, low: int, high: int, default: Optional[int] = None) -> int:
+def _integer(raw: Any, where: str, problems: Problems, *, low: int, high: int, default: int | None = None) -> int:
     if raw is None and default is not None:
         return default
     if not isinstance(raw, int) or isinstance(raw, bool) or not low <= raw <= high:

@@ -7,7 +7,8 @@ CLI calls:
   detect                                        Report whether this session runs in a usable Conductor cloud
                                                 workspace, with its project ID and this session's model, or in a
                                                 local Conductor workspace.
-  launch --project-id ID [--adversarial-review] [--unstarted ISSUE [--unstarted ...]] --item ISSUE AGENT MODEL [--item ...]
+  launch --project-id ID [--adversarial-review] [--unstarted ISSUE [--unstarted ...]]
+         --item ISSUE AGENT MODEL [--item ...]
                                                 Create one cloud workspace per confirmed issue, in order, whose
                                                 first message runs trackbed:linear:issue-to-pr ISSUE --ship. Each
                                                 --unstarted issue's message also carries --launch-confirmed, so
@@ -35,8 +36,9 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import NamedTuple, NoReturn, Sequence, cast
+from typing import NamedTuple, NoReturn, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from json_values import JsonObject, as_object  # noqa: E402

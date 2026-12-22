@@ -37,8 +37,8 @@ from typing import TypedDict, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
-from json_values import JsonObject, JsonShapeError, as_list, as_object, as_str, string_list_field  # noqa: E402
 import risk_classification as classification  # noqa: E402
+from json_values import JsonObject, JsonShapeError, as_list, as_object, as_str, string_list_field  # noqa: E402
 from pr_checks import rollup_check_state, summarize_states  # noqa: E402
 from review_process import run, tail  # noqa: E402
 

@@ -184,8 +184,8 @@ def fixup(base: str, orphan_message: str) -> dict[str, str]:
         abort_rebase(error)
         return {
             "status": "fallback",
-            "message": "Autosquash rebase failed due to conflicts. Falling back to regular commit mode for this iteration. "
-            "The fixup commits remain on the branch and can be manually squashed later.",
+            "message": "Autosquash rebase failed due to conflicts. Falling back to regular commit mode for this "
+            "iteration. The fixup commits remain on the branch and can be manually squashed later.",
         }
     return {"head": command("git", "rev-parse", "HEAD").strip()}
 

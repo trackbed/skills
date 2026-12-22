@@ -26,7 +26,6 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Set
 
 from ablation_plan import CLAUDE_ROOT_FILES, PlanError, frontmatter_value, instruction_imports, worktree_files
 
@@ -60,12 +59,12 @@ DOC_HINTS = re.compile(
 TEXT_SUFFIXES = (".md", ".mdx", ".mdc", ".txt")
 
 
-def listed_files(root: Path) -> List[str]:
+def listed_files(root: Path) -> list[str]:
     root = root.resolve()
     return sorted(p for p in worktree_files(root) if root in (root / p).resolve().parents and (root / p).is_file())
 
 
-def skill_dir(path: str, skill_dirs: Set[str]) -> Optional[str]:
+def skill_dir(path: str, skill_dirs: set[str]) -> str | None:
     """The directory of the skill a file belongs to, when some ancestor holds a SKILL.md."""
     parts = path.split("/")
     for index in range(len(parts) - 1, 0, -1):
@@ -74,7 +73,7 @@ def skill_dir(path: str, skill_dirs: Set[str]) -> Optional[str]:
     return None
 
 
-def classify(path: str, skill_dirs: Set[str]) -> Optional[Dict[str, str]]:
+def classify(path: str, skill_dirs: set[str]) -> dict[str, str] | None:
     """Surface and reach for an agent-facing text file; None for code, assets, and other files."""
     name = path.rsplit("/", 1)[-1]
     if path in ROOT_INSTRUCTIONS:
@@ -95,11 +94,11 @@ def classify(path: str, skill_dirs: Set[str]) -> Optional[Dict[str, str]]:
     return None
 
 
-def inventory(root: Path, excludes: List[str]) -> List[Dict[str, object]]:
+def inventory(root: Path, excludes: list[str]) -> list[dict[str, object]]:
     files = [p for p in listed_files(root) if not any(fnmatch.fnmatch(p, g) for g in excludes)]
     skill_dirs = {p.rsplit("/", 1)[0] for p in files if p.endswith("/SKILL.md")}
     imported = instruction_imports(root, set(files), {path for path in ROOT_INSTRUCTIONS if path.endswith(".md")})
-    rows: List[Dict[str, object]] = []
+    rows: list[dict[str, object]] = []
     for path in files:
         info = classify(path, skill_dirs)
         if (
@@ -128,13 +127,13 @@ def inventory(root: Path, excludes: List[str]) -> List[Dict[str, object]]:
     return rows
 
 
-def markdown(rows: List[Dict[str, object]]) -> str:
+def markdown(rows: list[dict[str, object]]) -> str:
     lines = ["| Path | Surface | Reach | Bytes | Lines | ~Tokens |", "| --- | --- | --- | ---: | ---: | ---: |"]
     lines += [
         f"| `{r['path']}` | {r['surface']} | {r['reach']} | {r['bytes']} | {r['lines']} | {r['tokens_est']} |"
         for r in rows
     ]
-    totals: Dict[str, List[int]] = {}
+    totals: dict[str, list[int]] = {}
     for r in rows:
         bucket = totals.setdefault(str(r["reach"]), [0, 0])
         bucket[0] += 1
@@ -144,7 +143,7 @@ def markdown(rows: List[Dict[str, object]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--exclude", action="append", default=[], help="glob of paths to leave out; repeatable")

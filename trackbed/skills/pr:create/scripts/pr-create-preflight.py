@@ -24,12 +24,13 @@ import shlex
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, NoReturn, Sequence, Tuple, cast
+from typing import TYPE_CHECKING, NoReturn, cast
 
 if TYPE_CHECKING:
     Proc = subprocess.CompletedProcess[bytes]
-Codes = Tuple[int, ...]
+Codes = tuple[int, ...]
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from git_operations import git_operations  # noqa: E402

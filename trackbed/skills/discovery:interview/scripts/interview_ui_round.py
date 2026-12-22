@@ -12,10 +12,11 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Optional, TypedDict
+from typing import Any, TypedDict
 
 from interview_ui_fields import Problems, _flag, _ident, _integer, _keys, _labelled, _objects, _texts, text_of
-from interview_ui_figures import FIGURE_KINDS as FIGURE_KINDS, RoundImages, read_figures
+from interview_ui_figures import FIGURE_KINDS as FIGURE_KINDS
+from interview_ui_figures import RoundImages, read_figures
 
 ROUND_FORMAT = "trackbed-interview-round"
 ANSWERS_FORMAT = "trackbed-interview-answers"
@@ -45,13 +46,13 @@ class ProgressEntry(TypedDict):
     label: str
     note: str
     depth: int
-    value: Optional[int]
-    state: Optional[str]
+    value: int | None
+    state: str | None
 
 
 class Progress(TypedDict):
     label: str
-    target: Optional[int]
+    target: int | None
     entries: list[ProgressEntry]
 
 
@@ -60,7 +61,7 @@ class _RoundContent(TypedDict):
     number: int
     title: str
     synthesis: list[str]
-    progress: Optional[Progress]
+    progress: Progress | None
     questions: list[dict[str, Any]]
 
 
@@ -68,7 +69,7 @@ class InterviewRound(_RoundContent):
     fingerprint: str
 
 
-def _recommendation(raw: Any, question: dict[str, Any], where: str, problems: Problems) -> Optional[dict[str, Any]]:
+def _recommendation(raw: Any, question: dict[str, Any], where: str, problems: Problems) -> dict[str, Any] | None:
     kind = question["kind"]
     if kind not in RECOMMENDED_KINDS:
         if raw is not None:
@@ -166,7 +167,7 @@ def _question(raw: dict[str, Any], where: str, problems: Problems, media: RoundI
     return question
 
 
-def _progress(raw: Any, where: str, problems: Problems) -> Optional[Progress]:
+def _progress(raw: Any, where: str, problems: Problems) -> Progress | None:
     if raw is None:
         return None
     if not isinstance(raw, dict):
@@ -202,7 +203,7 @@ def _progress(raw: Any, where: str, problems: Problems) -> Optional[Progress]:
     return progress
 
 
-def read_round(raw: Any, media_dir: Optional[Path] = None) -> tuple[Optional[InterviewRound], list[str]]:
+def read_round(raw: Any, media_dir: Path | None = None) -> tuple[InterviewRound | None, list[str]]:
     """The round as a checked dictionary, or the problems that stop it from being asked."""
     problems = Problems()
     if not isinstance(raw, dict):
@@ -253,7 +254,7 @@ def ids_of(entries: list[dict[str, Any]]) -> list[str]:
     return [str(entry["id"]) for entry in entries]
 
 
-def check_value(question: dict[str, Any], raw: Any, where: str, problems: Problems) -> Optional[dict[str, Any]]:
+def check_value(question: dict[str, Any], raw: Any, where: str, problems: Problems) -> dict[str, Any] | None:
     """A complete answer to one question, checked against what the question offers."""
     kind = question["kind"]
     if not isinstance(raw, dict):

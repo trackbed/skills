@@ -26,12 +26,13 @@ import stat
 import subprocess
 import sys
 import tempfile
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Mapping, NoReturn, Sequence, Tuple, TypedDict
+from typing import TYPE_CHECKING, NoReturn, TypedDict
 
 if TYPE_CHECKING:
     Proc = subprocess.CompletedProcess[bytes]
-Codes = Tuple[int, ...]
+Codes = tuple[int, ...]
 
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 SKILLS_DIR = Path(__file__).resolve().parents[2]

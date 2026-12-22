@@ -11,7 +11,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from decisions_model import FORMAT, MAX_NOTES_CHARS, SCHEMA_VERSION, STATUSES, BuildError, Model, allowed_choices
 
@@ -53,7 +53,7 @@ def has_content(record: dict[str, Any]) -> bool:
     return bool(record.get("option") or record.get("status") != "open" or record.get("notes") or record.get("earlier"))
 
 
-def check_record(raw: Any) -> Optional[str]:
+def check_record(raw: Any) -> str | None:
     """Why one decision record is unusable, or None. The page's runtime applies the same rules."""
     if not isinstance(raw, dict) or not isinstance(raw.get("itemId"), str) or not raw["itemId"]:
         return "a decision record has no itemId"
@@ -106,7 +106,8 @@ def carry_choices(model: Model, payload: Any) -> tuple[Carried, list[str]]:
         return carried, ["the choices file is not a decision document export"]
     if payload.get("schemaVersion") != SCHEMA_VERSION:
         return carried, [
-            f"the choices file uses format version {payload.get('schemaVersion')!r}; this builder reads {SCHEMA_VERSION}"
+            f"the choices file uses format version {payload.get('schemaVersion')!r}; this builder reads "
+            f"{SCHEMA_VERSION}"
         ]
     source = payload.get("document")
     source_id = source.get("id") if isinstance(source, dict) else None

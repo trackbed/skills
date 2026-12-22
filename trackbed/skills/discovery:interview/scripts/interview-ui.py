@@ -22,7 +22,7 @@ import time
 import webbrowser
 from functools import partial
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 # Running the helper must leave the installed plugin as it was: no bytecode beside these modules.
 sys.dont_write_bytecode = True
@@ -59,7 +59,7 @@ def load_json(path: Path, what: str) -> Any:
         raise HelperError(f"{path}: {what} is not valid JSON: {error}") from error
 
 
-def load_round(path: Path) -> Optional[InterviewRound]:
+def load_round(path: Path) -> InterviewRound | None:
     round_, problems = read_round(load_json(path, "the round file"), path.parent if str(path) != "-" else None)
     for problem in problems:
         print(f"interview-ui: {problem}", file=sys.stderr)
@@ -71,7 +71,7 @@ def load_round(path: Path) -> Optional[InterviewRound]:
     return round_
 
 
-def session_dir(given: Optional[Path], session_id: str) -> Path:
+def session_dir(given: Path | None, session_id: str) -> Path:
     return given.expanduser() if given else Path.home() / ".trackbed" / "interviews" / session_id
 
 
@@ -110,7 +110,7 @@ def cmd_ask(args: argparse.Namespace) -> int:
     expires_at = int((time.time() + args.wait) * 1000)
     page, policy = build_page(round_, LIVE, key, expires_at)
 
-    def check(raw: Any) -> tuple[Optional[dict[str, Any]], list[str]]:
+    def check(raw: Any) -> tuple[dict[str, Any] | None, list[str]]:
         return read_answers(round_, raw)
 
     def save_answers(answers: dict[str, Any]) -> None:
@@ -200,7 +200,7 @@ def seconds(text: str) -> float:
     return value
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Ask one round of a discovery interview on a page in the browser.")
     commands = parser.add_subparsers(dest="command", required=True)
     where = "where the session's files are kept (default: .trackbed/interviews/<session id> in the home folder)"

@@ -26,7 +26,6 @@ import json
 import sys
 from contextlib import nullcontext
 from pathlib import Path
-from typing import List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -36,7 +35,7 @@ from ablation_budget import Budget  # noqa: E402
 from ablation_plan import LOCK_NAME, Plan, PlanError, load_plan, repo_root, verify_lock, write_lock  # noqa: E402
 
 
-def parse(argv: Optional[List[str]]) -> argparse.Namespace:
+def parse(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "command", choices=["prereg", "build", "run", "audit", "blind", "probe", "judge", "score", "status"]
@@ -51,7 +50,7 @@ def parse(argv: Optional[List[str]]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
     try:
         repo = repo_root(Path.cwd())

@@ -7,7 +7,8 @@ renaming one means changing `assets/decisions.js` with it.
 from __future__ import annotations
 
 from decisions_model import CUSTOM, MAX_NOTES_CHARS, NO_CHANGE, STATUSES, Evidence, Item
-from inline_page import escape_html as esc, escape_inline as inline
+from inline_page import escape_html as esc
+from inline_page import escape_inline as inline
 
 
 def paragraphs(lines: list[str], class_name: str = "") -> str:
@@ -101,8 +102,10 @@ def render_evidence(item: Item) -> str:
             mark = "Cropped · open the full capture" if image.focus else "Open full size"
             figures.append(
                 f'<figure class="td-figure" data-figure="{index}">'
-                f'<button type="button" class="td-zoom" data-zoom aria-label="Open full size: {esc(image.label or image.caption)}">'
-                f'<span class="{classes}"><img src="{image.data_url}" alt="{esc(image.alt)}"{size}{style} decoding="async">'
+                '<button type="button" class="td-zoom" data-zoom aria-label="Open full size: '
+                f'{esc(image.label or image.caption)}">'
+                f'<span class="{classes}"><img src="{image.data_url}" alt="{esc(image.alt)}"{size}{style} '
+                'decoding="async">'
                 f'<span class="td-zoom-mark" aria-hidden="true">{mark}</span></span></button>'
                 f"<figcaption>{inline(image.caption)}{source_line(image, 'span')}</figcaption></figure>"
             )
@@ -176,7 +179,8 @@ def render_options(item: Item) -> str:
             f"{badge}</p>"
             f"<h3>{inline(option.name)}</h3>{paragraphs(option.summary)}{benefits}{tradeoffs}"
             f'<p class="td-pick"><input type="radio" id="{input_id}" name="{name}" value="{option.id}" data-choice>'
-            f'<label for="{input_id}">Choose option {option.letter}<span class="td-sr">: {esc(option.name)}</span></label>'
+            f'<label for="{input_id}">Choose option {option.letter}<span class="td-sr">: '
+            f"{esc(option.name)}</span></label>"
             f'<span class="td-yours" data-yours hidden>Your choice</span></p></section>'
         )
     others = [
@@ -248,7 +252,8 @@ def render_decision(item: Item) -> str:
         'placeholder="Why this choice, what to change, or what needs discussion"></textarea></div></div>'
         '<p class="td-help">Recording a choice changes nothing else. '
         '<a href="#choices" data-route>See all your choices</a></p>'
-        '<div class="td-print-decision"><p><strong>Your decision:</strong> <span data-print-choice>Not decided</span></p>'
+        '<div class="td-print-decision"><p><strong>Your decision:</strong> <span data-print-choice>Not '
+        "decided</span></p>"
         "<p data-print-notes></p></div></section>"
     )
 

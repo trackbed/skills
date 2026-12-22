@@ -8,13 +8,14 @@ import re
 import sys
 from functools import partial
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from xml.etree import ElementTree
 
 from interview_ui_fields import Problems, _integer, _keys, _objects, text_of
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
-from inline_page import escape_html as esc, escape_inline  # noqa: E402
+from inline_page import escape_html as esc  # noqa: E402
+from inline_page import escape_inline
 from visual_evidence_images import ImageProblem, embed_image  # noqa: E402
 
 FIGURE_KINDS = ("steps", "sketch", "bars", "code", "table", "chart", "screenshot")
@@ -35,7 +36,7 @@ MAX_CODE_CHARS = 4_000
 class RoundImages:
     """Read only screenshot files placed beside this round and bound the size of its HTML."""
 
-    def __init__(self, directory: Optional[Path]) -> None:
+    def __init__(self, directory: Path | None) -> None:
         self.directory = directory
         self.encoded_bytes = 0
 
@@ -99,7 +100,7 @@ def _is_svg_document(svg: str) -> bool:
     return root.tag == "{http://www.w3.org/2000/svg}svg" and bool(root.get("viewBox", "").strip())
 
 
-def _figure(raw: Any, where: str, problems: Problems, media: RoundImages) -> Optional[dict[str, Any]]:
+def _figure(raw: Any, where: str, problems: Problems, media: RoundImages) -> dict[str, Any] | None:
     if raw is None:
         return None
     if not isinstance(raw, dict):
@@ -271,7 +272,7 @@ def render_figures(owner: dict[str, Any]) -> str:
     return "".join(render_figure(figure) for figure in owner.get("figures", [owner.get("figure")]))
 
 
-def render_figure(figure: Optional[dict[str, Any]]) -> str:
+def render_figure(figure: dict[str, Any] | None) -> str:
     if figure is None:
         return ""
     kind = figure["kind"]
