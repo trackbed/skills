@@ -16,13 +16,14 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, cast
+from typing import TypedDict, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from atomic_write import atomic_write  # noqa: E402
+from json_values import JsonObject  # noqa: E402
 
 LOCK_NAME = "prereg.lock.json"
 WORKTREE = "WORKTREE"
@@ -40,21 +41,127 @@ class PlanError(Exception):
     """A plan, lock, or eval directory problem the user must fix before continuing."""
 
 
+class ProbeOptions(TypedDict, total=False):
+    kind: str
+    files: dict[str, str]
+    timeout: int
+
+
+class PlanProbe(ProbeOptions):
+    """A held-out command and the points a run earns when it exits 0."""
+
+    name: str
+    cmd: list[str]
+    points: float
+
+
+class TaskOptions(TypedDict, total=False):
+    enforcement_patch: str
+    overlay_from: str
+    hide: list[str]
+    artifacts: list[str]
+    bundle_exclude: list[str]
+
+
+class PlanTask(TaskOptions):
+    id: str
+    base: str
+    prompt: str
+    probes: list[PlanProbe]
+
+
+class PlanCondition(TypedDict, total=False):
+    """The tiers a condition keeps, plus files whose text it swaps for an eval-directory file."""
+
+    tiers: list[str]
+    replace: dict[str, str]
+
+
+class AgentOptions(TypedDict, total=False):
+    cmd: str
+    max_budget_usd: float
+    timeout_s: int
+    permission_mode: str
+    allowed_tools: list[str]
+
+
+class AgentConfig(AgentOptions):
+    model: str
+
+
+class JudgeOptions(TypedDict, total=False):
+    cmd: str
+    max_budget_usd: float
+    timeout_s: int
+
+
+class JudgeConfig(JudgeOptions):
+    model: str
+
+
+class PruneRule(TypedDict):
+    """`comparisons` holds [larger, smaller] condition pairs that form one pruning chain."""
+
+    statistic: str
+    scope: str
+    min_margin: float
+    comparisons: list[list[str]]
+
+
+class PlanDocument(TypedDict):
+    """The fields of plan.json; `text_under_test` maps a repository path or directory to its tier."""
+
+    text_under_test: dict[str, str]
+    conditions: dict[str, PlanCondition]
+    tasks: list[PlanTask]
+    rubric: str
+    rubric_points: float
+    replicates: int
+    budget_usd: float
+    agent: AgentConfig
+    judge: JudgeConfig
+    prune_rule: PruneRule
+
+
+class ResolvedCommits(TypedDict):
+    """`overlay` is a commit ID, or WORKTREE when the text comes from the working tree."""
+
+    base: str
+    overlay: str
+
+
+class PlanFingerprint(TypedDict):
+    """Hashes and commits a verdict depends on; `resolved` and `text` are keyed by task ID."""
+
+    plan: str
+    judge_template: str
+    files: dict[str, str]
+    resolved: dict[str, ResolvedCommits]
+    text: dict[str, dict[str, str]]
+
+
+class PlanLock(PlanFingerprint):
+    created_at: str
+
+
 def fail(message: str) -> None:
     raise PlanError(message)
 
 
-def read_json(path: Path) -> Any:
+def read_json(path: Path) -> object:
+    """Decode a JSON file; a missing or malformed file is a PlanError."""
     try:
         with path.open(encoding="utf-8") as handle:
-            return json.load(handle)
+            value: object = json.load(handle)
+            return value
     except FileNotFoundError:
         raise PlanError(f"missing file: {path}") from None
     except json.JSONDecodeError as error:
         raise PlanError(f"{path} is not valid JSON: {error}") from None
 
 
-def write_json(path: Path, data: Any) -> None:
+def write_json(path: Path, data: object) -> None:
+    """Replace a JSON file atomically with sorted keys, creating its directory."""
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write(path, json.dumps(data, indent=2, sort_keys=True) + "\n", mode="umask", replace_symlink=True)
 
@@ -104,7 +211,7 @@ def frontmatter_value(source: Path, key: str) -> str | None:
     return None
 
 
-def read_object(path: Path) -> dict[str, Any]:
+def read_object(path: Path) -> JsonObject:
     data = read_json(path)
     if not isinstance(data, dict):
         raise PlanError(f"{path} must hold a JSON object")
@@ -123,6 +230,7 @@ def matches_text(path: str, entry: str) -> bool:
 
 
 def text_tier(path: str, text_under_test: dict[str, str]) -> str | None:
+    """The tier of a repository path, or None outside the text under test; an exact entry beats a directory."""
     if path in text_under_test:
         return text_under_test[path]
     for entry, tier in text_under_test.items():
@@ -137,6 +245,7 @@ def require_claude_text(path: Path) -> None:
 
 
 def repository_path(relative: str) -> Path:
+    """Reject an absolute, empty, or `..` path."""
     path = Path(relative)
     if path.is_absolute() or not path.parts or ".." in path.parts:
         fail(f"path must be relative to its repository: {relative}")
@@ -144,6 +253,7 @@ def repository_path(relative: str) -> Path:
 
 
 def contained_path(root: Path, relative: str) -> Path:
+    """Join a path to the root, rejecting one that a symlink would carry outside it."""
     target = root / repository_path(relative)
     if root.resolve() not in target.resolve().parents:
         fail(f"path escapes {root}: {relative}")
@@ -151,6 +261,7 @@ def contained_path(root: Path, relative: str) -> Path:
 
 
 def instruction_imports(root: Path, files: set[str], roots: set[str]) -> set[str]:
+    """Follow `@path.md` imports from the root instruction files; count only files in `files`."""
     pending = list(roots & files)
     imported: set[str] = set()
     while pending:
@@ -166,7 +277,8 @@ def instruction_imports(root: Path, files: set[str], roots: set[str]) -> set[str
     return imported
 
 
-def money(value: Any) -> Decimal | None:
+def money(value: object) -> Decimal | None:
+    """An exact nonnegative amount, or None for anything else, including booleans, NaN, and infinity."""
     if not isinstance(value, (int, float, str)) or isinstance(value, bool):
         return None
     try:
@@ -177,39 +289,43 @@ def money(value: Any) -> Decimal | None:
 
 
 class Plan:
-    def __init__(self, eval_dir: Path, data: dict[str, Any]):
+    """A plan.json document and the eval directory its file names are relative to."""
+
+    def __init__(self, eval_dir: Path, data: PlanDocument):
         self.eval_dir = eval_dir
         self.data = data
 
     @property
     def text_under_test(self) -> dict[str, str]:
-        return cast(dict[str, str], self.data["text_under_test"])
+        return self.data["text_under_test"]
 
     @property
-    def conditions(self) -> dict[str, dict[str, Any]]:
-        return cast(dict[str, dict[str, Any]], self.data["conditions"])
+    def conditions(self) -> dict[str, PlanCondition]:
+        return self.data["conditions"]
 
     @property
-    def tasks(self) -> list[dict[str, Any]]:
-        return cast(list[dict[str, Any]], self.data["tasks"])
+    def tasks(self) -> list[PlanTask]:
+        return self.data["tasks"]
 
     @property
     def replicates(self) -> int:
         return int(self.data["replicates"])
 
-    def task(self, task_id: str) -> dict[str, Any]:
+    def task(self, task_id: str) -> PlanTask:
         for task in self.tasks:
             if task["id"] == task_id:
                 return task
         raise PlanError(f"unknown task: {task_id}")
 
     def path(self, relative: str) -> Path:
+        """Resolve a file the plan names, rejecting one outside the eval directory."""
         resolved = (self.eval_dir / relative).resolve()
         if self.eval_dir.resolve() not in resolved.parents and resolved != self.eval_dir.resolve():
             fail(f"plan path escapes the eval directory: {relative}")
         return resolved
 
     def rubric_criteria(self) -> dict[str, Decimal]:
+        """Points per rubric criterion; IDs must be unique and points must sum to `rubric_points`."""
         entries = RUBRIC_ENTRY.findall(self.path(self.data["rubric"]).read_text(encoding="utf-8"))
         criteria = {name: Decimal(points) for name, points in entries}
         require(bool(criteria) and len(criteria) == len(entries), "rubric must list unique criterion IDs and points")
@@ -218,6 +334,7 @@ class Plan:
         return criteria
 
     def named_files(self) -> list[str]:
+        """Every eval-directory file the plan names, which pre-registration hashes."""
         names = [self.data["rubric"]]
         for task in self.tasks:
             names.append(task["prompt"])
@@ -231,7 +348,8 @@ class Plan:
 
 
 def load_plan(eval_dir: Path) -> Plan:
-    plan = Plan(eval_dir.resolve(), read_object(eval_dir / "plan.json"))
+    """Read plan.json and apply `validate`; field types it does not check are trusted."""
+    plan = Plan(eval_dir.resolve(), cast(PlanDocument, read_object(eval_dir / "plan.json")))
     validate(plan)
     return plan
 
@@ -242,6 +360,12 @@ def require(condition: bool, message: str) -> None:
 
 
 def validate(plan: Plan) -> None:
+    """Raise PlanError on the first rule the plan breaks.
+
+    Beyond required fields and safe names, the rules keep the verdict fair: the judge must be a different model from
+    the agent, and the comparisons must form one chain that starts at all original text, covers every condition, and
+    only removes or replaces text at each step.
+    """
     data = plan.data
     for key in (
         "text_under_test",
@@ -338,7 +462,8 @@ def validate(plan: Plan) -> None:
     plan.rubric_criteria()
 
 
-def condition_text_files_spec(plan: Plan, condition: str) -> Any:
+def condition_text_files_spec(plan: Plan, condition: str) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
+    """An order-independent key for a condition's text: equal keys mean the conditions test the same text."""
     spec = plan.conditions[condition]
     return (tuple(sorted(spec.get("tiers", []))), tuple(sorted(spec.get("replace", {}).items())))
 
@@ -378,8 +503,9 @@ def overlay_files(repo: Path, overlay: str, text_under_test: dict[str, str]) -> 
     return {path: git_bytes(repo, ["show", f"{overlay}:{path}"]) for path in sorted(paths)}
 
 
-def fingerprint(plan: Plan, repo: Path) -> dict[str, Any]:
-    resolved: dict[str, dict[str, str]] = {}
+def fingerprint(plan: Plan, repo: Path) -> PlanFingerprint:
+    """Hash the plan, its files, and each task's text under test, and resolve each task's commits."""
+    resolved: dict[str, ResolvedCommits] = {}
     text: dict[str, dict[str, str]] = {}
     for task in plan.tasks:
         overlay = task.get("overlay_from", WORKTREE)
@@ -402,6 +528,7 @@ def fingerprint(plan: Plan, repo: Path) -> dict[str, Any]:
 
 
 def check_patch_paths(plan: Plan, repo: Path) -> None:
+    """Reject an enforcement patch that changes the text under test or a path hidden from the agent."""
     for task in plan.tasks:
         if not task.get("enforcement_patch"):
             continue
@@ -423,20 +550,22 @@ def check_patch_paths(plan: Plan, repo: Path) -> None:
                     fail(f"task {task['id']}: hidden path {entry} overlaps enforcement patch path {path}")
 
 
-def write_lock(plan: Plan, repo: Path, replace: bool) -> dict[str, Any]:
+def write_lock(plan: Plan, repo: Path, replace: bool) -> PlanLock:
+    """Write the pre-registration lock; it is frozen once any run or paid call exists, even with `replace`."""
     lock_path = plan.eval_dir / LOCK_NAME
     if (plan.eval_dir / "paid-attempts.json").exists() or any((plan.eval_dir / "runs").rglob("transcript.jsonl")):
         fail("runs already exist; pre-registration is frozen. Start a new eval directory to change the plan.")
     if lock_path.exists() and not replace:
         fail(f"{lock_path} exists; pass --replace to re-register before any run")
     check_patch_paths(plan, repo)
-    lock = {"created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **fingerprint(plan, repo)}
+    lock: PlanLock = {"created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **fingerprint(plan, repo)}
     write_json(lock_path, lock)
     return lock
 
 
-def verify_lock(plan: Plan, repo: Path) -> dict[str, Any]:
-    lock = read_object(plan.eval_dir / LOCK_NAME)
+def verify_lock(plan: Plan, repo: Path) -> PlanLock:
+    """Return the lock after proving every fingerprint field still matches; otherwise the eval no longer counts."""
+    lock = cast(PlanLock, read_object(plan.eval_dir / LOCK_NAME))
     current = fingerprint(plan, repo)
     changed = [key for key, value in current.items() if lock.get(key) != value]
     if changed:
@@ -448,5 +577,5 @@ def verify_lock(plan: Plan, repo: Path) -> dict[str, Any]:
     return lock
 
 
-def eprint(*parts: Iterable[Any]) -> None:
+def eprint(*parts: object) -> None:
     print(*parts, file=sys.stderr)

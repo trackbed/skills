@@ -14,7 +14,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import TypedDict, cast
 
 from ablation_budget import Budget
 from ablation_plan import (
@@ -22,6 +22,9 @@ from ablation_plan import (
     DEFAULT_AGENT_TOOLS,
     Plan,
     PlanError,
+    PlanLock,
+    PlanTask,
+    ResolvedCommits,
     contained_path,
     eprint,
     fail,
@@ -35,6 +38,9 @@ from ablation_plan import (
     text_tier,
     write_json,
 )
+
+# isort: split
+from json_values import JsonObject, as_list, object_value
 
 SNAPSHOT_ENV = {
     "GIT_AUTHOR_NAME": "snapshot",
@@ -67,13 +73,77 @@ SHELL_PATH = re.compile(r"""(?:^|[\s'"=;&|(<>`])((?:/|\.\./)[^\s'";&|()<>`]*|\.\
 FILE_TOOLS = ("Read", "Edit", "Write", "NotebookEdit", "MultiEdit")
 
 
+class SnapshotTree(TypedDict):
+    """What `build_snapshot` committed; `skill_dirs` maps a skill's declared name to its directory."""
+
+    commit: str
+    text_files: list[str]
+    possibly_loaded: list[str]
+    expected_skills: list[str]
+    skill_dirs: dict[str, str]
+    files: int
+
+
+class ConditionSnapshot(SnapshotTree):
+    dir: str
+
+
+# Task ID, then condition name.
+Snapshots = dict[str, dict[str, ConditionSnapshot]]
+
+
+class RunIdentity(TypedDict):
+    task: str
+    condition: str
+    replicate: int
+
+
+class RunRecord(RunIdentity):
+    """One run's meta.json; the cost and subtype are whatever the host reported, unchecked."""
+
+    workspace: str
+    snapshot_commit: str
+    exit_code: int | None
+    timed_out: bool
+    seconds: float
+    cost_usd: object
+    result_subtype: object
+
+
+class ToolUse(TypedDict):
+    id: str
+    name: str
+    input: JsonObject
+
+
+class RunAudit(RunIdentity):
+    """A run is valid only when `leaks` is empty; grading ignores every other run."""
+
+    valid: bool
+    leaks: list[str]
+    opened: list[str]
+    invoked_skills: list[str]
+    invoked_skill_dirs: list[str]
+    possibly_loaded: list[str]
+    loaded_skill_names: list[str]
+
+
+class AuditReport(TypedDict):
+    """`never_opened` lists, per condition, the text files no run opened, loaded, or reached through a skill."""
+
+    runs: list[RunAudit]
+    never_opened: dict[str, list[str]]
+
+
 def uses_network(command: str) -> bool:
+    """Whether a shell command can reach the network; an install counts unless it passes an offline flag."""
     return bool(NETWORK_COMMAND.search(command)) or bool(
         INSTALL_COMMAND.search(command) and not OFFLINE_FLAG.search(command)
     )
 
 
 def sandbox_root(plan: Plan, requested: str | None) -> Path:
+    """Create and record the sandbox: the requested directory, else the recorded one, else a new temporary one."""
     record = plan.eval_dir / "sandbox.txt"
     if requested:
         root = Path(requested).resolve()
@@ -103,6 +173,7 @@ def check_ancestors(root: Path) -> None:
 
 
 def extract_tree(repo: Path, commit: str, destination: Path) -> None:
+    """Check out a commit without touching the repository's index; reject a symlink that leaves the checkout."""
     with tempfile.TemporaryDirectory(prefix="prune-index-") as scratch:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
         git_bytes(repo, ["read-tree", commit], env=env)
@@ -115,8 +186,14 @@ def extract_tree(repo: Path, commit: str, destination: Path) -> None:
 
 
 def build_snapshot(
-    plan: Plan, repo: Path, task: dict[str, Any], resolved: dict[str, str], condition: str, destination: Path
-) -> dict[str, Any]:
+    plan: Plan, repo: Path, task: PlanTask, resolved: ResolvedCommits, condition: str, destination: Path
+) -> SnapshotTree:
+    """Replace `destination` with a one-commit repository holding one condition's tree.
+
+    The tree is the task's base commit plus its enforcement patch, without the hidden paths. All text under test is
+    removed, then only the condition's tiers and replacements are added back. The commit uses a fixed identity and
+    date, so equal trees get equal commit IDs.
+    """
     if destination.exists():
         shutil.rmtree(destination)
     destination.mkdir(parents=True)
@@ -144,8 +221,8 @@ def build_snapshot(
             target = contained_path(destination, path)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
-    for target, source in spec.get("replace", {}).items():
-        replacement = contained_path(destination, target)
+    for replaced, source in spec.get("replace", {}).items():
+        replacement = contained_path(destination, replaced)
         replacement.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(plan.path(source), replacement)
     env = {**os.environ, **SNAPSHOT_ENV}
@@ -180,7 +257,7 @@ def build_snapshot(
     }
 
 
-def verify_snapshot(snapshot: dict[str, Any]) -> None:
+def verify_snapshot(snapshot: ConditionSnapshot) -> None:
     """A run must start from the tree `build` recorded, so reject a snapshot edited since then."""
     directory = Path(snapshot["dir"])
     head = git(directory, ["rev-parse", "HEAD"]).strip()
@@ -193,11 +270,15 @@ def verify_snapshot(snapshot: dict[str, Any]) -> None:
         fail(f"snapshot {directory} was modified after `build`; run `build` again")
 
 
-def build(plan: Plan, repo: Path, lock: dict[str, Any], root: Path) -> dict[str, Any]:
-    summary: dict[str, Any] = {}
+def build(plan: Plan, repo: Path, lock: PlanLock, root: Path) -> Snapshots:
+    """Build every task's condition snapshots and record them in snapshots.json for this registration.
+
+    Snapshot directory names are random, so a path does not reveal its condition.
+    """
+    summary: Snapshots = {}
     for task in plan.tasks:
         resolved = lock["resolved"][task["id"]]
-        snapshots = {}
+        snapshots: dict[str, ConditionSnapshot] = {}
         for condition in plan.conditions:
             destination = root / "snapshots" / task["id"] / secrets.token_hex(4)
             snapshots[condition] = {
@@ -210,11 +291,12 @@ def build(plan: Plan, repo: Path, lock: dict[str, Any], root: Path) -> dict[str,
     return summary
 
 
-def registration_id(lock: dict[str, Any]) -> str:
+def registration_id(lock: PlanLock) -> str:
     return sha256_bytes(json.dumps(lock, sort_keys=True).encode("utf-8"))
 
 
-def load_snapshots(plan: Plan, lock: dict[str, Any]) -> dict[str, Any]:
+def load_snapshots(plan: Plan, lock: PlanLock) -> Snapshots:
+    """Read the snapshots `build` recorded, rejecting a manifest from another pre-registration."""
     path = plan.eval_dir / "snapshots.json"
     if not path.exists():
         raise PlanError("run `build` before using snapshots")
@@ -224,10 +306,11 @@ def load_snapshots(plan: Plan, lock: dict[str, Any]) -> dict[str, Any]:
     tasks = manifest.get("tasks")
     if not isinstance(tasks, dict):
         raise PlanError("invalid snapshot manifest; run `build` again")
-    return tasks
+    return cast(Snapshots, tasks)
 
 
-def verify_only_text_differs(plan: Plan, snapshots: dict[str, dict[str, Any]]) -> None:
+def verify_only_text_differs(plan: Plan, snapshots: dict[str, ConditionSnapshot]) -> None:
+    """Fail when a task's conditions differ in any file outside the text under test."""
     baseline = None
     for name, snapshot in snapshots.items():
         entries = git_bytes(Path(snapshot["dir"]), ["ls-tree", "-r", "-z", "HEAD"]).split(b"\0")
@@ -249,6 +332,7 @@ def verify_only_text_differs(plan: Plan, snapshots: dict[str, dict[str, Any]]) -
 
 
 def agent_command(plan: Plan) -> list[str]:
+    """The headless agent call: project settings only, without hooks, extra MCP servers, or web tools."""
     agent = plan.data["agent"]
     command = [
         agent.get("cmd", "claude"),
@@ -282,11 +366,16 @@ def run_dir(plan: Plan, task_id: str, condition: str, replicate: int) -> Path:
 
 
 def run_one(
-    plan: Plan, budget: Budget, root: Path, snapshots: dict[str, Any], task_id: str, condition: str, replicate: int
-) -> dict[str, Any] | None:
+    plan: Plan, budget: Budget, root: Path, snapshots: Snapshots, task_id: str, condition: str, replicate: int
+) -> RunRecord | None:
+    """Run the agent once in a fresh copy of the snapshot and write its transcript and meta.json.
+
+    A run that already has a meta.json is returned as recorded, without a new paid call. None means the budget could
+    not cover the run. A timeout is recorded with no exit code; an agent that cannot start releases its reservation.
+    """
     record_dir = run_dir(plan, task_id, condition, replicate)
     if (record_dir / "meta.json").exists():
-        return read_object(record_dir / "meta.json")
+        return cast(RunRecord, read_object(record_dir / "meta.json"))
     workspace = root / "w" / secrets.token_hex(6) / "repo"
     prompt = plan.path(plan.task(task_id)["prompt"]).read_text(encoding="utf-8")
     env = {**os.environ, "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}
@@ -318,7 +407,7 @@ def run_one(
         fail(f"could not start agent {task_id}/{condition}/r{replicate}: {error}")
     final = last_result(record_dir / "transcript.jsonl")
     budget.record(attempt, final.get("total_cost_usd"))
-    meta = {
+    meta: RunRecord = {
         "task": task_id,
         "condition": condition,
         "replicate": replicate,
@@ -351,8 +440,9 @@ def schedule(
 
 
 def run_all(
-    plan: Plan, budget: Budget, root: Path, snapshots: dict[str, Any], jobs: list[tuple[str, str, int]], parallel: int
+    plan: Plan, budget: Budget, root: Path, snapshots: Snapshots, jobs: list[tuple[str, str, int]], parallel: int
 ) -> None:
+    """Run the scheduled jobs; raise PlanError at the end when the budget left any of them unstarted."""
     with ThreadPoolExecutor(max_workers=max(1, parallel)) as pool:
         futures = [pool.submit(run_one, plan, budget, root, snapshots, *job) for job in jobs]
         skipped = 0
@@ -369,8 +459,9 @@ def run_all(
         fail(f"{skipped} agent runs were not started within the approved budget; check status before retrying")
 
 
-def events(transcript: Path) -> list[dict[str, Any]]:
-    parsed: list[dict[str, Any]] = []
+def events(transcript: Path) -> list[JsonObject]:
+    """The transcript's JSON objects, skipping malformed lines; a missing file has none."""
+    parsed: list[JsonObject] = []
     if not transcript.exists():
         return parsed
     for line in transcript.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -383,26 +474,38 @@ def events(transcript: Path) -> list[dict[str, Any]]:
     return parsed
 
 
-def last_result(transcript: Path) -> dict[str, Any]:
+def last_result(transcript: Path) -> JsonObject:
     results = [e for e in events(transcript) if e.get("type") == "result"]
     return results[-1] if results else {}
 
 
-def tool_uses(stream: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    uses = []
+def message_content(event: JsonObject) -> object:
+    return object_value(event.get("message") or {}, "message").get("content")
+
+
+def tool_uses(stream: list[JsonObject]) -> list[ToolUse]:
+    """The tool calls in assistant messages, in transcript order."""
+    uses: list[ToolUse] = []
     for event in stream:
-        content = (event.get("message") or {}).get("content") if event.get("type") == "assistant" else None
+        content = message_content(event) if event.get("type") == "assistant" else None
         for block in content if isinstance(content, list) else []:
             if isinstance(block, dict) and block.get("type") == "tool_use":
-                uses.append({"id": block.get("id"), "name": block.get("name", ""), "input": block.get("input") or {}})
+                uses.append(
+                    {
+                        "id": str(block.get("id")),
+                        "name": str(block.get("name", "")),
+                        # Unchecked, so an unusual input to an unknown tool does not stop the audit.
+                        "input": cast(JsonObject, block.get("input") or {}),
+                    }
+                )
     return uses
 
 
-def tool_results(stream: list[dict[str, Any]]) -> dict[str, str]:
+def tool_results(stream: list[JsonObject]) -> dict[str, str]:
     """Text each tool returned, keyed by the tool-use ID it answers."""
     results: dict[str, str] = {}
     for event in stream:
-        content = (event.get("message") or {}).get("content") if event.get("type") == "user" else None
+        content = message_content(event) if event.get("type") == "user" else None
         for block in content if isinstance(content, list) else []:
             if not isinstance(block, dict) or block.get("type") != "tool_result" or not block.get("tool_use_id"):
                 continue
@@ -452,7 +555,13 @@ def relative_in(workspace: Path, raw: str) -> str | None:
         return None
 
 
-def audit_run(plan: Plan, meta: dict[str, Any], snapshot: dict[str, Any], source_repo: Path) -> dict[str, Any]:
+def audit_run(plan: Plan, meta: RunRecord, snapshot: ConditionSnapshot, source_repo: Path) -> RunAudit:
+    """Check one transcript for anything that breaks the ablation, and record which text the run used.
+
+    A leak is an unfinished or failed run, a loaded plugin or MCP server, an expected skill that did not load, network
+    use, or a path into the source repository, the host's configuration, or another run's sandbox. Any leak makes the
+    run invalid. Shell commands are matched as text, so this finds leaks but cannot prove there are none.
+    """
     record = run_dir(plan, meta["task"], meta["condition"], meta["replicate"])
     stream = events(record / "transcript.jsonl")
     workspace = Path(meta["workspace"])
@@ -467,13 +576,13 @@ def audit_run(plan: Plan, meta: dict[str, Any], snapshot: dict[str, Any], source
         leaks.append("no-result: the run did not finish")
     elif meta["exit_code"] != 0 or final.get("subtype") != "success" or final.get("is_error"):
         leaks.append(f"failed-result: exit {meta['exit_code']}, result {final.get('subtype')}")
-    for plugin in init.get("plugins") or []:
+    for plugin in as_list(init.get("plugins")):
         if isinstance(plugin, dict) and plugin.get("path") != "builtin":
             leaks.append(f"plugin: {plugin.get('name')} loaded from {plugin.get('path')}")
     if init.get("mcp_servers"):
         leaks.append(f"mcp: {init.get('mcp_servers')}")
     expected_skills = snapshot["expected_skills"]
-    loaded_skills = set(init.get("skills") or [])
+    loaded_skills = {str(name) for name in as_list(init.get("skills"))}
     missing = [name for name in expected_skills if name not in loaded_skills]
     if init and missing:
         leaks.append(f"control: skills in the tree were not loaded, so ablating them tests nothing: {missing}")
@@ -497,7 +606,7 @@ def audit_run(plan: Plan, meta: dict[str, Any], snapshot: dict[str, Any], source
                     opened.add(relative)
         if name == "Grep":
             # A search over a directory returns the files it matched, not its input path.
-            opened.update(paths_in_output(results.get(str(use["id"]), ""), workspace, text_files))
+            opened.update(paths_in_output(results.get(use["id"], ""), workspace, text_files))
         if name == "Skill":
             invoked.add(str(data.get("skill") or data.get("command") or ""))
         if name == "Bash":
@@ -513,7 +622,9 @@ def audit_run(plan: Plan, meta: dict[str, Any], snapshot: dict[str, Any], source
         if name != "Bash" and source_marker in text_blob:
             leaks.append(f"host-path: {name} input names the source repository")
     return {
-        **{key: meta[key] for key in ("task", "condition", "replicate")},
+        "task": meta["task"],
+        "condition": meta["condition"],
+        "replicate": meta["replicate"],
         "valid": not leaks,
         "leaks": leaks,
         "opened": sorted(opened),
@@ -524,10 +635,11 @@ def audit_run(plan: Plan, meta: dict[str, Any], snapshot: dict[str, Any], source
     }
 
 
-def audit(plan: Plan, source_repo: Path, snapshots: dict[str, Any]) -> dict[str, Any]:
-    runs = []
+def audit(plan: Plan, source_repo: Path, snapshots: Snapshots) -> AuditReport:
+    """Audit every recorded run and write audit.json, which grading requires."""
+    runs: list[RunAudit] = []
     for meta_path in sorted((plan.eval_dir / "runs").rglob("meta.json")):
-        meta = read_object(meta_path)
+        meta = cast(RunRecord, read_object(meta_path))
         runs.append(audit_run(plan, meta, snapshots[meta["task"]][meta["condition"]], source_repo))
     if not runs:
         raise PlanError("no runs to audit")
@@ -540,12 +652,12 @@ def audit(plan: Plan, source_repo: Path, snapshots: dict[str, Any]) -> dict[str,
         touched = {p for run in mine for p in run["opened"] + run["possibly_loaded"]}
         used_dirs = {d for run in mine for d in run["invoked_skill_dirs"]}
         never_opened[condition] = [p for p in present if p not in touched and not in_used_skill(p, used_dirs)]
-    report = {"runs": runs, "never_opened": never_opened}
+    report: AuditReport = {"runs": runs, "never_opened": never_opened}
     write_json(plan.eval_dir / "audit.json", report)
     return report
 
 
-def invoked_skill_dirs(invoked: set[str], snapshot: dict[str, Any]) -> list[str]:
+def invoked_skill_dirs(invoked: set[str], snapshot: ConditionSnapshot) -> list[str]:
     """Snapshot directories of the skills a run invoked, matched by declared name, then by folder name.
 
     A host may report a skill under its plain or namespaced name, so try the full name and its

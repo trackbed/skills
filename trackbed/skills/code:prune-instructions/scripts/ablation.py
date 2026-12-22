@@ -65,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def execute(args: argparse.Namespace, repo: Path, plan: Plan, budget: Budget) -> int:
+    """Run one command and return its exit status; every command but `prereg` first proves the lock still matches."""
     if args.command == "prereg":
         lock = write_lock(plan, repo, args.replace)
         print(
@@ -100,13 +101,13 @@ def execute(args: argparse.Namespace, repo: Path, plan: Plan, budget: Budget) ->
         grade.require_audit(plan)
         grade.run_probes(plan, repo, lock)
     elif args.command == "judge":
-        result = grade.judge(plan, grade.sandbox_dir(plan), budget)
-        print(json.dumps(result))
-        return 1 if result["budget_blocked"] else 0
+        judged = grade.judge(plan, grade.sandbox_dir(plan), budget)
+        print(json.dumps(judged))
+        return 1 if judged["budget_blocked"] else 0
     elif args.command == "score":
-        result = grade.verdict(plan, repo, lock)
-        sys.stdout.write(grade.render(plan, result))
-        return 1 if result["incomplete"] or result["blocked_paths"] else 0
+        scorecard = grade.verdict(plan, repo, lock)
+        sys.stdout.write(grade.render(plan, scorecard))
+        return 1 if scorecard["incomplete"] or scorecard["blocked_paths"] else 0
     elif args.command == "status":
         print(json.dumps({"lock": "verified", **budget.status()}))
     return 0

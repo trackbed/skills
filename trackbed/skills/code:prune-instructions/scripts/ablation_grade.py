@@ -15,7 +15,7 @@ import tempfile
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import TypedDict, cast
 
 from ablation_budget import Budget
 from ablation_plan import (
@@ -23,6 +23,8 @@ from ablation_plan import (
     WORKTREE,
     Plan,
     PlanError,
+    PlanLock,
+    PlanProbe,
     contained_path,
     eprint,
     fail,
@@ -35,6 +37,10 @@ from ablation_plan import (
     text_tier,
     write_json,
 )
+from ablation_runs import AuditReport, RunIdentity, RunRecord
+
+# isort: split
+from json_values import JsonObject, object_value
 
 HEX_RUN = re.compile(r"\b[0-9a-f]{7,64}\b")
 CACHE_PATTERNS = [
@@ -49,20 +55,91 @@ CACHE_PATTERNS = [
 JSON_BLOCK = re.compile(r"```json\s*(\{.*?\})\s*```", re.DOTALL)
 
 
+class ProbeOutcome(TypedDict):
+    """`status` is the exit code, or None when the probe timed out or could not start."""
+
+    name: str
+    passed: bool
+    status: int | None
+    points: float
+    tail: str
+
+
+class Judgment(TypedDict):
+    """A judge reply whose criteria match the rubric and add up to `total`."""
+
+    total: float
+    criteria: list[object]
+    notes: str
+
+
+class JudgeSummary(TypedDict):
+    judged: int
+    bundles: int
+    budget_blocked: int
+
+
+class GradedCell(TypedDict):
+    """Exact scores for one task and condition; `median` is None without any graded run."""
+
+    scores: list[Decimal]
+    median: Decimal | None
+
+
+class ScoreCell(TypedDict):
+    """A GradedCell as scorecard.json stores it."""
+
+    scores: list[float]
+    median: float | None
+
+
+class ConditionComparison(TypedDict):
+    """`deltas` is the larger condition's median minus the smaller's, per task.
+
+    `decision` is `keep` when every task's delta reaches the margin, `undecided` when a task lacks graded replicates,
+    and `drop` otherwise. `apply` marks a drop that the pruning chain reached.
+    """
+
+    larger: str
+    smaller: str
+    deltas: dict[str, float | None]
+    min_margin: float
+    decision: str
+    text: list[str]
+    apply: bool
+    extra_text_hurt_on: list[str]
+
+
+class Scorecard(TypedDict):
+    """The verdict in scorecard.json; `delete` and `replace` are empty while any `blocked_paths` remain."""
+
+    cells: dict[str, ScoreCell]
+    comparisons: list[ConditionComparison]
+    incomplete: list[str]
+    selected_condition: str
+    blocked_paths: list[str]
+    delete: list[str]
+    replace: dict[str, str]
+
+
 def valid_run_keys(plan: Plan) -> set[str]:
-    report = optional_object(plan.eval_dir / "audit.json")
+    report = cast(AuditReport, optional_object(plan.eval_dir / "audit.json"))
     return {run_key(run) for run in report.get("runs", []) if run["valid"]}
 
 
-def valid_runs(plan: Plan) -> list[dict[str, Any]]:
-    return [read_object(plan.eval_dir / "runs" / key / "meta.json") for key in sorted(valid_run_keys(plan))]
+def valid_runs(plan: Plan) -> list[RunRecord]:
+    """The records of the runs the audit marked valid, in key order."""
+    runs = plan.eval_dir / "runs"
+    return [cast(RunRecord, read_object(runs / key / "meta.json")) for key in sorted(valid_run_keys(plan))]
 
 
-def run_key(meta: dict[str, Any]) -> str:
-    return f"{meta['task']}/{meta['condition']}/r{meta['replicate']}"
+def run_key(run: RunIdentity) -> str:
+    """The run's directory under runs/, which also keys the sealed key and probes.json."""
+    return f"{run['task']}/{run['condition']}/r{run['replicate']}"
 
 
 def excluded(path: str, patterns: list[str]) -> bool:
+    """Match a path against globs, where a pattern ending in `/` covers that directory."""
     for pattern in patterns:
         if pattern.endswith("/") and path.startswith(pattern):
             return True
@@ -79,6 +156,7 @@ def scrub(text: str, workspace: Path, shas: set[str]) -> str:
 
 
 def bundle_patch(workspace: Path, base: str, omit: Callable[[str], bool]) -> str:
+    """The run's diff from `base`, with untracked files and without omitted paths, leaving its index unchanged."""
     with tempfile.TemporaryDirectory(prefix="prune-bundle-index-") as scratch:
         index = Path(scratch) / "index"
         original = workspace / git(workspace, ["rev-parse", "--git-path", "index"]).strip()
@@ -109,7 +187,8 @@ def bundle_patch(workspace: Path, base: str, omit: Callable[[str], bool]) -> str
         )
 
 
-def make_bundle(plan: Plan, meta: dict[str, Any], bundle_dir: Path) -> None:
+def make_bundle(plan: Plan, meta: RunRecord, bundle_dir: Path) -> None:
+    """Write the prompt, diff, and artifacts a judge sees, without text under test, run paths, or commit IDs."""
     task = plan.task(meta["task"])
     workspace = Path(meta["workspace"])
     patterns = [*CACHE_PATTERNS, *task.get("bundle_exclude", [])]
@@ -144,7 +223,7 @@ def make_bundle(plan: Plan, meta: dict[str, Any], bundle_dir: Path) -> None:
 def blind(plan: Plan, sandbox: Path) -> dict[str, str]:
     """Write one bundle per valid run under random IDs; the key stays in sealed/."""
     key_path = plan.eval_dir / "sealed" / "key.json"
-    key: dict[str, str] = read_object(key_path) if key_path.exists() else {}
+    key = cast("dict[str, str]", optional_object(key_path))
     bundle_ids = {run: bundle_id for bundle_id, run in key.items()}
     for meta in valid_runs(plan):
         run = run_key(meta)
@@ -162,9 +241,13 @@ def blind(plan: Plan, sandbox: Path) -> dict[str, str]:
     return key
 
 
-def run_probes(plan: Plan, repo: Path, lock: dict[str, Any]) -> dict[str, Any]:
+def run_probes(plan: Plan, repo: Path, lock: PlanLock) -> dict[str, list[ProbeOutcome]]:
+    """Run each valid run's probes once, each in its own copy of the workspace with the hidden paths restored.
+
+    probes.json is saved after every run, so an interrupted command resumes with the runs it has not probed.
+    """
     results_path = plan.eval_dir / "probes.json"
-    results: dict[str, Any] = read_object(results_path) if results_path.exists() else {}
+    results = cast("dict[str, list[ProbeOutcome]]", optional_object(results_path))
     for meta in valid_runs(plan):
         if run_key(meta) in results:
             continue
@@ -185,6 +268,7 @@ def run_probes(plan: Plan, repo: Path, lock: dict[str, Any]) -> dict[str, Any]:
 
 
 def restore(repo: Path, commit: str, path: str, tree: Path) -> None:
+    """Write a hidden file or directory back from its commit; reject a symlink that would leave the probe tree."""
     listed = git_bytes(repo, ["--literal-pathspecs", "ls-tree", "-r", "-z", commit, "--", path]).split(b"\0")
     listed = [p for p in listed if p]
     if not listed:
@@ -209,7 +293,8 @@ def restore(repo: Path, commit: str, path: str, tree: Path) -> None:
             target.chmod(0o755 if mode == "100755" else 0o644)
 
 
-def probe_outcome(plan: Plan, probe: dict[str, Any], tree: Path) -> dict[str, Any]:
+def probe_outcome(plan: Plan, probe: PlanProbe, tree: Path) -> ProbeOutcome:
+    """Add the probe's held-out files and run it; a timeout or launch failure scores zero points."""
     for target, source in probe.get("files", {}).items():
         destination = contained_path(tree, target)
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -240,6 +325,7 @@ def probe_outcome(plan: Plan, probe: dict[str, Any], tree: Path) -> dict[str, An
 
 
 def judge_command(plan: Plan) -> list[str]:
+    """The headless judge call, limited to reading files in the bundle it starts in."""
     judge = plan.data["judge"]
     return [
         judge.get("cmd", plan.data["agent"].get("cmd", "claude")),
@@ -265,11 +351,15 @@ def judge_prompt(plan: Plan) -> str:
     return template.replace("{{RUBRIC}}", rubric).replace("{{MAX_POINTS}}", str(plan.data["rubric_points"]))
 
 
-def parse_judgment(text: str, limits: dict[str, Decimal]) -> dict[str, Any]:
+def parse_judgment(text: str, limits: dict[str, Decimal]) -> Judgment:
+    """Read the last JSON block of a judge reply.
+
+    Raise ValueError unless it scores every rubric criterion exactly once within its limit and states the right total.
+    """
     blocks = JSON_BLOCK.findall(text)
     if not blocks:
         raise ValueError("no ```json block in the judge reply")
-    data = json.loads(blocks[-1])
+    data = object_value(json.loads(blocks[-1]), "judgment")
     criteria = data.get("criteria")
     if not isinstance(criteria, list):
         raise ValueError("criteria must be a list")
@@ -288,8 +378,13 @@ def parse_judgment(text: str, limits: dict[str, Decimal]) -> dict[str, Any]:
     return {"total": float(total), "criteria": criteria, "notes": str(data.get("notes", ""))[:2000]}
 
 
-def judge(plan: Plan, sandbox: Path, budget: Budget) -> dict[str, Any]:
-    key = read_object(plan.eval_dir / "sealed" / "key.json")
+def judge(plan: Plan, sandbox: Path, budget: Budget) -> JudgeSummary:
+    """Judge each unjudged bundle of a valid run, in random order.
+
+    An unusable reply is reported and left for the next `judge` run. A bundle the budget cannot cover is counted in
+    `budget_blocked`.
+    """
+    key = cast("dict[str, str]", read_object(plan.eval_dir / "sealed" / "key.json"))
     valid = valid_run_keys(plan)
     bundles = [bundle for bundle, run in key.items() if run in valid]
     out_dir = plan.eval_dir / "judgments"
@@ -335,13 +430,15 @@ def judge(plan: Plan, sandbox: Path, budget: Budget) -> dict[str, Any]:
     }
 
 
-def optional_object(path: Path) -> dict[str, Any]:
+def optional_object(path: Path) -> JsonObject:
+    """Read a JSON object, or an empty one when the file does not exist yet."""
     return read_object(path) if path.exists() else {}
 
 
 def scores(plan: Plan) -> dict[tuple[str, str], list[Decimal]]:
-    key = optional_object(plan.eval_dir / "sealed" / "key.json")
-    probes = optional_object(plan.eval_dir / "probes.json")
+    """Judge total plus probe points per (task, condition), for valid runs that have both."""
+    key = cast("dict[str, str]", optional_object(plan.eval_dir / "sealed" / "key.json"))
+    probes = cast("dict[str, list[ProbeOutcome]]", optional_object(plan.eval_dir / "probes.json"))
     valid = valid_run_keys(plan)
     table: dict[tuple[str, str], list[Decimal]] = {}
     for bundle_id, run in key.items():
@@ -355,7 +452,8 @@ def scores(plan: Plan) -> dict[tuple[str, str], list[Decimal]]:
     return table
 
 
-def condition_changes(plan: Plan, lock: dict[str, Any], larger: str, smaller: str) -> tuple[list[str], dict[str, str]]:
+def condition_changes(plan: Plan, lock: PlanLock, larger: str, smaller: str) -> tuple[list[str], dict[str, str]]:
+    """The files that moving from the larger to the smaller condition deletes, and the ones it replaces."""
     big, small = plan.conditions[larger], plan.conditions[smaller]
     removed_tiers = set(big.get("tiers", [])) - set(small.get("tiers", []))
     replacements = {
@@ -371,7 +469,8 @@ def condition_changes(plan: Plan, lock: dict[str, Any], larger: str, smaller: st
     return sorted(removed - small.get("replace", {}).keys()), replacements
 
 
-def blocked_edits(repo: Path, lock: dict[str, Any], paths: set[str]) -> list[str]:
+def blocked_edits(repo: Path, lock: PlanLock, paths: set[str]) -> list[str]:
+    """Paths whose working-tree text differs from the text any task tested, so the verdict does not cover them."""
     if not paths:
         return []
     current = {
@@ -383,11 +482,17 @@ def blocked_edits(repo: Path, lock: dict[str, Any], paths: set[str]) -> list[str
     )
 
 
-def verdict(plan: Plan, repo: Path, lock: dict[str, Any]) -> dict[str, Any]:
+def verdict(plan: Plan, repo: Path, lock: PlanLock) -> Scorecard:
+    """Apply the pre-registered prune rule and write scorecard.json.
+
+    The chain is walked from the full condition: a step is taken only when it is decided and dropped, and the first
+    step that is kept or undecided stops the chain. Edits are withheld when the working tree no longer matches the
+    tested text.
+    """
     table = scores(plan)
     rule = plan.data["prune_rule"]
     margin = Decimal(str(rule["min_margin"]))
-    cells: dict[str, dict[str, Any]] = {}
+    cells: dict[str, GradedCell] = {}
     incomplete = []
     for task in plan.tasks:
         for condition in plan.conditions:
@@ -398,7 +503,7 @@ def verdict(plan: Plan, repo: Path, lock: dict[str, Any]) -> dict[str, Any]:
             }
             if len(values) < plan.replicates:
                 incomplete.append(f"{task['id']}/{condition}: {len(values)} of {plan.replicates} graded replicates")
-    comparisons = []
+    comparisons: list[ConditionComparison] = []
     full = selected = rule["comparisons"][0][0]
     for larger, smaller in rule["comparisons"]:
         deltas: dict[str, Decimal | None] = {}
@@ -428,12 +533,8 @@ def verdict(plan: Plan, repo: Path, lock: dict[str, Any]) -> dict[str, Any]:
         )
     deletes, replacements = condition_changes(plan, lock, full, selected)
     blocked = blocked_edits(repo, lock, set(deletes) | replacements.keys())
-    for cell in cells.values():
-        cell["scores"] = [float(score) for score in cell["scores"]]
-        if cell["median"] is not None:
-            cell["median"] = float(cell["median"])
-    result = {
-        "cells": cells,
+    result: Scorecard = {
+        "cells": {name: stored_cell(cell) for name, cell in cells.items()},
         "comparisons": comparisons,
         "incomplete": incomplete,
         "selected_condition": selected,
@@ -445,7 +546,13 @@ def verdict(plan: Plan, repo: Path, lock: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def render(plan: Plan, result: dict[str, Any]) -> str:
+def stored_cell(cell: GradedCell) -> ScoreCell:
+    median = cell["median"]
+    return {"scores": [float(score) for score in cell["scores"]], "median": None if median is None else float(median)}
+
+
+def render(plan: Plan, result: Scorecard) -> str:
+    """The scorecard as Markdown tables."""
     conditions = list(plan.conditions)
     lines = [
         "| Task | " + " | ".join(f"{c} median (scores)" for c in conditions) + " |",
