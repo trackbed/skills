@@ -36,6 +36,25 @@ teardown() {
   [ "$output" = $'root é.txt\nsibling/quote"file.txt\ntracked.txt' ]
 }
 
+@test "scope helper finds its collector when zsh sources it" {
+  command -v zsh > /dev/null || skip "zsh is not installed"
+  printf 'changed\n' >> tracked.txt
+  printf 'new\n' > 'root é.txt'
+  cd nested
+
+  run zsh -fc '
+    source "$1" || exit 1
+    collect_review_scope --strict --base "$2" || exit 1
+    [ "$PWD" = "$(git rev-parse --show-toplevel)" ] || exit 1
+    [ "$MERGE_BASE" = "$2" ] || exit 1
+    printf "%s\n" "$CHANGED_FILES"
+    review_untracked_paths "$CHANGED_FILES" | tr "\0" "\n"
+  ' _ "$SCOPE_HELPER" "$BASE_COMMIT"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = $'root é.txt\ntracked.txt\nroot é.txt' ]
+}
+
 @test "scope helper forwards consumer exclusions and validates root previous-review state" {
   printf 'new\n' > OVERENGINEERING_REVIEW_OVERVIEW.md
   printf 'new\n' > sibling/OVERENGINEERING_REVIEW_OVERVIEW.md
@@ -83,7 +102,7 @@ teardown() {
 @test "scope helper propagates collection and incomplete-field failures and removes temporary files" {
   mkdir -p "$TMP_DIR/plugin/scripts/lib" "$TMP_DIR/fields"
   cp "$SCOPE_HELPER" "$TMP_DIR/plugin/scripts/lib/review-scope.sh"
-  cat > "$TMP_DIR/plugin/scripts/collect-review-diff.sh" <<'SH'
+  cat > "$TMP_DIR/plugin/scripts/collect-review-diff.sh" << 'SH'
 #!/usr/bin/env bash
 printf 'partial\0'
 exit "${COLLECTOR_EXIT:-0}"
@@ -105,7 +124,7 @@ SH
 }
 
 @test "untracked content handoff preserves raw names and omits excluded reports from a subdirectory" {
-  SCOPE_HELPER="$SCOPE_HELPER" BASE_COMMIT="$BASE_COMMIT" WORK="$PWD" python3 - <<'PYTEST'
+  SCOPE_HELPER="$SCOPE_HELPER" BASE_COMMIT="$BASE_COMMIT" WORK="$PWD" python3 - << 'PYTEST'
 import os
 from pathlib import Path
 import subprocess
@@ -136,7 +155,7 @@ PYTEST
 
 @test "untracked content handoff propagates Git listing failures" {
   mkdir "$TMP_DIR/bin"
-  cat > "$TMP_DIR/bin/git" <<'SH'
+  cat > "$TMP_DIR/bin/git" << 'SH'
 #!/bin/sh
 if [ "$1" = rev-parse ]; then
   printf '%s\n' "$PWD"
@@ -155,7 +174,7 @@ SH
 }
 
 @test "registered review handoffs use the helper code span and reject the legacy listing command" {
-  REPO_ROOT="$BATS_TEST_DIRNAME/../.." python3 - <<'PYTEST'
+  REPO_ROOT="$BATS_TEST_DIRNAME/../.." python3 - << 'PYTEST'
 import json
 import os
 from pathlib import Path
