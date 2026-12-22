@@ -73,7 +73,7 @@ setup() {
 @test "the false-compromise read credits EGM as inspiration without copying its catalog" {
   grep -qF 'id: egm-inventive-catalyst' "$SOURCES"
   grep -qF 'url: https://raw.githubusercontent.com/google/elephant-goldfish-model/6a8001ea31ccf72430ba0603a467ec6df9f69dd7/agents/inventive_catalyst.md' "$SOURCES"
-  grep -qF 'The opt-in false-compromise read (`--trade-offs`) in `trackbed:docs:review`: Informed by its [inventive catalyst]' ../README.md
+  grep -qF 'The opt-in false-compromise read (`--trade-offs`) in `trackbed:docs:review`: Informed by its [inventive catalyst]' docs/attribution.md
   ! grep -qF 'Blessing in Disguise' "$FC_READ" || false
   ! grep -qF 'Beforehand Cushioning' "$FC_READ" || false
 }

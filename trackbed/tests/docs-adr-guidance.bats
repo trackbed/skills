@@ -142,5 +142,5 @@ setup() {
   grep -qF -- '- Deciders (at least one named person or role).' "$SKILL"
   grep -qF 'id: egm-rejection-attribution' "$SOURCES"
   grep -qF 'elephant-goldfish-model/de27902a154c4a92dd52aac50082d53873e6ac91/skills/egm-draft/SKILL.md' "$SOURCES"
-  grep -qF 'Where `trackbed:docs:adr` may take deciders from: Informed by the rejection-attribution change' ../README.md
+  grep -qF 'Where `trackbed:docs:adr` may take deciders from: Informed by the rejection-attribution change' docs/attribution.md
 }

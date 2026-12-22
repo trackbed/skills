@@ -8,8 +8,8 @@ The site renders sources that already exist in this repository. No page content 
 
 | Pages | Source |
 | --- | --- |
-| Home, Start Here, Workflows, the Skills and Agents overviews, Reference | `##` sections of the root `README.md` |
-| Guides and tutorials | The user-facing guides under `trackbed/docs/` |
+| Home, Start Here, Workflows, the Skills and Agents overviews, the hook table | `##` sections of the root `README.md` |
+| Guides, tutorials, renamed and removed commands, attribution | The user-facing guides under `trackbed/docs/` |
 | One page per skill and agent | `trackbed/docs/component-catalog.json` for the list, `trackbed/docs/frontmatter-manifest.json` for metadata, and the README summaries in `trackbed/scripts/synced-contracts.yaml` |
 | The arguments, options, examples, and results on a skill's page | That skill's [usage guide](#usage-guides) under `trackbed/docs/usage/` |
 
