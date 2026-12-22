@@ -300,6 +300,38 @@ assert_text_row() {
 	assert_json_query '.required[] | select(.name == "node" and .status == "outdated" and .version == "v19.0.0")'
 }
 
+@test "limits the check to required tools and says what each one is for" {
+	setup_core_path
+	create_fake_tool "jq" "jq-1.7"
+	create_fake_tool "python3" "Python 3.12.0"
+
+	run env PATH="$FAKE_BIN" "$BASH_PATH" "$SCRIPT" --required --json
+
+	[ "$status" -eq 0 ]
+	assert_json_query 'keys == ["required"] and (.required | length) == 5'
+	assert_json_query 'all(.required[]; .impact != "")'
+	assert_json_query '.required[] | select(.name == "node" and .status == "missing")'
+
+	run env PATH="$FAKE_BIN" "$BASH_PATH" "$SCRIPT" --required
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Without it, code review cannot record that it completed"* ]] || false
+	[[ "$output" != *"Recommended"* ]] || false
+}
+
+@test "reports a required tool without a minimum version that does not run" {
+	setup_core_path
+	create_fake_tool "python3" "Python 3.12.0"
+	create_fake_tool "node" "v22.0.0"
+	printf '#!/bin/sh\nexit 126\n' >"$FAKE_BIN/jq"
+	chmod +x "$FAKE_BIN/jq"
+
+	run env PATH="$FAKE_BIN" "$BASH_PATH" "$SCRIPT" --required --json
+
+	[ "$status" -eq 0 ]
+	assert_json_query '[.required[] | select(.status != "ok") | .name + " " + .status] == ["jq error"]'
+}
+
 @test "accepts runtimes at their exact minimum versions" {
 	setup_core_path
 	create_fake_tool "jq" "jq-1.7"

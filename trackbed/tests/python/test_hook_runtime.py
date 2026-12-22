@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -23,9 +24,10 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 HOOK_LIB = PLUGIN_ROOT / "hooks" / "lib"
 PATHS_LIB = PLUGIN_ROOT / "scripts" / "lib" / "trackbed-paths.sh"
 CHECK_ENABLED_LIB = HOOK_LIB / "check-enabled.sh"
-RUNTIME_HOOKS = ("auto-format", "update-check", "skill-usage-stats", "conductor-slash-command")
+RUNTIME_HOOKS = ("auto-format", "tool-check", "update-check", "skill-usage-stats", "conductor-slash-command")
 HOOK_PAYLOADS = {
     "auto-format": {"tool_input": {"file_path": "test.xyz"}},
+    "tool-check": {"hook_event_name": "SessionStart", "source": "startup"},
     "update-check": {"hook_event_name": "SessionStart", "source": "startup"},
     "skill-usage-stats": {"hook_event_name": "UserPromptSubmit", "prompt": "Run /trackbed:qa", "session_id": "s"},
     "conductor-slash-command": {
@@ -46,6 +48,7 @@ from hook_runtime import (  # noqa: E402
     core,
     safety,
     skill_usage_stats,
+    tool_check,
     update_check,
 )
 
@@ -410,6 +413,147 @@ class UpdateCheckTest(unittest.TestCase):
             assert lock is not None
             try:
                 self.assertEqual(update_check.run(b""), "{}")
+            finally:
+                os.close(lock)
+        self.assertFalse(self.state.exists())
+
+
+class ToolCheckTest(unittest.TestCase):
+    """Run the hook on a PATH that holds only the tools each case needs."""
+
+    def setUp(self) -> None:
+        self.temp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(self.temp))
+        self.bin = self.temp / "bin"
+        self.bin.mkdir()
+        for tool in ("bash", "sh", "head", "sed"):
+            path = shutil.which(tool)
+            assert path is not None
+            (self.bin / tool).symlink_to(path)
+        for tool, version in (("git", "2.50.0"), ("jq", "1.7"), ("python3", "3.12")):
+            self.fake_tool(tool, f"echo {version}")
+        self.state = self.temp / "state" / "tool-check.json"
+        self.env = dict(
+            {name: value for name, value in base_env().items() if not name.startswith("CONDUCTOR_")},
+            PATH=str(self.bin),
+            CLAUDE_PLUGIN_ROOT=str(PLUGIN_ROOT),
+            TRACKBED_TOOL_CHECK_FILE=str(self.state),
+        )
+        # A busy machine can need more than the hook's five seconds.
+        timeout = mock.patch.object(tool_check, "CHECKER_TIMEOUT_SECONDS", 60)
+        timeout.start()
+        self.addCleanup(timeout.stop)
+
+    def fake_tool(self, name: str, script: str) -> None:
+        tool = self.bin / name
+        tool.write_text(f"#!/bin/sh\n{script}\n")
+        tool.chmod(0o755)
+
+    def run_hook(self) -> dict[str, object]:
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            return json.loads(tool_check.run(b""))
+
+    def test_names_the_missing_tool_its_impact_and_the_fix(self) -> None:
+        response = self.run_hook()
+        self.assertEqual(list(response), ["systemMessage"])
+        message = str(response["systemMessage"])
+        self.assertIn("node is not on this session's PATH. Without a working copy, code review cannot record", message)
+        self.assertIn("Install Node.js 20+", message)
+        self.assertNotIn("jq", message)
+
+    def test_conductor_also_asks_the_model_to_pass_the_notice_on(self) -> None:
+        self.env["CONDUCTOR_WORKSPACE_PATH"] = str(self.temp)
+        response = self.run_hook()
+        output = response["hookSpecificOutput"]
+        assert isinstance(output, dict)
+        self.assertEqual(output["hookEventName"], "SessionStart")
+        self.assertIn(str(response["systemMessage"]), output["additionalContext"])
+        self.assertIn("end your final message", output["additionalContext"])
+        self.assertIn("Do not install it unless the user asks", output["additionalContext"])
+
+    def test_working_tools_give_no_notice_in_conductor(self) -> None:
+        self.env["CONDUCTOR_WORKSPACE_PATH"] = str(self.temp)
+        self.fake_tool("node", "echo 22.0.0")
+        self.assertEqual(self.run_hook(), {})
+        self.assertTrue(self.state.is_file())
+
+    def test_reports_outdated_and_broken_tools(self) -> None:
+        self.fake_tool("node", "echo 18.0.0")
+        self.assertIn("node (18.0.0) is too old", str(self.run_hook()["systemMessage"]))
+        self.state.unlink()
+        self.fake_tool("node", "exit 1")
+        self.assertIn("node is installed but does not run", str(self.run_hook()["systemMessage"]))
+        self.state.unlink()
+        self.fake_tool("jq", "exit 126")
+        self.assertIn("jq is installed but does not run", str(self.run_hook()["systemMessage"]))
+
+    def test_names_commands_in_the_syntax_of_the_host(self) -> None:
+        self.assertIn("Run /trackbed:setup", str(self.run_hook()["systemMessage"]))
+        self.state.unlink()
+        # The Codex package has no Claude Code manifest.
+        codex_root = self.temp / "codex"
+        codex_root.mkdir()
+        for name in ("scripts", "skills"):
+            (codex_root / name).symlink_to(PLUGIN_ROOT / name)
+        self.env["CLAUDE_PLUGIN_ROOT"] = str(codex_root)
+        message = str(self.run_hook()["systemMessage"])
+        self.assertIn("Run $trackbed:setup", message)
+        self.assertIn("or $trackbed:hooks:toggle tool-check disable", message)
+
+    def test_a_check_in_one_app_does_not_silence_another(self) -> None:
+        terminal = self.temp / "terminal"
+        terminal.mkdir()
+        (terminal / "node").write_text("#!/bin/sh\necho 22.0.0\n")
+        (terminal / "node").chmod(0o755)
+        app_path = self.env["PATH"]
+        terminal_path = f"{app_path}{os.pathsep}{terminal}"
+        self.env["PATH"] = terminal_path
+        self.assertEqual(self.run_hook(), {})
+        self.env["PATH"] = app_path
+        self.assertIn("node is not on", str(self.run_hook()["systemMessage"]))
+        # Both results are remembered, and a PATH change that moves no tool is not a new check.
+        with mock.patch.object(tool_check, "run_checker", side_effect=AssertionError("unexpected check")):
+            for path in (terminal_path, app_path, f"{app_path}{os.pathsep}{self.temp}"):
+                self.env["PATH"] = path
+                self.assertEqual(self.run_hook(), {})
+
+    def test_checks_at_most_once_a_day(self) -> None:
+        self.assertIn("systemMessage", self.run_hook())
+        with mock.patch.object(tool_check, "run_checker", side_effect=AssertionError("unexpected check")):
+            self.assertEqual(self.run_hook(), {})
+        # A day later, or after a clock change or damaged state, the check runs again.
+        now = int(time.time())
+        states = [json.dumps({"checks": [{"checkedAt": at, "tools": {}}]}) for at in (now - 86400, now + 9000)]
+        for state in (*states, '{"checks":[1,{"checkedAt":%d}]}' % now, "not json"):
+            with self.subTest(state=state):
+                self.state.write_text(state)
+                self.assertIn("systemMessage", self.run_hook())
+
+    def test_failed_checker_stays_silent_until_the_next_day(self) -> None:
+        for output in (b"", b"not json", b'{"required":[{}]}'):
+            with self.subTest(output=output), mock.patch.object(tool_check, "run_checker", return_value=output):
+                self.state.unlink() if self.state.exists() else None
+                with mock.patch.dict(os.environ, self.env, clear=True), mock.patch.object(cli, "emit") as emit:
+                    with mock.patch.object(cli, "read_input", return_value=b""):
+                        self.assertEqual(cli.main(["tool-check"]), 0)
+                emit.assert_called_once_with("{}")
+                self.assertTrue(self.state.is_file())
+                with mock.patch.object(tool_check, "run_checker", side_effect=AssertionError("unexpected check")):
+                    self.assertEqual(self.run_hook(), {})
+
+    def test_hanging_version_probe_is_stopped(self) -> None:
+        self.fake_tool("node", "/bin/sleep 30")
+        started = time.monotonic()
+        with mock.patch.object(tool_check, "CHECKER_TIMEOUT_SECONDS", 0.5):
+            self.assertEqual(self.run_hook(), {})
+        self.assertLess(time.monotonic() - started, 10)
+
+    def test_a_held_lock_skips_the_run(self) -> None:
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            lock = update_check.lock_state(str(self.state))
+            assert lock is not None
+            try:
+                self.assertEqual(tool_check.run(b""), "{}")
             finally:
                 os.close(lock)
         self.assertFalse(self.state.exists())
