@@ -1737,7 +1737,6 @@ EOF
 	done
 }
 
-
 @test "staging from an unplaced heredoc expansion blocks with its ordering reason" {
 	setup_real_commit_repo
 	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
