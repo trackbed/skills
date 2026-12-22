@@ -672,10 +672,10 @@
       }
     },
     "skills/linear:issue-define/SKILL.md": {
-      "frontmatter_sha256": "48be8da5f719ecf6978146f6405d71f156963be8ebe6d2d76f7a11b09edd8c6b",
+      "frontmatter_sha256": "3aa1196a2e9e16f19f4a74cf3184d772b459bab3708d980bf307cbc8f4b5fad8",
       "frontmatter": {
         "name": "linear:issue-define",
-        "description": "Requires the Linear MCP server. Create or improve a well-structured Linear issue through guided refinement. Every issue must fit one PR; larger work becomes a parent with one sub-issue per PR. Use with --auto to create a new Linear issue from rough input with light clarification and approval instead of the full interview; add --ask to ask every relevant interview question before drafting. Not for implementing Linear issues (use trackbed:linear:issue-implement), multi-bug QA intake (use trackbed:qa:intake), or root-cause bug triage (use trackbed:debug:triage-to-issue).",
+        "description": "Requires the Linear MCP server. Create or improve a Linear issue through guided refinement, agent-ready when possible. Every issue must fit one PR; larger work becomes a parent with one sub-issue per PR. Use --auto to create one from rough input with light clarification and approval instead of the full interview; add --ask to ask every relevant interview question before drafting. Not for implementing Linear issues (use trackbed:linear:issue-implement), multi-bug QA intake (use trackbed:qa:intake), or root-cause bug triage (use trackbed:debug:triage-to-issue).",
         "argument-hint": "[--auto [--ask] [--no-draft-approval]] [--] [issue-id or description and/or file paths for context]",
         "disable-model-invocation": false,
         "user-invocable": true

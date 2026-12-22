@@ -1,6 +1,6 @@
 ---
 name: linear:issue-define
-description: "Requires the Linear MCP server. Create or improve a well-structured Linear issue through guided refinement. Every issue must fit one PR; larger work becomes a parent with one sub-issue per PR. Use with --auto to create a new Linear issue from rough input with light clarification and approval instead of the full interview; add --ask to ask every relevant interview question before drafting. Not for implementing Linear issues (use trackbed:linear:issue-implement), multi-bug QA intake (use trackbed:qa:intake), or root-cause bug triage (use trackbed:debug:triage-to-issue)."
+description: "Requires the Linear MCP server. Create or improve a Linear issue through guided refinement, agent-ready when possible. Every issue must fit one PR; larger work becomes a parent with one sub-issue per PR. Use --auto to create one from rough input with light clarification and approval instead of the full interview; add --ask to ask every relevant interview question before drafting. Not for implementing Linear issues (use trackbed:linear:issue-implement), multi-bug QA intake (use trackbed:qa:intake), or root-cause bug triage (use trackbed:debug:triage-to-issue)."
 argument-hint: "[--auto [--ask] [--no-draft-approval]] [--] [issue-id or description and/or file paths for context]"
 disable-model-invocation: false
 user-invocable: true
@@ -55,7 +55,7 @@ The rest of this skill and its references call this the **structured question to
 
 **Primary: Product Team** — the issue must be understandable and compelling to non-technical stakeholders. They read Problem, Value, Goal, Scope, and Acceptance Criteria.
 
-**Secondary: Development Team** — technical context helps engineers, but they determine implementation details.
+**Secondary: the implementer** — an engineer or a coding agent. Technical context helps them, but they determine implementation details. They read the issue without having seen the interview, so everything they need must be in it or reachable from it.
 
 Content priority: problem statement, value proposition, user/business impact, scope and non-goals, success criteria, then high-level technical context. Implementation proposals describe **what** must change, not **how**; include code only for a specific bug or a very concrete fix.
 
@@ -65,6 +65,12 @@ Every issue this skill writes must be resolvable by exactly one Pull Request. Wh
 
 Read `references/one-pr-rule.md` before the first size check. Run the check when scope is settled in the interview and on every draft presented for approval, including after each refinement; auto mode runs it as described in `references/auto-create.md`.
 
+## Agent-Readiness
+
+Aim every issue at `agent-ready`: a coding agent could implement and verify it from the issue and the repository alone. This is a target, not a gate. Some work needs a person, and an honest open question is better than an invented answer.
+
+Before Phase 3, read the shared checklist in `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md` and `references/agent-ready-drafts.md`, which says how to close each item, how to grade a draft, and what to do with a gap that stays open. Let the checklist steer exploration and questions from the start, so the grade in Phase 6 finds little left to ask.
+
 ## Process Overview
 
 1. **Input Parsing & Mode Detection** — flags, existing-issue detection, file references, issue-type classification
@@ -72,7 +78,7 @@ Read `references/one-pr-rule.md` before the first size check. Run the check when
 3. **Existing Issue Handling** — improve mode: present and choose improvement areas; create mode: duplicate and related search; auto mode exits here
 4. **Codebase Exploration** — related implementations, patterns, tests, TODOs, working hypotheses
 5. **Interview** — 2 rounds for simple bugs, 5 rounds otherwise
-6. **Issue Composition** — one-PR size check, template, durability rule, metadata and relations
+6. **Issue Composition** — one-PR size check, template, durability rule, metadata and relations, agent-readiness grade
 7. **Review & Create/Update** — approval, write (parent and sub-issues when split), return the URLs, stop
 
 ## Phase 1: Input Parsing & Mode Detection
@@ -131,21 +137,22 @@ Read `references/mode-and-review-flow.md` and follow its Phase 3 instructions fo
 
 Phase 3 must produce:
 
-- **Improve mode**: current issue presented, Dev Ask preservation noted when relevant, comments read, `prior_session_context`, `comment_conflicts`, and `open_assumptions` recorded, improvement areas selected, related issues identified.
+- **Improve mode**: current issue presented with its agent-readiness gaps (none for a parent issue), Dev Ask preservation noted when relevant, comments read, `prior_session_context`, `comment_conflicts`, and `open_assumptions` recorded, improvement areas selected, related issues identified.
 - **Create mode**: duplicate and related search completed, `.out-of-scope/` matches surfaced when relevant, user decision recorded, and related, blocking, and blocked issues stored as `relations` for Phase 7.
 - **Auto create mode**: after team resolution and duplicate handling, read `references/auto-create.md`; clarify, draft, approve (skipped when `skip_draft_approval = true`), create, return the URL (or URLs for a split), and skip Phases 4–7. For a breakdown handoff, return the `ISSUE-DEFINE RESULT` block to the caller. For a breakdown batch, run Phase 3 duplicate handling and the auto-create flow separately for each entry, emit each terminal `ISSUE-DEFINE RESULT` immediately, and finish with `ISSUE-DEFINE BATCH RESULT` under **Structured Breakdown Batch**; otherwise stop.
 
 ## Phase 4: Codebase Exploration
 
-**Simple bugs:** skip when the user already gave the root cause and affected files; explore only if the root cause is uncertain.
+**Simple bugs:** when the user already gave the root cause and affected files, only find the test or command that covers the affected behavior. Explore further only if the root cause is uncertain.
 
 **Everything else:** search the repository to inform the definition:
 
 1. Related implementations — grep keywords from the description, glob related areas, find code that does something similar.
 2. Patterns and conventions — architecture, naming, file organization, configuration.
 3. Related components — services, modules, integration points, dependencies.
-4. Existing tests — coverage of similar functionality and testing conventions.
-5. `TODO`, `FIXME`, and `HACK` comments related to the topic.
+4. Existing tests — coverage of similar functionality, testing conventions, and the test, command, or steps that would prove this change works.
+5. Recorded decisions — decision records and documented conventions that already settle a choice this issue raises.
+6. `TODO`, `FIXME`, and `HACK` comments related to the topic.
 
 Summarize findings for the user, then synthesize working hypotheses for the target user, job-to-be-done, why-now, obvious non-goals, and which decisions belong in the issue versus implementation. Present them as assumptions and refine only where evidence is weak.
 
@@ -156,7 +163,7 @@ Summarize findings for the user, then synthesize working hypotheses for the targ
 Two rounds instead of five:
 
 - **Round 1: Problem & Reproduction** — what the bug is, numbered reproduction steps ending with "Bug: [what happens]", expected behavior.
-- **Round 2: Root Cause & Fix** — cause in 1–2 sentences, what must change, affected files.
+- **Round 2: Root Cause & Fix** — cause in 1–2 sentences, what must change, affected files, and how to prove the fix, including related behavior that must stay the same. Propose the proof from Phase 4 and ask the user to confirm it.
 
 **Improve mode:** ask the `comment_conflicts` and `open_assumptions` questions from Phase 3 before Round 1.
 
@@ -174,8 +181,9 @@ Conduct the five rounds in `references/interview-rounds.md` with the structured 
 
 - **Problem**: a named user or stakeholder, a frequency or severity signal, and a cost-of-inaction statement.
 - **Scope**: at least one explicit in-scope and one explicit out-of-scope item, and the one-PR size check passes or the user chose a split or a narrower scope.
-- **Technical**: affected modules or areas named, plus any blocking dependencies.
-- **Acceptance**: every criterion individually verifiable, covering the happy path and at least one failure or edge case.
+- **Technical**: affected modules or areas named, plus any blocking dependencies. Every design, data sample, or contract the work needs is linked, included, or named as missing.
+- **Decisions**: every decision worth settling under `references/agent-ready-drafts.md` is settled or recorded as open.
+- **Acceptance**: every criterion individually verifiable with a stated expected result, covering the happy path and at least one failure or edge case, plus a way to confirm the whole issue is done.
 - **Metadata**: team selected; labels, priority, project, cycle, and assignee resolved or explicitly skipped.
 
 ## Phase 6: Issue Composition
@@ -191,6 +199,8 @@ Authored issue content must NOT include file paths, line numbers, or internal he
 - ❌ "Fix bug in `src/services/orderService.ts:142` where `applyDiscount()` returns NaN"
 - ✅ "Order discount calculation returns NaN when applied to gift-card orders; affects checkout total and order summary email"
 
+Names that users or callers see are durable. Include the routes, commands, settings, error messages, and visible labels involved, and the project's test commands without file arguments: they let an implementer find the code without a path.
+
 Exception: when `is_dev_ask` is true, preserve the Original Dev Ask archival block exactly as submitted. Do not repeat its brittle references in the authored sections.
 
 ### Template Selection
@@ -202,11 +212,15 @@ Exception: when `is_dev_ask` is true, preserve the Original Dev Ask archival blo
 
 From Round 5: team, labels, project, priority, cycle, assignee. From Phase 3: `relations` — issues to pass as `relatedTo`, `blockedBy`, or `blocks`, plus any `parentId`. Keep the Dependencies section in prose as well, since Linear relations are not visible in the description text.
 
+### Agent-readiness grade
+
+Grade the composed draft as `references/agent-ready-drafts.md` describes: fix what the interview or the evidence settles, ask about what only the user can settle, and record what stays open.
+
 ## Phase 7: Review & Create/Update
 
 Read `references/mode-and-review-flow.md` and follow its Phase 7 instructions.
 
-Always present the draft, ask for approval with the structured question tool (approve, refine, or cancel), collect refinements in plain chat, write only after approval, pass relations as structured fields, prefer `patch` for improve-mode edits that touch only some sections, report Linear failures together with the full draft so the work is not lost, return the issue URL (or URLs for a split), and stop. For a split, approve the parent and every sub-issue as one set and follow the write order in `references/one-pr-rule.md`.
+Always present the draft with its agent-readiness report (a parent issue gets none), ask for approval with the structured question tool (approve, refine, or cancel), collect refinements in plain chat, write only after approval, pass relations as structured fields, prefer `patch` for improve-mode edits that touch only some sections, report Linear failures together with the full draft so the work is not lost, return the issue URL (or URLs for a split), and stop. For a split, approve the parent and every sub-issue as one set and follow the write order in `references/one-pr-rule.md`.
 
 ## Writing Guidelines
 

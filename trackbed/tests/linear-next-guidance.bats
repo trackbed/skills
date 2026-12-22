@@ -286,7 +286,7 @@ load 'test_helper/common'
   local skill copies
 
   assert_required_text "$contract" "$header"
-  for skill in linear:next linear:backlog-refine; do
+  for skill in linear:next linear:backlog-refine linear:issue-define; do
     assert_required_text "skills/$skill/SKILL.md" "\${CLAUDE_PLUGIN_ROOT}/$contract"
   done
   copies=$(grep -rlF "$header" skills || true)

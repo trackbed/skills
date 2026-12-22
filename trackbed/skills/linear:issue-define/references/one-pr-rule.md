@@ -41,7 +41,8 @@ Never offer to file the oversized issue as-is. If the user rejects every option,
 
 - Describes one PR: its own Problem or Goal in one or two sentences, In Scope and Out of Scope for that slice, and individually verifiable Acceptance Criteria.
 - Must pass the size check on its own. Split further until every slice fits one PR.
-- Is standalone: a reader can implement it from its own body plus a reference to the parent.
+- Is standalone: a reader can implement it from its own body plus a reference to the parent. Repeat the decisions and inputs it needs from the parent, and give it its own Verification.
+- Gets its own agent-readiness grade under `references/agent-ready-drafts.md`. Waiting for an earlier slice affects its startability, not its grade.
 - Inherits the parent's team, project, and labels unless the user chooses otherwise.
 - Records ordering in a Dependencies line in prose and as a native `blockedBy` relation on the dependent sub-issue.
 
@@ -49,7 +50,7 @@ Apply the durability rule, redaction, and writing guidelines to the parent and e
 
 ## Review
 
-Present the parent and every sub-issue in full in one draft, with each sub-issue's metadata, the parent it will attach to, and its `blockedBy` relations. Ask once for approval of the whole set with the structured question tool (approve, refine, or cancel). On refine, re-run the size check on changed slices and show the complete revised set again.
+Present the parent and every sub-issue in full in one draft, with each sub-issue's metadata, agent-readiness report, the parent it will attach to, and its `blockedBy` relations. Ask once for approval of the whole set with the structured question tool (approve, refine, or cancel). On refine, re-run the size check on changed slices and show the complete revised set again.
 
 ## Write Order
 
