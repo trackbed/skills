@@ -22,6 +22,21 @@ export const GUIDES_DIR = "trackbed/docs";
 /** One hand-written usage guide per user-invocable skill, named by its page. */
 export const USAGE_DIR = "trackbed/docs/usage";
 
+/**
+ * Files and directories that `npm run dev` watches: everything the sync reads,
+ * and the sync's own code, because this file places new sections and guides.
+ */
+export const WATCHED_SOURCES = [
+  README_PATH,
+  PLUGIN_MANIFEST_PATH,
+  REGISTRY_PATH,
+  // Holds the guides, the usage guides, the catalog, and the manifest.
+  GUIDES_DIR,
+  "trackbed/skills",
+  "trackbed/agents",
+  "site/scripts/lib",
+];
+
 export const HOME_PAGE = "index";
 export const HOME_TAB_TITLE =
   "trackbed: agent workflows for Claude Code and Codex";

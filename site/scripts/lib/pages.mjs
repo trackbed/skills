@@ -13,6 +13,7 @@ import {
 } from "./config.mjs";
 import { HOST_COMMAND_LANGUAGE, nodeText, parseMarkdown } from "./markdown.mjs";
 import { githubEditUrl, pageUrl } from "./routes.mjs";
+import { usagePath } from "./usage.mjs";
 
 /** @import {Agent, Component, Invocation, Skill} from "./components.mjs" */
 
@@ -255,7 +256,8 @@ export function skillPage(skill, related) {
     frontmatter: {
       title: skill.name,
       description: plainText(skill.summary),
-      editUrl: githubEditUrl(skill.path),
+      // The usage guide holds most of the page; a background skill has none.
+      editUrl: githubEditUrl(usage ? usagePath(skill) : skill.path),
     },
     body: body.filter(Boolean).join("\n\n"),
   };

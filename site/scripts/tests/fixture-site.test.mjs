@@ -238,7 +238,7 @@ test("renders a skill page from the manifest, summary, usage guide, and mentions
   assert.deepEqual(page.frontmatter, {
     title: "trackbed:pr:create",
     description: "Publish a PR; --draft opens a draft.",
-    editUrl: `https://github.com/trackbed/skills/edit/main/${CREATE}`,
+    editUrl: `https://github.com/trackbed/skills/edit/main/${CREATE_USAGE}`,
   });
   assert.equal(
     page.body,
@@ -496,7 +496,16 @@ test("links to the sources at the commit being documented", (t) => {
   // Editing happens on the default branch, whatever commit the site shows.
   assert.equal(
     page.frontmatter.editUrl,
-    `https://github.com/trackbed/skills/edit/main/${CREATE}`,
+    `https://github.com/trackbed/skills/edit/main/${CREATE_USAGE}`,
+  );
+});
+
+test("sends edits of a skill without a usage guide to its SKILL.md", (t) => {
+  const page = pageAt(buildSite(fixtureRepo(t)), "skills/git-commit-message");
+
+  assert.equal(
+    page.frontmatter.editUrl,
+    `https://github.com/trackbed/skills/edit/main/${COMMIT}`,
   );
 });
 
