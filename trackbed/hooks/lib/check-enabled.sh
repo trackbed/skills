@@ -82,19 +82,12 @@ is_hook_enabled() {
 }
 
 # Exit early for disabled hooks, draining stdin to avoid broken pipes.
-# Usage: exit_if_hook_disabled "hook-name" ["json"]
-# Use "json" when a disabled hook must emit an empty JSON object.
+# Usage: exit_if_hook_disabled "hook-name"
 exit_if_hook_disabled() {
-  local hook_name="$1"
-  local mode="${2:-}"
-
-  if ! is_hook_enabled "$hook_name"; then
+  if ! is_hook_enabled "$1"; then
     # Drain stdin to avoid SIGPIPE in the caller if input is being piped.
     if [ ! -t 0 ]; then
       cat > /dev/null
-    fi
-    if [ "$mode" = "json" ]; then
-      echo '{}'
     fi
     exit 0
   fi
