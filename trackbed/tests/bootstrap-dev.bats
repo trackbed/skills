@@ -175,8 +175,10 @@ SH
 @test "session note names missing tools and always succeeds" {
   write_check_tools
   rm "$TEST_BIN/bats"
+  # A system folder on PATH could still provide Bats.
+  ln -s "$(command -v sed)" "$(command -v paste)" "$TEST_BIN/"
 
-  run env PATH="$TEST_BIN:/usr/bin:/bin" MOCK_NODE_DEPENDENCY_STATUS=1 "$BASH" "$BOOTSTRAP_SCRIPT" --session-note
+  run env BOOTSTRAP_DEV_OS=Linux MOCK_NODE_DEPENDENCY_STATUS=1 PATH="$TEST_BIN" /bin/bash "$BOOTSTRAP_SCRIPT" --session-note
 
   [ "$status" -eq 0 ]
   [ "${#lines[@]}" -eq 1 ]
