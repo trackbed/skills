@@ -180,3 +180,10 @@ load 'test_helper/common'
   [[ "$usage_text" == *'Its only GitHub write is to the description of your own open Pull Request'* ]] || false
   [[ "$adr_text" == *'- Status: ACCEPTED'* ]] || false
 }
+
+@test "resolving findings routes here whatever review produced them" {
+  local skill="$BATS_TEST_DIRNAME/../skills/pr:resolve-review/SKILL.md"
+  run grep -E '^description: .*(whoever wrote them|whatever produced them).*Review button.*earlier in this chat' "$skill"
+  [ "$status" -eq 0 ]
+  assert_concepts "$skill" "Model Invocation Contract" "need no trackbed report" "as the review payload" "\`--source conductor\`" "could resolve an older report"
+}

@@ -1,19 +1,19 @@
 # pr:resolve-review
 
-Apply in-scope findings from a review and run fast checks. To answer reviewers use `trackbed:pr:github-review-reply`.
+Apply in-scope findings from a review and run fast checks. The review can come from anywhere, including Conductor's Review button. You can also ask in chat, for example "fix these findings". To answer reviewers use `trackbed:pr:github-review-reply`.
 
 **What this changes:** By default, the skill edits files and commits fixes locally. Its only GitHub write is to the description of your own open Pull Request. Outside `--implement-only`, it updates that description without asking when a finding requests only that change. It never pushes, posts replies, or resolves threads.
 
 ## Before you run it
 
-- There is a review to resolve: a local report from a review skill, Conductor diff comments, a review in the conversation, or review comments on the branch's Pull Request.
+- There is a review to resolve: a local report from a review skill, Conductor diff comments, a review in the conversation (a Review button result, another agent's review, or pasted text), or review comments on the branch's Pull Request.
 - `gh` is authenticated when the review comes from GitHub.
 
 ## Arguments
 
 | Argument | Meaning |
 | --- | --- |
-| `[review\|url\|instructions]` | A pasted review, `REVIEW_OVERVIEW.md` or `.context/REVIEW_OVERVIEW.md` to select that local file, a Pull Request URL whose review comments are fetched from GitHub, or plain instructions such as "only security issues" that steer which findings are fixed and how. Without it, the skill looks for a local report first. It checks the ignored `.context/` directory for `REVIEW_OVERVIEW.md` in a Conductor workspace and the project root otherwise. It then checks Conductor diff comments, the conversation, and GitHub in that order. |
+| `[review\|url\|instructions]` | A pasted review, `REVIEW_OVERVIEW.md` or `.context/REVIEW_OVERVIEW.md` to select that local file, a Pull Request URL whose review comments are fetched from GitHub, or plain instructions such as "only security issues" that steer which findings are fixed and how. Without it, the skill looks for a local report first. It checks the ignored `.context/` directory for `REVIEW_OVERVIEW.md` in a Conductor workspace and the project root otherwise. It then checks Conductor diff comments, the conversation, and GitHub in that order. An old local report therefore wins over a review in the conversation when you type the command alone; paste the findings or pass `--source` to choose. When you ask in chat instead, the skill is told to use the findings you mean. |
 
 ## Options
 
