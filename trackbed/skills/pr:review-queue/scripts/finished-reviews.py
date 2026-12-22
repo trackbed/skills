@@ -9,9 +9,10 @@ those records in every worktree of the current repository and checks each one ag
 prints one JSON document: `reviews`, one entry per number, with `state` `ready` or `skipped` and the `reason`.
 
 `post` takes the `id` of every review that was offered, and the user's reply verbatim on stdin. The reply decides
-which of them are posted: it must ask to post and name offered Pull Requests or say "all", and any word outside that
-request refuses the whole reply. Each picked review is read and checked again, then submitted once. A review whose
-saved text differs from the offered `id` is skipped, so nothing is posted that the user was not shown.
+which of them are posted: as a whole it must be one plain request to post, naming offered Pull Requests or saying
+"all". Anything else, such as a second action or a range, refuses the whole reply. Each picked review is read and
+checked again, then submitted once. A review whose saved text differs from the offered `id` is skipped, so nothing is
+posted that the user was not shown.
 
 The event is always COMMENT. There is no option for an approval or a change request.
 
@@ -52,24 +53,30 @@ REPLY_TOKEN = re.compile(
     r"https?://github\.com/(?P<url_repo>[\w.-]+/[\w.-]+)/pull/(?P<url_pr>\d+)(?![\w/?#-])"
     r"|(?P<ref_repo>[\w.-]+/[\w.-]+)#(?P<ref_pr>\d+)\b"
     r"|#?(?P<pr>\d+)(?![\w-])"
-    r"|(?P<word>(?i:pull\s+requests?)(?![^\W\d_])|[^\W\d_]+)"
+    r"|(?P<word>[^\W\d_]+)"
     r"|[\s,.;:&+!\"()]+"
 )
-POST_WORDS = frozenset({"post", "submit", "publish"})
-FILLER_WORDS = frozenset(
-    "a and as comment comments for it just of ok okay on only please pr prs review reviews "
-    "prepared finished the them these those to yes".split()
-) | {"pull request", "pull requests"}
-# "review" after any other word may ask for a new review, as in "post 412 and review 415".
-BEFORE_REVIEW = POST_WORDS | {"a", "the", "prepared", "finished"}
+# The whole reply must match, with each Pull Request number written as "#" and punctuation dropped. Checking words one
+# by one would accept a second action or a different target, as in "post 12 only; comment on 13".
+PULL_REQUESTS = r"(?:prs?|pull requests?)"
+REVIEWS = r"(?:(?:a|the|these|those) )?(?:(?:prepared|finished) )*reviews?"
+NAMED = rf"(?:{REVIEWS} )?(?:(?:for|of|on|to) )?(?:the )?(?:{PULL_REQUESTS} )?#(?: (?:and )?(?:{PULL_REQUESTS} )?#)*"
+ALL = (
+    r"(?:(?:them|these|those) all"
+    rf"|all(?: of)?(?: (?:them|these|those|{REVIEWS}|(?:(?:the|these|those) )?{PULL_REQUESTS}))?)"
+)
+POST_REQUEST = re.compile(
+    r"(?:(?:yes|ok|okay) )*(?:please )?(?:just )?(?:post|submit|publish) (?:only |just )?"
+    rf"(?:(?P<all>{ALL})|{NAMED})"
+    r"(?: (?:only |just )?as (?:only |just )?(?:a )?(?:comments?|comment reviews?|review comments?))?"
+    r"(?: only)?(?: please)?"
+)
 
 
 def picked(reply: str, repo: str, offered: Sequence[int]) -> list[int]:
     """The offered Pull Requests the reply asks to post, in offered order; raise Blocked when it is anything else."""
-    words: set[str] = set()
+    words: list[str] = []
     named: set[int] = set()
-    # The word before the current one, or "" after a number and at the start.
-    previous = ""
     position = 0
     while position < len(reply):
         token = REPLY_TOKEN.match(reply, position)
@@ -82,26 +89,14 @@ def picked(reply: str, repo: str, offered: Sequence[int]) -> list[int]:
         number = token["url_pr"] or token["ref_pr"] or token["pr"]
         if number:
             named.add(int(number))
-            previous = ""
+            words.append("#")
         elif token["word"]:
-            word = " ".join(token["word"].casefold().split())
-            if word == "review" and previous not in BEFORE_REVIEW:
-                raise Blocked("the reply may ask for a new review, not only to post finished ones")
-            if word == "to" and named and not previous:
-                raise Blocked('the reply has "to" after a Pull Request number, so name each one instead of a range')
-            words.add(word)
-            previous = word
-    if not words & POST_WORDS:
-        raise Blocked("the reply does not ask to post")
-    unknown = sorted(words - POST_WORDS - FILLER_WORDS - {"all"})
-    if unknown:
-        raise Blocked(f"the reply says more than which reviews to post as comments ({', '.join(unknown)})")
-    if "all" in words:
-        if named:
-            raise Blocked('the reply says both "all" and Pull Request numbers')
+            words.append(token["word"].casefold())
+    request = POST_REQUEST.fullmatch(" ".join(words))
+    if request is None:
+        raise Blocked("the reply is not one plain request to post finished reviews as comments")
+    if request["all"]:
         return list(offered)
-    if not named:
-        raise Blocked("the reply names no Pull Request")
     if named - set(offered):
         missing = ", ".join(str(number) for number in sorted(named - set(offered)))
         raise Blocked(f"the reply names a Pull Request that was not offered ({missing})")
@@ -112,10 +107,10 @@ def saved_reviews(repo: str, login: str) -> tuple[dict[int, tuple[Path, Prepared
     """The newest review `login` saved for each of the repository's Pull Requests, with the worktree it is in."""
     found: dict[int, tuple[Path, PreparedReview]] = {}
     warnings: list[str] = []
-    for line in git("worktree", "list", "--porcelain", error=Blocked, timeout=GIT_TIMEOUT).splitlines():
-        if not line.startswith("worktree "):
+    for field in git("worktree", "list", "--porcelain", "-z", error=Blocked, timeout=GIT_TIMEOUT).split("\0"):
+        if not field.startswith("worktree "):
             continue
-        worktree = Path(line[len("worktree ") :])
+        worktree = Path(field[len("worktree ") :])
         # A deleted worktree stays listed until Git prunes it.
         git_dir = run(["git", "-C", str(worktree), "rev-parse", "--absolute-git-dir"], GIT_TIMEOUT)
         if git_dir.returncode != 0:

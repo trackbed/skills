@@ -217,6 +217,13 @@ class ListTest(FinishedReviewsCase):
             record.write_text(json.dumps(content), encoding="utf-8")
         self.assertEqual(self.listed(12)[12]["body"], "new")
 
+    def test_finds_a_review_in_a_worktree_with_an_unusual_path(self) -> None:
+        for pr, name in ((12, 'r\u00e9view "12"'), (13, "review\n13"), (14, "review\u202814")):
+            with self.subTest(name=name):
+                root = self.review(pr, name=name)
+                entry = self.listed(pr)[pr]
+                self.assertEqual((entry["state"], entry.get("worktree")), ("ready", str(root)))
+
     def test_an_unreadable_pull_request_is_skipped_without_hiding_the_others(self) -> None:
         self.review(12)
         self.review(13)
@@ -248,6 +255,9 @@ class PostTest(FinishedReviewsCase):
             ("post review 12", [12]),
             ("Post the prepared review to Pull Request 12", [12]),
             ("post the finished reviews for pull requests 12 and 13", [12, 13]),
+            ("post the review of 12 as a comment", [12]),
+            ("ok, publish all the finished reviews as comment reviews", [12, 13]),
+            ("post only PR 12 and PR 13, please", [12, 13]),
         ):
             with self.subTest(reply=reply):
                 self.assertEqual(finished_reviews.picked(reply, "acme/demo", [12, 13]), expected)
@@ -289,6 +299,12 @@ class PostTest(FinishedReviewsCase):
             "post https://github.com/other/demo/pull/12",
             "/trackbed:pr:review-queue post all",
             "start 12 and post 13",
+            "post 12 only; comment on 13",
+            "post 12. Comment on 13.",
+            "post the review of 12 on 13 as a comment",
+            "post review 12 to PR 13",
+            "post a comment on 12",
+            "post all reviews for 12",
         ):
             with self.subTest(reply=reply):
                 (result,) = self.reply(reply, offers)
