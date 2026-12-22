@@ -101,6 +101,18 @@
       }
     },
     {
+      "id": "investigation-findings",
+      "path": "INVESTIGATION_FINDINGS.md",
+      "producer": "trackbed:workflow:plan-investigations",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "file",
+        "category": "working-dir",
+        "retention": "disposable",
+        "report_marker": "<!-- trackbed:workflow:plan-investigations -->"
+      }
+    },
+    {
       "id": "refactor-opportunities-overview",
       "path": "REFACTOR_OPPORTUNITIES_OVERVIEW.md",
       "producer": "trackbed:code:refactor-opportunities",

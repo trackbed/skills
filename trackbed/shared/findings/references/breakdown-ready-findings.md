@@ -33,7 +33,7 @@ Optional fields follow in this order when a producer has them: **Category**, **I
 
 ## IDs
 
-- `<PREFIX>-NNN`, numbered from `001` after final sorting and unique within the report: `RO` for refactor-opportunities scans, `WA` for its ranked mode, `AN` for agent-readiness, `OV` for outside-view.
+- `<PREFIX>-NNN`, numbered from `001` after final sorting and unique within the report: `RO` for refactor-opportunities scans, `WA` for its ranked mode, `AN` for agent-readiness, `OV` for outside-view, `BH` for a plan-investigations bug hunt, `IF` for its merged list.
 - Every human section that mentions a finding uses the same ID. A re-run may renumber.
 
 ## Shared Scales

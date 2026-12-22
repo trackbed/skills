@@ -115,6 +115,7 @@ Choose a task to see examples and **what the command changes**. Commands start w
 
 ### Improve my codebase
 
+- Decide which audits and bug hunts are worth running here: [`/trackbed:workflow:plan-investigations`](trackbed/docs/usage/workflow-plan-investigations.md)
 - Find refactoring candidates without editing code: [`/trackbed:code:refactor-opportunities`](trackbed/docs/usage/code-refactor-opportunities.md)
 - Learn which design choices could have prevented recent bugs: [`/trackbed:code:learn-from-fixes`](trackbed/docs/usage/code-learn-from-fixes.md)
 - Decide whether to keep, refactor, or rebuild a product: [`/trackbed:code:rebuild-assessment`](trackbed/docs/usage/code-rebuild-assessment.md)
@@ -606,13 +607,14 @@ Create and review plugin skills.
 
 #### Workflow & Configuration
 
-Environment checks, verification, next-skill suggestions, artifact cleanup, session review, and hook configuration.
+Environment checks, verification, next-skill suggestions, investigation planning, artifact cleanup, session review, and hook configuration.
 
 | Skill | Invocation | Arguments | Description |
 | --- | --- | --- | --- |
 | `/trackbed:setup` | User, Auto | `[--json\|--help]` | Run a read-only health check of the tools, repository context, plugin version, and workspace this plugin depends on. |
 | `/trackbed:verify:run` | User, Auto | `[--fast \| --full] [--force] [--base <branch> [--base-commit <oid>]]` | Run the project's tests, linting, formatting, builds, and type checks for affected code; `--fast` runs the quick tier. |
 | `/trackbed:workflow:cleanup-artifacts` | User, Auto | `[--auto \| --siw]` | Delete disposable workflow artifacts such as review, audit, and QA reports, plans, and diagrams; `--siw` retires the `siw/` workspace. |
+| `/trackbed:workflow:plan-investigations` | User | `[focus or budget] \| --collect [<report-path> ...]` | Rank which audits and bug hunts fit your repo, start your picks in Conductor workspaces, and merge their findings with `--collect`. |
 | `/trackbed:workflow:suggest-next` | User, Auto | `[question]` | Suggest at most three trackbed commands for a task or for the artifacts in your workspace, read from the installed skills. Read-only. |
 | `/trackbed:hooks:toggle` | User | `<status\|reset\|hook-name> [enable\|disable]` | Enable, disable, list, or reset this plugin's hooks. |
 | `/trackbed:session:automate-repeats` | User | `[session-paths or --recent N] [--effectiveness] [--create\|--auto]` | Review recent agent sessions for repeated work and friction, and suggest skill improvements or new automation. |
