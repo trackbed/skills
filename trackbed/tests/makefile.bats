@@ -1017,3 +1017,39 @@ SH
   [ "$status" -ne 0 ]
   [[ "$output" == *"Use Python 3.8 for this compatibility check"* ]] || false
 }
+
+@test "help lists described targets with the everyday ones first" {
+  run make -C "$BATS_TEST_DIRNAME/.." --no-print-directory help
+
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "Everyday targets:" ]
+  everyday="${output%%Other targets:*}"
+  other="${output#*Other targets:}"
+  for target in lint format pr-verify test test-changed suites-for; do
+    if [[ "$everyday" != *"  $target "* ]]; then
+      echo "not an everyday target: $target"
+      return 1
+    fi
+  done
+  [[ "$other" == *"  skill-security "* ]] || false
+  [[ "$output" != *"[everyday]"* ]] || false
+}
+
+@test "help covers every target the contributor guides name" {
+  local root="$BATS_TEST_DIRNAME/../.."
+  local missing="" target
+  run make -C "$BATS_TEST_DIRNAME/.." --no-print-directory help
+  [ "$status" -eq 0 ]
+
+  while IFS= read -r target; do
+    if [[ "$output" != *"  $target "* ]]; then missing="$missing $target"; fi
+  done < <(grep -ohE 'make -C trackbed [a-z0-9-]+' \
+    "$root/CONTRIBUTING.md" "$root/trackbed/docs/development.md" "$root/trackbed/docs/adding-components.md" \
+    "$root/trackbed/docs/code-map.md" "$root/trackbed/scripts/lib/README.md" \
+    | awk '{ print $4 }' | sort -u)
+
+  [ -z "$missing" ] || {
+    echo "targets without a ## description in the Makefile:$missing"
+    return 1
+  }
+}

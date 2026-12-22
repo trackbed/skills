@@ -1,6 +1,6 @@
 # Development Guide
 
-Contributor reference for testing, verification, skill security scanning, skill-change evals, and the SkillOpt eval pilot. For the contribution workflow see [CONTRIBUTING.md](../../CONTRIBUTING.md); for component conventions see the repo-root [AGENTS.md](../../AGENTS.md).
+Full command catalog and contributor reference for testing, verification, skill security scanning, skill-change evals, and the SkillOpt eval pilot. For the contribution workflow see [CONTRIBUTING.md](../../CONTRIBUTING.md); for component conventions see the repo-root [AGENTS.md](../../AGENTS.md). `make -C trackbed help` lists the targets in a terminal.
 
 Component scalar consumers (the converter, README/catalog generator, linter and site) fold `>` text and retain `|` line breaks, blank paragraphs and extra indentation. They trim trailing block-scalar whitespace, including `+` chomping. Shared fixtures in `trackbed/tests/fixtures/component-scalars.json` pin these semantics. The linter validates the same decoded values that the frontmatter manifest generator writes. Use JSON value types for `required_file_contracts` expectations in `synced-contracts.yaml`, such as `true` for a boolean.
 
@@ -160,12 +160,12 @@ The Linux jobs use `coverage` as their full Node and Python unit test run. It ch
 
 ### Pre-PR Verification
 
-Run `npm run format` (or `make -C trackbed format` from the repository root) to format changed files. It uses the same file selection and configuration as `npm run format:check`, which checks without writing. Both include committed changes against `origin/main` (override with `FORMAT_BASE`), working-tree changes, and untracked files; deleted files are skipped.
+Format changed files first, as the [contributor guide](../../CONTRIBUTING.md#verification) describes.
 
 Run the closest focused target first when iterating on a change. `make -C trackbed test-smoke` provides representative cross-language feedback; `make -C trackbed test` is the complete default suite. It runs the Node unit tests, Python unit tests, and Bats integration tests. For ordinary Pull Request verification, run:
 
 ```bash
-make -C trackbed pr-verify
+make -C trackbed pr-verify BATS_JOBS=8
 ```
 
 The `pr-verify` target runs the read-only dependency check, shell/Python/JS linting, format checks, skill-contract linting, changed-skill SkillSpector scanning with `--fail-on high`, the Bats suite, and `coverage`. The coverage-backed Node and Python runs supply both the unit test results and coverage gates. CI additionally runs environment-specific compatibility and isolated installer jobs. The Bats suite covers the skill-review eval, and `make verify` adds the standalone eval pass.

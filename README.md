@@ -754,59 +754,11 @@ Regular branch commits should use plain-English commit messages (no Conventional
 
 I maintain the release, security, CI, portability, and documentation systems as part of the project, both to practice and to show how the plugin works.
 
-The shell execution fixtures require Bash and zsh. macOS includes both; the Linux bootstrap installs zsh.
-
-[CONTRIBUTING.md](CONTRIBUTING.md) covers local setup, and the [development guide](trackbed/docs/development.md) has the complete test-target catalog, coverage baselines, pre-PR verification, skill security scans, skill-change evals, and the SkillOpt eval pilot. The short version:
+[CONTRIBUTING.md](CONTRIBUTING.md) covers [local setup](CONTRIBUTING.md#local-setup) and the [everyday commands](CONTRIBUTING.md#verification). The [development guide](trackbed/docs/development.md) explains every test, coverage, security, and eval command. To list the commands in a terminal, run:
 
 ```bash
-# Read-only prerequisite check
-bash trackbed/scripts/bootstrap-dev.sh --check
-
-# Contributor setup (Python 3.11+ and Node.js 20+)
-bash trackbed/scripts/bootstrap-dev.sh --install
-
-# Closest focused test for a documentation change
-make -C trackbed test-bats-file BATS_TEST_FILE=tests/repository-instructions.bats
-
-# Format changed files; format:check checks the same files without writing
-npm run format
-npm run format:check
-
-# Suites that cover one file, printed without running them
-make -C trackbed suites-for FILE=scripts/lib/pr_checks.py
-
-# Suites mapped to the files changed against origin/main, including uncommitted ones
-make -C trackbed test-changed
-
-# Representative cross-language feedback
-make -C trackbed test-smoke
-
-# Check Bats assertions for portable failure propagation
-make -C trackbed check-bats-assertions
-
-# Complete default suite (Node + Python + Bats)
-make -C trackbed test
-
-# Same suite, running 8 Bats files at a time (needs GNU parallel)
-make -C trackbed test BATS_JOBS=8
-
-# Ordinary Pull Request gate
-make -C trackbed pr-verify
-
-# Required CI browser interactions (Chrome/Chromium and Node.js 22+)
-make -C trackbed test-walkthrough-browser
-
-# Session-search and hook runtime compatibility (requires Python 3.8)
-make -C trackbed test-python38-compatibility
-
-# Stronger release-candidate gate
-make -C trackbed verify
-
-# Compare a skill change with its base commit (starts paid model sessions)
-make -C trackbed skill-eval-compare SUITE=pr-generate-description
+make -C trackbed help
 ```
-
-Skill changes also need a separate SkillSpector installation for the changed-skill security gate. [CONTRIBUTING.md](CONTRIBUTING.md#optional-pre-commit-check) describes the optional managed pre-commit hook, and the [skill-review eval guide](trackbed/evals/skill-review/README.md#live-provider-adapters) covers the optional live evals that spend Anthropic or OpenAI API credits.
 
 ## Plugin Structure
 
@@ -837,17 +789,7 @@ The source tree above feeds both host packages. Claude Code reads the plugin met
 
 ## Adding Components
 
-See [AGENTS.md](AGENTS.md) for detailed conventions. Quick reference:
-
-- **Agents**: Create markdown files in `trackbed/agents/` with `name`, `description`, `model`, and `color` frontmatter.
-- **Skills**: Create a subdirectory in `trackbed/skills/` with a `SKILL.md` file. Key frontmatter: `name`, `description`, `disable-model-invocation`, `user-invocable`, `trackbed-platforms`.
-- **Hooks**: Edit `trackbed/hooks/hooks.json` to add event handlers. Available events: `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `SessionStart`, `Stop`.
-- **README summaries**: Give each new skill or agent a one-line summary of at most 160 characters under `summaries` in `readme_skill_sync` or `readme_agent_sync` in [synced-contracts.yaml](trackbed/scripts/synced-contracts.yaml). Hooks use `readme_hook_sync.descriptions`.
-- **External sources**: Record every adapted source in the skill's `references/sources.yaml` as `usage: inspiration` or `usage: copied`, following [External Sources and Rights](CONTRIBUTING.md#external-sources-and-rights). Use `/trackbed:skill:create` and `/trackbed:skill:review` for the detailed checks.
-
-The [frontmatter manifest](trackbed/docs/frontmatter-manifest.json) supplies skill and agent metadata to the Codex converter, docs site, and component reference generator. After changing frontmatter, refresh the manifest first with `python3 trackbed/scripts/generate-frontmatter-manifest.py --write`.
-
-Run `python3 trackbed/scripts/generate-component-reference.py --write` to refresh the component tables in this README and the [component catalog](trackbed/docs/component-catalog.json). Pass `--check` to validate both without writing. `make -C trackbed skill-contracts` checks generated files for drift and warns on README paragraphs of 500 characters or more.
+Follow [Adding a Skill, Agent, or Hook](trackbed/docs/adding-components.md). It lists every step in order, from choosing a name to passing CI, and marks which files a command generates. [AGENTS.md](AGENTS.md#adding-components) holds the component rules.
 
 ## Local Repository Maintenance
 

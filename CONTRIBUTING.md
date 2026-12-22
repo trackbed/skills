@@ -7,6 +7,7 @@ This repository ships the `trackbed` Claude Code plugin from `trackbed/`. The ro
 Before changing files, read the narrowest docs that match the work:
 
 - [AGENTS.md](AGENTS.md) for component conventions.
+- [trackbed/docs/adding-components.md](trackbed/docs/adding-components.md) for the ordered steps to add a skill, agent, or hook.
 - [trackbed/docs/architecture.md](trackbed/docs/architecture.md) for subsystem boundaries.
 - [trackbed/docs/code-map.md](trackbed/docs/code-map.md) for source-to-test mapping.
 - [trackbed/docs/decisions/README.md](trackbed/docs/decisions/README.md) for settled repository decisions.
@@ -31,7 +32,7 @@ To install missing dependencies, choose the explicit install mode:
 bash trackbed/scripts/bootstrap-dev.sh --install
 ```
 
-On macOS, installation uses Homebrew for Make, Bats, `jq`, Node.js 20+, and Python 3.11+. On Debian 12+ and Ubuntu 22.04+, install Node.js 20+ with npm first; Python 3.11+ must also be available before setup mutates the host. The bootstrap then uses `apt-get` for `make`, `bats`, `jq`, `zsh`, `python3`, and `python3-venv`. Both paths create a repository-local `.venv` from the pinned `requirements-dev.txt` and install Node packages with `npm ci`. The Makefile automatically prefers ShellCheck, Ruff, and mypy from `.venv`.
+On macOS, installation uses Homebrew for Make, Bats, `jq`, Node.js 20+, and Python 3.11+. On Debian 12+ and Ubuntu 22.04+, install Node.js 20+ with npm first; Python 3.11+ must also be available before setup mutates the host. The bootstrap then uses `apt-get` for `make`, `bats`, `jq`, `zsh`, `python3`, and `python3-venv`. Both paths create a repository-local `.venv` from the pinned `requirements-dev.txt` and install Node packages with `npm ci`. The Makefile automatically prefers ShellCheck, Ruff, and mypy from `.venv`. The shell execution fixtures need Bash and zsh; macOS includes both.
 
 The equivalent npm aliases are `npm run bootstrap:check` and `npm run bootstrap:install` once Node.js 20+, npm, and Python 3.11+ are available. The check mode is the default and never invokes a package manager. Neither mode installs or modifies Git hooks. Skill changes also require SkillSpector for `pr-verify`; install it separately before running the changed-skill security gate.
 
@@ -44,7 +45,7 @@ The repository-root `package.json` versions the npm installer entrypoint. `track
 ## Change Guidelines
 
 - Keep changes scoped to the subsystem being modified.
-- Add or update README entries for new skills, agents, hooks, commands, and user-facing workflows. Record a renamed or removed command in [renamed-and-removed-commands.md](trackbed/docs/renamed-and-removed-commands.md) and a credit in [attribution.md](trackbed/docs/attribution.md), not in the README. Follow the [README decision](trackbed/docs/decisions/2026-10-28-readme-entry-point.md) for generated summaries, prose length, and where tests should check behavior wording. Use “Pull Request” or “PR” consistently.
+- Follow the [component checklist](trackbed/docs/adding-components.md) to add a skill, agent, or hook. Update the README when a command or user-facing workflow changes. Record a renamed or removed command in [renamed-and-removed-commands.md](trackbed/docs/renamed-and-removed-commands.md) and a credit in [attribution.md](trackbed/docs/attribution.md), not in the README. Follow the [README decision](trackbed/docs/decisions/2026-10-28-readme-entry-point.md) for generated summaries, prose length, and where tests should check behavior wording. Use “Pull Request” or “PR” consistently.
 - Keep shipped skills self-contained within the installed plugin. A skill may use its own directory, plugin-level `trackbed/shared/` references and assets, and `trackbed/scripts/` helpers, but never repository-level docs. Put a file that two or more skills need in one of those plugin-level locations instead of copying it, and name its `${CLAUDE_PLUGIN_ROOT}/...` path in each consuming `SKILL.md`.
 - Keep skills current with new models. When Anthropic or OpenAI release a new model or prompting guide, review the skills it affects against it; `/trackbed:skill:review` checks current-model fit. Declare the guide in each changed skill's `references/sources.yaml` so the monthly `/trackbed:skill:audit-sources` run flags its later revisions.
 - Keep `SKILL.md` focused on orchestration. Move references, templates, and helpers to `references/`, `assets/`, and `scripts/` and load them at the step that needs them. The [frontmatter guide](trackbed/skills/skill:create/references/frontmatter-guide.md) covers routing descriptions, menu visibility, quoted argument hints, and platform selection.
@@ -93,7 +94,7 @@ make -C trackbed verify
 
 `BATS_JOBS` needs [GNU parallel](https://www.gnu.org/software/parallel/); leave it out to run the Bats suites one at a time. Run `test` and `pr-verify` in the background, because they outlast most default command timeouts. The [runtime table](trackbed/docs/development.md#pre-pr-verification) lists the other targets.
 
-Focused targets are listed in [trackbed/docs/development.md](trackbed/docs/development.md#running-the-tests). Use [trackbed/docs/code-map.md](trackbed/docs/code-map.md) to map files to likely tests.
+Run `make -C trackbed help` to list the targets. Focused targets are explained in [trackbed/docs/development.md](trackbed/docs/development.md#running-the-tests). Use [trackbed/docs/code-map.md](trackbed/docs/code-map.md) to map files to likely tests.
 
 A normal run of `python3 trackbed/scripts/lint-skill-contracts.py` lists only warnings that are new or worse than the reviewed snapshot. When addressing existing size warnings, add `--all-warnings` and start with the first entry in the relevant README prose, skill length, or description queue. Split long README passages or move detail to a guide. The long-instructions queue counts characters, because a line budget misses long paragraphs: a file over 30,000 characters does not fit in one shell read, so split it by phase and have `SKILL.md` name when to load each part. Move skill reference material out of the body and preserve behavior, routing terms, safety constraints, and context readers cannot infer. The [contract registry](trackbed/scripts/synced-contracts.yaml) defines the warning thresholds and hard limits. Source and test files also have a growth limit: a file that passes its recorded length by more than the budget's `growth_allowance` fails the lint.
 
@@ -108,7 +109,7 @@ npm --prefix site test
 npm --prefix site run build
 ```
 
-The build checks links and headings. Register each new README `##` section or top-level `trackbed/docs/*.md` guide in [site/scripts/lib/config.mjs](site/scripts/lib/config.mjs). The site discovers [usage guides](site/README.md#usage-guides) separately for shipped user-invocable skills. Add or update the matching guide when a skill or its flags change.
+The build checks links and headings. Register each new README `##` section or top-level `trackbed/docs/*.md` guide in [site/scripts/lib/config.mjs](site/scripts/lib/config.mjs). The site discovers [usage guides](site/README.md#usage-guides) separately for shipped user-invocable skills. Update the matching guide when a skill or its flags change.
 
 ### Optional pre-commit check
 

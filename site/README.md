@@ -50,6 +50,8 @@ Addresses use the production domain on Vercel. Local and CI builds use `SITE_URL
 
 ## Usage guides
 
+This section describes the format of a usage guide. The [component checklist](../trackbed/docs/adding-components.md) lists the other steps for adding a skill.
+
 Every shipped skill a person can start has a usage guide at `trackbed/docs/usage/<name>.md`, where `<name>` is the skill's name with `:` replaced by `-`. It is written for someone who has not read the skill: when to use it, what each argument and option does, a few examples, and what comes back. The site puts it on the skill's page, and it reads as a normal Markdown file on GitHub.
 
 ```markdown

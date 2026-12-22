@@ -16,6 +16,7 @@ Edit shipped components in the canonical plugin source under `trackbed/`. Instal
 
 ## Adding Components
 
+- **ALWAYS** follow the [component checklist](trackbed/docs/adding-components.md) when adding a skill, agent, or hook.
 - **ALWAYS** use the [frontmatter schema](trackbed/scripts/schemas/skill-contracts.json) for shipped skills and agents. Use kebab-case names and omit the host-added `trackbed:` prefix from their source names. The local maintenance skill keeps its [explicit namespace](trackbed/docs/decisions/2026-11-05-trackbed-plugin-namespace.md).
 - **ALWAYS** create agents at `trackbed/agents/<agent-name>.md` with `model: inherit`. For agents that report findings, set `tools: Read, Grep, Glob, Bash` and `disallowedTools: Write, Edit, NotebookEdit`, and retain the `**Read-only agent.**` body rule. The allowlist keeps skill, MCP, and subagent definitions out of each reviewer's starting context; add a tool only when the agent's instructions use it. Bash can still write files, and the Codex converter drops both frontmatter restrictions.
 - **ALWAYS** launch outsider readers through the [cold-reader contract](trackbed/shared/agents/references/cold-reader.md). Only `trackbed:cold-reader` may set `omitClaudeMd`.
@@ -32,5 +33,5 @@ Edit shipped components in the canonical plugin source under `trackbed/`. Instal
 - **ALWAYS** find a file's tests with `make -C trackbed suites-for FILE=<path>`, because many suites are not named after their source. Iterate with `make -C trackbed test-changed` and `make -C trackbed lint`. Before a Pull Request run `make -C trackbed pr-verify BATS_JOBS=8` in the background, because it outlasts most command timeouts.
 - **ALWAYS** update the [public README and linked guides](trackbed/docs/decisions/2026-10-28-readme-entry-point.md) at their sources. For site placement and shipped user-invocable skills' usage guides, follow the [site guide](site/README.md).
 - **ALWAYS** follow the [source and licensing rules](CONTRIBUTING.md#external-sources-and-rights) when using third-party material.
-- **ALWAYS** regenerate the frontmatter manifest after changing skill or agent frontmatter with `python3 trackbed/scripts/generate-frontmatter-manifest.py --write`. Regenerate the component reference after changing a skill, agent, or hook with `python3 trackbed/scripts/generate-component-reference.py --write`, after refreshing the manifest if needed.
+- **ALWAYS** run `python3 trackbed/scripts/generate-frontmatter-manifest.py --write`, then `python3 trackbed/scripts/generate-component-reference.py --write`, after changing a skill, agent, or hook.
 - **ALWAYS** run `make -C trackbed skill-security-changed` for new or materially changed shipped skills and shared resources. Follow the [scan guide](trackbed/docs/development.md#skill-security-scans) for release checks, third-party intake, and finding triage.
