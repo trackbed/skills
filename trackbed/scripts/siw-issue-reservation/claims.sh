@@ -1,4 +1,10 @@
 # shellcheck shell=sh
+#
+# Take, check, and release the publication and operation locks, each recorded in a
+# claim file that names its owner. Also removes this run's temporary files on exit.
+#
+# Sourced by ../siw-issue-reservation.sh, whose header holds the locking and
+# recovery contract. Tests: trackbed/tests/siw-issue-reservation.bats
 
 read_claim() {
   claim_file=$1

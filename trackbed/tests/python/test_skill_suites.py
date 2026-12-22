@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -33,7 +33,9 @@ class Fixture(unittest.TestCase):
         file.write_text(text, encoding="utf-8")
 
     def coverage(self, inventory: dict[str, Any] | None = None) -> dict[str, list[str]]:
-        result: dict[str, list[str]] = skill_suites.skill_suites(self.root, inventory or {}, "plugin", {SKILL, OTHER})
+        result: dict[str, list[str]] = skill_suites.skill_suites(
+            self.root, cast(skill_suites.SuiteInventory, inventory or {}), "plugin", {SKILL, OTHER}
+        )
         return result
 
 

@@ -26,7 +26,12 @@ function readGeneratedSite() {
 // Vercel sets this to the project's production domain on every build.
 const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 
-/** Link previews need an absolute image URL, so only a deployed build has one. */
+/**
+ * Link previews need an absolute image URL, so only a deployed build has one.
+ *
+ * @param {string | undefined} host
+ * @returns {import("@astrojs/starlight/types").StarlightUserConfig["head"]}
+ */
 function socialImage(host) {
   if (!host) return [];
   const image = `https://${host}/og.png`;

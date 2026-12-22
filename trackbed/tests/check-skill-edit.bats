@@ -13,7 +13,7 @@ setup() {
   cp -R "$PLUGIN_DIR/scripts" "$FIXTURE/trackbed/scripts"
   HOOK="$FIXTURE/trackbed/scripts/check-skill-edit.sh"
   SKILL_DIR="$FIXTURE/trackbed/skills/demo:clean"
-  write_file "$SKILL_DIR/SKILL.md" <<'EOF'
+  write_file "$SKILL_DIR/SKILL.md" << 'EOF'
 ---
 name: demo:clean
 description: Fixture skill for the skill-edit hook.
@@ -24,10 +24,10 @@ user-invocable: true
 
 Read `references/guide.md` before starting.
 EOF
-  write_file "$SKILL_DIR/references/guide.md" <<'EOF'
+  write_file "$SKILL_DIR/references/guide.md" << 'EOF'
 # Guide
 EOF
-  write_file "$FIXTURE/README.md" <<'EOF'
+  write_file "$FIXTURE/README.md" << 'EOF'
 # Fixture
 EOF
   unset TRACKBED_SKILL_EDIT_CHECK
@@ -53,7 +53,7 @@ run_hook_with_path() {
 }
 
 break_guide_reference() {
-  printf '\nRead [the code map](../../docs/code-map.md) first.\n' >>"$SKILL_DIR/references/guide.md"
+  printf '\nRead [the code map](../../docs/code-map.md) first.\n' >> "$SKILL_DIR/references/guide.md"
 }
 
 @test "project settings register the hook for Write and Edit" {
@@ -120,7 +120,7 @@ break_guide_reference() {
 
 @test "a trackbed/skills path in another checkout is ignored" {
   break_guide_reference
-  write_file "$FIXTURE/other/trackbed/skills/demo:other/SKILL.md" <<'EOF'
+  write_file "$FIXTURE/other/trackbed/skills/demo:other/SKILL.md" << 'EOF'
 # No frontmatter
 EOF
 
@@ -131,16 +131,17 @@ EOF
   [ -z "$stderr" ]
 }
 
-@test "a missing interpreter skips the check instead of reporting a failure" {
+@test "a missing interpreter tells the agent that the edit was not checked" {
   mkdir "$FIXTURE/bin"
   ln -s "$(command -v cat)" "$FIXTURE/bin/cat"
   ln -s "$(command -v jq)" "$FIXTURE/bin/jq"
 
   run_hook_with_path "$FIXTURE/bin" "$SKILL_DIR/SKILL.md"
 
-  [ "$status" -eq 1 ]
-  [[ "$stderr" == *"skill edit check skipped: node not found"* ]] || false
-  [[ "$stderr" != *"Skill checks failed"* ]] || false
+  [ "$status" -eq 0 ]
+  [ -z "$stderr" ]
+  run jq -r '.hookSpecificOutput | select(.hookEventName == "PostToolUse") | .additionalContext' <<< "$output"
+  [[ "$output" == "The skill edit check was skipped: node not found. This edit has not been checked."* ]] || false
 }
 
 @test "TRACKBED_SKILL_EDIT_CHECK=0 turns the hook off" {

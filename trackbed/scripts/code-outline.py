@@ -40,7 +40,7 @@ import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 SCHEMA = "trackbed-code-outline/v1"
 MAX_CYCLES = 20
@@ -101,6 +101,52 @@ class SourceFile:
     declarations: list[Declaration] = field(default_factory=list)
     imports: list[Import] = field(default_factory=list)
     parse_error: bool = False
+
+
+class _HistoryScope(TypedDict):
+    ref: str
+    since: str
+    status: str
+    commit: str | None
+
+
+class CommitHistory(_HistoryScope, total=False):
+    """Commit counts per listed file. `commits` is present only when `status` is "ok", and `reason` only otherwise."""
+
+    convention: str
+    reason: str
+    commits: dict[str, set[str]]
+
+
+class DirectionLead(TypedDict):
+    stable: str
+    stable_importers: int
+    stable_commits: int
+    volatile: str
+    volatile_commits: int
+    import_line: int
+
+
+class ImportCycle(TypedDict):
+    """One dependency cycle. `size` counts every member; `files` stops at MAX_CYCLE_FILES."""
+
+    size: int
+    files: list[str]
+
+
+class OutlineReport(TypedDict):
+    schema: str
+    status: str
+    files: dict[str, int]
+    outputs: dict[str, str]
+    outline_tokens: int
+    imports: dict[str, int]
+    history: CommitHistory
+    cycles: list[ImportCycle]
+    cycles_total: int
+    direction_leads: list[DirectionLead]
+    direction_leads_total: int
+    note: str
 
 
 def language_of(path: str) -> str | None:
@@ -250,6 +296,10 @@ class Resolver:
         return found
 
     def resolve(self, language: str, kind: str, keys: list[str]) -> str | None:
+        """Return the listed file that the first matching key names, or None.
+
+        An absolute import can also match by path suffix, but only when one file fits.
+        """
         for key in keys:
             # Sorting puts a module file ("a.ts") before a folder index ("a/index.ts") of the same name.
             matches = sorted(self.exact.get((language, key), ()))
@@ -281,9 +331,9 @@ def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def commit_history(root: Path, ref: str, paths: set[str]) -> dict[str, Any]:
+def commit_history(root: Path, ref: str, paths: set[str]) -> CommitHistory:
     """Count each listed file's commits; unavailable or shallow history is unknown, never zero."""
-    history: dict[str, Any] = {"ref": ref, "since": HISTORY_WINDOW, "status": "unavailable", "commit": None}
+    history: CommitHistory = {"ref": ref, "since": HISTORY_WINDOW, "status": "unavailable", "commit": None}
     if not paths:
         history["reason"] = "no readable file in a supported language"
         return history
@@ -367,14 +417,14 @@ def strongly_connected(nodes: list[str], edges: dict[str, set[str]]) -> list[lis
 
 def direction_leads(
     edges: dict[str, dict[str, int]], importers: dict[str, set[str]], commits: dict[str, set[str]]
-) -> list[dict[str, Any]]:
+) -> list[DirectionLead]:
     """Rank imports from a widely imported non-test file to a much more often changed one.
 
     The stable side needs MIN_STABLE_IMPORTERS importers; the volatile side needs
     MIN_VOLATILE_COMMITS commits and MIN_CHURN_RATIO times the stable side's. Leads are
     ordered by importer count, then by churn gap.
     """
-    leads: list[dict[str, Any]] = []
+    leads: list[DirectionLead] = []
     for stable, targets in edges.items():
         if is_test_path(stable) or len(importers[stable]) < MIN_STABLE_IMPORTERS:
             continue
@@ -428,7 +478,13 @@ def write_outline(path: Path, by_folder: dict[str, list[SourceFile]]) -> dict[st
     return ranges
 
 
-def run(args: argparse.Namespace) -> dict[str, Any]:
+def run(args: argparse.Namespace) -> OutlineReport:
+    """Write outline.md, folders.tsv, and imports.tsv to the output directory and return the JSON report.
+
+    Paths that are unreadable or outside the root count as missing. Without usable history, commit counts are
+    "unknown" and there are no direction leads. Raises OutlineError when the list cannot be read or the output
+    cannot be written.
+    """
     root = Path(args.root).resolve()
     out = Path(args.out)
     try:

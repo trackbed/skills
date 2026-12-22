@@ -14,10 +14,9 @@ from __future__ import annotations
 
 import re
 from itertools import combinations
-from typing import Any
 
 from ..frontmatter import frontmatter_boolean_value, frontmatter_string_value, lint_frontmatter, read_frontmatter_source
-from ..io import rel, skill_paths
+from ..io import JsonObject, rel, skill_paths
 from ..naming import qualified_name
 from .types import CheckResult, LintContext
 
@@ -41,7 +40,7 @@ def jaccard(left: set[str], right: set[str]) -> float:
     return len(left & right) / len(union)
 
 
-def similarity_threshold(config: dict[str, Any], key: str, default: float, result: CheckResult) -> float:
+def similarity_threshold(config: JsonObject, key: str, default: float, result: CheckResult) -> float:
     value = config.get(key, default)
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 <= value <= 1.0:
         result.failures.append(f"routing distinctness: {key} must be a number between 0 and 1")
@@ -50,10 +49,11 @@ def similarity_threshold(config: dict[str, Any], key: str, default: float, resul
 
 
 def recorded_boundary_pairs(
-    config: dict[str, Any],
+    config: JsonObject,
     discovered: set[str],
     result: CheckResult,
 ) -> set[frozenset[str]]:
+    """Return every pair within each recorded boundary, so one entry covers all the skills it lists."""
     entries = config.get("recorded_boundaries", [])
     pairs: set[frozenset[str]] = set()
     if not isinstance(entries, list):
@@ -86,6 +86,11 @@ def recorded_boundary_pairs(
 
 
 def check_routing_distinctness(context: LintContext) -> CheckResult:
+    """Score every pair of skill descriptions and report the pairs that are too alike.
+
+    A pair at the failure threshold fails only inside `fail_population`. Otherwise a pair at the warning threshold
+    is a ranked warning. A recorded boundary exempts its pair, and warns once the pair no longer needs it.
+    """
     result = CheckResult()
     config = context.registry.get("routing_distinctness")
     if config is None:

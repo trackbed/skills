@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Mapping
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
@@ -40,9 +41,8 @@ class RiskSignalsTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.repo = Path(self.tmp.name).resolve()
         self.git("init", "-q", "-b", "main")
-        self.git("config", "user.email", "test@example.com")
-        self.git("config", "user.name", "Test")
-        self.git("config", "commit.gpgsign", "false")
+        with (self.repo / ".git/config").open("a", encoding="utf-8") as config:
+            config.write("[user]\n\temail = test@example.com\n\tname = Test\n[commit]\n\tgpgsign = false\n")
         self.write("README.md", "# Project\n")
         self.write("src/app.py", "print('hello')\n")
         self.base = self.commit("base")
@@ -66,7 +66,7 @@ class RiskSignalsTests(unittest.TestCase):
         result: dict[str, Any] = self.module.build_report(str(self.repo), base, head, policy_rev or base)
         return result
 
-    def signals(self, report: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    def signals(self, report: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
         return {signal["id"]: signal for signal in report["signals"]}
 
     def write_policy(self, policy: dict[str, Any] | str) -> None:

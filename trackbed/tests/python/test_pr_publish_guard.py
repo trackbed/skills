@@ -130,7 +130,7 @@ class PublishGuardTest(unittest.TestCase):
         path = self.git_dir / "trackbed" / "pr-publish-guard.json"
         with guard.locked_guard(str(path)):
             result = subprocess.run(
-                [sys.executable, guard.__file__, "begin", "--branch", "feat/x"],
+                [sys.executable, str(guard.__file__), "begin", "--branch", "feat/x"],
                 capture_output=True,
                 text=True,
                 check=False,

@@ -1,29 +1,38 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
-from ..io import read_text, rel, skill_paths
+from ..io import JsonObject, read_text, rel, skill_paths
 from ..schema import source_manifest_one_of_fields, source_manifest_required_fields
 from ..strings import is_empty_value, strip_quotes
 from .types import CheckResult, LintContext
 
 
-def parse_sources_manifest(path: Path) -> list[dict[str, Any]]:
-    entries: list[dict[str, Any]] = []
-    current: dict[str, Any] | None = None
+@dataclass
+class SourceManifestEntry:
+    """One entry's scalar values without their quotes, and the manifest line each came from."""
 
-    def set_field(entry: dict[str, Any], key: str, raw_value: str, line_no: int) -> None:
-        entry[key] = strip_quotes(raw_value.strip())
-        entry.setdefault("_lines", {})[key] = line_no
+    fields: dict[str, str]
+    lines: dict[str, int]
+
+
+def parse_sources_manifest(path: Path) -> list[SourceManifestEntry]:
+    """Read `key: value` lines without a YAML parser. A `- key:` line starts a new entry at any indentation."""
+    entries: list[SourceManifestEntry] = []
+    current: SourceManifestEntry | None = None
+
+    def set_field(entry: SourceManifestEntry, key: str, raw_value: str, line_no: int) -> None:
+        entry.fields[key] = strip_quotes(raw_value.strip())
+        entry.lines[key] = line_no
 
     for line_no, line in enumerate(read_text(path).splitlines(), start=1):
         item_match = re.match(r"^\s*-\s+([A-Za-z0-9_]+):\s*(.*)$", line)
         if item_match:
             if current is not None:
                 entries.append(current)
-            current = {}
+            current = SourceManifestEntry(fields={}, lines={})
             set_field(current, item_match.group(1), item_match.group(2), line_no)
             continue
 
@@ -42,7 +51,7 @@ def marker_present(text: str, markers: list[str]) -> bool:
     return any(marker in text for marker in markers)
 
 
-def allow_empty_field_keys(config: dict[str, Any], failures: list[str]) -> set[tuple[str, str, str]]:
+def allow_empty_field_keys(config: JsonObject, failures: list[str]) -> set[tuple[str, str, str]]:
     allow_empty: set[tuple[str, str, str]] = set()
     raw_entries = config.get("allow_empty_fields", [])
     if not isinstance(raw_entries, list):
@@ -71,6 +80,11 @@ def allow_empty_field_keys(config: dict[str, Any], failures: list[str]) -> set[t
 
 
 def check_marker_manifests(context: LintContext) -> CheckResult:
+    """Require a complete source manifest beside every skill that contains a port marker.
+
+    An `allow_empty_fields` exception excuses an empty required field but not a missing one, and fails once it
+    matches nothing.
+    """
     result = CheckResult()
     config = context.registry.get("marker_implies_manifest")
     if not config:
@@ -112,10 +126,10 @@ def check_marker_manifests(context: LintContext) -> CheckResult:
             result.failures.append(f"marker manifest: {manifest_relative} has no source entries")
             continue
         for index, entry in enumerate(entries, start=1):
-            entry_id = entry.get("id", f"entry-{index}")
+            entry_id = entry.fields.get("id", f"entry-{index}")
             for field in required_fields:
-                value = entry.get(field)
-                if field not in entry:
+                value = entry.fields.get(field)
+                if field not in entry.fields:
                     result.failures.append(
                         f"marker manifest: {manifest_relative} entry {entry_id!r} is missing {field!r}"
                     )
@@ -125,11 +139,11 @@ def check_marker_manifests(context: LintContext) -> CheckResult:
                     if allow_key in allow_empty:
                         used_allow_empty.add(allow_key)
                     else:
-                        line = entry.get("_lines", {}).get(field, "?")
+                        line = entry.lines.get(field, "?")
                         result.failures.append(
                             f"marker manifest: {manifest_relative}:{line} entry {entry_id!r} has empty {field!r}"
                         )
-            if one_of_fields and not any(not is_empty_value(entry.get(field)) for field in one_of_fields):
+            if one_of_fields and not any(not is_empty_value(entry.fields.get(field)) for field in one_of_fields):
                 result.failures.append(
                     f"marker manifest: {manifest_relative} entry {entry_id!r} must define one of "
                     + ", ".join(repr(field) for field in one_of_fields)

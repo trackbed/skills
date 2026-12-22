@@ -1,4 +1,9 @@
 # shellcheck shell=sh
+#
+# Write, check, and clear the receipt that proves what a publication wrote.
+#
+# Sourced by ../siw-issue-reservation.sh, whose header holds the locking and
+# recovery contract. Tests: trackbed/tests/siw-issue-reservation.bats
 
 clear_stale_publication_receipt() {
   receipt_file="$1/.issue-publication.receipt"

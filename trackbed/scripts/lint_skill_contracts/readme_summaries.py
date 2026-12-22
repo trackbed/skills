@@ -2,9 +2,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, TypeVar
 
 from .strings import is_empty_value
+
+if TYPE_CHECKING:
+    from .readme import AgentReference, SkillReference
+
+SummarizedReference = TypeVar("SummarizedReference", "SkillReference", "AgentReference")
 
 
 def readme_summaries_configured(config: Mapping[str, object]) -> bool:
@@ -14,10 +19,10 @@ def readme_summaries_configured(config: Mapping[str, object]) -> bool:
 def apply_readme_summaries(
     label: str,
     component_type: str,
-    references: dict[str, Any],
+    references: dict[str, SummarizedReference],
     config: Mapping[str, object],
     failures: list[str],
-) -> dict[str, Any]:
+) -> dict[str, SummarizedReference]:
     """Swap each component's README description for its configured summary.
 
     The README shows a short human summary while the full routing description
@@ -38,7 +43,7 @@ def apply_readme_summaries(
     for name in sorted(set(summaries) - set(references)):
         failures.append(f"{label}: summaries names unknown {component_type} {name!r}")
 
-    summarized: dict[str, Any] = {}
+    summarized: dict[str, SummarizedReference] = {}
     for name, reference in references.items():
         summary = summaries.get(name)
         if not isinstance(summary, str) or is_empty_value(summary):

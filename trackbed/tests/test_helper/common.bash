@@ -95,6 +95,56 @@ assert_absent_text() { assert_guidance_text absent "$@"; }
 assert_text_count() { assert_guidance_text count "$@"; }
 assert_text_order() { assert_guidance_text order "$@"; }
 
+# Fixed-string checks for embedded `run bash -c` blocks, where a failed `grep -q` prints nothing.
+# Both take grep's -x, -i, -E, -G and -r options, then the phrase and its files, or read stdin.
+# A failure names the phrase and the files. They are exported so the embedded shell can call them.
+pin() {
+  _pin_scan "$@" && return 0
+  echo "missing $_pin_description"
+  return 1
+}
+
+pin_absent() {
+  local scan_status=0
+  _pin_scan "$@" || scan_status=$?
+  case "$scan_status" in
+    0) echo "unexpected $_pin_description" ;;
+    1) return 0 ;;
+    *) echo "could not check $_pin_description" ;;
+  esac
+  return 1
+}
+
+_pin_scan() {
+  local matcher=-F
+  local -a options=(-q)
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -E | -G) matcher="$1" ;;
+      -x | -i | -r) options+=("$1") ;;
+      --)
+        shift
+        break
+        ;;
+      *) break ;;
+    esac
+    shift
+  done
+  _pin_description="phrase '$1' in ${*:2}"
+  [ "$#" -gt 1 ] || _pin_description="phrase '$1' in standard input"
+  grep "$matcher" "${options[@]}" -- "$@"
+}
+export -f pin pin_absent _pin_scan
+
+# Check that one paragraph, list item, or table row of a Markdown section names every concept.
+# Usage: assert_concepts FILE SECTION_HEADING_REGEX CONCEPT...
+# A concept is a word or phrase with optional `|` alternatives, matched in any order and inflection.
+# Prefer it to a literal phrase for behavior, so rewording an instruction does not break the suite.
+assert_concepts() {
+  python3 "${CLAUDE_PLUGIN_ROOT}/tests/test_helper/guidance_contracts.py" concepts "$@"
+}
+export -f assert_concepts
+
 # Configure a fixture independently of the contributor's global signing settings.
 configure_test_git_repo() {
   local work_dir="$1"

@@ -7,9 +7,9 @@ This repository ships the `trackbed` Claude Code plugin from `trackbed/`. The ro
 Before changing files, read the narrowest docs that match the work:
 
 - [AGENTS.md](AGENTS.md) for component conventions.
-- [docs/architecture.md](trackbed/docs/architecture.md) for subsystem boundaries.
-- [docs/code-map.md](trackbed/docs/code-map.md) for source-to-test mapping.
-- [docs/decisions/README.md](trackbed/docs/decisions/README.md) for settled repository decisions.
+- [trackbed/docs/architecture.md](trackbed/docs/architecture.md) for subsystem boundaries.
+- [trackbed/docs/code-map.md](trackbed/docs/code-map.md) for source-to-test mapping.
+- [trackbed/docs/decisions/README.md](trackbed/docs/decisions/README.md) for settled repository decisions.
 
 Check the working tree before editing and preserve unrelated local changes:
 
@@ -69,32 +69,37 @@ Choose the smallest meaningful focused check first. Use the smoke target for rep
 # Closest focused test for a documentation change (use the code map for other changes)
 make -C trackbed test-bats-file BATS_TEST_FILE=tests/repository-instructions.bats
 
+# Suites that cover one file, printed without running them
+make -C trackbed suites-for FILE=scripts/lib/pr_checks.py
+
 # Suites mapped to the files changed against origin/main, including uncommitted ones
 make -C trackbed test-changed
 
-# Representative cross-language feedback
+# Representative cross-language feedback (about 10 seconds)
 make -C trackbed test-smoke
 
-# Complete default suite
-make -C trackbed test
+# Complete default suite (about 15 minutes, or 5 with eight Bats jobs)
+make -C trackbed test BATS_JOBS=8
 
-# Shell, Python, and JavaScript linting
+# Shell, Python, and JavaScript linting (1-2 minutes)
 make -C trackbed lint
 
-# Normal Pull Request gate
-make -C trackbed pr-verify
+# Normal Pull Request gate (up to 28 minutes without BATS_JOBS)
+make -C trackbed pr-verify BATS_JOBS=8
 
 # Release-candidate gate
 make -C trackbed verify
 ```
 
-Focused targets are listed in [docs/development.md](trackbed/docs/development.md#running-the-tests). Use [docs/code-map.md](trackbed/docs/code-map.md) to map files to likely tests.
+`BATS_JOBS` needs [GNU parallel](https://www.gnu.org/software/parallel/); leave it out to run the Bats suites one at a time. Run `test` and `pr-verify` in the background, because they outlast most default command timeouts. The [runtime table](trackbed/docs/development.md#pre-pr-verification) lists the other targets.
 
-When addressing size warnings from `python3 trackbed/scripts/lint-skill-contracts.py`, start with the first entry in the relevant README prose, skill length, or description queue. Split long README passages or move detail to a guide. The long-instructions queue counts characters, because a line budget misses long paragraphs: a file over 30,000 characters does not fit in one shell read, so split it by phase and have `SKILL.md` name when to load each part. Move skill reference material out of the body and preserve behavior, routing terms, safety constraints, and context readers cannot infer. The [contract registry](trackbed/scripts/synced-contracts.yaml) defines the warning thresholds and hard limits.
+Focused targets are listed in [trackbed/docs/development.md](trackbed/docs/development.md#running-the-tests). Use [trackbed/docs/code-map.md](trackbed/docs/code-map.md) to map files to likely tests.
+
+A normal run of `python3 trackbed/scripts/lint-skill-contracts.py` lists only warnings that are new or worse than the reviewed snapshot. When addressing existing size warnings, add `--all-warnings` and start with the first entry in the relevant README prose, skill length, or description queue. Split long README passages or move detail to a guide. The long-instructions queue counts characters, because a line budget misses long paragraphs: a file over 30,000 characters does not fit in one shell read, so split it by phase and have `SKILL.md` name when to load each part. Move skill reference material out of the body and preserve behavior, routing terms, safety constraints, and context readers cannot infer. The [contract registry](trackbed/scripts/synced-contracts.yaml) defines the warning thresholds and hard limits. Source and test files also have a growth limit: a file that passes its recorded length by more than the budget's `growth_allowance` fails the lint.
 
 ### Documentation site
 
-The site under [site/](site/README.md) renders the README, the user-facing guides, and the component sources; it holds no page content of its own. It has its own `package.json` and needs the Node.js version named there. The Docs Site CI job tests and builds it on every Pull Request; `make -C trackbed pr-verify` does not. Run the same checks yourself after changing `site/`, and after moving, renaming, or deleting a file or heading that the README or a guide links to:
+The site under [site/](site/README.md) renders the README, the user-facing guides, and the component sources; it holds no page content of its own. It has its own `package.json` and needs the Node.js version named there. The required Docs site CI job tests and builds it on every Pull Request; `make -C trackbed pr-verify` does not. Run the same checks yourself after changing `site/`, and after moving, renaming, or deleting a file or heading that the README or a guide links to:
 
 ```bash
 npm --prefix site ci
@@ -123,11 +128,11 @@ npm run hooks:install
 
 The local hook delegates to `npm run check:pre-commit`. Remove it at any time with `npm run hooks:uninstall`. No hook is installed by the bootstrap script or other repository commands.
 
-### Claude Code skill-edit check
+### Claude Code project hooks
 
-Claude Code sessions in this repository load a project hook from `.claude/settings.json`. After an agent writes or edits a file under `trackbed/skills/`, the hook runs `trackbed/scripts/check-skill-edit.sh`:
+Claude Code sessions in this repository load two project hooks from `.claude/settings.json`. When a session starts, `trackbed/scripts/bootstrap-dev.sh --session-note` tells the agent which development tools are missing, and prints nothing when all are available. After an agent writes or edits a file under `trackbed/skills/`, the hook runs `trackbed/scripts/check-skill-edit.sh`:
 
 - `node trackbed/scripts/check-installed-resources.js` on every such edit.
 - `python3 trackbed/scripts/lint-skill-contracts.py --skill <path>` when the file is a skill's `SKILL.md`. This mode checks only that file's frontmatter and line budget; the full linter still runs in `make -C trackbed lint`.
 
-A clean edit adds at most about two seconds and prints nothing. A failure goes back to the agent with the checker's message. To turn the hook off on your machine, add `{"env": {"TRACKBED_SKILL_EDIT_CHECK": "0"}}` to `.claude/settings.local.json`, or export `TRACKBED_SKILL_EDIT_CHECK=0` before starting Claude Code.
+A clean edit adds at most about two seconds and prints nothing. A failure goes back to the agent with the checker's message, and so does a note when a missing tool caused the check to be skipped. To turn the hook off on your machine, add `{"env": {"TRACKBED_SKILL_EDIT_CHECK": "0"}}` to `.claude/settings.local.json`, or export `TRACKBED_SKILL_EDIT_CHECK=0` before starting Claude Code.

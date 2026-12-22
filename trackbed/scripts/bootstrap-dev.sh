@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+#
+# Check or install the tools this repository's lint, test, and format commands
+# need. --check and --session-note only read; --install changes the host with
+# Homebrew or apt, creates .venv, and runs npm ci.
+#
+# .claude/settings.json runs --session-note when a Claude Code session starts,
+# so an agent in a fresh worktree learns that checks cannot run yet.
+# Tests: trackbed/tests/bootstrap-dev.bats
 
 set -euo pipefail
 
@@ -13,12 +21,14 @@ CHECKED_NODE_BIN=""
 
 usage() {
   cat << 'EOF'
-Usage: bootstrap-dev.sh [--check|--install]
+Usage: bootstrap-dev.sh [--check|--session-note|--install]
 
-  --check    Report development dependency status without changing the host.
-             This is the default.
-  --install  Install supported host packages, pinned Python tools, and Node
-             dependencies, then verify the result.
+  --check         Report development dependency status without changing the
+                  host. This is the default.
+  --session-note  Print one paragraph naming the missing dependencies, or
+                  nothing when all are available. Always exits 0.
+  --install       Install supported host packages, pinned Python tools, and
+                  Node dependencies, then verify the result.
 EOF
 }
 
@@ -30,6 +40,9 @@ fi
 case "${1:---check}" in
   --check)
     MODE="check"
+    ;;
+  --session-note)
+    MODE="session-note"
     ;;
   --install)
     MODE="install"
@@ -322,6 +335,19 @@ check_dependencies() {
   return 1
 }
 
+print_session_note() {
+  local report=""
+  local missing=""
+
+  report="$(check_dependencies || true)"
+  missing="$(printf '%s\n' "$report" | sed -n 's/^missing: //p' | paste -sd ';' - | sed 's/;/; /g')"
+  [ -n "$missing" ] || return 0
+  printf 'Development tools are missing in this checkout: %s. ' "$missing"
+  printf 'Lint, tests, and the skill-edit check may fail or be skipped until they are installed. '
+  printf 'Ask the user before running `bash trackbed/scripts/bootstrap-dev.sh --install`, because it installs packages on this machine. '
+  printf 'If you cannot run a check, say so instead of reporting it as passed.\n'
+}
+
 install_host_dependencies() {
   case "$PLATFORM" in
     macos)
@@ -379,8 +405,8 @@ install_development_dependencies() {
   check_dependencies
 }
 
-if [ "$MODE" = "install" ]; then
-  install_development_dependencies
-else
-  check_dependencies
-fi
+case "$MODE" in
+  install) install_development_dependencies ;;
+  session-note) print_session_note ;;
+  *) check_dependencies ;;
+esac

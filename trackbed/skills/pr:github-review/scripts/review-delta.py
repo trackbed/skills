@@ -32,8 +32,8 @@ whose patch also existed at your last review. A commit that moved up from below 
 changed; one that was the top of the layer below at your last review counts as reviewed. Every failure
 falls back to `full`, never to a smaller scope.
 
-Without `--since`, the helper reads your reviews from GitHub. It may fetch your last reviewed commit by object ID. It never
-writes to GitHub and never changes branches, the index, or the working tree.
+Without `--since`, the helper reads your reviews from GitHub. It may fetch your last reviewed commit by object ID.
+It never writes to GitHub and never changes branches, the index, or the working tree.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
-from json_values import JsonObject, JsonShapeError, as_object, list_value  # noqa: E402
+from json_values import JsonShapeError, as_object, list_value  # noqa: E402
 from review_process import run  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -81,11 +81,38 @@ PATCH_LOG = (
 
 
 class SelectedReview(TypedDict):
+    """Your last review; `source` is `github`, `report`, or `since`, and only `github` has an ID and a state."""
+
     source: str
     id: object
     state: str | None
     submitted_at: str | None
     commit: str
+
+
+class LayerCommit(TypedDict):
+    oid: str
+    subject: str
+    status: str
+
+
+class DroppedCommit(TypedDict):
+    oid: str
+    subject: str
+
+
+class DeltaDecision(TypedDict):
+    """The printed document; `review_base` is set only for the `delta` scope."""
+
+    schema_version: int
+    scope: str
+    reason: str
+    last_review: SelectedReview | None
+    review_base: str | None
+    commits: list[LayerCommit]
+    dropped: list[DroppedCommit]
+    lower_layers_changed: bool | None
+    notes: list[str]
 
 
 class Fallback(Exception):
@@ -171,30 +198,37 @@ def last_review(reviews: list[object], login: str) -> SelectedReview | None:
     return best
 
 
-def decision(scope: str, reason: str, **fields: object) -> JsonObject:
-    payload: JsonObject = {
+def decision(
+    scope: str,
+    reason: str,
+    *,
+    last_review: SelectedReview | None = None,
+    review_base: str | None = None,
+    commits: Sequence[LayerCommit] = (),
+    dropped: Sequence[DroppedCommit] = (),
+    lower_layers_changed: bool | None = None,
+) -> DeltaDecision:
+    return {
         "schema_version": SCHEMA_VERSION,
         "scope": scope,
         "reason": reason,
-        "last_review": None,
-        "review_base": None,
-        "commits": [],
-        "dropped": [],
-        "lower_layers_changed": None,
+        "last_review": last_review,
+        "review_base": review_base,
+        "commits": list(commits),
+        "dropped": list(dropped),
+        "lower_layers_changed": lower_layers_changed,
         "notes": [],
     }
-    payload.update(fields)
-    return payload
 
 
-def entries(pairs: list[tuple[str, str]], changed: set[str]) -> list[JsonObject]:
+def entries(pairs: list[tuple[str, str]], changed: set[str]) -> list[LayerCommit]:
     return [
         {"oid": oid, "subject": subject, "status": "changed" if oid in changed else "unchanged"}
         for oid, subject in pairs
     ]
 
 
-def appended(old: str, head: str, base: str) -> JsonObject:
+def appended(old: str, head: str, base: str) -> DeltaDecision:
     """New commits on top of the last reviewed head, with no history rewritten."""
     if has_merges(old, head):
         raise Fallback("merge commits arrived since your last review")
@@ -206,7 +240,7 @@ def appended(old: str, head: str, base: str) -> JsonObject:
     return decision("delta", reason, review_base=old, commits=listed, lower_layers_changed=False)
 
 
-def rewritten(old: str, head: str, base: str, trunk: str) -> JsonObject:
+def rewritten(old: str, head: str, base: str, trunk: str) -> DeltaDecision:
     """Match this layer's commits to the last reviewed version of it by patch after a rebase or restack."""
     resolved = run(["git", "rev-parse", "--verify", "--quiet", f"{trunk}^{{commit}}"], LOCAL_TIMEOUT)
     trunk_oid = resolved.stdout.decode("utf-8", "replace").strip()
@@ -240,26 +274,27 @@ def rewritten(old: str, head: str, base: str, trunk: str) -> JsonObject:
     reviewed_patches = {old_ids[oid] for oid, _ in reviewed if oid in old_ids}
     changed = {oid for oid, _ in layer if oid in new_ids and new_ids[oid] not in reviewed_patches}
     layer_patches = {new_ids[oid] for oid, _ in layer if oid in new_ids}
-    dropped = [
+    dropped: list[DroppedCommit] = [
         {"oid": oid, "subject": subject}
         for oid, subject in reviewed
         if oid in old_ids and old_ids[oid] not in layer_patches
     ]
     lower_changed = any(new_ids.get(oid) not in old_by_patch for oid, _ in lower if oid in new_ids)
-    fields: JsonObject = {"commits": entries(layer, changed), "dropped": dropped, "lower_layers_changed": lower_changed}
+    decide = partial(decision, commits=entries(layer, changed), dropped=dropped, lower_layers_changed=lower_changed)
     if dropped:
-        return decision("full", "reviewed patches were removed or replaced, so the whole layer needs review", **fields)
+        return decide("full", "reviewed patches were removed or replaced, so the whole layer needs review")
     if not changed:
-        return decision("unchanged", "every commit in this layer has the same patch as at your last review", **fields)
+        return decide("unchanged", "every commit in this layer has the same patch as at your last review")
     first = next(index for index, (oid, _) in enumerate(layer) if oid in changed)
     if first == 0:
         reason = "the first commit in this layer changed since your last review, so the whole layer needs review"
-        return decision("full", reason, **fields)
+        return decide("full", reason)
     reason = f"{len(changed)} of {len(layer)} commits in this layer changed since your last review"
-    return decision("delta", reason, review_base=layer[first - 1][0], **fields)
+    return decide("delta", reason, review_base=layer[first - 1][0])
 
 
-def compare(old: str, head: str, base: str, trunk: str) -> JsonObject:
+def compare(old: str, head: str, base: str, trunk: str) -> DeltaDecision:
+    """Compare the last reviewed commit with the head, fetching it if needed; raise Fallback when that is impossible."""
     if old == head:
         return decision("unchanged", "no commits were pushed since your last review", lower_layers_changed=False)
     if not has_commit(old):
@@ -273,7 +308,8 @@ def compare(old: str, head: str, base: str, trunk: str) -> JsonObject:
     return rewritten(old, head, base, trunk)
 
 
-def resolve(args: argparse.Namespace) -> JsonObject:
+def resolve(args: argparse.Namespace) -> DeltaDecision:
+    """Pick your last review and scope the re-review from it; anything unclear means reviewing the whole layer."""
     previous: SelectedReview | None
     if args.since:
         previous = {"source": "since", "id": None, "state": None, "submitted_at": None, "commit": args.since}

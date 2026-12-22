@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listHeadings, transformMarkdown } from "../lib/markdown.mjs";
 
-const keepLinks = { resolveLink: (url) => url };
+const keepLinks = { resolveLink: (/** @type {string} */ url) => url };
 
 test("rewrites link, image, and definition destinations and nothing else", () => {
   const source = [
@@ -17,6 +17,7 @@ test("rewrites link, image, and definition destinations and nothing else", () =>
     "```",
   ].join("\n");
 
+  /** @type {string[]} */
   const images = [];
   const { text } = transformMarkdown(source, {
     resolveLink: (url, { image }) => {
@@ -144,6 +145,7 @@ test("turns GitHub alerts into asides and still rewrites the links inside", () =
 });
 
 test("fails instead of rewriting a destination it cannot locate exactly", () => {
+  /** @param {string} source */
   const rewrite = (source) =>
     transformMarkdown(source, { resolveLink: (url) => `/site/${url}` });
 
@@ -240,6 +242,7 @@ test("removes a table column by its header and keeps the rest of the table", () 
 });
 
 test("tags a block of host commands with the site's language for them", () => {
+  /** @param {string} info @param {string[]} lines */
   const block = (info, ...lines) => ["```" + info, ...lines, "```"].join("\n");
   const source = [
     block(

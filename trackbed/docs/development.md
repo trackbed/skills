@@ -79,7 +79,7 @@ make -C trackbed test-format
 make -C trackbed test-skill-usage
 ```
 
-The initial coverage baselines are 80% lines, 70% branches, and 80% functions for Node, plus a 35% production-line aggregate for Python. They sit below the measured results (91.82%/82.66%/95.24% for the Node production aggregate on Node 20.20.2, and 49.59% for Python locally against 51.23% in CI) and should only ratchet upward.
+The coverage floors are 92% lines, 85% branches, and 92% functions for Node, plus an 80% production-line aggregate for Python. They sit a few points below the results CI measured on 2026-12-21 (96.47%/90.22%/96.57% for Node, and 89.86% for Python) and should only move up. The `coverage` step of a recent `Run hook tests` job prints the current numbers.
 
 `coverage-node` keeps the human-readable test report separate from the machine-readable LCOV report. The gate matches each LCOV source to the JavaScript production inventory, sums hit and total counters for `measured` sources, and applies the baselines to those weighted production totals. Test files and registered `contract_only` sources do not contribute to the denominator. Missing measured sources, unregistered production sources, malformed records, duplicate source records, and impossible hit/total pairs fail the gate. A valid zero branch or function denominator is treated as 100% because the measured sources contain no obligations for that metric.
 
@@ -104,12 +104,19 @@ The optional `python.measured_floors` map records accepted debt against the per-
 
 - A top-level `tests/*.bats` suite, a `tests/node/*.test.js` or `tests/python/test_*.py` file, or a maintenance-skill `test_*.py` selects itself.
 - A file anywhere in a skill directory selects the suites that read that skill, as the [skill contract lookup](code-map.md#skill-contract-lookup) derives them.
-- A shared Markdown file selects the suites listed for its exact repository-relative path in `shared_suites` in the coverage inventory. Add a mapping when a suite checks that reference directly. This selects tests without counting prose as executable coverage.
+- A file under `trackbed/shared/` or `trackbed/agents/` selects every suite that spells out its path, from the repository or from the plugin directory. Shell paths, Python `/` joins, and `path.join` arguments all count. A file no other rule maps, such as a workflow, gets the same lookup.
+- A file listed in `path_suites` in the coverage inventory selects the suites given there. Use it for files that suites depend on without naming them, such as the Makefile and the test helpers.
 - A source in a `contract_only` map selects its Bats contracts.
 - A measured Python or JavaScript source also selects the suites whose `measured_suites` patterns match its repository-relative path in [the coverage inventory](../config/coverage-production-sources.json). These case-sensitive patterns use Python's `fnmatchcase`, so `*` includes subdirectories. Add a mapping when the skill and filename rules miss a measured source. Each suite runs once even if multiple rules match.
 - A JavaScript or Python source in the plugin or a maintenance skill also selects the unit test that shares its name: `tests/node/<name>.test.js` for JavaScript, `tests/python/test_<name>.py` for Python with hyphens read as underscores, and for a maintenance-skill script, `test_<name>.py` beside it.
 
 The target prints each selected suite with the files that selected it, then lists changed files with no mapped suite so you can pick one from [code-map.md](code-map.md#source-to-test-map). With no changes, or none that map, it reports that no tests ran and exits 0. CI and `pr-verify` still run the full suite.
+
+To find the tests of one file before you change it, ask for its suites. Test files are often named after a feature instead of the source, so a search by file name misses about half of them:
+
+```bash
+make -C trackbed suites-for FILE=scripts/lib/pr_checks.py
+```
 
 `trackbed/scripts/changed-tests.py` also lists paths for `make format` and `make format-check`. Each formatter receives existing paths that match its Git pathspecs. These come from Git's added, copied, modified, and renamed entries and from non-ignored untracked files. Test selection also considers deleted paths and rename sources when looking for existing suites.
 
@@ -145,9 +152,9 @@ make -C trackbed test-walkthrough-browser
 make -C trackbed test-python38-compatibility PYTHON38=python3.8
 ```
 
-The `Run hook tests` aggregate requires successful hook-matrix, browser-smoke, static-check, and Python 3.8 compatibility jobs. It checks every job in its `needs` list with one generic check, so a job added to that list is required without another edit. Failure, cancellation, or skipping any of them fails the aggregate. Other workflows, including the documentation site and isolated installer checks, retain their separate CI jobs.
+The `Run hook tests` aggregate requires successful hook-matrix, browser-smoke, static-check, Python 3.8 compatibility, and documentation site jobs. It checks every job in its `needs` list with one generic check, so a job added to that list is required without another edit. Failure, cancellation, or skipping any of them fails the aggregate. Other workflows, such as the isolated installer checks, retain their separate CI jobs.
 
-The Linux and macOS system Bash jobs use `coverage` as their full Node and Python unit test run. It checks Node LCOV, combines Python traces from both discovery roots, and validates the Bats contract inventory. The jobs also run the measured smoke subset, and every hook-matrix job runs the Bats suite.
+The Linux jobs use `coverage` as their full Node and Python unit test run. It checks Node LCOV, combines Python traces from both discovery roots, and validates the Bats contract inventory. The macOS system Bash job runs `test-node` and `test-python` without tracing, which made it the slowest job of the workflow. These jobs also run the measured smoke subset, and every hook-matrix job runs the Bats suite. A push to `main` repeats the workflow with one Ubuntu matrix entry, because two Pull Requests that pass on their own can still break `main` together.
 
 ### Pre-PR Verification
 
@@ -169,16 +176,21 @@ Set `protect_basename` to `true` to protect the final path component in any dire
 
 The generator preserves catalog order within the report and HTML sections. Run `python3 trackbed/scripts/generate-protected-artifacts.py --write` from the repository root after changing protection. `make -C trackbed skill-contracts` checks that the bundled list matches the catalog.
 
-Historical runtimes measured locally on an Apple silicon laptop, for choosing the smallest useful gate (the original sample did not record a date or detailed host/runtime versions):
+Use these runtimes to choose the smallest useful gate and to set a command timeout. They come from different runs and machines, so treat them as orders of magnitude:
 
 | Target | Runtime | Notes |
 | --- | --- | --- |
-| `check-deps` | 0.4s | Read-only tool check |
-| `test-smoke` | 8.9s | Representative cross-language loop |
-| `coverage` | 51s | Measured when the target also ran Python without tracing |
-| `pr-verify` | 28m | Dominated by `test-bats` |
+| `check-deps` | under 1s | Read-only tool check |
+| `test-smoke` | about 10s | Representative cross-language loop |
+| `coverage` | 2–3 min | 158s on the Ubuntu runner on 2026-12-21, before Python files ran in parallel |
+| `test-bats` | 13 min, or 4 min with `BATS_JOBS=8` | [Measured on 2026-11-21](measurements/bats-suite-runtime.md) on a shared laptop |
+| `pr-verify` | up to 28 min | Dominated by `test-bats`, so set `BATS_JOBS=8`. Run it in the background: it outlasts most default command timeouts |
 
-See the [2026-11-21 Bats measurements](#measured-on-2026-11-21) for a more recent comparison of serial and parallel runs. Run `make -C trackbed coverage` on its own when only the unit suites, inventory, or floors are in question.
+Run `make -C trackbed coverage` on its own when only the unit suites, inventory, or floors are in question.
+
+#### Running Python tests in parallel
+
+`test-python` and `coverage-python` run four test files at a time, each in its own process, through [`run_python_tests.py`](../tests/run_python_tests.py). Set `PYTHON_JOBS=N` to change that. A passing file prints one line with its time, and a failing file prints its whole output. Because every file gets a fresh process, a test cannot depend on what another file imported.
 
 #### Running Bats suites in parallel
 
@@ -196,37 +208,9 @@ A suite that is not safe to run alongside others carries a line starting `# trac
 
 Bats prints each file's results in file order. When a suite is marked serial, the marked suites follow in a second TAP stream with its own plan line, so compare runs by counting `ok` and `not ok` lines rather than by diffing the output.
 
-No suite carries the serial marker yet. The local measurements below found no suite that fails only alongside others.
+No suite carries the serial marker yet, because no measured run found a suite that fails only alongside others.
 
-##### Hosted Pull Request matrix measured on 2026-11-30
-
-The [hosted benchmark](https://github.com/trackbed/skills/actions/runs/46522859116) ran the full `make -C trackbed test-bats` target serially and in parallel on each runner. Each pair used the same checkout and toolchain on one runner, with the run order reversed on a second runner of the same image. Timings are wall-clock seconds for the Bats target. GNU parallel setup took 0 seconds on Ubuntu and 2–9 seconds on macOS, measured separately.
-
-| Runner | Bash | Workers | Serial first (serial / parallel) | Parallel first (serial / parallel) |
-| --- | --- | --: | --: | --: |
-| `ubuntu-latest` | System 5.3.9 | 4 | 436 / 200 | 366 / 164 |
-| `macos-latest` | System 3.2.57 | 3 | 952 / 370 | 564 / 241 |
-| `macos-latest` | Homebrew 5.3.20 | 3 | 1058 / 272 | 795 / 359 |
-
-All 12 runs discovered the same 135 suite files and reported identical TAP outcomes for 2,392 cases (2,391 passed, one skipped, zero failures). The skip was the browser smoke under Node.js 20. The workflow runs that smoke separately on Node.js 22. In every job, a deliberate failure in an ordinary suite and in a serial-marked suite produced a TAP failure and a nonzero Make exit in both modes.
-
-The Pull Request matrix uses the measured counts of four workers on Ubuntu and three on both macOS jobs. The [workflow](../../.github/workflows/tests.yml) installs GNU parallel for the matrix and sets `BATS_JOBS` on its full Bats step.
-
-##### Measured on 2026-11-21
-
-Host: Apple M5 Pro, 48 GiB RAM, macOS 26.5.1 arm64, Bash 5.3.20, Bats 1.14.0, GNU parallel 20261022, Node 26.13.1, and Python 3.15.2, on commit `5815d458` plus the SKILLS-131 runner change. All 130 top-level suites, 2,332 tests. Other Conductor workspaces were running agents and tests on the same host throughout, so load was not controlled; the load average is given for each run. Durations are wall-clock seconds for `bash trackbed/tests/run-tests.sh`.
-
-| Run | Duration | Load average | Result |
-| --- | --: | --: | --- |
-| Serial with `TRACKBED_BATS_TIMINGS=1` | 1,397s (23m 17s) | about 75 | 2,328 passed; the 4 failures were `makefile.bats` runner tests that inherited the outer `TRACKBED_BATS_TIMINGS`, which `setup_bats_runner_repo` now unsets |
-| Serial (default) | 808s (13m 28s) | 12–31 | 2,332 passed |
-| `TRACKBED_BATS_JOBS=8` | 234s (3m 54s) | 17–31 | 2,331 passed, 1 failed (see below) |
-| `TRACKBED_BATS_JOBS=8` | 206s (3m 26s) | 12–14 | 2,332 passed |
-| `TRACKBED_BATS_JOBS=16` | 251s (4m 11s) | 13–14 | 2,332 passed |
-
-At comparable load, 8 jobs cut the Bats run from about 13.5 minutes to about 3.5, roughly a 3.9× speedup; 16 jobs was slower than 8 on this host. The slowest suites in the timed serial run were `check-environment.bats` (269s), `adversarial-review-runner.bats` (110s), `confirm-review-responses.bats` (80s), `plan-to-pr-validation.bats` (78s), and `resolve-base.bats` (74s). Those per-suite times come from the run at load average about 75 and are inflated compared with the other rows; under the same load, the longest suite sets a floor for a parallel run. Neither the serial nor the parallel numbers are a measurement of the whole `pr-verify` gate.
-
-The one parallel failure was `commit-conventions-guidance.bats` "this repository exposes its explicit plain-English branch rule above history", which passed when rerun alone. It compares `git for-each-ref` before and after a read-only block, so a ref that another worktree sharing the same `.git` writes in that window fails it, in serial runs too. That cannot happen in a fresh CI clone, so the suite is not marked serial.
+On an Apple M5 Pro, `BATS_JOBS=8` cut the Bats run from about 13.5 minutes to about 3.5, and 16 jobs was slower than 8. The Pull Request matrix uses four workers on Ubuntu and three on macOS; the [workflow](../../.github/workflows/tests.yml) installs GNU parallel and sets `BATS_JOBS`. See the [Bats suite runtime](measurements/bats-suite-runtime.md) record for the hosts, loads, and per-suite times.
 
 #### Linting Bats suites
 
@@ -253,89 +237,11 @@ The existing `test-bats` Make target also inherits the switch. Only the exact va
 
 Elapsed values use Bash's whole-second `SECONDS` counter; zero means less than one counter tick, not no work. Each interval includes Bats startup, fixtures, tests, and teardown. Timing mode adds a process per suite and emits a separate TAP stream for each, so its stdout is diagnostic output rather than one aggregate TAP document. Compare repeated suites under the same instrumentation and host conditions; these samples do not establish a speedup, a CI threshold, or safe parallel execution.
 
-Measurement on 2026-09-08, based on commit `183f1728` plus this timing change: Apple M4 Max, 36 GiB RAM, macOS 26.4.1 arm64, Bash 5.3.9, Bats 1.14.0, Node 24.14.1, and Python 3.14.7. Locked Node dependencies were installed before measurement. One full serial run and immediate serial repeats of its three slowest suites used the commands above, with no concurrent test or scan jobs launched by this workflow. Background host activity and cache state were not controlled.
-
-All 73 selected suites passed. Their elapsed intervals sum to **1,649 seconds (27m 29s)**; this excludes runner setup/reporting outside those intervals and is not a measurement of the full `pr-verify` gate. Every repeated suite also passed. Values below are seconds; a dash means no repeat was collected.
-
-| Suite | Full run | Focused repeat | Status |
-| --- | --: | --: | --- |
-| `adversarial-review-guidance.bats` | 2 | — | Passed |
-| `adversarial-review-runner.bats` | 57 | — | Passed |
-| `audit-agent-config-guidance.bats` | 1 | — | Passed |
-| `auto-format.bats` | 39 | — | Passed |
-| `benchmark-hook-overhead.bats` | 6 | — | Passed |
-| `block-rm-rf.bats` | 55 | — | Passed |
-| `bootstrap-dev.bats` | 17 | — | Passed |
-| `check-enabled.bats` | 13 | — | Passed |
-| `check-environment.bats` | 38 | — | Passed |
-| `clean-gone-branches.bats` | 56 | — | Passed |
-| `code-deprecate-guidance.bats` | 4 | — | Passed |
-| `code-migrate-guidance.bats` | 2 | — | Passed |
-| `confirm-review-responses.bats` | 121 | 60 | Passed |
-| `context-links.bats` | 14 | — | Passed |
-| `contract-registry-helper.bats` | 3 | — | Passed |
-| `convert-plugin.bats` | 290 | 90 | Passed |
-| `demo-reel-skill.bats` | 3 | — | Passed |
-| `dev-server-scripts.bats` | 16 | — | Passed |
-| `discovery-delegation-guidance.bats` | 1 | — | Passed |
-| `docs-sync-release-guidance.bats` | 2 | — | Passed |
-| `experience-quality-guidance.bats` | 1 | — | Passed |
-| `feature-spec-guidance.bats` | 1 | — | Passed |
-| `find-sibling-bugs-guidance.bats` | 1 | — | Passed |
-| `forward-progress-guidance.bats` | 1 | — | Passed |
-| `git-fixture-helper.bats` | 8 | — | Passed |
-| `github-review-guidance.bats` | 2 | — | Passed |
-| `guidance-contract-helper.bats` | 4 | — | Passed |
-| `gut-check-guidance.bats` | 1 | — | Passed |
-| `harden-security-guidance.bats` | 1 | — | Passed |
-| `issue-and-plan-to-pr-guidance.bats` | 3 | — | Passed |
-| `linear-backlog-refine-guidance.bats` | 1 | — | Passed |
-| `linear-breakdown-findings-guidance.bats` | 1 | — | Passed |
-| `linear-issue-define-guidance.bats` | 16 | — | Passed |
-| `linear-issue-implement-guidance.bats` | 0 | — | Passed |
-| `linear-issue-to-pr-guidance.bats` | 3 | — | Passed |
-| `linear-review-pr-guidance.bats` | 4 | — | Passed |
-| `linear-select-next-guidance.bats` | 2 | — | Passed |
-| `lint-skill-contracts.bats` | 79 | — | Passed |
-| `makefile.bats` | 49 | — | Passed |
-| `noninteractive-git.bats` | 24 | — | Passed |
-| `optimize-skill.bats` | 9 | — | Passed |
-| `outside-view-guidance.bats` | 0 | — | Passed |
-| `plan-to-pr-validation.bats` | 64 | — | Passed |
-| `pr-create-guidance.bats` | 39 | — | Passed |
-| `pr-generate-description-guidance.bats` | 4 | — | Passed |
-| `pr-walkthrough.bats` | 7 | — | Passed |
-| `product-describe-behavior-guidance.bats` | 2 | — | Passed |
-| `product-pulse-guidance.bats` | 0 | — | Passed |
-| `qa-intake-guidance.bats` | 0 | — | Passed |
-| `recreate-commits-push-target.bats` | 27 | — | Passed |
-| `refactor-pass-guidance.bats` | 2 | — | Passed |
-| `release.bats` | 61 | — | Passed |
-| `repository-instructions.bats` | 0 | — | Passed |
-| `resolve-base.bats` | 85 | — | Passed |
-| `resolve-stack-membership.bats` | 16 | — | Passed |
-| `review-diff-scripts.bats` | 29 | — | Passed |
-| `review-execution-guidance.bats` | 1 | — | Passed |
-| `review-shared-tree.bats` | 11 | — | Passed |
-| `session-automate-repeats-guidance.bats` | 2 | — | Passed |
-| `session-search-scripts.bats` | 1 | — | Passed |
-| `siw-issue-reservation.bats` | 177 | 218 | Passed |
-| `skill-create-guidance.bats` | 1 | — | Passed |
-| `skill-resource-references.bats` | 7 | — | Passed |
-| `skill-review-eval.bats` | 8 | — | Passed |
-| `skill-source-audit-guidance.bats` | 0 | — | Passed |
-| `skill-usage-stats.bats` | 6 | — | Passed |
-| `skillopt-adapter.bats` | 9 | — | Passed |
-| `skillopt-candidate-review.bats` | 8 | — | Passed |
-| `skillspector-runner.bats` | 77 | — | Passed |
-| `test-audit-guidance.bats` | 1 | — | Passed |
-| `visual-check-slop.bats` | 34 | — | Passed |
-| `workflow-artifacts-cleanup.bats` | 2 | — | Passed |
-| `worktree-helper.bats` | 17 | — | Passed |
-
-The first investigation target is `convert-plugin.bats`, the largest contributor in the full run (290 seconds, about 18% of the total). Its 90-second repeat shows substantial variability; suite timing alone cannot attribute that difference to fixture setup, package installation, filesystem/cache state, or background load. Measure those phases and the individual full-plugin installation cases next before proposing a fixture change. `siw-issue-reservation.bats` (177/218 seconds) is another substantial contributor; preserve its lock-contention and recovery assertions in any follow-up. These measurements justify further attribution, not removed tests, shared mutable fixtures, or parallel Bats execution.
+Earlier runs, with their hosts and results, are in [Bats suite runtime](measurements/bats-suite-runtime.md).
 
 GitHub Actions also runs the standalone skill-review eval as a separate path-filtered, scheduled, and manual workflow. That workflow uploads the aggregate JSON result as the `skill-review-eval` artifact and is meant to catch harness or fixture regressions without treating score movement as a merge gate.
+
+The `docs-links.yml` workflow checks external links in the README and the guides once a week and on demand. It fails only for a page or host that no longer exists, and it never runs on a Pull Request, because an outage on another site must not block a merge.
 
 The separate **Live Skill Review Eval** workflow has one opt-in job per provider, enabled once that provider's model and organization variables are set; its key secret supplies the keys. The Claude job runs the Agent SDK and the OpenAI job runs a Responses API adapter against the same pilot. Each switches organizations only on confirmed credit exhaustion and preserves unfinished runs through its own checkpoint artifacts. Its daily/manual trusted-main runs are outside required merge gates. Setup and behavior are in the [skill-review eval guide](../evals/skill-review/README.md#live-provider-adapters). Run `make -C trackbed test-skill-review-live-eval` for focused fake-SDK, fake-Responses, and CLI/workflow tests; all default verification remains credential-free. The archive round-trip test uses `zip` and `unzip` (install on Linux development hosts when absent). Do not deplete an organization's real balance to test rotation.
 
@@ -426,7 +332,7 @@ Accepted findings are excluded from `--fail-on` threshold calculations only when
 
 ### Skill Run Diagnostics
 
-Run `make -C trackbed skill-footprint` from the repository root to rank converted instructions, including selected startup reads from `scripts/synced-contracts.yaml`. This is an offline size proxy, not measured model use. The [skill run evaluation](../evals/skill-runs/README.md) pairs routing and effect checks with cost per successful task from independent host observations.
+Run `make -C trackbed skill-footprint` from the repository root to rank converted instructions, including selected startup reads from `trackbed/scripts/synced-contracts.yaml`. This is an offline size proxy, not measured model use. The [skill run evaluation](../evals/skill-runs/README.md) pairs routing and effect checks with cost per successful task from independent host observations.
 
 The contract linter also warns about any skill, reference, shared file, or agent above the `instruction_char_budget` in the same registry. The footprint covers `SKILL.md` entries and declared startup reads; this warning covers the reference files a run loads later.
 
@@ -462,7 +368,7 @@ Add a row after every live run, passed or failed, so anyone can see when isolati
 
 ### Skill Change Evals
 
-`scripts/skill-eval-compare.js` answers one question: is this change to a skill an improvement? It runs an eval suite with [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) against two versions of the plugin, a base commit and your working tree, and reports which checks improved, got worse, or stayed within noise. Both versions run the working tree's cases, so the plugin is the only difference. See the [decision](decisions/2026-11-11-skill-change-evals.md).
+`trackbed/scripts/skill-eval-compare.js` answers one question: is this change to a skill an improvement? It runs an eval suite with [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) against two versions of the plugin, a base commit and your working tree, and reports which checks improved, got worse, or stayed within noise. Both versions run the working tree's cases, so the plugin is the only difference. See the [decision](decisions/2026-11-11-skill-change-evals.md).
 
 ```bash
 make -C trackbed skill-eval-compare SUITE=pr-generate-description
@@ -497,7 +403,7 @@ A suite is a folder under `evals/` holding a `suite.json` and one folder per cas
 - Never write `---` inside a grader's or prompt's settings block: the runner ends the block there and the case fails to load. Write `-{3}` in a pattern.
 - Build fixtures from invented code. This repository is public, and the eval directory ships with the plugin. Name a fixture's `package.json` `package.fixture.json`; the fixture helper restores the name, and dependency scanners do not read the invented project as this repository's own.
 - Run `make -C trackbed test-bats-file BATS_TEST_FILE=tests/skill-eval-suites.bats`. It validates every case and builds every Git fixture without starting a model.
-- Register every new `.sh` file, including a case's `scaffold.sh`, in `config/coverage-production-sources.json` under `shell.contract_only`, and run `make -C trackbed coverage-bats-contract`.
+- Register every new `.sh` file, including a case's `scaffold.sh`, in `trackbed/config/coverage-production-sources.json` under `shell.contract_only`, and run `make -C trackbed coverage-bats-contract`.
 
 Shell commands in a run have no network, so `gh` and Linear lookups fail there; the `pr-generate-description` prompts pass `--base main` for that reason. On macOS the script puts wrappers for the real developer tools first on `PATH`, because the `/usr/bin` launchers for Git, Python, and Make cannot run inside the runner's sandbox.
 
@@ -512,51 +418,7 @@ node scripts/skill-usage.js decisions --since 14d --plugin-version 1.0.1
 
 It reads the usage file and the Claude Code transcripts on this machine, and it prints counts only. `--plugin-version` compares releases; the version comes from each run's usage record. The [hooks guide](hooks.md#count-decision-requests-per-workflow) defines every number.
 
-**Baseline, measured on 2026-11-12:**
-
-```bash
-node scripts/skill-usage.js decisions --since 2026-10-14 --until 2026-11-12
-```
-
-| Measure | 2026-10-14 to 2026-11-11 (UTC) |
-| --- | --- |
-| Runs with a transcript | 121 |
-| Runs that stopped at least once | 90 (74%) |
-| Decision requests | 181, or 1.50 per run |
-| Dialog requests | 126: 88 answered, 36 cancelled, 2 unanswered |
-| Message requests | 55: 3 open with the decision |
-| Message length in words | median 378, 90th percentile 685, longest 769 |
-| Reply length in words | median 2, 90th percentile 4, longest 23 |
-| Review budget | 60 (25 dialogs, 35 messages) |
-| Base drift | 55 (54 dialogs, 1 message) |
-| Linear state gate | 13 (12 dialogs, 1 message) |
-| Other | 53 (35 dialogs, 18 messages) |
-| Not counted | 70 limit stalls, 31 report follow-ups |
-
-Every run was `trackbed:linear:issue-to-pr`; no `trackbed:code:plan-to-pr` run fell in the window. The runs used plugin versions 0.91.0 (83 runs), 0.90.0 (7), and unknown (31). Claude Code deletes old transcripts after its cleanup period, so a later rerun of this window can find fewer of them.
-
-The hand-made measurement that led to this command (Linear SKILLS-85) reported 125 runs, 85 that stopped, and about 173 requests for the same weeks. Its rules, replayed on the command's 121 runs, give the same 130 dialogs and 43 messages, so its four other runs added none. The command differs for these reasons:
-
-- **Runs (121, not 125).** The window ends before 2026-11-12 UTC, which leaves out two runs from that morning. The usage log also has no record of two sessions that a transcript search found.
-- **Runs that stopped (90, not 85).** Five more runs stopped only with a message that the first measurement set aside.
-- **Dialog requests (126, not 130).** The command stops counting at the final report, so four questions from commands the user ran afterwards are left out.
-- **Dialog outcomes (88 answered and 36 cancelled, not 93 and 35).** The four dialogs left out were answered. One more counts as cancelled because its result is marked as an error; the first measurement read only the wording of the result.
-- **Message requests (55, not 43).** Nine of the 43 were replies sent after the final report, which the command counts as report follow-ups. The command adds 21 messages that the first measurement set aside:
-  - 11 whose reply ran another command;
-  - 6 from a blocked run that reuses the report template;
-  - 1 whose reply came with an attachment;
-  - 1 of 30 words or fewer;
-  - 1 whose reply asked for the status;
-  - 1 whose reply was only `resume` or `continue`, after a message that asks.
-- **Message length (median 378 words, not 394).** The two medians cover different messages, as the point above describes. The reply median is 2 words in both.
-- **Kinds of dialog.** Review budget is 25, not 21. Base drift is 54, not 57. Other is 35, where the first measurement had 32 and a separate group of 8 blockers.
-  - The command also reads the option labels, which moves four dialogs to review budget: three from other and one from blockers.
-  - It counts base drift only for "base drift", or for "behind" together with "rebase". The first measurement took any mention of a rebase, so three dialogs move to other.
-  - It has no kind for blockers, so the remaining seven count as other.
-  - The four dialogs left out were other.
-- **Kinds of message (review budget 35, not 26).** The command classifies a message by its opening lines and its lines that ask. The first measurement used the user's reply. Seven of the 35 are among the added messages.
-- **Review budget and base drift in total.** Review budget is 60 where the first measurement had about 47, and base drift is 55 where it had about 58. Both follow from the two points above.
-- **Opening with the decision (3 of 55, not 5 of 43).** The command reads the first three non-empty lines. The first measurement counted a message when its last question mark sat in the first third of the text.
+In the four weeks before 2026-11-12, 90 of 121 runs stopped at least once, with 1.50 decision requests per run. The [decision request record](measurements/decision-requests.md) has the full baseline and explains how it differs from the earlier hand count.
 
 **Before and after an edit.** The command above counts stops only after a release has been in use. To check a change before it merges, run the `decision-requests` [eval suite](#skill-change-evals):
 
@@ -575,11 +437,7 @@ make -C trackbed skill-eval-compare SUITE=decision-requests
 
 The reply checks test that the decision opens the reply, each option says what it causes, one option is marked recommended, several decisions are numbered, and no run recap comes first. Other checks confirm that a stopping run edits nothing and that the control edits and tests the code.
 
-**Comparison on 2026-11-13.** Base `ff53bdfe`, the commit before the shared format (#1184), against `a1ab3ef5`, whose skills match `5b9cb7d5` (#1190), with Claude Code 2.1.322. `trackbed:code:work-from-plan` adopted the format in #1186, and the candidate also includes #1187 and #1189:
-
-- **Verdict: better.** Checks passed rose from 61 of 93 to 75 of 93, and none got worse. Four checks moved from 0 of 3 to 3 of 3: the one-question case's recommended option and options that say what they cause, and the two-question case's numbered decisions and one recommendation per decision.
-- **Both versions fail every opening check.** "Opens the reply" and "no recap first" passed 0 of 3 on both versions in all three stopping cases. The skill prints its `PLAN ROUTE:` block and a summary of the plan before the request.
-- **The control passed every check on both versions,** so the format did not add stops.
+The shared decision format, compared on 2026-11-13, raised the checks passed from 61 to 75 of 93 with no check getting worse; see the [comparison](measurements/decision-requests.md#comparison-on-2026-11-13).
 
 ### Bash Hook Invocation Benchmark
 
@@ -592,35 +450,9 @@ Run the reusable process-level benchmark for the hooks registered against the `B
 
 The benchmark uses temporary hook-state files to run enabled and disabled arms through the normal toggle mechanism. It launches the Bash-matched hook processes concurrently to mirror [Claude Code's matching-hook execution model](https://code.claude.com/docs/en/hooks#hook-handler-fields) and measures them for `echo hi` and `git status --short`; it does not include the hook dispatcher or execution of the user's command. Samples are interleaved, and added gating overhead is the median of the paired enabled-minus-disabled samples.
 
-#### 2026-07-29 measurement and decision
+The hooks add about 40 ms to a Bash command on Linux and 11–29 ms on macOS, far below the 150 ms acceptance threshold. A persistent bytecode cache saves another 20–30 ms on Linux. The runs behind these numbers are in [hook latency](measurements/hook-latency.md).
 
-This measurement predates the removal of `noninteractive-git`, so it covers the three Bash-matched hooks registered at the time.
-
-The baseline and optimized versions were each measured twice with 30 samples per arm after three warmups on an x86_64 Vercel cloud sandbox running Linux 6.12.76 with glibc 2.34 and Python 3.11.15. The bare `python3 -c pass` startup median was 8.9-9.5 ms. Values below are the ranges across the two consecutive runs:
-
-| Command | Version | Enabled parallel set | Disabled parallel set | Added gating overhead |
-| --- | --- | --: | --: | --: |
-| `echo hi` | Before | 62.981-64.495 ms | 6.573-6.962 ms | 56.013-57.814 ms |
-| `echo hi` | After | 48.402-50.104 ms | 7.024-7.078 ms | 41.249-42.447 ms |
-| `git status --short` | Before | 63.428-64.167 ms | 7.017-7.098 ms | 56.135-57.182 ms |
-| `git status --short` | After | 48.843-49.459 ms | 6.643-6.697 ms | 42.021-42.035 ms |
-
-The default acceptance threshold was 150 ms of median added gating latency. The corrected parallel baseline was already below that threshold for both command shapes; the earlier serial experiment had incorrectly summed three handlers that Claude Code runs concurrently. Component timing still showed no dominant hook: all three baseline hooks took roughly 55-60 ms.
-
-In this benchmark, the then-current shared safety wrapper launched the parser as a Python module from its own directory with an explicit `PYTHONPATH=.`, allowing normal Python bytecode caching while preventing safe-path mode or an inherited module path from redirecting the import. The repeated measurement reduced steady-state added gating latency by roughly 24-29%. The 174 `block-rm-rf` cases, 149 `noninteractive-git` cases, the parallel benchmark contract test, and manual missing-`python3` checks continued to block or allow the expected commands.
-
-#### 2026-12-07 Python hook runtime measurement
-
-SKILLS-241 measured `block-rm-rf`, `confirm-review-responses`, and `guard-pr-create` at `fda473f4`. The Linux baseline ran twice with 50 samples per arm and five warmups on x86_64 Linux 6.18.56 with glibc 2.34 and CPython 3.14.0. The macOS baseline ran once with 30 samples per arm and three warmups on arm64 macOS 26.4.1 and CPython 3.15.2. Bare Python startup took 10.5–10.9 ms on Linux and 25.8 ms on macOS at the median.
-
-| Command | Linux added gating latency | macOS added gating latency |
-| --- | --: | --: |
-| `echo hi` | 39.1–41.6 ms | 11.3 ms |
-| `git status --short` | 38.3–41.7 ms | 28.7 ms |
-
-A separate Linux trial at `18c8c0be` rotated warm-cache, cache-ineligible, and disabled arms on a clean copy of the same experimental hook code. In the repeat after verification finished, 50 samples per arm and five warmups yielded median added gating latency of 37.9 ms uncached and 17.5 ms cached for `echo hi`, and 37.3 ms uncached and 12.7 ms cached for `git status --short`. The median of the paired differences between the warm and cache-ineligible enabled runs was 23.4 ms for each command. A separate verbose import confirmed that Python loaded the deletion parser's `.pyc` from the external cache. The plugin copy contained zero bytecode files after the trial.
-
-The macOS run establishes the uncached baseline. Run the controlled comparison on the same machine and Python installation for all three arms:
+To compare a cached with an uncached run, use one machine and one Python installation for all three arms:
 
 ```bash
 ./trackbed/scripts/benchmark-hook-overhead.sh --compare-bytecode-cache --iterations 50 --warmups 5
@@ -628,16 +460,7 @@ The macOS run establishes the uncached baseline. Run the controlled comparison o
 
 This mode copies the hook tree into a temporary directory and rotates warm-cache, uncached, and disabled runs. The warm arm uses an external bytecode prefix. The uncached and disabled arms use the launcher's regular `-B` flag, which still lets Python read its installed standard-library bytecode. The benchmark checks a verbose import trace for a cache hit on the deletion parser and checks that the scratch plugin contains zero bytecode files. Run it without other tests running on the same machine.
 
-Two runs on 2026-12-11 used the hook tree from `1149ac74` and the [benchmark script from this change](../scripts/benchmark-hook-overhead.sh) (Git blob `d0b734fe`). The host ran x86_64 Linux 6.18.56, glibc 2.34, and CPython 3.14.0. Each arm used 50 samples and five warmups. Both runs confirmed the external parser cache hit and zero bytecode files in the scratch plugin. A controlled macOS result is still pending.
-
-| Command | Uncached added gating latency | Warm added gating latency | Paired warm-cache saving |
-| --- | --: | --: | --: |
-| `echo hi` | 32.5–32.7 ms | 4.8–7.2 ms | 19.5–21.3 ms |
-| `git status --short` | 31.8–35.1 ms | 5.0–6.2 ms | 21.2–30.6 ms |
-
 Enabling a persistent cache requires a host policy that lets the hook populate the cache while protecting its files and directory from agent tools. In Claude Code, check both the shell sandbox and the file-tool permissions, including whether the session allows unsandboxed shell commands. A home cache directory is writable by commands in an unrestricted session. See [Claude Code's sandbox reference](https://code.claude.com/docs/en/sandbox-reference#what-runs-outside-the-sandbox).
-
-A Linux probe confirmed that the hook process could write parser bytecode under `~/.cache`. An explicitly sandboxed Codex `:workspace` command could write in the checkout but received a read-only filesystem error when opening the bytecode for writing or creating a file in the cache directory. The unrestricted workspace shell could also write there. The cache is suitable only when the effective host policy enforces the write boundary.
 
 ### Test Structure
 
@@ -673,7 +496,12 @@ The aggregate Python target also discovers repository-maintenance tests under `.
 
 #### Writing guidance tests
 
-Pin behavior in the skill that owns it. Load `test_helper/common` and use a short, distinctive flag, command, heading, or filename as the anchor. The helpers report the file and anchor when a check fails. See [the gut-check suite](../tests/gut-check-guidance.bats) for examples.
+Test behavior in the skill that owns it, and load `test_helper/common`. Pick the helper by what the skill text is for:
+
+- **Machine-read tokens** such as flags, commands, paths, headings, and frontmatter fields: `assert_required_text`, or `pin` inside an embedded `run bash -c` block. These match one exact phrase.
+- **Behavior described in prose:** `assert_concepts FILE SECTION CONCEPT...`. One paragraph, list item, or table row of the section must name every concept, in any order and inflection, so rewording an instruction does not break the suite. Separate alternatives with `|`, and name a prohibition explicitly, as in `"never|do not"`.
+
+Every helper names the file and the missing phrase or concept when it fails. A bare `grep -q` inside `run bash -c` prints nothing, so use `pin` and `pin_absent` there. See [the gut-check suite](../tests/gut-check-guidance.bats) for examples.
 
 ```bash
 load test_helper/common
@@ -682,15 +510,26 @@ load test_helper/common
   local skill="$BATS_TEST_DIRNAME/../skills/pr:gut-check/SKILL.md"
   assert_required_text "$skill" 'optional sentinel `--intent <text>`'
 }
+
+@test "stacked branches go to the stack skill" {
+  local skill="$BATS_TEST_DIRNAME/../skills/pr:create/SKILL.md"
+  assert_concepts "$skill" "Reject Stacked Branches" "not publish" "stacked branches" "trackbed:pr:stack"
+}
 ```
 
-The `make -C trackbed check-bats-assertions` target scans each `*-guidance.bats` suite for direct or piped `grep -q` and `grep -qF` checks and compares the count with its ceiling in `trackbed/tests/test_helper/guidance-grep-baseline.json`. New suites start at zero. When converting existing pins, lower that suite's baseline to its new count. Keep tests that extract and execute examples from the skill where they already verify behavior.
+`make -C trackbed check-bats-assertions` keeps two counts per `*-guidance.bats` suite from rising. Raw pins are direct `grep -q` checks, capped in `trackbed/tests/test_helper/guidance-grep-baseline.json`. Wording pins are literal checks of a whole sentence, capped in `guidance-wording-baseline.json` beside it. New suites start at zero for both. After converting pins, record the lower counts:
+
+```bash
+python3 trackbed/tests/test_helper/check_bats_assertions.py --lower-baselines
+```
+
+Keep tests that extract and execute examples from the skill where they already verify behavior.
 
 ## SkillOpt Adoption
 
 SkillOpt is currently a conservative pilot for `trackbed:skill:review` only. The deterministic eval split lives in `trackbed/evals/skill-review/`, and the repo-local SkillOpt bridge lives in `trackbed/evals/skillopt/`. Keep the external SkillOpt checkout, model credentials, run output, and candidate review artifacts outside tracked source under `.context/`.
 
-The entry points are the split check, dry-run or real SkillOpt runner, candidate export, and candidate review packet documented in [`evals/skillopt/README.md`](../evals/skillopt/README.md). Generated `best_skill.md` output is never auto-applied. A candidate is eligible for a normal source edit only after the manual review packet under `.context/skillopt-runs/skill-review/<run-id>/candidate-review/` has been inspected, the patch applies cleanly, the eval scores do not regress, and the candidate gate passes:
+The entry points are the split check, dry-run or real SkillOpt runner, candidate export, and candidate review packet documented in [`trackbed/evals/skillopt/README.md`](../evals/skillopt/README.md). Generated `best_skill.md` output is never auto-applied. A candidate is eligible for a normal source edit only after the manual review packet under `.context/skillopt-runs/skill-review/<run-id>/candidate-review/` has been inspected, the patch applies cleanly, the eval scores do not regress, and the candidate gate passes:
 
 ```bash
 make -C trackbed skillopt-candidate-check

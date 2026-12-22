@@ -33,7 +33,7 @@ class GenerateProtectedArtifactsTest(unittest.TestCase):
         return status, stderr.getvalue()
 
     def test_catalog_edit_fails_check_until_regenerated(self) -> None:
-        artifacts = [
+        artifacts: list[dict[str, object]] = [
             {"id": "plan", "path": "PR_PLAN_*.md", "producer": "plan", "protect_basename": True},
             {"id": "visual", "path": "siw/PLAN.html", "producer": "plan", "protect_basename": True},
             {"id": "cache", "path": "cache/", "producer": "plan"},

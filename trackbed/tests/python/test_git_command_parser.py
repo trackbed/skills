@@ -7,6 +7,7 @@ import shlex
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 PARSER_LIB_DIR = Path(__file__).resolve().parents[2] / "hooks" / "lib"
@@ -329,7 +330,7 @@ class StructValueTest(unittest.TestCase):
     """Pins the observable value semantics of lightweight parser results."""
 
     def test_every_logical_field_participates_in_equality(self) -> None:
-        cases = [
+        cases: list[tuple[type[Any], dict[str, Any], dict[str, Any]]] = [
             (
                 parser_prefix.NormalizedCommandPrefix,
                 {
@@ -376,7 +377,7 @@ class StructValueTest(unittest.TestCase):
         class OtherSegmentResult(parser_commit.CommitSegmentResult):
             __slots__ = ()
 
-        fields = {"contexts": [], "persisted_git_env": [], "persisted_shell_git_vars": []}
+        fields: dict[str, list[Any]] = {"contexts": [], "persisted_git_env": [], "persisted_shell_git_vars": []}
         self.assertNotEqual(
             parser_commit.CommitSegmentResult(**fields),
             OtherSegmentResult(**fields),
@@ -537,7 +538,7 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
         self.assertIsNot(result.contexts[0]["git_args"], git_args)
 
     def test_parse_commit_segment_preserves_content_selection(self) -> None:
-        cases = [
+        cases: list[tuple[str, list[str], dict[str, object]]] = [
             (
                 "all long",
                 ["git", "commit", "--all", "--message=test"],

@@ -85,7 +85,7 @@ Run these from `site/`. They need the Node.js version in `package.json`.
 
 ```bash
 npm ci
-npm run typecheck # content generation and rendering scripts
+npm run typecheck # every script, test, and configuration file
 npm test         # content sync and link routing tests
 npm run dev      # sync, then serve with live reload
 npm run build    # sync, build to dist/, and validate links

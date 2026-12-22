@@ -9,6 +9,7 @@ scripts and hooks. Calling scripts own command behavior.
 | --- | --- |
 | `atomic_write.py` | Atomically replaces files from UTF-8 text, raw bytes, or a text stream. It uses a unique temporary file in the destination directory and applies the requested file mode before publication. |
 | `branch-roles.sh` | Selects the workbench branch and decides which branches are protected, from `trackbed.baseBranch`, Conductor’s default branch, and the remote default branch; used by `resolve-base.sh` and `pr:rebase` batch mode. |
+| `command_gates.py` | Provides the `Stop` exception, the argument parser, the `run`, `git`, and `failure` command helpers, and the JSON output for the `linear:issue-to-pr` and `pr:create` preflights. `linear:next` uses the exception and the parser. Each caller chooses whether a stop may show the full command. |
 | `git_operations.py` | Detects unfinished Git operations in a worktree. The CLI exits 0 when clear, 3 when an operation is found, and 2 when the check fails. |
 | `inline_page.py` | Reads inline assets, escapes page text and JSON script data, pins scripts with a hash-based Content Security Policy, fills templates, and writes pages atomically. Used by the visual report, decisions, walkthrough, and discovery interview builders. |
 | `json_values.py` | Defines the shared JSON object type and field accessors. Checked accessors reject malformed values. Permissive accessors return an empty value when the supplied value has the wrong type. |
@@ -52,6 +53,26 @@ source "$SCRIPT_DIR/lib/shell-helpers.sh"
 
 Scripts in a subdirectory should adjust the source path from their own
 `SCRIPT_DIR`, for example `"$SCRIPT_DIR/../lib/shell-helpers.sh"`.
+
+Python scripts put this directory on `sys.path` before importing from it, because
+an installed plugin is not a Python package. Count the parents from the script's
+own location: a script in `trackbed/scripts/` uses `parent / "lib"`, and a script
+in `trackbed/skills/<name>/scripts/` goes up to the plugin root first:
+
+```python
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from json_values import JsonObject, as_object  # noqa: E402
+from review_process import run  # noqa: E402
+```
+
+A module name such as `json_values` therefore always refers to a file in this
+directory. A skill script may import its own siblings, this library, and the
+standard library, but never another skill's scripts; the contract linter checks
+that. When two sibling modules need the library, let one of them set the path and
+import it first, then add `# isort: split` so the formatter keeps the order.
 
 Node scripts require helpers relative to their own file, for example
 `require("./lib/trackbed-runtime")`. Node helpers use only Node core modules

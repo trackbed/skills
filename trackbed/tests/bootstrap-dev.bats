@@ -1,38 +1,38 @@
 #!/usr/bin/env bats
 
 setup() {
-	TEST_REPO="$BATS_TEST_TMPDIR/repo"
-	TEST_BIN="$BATS_TEST_TMPDIR/bin"
-	BOOTSTRAP_SCRIPT="$TEST_REPO/trackbed/scripts/bootstrap-dev.sh"
-	BOOTSTRAP_COMMAND_LOG="$BATS_TEST_TMPDIR/commands.log"
-	mkdir -p "$(dirname "$BOOTSTRAP_SCRIPT")" "$TEST_BIN"
-	cp "$BATS_TEST_DIRNAME/../scripts/bootstrap-dev.sh" "$BOOTSTRAP_SCRIPT"
-	: >"$BOOTSTRAP_COMMAND_LOG"
+  TEST_REPO="$BATS_TEST_TMPDIR/repo"
+  TEST_BIN="$BATS_TEST_TMPDIR/bin"
+  BOOTSTRAP_SCRIPT="$TEST_REPO/trackbed/scripts/bootstrap-dev.sh"
+  BOOTSTRAP_COMMAND_LOG="$BATS_TEST_TMPDIR/commands.log"
+  mkdir -p "$(dirname "$BOOTSTRAP_SCRIPT")" "$TEST_BIN"
+  cp "$BATS_TEST_DIRNAME/../scripts/bootstrap-dev.sh" "$BOOTSTRAP_SCRIPT"
+  : > "$BOOTSTRAP_COMMAND_LOG"
 }
 
 write_success_tool() {
-	local tool="$1"
+  local tool="$1"
 
-	cat >"$TEST_BIN/$tool" <<'SH'
+  cat > "$TEST_BIN/$tool" << 'SH'
 #!/bin/sh
 exit 0
 SH
-	chmod +x "$TEST_BIN/$tool"
+  chmod +x "$TEST_BIN/$tool"
 }
 
 write_check_tools() {
-	local tool
+  local tool
 
-	for tool in make bats jq zsh shellcheck ruff mypy; do
-		write_success_tool "$tool"
-	done
-	write_fake_node
-	write_fake_npm
-	write_fake_python
+  for tool in make bats jq zsh shellcheck ruff mypy; do
+    write_success_tool "$tool"
+  done
+  write_fake_node
+  write_fake_npm
+  write_fake_python
 }
 
 write_fake_node() {
-	cat >"$TEST_BIN/node" <<'SH'
+  cat > "$TEST_BIN/node" << 'SH'
 #!/bin/sh
 case "$1" in
 -p)
@@ -60,22 +60,22 @@ case "$1" in
 	;;
 esac
 SH
-	chmod +x "$TEST_BIN/node"
+  chmod +x "$TEST_BIN/node"
 }
 
 write_fake_npm() {
-	cat >"$TEST_BIN/npm" <<'SH'
+  cat > "$TEST_BIN/npm" << 'SH'
 #!/bin/sh
 if [ -n "${BOOTSTRAP_COMMAND_LOG:-}" ]; then
 	printf 'npm %s\n' "$*" >>"$BOOTSTRAP_COMMAND_LOG"
 fi
 exit "${MOCK_NPM_STATUS:-0}"
 SH
-	chmod +x "$TEST_BIN/npm"
+  chmod +x "$TEST_BIN/npm"
 }
 
 write_fake_python() {
-	cat >"$TEST_BIN/python3" <<'SH'
+  cat > "$TEST_BIN/python3" << 'SH'
 #!/bin/sh
 case "$1" in
 -c)
@@ -101,26 +101,26 @@ case "$1" in
 esac
 exit 0
 SH
-	chmod +x "$TEST_BIN/python3"
+  chmod +x "$TEST_BIN/python3"
 }
 
 write_package_manager_sentinels() {
-	local manager
+  local manager
 
-	for manager in brew apt-get; do
-		cat >"$TEST_BIN/$manager" <<'SH'
+  for manager in brew apt-get; do
+    cat > "$TEST_BIN/$manager" << 'SH'
 #!/bin/sh
 printf '%s %s\n' "${0##*/}" "$*" >>"$BOOTSTRAP_COMMAND_LOG"
 exit 99
 SH
-		chmod +x "$TEST_BIN/$manager"
-	done
+    chmod +x "$TEST_BIN/$manager"
+  done
 }
 
 write_linux_install_tools() {
-	write_check_tools
+  write_check_tools
 
-	cat >"$TEST_BIN/apt-get" <<'SH'
+  cat > "$TEST_BIN/apt-get" << 'SH'
 #!/bin/sh
 printf 'apt-get %s\n' "$*" >>"$BOOTSTRAP_COMMAND_LOG"
 case "$1" in
@@ -129,219 +129,250 @@ install) exit "${MOCK_APT_INSTALL_STATUS:-73}" ;;
 esac
 exit 74
 SH
-	chmod +x "$TEST_BIN/apt-get"
+  chmod +x "$TEST_BIN/apt-get"
 
-	cat >"$TEST_BIN/sudo" <<'SH'
+  cat > "$TEST_BIN/sudo" << 'SH'
 #!/bin/sh
 exec "$@"
 SH
-	chmod +x "$TEST_BIN/sudo"
+  chmod +x "$TEST_BIN/sudo"
 }
 
 @test "macOS check mode reports missing tools without running package managers" {
-	write_package_manager_sentinels
+  write_package_manager_sentinels
 
-	run env \
-		BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
-		BOOTSTRAP_DEV_OS=Darwin \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT" --check
+  run env \
+    BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
+    BOOTSTRAP_DEV_OS=Darwin \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT" --check
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"missing: Make"* ]] || false
-	[[ "$output" == *"brew install make bats-core jq node python"* ]] || false
-	[ ! -s "$BOOTSTRAP_COMMAND_LOG" ]
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"missing: Make"* ]] || false
+  [[ "$output" == *"brew install make bats-core jq node python"* ]] || false
+  [ ! -s "$BOOTSTRAP_COMMAND_LOG" ]
 }
 
 @test "Linux check mode reports Node 20 guidance without running package managers" {
-	write_package_manager_sentinels
+  write_package_manager_sentinels
 
-	run env \
-		BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
-		BOOTSTRAP_DEV_OS=Linux \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT"
+  run env \
+    BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
+    BOOTSTRAP_DEV_OS=Linux \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT"
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"missing: Node.js 20+"* ]] || false
-	[[ "$output" == *"Install Node.js 20+ with npm"* ]] || false
-	[[ "$output" == *"Use Python 3.11+ (Debian 12+ or Ubuntu 24.04+ provide compatible defaults)"* ]] || false
-	[[ "$output" == *"On Ubuntu 22.04, install Python 3.11+ separately and select it as python3 before --install."* ]] || false
-	[[ "$output" == *"apt-get install -y make bats jq zsh python3 python3-venv"* ]] || false
-	[[ "$output" != *"apt-get install -y make bats jq nodejs npm"* ]] || false
-	[ ! -s "$BOOTSTRAP_COMMAND_LOG" ]
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"missing: Node.js 20+"* ]] || false
+  [[ "$output" == *"Install Node.js 20+ with npm"* ]] || false
+  [[ "$output" == *"Use Python 3.11+ (Debian 12+ or Ubuntu 24.04+ provide compatible defaults)"* ]] || false
+  [[ "$output" == *"On Ubuntu 22.04, install Python 3.11+ separately and select it as python3 before --install."* ]] || false
+  [[ "$output" == *"apt-get install -y make bats jq zsh python3 python3-venv"* ]] || false
+  [[ "$output" != *"apt-get install -y make bats jq nodejs npm"* ]] || false
+  [ ! -s "$BOOTSTRAP_COMMAND_LOG" ]
+}
+
+@test "session note names missing tools and always succeeds" {
+  write_check_tools
+  rm "$TEST_BIN/bats"
+  # A system folder on PATH could still provide Bats.
+  ln -s "$(command -v sed)" "$(command -v paste)" "$TEST_BIN/"
+
+  run env BOOTSTRAP_DEV_OS=Linux MOCK_NODE_DEPENDENCY_STATUS=1 PATH="$TEST_BIN" /bin/bash "$BOOTSTRAP_SCRIPT" --session-note
+
+  [ "$status" -eq 0 ]
+  [ "${#lines[@]}" -eq 1 ]
+  [[ "$output" == "Development tools are missing in this checkout: Bats; Node dependencies. "* ]] || false
+  [[ "$output" == *"Ask the user before running"*"--install"* ]] || false
+  [ ! -s "$BOOTSTRAP_COMMAND_LOG" ]
+}
+
+@test "session note is silent when every tool is available" {
+  write_check_tools
+
+  run env PATH="$TEST_BIN:/usr/bin:/bin" "$BASH" "$BOOTSTRAP_SCRIPT" --session-note
+
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "project settings run the session note when a session starts" {
+  run jq -r '.hooks.SessionStart[].hooks[].command' "$BATS_TEST_DIRNAME/../../.claude/settings.json"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = 'bash "$CLAUDE_PROJECT_DIR/trackbed/scripts/bootstrap-dev.sh" --session-note' ]
 }
 
 @test "check mode rejects Python versions below 3.11" {
-	write_check_tools
+  write_check_tools
 
-	run env \
-		BOOTSTRAP_DEV_OS=Linux \
-		MOCK_PYTHON_VERSION=3.10.16 \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT" --check
+  run env \
+    BOOTSTRAP_DEV_OS=Linux \
+    MOCK_PYTHON_VERSION=3.10.16 \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT" --check
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"missing: Python 3.11+ (found v3.10.16"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"missing: Python 3.11+ (found v3.10.16"* ]] || false
 }
 
 @test "check mode rejects Node versions below 20" {
-	write_check_tools
+  write_check_tools
 
-	run env \
-		BOOTSTRAP_DEV_OS=Linux \
-		MOCK_NODE_VERSION=18.20.0 \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT" --check
+  run env \
+    BOOTSTRAP_DEV_OS=Linux \
+    MOCK_NODE_VERSION=18.20.0 \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT" --check
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"missing: Node.js 20+ (found v18.20.0"* ]] || false
-	[[ "$output" == *"skipped: Node dependencies (requires Node.js 20+)"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"missing: Node.js 20+ (found v18.20.0"* ]] || false
+  [[ "$output" == *"skipped: Node dependencies (requires Node.js 20+)"* ]] || false
 }
 
 @test "Node dependency check covers every required development module" {
-	write_check_tools
+  write_check_tools
 
-	run env \
-		BOOTSTRAP_DEV_OS=Linux \
-		MOCK_NODE_VERSION=20.0.0 \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT" --check
+  run env \
+    BOOTSTRAP_DEV_OS=Linux \
+    MOCK_NODE_VERSION=20.0.0 \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT" --check
 
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"ok: Node dependencies"* ]] || false
-	[[ "$output" == *"All portable development dependencies are available."* ]] || false
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ok: Node dependencies"* ]] || false
+  [[ "$output" == *"All portable development dependencies are available."* ]] || false
 }
 
 @test "Node dependency failures make check mode fail" {
-	write_check_tools
+  write_check_tools
 
-	run env \
-		BOOTSTRAP_DEV_OS=Linux \
-		MOCK_NODE_DEPENDENCY_STATUS=7 \
-		MOCK_NODE_VERSION=20.0.0 \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT" --check
+  run env \
+    BOOTSTRAP_DEV_OS=Linux \
+    MOCK_NODE_DEPENDENCY_STATUS=7 \
+    MOCK_NODE_VERSION=20.0.0 \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT" --check
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"missing: Node dependencies"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"missing: Node dependencies"* ]] || false
 }
 
 @test "Node dependency check accepts type declarations without a runtime entry point" {
-	local node_bin dependency
-	node_bin="$(node -p 'process.execPath')"
-	write_check_tools
-	ln -sf "$node_bin" "$TEST_BIN/node"
-	for dependency in @ianvs/prettier-plugin-sort-imports prettier prettier-plugin-packagejson prettier-plugin-sh typescript yaml; do
-		mkdir -p "$TEST_REPO/node_modules/$dependency"
-		printf 'module.exports = {};\n' >"$TEST_REPO/node_modules/$dependency/index.js"
-	done
-	mkdir -p "$TEST_REPO/node_modules/@types/node"
-	printf '{"name":"@types/node","types":"index.d.ts"}\n' >"$TEST_REPO/node_modules/@types/node/package.json"
-	printf 'export {};\n' >"$TEST_REPO/node_modules/@types/node/index.d.ts"
+  local node_bin dependency
+  node_bin="$(node -p 'process.execPath')"
+  write_check_tools
+  ln -sf "$node_bin" "$TEST_BIN/node"
+  for dependency in @ianvs/prettier-plugin-sort-imports prettier prettier-plugin-packagejson prettier-plugin-sh typescript yaml; do
+    mkdir -p "$TEST_REPO/node_modules/$dependency"
+    printf 'module.exports = {};\n' > "$TEST_REPO/node_modules/$dependency/index.js"
+  done
+  mkdir -p "$TEST_REPO/node_modules/@types/node"
+  printf '{"name":"@types/node","types":"index.d.ts"}\n' > "$TEST_REPO/node_modules/@types/node/package.json"
+  printf 'export {};\n' > "$TEST_REPO/node_modules/@types/node/index.d.ts"
 
-	run env BOOTSTRAP_DEV_OS=Linux PATH="$TEST_BIN" /bin/bash "$BOOTSTRAP_SCRIPT" --check
+  run env BOOTSTRAP_DEV_OS=Linux PATH="$TEST_BIN" /bin/bash "$BOOTSTRAP_SCRIPT" --check
 
-	[ "$status" -eq 0 ]
-	[[ "$output" == *"ok: Node dependencies"* ]] || false
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ok: Node dependencies"* ]] || false
 
-	rm "$TEST_REPO/node_modules/@types/node/package.json"
-	run env BOOTSTRAP_DEV_OS=Linux PATH="$TEST_BIN" /bin/bash "$BOOTSTRAP_SCRIPT" --check
+  rm "$TEST_REPO/node_modules/@types/node/package.json"
+  run env BOOTSTRAP_DEV_OS=Linux PATH="$TEST_BIN" /bin/bash "$BOOTSTRAP_SCRIPT" --check
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"missing: Node dependencies"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"missing: Node dependencies"* ]] || false
 }
 
 @test "Linux install refuses an unsupported Node before invoking apt" {
-	write_linux_install_tools
+  write_linux_install_tools
 
-	run env \
-		BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
-		BOOTSTRAP_DEV_OS=Linux \
-		MOCK_NODE_VERSION=18.20.0 \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT" --install
+  run env \
+    BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
+    BOOTSTRAP_DEV_OS=Linux \
+    MOCK_NODE_VERSION=18.20.0 \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT" --install
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Node.js 20+ with npm is required before --install on Linux."* ]] || false
-	[ ! -s "$BOOTSTRAP_COMMAND_LOG" ]
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Node.js 20+ with npm is required before --install on Linux."* ]] || false
+  [ ! -s "$BOOTSTRAP_COMMAND_LOG" ]
 }
 
 @test "Linux install refuses an unsupported Python before invoking apt" {
-	write_linux_install_tools
+  write_linux_install_tools
 
-	run env \
-		BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
-		BOOTSTRAP_DEV_OS=Linux \
-		MOCK_NODE_VERSION=20.0.0 \
-		MOCK_PYTHON_VERSION=3.10.16 \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT" --install
+  run env \
+    BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
+    BOOTSTRAP_DEV_OS=Linux \
+    MOCK_NODE_VERSION=20.0.0 \
+    MOCK_PYTHON_VERSION=3.10.16 \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT" --install
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Python 3.11+ is required before --install on Linux."* ]] || false
-	[[ "$output" == *"Debian 12+ and Ubuntu 24.04+ provide compatible defaults; on Ubuntu 22.04, install Python 3.11+ separately and select it as python3 before rerunning."* ]] || false
-	[ ! -s "$BOOTSTRAP_COMMAND_LOG" ]
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Python 3.11+ is required before --install on Linux."* ]] || false
+  [[ "$output" == *"Debian 12+ and Ubuntu 24.04+ provide compatible defaults; on Ubuntu 22.04, install Python 3.11+ separately and select it as python3 before rerunning."* ]] || false
+  [ ! -s "$BOOTSTRAP_COMMAND_LOG" ]
 }
 
 @test "Linux install leaves Node to the supported external installation" {
-	write_linux_install_tools
+  write_linux_install_tools
 
-	run env \
-		BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
-		BOOTSTRAP_DEV_OS=Linux \
-		MOCK_NODE_VERSION=20.0.0 \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT" --install
+  run env \
+    BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
+    BOOTSTRAP_DEV_OS=Linux \
+    MOCK_NODE_VERSION=20.0.0 \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT" --install
 
-	[ "$status" -eq 73 ]
-	grep -Fx "apt-get update" "$BOOTSTRAP_COMMAND_LOG"
-	grep -Fx "apt-get install -y make bats jq zsh python3 python3-venv" "$BOOTSTRAP_COMMAND_LOG"
-	! grep -Eq 'nodejs|(^| )npm( |$)' "$BOOTSTRAP_COMMAND_LOG" || false
+  [ "$status" -eq 73 ]
+  grep -Fx "apt-get update" "$BOOTSTRAP_COMMAND_LOG"
+  grep -Fx "apt-get install -y make bats jq zsh python3 python3-venv" "$BOOTSTRAP_COMMAND_LOG"
+  ! grep -Eq 'nodejs|(^| )npm( |$)' "$BOOTSTRAP_COMMAND_LOG" || false
 }
 
 @test "Linux install runs the complete dependency setup and final verification" {
-	write_linux_install_tools
+  write_linux_install_tools
 
-	run env \
-		BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
-		BOOTSTRAP_DEV_OS=Linux \
-		MOCK_APT_INSTALL_STATUS=0 \
-		MOCK_NODE_VERSION=20.0.0 \
-		MOCK_PYTHON_VERSION=3.11.0 \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT" --install
+  run env \
+    BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
+    BOOTSTRAP_DEV_OS=Linux \
+    MOCK_APT_INSTALL_STATUS=0 \
+    MOCK_NODE_VERSION=20.0.0 \
+    MOCK_PYTHON_VERSION=3.11.0 \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT" --install
 
-	[ "$status" -eq 0 ]
-	grep -Fx "apt-get update" "$BOOTSTRAP_COMMAND_LOG"
-	grep -Fx "apt-get install -y make bats jq zsh python3 python3-venv" "$BOOTSTRAP_COMMAND_LOG"
-	grep -Fx "python3 -m venv .venv" "$BOOTSTRAP_COMMAND_LOG"
-	grep -Fx "python -m pip install --disable-pip-version-check --requirement requirements-dev.txt" "$BOOTSTRAP_COMMAND_LOG"
-	grep -Fx "npm ci --no-audit --no-fund" "$BOOTSTRAP_COMMAND_LOG"
-	[[ "$output" == *"Installation finished; verifying dependencies."* ]] || false
-	[[ "$output" == *"All portable development dependencies are available."* ]] || false
+  [ "$status" -eq 0 ]
+  grep -Fx "apt-get update" "$BOOTSTRAP_COMMAND_LOG"
+  grep -Fx "apt-get install -y make bats jq zsh python3 python3-venv" "$BOOTSTRAP_COMMAND_LOG"
+  grep -Fx "python3 -m venv .venv" "$BOOTSTRAP_COMMAND_LOG"
+  grep -Fx "python -m pip install --disable-pip-version-check --requirement requirements-dev.txt" "$BOOTSTRAP_COMMAND_LOG"
+  grep -Fx "npm ci --no-audit --no-fund" "$BOOTSTRAP_COMMAND_LOG"
+  [[ "$output" == *"Installation finished; verifying dependencies."* ]] || false
+  [[ "$output" == *"All portable development dependencies are available."* ]] || false
 }
 
 @test "Linux install propagates pinned Python dependency failures" {
-	write_linux_install_tools
+  write_linux_install_tools
 
-	run env \
-		BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
-		BOOTSTRAP_DEV_OS=Linux \
-		MOCK_APT_INSTALL_STATUS=0 \
-		MOCK_NODE_VERSION=20.0.0 \
-		MOCK_PIP_STATUS=42 \
-		MOCK_PYTHON_VERSION=3.11.0 \
-		PATH="$TEST_BIN" \
-		/bin/bash "$BOOTSTRAP_SCRIPT" --install
+  run env \
+    BOOTSTRAP_COMMAND_LOG="$BOOTSTRAP_COMMAND_LOG" \
+    BOOTSTRAP_DEV_OS=Linux \
+    MOCK_APT_INSTALL_STATUS=0 \
+    MOCK_NODE_VERSION=20.0.0 \
+    MOCK_PIP_STATUS=42 \
+    MOCK_PYTHON_VERSION=3.11.0 \
+    PATH="$TEST_BIN" \
+    /bin/bash "$BOOTSTRAP_SCRIPT" --install
 
-	[ "$status" -eq 42 ]
-	grep -Fx "python -m pip install --disable-pip-version-check --requirement requirements-dev.txt" "$BOOTSTRAP_COMMAND_LOG"
-	! grep -Fq "npm ci --no-audit --no-fund" "$BOOTSTRAP_COMMAND_LOG" || false
+  [ "$status" -eq 42 ]
+  grep -Fx "python -m pip install --disable-pip-version-check --requirement requirements-dev.txt" "$BOOTSTRAP_COMMAND_LOG"
+  ! grep -Fq "npm ci --no-audit --no-fund" "$BOOTSTRAP_COMMAND_LOG" || false
 }
 
 @test "repository ignores the generated virtual environment" {
-	run git -C "$BATS_TEST_DIRNAME/../.." check-ignore --no-index .venv/bin/python
+  run git -C "$BATS_TEST_DIRNAME/../.." check-ignore --no-index .venv/bin/python
 
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }

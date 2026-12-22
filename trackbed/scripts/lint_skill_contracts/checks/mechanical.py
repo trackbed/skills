@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TypedDict, cast
 
 from ..frontmatter import (
     frontmatter_string_value,
@@ -12,12 +12,32 @@ from ..frontmatter import (
     read_frontmatter_source,
 )
 from ..io import read_text, rel, skill_paths
-from ..schema import DEFAULT_CONTRACT_SCHEMA, skill_frontmatter_required_fields
+from ..schema import schema_agent_frontmatter_fields, skill_frontmatter_required_fields
+from .file_sizes import check_file_sizes
 from .suite_references import check_suite_references
 from .types import CheckResult, LintContext
 
 
-def mechanical_config(context: LintContext, result: CheckResult) -> dict[str, Any] | None:
+class MechanicalConfig(TypedDict, total=False):
+    """The registry's `mechanical` section. Its three `object` fields are checked by the code that reads them."""
+
+    skill_glob: str
+    agent_glob: str
+    max_skill_lines: int
+    warn_skill_lines: int
+    skill_line_report_limit: int
+    max_description_chars: int
+    warn_description_chars: int
+    skill_description_report_limit: int
+    required_frontmatter: list[str]
+    allow_line_count_over: list[str]
+    require_skill_contract_coverage: object
+    file_line_budgets: object
+    instruction_char_budget: object
+
+
+def mechanical_config(context: LintContext, result: CheckResult) -> MechanicalConfig | None:
+    """Return the section once its simple fields have the right types, or report the ones that do not."""
     config = context.registry.get("mechanical", {})
     if not isinstance(config, dict):
         result.failures.append("mechanical: registry entry must be an object")
@@ -40,7 +60,7 @@ def mechanical_config(context: LintContext, result: CheckResult) -> dict[str, An
     for field in ("skill_glob", "agent_glob"):
         if field in config and (not isinstance(config[field], str) or not config[field]):
             result.failures.append(f"mechanical: {field} must be a non-empty string")
-    return None if result.failures else config
+    return None if result.failures else cast(MechanicalConfig, config)
 
 
 @dataclass(frozen=True)
@@ -51,7 +71,7 @@ class SkillFileLimits:
     max_description: int
 
 
-def skill_file_limits(context: LintContext, config: dict[str, Any], result: CheckResult) -> SkillFileLimits:
+def skill_file_limits(context: LintContext, config: MechanicalConfig, result: CheckResult) -> SkillFileLimits:
     if "contract_schema" in context.registry and "required_frontmatter" in config:
         result.failures.append(
             "mechanical: required_frontmatter must come from contract_schema, not synced-contracts.yaml"
@@ -109,6 +129,11 @@ def check_single_skill(context: LintContext, path: Path) -> CheckResult:
 
 
 def check_mechanical(context: LintContext) -> CheckResult:
+    """Check the size, frontmatter, and test coverage of every skill and agent, and the size of source files.
+
+    A broken `mechanical` section stops the check with its problems, because no limit in it can be trusted.
+    Long skills and descriptions below the hard limits only warn, longest first.
+    """
     result = CheckResult()
     config = mechanical_config(context, result)
     if config is None:
@@ -135,7 +160,7 @@ def check_mechanical(context: LintContext) -> CheckResult:
     agent_result = check_agent_frontmatter(context)
     result.failures.extend(agent_result.failures)
 
-    size_result = check_file_line_budgets(context)
+    size_result = check_file_sizes(context.root, config.get("file_line_budgets", []))
     result.failures.extend(size_result.failures)
     result.warnings.extend(size_result.warnings)
 
@@ -190,6 +215,12 @@ def check_mechanical(context: LintContext) -> CheckResult:
 
 
 def check_skill_contract_coverage(context: LintContext, *, required: bool = False) -> CheckResult:
+    """Fail for every skill that no test suite reads and that is not listed as covered by mechanical checks only.
+
+    Coverage comes from the files each suite reads, so the inventory holds exceptions, not a list of covered
+    skills. An entry for a skill that is covered or gone also fails, so the list can only shrink. A missing
+    section fails only when `required` is set.
+    """
     result = CheckResult()
     config = context.registry.get("skill_contract_coverage")
     if config is None:
@@ -262,95 +293,6 @@ def check_skill_contract_coverage(context: LintContext, *, required: bool = Fals
     return result
 
 
-def check_file_line_budgets(context: LintContext) -> CheckResult:
-    result = CheckResult()
-    config = mechanical_config(context, result)
-    if config is None:
-        return result
-    budgets = config.get("file_line_budgets", [])
-    if not isinstance(budgets, list):
-        result.failures.append("mechanical: file_line_budgets must be an array")
-        return result
-
-    for budget in budgets:
-        if not isinstance(budget, dict):
-            result.failures.append("mechanical: each file_line_budgets entry must be an object")
-            continue
-        name = budget.get("name")
-        patterns = budget.get("globs")
-        warn_lines = budget.get("warn_lines")
-        baseline = budget.get("baseline", {})
-        excluded = budget.get("excluded", [])
-        if (
-            not isinstance(name, str)
-            or not name
-            or not isinstance(patterns, list)
-            or not patterns
-            or not all(isinstance(pattern, str) and pattern for pattern in patterns)
-            or not isinstance(warn_lines, int)
-            or isinstance(warn_lines, bool)
-            or warn_lines <= 0
-            or not isinstance(baseline, dict)
-            or not all(
-                isinstance(path, str) and path and isinstance(lines, int) and not isinstance(lines, bool) and lines > 0
-                for path, lines in baseline.items()
-            )
-            or not isinstance(excluded, list)
-            or not all(isinstance(path, str) and path for path in excluded)
-        ):
-            result.failures.append(
-                "mechanical: file line budget entries require a name, non-empty globs, "
-                "a positive warn_lines integer, a path-to-line-count baseline, and path exclusions"
-            )
-            continue
-
-        excluded_paths = set(excluded)
-        discovered = {
-            rel(path, context.root): path
-            for pattern in patterns
-            for path in skill_paths(context.root, pattern)
-            if rel(path, context.root) not in excluded_paths
-        }
-        for relative, path in sorted(discovered.items()):
-            line_count = len(read_text(path).splitlines())
-            baseline_lines = baseline.get(relative)
-            if line_count < warn_lines and baseline_lines is None:
-                continue
-            if baseline_lines is None:
-                result.warnings.append(
-                    f"mechanical: {name} size budget: unbaselined {relative} has "
-                    f"{line_count} lines (warn at {warn_lines}); shrink it or record the reviewed baseline"
-                )
-                continue
-            if line_count < warn_lines:
-                result.warnings.append(
-                    f"mechanical: {name} size baseline can be removed: {relative} has "
-                    f"{line_count} lines (warn at {warn_lines})"
-                )
-                continue
-            delta = line_count - baseline_lines
-            if delta > 0:
-                line_noun = "line" if delta == 1 else "lines"
-                comparison = f"{delta} {line_noun} above baseline {baseline_lines}"
-            elif delta < 0:
-                improvement = -delta
-                line_noun = "line" if improvement == 1 else "lines"
-                comparison = f"{improvement} {line_noun} below baseline {baseline_lines}; lower the baseline"
-            else:
-                comparison = f"at baseline {baseline_lines}"
-            result.warnings.append(
-                f"mechanical: {name} size baseline: {relative} has {line_count} lines "
-                f"({comparison}; warn at {warn_lines})"
-            )
-
-        for relative in sorted(set(baseline) - set(discovered)):
-            result.warnings.append(
-                f"mechanical: {name} size baseline is not discovered: {relative}; remove or fix the entry"
-            )
-
-    return result
-
-
 def check_instruction_char_budget(context: LintContext) -> CheckResult:
     """Warn about instruction files an agent cannot read in one shell call.
 
@@ -416,8 +358,7 @@ def check_agent_frontmatter(context: LintContext) -> CheckResult:
         for field, expected_type in frontmatter_type_errors(frontmatter, context.schema, component="agent"):
             result.failures.append(f"mechanical: {relative} frontmatter field {field!r} must be {expected_type}")
 
-        fields = (context.schema or DEFAULT_CONTRACT_SCHEMA).get("agent_frontmatter", {}).get("fields", {})
-        for field, contract in fields.items():
+        for field, contract in schema_agent_frontmatter_fields(context.schema).items():
             if contract.get("required") and field not in frontmatter and field != "description":
                 result.failures.append(f"mechanical: {relative} is missing frontmatter field {field!r}")
         expected_name = path.stem

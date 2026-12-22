@@ -26,7 +26,6 @@ import json
 import sys
 from contextlib import nullcontext
 from pathlib import Path
-from typing import List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -36,7 +35,7 @@ from ablation_budget import Budget  # noqa: E402
 from ablation_plan import LOCK_NAME, Plan, PlanError, load_plan, repo_root, verify_lock, write_lock  # noqa: E402
 
 
-def parse(argv: Optional[List[str]]) -> argparse.Namespace:
+def parse(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "command", choices=["prereg", "build", "run", "audit", "blind", "probe", "judge", "score", "status"]
@@ -51,7 +50,7 @@ def parse(argv: Optional[List[str]]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     args = parse(argv)
     try:
         repo = repo_root(Path.cwd())
@@ -66,6 +65,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 def execute(args: argparse.Namespace, repo: Path, plan: Plan, budget: Budget) -> int:
+    """Run one command and return its exit status; every command but `prereg` first proves the lock still matches."""
     if args.command == "prereg":
         lock = write_lock(plan, repo, args.replace)
         print(
@@ -101,13 +101,13 @@ def execute(args: argparse.Namespace, repo: Path, plan: Plan, budget: Budget) ->
         grade.require_audit(plan)
         grade.run_probes(plan, repo, lock)
     elif args.command == "judge":
-        result = grade.judge(plan, grade.sandbox_dir(plan), budget)
-        print(json.dumps(result))
-        return 1 if result["budget_blocked"] else 0
+        judged = grade.judge(plan, grade.sandbox_dir(plan), budget)
+        print(json.dumps(judged))
+        return 1 if judged["budget_blocked"] else 0
     elif args.command == "score":
-        result = grade.verdict(plan, repo, lock)
-        sys.stdout.write(grade.render(plan, result))
-        return 1 if result["incomplete"] or result["blocked_paths"] else 0
+        scorecard = grade.verdict(plan, repo, lock)
+        sys.stdout.write(grade.render(plan, scorecard))
+        return 1 if scorecard["incomplete"] or scorecard["blocked_paths"] else 0
     elif args.command == "status":
         print(json.dumps({"lock": "verified", **budget.status()}))
     return 0

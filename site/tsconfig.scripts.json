@@ -1,7 +1,12 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "checkJs": true,
     "types": ["node"]
   },
-  "include": ["scripts/sync-content.mjs"]
+  "include": [
+    "astro.config.mjs",
+    "scripts/**/*.mjs",
+    "src/host-command-language.mjs"
+  ]
 }

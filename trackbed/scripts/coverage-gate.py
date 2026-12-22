@@ -225,6 +225,12 @@ LCOV_KEYS = {key for _, total, hit in LCOV_COUNTERS for key in (total, hit)}
 def check_node_lcov(
     report: str, root: Path, plugin: str, sources: Sources, minimums: tuple[float, float, float]
 ) -> bool:
+    """Print Node's production coverage and return whether the LCOV report passes.
+
+    `minimums` are the line, branch, and function percentages over all measured files. The report also fails
+    when a measured file is missing, a production file is not in the inventory, or a record is malformed.
+    Records under the tests directory are ignored.
+    """
     measured = set(sources.measured)
     registered = measured | sources.contracts.keys()
     totals = dict.fromkeys(LCOV_KEYS, 0)
@@ -304,6 +310,13 @@ def check_python_trace(
     file_minimum: float,
     stale_margin: float,
 ) -> bool:
+    """Print Python's production coverage and return whether the trace summary passes.
+
+    `minimum` applies to the average weighted by executable lines, and `file_minimum` to each measured file
+    without a floor of its own in `sources.floors`. A floor fails as obsolete once its file reaches
+    `file_minimum` plus `stale_margin`. A missing measured file or a production file outside the inventory
+    also fails.
+    """
     registered = sources.registered
     measured = set(sources.measured)
     seen: dict[str, None] = {}
@@ -383,27 +396,11 @@ def collect_node_report(directory: Path, test_files: list[str]) -> str:
     return lcov.read_text(encoding="utf-8")
 
 
-def collect_python_report(directory: Path, test_dir: str, maintenance_dir: str, pattern: str) -> str:
-    command = [
-        sys.executable,
-        "-m",
-        "tests.test_helper.traced_unittest",
-        "--counts",
-        str(directory / "counts"),
-        "--coverdir",
-        str(directory / "report-files"),
-        "--pattern",
-        pattern,
-    ]
-    # Separate processes give each discovery root its own import state.
-    subprocess.run([*command, test_dir], check=True)
-    result = subprocess.run(
-        [*command, "--summary", maintenance_dir],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        encoding="utf-8",
-        check=False,
-    )
+def collect_python_report(directory: Path, test_dirs: list[str], pattern: str, jobs: str) -> str:
+    """Run every Python test file under trace and return the merged coverage summary."""
+    command = [sys.executable, "-m", "tests.run_python_tests", "--jobs", jobs, "--pattern", pattern]
+    command += ["--trace", str(directory / "report-files"), *test_dirs]
+    result = subprocess.run(command, stdout=subprocess.PIPE, encoding="utf-8", check=False)
     print(result.stdout, end="")
     result.check_returncode()
     return result.stdout
@@ -427,6 +424,7 @@ def main() -> int:
     python.add_argument("--test-dir", required=True)
     python.add_argument("--maintenance-dir", required=True)
     python.add_argument("--test-pattern", required=True)
+    python.add_argument("--jobs", default="1", help="test files to run at a time")
     args = parser.parse_args()
 
     try:
@@ -445,7 +443,8 @@ def main() -> int:
             if args.command == "node-lcov":
                 report = collect_node_report(directory, args.test_files)
                 return int(not check_node_lcov(report, args.root, args.plugin, inventory["javascript"], args.minimums))
-            report = collect_python_report(directory, args.test_dir, args.maintenance_dir, args.test_pattern)
+            test_dirs = [args.test_dir, args.maintenance_dir]
+            report = collect_python_report(directory, test_dirs, args.test_pattern, args.jobs)
             return int(
                 not check_python_trace(
                     report,

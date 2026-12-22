@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+#
+# Find where the current branch may be force-pushed and print it as Bash-quoted
+# PUSH_* assignments, which are empty when the branch has no push target.
+#
+# Read-only. Exits 1 when the destination is ambiguous, remapped, or has several
+# URLs, and when the remote branch has commits this checkout does not, because a
+# force-push would delete them.
+# Tests: trackbed/tests/recreate-commits-push-target.bats
 
 set -euo pipefail
 

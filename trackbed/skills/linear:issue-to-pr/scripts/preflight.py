@@ -23,24 +23,21 @@ import json
 import os
 import re
 import stat
-import subprocess
 import sys
 import tempfile
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Mapping, NoReturn, Sequence, Tuple, TypedDict
-
-if TYPE_CHECKING:
-    Proc = subprocess.CompletedProcess[bytes]
-Codes = Tuple[int, ...]
+from typing import TypedDict
 
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 SKILLS_DIR = Path(__file__).resolve().parents[2]
 RESOLVE_BASE = PLUGIN_SCRIPTS / "resolve-base.sh"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 from atomic_write import atomic_write  # noqa: E402
+from command_gates import GatedCommands, JsonArgumentParser, Stop, decode, emit, usage_error  # noqa: E402
 from git_operations import git_operations  # noqa: E402
 from json_values import JsonObject, JsonShapeError, object_list_value, object_value  # noqa: E402
-from review_process import noninteractive_environment, object_id_pattern, parse_ls_remote_ref, run_bounded  # noqa: E402
+from review_process import object_id_pattern, parse_ls_remote_ref  # noqa: E402
 from skill_frontmatter import frontmatter_boolean_value, read_bounded_frontmatter  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -90,27 +87,8 @@ ORIGIN_PREFIX = "refs/remotes/origin/"
 PR_FIELDS = ("number", "url", "state", "headRefName", "headRefOid")
 PR_STATES = frozenset({"OPEN", "CLOSED", "MERGED"})
 NETWORK_TIMEOUT = 300
-EXIT_CODES = {"ok": 0, "blocked": 1, "error": 2}
-
-
-class Stop(Exception):
-    """A gate refused (`blocked`) or the helper was invoked incorrectly (`error`)."""
-
-    def __init__(self, reason: str, message: str, details: JsonObject | None = None, status: str = "blocked") -> None:
-        super().__init__(message)
-        self.reason = reason
-        self.message = message
-        self.details = details or {}
-        self.status = status
-
-
-def usage_error(reason: str, message: str) -> Stop:
-    return Stop(reason, message, status="error")
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    def error(self, message: str) -> NoReturn:
-        raise usage_error("usage", message)
+COMMANDS = GatedCommands(report_argv=True)
+run, git, failure = COMMANDS.run, COMMANDS.git, COMMANDS.failure
 
 
 def parse_arguments(raw: str) -> JsonObject:
@@ -168,35 +146,6 @@ def parse_arguments(raw: str) -> JsonObject:
         raise Stop("rebase_requires_ship", f"{parsed['rebase_flag']} applies only with --ship.")
     parsed["issue_id"] = positionals[0].upper()
     return parsed
-
-
-def run(argv: Sequence[str], root: Path | None, reason: str, timeout: int) -> Proc:
-    env = noninteractive_environment(root)
-    try:
-        return run_bounded(list(argv), cwd=root, env=env, input=b"", timeout=timeout)
-    except (OSError, subprocess.SubprocessError) as error:
-        raise Stop(reason, f"`{' '.join(argv[:3])}` could not run: {error}", {"command": list(argv)}) from error
-
-
-def failure(reason: str, argv: Sequence[str], result: Proc, message: str = "") -> Stop:
-    stderr = result.stderr.decode("utf-8", errors="replace").strip()
-    summary = message or f"`{' '.join(argv[:3])}` failed with exit {result.returncode}."
-    return Stop(reason, summary, {"command": list(argv), "exit_code": result.returncode, "stderr": stderr[-600:]})
-
-
-def git(root: Path | None, *args: str, reason: str = "git_failed", ok: Codes = (0,), timeout: int = 60) -> Proc:
-    argv = ["git", *args]
-    result = run(argv, root, reason, timeout)
-    if result.returncode not in ok:
-        raise failure(reason, argv, result)
-    return result
-
-
-def decode(data: bytes, reason: str = "git_failed") -> str:
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError as error:
-        raise Stop(reason, "Command output is not valid UTF-8.") from error
 
 
 def repository_root() -> Path:
@@ -576,16 +525,10 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def emit(command: str | None, status: str, body: JsonObject) -> int:
-    payload: JsonObject = {"schema_version": SCHEMA_VERSION, "command": command, "status": status, "reason": None}
-    payload.update(body)
-    sys.stdout.write(json.dumps(payload, sort_keys=True) + "\n")
-    return EXIT_CODES[status]
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     command = arguments[0] if arguments else None
+    call: JsonObject = {"schema_version": SCHEMA_VERSION, "command": command}
     try:
         if command == "args":
             raw = arguments[2:] if arguments[1:2] == ["--"] else arguments[1:]
@@ -597,11 +540,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         body = {"reason": stop.reason, "message": stop.message, "details": stop.details}
         if command == "args" and stop.status == "blocked":
             body["supported_flags"] = SUPPORTED_FLAGS
-        return emit(command, stop.status, body)
+        return emit(stop.status, {**call, **body})
     except Exception as error:  # Fail closed with one JSON document instead of a traceback.
         body = {"reason": "internal_error", "message": f"Unexpected helper failure: {error!r}", "details": {}}
-        return emit(command, "error", body)
-    return emit(command, "ok", body)
+        return emit("error", {**call, **body})
+    return emit("ok", {**call, **body})
 
 
 if __name__ == "__main__":

@@ -1,4 +1,9 @@
 # shellcheck shell=sh
+#
+# Create, check, and remove the directories that reserve issue IDs.
+#
+# Sourced by ../siw-issue-reservation.sh, whose header holds the locking and
+# recovery contract. Tests: trackbed/tests/siw-issue-reservation.bats
 
 prepare_reservation_root() {
   reservation_root=$1

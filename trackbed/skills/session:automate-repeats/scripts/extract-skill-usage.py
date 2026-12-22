@@ -17,9 +17,8 @@ import argparse
 import json
 import re
 import sys
-from typing import Iterator, Optional, Set
-
 from pathlib import Path
+from typing import Iterator, Optional, Set
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from session_output import extracted_output
@@ -36,7 +35,6 @@ from transcripts import (
     tool_calls,
     user_text,
 )
-
 
 parser = argparse.ArgumentParser(add_help=True)
 parser.add_argument(

@@ -34,6 +34,7 @@ def _registered_paths(
 
 
 def check_base_diff_scope(context: LintContext) -> CheckResult:
+    """Fail when a registered file finds its diff base by hand instead of through the shared scripts."""
     result = CheckResult()
     config = context.registry.get("base_diff_scope")
     if not config:

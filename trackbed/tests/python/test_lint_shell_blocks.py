@@ -176,7 +176,8 @@ class ShellBlockBaselineTest(unittest.TestCase):
             ["shell block baseline: baseline must be a non-empty path"],
         )
         self.assertIn("cannot read baseline.json", self.fixture.check().failures[0])
-        for counts in ([], {SKILL: 0}, {SKILL: True}, {SKILL: "2"}):
+        malformed: tuple[object, ...] = ([], {SKILL: 0}, {SKILL: True}, {SKILL: "2"})
+        for counts in malformed:
             with self.subTest(counts=counts):
                 self.fixture.baseline(counts)
                 self.assertEqual(

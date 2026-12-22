@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 from collections import defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 
 # Compare the measured value, ignoring derived text such as remaining headroom.
@@ -24,7 +25,26 @@ def _warning_measure(warning: str) -> tuple[str, float]:
     return key, float(match[2])
 
 
-def compare_contract_warnings(root: Path, warnings: list[str]) -> list[str]:
+@dataclass(frozen=True)
+class WarningComparison:
+    """How the current warnings differ from the reviewed snapshot.
+
+    `regressions` holds the new and worsened ones, each with a prefix that says which it is.
+    """
+
+    regressions: list[str]
+    counts: dict[str, int]
+
+    def summary(self) -> str:
+        return "Warning comparison: " + ", ".join(f"{count} {label}" for label, count in self.counts.items())
+
+
+def compare_contract_warnings(root: Path, warnings: list[str]) -> WarningComparison:
+    """Compare with the snapshot. Raises OSError or ValueError when it is missing or malformed."""
+    """Return a line for each new or worsened warning and a final count.
+
+    Raises OSError or ValueError when the snapshot cannot be used.
+    """
     path = root / "trackbed/config/contract-warning-baseline.json"
     baseline = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(baseline, list) or not all(isinstance(item, str) and item.strip() for item in baseline):
@@ -50,18 +70,17 @@ def compare_contract_warnings(root: Path, warnings: list[str]) -> list[str]:
         values.sort()
 
     # Match the strongest occurrences first so dropping a duplicate cannot cause a regression.
-    report = []
+    regressions = []
     for key, value, warning in sorted(unmatched, key=lambda item: item[1], reverse=True):
         if not previous[key]:
             counts["new"] += 1
-            report.append(f"New warning: {warning}")
+            regressions.append(f"New: {warning}")
             continue
         old = previous[key].pop()
         if value > old:
             counts["worsened"] += 1
-            report.append(f"Worsened warning ({old:g} -> {value:g}): {warning}")
+            regressions.append(f"Worsened ({old:g} -> {value:g}): {warning}")
         else:
             counts["improved"] += 1
     counts["resolved"] = sum(map(len, previous.values()))
-    report.append("Warning comparison: " + ", ".join(f"{count} {label}" for label, count in counts.items()))
-    return report
+    return WarningComparison(regressions, counts)

@@ -1,5 +1,32 @@
 #!/usr/bin/env python3
-"""Read-only validation for trackbed:code:plan-to-pr intake and retry state."""
+"""Read-only validation for trackbed:code:plan-to-pr intake and retry state.
+
+The path selects one of three input modes:
+
+- `root`: a `PR_PLAN_W##L_*.md` file in the repository root, with its index, rejections record, and sibling plans.
+- `attachment`: one plan below `.context/attachments/`. A `W##L` label marks a detached generated plan, and any
+  other label marks an independent plan.
+- `archived`: a plan in `.context/code-plan-to-pr/ps-<object id>/plans/`. The archive holds either a complete
+  generated set or one standalone attachment with its immutable source snapshot.
+
+`validate` runs these phases in order, and the first failure ends the run:
+
+1. Repository root, then the input's location and file type.
+2. Plan metadata, dependency sections, and body.
+3. The mode's own proofs: index and inventory, plan-set identity, lifecycle, prerequisites, and scope mode.
+4. Archives whose plan and index statuses disagree: prove the interrupted update, then report
+   `STATUS_REPAIR_REQUIRED` for the skill to repair.
+5. The planned-at commit and the scope paths.
+6. The terminal result of a DONE plan, or the checkpoint of any other plan.
+7. Planned-at ancestry and in-scope drift, unless the lifecycle makes them moot; `drift_check_reason` says why.
+
+`validate_archive_scope`, the entry point of `validate-archive-scope.py`, accepts only archives. It runs phases 1
+to 3 without prerequisites, refuses any status disagreement, and then checks the scope paths. The contract for
+its callers is `shared/implementation/references/archive-validation.md`.
+
+Prints one JSON document. Exit codes: 0 with `facts`; 2 when a check refuses the input, with the error's `code`,
+`message`, and `details`; 1 when a check could not be completed.
+"""
 
 from __future__ import annotations
 
@@ -278,6 +305,11 @@ def require_real_parent_chain(repo_root: Path, parent: Path) -> None:
 
 
 def classify_input(context: GitContext, input_arg: str) -> InputState:
+    """Select the input mode from the plan's location alone.
+
+    The plan must be a regular file below the repository root, and no part of its path below that root may be a
+    symlink.
+    """
     raw = Path(input_arg).expanduser()
     if raw.is_absolute():
         lexical = Path(os.path.abspath(raw))
@@ -456,6 +488,11 @@ def forbidden_evidence_source(text: str) -> str | None:
 def parse_prerequisite_evidence(
     context: GitContext, text: str, blockers: tuple[str, ...]
 ) -> list[PrerequisiteEvidence]:
+    """Require one evidence entry per blocker that the repository's base state alone can decide.
+
+    A plan without the evidence section is searched as a whole, and its entries are marked `legacy`. An entry that
+    relies on the index, a sibling plan, or workflow or Pull Request state is refused.
+    """
     if not blockers:
         return []
     evidence_section = section(text, "### Prerequisite Readiness Evidence")
@@ -520,6 +557,11 @@ def parse_prerequisite_evidence(
 
 
 def parse_metadata(text: str, mode: str, actual_basename: str) -> PlanMetadata:
+    """Require each canonical field exactly once, and agreement wherever the plan states a fact twice.
+
+    The label must match the filename and the title, and the dependency fields must match the dependency sections.
+    Only an attachment may have a name on disk that differs from its `File` field.
+    """
     metadata = opening_metadata(text)
     filename = one_match(r"\*\*File:\*\*\s*`([^`]+)`", metadata, "File")
     status_value = one_match(r"\*\*Status:\*\*\s*([^\s*]+)(?=\s+\*\*|$)", metadata, "Status")
@@ -592,6 +634,11 @@ def parse_metadata(text: str, mode: str, actual_basename: str) -> PlanMetadata:
 
 
 def validate_body(text: str) -> None:
+    """Require the scope, verification, and STOP sections, and refuse plans that are not ready to run.
+
+    Implementation Setup belongs to another workflow, and a requirement or confusion marker outside a code fence
+    is unresolved.
+    """
     for heading in REQUIRED_PLAN_SECTIONS:
         body = section(text, heading)
         if body is None or not body:
@@ -623,6 +670,10 @@ def parse_index_rows(text: str) -> list[IndexRow]:
 
 
 def validate_index_dependencies(row: IndexRow, metadata: PlanMetadata, rows: Sequence[IndexRow]) -> None:
+    """Require the index row's sequencing to name the plan's own blockers, dependents, and parallel peers.
+
+    `parallel in W##` stands for every other row of that wave and is valid only for the plan's own wave.
+    """
     indexed = dependency_labels(row.sequencing, "Index sequencing")
     indexed_sets: dict[str, list[str]] = {"blocked_by": [], "blocks": [], "parallel": []}
     relation_pattern = re.compile(r"\b(blocked by|after|blocks|parallel(?: with| in)?)\b", re.IGNORECASE)
@@ -670,6 +721,10 @@ def validate_index_dependencies(row: IndexRow, metadata: PlanMetadata, rows: Seq
 def validate_complete_set_rows(
     plan_root: Path, rows: Sequence[IndexRow], mode: str, *, repair_row: IndexRow | None = None
 ) -> None:
+    """Require every index row to be unique and to match its plan's label, status, and dependencies.
+
+    `repair_row` is skipped, because its status disagreement is already classified as an interrupted update.
+    """
     labels = [row.label for row in rows]
     filenames = [row.filename for row in rows]
     if len(labels) != len(set(labels)) or len(filenames) != len(set(filenames)):
@@ -709,6 +764,7 @@ def validate_complete_set_prerequisites(
     rows: list[IndexRow],
     mode: str,
 ) -> list[PrerequisiteRecord]:
+    """Require each direct blocker to be DONE in both the index and its plan, with an Execution Result."""
     records: list[PrerequisiteRecord] = []
     for label in selected.blocked_by:
         matching_rows = [row for row in rows if row.label == label]
@@ -757,6 +813,10 @@ def require_regular_file(path: Path, code: str) -> None:
 
 
 def classify_scope_contracts(artifacts: Sequence[Path], artifact_kind: str) -> str:
+    """Return `exact-files` when every artifact declares exact files, or `containment` when none declares a contract.
+
+    A mixed set is refused, so one plan cannot widen or narrow the scope rule of its siblings.
+    """
     contracts: list[str | None] = []
     for artifact in artifacts:
         require_regular_file(artifact, "SCOPE_CONTRACT_ARTIFACT_INVALID")
@@ -797,6 +857,10 @@ def hash_stdin(context: GitContext, payload: bytes) -> str:
 
 
 def root_plan_identity(context: GitContext, metadata: PlanMetadata) -> ValidatedInput:
+    """Validate the root plan set and derive its identity from every `PR_PLAN_*.md` name and content.
+
+    An existing archive for that identity is refused, so a plan set is never archived twice.
+    """
     index_path = context.repo_root / "PR_PLAN_INDEX.md"
     rejection_path = context.repo_root / "PR_PLAN_REJECTIONS.md"
     require_regular_file(index_path, "INDEX_MISSING")
@@ -878,6 +942,12 @@ def normalize_status(text: str) -> str:
 
 
 def classify_archive_status_repair(plan_status: str, index_status: str, text: str) -> StatusRepair | None:
+    """Name the interrupted update that explains a status disagreement, or refuse it.
+
+    `plan_from_index` undoes a claim that reached only the plan. `index_from_plan` finishes a completion that
+    reached only the plan, or a claim rollback written plan first by an earlier version. Returns None when the
+    statuses agree.
+    """
     workflow_state = section(text, "## Workflow State")
     execution_result = section(text, "## Execution Result")
     if plan_status == index_status:
@@ -907,6 +977,12 @@ def classify_archive_status_repair(plan_status: str, index_status: str, text: st
 def validate_completion_repair(
     context: GitContext, metadata: PlanMetadata, text: str, validated: ValidatedInput, scope_paths: list[str]
 ) -> dict[str, object]:
+    """Prove a DONE plan's recorded completion before its index row may be repaired.
+
+    Workflow State and Execution Result must agree on the archive, branch, scope, completion commit, and any open
+    Pull Request, and the recorded commits must pass the checkpoint history rules. Every failure is reported as
+    `COMPLETION_RECORD_INVALID`. Returns the completion facts for the skill's own publication checks.
+    """
     workflow_state = section(text, "## Workflow State")
     execution_result = section(text, "## Execution Result")
     assert workflow_state and execution_result  # The repair classifier requires both sections.
@@ -988,6 +1064,11 @@ def validate_completion_repair(
 
 
 def validate_standalone_lifecycle(text: str, status_value: str, detached: bool) -> None:
+    """Require the lifecycle sections to fit the status.
+
+    DONE needs a terminal stage and an Execution Result, and no other status may carry a result. DRIFTED, STALE,
+    MISSING, and SUPERSEDED may not carry workflow state, and only a detached generated plan may be BLOCKED.
+    """
     workflow_state = section(text, "## Workflow State")
     execution_result = section(text, "## Execution Result")
     if status_value == "DONE":
@@ -1021,6 +1102,11 @@ def validate_standalone_lifecycle(text: str, status_value: str, detached: bool) 
 
 
 def validate_attachment(context: GitContext, state: InputState, metadata: PlanMetadata, text: str) -> ValidatedInput:
+    """Validate a plan that has no archive yet, and derive its identity from its canonical name and content.
+
+    It may not carry workflow state or already have an archive. Only a detached generated plan may have
+    dependencies, and it needs readiness evidence for each blocker.
+    """
     if section(text, "## Workflow State") is not None or section(text, "## Execution Result") is not None:
         raise ValidationError("ATTACHMENT_LIFECYCLE_PRESENT", "Direct attachment intake cannot adopt workflow state.")
     detached = metadata.execution_label.startswith("W")
@@ -1088,6 +1174,11 @@ def validate_archive(
     *,
     prerequisite_checks: ArchivePrerequisiteChecks,
 ) -> ValidatedInput:
+    """Require the index, the rejections record, and one row for the plan, then apply the archive kind's rules.
+
+    Any one sign of a standalone archive selects the standalone rules, so an archive that lost its other markers
+    is refused instead of passing as a generated set.
+    """
     assert state.plan_set_id is not None
     archive = state.absolute_path.parent
     index_path = archive / "PR_PLAN_INDEX.md"
@@ -1124,6 +1215,10 @@ def validate_generated_archive(
     records: ArchiveRecords,
     prerequisite_checks: ArchivePrerequisiteChecks,
 ) -> ValidatedInput:
+    """Require the archived plan files and the index rows to be the same set, with every row consistent.
+
+    Prerequisites are not checked while a status repair is pending or the plan is DRIFTED or STALE.
+    """
     archive = records.index_path.parent
     rows = records.rows
     row = records.selected_row
@@ -1167,6 +1262,13 @@ def validate_standalone_archive(
     records: ArchiveRecords,
     prerequisite_checks: ArchivePrerequisiteChecks,
 ) -> ValidatedInput:
+    """Prove that the archived plan still is the attachment it was made from.
+
+    The source snapshot must hash to the object ID in the index and to the archive's directory name, and the plan
+    may differ from it only in Status, Workflow State, and Execution Result. An independent archive that predates
+    the attachment contract passes every check and then raises `ARCHIVE_MIGRATION_REQUIRED` with `verified`,
+    unless a status repair is due first.
+    """
     archive = records.index_path.parent
     index_text = records.index_text
     row = records.selected_row
@@ -1268,6 +1370,11 @@ def require_planned_at_ancestor(context: GitContext, planned_commit: str) -> Non
 
 
 def validate_scope(context: GitContext, text: str, scope_mode: str) -> tuple[list[str], list[str]]:
+    """Return the normalized In Scope paths and the same paths as literal Git pathspecs.
+
+    Paths must be unique and stay inside the worktree. Exact-file scope also refuses existing directories and
+    ignored paths.
+    """
     body = section(text, "### In Scope")
     assert body is not None
     raw_paths = re.findall(r"`([^`]+)`", body)
@@ -1354,6 +1461,11 @@ def validate_checkpoint(
     scope_mode: str,
     scope_paths: list[str],
 ) -> tuple[bool, dict[str, object] | None]:
+    """Return whether implementation can resume from the plan's checkpoint, with the verified checkpoint facts.
+
+    A plan without Workflow State has no checkpoint. Any other must be archived, at a resumable stage, and
+    recorded for this archive, plan, branch, and scope.
+    """
     block = section(text, "## Workflow State")
     if block is None:
         return False, None
@@ -1401,6 +1513,11 @@ def validate_checkpoint_history(
     *,
     branch: str | None = None,
 ) -> None:
+    """Require the recorded commits to exist as recorded and to change only in-scope paths.
+
+    Every commit in the range counts, so an out-of-scope change that a later commit reverts is still refused. A
+    range with no net change is refused too. With `branch`, that local branch must still point at `head`.
+    """
     resolved_base = git_text(context, ["rev-parse", "--verify", f"{base}^{{commit}}"])
     resolved_head = git_text(context, ["rev-parse", "--verify", f"{head}^{{commit}}"])
     if resolved_base != base or resolved_head != head:
@@ -1453,6 +1570,7 @@ def validate_checkpoint_history(
 
 
 def validate_drift(context: GitContext, planned_commit: str, git_paths: list[str]) -> None:
+    """Refuse local changes in scope, and any in-scope difference from the planned-at commit."""
     worktree = git_text(context, ["status", "--short", "--", *git_paths])
     if worktree:
         raise ValidationError(
@@ -1473,6 +1591,11 @@ def read_plan(state: InputState) -> tuple[str, PlanMetadata]:
 
 
 def read_validated_plan(context: GitContext, plan: str) -> tuple[InputState, str, PlanMetadata, ValidatedInput]:
+    """Run the location, plan, and mode checks.
+
+    A proven status disagreement is raised as `STATUS_REPAIR_REQUIRED` and never returned, so callers only see
+    archives whose statuses agree.
+    """
     state = classify_input(context, plan)
     text, metadata = read_plan(state)
     if state.mode == "root":
@@ -1551,6 +1674,12 @@ def validate_archive_scope(repo_root: str, plan: str) -> dict[str, object]:
 
 
 def validate(args: argparse.Namespace) -> dict[str, object]:
+    """Run every intake phase and return the facts that `code:plan-to-pr` acts on.
+
+    Ancestry and drift are skipped for a DONE plan, a verified checkpoint, and a DRIFTED or STALE plan. Drift
+    alone is skipped for a claimed detached plan without a checkpoint, and for `--allow-worktree-drift`, which
+    only a claimed archived plan may use.
+    """
     context = build_git_context(str(args.repo_root))
     state, text, metadata, validated = read_validated_plan(context, str(args.plan))
     plan_set_id = validated.plan_set_id
@@ -1671,7 +1800,7 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
-    parser = JsonArgumentParser(description=__doc__)
+    parser = JsonArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--repo-root", required=True, help="Canonical repository root.")
     parser.add_argument("--strict", action="store_true", help="Report strict review mode.")
     parser.add_argument("--ship", action="store_true", help="Report shipping mode.")

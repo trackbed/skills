@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 from .io import read_text, resolve
 from .readme import (
@@ -15,7 +16,7 @@ from .readme import (
     sync_relative_path,
 )
 from .registry_types import Registry
-from .schema import load_contract_schema
+from .schema import ContractSchema, load_contract_schema
 
 LABEL = "component catalog"
 INVALID_CATALOG_SECTION = f"{LABEL}: component_catalog must be an object"
@@ -29,7 +30,30 @@ DEFAULT_CANONICAL_REFERENCE = "README.md"
 REQUIRED_SYNC_CONFIGS = ("readme_skill_sync", "readme_agent_sync", "readme_hook_sync")
 
 
-def catalog_relative_path(config: dict[str, Any]) -> str:
+class CatalogEntry(TypedDict):
+    name: str
+    path: str
+
+
+class SkillCatalogEntry(CatalogEntry):
+    invocation: str
+
+
+class HookCatalogEntry(CatalogEntry):
+    event: str
+
+
+class ComponentCatalog(TypedDict):
+    """The rendered document. The first two values come from the registry unchecked."""
+
+    generated_by: object
+    canonical_reference: object
+    skills: list[SkillCatalogEntry]
+    agents: list[CatalogEntry]
+    hooks: list[HookCatalogEntry]
+
+
+def catalog_relative_path(config: Mapping[str, object]) -> str:
     path = config.get("path", DEFAULT_CATALOG_PATH)
     return path if isinstance(path, str) and path else DEFAULT_CATALOG_PATH
 
@@ -41,10 +65,10 @@ def missing_sync_configs(registry: Registry) -> list[str]:
 def skill_catalog_entries(
     root: Path,
     registry: Registry,
-    schema: dict[str, Any] | None,
+    schema: ContractSchema | None,
     failures: list[str],
     manifest: FrontmatterEntries | None = None,
-) -> list[dict[str, str]]:
+) -> list[SkillCatalogEntry]:
     config = component_sync_config(registry["readme_skill_sync"])
     skills_relative = sync_relative_path(skill_source_directory(config))
     references = load_skill_references(root, skills_relative, failures, schema, manifest=manifest)
@@ -63,7 +87,7 @@ def agent_catalog_entries(
     registry: Registry,
     failures: list[str],
     manifest: FrontmatterEntries | None = None,
-) -> list[dict[str, str]]:
+) -> list[CatalogEntry]:
     config = component_sync_config(registry["readme_agent_sync"])
     agents_relative = sync_relative_path(config.get("agents_dir", "trackbed/agents"))
     references = load_agent_references(root, agents_relative, failures, manifest=manifest)
@@ -76,7 +100,7 @@ def hook_catalog_entries(
     root: Path,
     registry: Registry,
     failures: list[str],
-) -> list[dict[str, str]]:
+) -> list[HookCatalogEntry]:
     references = load_hook_references(root, component_sync_config(registry["readme_hook_sync"]), failures)
     return [
         {
@@ -91,7 +115,7 @@ def hook_catalog_entries(
 def check_catalog_entry_paths(
     root: Path,
     relative: str,
-    entries: list[dict[str, str]],
+    entries: Sequence[CatalogEntry],
     failures: list[str],
 ) -> None:
     for entry in entries:
@@ -102,10 +126,11 @@ def check_catalog_entry_paths(
 def component_catalog_document(
     root: Path,
     registry: Registry,
-    schema: dict[str, Any] | None,
+    schema: ContractSchema | None,
     failures: list[str],
     manifest: FrontmatterEntries | None = None,
-) -> dict[str, Any] | None:
+) -> ComponentCatalog | None:
+    """Build the catalog, or return None once any failure is recorded, so a partial one is never rendered."""
     config = registry["component_catalog"]
     if not isinstance(config, dict):
         failures.append(INVALID_CATALOG_SECTION)
@@ -118,7 +143,7 @@ def component_catalog_document(
         )
         return None
 
-    document = {
+    document: ComponentCatalog = {
         "generated_by": config.get("generated_by", DEFAULT_GENERATOR),
         "canonical_reference": config.get("canonical_reference", DEFAULT_CANONICAL_REFERENCE),
         "skills": skill_catalog_entries(root, registry, schema, failures, manifest),
@@ -128,21 +153,22 @@ def component_catalog_document(
     if failures:
         return None
 
-    for section in ("skills", "agents", "hooks"):
-        check_catalog_entry_paths(root, relative, document[section], failures)
+    sections: tuple[Sequence[CatalogEntry], ...] = (document["skills"], document["agents"], document["hooks"])
+    for entries in sections:
+        check_catalog_entry_paths(root, relative, entries, failures)
     if failures:
         return None
     return document
 
 
-def render_component_catalog_text(document: dict[str, Any]) -> str:
+def render_component_catalog_text(document: ComponentCatalog) -> str:
     return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
 
 
 def render_component_catalog(
     root: Path,
     registry: Registry,
-    schema: dict[str, Any] | None = None,
+    schema: ContractSchema | None = None,
     *,
     manifest: FrontmatterEntries | None = None,
 ) -> tuple[str | None, str | None, list[str]]:
@@ -169,7 +195,7 @@ def render_component_catalog(
 def check_component_catalog_drift(
     root: Path,
     registry: Registry,
-    schema: dict[str, Any] | None,
+    schema: ContractSchema | None,
     failures: list[str],
 ) -> None:
     relative, rendered, render_failures = render_component_catalog(root, registry, schema)

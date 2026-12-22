@@ -61,7 +61,7 @@ class StackPublicationTests(unittest.TestCase):
             args += ["--remote", "origin"]
         module = load_script("stack_publication", SCRIPT)
         if network_timeout is not None:
-            module.NETWORK_TIMEOUT = network_timeout
+            vars(module)["NETWORK_TIMEOUT"] = network_timeout
         out, err = io.StringIO(), io.StringIO()
         previous = os.getcwd()
         try:

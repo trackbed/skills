@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Literal, TypedDict, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from atomic_write import atomic_write  # noqa: E402
@@ -17,6 +17,25 @@ from review_process import noninteractive_environment, object_id_pattern, run_bo
 
 NETWORK_TIMEOUT = 120
 OID_RE = object_id_pattern()
+
+
+class _CapturedStack(TypedDict):
+    schema: int
+    repository: str
+    endpoint: str
+    branches: list[str]
+    expected: dict[str, str]
+    local: dict[str, str]
+
+
+class StackSnapshot(_CapturedStack, total=False):
+    """Branch tips and leases frozen at capture, plus the outcome of `prepare` once it ran.
+
+    `expected` holds each branch's remote commit, or an empty string for a branch the remote lacks.
+    """
+
+    phase: Literal["prepare_failed", "prepared"]
+    prepared: dict[str, str]
 
 
 def command(*args: str, cwd: str | None = None, timeout: int | None = None) -> str:
@@ -35,14 +54,14 @@ def command(*args: str, cwd: str | None = None, timeout: int | None = None) -> s
     return result.stdout.strip()
 
 
-def branch(value: Any) -> str:
+def branch(value: object) -> str:
     if not isinstance(value, str) or value.startswith("-"):
         raise ValueError("Invalid stack branch name")
     command("git", "check-ref-format", f"refs/heads/{value}")
     return value
 
 
-def oid(value: Any, *, absent: bool = False) -> str:
+def oid(value: object, *, absent: bool = False) -> str:
     if absent and value == "":
         return ""
     if not isinstance(value, str) or not OID_RE.fullmatch(value):
@@ -86,6 +105,7 @@ def remote_heads(endpoint: str, names: list[str]) -> dict[str, str]:
 
 
 def capture(state_file: Path, remote: str) -> None:
+    """Write the snapshot that later steps trust. Raises FileExistsError rather than replace an earlier one."""
     names = inventory()
     if not remote or remote.startswith("-") or any(c.isspace() for c in remote):
         raise ValueError("Invalid remote name")
@@ -96,7 +116,7 @@ def capture(state_file: Path, remote: str) -> None:
     if ":" not in endpoint:
         endpoint = str(Path(endpoint).resolve())
     local = {name: oid(command("git", "rev-parse", "--verify", f"refs/heads/{name}^{{commit}}")) for name in names}
-    state = {
+    state: StackSnapshot = {
         "schema": 1,
         "repository": repository(),
         "endpoint": endpoint,
@@ -110,7 +130,11 @@ def capture(state_file: Path, remote: str) -> None:
         output.write("\n")
 
 
-def load(state_file: Path) -> dict[str, Any]:
+def load(state_file: Path) -> StackSnapshot:
+    """Return the snapshot after checking that it still describes this repository's active stack.
+
+    A malformed snapshot raises ValueError, KeyError, or TypeError; `main` reports each as a stop.
+    """
     state = json.loads(state_file.read_text())
     if state["schema"] != 1 or state["repository"] != repository():
         raise ValueError("Snapshot belongs to another repository or schema")
@@ -124,14 +148,14 @@ def load(state_file: Path) -> dict[str, Any]:
     endpoint = state["endpoint"]
     if not isinstance(endpoint, str) or not endpoint or endpoint.startswith("-") or "\n" in endpoint:
         raise ValueError("Invalid frozen endpoint")
-    return dict(state)
+    return cast(StackSnapshot, dict(state))
 
 
-def save(state_file: Path, state: dict[str, Any]) -> None:
+def save(state_file: Path, state: StackSnapshot) -> None:
     atomic_write(state_file, json.dumps(state, indent=2) + "\n", mode=0o600, replace_symlink=True)
 
 
-def prepare(state_file: Path, state: dict[str, Any]) -> None:
+def prepare(state_file: Path, state: StackSnapshot) -> None:
     """Record whether preparation succeeded, so publish can refuse an unprepared stack."""
     if state.get("phase") == "prepared":
         raise ValueError("Preparation already succeeded for this snapshot; do not prepare again")
@@ -143,7 +167,7 @@ def prepare(state_file: Path, state: dict[str, Any]) -> None:
         save(state_file, state)
 
 
-def fast_forward(state: dict[str, Any]) -> dict[str, str]:
+def fast_forward(state: StackSnapshot) -> dict[str, str]:
     """Integrate behind-only remote work before local rebasing, never publish."""
     worktrees = command("git", "worktree", "list", "--porcelain", "-z").split("\0")
     locations: dict[str, str] = {}
@@ -183,7 +207,7 @@ def fast_forward(state: dict[str, Any]) -> dict[str, str]:
     }
 
 
-def require_prepared(state: dict[str, Any]) -> None:
+def require_prepared(state: StackSnapshot) -> None:
     """A lease taken while local and remote differed may still match after a skipped or failed prepare."""
     names = state["branches"]
     differing = [name for name in names if state["expected"][name] not in ("", state["local"][name])]
@@ -194,7 +218,8 @@ def require_prepared(state: dict[str, Any]) -> None:
         )
 
 
-def publish(state: dict[str, Any]) -> None:
+def publish(state: StackSnapshot) -> None:
+    """Push every branch in one atomic push with the leases from capture, then confirm the remote heads."""
     names = state["branches"]
     if not names:
         print("No active branches to publish")

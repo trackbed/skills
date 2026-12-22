@@ -20,13 +20,19 @@ import hashlib
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 from lint_skill_contracts.frontmatter import frontmatter_block, frontmatter_values, read_frontmatter_source
+from lint_skill_contracts.io import JsonObject
 
 MANIFEST_RELATIVE_PATH = Path("docs/frontmatter-manifest.json")
 GENERATOR = "trackbed/scripts/generate-frontmatter-manifest.py"
 DEFAULT_PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+
+
+class ManifestEntry(TypedDict):
+    frontmatter_sha256: str
+    frontmatter: JsonObject
 
 
 def parse_cli(argv: list[str] | None = None) -> argparse.Namespace:
@@ -58,7 +64,7 @@ def discover_components(plugin_root: Path) -> list[str]:
     return sorted({path.relative_to(plugin_root).as_posix() for path in paths if path.is_file()})
 
 
-def manifest_entry(text: str) -> dict[str, Any]:
+def manifest_entry(text: str) -> ManifestEntry:
     block = frontmatter_block(text) or ""
     return {
         "frontmatter_sha256": hashlib.sha256(block.encode("utf-8")).hexdigest(),

@@ -1,7 +1,14 @@
 name: Hook Tests
 
+# Branch protection does not require an up-to-date branch, so two Pull Requests
+# that pass on their own can still break main together. The push run catches that.
 on:
   pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   hooks:
@@ -10,23 +17,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            bash: system
-            node: 20
-            bats_jobs: 4
-          - os: ubuntu-latest
-            bash: system
-            node: 26
-            bats_jobs: 4
-          - os: macos-latest
-            bash: system
-            node: 20
-            bats_jobs: 3
-          - os: macos-latest
-            bash: modern
-            node: 20
-            bats_jobs: 3
+        # A push to main runs only the first Ubuntu entry.
+        include: |-
+          ${{ fromJSON(github.event_name == 'push' && '[
+            {"os": "ubuntu-latest", "bash": "system", "node": 20, "jobs": 4}
+          ]' || '[
+            {"os": "ubuntu-latest", "bash": "system", "node": 20, "jobs": 4},
+            {"os": "ubuntu-latest", "bash": "system", "node": 26, "jobs": 4},
+            {"os": "macos-latest", "bash": "system", "node": 20, "jobs": 3},
+            {"os": "macos-latest", "bash": "modern", "node": 20, "jobs": 3}
+          ]') }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -78,12 +79,22 @@ jobs:
         run: time make -C trackbed test-smoke
 
       - name: Run unit tests with coverage and check Bats contracts
-        if: matrix.bash != 'modern'
+        if: runner.os == 'Linux'
+        env:
+          PYTHON_JOBS: ${{ matrix.jobs }}
         run: make -C trackbed coverage
+
+      # Tracing made this the slowest step of the whole workflow on macOS, and
+      # the Linux jobs already enforce the coverage floors.
+      - name: Run unit tests without coverage
+        if: runner.os == 'macOS' && matrix.bash != 'modern'
+        env:
+          PYTHON_JOBS: ${{ matrix.jobs }}
+        run: make -C trackbed test-node test-python
 
       - name: Run Bats suite
         env:
-          BATS_JOBS: ${{ matrix.bats_jobs }}
+          BATS_JOBS: ${{ matrix.jobs }}
         run: make -C trackbed test-bats
 
   walkthrough-browser-smoke:
@@ -118,7 +129,14 @@ jobs:
   hooks-required:
     name: Run hook tests
     runs-on: ubuntu-latest
-    needs: [hooks, walkthrough-browser-smoke, lint, python38-compatibility]
+    needs:
+      [
+        hooks,
+        walkthrough-browser-smoke,
+        lint,
+        python38-compatibility,
+        docs-site,
+      ]
     if: ${{ always() }}
     steps:
       # Checks every job in `needs`, so a job added there is covered without another edit.
@@ -133,6 +151,12 @@ jobs:
             exit 1
           fi
           echo "All required jobs passed: $(jq -r 'keys | join(", ")' <<<"$NEEDS")"
+
+  # A moved or deleted file that a README section or guide links to breaks the
+  # site build, so any Pull Request can break it.
+  docs-site:
+    name: Docs site
+    uses: ./.github/workflows/site.yml
 
   python38-compatibility:
     name: Run Python 3.8 compatibility smoke tests

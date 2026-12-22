@@ -3,7 +3,7 @@
 - Status: PROPOSED
 - Date: 2026-10-21
 - Deciders: repository maintainer
-- Decision review: 2026-11-21
+- Decision review: 2027-01-20 (re-dated on 2026-12-22 from 2026-11-21)
 
 ## Context
 
@@ -115,4 +115,6 @@ Accepting this proposal would:
 
 ## Decision Review
 
-On 2026-11-21 the maintainer accepts, rejects, or re-dates this proposal based on the evidence above. If the measurement has not been done, the proposal is re-dated, not accepted.
+On 2027-01-20 the maintainer accepts, rejects, or re-dates this proposal based on the evidence above. If the measurement has not been done, the proposal is re-dated, not accepted.
+
+The first review date, 2026-11-21, passed without a recorded measurement. On 2026-12-22 the review moved to the date of the risk-routing record's adoption review, so both reviewer-cost questions are settled together. The default is unchanged until then.

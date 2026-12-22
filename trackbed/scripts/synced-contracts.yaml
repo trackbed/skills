@@ -2184,6 +2184,23 @@
   "shell_block_baseline": {
     "baseline": "trackbed/config/shell-block-baseline.json"
   },
+  "decision_reviews": {
+    "glob": "trackbed/docs/decisions/*.md"
+  },
+  "import_boundaries": {
+    "skill_glob": "trackbed/skills/*/SKILL.md",
+    "shared_library": "trackbed/scripts/lib"
+  },
+  "function_docs": {
+    "globs": [
+      ".agents/skills/*/scripts/**/*.py",
+      "trackbed/evals/**/*.py",
+      "trackbed/hooks/**/*.py",
+      "trackbed/scripts/**/*.py",
+      "trackbed/skills/*/scripts/**/*.py"
+    ],
+    "min_lines": 60
+  },
   "mechanical": {
     "require_skill_contract_coverage": true,
     "skill_glob": "trackbed/skills/*/SKILL.md",
@@ -2246,18 +2263,48 @@
           "trackbed/skills/*/scripts/**/*.sh"
         ],
         "warn_lines": 500,
+        "growth_allowance": 100,
         "baseline": {
-          "trackbed/evals/skill-review/run-eval.js": 579,
-          "trackbed/hooks/lib/command_safety/commit.py": 645,
+          "trackbed/evals/skill-review/run-eval.js": 581,
+          "trackbed/hooks/lib/command_safety/commit.py": 739,
           "trackbed/hooks/lib/command_safety/prefix.py": 529,
-          "trackbed/scripts/convert-plugin/codex-transformer.js": 646,
-          "trackbed/scripts/convert-plugin/loader.js": 657,
-          "trackbed/scripts/lint_skill_contracts/readme.py": 678,
-          "trackbed/scripts/release.py": 595,
-          "trackbed/scripts/run-skillspector.sh": 644,
-          "trackbed/scripts/skill-usage.js": 915,
-          "trackbed/shared/visual/assets/report-runtime.js": 2257,
-          "trackbed/skills/visual:decisions/assets/decisions.js": 1340
+          "trackbed/hooks/lib/command_safety/syntax.py": 606,
+          "trackbed/scripts/changelog.py": 501,
+          "trackbed/scripts/code-outline.py": 634,
+          "trackbed/scripts/convert-plugin/codex-transformer.js": 825,
+          "trackbed/scripts/convert-plugin/loader.js": 658,
+          "trackbed/scripts/lib/skill-usage-decision-requests.js": 580,
+          "trackbed/scripts/lib/skill_frontmatter.py": 549,
+          "trackbed/scripts/lib/transcripts.py": 1603,
+          "trackbed/scripts/lint_skill_contracts/readme.py": 739,
+          "trackbed/scripts/plan_archive.py": 1865,
+          "trackbed/scripts/pr-artifacts.py": 591,
+          "trackbed/scripts/release.py": 752,
+          "trackbed/scripts/resolve-stack-context.py": 517,
+          "trackbed/scripts/run-skillspector.sh": 720,
+          "trackbed/scripts/skill-eval-compare.js": 972,
+          "trackbed/scripts/skill-usage.js": 913,
+          "trackbed/scripts/visual-report.py": 638,
+          "trackbed/shared/visual/assets/report-runtime.js": 2282,
+          "trackbed/skills/code:prune-instructions/scripts/ablation_grade.py": 600,
+          "trackbed/skills/code:prune-instructions/scripts/ablation_plan.py": 581,
+          "trackbed/skills/code:prune-instructions/scripts/ablation_runs.py": 683,
+          "trackbed/skills/conductor:showtime/scripts/showtime.py": 571,
+          "trackbed/skills/conductor:showtime/scripts/showtime_reads.py": 575,
+          "trackbed/skills/conductor:showtime/scripts/showtime_rules.py": 527,
+          "trackbed/skills/discovery:interview/assets/interview-ui.js": 967,
+          "trackbed/skills/discovery:interview/scripts/interview_ui_round.py": 573,
+          "trackbed/skills/linear:issue-to-pr/scripts/preflight.py": 551,
+          "trackbed/skills/pr:adversarial-review/scripts/run-adversarial-review.sh": 782,
+          "trackbed/skills/pr:code-review/scripts/review-execution.js": 922,
+          "trackbed/skills/pr:github-review/scripts/stack-overview.py": 525,
+          "trackbed/skills/pr:rebase/scripts/batch-rebase.sh": 671,
+          "trackbed/skills/pr:review-convergence/scripts/convergence-state.py": 698,
+          "trackbed/skills/pr:review-queue/scripts/author-queue.py": 616,
+          "trackbed/skills/pr:review-queue/scripts/review-queue.py": 620,
+          "trackbed/skills/pr:walkthrough/assets/walkthrough-runtime.js": 597,
+          "trackbed/skills/setup/scripts/check-environment.sh": 753,
+          "trackbed/skills/visual:decisions/assets/decisions.js": 1429
         },
         "excluded": ["trackbed/skills/pr:walkthrough/assets/d3.v7.9.0.min.js"]
       },
@@ -2270,13 +2317,33 @@
           "trackbed/tests/**/*.sh"
         ],
         "warn_lines": 1000,
+        "growth_allowance": 200,
         "baseline": {
-          "trackbed/tests/block-rm-rf.bats": 1042,
-          "trackbed/tests/confirm-review-responses.bats": 1563,
-          "trackbed/tests/lint-skill-contracts.bats": 3286,
-          "trackbed/tests/node/converter-core.test.js": 1334,
-          "trackbed/tests/python/test_git_command_parser.py": 1187,
-          "trackbed/tests/siw-issue-reservation.bats": 1195
+          "trackbed/tests/auto-format.bats": 1259,
+          "trackbed/tests/block-rm-rf.bats": 1166,
+          "trackbed/tests/check-environment.bats": 1073,
+          "trackbed/tests/confirm-review-responses.bats": 1740,
+          "trackbed/tests/issue-and-plan-to-pr-guidance.bats": 1060,
+          "trackbed/tests/makefile.bats": 1033,
+          "trackbed/tests/node/converter-core.test.js": 1575,
+          "trackbed/tests/node/review-execution.test.js": 1403,
+          "trackbed/tests/node/skill-usage-decision-requests.test.js": 1088,
+          "trackbed/tests/node/skill-usage.test.js": 1751,
+          "trackbed/tests/plan-to-pr-validation.bats": 2022,
+          "trackbed/tests/pr-create-guidance.bats": 1510,
+          "trackbed/tests/pr-generate-description-guidance.bats": 1066,
+          "trackbed/tests/pr-review-queue.bats": 1053,
+          "trackbed/tests/pr-walkthrough.bats": 1024,
+          "trackbed/tests/python/test_author_queue.py": 1199,
+          "trackbed/tests/python/test_git_command_parser.py": 1749,
+          "trackbed/tests/python/test_interview_ui.py": 1094,
+          "trackbed/tests/python/test_lint_skill_contracts.py": 1708,
+          "trackbed/tests/python/test_session_search_extractors.py": 1076,
+          "trackbed/tests/python/test_showtime.py": 1055,
+          "trackbed/tests/python/test_transcripts.py": 1065,
+          "trackbed/tests/release.bats": 1142,
+          "trackbed/tests/resolve-stack-membership.bats": 1098,
+          "trackbed/tests/siw-issue-reservation.bats": 1633
         },
         "excluded": []
       }

@@ -113,13 +113,16 @@ class RoundReading(unittest.TestCase):
         self.assertEqual(picks["code-step"], ["second-screen"])
         self.assertEqual(picks["friction"], 3)
         self.assertIsNone(picks["edge-order"])
-        self.assertEqual(picks["scope"]["sms"], "never")
-        self.assertEqual(sum(picks["effort"].values()), 100)
+        scope, effort = picks["scope"], picks["effort"]
+        assert scope is not None and effort is not None
+        self.assertEqual(scope["sms"], "never")
+        self.assertEqual(sum(effort.values()), 100)
 
     def test_synthesis_requires_at_least_one_paragraph(self) -> None:
         raw = minimal_round()
         del raw["synthesis"]
-        for changes in ({}, {"synthesis": None}, {"synthesis": []}):
+        cases: list[dict[str, Any]] = [{}, {"synthesis": None}, {"synthesis": []}]
+        for changes in cases:
             with self.subTest(changes=changes):
                 self.assertIn("synthesis: provide at least one paragraph", problems_of({**raw, **changes}))
 
@@ -272,7 +275,7 @@ class RoundReading(unittest.TestCase):
                 )
                 self.assertEqual(problems, [])
                 self.assertIsNotNone(checked)
-        cases: list[tuple[dict[str, Any], str]] = [
+        cases: list[tuple[Any, str]] = [
             ({"kind": "sketch", "svg": "<div>no</div>", "alt": "x"}, "one complete <svg> element with a viewBox"),
             (
                 {"kind": "sketch", "svg": svg.replace("/></svg>", "></svg>"), "alt": "x"},
@@ -317,7 +320,7 @@ class RoundReading(unittest.TestCase):
         self.assertEqual(re.findall(r"width:([\d.]+)%", html), ["100", "50", "0"])
 
     def test_evidence_chart_checks_series_alignment_and_finite_values(self) -> None:
-        chart = {
+        chart: dict[str, Any] = {
             "kind": "chart",
             "title": "Cost",
             "source": "Scenario",
@@ -348,7 +351,12 @@ class RoundReading(unittest.TestCase):
             capture = SKILL_DIR / "assets" / "ui-verification-prototype.png"
             (folder / "linked.png").symlink_to(capture)
             (folder / "document.png").write_text("<html>wrong format</html>")
-            screen = {"kind": "screenshot", "title": "Login", "source": "Local prototype", "alt": "Login form"}
+            screen: dict[str, Any] = {
+                "kind": "screenshot",
+                "title": "Login",
+                "source": "Local prototype",
+                "alt": "Login form",
+            }
             for name in (
                 "missing.png",
                 "../outside.png",
@@ -462,7 +470,8 @@ class Answers(unittest.TestCase):
             "round": round_["number"],
             "fingerprint": round_["fingerprint"],
         }
-        for invalid in (1, [], {}):
+        not_strings: tuple[object, ...] = (1, [], {})
+        for invalid in not_strings:
             with self.subTest(invalid=invalid):
                 payload["answers"] = [{"id": invalid, "status": "open"}]
                 self.assertEqual(
@@ -833,7 +842,9 @@ class Command(unittest.TestCase):
         self.assertIn("data:image/png;base64," + base64.b64encode(image.read_bytes()).decode(), html)
         self.assertEqual(html.count('class="ti-enlarge"'), 2)
         self.assertIn("Trust requires an explicit choice", html)
-        self.assertNotIn("connect-src", POLICY_RE.search(html).group(1))
+        policy = POLICY_RE.search(html)
+        assert policy is not None
+        self.assertNotIn("connect-src", policy.group(1))
         catalog = json.loads(CATALOG_RE.findall(html)[0])
         payload = {
             "format": rounds.ANSWERS_FORMAT,

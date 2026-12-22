@@ -17,7 +17,6 @@ README.md
 package-lock.json
 
 # Intentional fixtures and verbatim upstream snapshots
-*.bats
 trackbed/evals/**/fixtures/
 
 # Vendored browser asset

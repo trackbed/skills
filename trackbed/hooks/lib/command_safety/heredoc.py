@@ -64,6 +64,10 @@ class HeredocScanner:
         self._continued_frame: Optional[_ShellFrame] = None
 
     def scan(self, line: str) -> list[HeredocSpec]:
+        """Return the heredocs this command line opens, in order, and carry its open quotes and substitutions forward.
+
+        Pass the line with its newline: a trailing backslash-newline makes the next line continue the same command.
+        """
         for frame in self._frames:
             frame.start = 0
             frame.carried = True

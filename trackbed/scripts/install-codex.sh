@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+#
+# Convert the plugin and install it for Codex on this machine.
+#
+# Runs `npm install` when the converter's dependencies are missing, then writes
+# the converted plugin into the Codex home directory. Arguments go to
+# `convert-plugin.js install`.
+# Tests: trackbed/tests/convert-plugin.bats
+
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

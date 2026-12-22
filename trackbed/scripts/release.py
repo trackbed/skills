@@ -628,6 +628,11 @@ def git_commit_and_push_branch(repo_root: Path, version: str, dry_run: bool, ci_
 
 
 def main() -> int:
+    """Prepare a release and return 0 on success or a declined prompt, 1 on failure, and 2 when rollback is incomplete.
+
+    Preflight and dependency checks run before the first edit. A later failure restores the captured state. A dry
+    run changes nothing.
+    """
     parser = argparse.ArgumentParser(description="Release the trackbed plugin")
     parser.add_argument(
         "version_type",

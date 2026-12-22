@@ -186,9 +186,9 @@ The hook automatically skips:
 
 - **Binary files**: png, jpg, pdf, zip, exe, dll, woff, etc.
 - **Generated directories**: exact path components named `node_modules/`, `dist/`, `build/`, `.git/`, `vendor/`, `__pycache__/`, `coverage/`, `.cache/`, `.next/`, `.nuxt/`, or `.output/` (names such as `redist/` and `rebuild/` are not skipped)
-- **Lock files**: \*.lock, package-lock.json, pnpm-lock.yaml
-- **Source maps**: \*.map
-- **Minified files**: _.min.js, _.min.css
+- **Lock files**: `*.lock`, `package-lock.json`, `pnpm-lock.yaml`
+- **Source maps**: `*.map`
+- **Minified files**: `*.min.js`, `*.min.css`
 
 ## update-check
 
@@ -246,7 +246,7 @@ For Codex prompts, the recorder ignores everything up to the last Conductor `</s
 Records are stored outside the repository at:
 
 ```text
-~/.local/state/trackbed/skill-usage.jsonl
+${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/skill-usage.jsonl
 ```
 
 Set `TRACKBED_SKILL_USAGE_FILE` to override the path, for example in tests or when keeping separate per-platform stats.

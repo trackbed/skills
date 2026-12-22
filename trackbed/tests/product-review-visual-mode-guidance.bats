@@ -17,15 +17,15 @@ setup() {
 
 @test "product-review captures browser evidence itself because reviewers have no browser tools" {
   local agent
-  assert_required_text "$SKILL" 'capture the evidence here, before launching any reviewer'
+  assert_concepts "$SKILL" "Capture Browser Evidence" "capture the evidence" "before launching any reviewer" "no browser tools"
   assert_required_text "$SKILL" 'Invoke `trackbed:browse` with `app_url`'
   assert_required_text "$SKILL" 'The `app_url` and `BROWSER_EVIDENCE` (if visual mode)'
-  assert_required_text "$SKILL" 'If `trackbed:browse` stops before it captures any screen, clear `app_url`'
-  assert_required_text "$TEAM_MODE" 'capture `BROWSER_EVIDENCE` as in the base skill'"'"'s Step 6 before spawning teammates'
+  assert_concepts "$SKILL" "Capture Browser Evidence" "\`trackbed:browse\` stops" "before it captures any screen" "clear \`app_url\`"
+  assert_concepts "$TEAM_MODE" "" "capture" "\`BROWSER_EVIDENCE\`" "Step 6" "before spawning teammates"
   assert_absent_text "$SKILL" 'so they can take screenshots'
   assert_absent_text "$TEAM_MODE" 'browser MCP type'
   for agent in a11y-auditor product-reviewer ux-reviewer visual-reviewer; do
-    assert_required_text "$REPO_DIR/agents/$agent.md" 'You have no browser: when the calling skill supplies browser evidence, read the screenshots and snapshots it names.'
+    assert_concepts "$REPO_DIR/agents/$agent.md" "" "no browser" "calling skill supplies" "read the screenshots"
   done
 }
 

@@ -13,8 +13,9 @@ import re
 import secrets
 import subprocess
 import time
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal, TypedDict, cast
 
 from atomic_write import atomic_write
 
@@ -28,6 +29,20 @@ class StagingError(ValueError):
 
 class UnignoredSourceError(StagingError):
     """Raised when the publication workflow would commit the source document."""
+
+
+class StagingManifest(TypedDict):
+    """A run's manifest. Loading checks the schema version and that entries is a list, not each entry."""
+
+    schema_version: int
+    run_id: str
+    entries: list[object]
+
+
+class StagedRun(TypedDict):
+    dir: str
+    manifest: str
+    run_id: str
 
 
 def slugify(text: str, fallback: str) -> str:
@@ -106,7 +121,7 @@ def require_ignored_run(repo_root: Path, run_dir: Path) -> None:
         raise StagingError(f"{relative} must be ignored by Git before it can hold staged Pull Request files")
 
 
-def open_run(repo_root: Path, directory: Path, schema_version: int) -> dict[str, str]:
+def open_run(repo_root: Path, directory: Path, schema_version: int) -> StagedRun:
     """Create a run directory with an empty manifest below ``directory``."""
     ensure_excluded(repo_root)
     root = staging_root(repo_root, directory)
@@ -122,6 +137,7 @@ def open_run(repo_root: Path, directory: Path, schema_version: int) -> dict[str,
 
 
 def manifest_location(repo_root: Path, directory: Path, manifest_arg: str) -> Path:
+    """Return the manifest path after checking that it is a Git-ignored run's own file, reached through no symlink."""
     manifest = Path(manifest_arg).expanduser()
     if not manifest.is_absolute():
         raise StagingError("--manifest must be an absolute path")
@@ -140,7 +156,7 @@ def manifest_location(repo_root: Path, directory: Path, manifest_arg: str) -> Pa
     return manifest
 
 
-def load_manifest(manifest: Path, schema_version: int) -> dict[str, Any]:
+def load_manifest(manifest: Path, schema_version: int) -> StagingManifest:
     try:
         payload = json.loads(manifest.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
@@ -149,7 +165,7 @@ def load_manifest(manifest: Path, schema_version: int) -> dict[str, Any]:
         raise StagingError(f"manifest schema_version must be {schema_version}")
     if not isinstance(payload.get("entries"), list):
         raise StagingError("manifest entries must be an array")
-    return payload
+    return cast(StagingManifest, payload)
 
 
 def staged_file(repo_root: Path, manifest: Path, entry: object, index: int, pattern: re.Pattern[str]) -> Path:
@@ -163,7 +179,7 @@ def staged_file(repo_root: Path, manifest: Path, entry: object, index: int, patt
     return path
 
 
-def write_manifest(manifest: Path, payload: dict[str, Any]) -> None:
+def write_manifest(manifest: Path, payload: Mapping[str, object]) -> None:
     atomic_write(manifest, json.dumps(payload, indent=2, sort_keys=True) + "\n")
 
 
@@ -187,6 +203,7 @@ def relative_to_directory(path: Path, directory: Path) -> Path | None:
 
 
 def tracked_path(repo_root: Path, relative: Path) -> Path | None:
+    """Return the index's spelling of `relative`, which can differ in case, or None when Git does not track it."""
     # Git spells index entries literally, even when the filesystem accepts a case alias.
     result = run_git(repo_root, "ls-files", "-z", "--", f":(icase,literal){relative}")
     if result.returncode != 0:

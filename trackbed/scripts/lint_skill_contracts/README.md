@@ -23,11 +23,15 @@ in [`../lib/skill_frontmatter.py`](../lib/skill_frontmatter.py).
 | Check orchestration | `checks/__init__.py`, `checks/types.py`, `checks/registry.py`, `registry_types.py` | Check ordering, shared context, the registry's static type, or failure and warning aggregation is wrong. |
 | Text and file contracts | `checks/basic.py` | Synced text, inventory, heading order, file identity, or required-file checks are wrong. |
 | Workflow guidance contracts | `checks/base_diff_scope.py`, `checks/epilogue.py`, `checks/ui_relevance.py` | Base-diff guidance, forbidden skill epilogue sections, or UI-relevance rules and fixtures are wrong. |
-| Manifest, provenance, hook, and mechanical contracts | `checks/marker_manifest.py`, `checks/source_provenance.py`, `checks/hooks_json.py`, `checks/mechanical.py` | Source manifests, copied-source licensing or immutable origin metadata, forbidden source snapshots, hook registration, frontmatter, naming, skill line budgets, or the instruction character budget are wrong. |
+| Manifest, provenance, hook, and mechanical contracts | `checks/marker_manifest.py`, `checks/source_provenance.py`, `checks/hooks_json.py`, `checks/mechanical.py` | Source manifests, copied-source licensing or immutable origin metadata, forbidden source snapshots, hook registration, frontmatter, naming, `SKILL.md` line budgets, or the instruction character budget are wrong. |
 | Suite references | `checks/suite_references.py`, called from `checks/mechanical.py`; the scan lives in `skill_suites.py` | Derived suite coverage misses or misattributes a skill, or a `skill_contract_exceptions` entry is malformed, stale, or redundant. |
 | Routing distinctness | `checks/routing_distinctness.py` | Skill descriptions overlap too closely for auto-invocation routing, a recorded routing boundary is stale, removable, or missing its positive clause, or the nearest-pair burndown is wrong. |
 | Invocation graph | `checks/invocation_graph.py` | A skill hands off to a model-disabled skill, tells users to run a hidden skill, or an invocation-graph allowlist entry is stale or malformed. |
 | Shell block baseline | `checks/shell_blocks.py`, `../../config/shell-block-baseline.json` | A skill or shared Markdown file gains a fence tagged `bash`, `sh`, `shell`, or `zsh`, the per-file count is wrong, or the baseline needs lowering after blocks move into helper scripts. |
+| Decision reviews | `checks/decision_reviews.py` | A proposed decision record is past its `Decision review` date, or the date cannot be read. |
+| Import boundaries | `checks/import_boundaries.py` | A skill's Python, Bash, or Node script loads code from another skill or from outside the shared library. |
+| Function docs | `checks/function_docs.py` | A production Python function of 60 lines or more has no docstring. |
+| File sizes | `checks/file_sizes.py`, called from `checks/mechanical.py` | A source or test file passes its size limit, or a `file_line_budgets` entry in the registry is malformed or stale. |
 | README synchronization | `readme.py`, `readme_summaries.py`, `checks/readme_sync.py` | Skill, agent, or hook reference rows drift from their source metadata or registry summaries, or generated component-reference output is wrong. |
 | README prose | `checks/readme_prose.py` | The long-paragraph burndown misses or misreports a README paragraph or list item. |
 | Compact component catalog | `catalog.py`, `checks/component_catalog.py` | The generated JSON component index drifts, omits a component, or emits a path that does not exist. |
@@ -42,8 +46,9 @@ Functions that take the registry directly annotate it, and check modules get it
 typed through `LintContext`. Both commands use `io.load_registry`, which checks
 the outer JSON object. Each section is typed as `object` until its reader
 checks the shape. The README sync readers share `component_sync_config` and
-`sync_relative_path` with the catalog generator. The separate `.schema` field
-remains a raw dictionary.
+`sync_relative_path` with the catalog generator. The separate `.schema` field is
+the `ContractSchema` TypedDict from `schema.py`, whose sections stay `object`
+until the readers in that module narrow them.
 
 In `checks/basic.py`, text-contract normalization yields
 immutable `TextContract` and `TextContractInventory` records from `checks/types.py`.
@@ -104,19 +109,24 @@ python3 trackbed/scripts/lint-skill-contracts.py
 ```
 
 Full runs compare all qualifying warnings with the reviewed
-[warning snapshot](../../config/contract-warning-baseline.json). The summary
-names new and worsened warnings before the original CI annotations. It compares
-line counts, character counts, shell block counts and routing scores by rule
-and subject. README paragraphs match by length within a file because line
-numbers shift. Other messages match verbatim. Display limits apply only to
-the original annotations. The comparison includes entries beyond those limits
-so shortening a list cannot turn an existing warning into a new one. If lint fails, a check may have skipped inputs. A failed run or a
-missing or invalid snapshot disables comparison and shows every warning
-without display limits. Single-skill runs skip comparison.
+[warning snapshot](../../config/contract-warning-baseline.json). They list only
+the new and worsened ones and count the rest. `--all-warnings` lists every
+warning. The comparison uses line counts, character counts, shell block counts,
+and routing scores by rule and subject. README paragraphs match by length within
+a file because line numbers shift. Other messages match verbatim.
+
+A missing or invalid snapshot disables the comparison, so the run lists every
+warning. When a check fails it may have skipped inputs, so a failed run does not
+count resolved warnings. Single-skill runs skip the comparison.
 
 The snapshot is a sorted JSON array of warning messages without the
 `::warning::` prefix. Update entries only after reviewing the change in debt.
-The snapshot has no effect on rule thresholds, file allowances or exit status.
+The snapshot has no effect on rule thresholds, file allowances, or exit status.
+
+A file budget in `file_line_budgets` can fail the run. Its `baseline` records the
+length a reviewer accepted for each large file, and a file that grows more than
+`growth_allowance` lines past it fails. Split the file, or raise its baseline and
+say in the Pull Request why the file should stay whole.
 
 `--skill <path>` runs only the per-file `SKILL.md` checks from
 `checks/mechanical.py` (frontmatter fields and types, description length, line
@@ -131,4 +141,12 @@ Test sources:
 - [`../../tests/python/test_lint_routing_distinctness.py`](../../tests/python/test_lint_routing_distinctness.py)
 - [`../../tests/python/test_lint_invocation_graph.py`](../../tests/python/test_lint_invocation_graph.py)
 - [`../../tests/python/test_lint_shell_blocks.py`](../../tests/python/test_lint_shell_blocks.py)
-- [`../../tests/lint-skill-contracts.bats`](../../tests/lint-skill-contracts.bats)
+- [`../../tests/python/test_lint_decision_reviews.py`](../../tests/python/test_lint_decision_reviews.py)
+- [`../../tests/python/test_lint_import_boundaries.py`](../../tests/python/test_lint_import_boundaries.py)
+- [`../../tests/python/test_lint_function_docs.py`](../../tests/python/test_lint_function_docs.py)
+- [`../../tests/lint-skill-contracts-mechanical.bats`](../../tests/lint-skill-contracts-mechanical.bats)
+- [`../../tests/lint-skill-contracts-readme.bats`](../../tests/lint-skill-contracts-readme.bats)
+- [`../../tests/lint-skill-contracts-registry.bats`](../../tests/lint-skill-contracts-registry.bats)
+- [`../../tests/lint-skill-contracts-repository.bats`](../../tests/lint-skill-contracts-repository.bats)
+- [`../../tests/lint-skill-contracts-routing.bats`](../../tests/lint-skill-contracts-routing.bats)
+- [`../../tests/lint-skill-contracts-text.bats`](../../tests/lint-skill-contracts-text.bats)

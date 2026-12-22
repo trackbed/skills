@@ -1,4 +1,11 @@
 # shellcheck shell=sh
+#
+# Classify the lines of the SIW overview and log, so that issue records and the
+# rest of each file can be hashed separately, and store the hashes from before a
+# publication as its baseline.
+#
+# Sourced by ../siw-issue-reservation.sh, whose header holds the locking and
+# recovery contract. Tests: trackbed/tests/siw-issue-reservation.bats
 
 # Both hash remainder and issue records use this classification. Emit source
 # lines unchanged, in source order, including repeated issue IDs in log entries.

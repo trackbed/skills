@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
+from ..io import JsonObject
 from ..skill_suites import apply_exceptions, parse_exceptions, scan_suites
 from .types import CheckResult
 
 
 def check_suite_references(
-    root: Path, inventory: dict[str, Any], discovered: set[str]
+    root: Path, inventory: JsonObject, discovered: set[str]
 ) -> tuple[CheckResult, dict[str, set[str]]]:
     """Check the coverage exceptions and return the derived suite-to-skills coverage."""
     result = CheckResult()

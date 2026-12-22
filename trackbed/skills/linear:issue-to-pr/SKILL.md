@@ -14,7 +14,7 @@ permissions:
 
 Orchestrate the established Linear implementation, shared review-convergence, and Pull Request skills as one resumable workflow. Keep each delegated skill's safety and rollback contract intact; this skill owns Linear intent, sequencing, and shipping handoffs.
 
-The subprocess helpers use `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py` for bounded, noninteractive execution. The preflight uses `${CLAUDE_PLUGIN_ROOT}/scripts/lib/git_operations.py` to check for unfinished Git operations.
+The subprocess helpers use `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_process.py` for bounded, noninteractive execution. The preflight uses `${CLAUDE_PLUGIN_ROOT}/scripts/lib/command_gates.py` to stop on failed commands and report the result, and `${CLAUDE_PLUGIN_ROOT}/scripts/lib/git_operations.py` to check for unfinished Git operations.
 
 ## Workflow Contract
 

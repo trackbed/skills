@@ -24,6 +24,7 @@ VISUAL_HEADER = "# Visual report pages written beside the reports and plans abov
 
 
 def render(catalog: Path) -> bytes:
+    """Render the protected basenames. Raises ValueError for a duplicate id, path, or pattern."""
     artifacts = json.loads(catalog.read_text(encoding="utf-8"))["artifacts"]
     ids: set[str] = set()
     paths: set[str] = set()

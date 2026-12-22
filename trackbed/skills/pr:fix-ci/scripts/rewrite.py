@@ -10,8 +10,9 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
@@ -29,6 +30,25 @@ class Stop(ValueError):
     def __init__(self, message: str, detail: str = "") -> None:
         super().__init__(message)
         self.detail = detail
+
+
+class Lease(TypedDict):
+    """The remote branch tip observed before the rewrite; the push succeeds only while the branch is still at `oid`."""
+
+    endpoint: str
+    ref: str
+    oid: str
+
+
+class RewriteState(TypedDict):
+    """The snapshot `prepare` writes once. `lease` is None exactly when `stack_state` names a stack's own snapshot."""
+
+    worktree: str
+    branch: str
+    base: str
+    mode: str
+    lease: Lease | None
+    stack_state: str | None
 
 
 def command(*args: str, message: str = "", timeout: int | None = None, **env: str) -> str:
@@ -50,7 +70,7 @@ def branch() -> str:
     return command("git", "branch", "--show-current").strip()
 
 
-def capture_lease(name: str) -> dict[str, str]:
+def capture_lease(name: str) -> Lease:
     ref = f"refs/heads/{name}"
     endpoint = command("git", "remote", "get-url", "--push", "origin").rstrip("\n")
     observed = command(
@@ -85,7 +105,7 @@ def commits(base: str) -> list[tuple[str, str]]:
     return list(zip(fields[::2], fields[1::2]))
 
 
-def prepare(args: argparse.Namespace) -> dict[str, Any]:
+def prepare(args: argparse.Namespace) -> dict[str, object]:
     if args.state.exists():
         raise Stop("The rewrite snapshot already exists; keep its original lease.")
     name = branch()
@@ -115,7 +135,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         f"refs/remotes/origin/{base}",
         message="Pull Request target ref is missing; re-run base detection or fetch origin before retrying.",
     ).strip()
-    state = {
+    state: RewriteState = {
         "worktree": os.getcwd(),
         "branch": name,
         "base": base_oid,
@@ -123,7 +143,7 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         "lease": lease,
         "stack_state": str(args.stack_state) if args.stack_state else None,
     }
-    result: dict[str, Any] = {"base": base, "state": str(args.state)}
+    result: dict[str, object] = {"base": base, "state": str(args.state)}
     if args.mode == "consolidation":
         result["fix_commits"] = [
             {"oid": oid, "subject": subject} for oid, subject in commits(base_oid) if subject.startswith(FIX_PREFIX)
@@ -184,8 +204,8 @@ def fixup(base: str, orphan_message: str) -> dict[str, str]:
         abort_rebase(error)
         return {
             "status": "fallback",
-            "message": "Autosquash rebase failed due to conflicts. Falling back to regular commit mode for this iteration. "
-            "The fixup commits remain on the branch and can be manually squashed later.",
+            "message": "Autosquash rebase failed due to conflicts. Falling back to regular commit mode for this "
+            "iteration. The fixup commits remain on the branch and can be manually squashed later.",
         }
     return {"head": command("git", "rev-parse", "HEAD").strip()}
 
@@ -238,13 +258,15 @@ def consolidate(base: str, interactive: bool) -> dict[str, list[str]]:
     return {"history": command("git", "log", f"{base}..HEAD", "--oneline").splitlines()}
 
 
-def publish(state: dict[str, Any]) -> dict[str, str]:
+def publish(state: RewriteState) -> dict[str, str]:
     if state["stack_state"]:
         require_no_git_operation()
         command("gh", "stack", "rebase", "--upstack", "--no-trunk")
         command(sys.executable, str(STACK_PUBLISHER), "publish", "--state", state["stack_state"])
     else:
         lease = state["lease"]
+        if lease is None:
+            raise Stop("The rewrite snapshot has no lease; stop without pushing.")
         ref = lease["ref"]
         command(
             "git",
@@ -262,10 +284,10 @@ def publish(state: dict[str, Any]) -> dict[str, str]:
     return {"head": command("git", "rev-parse", "HEAD").strip()}
 
 
-def run(args: argparse.Namespace) -> dict[str, Any]:
+def run(args: argparse.Namespace) -> Mapping[str, object]:
     if args.action == "prepare":
         return prepare(args)
-    state = json.loads(args.state.read_text(encoding="utf-8"))
+    state: RewriteState = json.loads(args.state.read_text(encoding="utf-8"))
     if state["worktree"] != os.getcwd() or state["branch"] != branch():
         raise Stop("The current worktree or branch differs from the rewrite snapshot; stop.")
     if args.action == "publish":
@@ -292,6 +314,7 @@ def main() -> int:
         elif action == "consolidation":
             step.add_argument("--interactive", action="store_true")
     args = parser.parse_args()
+    result: dict[str, object]
     try:
         args.state = args.state.resolve()
         if getattr(args, "stack_state", None):

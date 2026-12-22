@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+#
+# Compare a SkillOpt candidate with the shipped skill: diff, eval scores, report.
+#
+# Writes only below .context/skillopt-runs/ and never applies the candidate.
+# Tests: trackbed/tests/skillopt-candidate-review.bats
+
 set -euo pipefail
 
 usage() {

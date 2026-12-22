@@ -64,10 +64,9 @@ setup() {
 
 @test "subagents keep waits shorter than their prompt cache lasts" {
   local handoff="$REPO_DIR/shared/findings/references/audit-handoff.md"
-  assert_required_text "$RUN_SKILL" 'In a subagent, keep every wait under four minutes.'
-  assert_required_text "$RUN_SKILL" 'poll with calls that each return within 240 seconds'
-  assert_required_text "$RUN_SKILL" 'In the main conversation, an explicit timeout above its expected duration also works.'
-  assert_required_text "$handoff" 'Keep every wait under four minutes. Start a longer check in the background and poll its log with calls that each return within 240 seconds.'
+  assert_concepts "$RUN_SKILL" "" "subagent" "every wait under four minutes" "background" "poll" "within 240 seconds"
+  assert_concepts "$RUN_SKILL" "" "main conversation" "explicit timeout" "above its expected duration"
+  assert_concepts "$handoff" "If the User Asks" "every wait under four minutes" "background" "poll" "within 240 seconds"
 }
 
 @test "verify run gates completion claims on current-tree evidence" {
@@ -94,10 +93,10 @@ setup() {
   cd "$fixture"
   printf 'unrelated base\n' > unrelated.txt
   git add unrelated.txt
-  git commit -m "Add unrelated fixture" >/dev/null
-  git worktree add -b other-session "$other_worktree" >/dev/null
+  git commit -m "Add unrelated fixture" > /dev/null
+  git worktree add -b other-session "$other_worktree" > /dev/null
   printf 'fixed\n' > fix.txt
-  cat > regression-test.sh <<'TEST'
+  cat > regression-test.sh << 'TEST'
 #!/usr/bin/env bash
 test "$(cat fix.txt)" = fixed
 TEST

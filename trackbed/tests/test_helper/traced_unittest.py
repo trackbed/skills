@@ -1,32 +1,24 @@
-"""Run one unittest discovery root and accumulate its trace counts."""
+"""Run one unittest discovery under `trace` and save its line counts."""
 
 import argparse
 import os
+import pickle
 import sysconfig
 import trace
 import unittest
-from pathlib import Path
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--counts", type=Path, required=True)
-    parser.add_argument("--coverdir", required=True)
+    parser.add_argument("--counts", required=True, help="file that receives the pickled line counts")
     parser.add_argument("--pattern", required=True)
-    parser.add_argument("--summary", action="store_true")
     parser.add_argument("test_dir")
     args = parser.parse_args()
 
     stdlib = {sysconfig.get_path(name) for name in ("stdlib", "platstdlib")}
     # Trace can see resolved paths even when sysconfig returns symlinks.
     ignoredirs = sorted(stdlib | {os.path.realpath(path) for path in stdlib})
-    tracer = trace.Trace(
-        count=1,
-        trace=0,
-        ignoredirs=ignoredirs,
-        infile=str(args.counts) if args.counts.exists() else None,
-        outfile=str(args.counts),
-    )
+    tracer = trace.Trace(count=1, trace=0, ignoredirs=ignoredirs)
     argv = ["unittest", "discover", "-s", args.test_dir, "-p", args.pattern]
     # runctx traces worker threads. Handle unittest's exit outside the trace CLI.
     try:
@@ -34,7 +26,11 @@ def main() -> int:
     except SystemExit as status:
         if status.code:
             raise
-    tracer.results().write_results(show_missing=args.summary, summary=args.summary, coverdir=args.coverdir)
+    results = tracer.results()
+    # The format trace.CoverageResults(infile=...) reads. write_results would also write source listings,
+    # which only the merged report needs.
+    with open(args.counts, "wb") as output:
+        pickle.dump((results.counts, results.calledfuncs, results.callers), output)
     return 0
 
 

@@ -8,7 +8,7 @@ setup() {
 }
 
 @test "review model policy defines the requested provider ladders and floors" {
-  run python3 - "$POLICY" <<'PY'
+  run python3 - "$POLICY" << 'PY'
 import pathlib
 import sys
 
@@ -39,7 +39,7 @@ PY
 }
 
 @test "subagent model override is advertised and parsed before review routing" {
-  run python3 - "$ROOT" <<'PY'
+  run python3 - "$ROOT" << 'PY'
 from pathlib import Path
 import sys
 
@@ -104,7 +104,7 @@ PY
   [[ "$policy" == *'a role never steps down twice'* ]] || false
   [[ "$policy" == *'any agent that edits files, commits, or applies fixes'* ]] || false
   [[ "$policy" == *'explicit different-provider or cross-model modes'* ]] || false
-  run python3 - "$POLICY" <<'PY'
+  run python3 - "$POLICY" << 'PY'
 from pathlib import Path
 import re
 import sys
@@ -188,6 +188,9 @@ PY
   consumers=$(cd "$ROOT" && grep -rlF "shared/pr-review/references/model-selection.md" skills --include='*.md' | cut -d/ -f2 | sort -u)
   [ -n "$consumers" ]
   for consumer in $consumers; do
-    grep -qF "id: anthropic-claude-code-subagents" "$ROOT/skills/$consumer/references/sources.yaml" || { echo "$consumer does not declare the subagent docs"; return 1; }
+    grep -qF "id: anthropic-claude-code-subagents" "$ROOT/skills/$consumer/references/sources.yaml" || {
+      echo "$consumer does not declare the subagent docs"
+      return 1
+    }
   done
 }

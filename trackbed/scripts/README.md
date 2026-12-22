@@ -7,7 +7,7 @@ This folder holds two kinds of top-level files:
 
 Claude Code installs the whole `trackbed/` folder, so both kinds reach Claude Code users. The Codex converter copies only the runtime helpers. The [Codex runtime manifest](convert-plugin/codex-runtime.json) defines which scripts ship.
 
-Test paths below are relative to `trackbed/`. Run one with the matching `make -C trackbed test-*-file` target from the [code map](../docs/code-map.md#test-entry-points).
+Paths below are relative to `trackbed/`, and script names to this folder. Run one with the matching `make -C trackbed test-*-file` target from the [code map](../docs/code-map.md#test-entry-points).
 
 ## Runtime Helpers
 
@@ -52,15 +52,16 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 | File | Main users | Closest test |
 | --- | --- | --- |
 | `benchmark-hook-overhead.sh` | Contributors measuring hook latency ([development guide](../docs/development.md)) | `tests/benchmark-hook-overhead.bats` |
-| `bootstrap-dev.sh` | `make bootstrap-check` and `make bootstrap-install` | `tests/bootstrap-dev.bats` |
-| `changed-tests.py` | `make test-changed`, selecting suites for changed files, and `make format` / `make format-check`, listing paths for each formatter | `tests/python/test_changed_tests.py`, `tests/makefile.bats` |
+| `bootstrap-dev.sh` | `make bootstrap-check` and `make bootstrap-install`, and the project Claude Code `SessionStart` hook, which reports missing tools with `--session-note` | `tests/bootstrap-dev.bats` |
+| `changed-tests.py` | `make test-changed`, selecting suites for changed files, `make suites-for`, listing the suites of one file, and `make format` / `make format-check`, listing paths for each formatter | `tests/python/test_changed_tests.py`, `tests/makefile.bats` |
 | `changelog.py` | `release.py` | `tests/python/test_changelog.py` |
 | `check-doc-citations.py` | The Python test suite, checking `path:line` citations in maintainer guides | `tests/python/test_doc_citations.py` |
+| `check-external-links.py` | The weekly `docs-links.yml` workflow, reporting dead external links in the README and the guides | `tests/python/test_external_links.py` |
 | `check-installed-resources.js` | `make installed-resources` and `make pre-commit` | `tests/skill-resource-references.bats` |
 | `check-skill-edit.sh` | The project Claude Code `PostToolUse` hook in `.claude/settings.json`, checking skill edits under `skills/` | `tests/check-skill-edit.bats` |
 | `convert-plugin.js` | Codex conversion entry point for `install-codex.sh`, the `setup` checkout instructions, and CI | `tests/convert-plugin.bats` |
 | `coverage-gate.py` | The `make coverage` targets, which check the coverage inventory and per-file floors | `tests/python/test_coverage_gate.py` |
-| `generate-component-reference.py` | Contributors regenerating `docs/component-catalog.json` after component changes | `tests/lint-skill-contracts.bats` |
+| `generate-component-reference.py` | Contributors regenerating `docs/component-catalog.json` after component changes | `tests/lint-skill-contracts-readme.bats` |
 | `generate-frontmatter-manifest.py` | `make skill-contracts`, contributors regenerating `docs/frontmatter-manifest.json` after frontmatter changes, and the converter when that manifest is missing or stale | `tests/python/test_component_metadata.py` |
 | `generate-protected-artifacts.py` | `make skill-contracts` and contributors updating protected patterns in `shared/workflow-artifacts/references/workflow-artifacts.json` | `tests/python/test_generate_protected_artifacts.py` |
 | `install-codex.sh` | Codex checkout installs and the installer CI workflow | `tests/convert-plugin.bats` |
@@ -70,7 +71,7 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 | `run-skillspector.sh` | `make skill-security`, `make skill-security-changed`, and the semantic variants | `tests/skillspector-runner.bats` |
 | `skill-eval-compare.js` | `make skill-eval-compare` | `tests/node/skill-eval-compare.test.js` |
 | `summarize-semantic-scan.py` | The semantic SkillSpector CI workflow | `tests/python/test_summarize_semantic_scan.py` |
-| `synced-contracts.yaml` | Data, not code: the contract registry read by `lint-skill-contracts.py` and the documentation site | `tests/lint-skill-contracts.bats` |
+| `synced-contracts.yaml` | Data, not code: the contract registry read by `lint-skill-contracts.py` and the documentation site | `tests/lint-skill-contracts-registry.bats` |
 
 ## Subfolders
 
@@ -88,9 +89,11 @@ The reservation helper loads `siw-issue-reservation/inputs.sh` for validation an
 
 ## Adding a Script
 
+Name a command with hyphens, such as `pr-watch.py`, and a module that other Python files import with underscores, such as `plan_text.py`, because Python cannot import a name with a hyphen. A command that other files also import needs underscores too, so an underscore name alone does not rule out an entry point: look for `if __name__ == "__main__"` or for the row in the tables above.
+
 1. Register the file in the coverage inventory, [`config/coverage-production-sources.json`](../config/coverage-production-sources.json): under `javascript.measured` or `python.measured` when the native coverage report includes it, otherwise under that language's `contract_only` with the top-level Bats suites that cover it, as the [development guide](../docs/development.md) describes. Shell scripts always use `shell.contract_only`.
 2. For a runtime helper, add a file entry to [`convert-plugin/codex-runtime.json`](convert-plugin/codex-runtime.json). Set `"executable": true` for a script that callers run directly. A single directory entry covers its files, so add individual files only outside listed directories. Update the manifest when moving or deleting a listed source. A missing source fails the build.
 3. In shipped JavaScript, require only Node core modules and files inside the plugin: the converted plugin installs no npm dependencies.
-4. Add every new JavaScript file to the `include` list in [`jsconfig.json`](../jsconfig.json) so `make lint` type-checks it and applies the type-aware ESLint rules in [`eslint.config.mjs`](../eslint.config.mjs).
+4. `make lint` type-checks every JavaScript file and applies the type-aware ESLint rules in [`eslint.config.mjs`](../eslint.config.mjs). Do not add a new file to the `exclude` list in [`jsconfig.json`](../jsconfig.json); that list is for browser assets, which have their own type-check pass, and eval fixtures.
 
 Then add a row to the matching table above and to the [code map](../docs/code-map.md), and name the `${CLAUDE_PLUGIN_ROOT}/scripts/...` path in the body of every `SKILL.md` that runs it.

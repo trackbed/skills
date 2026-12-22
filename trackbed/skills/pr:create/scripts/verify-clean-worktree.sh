@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+#
+# Check that the working tree holds no uncommitted work, including edits hidden
+# by an assume-unchanged or skip-worktree flag, which `git status` leaves out.
+#
+# Read-only. --allow-visible checks only for the hidden edits. Exits 1 when the
+# tree is not clean and 2 on a usage error.
+# Tests: trackbed/tests/pr-create-guidance.bats
 
 set -euo pipefail
 

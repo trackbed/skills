@@ -34,7 +34,14 @@ from typing import TypedDict
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
 from json_values import JsonObject, as_object, as_str  # noqa: E402
-from pr_checks import PR_URL_RE, CheckResult, bucket_state, conclusion_bucket, read_checks, summarize_states  # noqa: E402
+from pr_checks import (  # noqa: E402
+    PR_URL_RE,
+    CiCheckResult,
+    bucket_state,
+    conclusion_bucket,
+    read_checks,
+    summarize_states,
+)
 from review_process import run, tail  # noqa: E402
 from review_threads import classify_thread, read_review_threads  # noqa: E402
 
@@ -45,7 +52,9 @@ PR_FIELDS = "number,url,state,isDraft,baseRefName,headRefName,headRefOid,author"
 OID_RE = review_process.object_id_pattern()
 
 
-class PullRequest(TypedDict):
+class ShapePullRequest(TypedDict):
+    """The open Pull Request of the current branch; `host`, `owner`, and `name` are left out of the output."""
+
     number: int
     url: str
     state: str
@@ -73,7 +82,7 @@ is_ancestor = partial(review_process.is_ancestor, timeout=LOCAL_TIMEOUT)
 valid_branch = partial(review_process.valid_branch, timeout=LOCAL_TIMEOUT)
 
 
-def pull_request() -> PullRequest:
+def pull_request() -> ShapePullRequest:
     """The open Pull Request for the current branch, with the repository parsed from its URL."""
     result = run(["gh", "pr", "view", "--json", PR_FIELDS], LOCAL_TIMEOUT)
     if result.returncode != 0:
@@ -148,7 +157,7 @@ def base_state(base: str) -> BaseState:
 def checks_state() -> JsonObject:
     rows = read_checks(timeout=LOCAL_TIMEOUT, error=ShapeError)
     counts = {"pass": 0, "skipping": 0, "fail": 0, "cancel": 0, "pending": 0}
-    states: set[CheckResult] = set()
+    states: set[CiCheckResult] = set()
     failing: list[JsonObject] = []
     pending: list[JsonObject] = []
     for row in rows:

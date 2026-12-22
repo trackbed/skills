@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import re
-from typing import List, Tuple
 
 from transcripts import shell_segments
 
@@ -59,9 +58,9 @@ VALUE_OPTIONS = frozenset("-C -F -f --cwd --dir --directory --file --filter --ma
 CHECK_TARGET = re.compile(r"(?:^|[-:_./])(?:build|check|ci|lint|test|tests|typecheck|type-check|verify)(?:$|[-:_.])")
 
 
-def command_segments(command: str) -> List[List[str]]:
+def command_segments(command: str) -> list[list[str]]:
     """Remove environment assignments and wrappers from shell segments."""
-    segments: List[List[str]] = []
+    segments: list[list[str]] = []
     for words in shell_segments(command, include_redirections=False):
         while words and ENV_ASSIGNMENT.match(words[0]):
             words.pop(0)
@@ -82,9 +81,9 @@ def command_segments(command: str) -> List[List[str]]:
     return segments
 
 
-def positional_args(args: List[str]) -> List[str]:
+def positional_args(args: list[str]) -> list[str]:
     """Arguments that are neither options nor the values of options that take one."""
-    positional: List[str] = []
+    positional: list[str] = []
     skip = False
     for arg in args:
         if skip:
@@ -96,7 +95,8 @@ def positional_args(args: List[str]) -> List[str]:
     return positional
 
 
-def is_check(argv: List[str]) -> bool:
+def is_check(argv: list[str]) -> bool:
+    """Whether a command tests, lints, type-checks, or builds; a package manager's `ci` install does not count."""
     program = argv[0]
     targets = positional_args(argv[1:])
     if program in CHECK_PROGRAMS:
@@ -110,7 +110,7 @@ def is_check(argv: List[str]) -> bool:
     return False
 
 
-def classify_command(command: str) -> Tuple[bool, str]:
+def classify_command(command: str) -> tuple[bool, str]:
     """Return whether a command runs a check and which program produced its output."""
     segments = command_segments(command)
     producer = next((argv[0] for argv in segments if argv[0] not in NAVIGATION_PROGRAMS), "")
@@ -121,6 +121,7 @@ def classify_command(command: str) -> Tuple[bool, str]:
 
 
 def is_nudge(body: str) -> bool:
+    """Whether a prompt only tells the agent to go on: up to five approval words, or a few symbols."""
     words = re.findall(r"[a-z']+", body.lower())
     if not words:
         return 0 < len(body) <= 4
@@ -128,6 +129,7 @@ def is_nudge(body: str) -> bool:
 
 
 def is_correction(body: str) -> bool:
+    """Whether a prompt opens by rejecting or redirecting the agent's work."""
     return CORRECTION.match(body.lower()) is not None
 
 

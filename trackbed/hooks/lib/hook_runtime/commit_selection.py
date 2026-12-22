@@ -138,6 +138,10 @@ class CommitInspection:
         )
 
     def guard_content_filters(self, workspace: Path) -> None:
+        """Block when a selected path uses a clean or process filter: Git would run it as a repository-defined command.
+
+        Also overrides the configured filters for every later Git call of this inspection.
+        """
         error = "Unable to inspect the content filters configured for the selected paths."
         config = self.git("config", "-z", "--name-only", "--get-regexp", r"^filter\..*\.(clean|process)$")
         if config.returncode == 1:
@@ -186,6 +190,12 @@ class CommitInspection:
                     raise BlockCommand(FILTER_SELECTION_REASON)
 
     def write_effective_paths(self, workspace: Path, output: BinaryIO) -> None:
+        """Write the NUL-delimited paths this commit would change to `output`, leaving the repository unchanged.
+
+        Index commits are read with a cached diff. Other selections are staged again in `workspace`, with a copied
+        index and a private object store. Raises BlockCommand when a step fails or when a Git prefix alters config or
+        attributes, because the paths would then be unknown.
+        """
         if self.mode == "index" and not self.steps:
             self.read_git(
                 "Unable to read the already staged commit content.",

@@ -78,6 +78,7 @@ def is_lockfile(name: str) -> bool:
 
 
 def classify_kind(path: str, policy: Policy) -> str:
+    """Return lockfile, generated, docs, test, or code. The order matters: the first rule that matches wins."""
     pure = PurePosixPath(path)
     name = pure.name
     lower = name.lower()
@@ -133,6 +134,7 @@ def code_path_signals(path: str) -> list[str]:
 
 
 def load_policy(root: str, rev: str) -> Policy:
+    """Read the policy at `rev`. A missing file is `absent` and a malformed one `invalid`; neither raises."""
     policy = Policy(rev=rev)
     listing = git(root, "ls-tree", "-z", "--full-tree", rev, "--", POLICY_PATH)
     if not listing:

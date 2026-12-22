@@ -157,6 +157,11 @@ class _CommitOptions:
 
 
 def _scan_commit_options(args: list[str]) -> _CommitOptions | str:
+    """Collect what the `git commit` arguments select, or return the reason they cannot be modeled.
+
+    An unknown long option is refused rather than skipped: if it took a value, that value would be misread
+    as a pathspec.
+    """
     options = _CommitOptions()
     after_separator = False
     idx = 0
@@ -392,6 +397,13 @@ def parse_commit_contexts(
     depth: int = 0,
     include_adds: bool = False,
 ) -> list[CommitContext]:
+    """Return every commit in the command, including those in inline shell commands and substitutions.
+
+    Environment changes reach the next segment only across `ENV_PERSISTING_CONTROL_TOKENS`. A commit that
+    follows a `git add` carries it in `staging_steps`, or a `selection_error` when the add cannot be replayed.
+    `include_adds` also returns each add as its own context, so an outer command can match it to a later commit.
+    Raises ParseError for syntax it cannot read and for nesting deeper than 4.
+    """
     # Cap recursion so pathological nesting can't hit Python's stack limit
     # and convert a ValueError into an uncaught RecursionError (which would
     # exit the interpreter non-zero and the shell would fail open).
@@ -615,6 +627,12 @@ def parse_commit_segment(
     shell_git_vars: list[str],
     depth: int = 0,
 ) -> CommitSegmentResult:
+    """Model one command between control operators: its commit or add, and the environment it leaves behind.
+
+    A leading `(` runs the command in a subshell, so its environment changes do not persist. A command that is
+    not git, a shell, `export`, or `unset` yields no context. Raises ParseError for alias definitions and for
+    git global options whose argument count is unknown.
+    """
     idx = 0
     replay_env = _ReplayEnvironment(git_env, shell_git_vars)
     shell_env_persists = True

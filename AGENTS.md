@@ -29,6 +29,7 @@ Edit shipped components in the canonical plugin source under `trackbed/`. Instal
 
 ## Documentation and Verification
 
+- **ALWAYS** find a file's tests with `make -C trackbed suites-for FILE=<path>`, because many suites are not named after their source. Iterate with `make -C trackbed test-changed` and `make -C trackbed lint`. Before a Pull Request run `make -C trackbed pr-verify BATS_JOBS=8` in the background, because it outlasts most command timeouts.
 - **ALWAYS** update the [public README and linked guides](trackbed/docs/decisions/2026-10-28-readme-entry-point.md) at their sources. For site placement and shipped user-invocable skills' usage guides, follow the [site guide](site/README.md).
 - **ALWAYS** follow the [source and licensing rules](CONTRIBUTING.md#external-sources-and-rights) when using third-party material.
 - **ALWAYS** regenerate the frontmatter manifest after changing skill or agent frontmatter with `python3 trackbed/scripts/generate-frontmatter-manifest.py --write`. Regenerate the component reference after changing a skill, agent, or hook with `python3 trackbed/scripts/generate-component-reference.py --write`, after refreshing the manifest if needed.

@@ -93,6 +93,7 @@ test("accepts a skill without flags only without an Options table", () => {
 });
 
 test("rejects a guide that does not match its skill", () => {
+  /** @param {Parameters<typeof guide>[0]} changes @param {RegExp} pattern */
   const failure = (changes, pattern) =>
     assert.throws(() => readUsage(guide(changes), skill), pattern);
 

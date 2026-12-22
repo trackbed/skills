@@ -68,14 +68,14 @@ UNTRACKED_RE = re.compile(r'current branch "[^"]*" is not part of a stack')
 PR_FIELDS = "number,url,headRefName,headRefOid,baseRefName,isCrossRepository"
 
 
-class PullRequest(TypedDict):
+class StackPullRequest(TypedDict):
     number: int
     url: str | None
     head: str
     base: str
 
 
-class ListedPullRequest(PullRequest):
+class ListedPullRequest(StackPullRequest):
     oid: str | None
 
 
@@ -170,13 +170,13 @@ def open_pull_requests(*, head: str = "", base: str = "", unique_head: bool = Fa
     return pulls
 
 
-def detached_pull_request(head_oid: str) -> PullRequest | None:
+def detached_pull_request(head_oid: str) -> StackPullRequest | None:
     """The open same-repository Pull Request whose head commit is `head_oid`."""
     what = "the Pull Request for the detached HEAD commit"
     data = gh_json("api", f"repos/{{owner}}/{{repo}}/commits/{head_oid}/pulls", what=what)
     if not isinstance(data, list):
         raise Unknown(f"could not parse {what}: expected a list")
-    matches: list[PullRequest] = []
+    matches: list[StackPullRequest] = []
     for item in data:
         if not isinstance(item, dict) or item.get("state") != "open":
             continue
@@ -341,6 +341,7 @@ def trunk_like() -> set[str]:
 
 
 def walk_up(head: str, notes: list[str]) -> list[Layer]:
+    """Return the layers above `head`, nearest first. Where several target one branch, list them all and stop."""
     above: list[Layer] = []
     seen, branch = {head}, head
     while True:
@@ -363,7 +364,8 @@ def walk_up(head: str, notes: list[str]) -> list[Layer]:
         branch = child["head"]
 
 
-def walk_down(own_pr: PullRequest, notes: list[str]) -> tuple[list[Layer], str | None]:
+def walk_down(own_pr: StackPullRequest, notes: list[str]) -> tuple[list[Layer], str | None]:
+    """Return the layers below, lowest first, and the trunk, or None when the walk stopped before reaching it."""
     trunks = trunk_like()
     below: list[Layer] = []
     seen, base = {own_pr["head"]}, own_pr["base"]
@@ -385,7 +387,7 @@ def walk_down(own_pr: PullRequest, notes: list[str]) -> tuple[list[Layer], str |
         base = parents[0]["base"]
 
 
-def pull_request_context(head: str, own_pr: PullRequest | None, notes: list[str]) -> JsonObject:
+def pull_request_context(head: str, own_pr: StackPullRequest | None, notes: list[str]) -> JsonObject:
     above = walk_up(head, notes)
     below, trunk = walk_down(own_pr, notes) if own_pr else ([], None)
     return result(

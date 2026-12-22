@@ -10,13 +10,13 @@ import shutil
 import subprocess
 import sys
 from html.parser import HTMLParser
-from pathlib import Path
-from pathlib import PurePosixPath
-from typing import TYPE_CHECKING
-from typing import Any
+from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
-    from typing_extensions import TypeGuard
+    from typing import TypeGuard
+
+    from json_values import JsonObject
 
 REQUIRED_GRAPH_IDS = ["system-overview", "data-flow", "code-dependency", "user-action"]
 REQUIRED_LABELS = [
@@ -42,7 +42,19 @@ MAX_NODE_CHECK_DIAGNOSTIC_LINES = 6
 MAX_NODE_CHECK_DIAGNOSTIC_CHARS = 1200
 
 
+class NodeCollections(TypedDict):
+    """The lists a node may carry, empty when left out. Their entries are still unchecked."""
+
+    details: list[object]
+    files: list[object]
+    comments: list[object]
+    links: list[object]
+    media: list[object]
+
+
 class WalkthroughParser(HTMLParser):
+    """Sorts the page's scripts into the walkthrough data, the vendored D3, external ones, and the runtime."""
+
     def __init__(self) -> None:
         super().__init__()
         self.in_data_script = False
@@ -104,7 +116,8 @@ def load_html(path: Path) -> str:
 
 def parse_embedded_data(
     html_text: str,
-) -> tuple[dict[str, Any] | None, list[str], list[str], list[str]]:
+) -> tuple[JsonObject | None, list[str], list[str], list[str]]:
+    """The walkthrough data (None when unusable), the errors, the runtime scripts, and the external script URLs."""
     parser = WalkthroughParser()
     parser.feed(html_text)
     errors = []
@@ -126,7 +139,7 @@ def parse_embedded_data(
     return data, errors, parser.runtime_scripts, parser.script_srcs
 
 
-def node_text(node: dict[str, Any]) -> str:
+def node_text(node: JsonObject) -> str:
     pieces: list[str] = []
     for key in ("title", "summary"):
         value = node.get(key)
@@ -146,7 +159,8 @@ def has_explicit_scheme(value: str) -> bool:
     return bool(EXPLICIT_SCHEME_RE.match(value))
 
 
-def is_safe_href(value: Any) -> bool:
+def is_safe_href(value: object) -> bool:
+    """Whether a link is relative, http, https, or mailto. A protocol-relative or empty one is refused."""
     text = str(value or "").strip()
     if not text or has_control_chars(text) or text.startswith("//"):
         return False
@@ -160,7 +174,8 @@ def is_safe_data_media_url(value: str) -> bool:
     return bool(SAFE_DATA_MEDIA_RE.match(value))
 
 
-def is_safe_asset_path(value: Any) -> bool:
+def is_safe_asset_path(value: object) -> bool:
+    """Whether a path stays inside the `assets/` folder beside the page."""
     text = str(value or "").strip()
     if (
         not text
@@ -175,14 +190,16 @@ def is_safe_asset_path(value: Any) -> bool:
     return ".." not in PurePosixPath(text).parts
 
 
-def is_safe_media_source(value: Any) -> bool:
+def is_safe_media_source(value: object) -> bool:
+    """Whether media is a file under `assets/` or an embedded raster image or video; never a remote address."""
     text = str(value or "").strip()
     if text.lower().startswith("data:"):
         return is_safe_data_media_url(text)
     return is_safe_asset_path(text)
 
 
-def media_source(media: Any) -> Any:
+def media_source(media: object) -> object:
+    """Where a media entry points: the entry itself when it is text, or its first filled `src`, `url`, or `path`."""
     if isinstance(media, str):
         return media
     if isinstance(media, dict):
@@ -197,7 +214,7 @@ def is_non_empty_string(value: object) -> TypeGuard[str]:
 def validate_node_urls(
     graph_id: str,
     node_id: str,
-    collections: dict[str, list[Any]],
+    collections: NodeCollections,
 ) -> list[str]:
     errors: list[str] = []
     for index, file_entry in enumerate(collections["files"]):
@@ -216,24 +233,28 @@ def validate_node_urls(
 def validate_node_collections(
     graph_id: str,
     node_id: str,
-    node: dict[str, Any],
-) -> tuple[dict[str, list[Any]], list[str]]:
-    collections: dict[str, list[Any]] = {}
+    node: JsonObject,
+) -> tuple[NodeCollections, list[str]]:
+    collections: NodeCollections = {"details": [], "files": [], "comments": [], "links": [], "media": []}
     errors: list[str] = []
     for key in ("details", "files", "comments", "links", "media"):
         if key not in node:
-            collections[key] = []
             continue
         value = node[key]
         if not isinstance(value, list):
             errors.append(f"{graph_id}/{node_id}: {key} must be an array")
-            collections[key] = []
             continue
         collections[key] = value
     return collections, errors
 
 
-def validate_data(data: dict[str, Any]) -> list[str]:
+def validate_data(data: JsonObject) -> list[str]:
+    """Every way the walkthrough data breaks the contract, or an empty list.
+
+    The four graphs come in a fixed order. In each, node ids are unique, edges and tour steps name nodes of
+    that same graph, and every link and media source has a safe URL. Only the system overview may have no
+    edges or unlabelled ones, and its nodes attach no files, comments, or media.
+    """
     errors: list[str] = []
     meta = data.get("meta")
     if isinstance(meta, dict) and meta.get("prUrl") and not is_safe_href(meta["prUrl"]):
@@ -335,6 +356,7 @@ def validate_data(data: dict[str, Any]) -> list[str]:
 
 
 def validate_runtime_javascript(runtime_scripts: list[str]) -> list[str]:
+    """Check the runtime's syntax with `node --check`, which does not run it. A missing Node is an error too."""
     runtime_source = "\n".join(script for script in runtime_scripts if script.strip())
     if not runtime_source:
         return ["missing inline walkthrough runtime"]

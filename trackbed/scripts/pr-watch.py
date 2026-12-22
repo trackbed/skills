@@ -293,6 +293,10 @@ def pull_request(timeout: float) -> tuple[str, str, str, int, str]:
 def watch(
     checks_only: bool, ignored: set[str], limit: float, until_finished: bool = False, elapsed: int = 0
 ) -> tuple[int, str]:
+    """Poll until an event, the deadline, or MAX_FAILURES failed reads in a row; return the exit code and output.
+
+    `elapsed` is time from an earlier wait. It counts toward the grace period, not toward `limit`.
+    """
     start = time.monotonic()
     deadline = start + limit
 

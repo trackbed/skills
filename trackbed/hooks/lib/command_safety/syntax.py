@@ -292,6 +292,11 @@ def strip_shell_comments(command: str) -> str:
 
 
 def read_dollar_substitution(command: str, start: int) -> tuple[str, int]:
+    """Read the `$(` at `start`; return its text without comments and the index after its closing `)`.
+
+    A bare `(` is not counted, so a subshell's `)` ends the reading early and the rest stays in the outer
+    command. Raises ValueError when no `)` closes the substitution.
+    """
     inner: list[str] = []
     depth = 1
     idx = start + 2
@@ -363,6 +368,10 @@ def read_dollar_substitution(command: str, start: int) -> tuple[str, int]:
 
 
 def read_backtick_substitution(command: str, start: int) -> tuple[str, int]:
+    """Read the backtick at `start`; return its text with escapes kept and the index after the closing one.
+
+    Raises ValueError when no backtick closes the substitution.
+    """
     inner: list[str] = []
     idx = start + 1
     escaped = False

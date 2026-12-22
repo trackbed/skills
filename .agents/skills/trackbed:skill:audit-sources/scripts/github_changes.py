@@ -23,7 +23,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 from urllib.parse import quote, unquote, urlsplit
 
 GH_TIMEOUT_SECONDS = 60
@@ -32,6 +32,7 @@ DEFAULT_MAX_COMMITS = PAGE_SIZE
 MAX_TITLE_LENGTH = 120
 MAX_MOVE_CANDIDATES = 5
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "trackbed" / "scripts" / "lib"))
+from json_values import JsonObject  # noqa: E402
 from review_process import object_id_pattern  # noqa: E402
 
 SHA_RE = object_id_pattern("sha1")
@@ -52,6 +53,12 @@ class SourceError(ValueError):
 
 @dataclass(frozen=True)
 class GitHubSource:
+    """A parsed source URL.
+
+    `kind` is `raw`, `blob`, `tree`, or `repository`. `path` is empty for a repository or a whole tree. `pinned` marks
+    a ref that names a commit or a version tag, so the source is tracked on the default branch instead.
+    """
+
     owner: str
     repo: str
     kind: str
@@ -62,6 +69,43 @@ class GitHubSource:
     @property
     def repository(self) -> str:
         return f"{self.owner}/{self.repo}"
+
+
+class CommitRow(TypedDict):
+    """A commit in the report: a 7-character SHA, the committer day, and a shortened title."""
+
+    sha: str
+    date: str
+    title: str
+
+
+class SourceReport(TypedDict):
+    """The printed report.
+
+    `renamed_to` is set when GitHub now serves the repository under another name. `move_candidates` are paths at the
+    branch head that end like the missing one. `commit_count` counts every commit found, and `commits` lists at most
+    `--max-commits` of them.
+    """
+
+    url: str
+    repository: str
+    full_name: str
+    renamed_to: str | None
+    path: str
+    ref: str | None
+    pinned: bool
+    tracked_branch: str
+    head_commit: str
+    head_url: str
+    baseline_commit: str
+    baseline_source: str
+    baseline_date: str
+    path_status: str
+    move_candidates: list[str]
+    commit_count: int
+    commits_truncated: bool
+    commits: list[CommitRow]
+    status: str
 
 
 def _is_pinned_ref(ref: str) -> bool:
@@ -132,7 +176,8 @@ def _last_line(text: str) -> str:
     return " ".join(lines[-1].split())[:200] if lines else "no error output"
 
 
-def gh_json(endpoint: str, params: Mapping[str, str] | None = None) -> Any:
+def gh_json(endpoint: str, params: Mapping[str, str] | None = None) -> object:
+    """Decode one GET response; a timeout, launch failure, error status, or bad JSON raises SourceError."""
     result = run_gh_api(endpoint, params or {})
     if result.returncode == 124:
         raise SourceError(f"gh api {endpoint} timed out after {GH_TIMEOUT_SECONDS}s")
@@ -141,31 +186,32 @@ def gh_json(endpoint: str, params: Mapping[str, str] | None = None) -> Any:
     if result.returncode != 0:
         raise SourceError(f"gh api {endpoint} failed with exit {result.returncode}: {_last_line(result.stderr)}")
     try:
-        return json.loads(result.stdout)
+        value: object = json.loads(result.stdout)
     except json.JSONDecodeError as error:
         raise SourceError(f"gh api {endpoint} returned malformed JSON") from error
+    return value
 
 
-def _object(value: Any, what: str) -> dict[str, Any]:
+def _object(value: object, what: str) -> JsonObject:
     if not isinstance(value, dict):
         raise SourceError(f"malformed {what} response")
     return value
 
 
-def _list(value: Any, what: str) -> list[Any]:
+def _list(value: object, what: str) -> list[object]:
     if not isinstance(value, list):
         raise SourceError(f"malformed {what} response")
     return value
 
 
-def _string(value: Mapping[str, Any], key: str, what: str) -> str:
+def _string(value: JsonObject, key: str, what: str) -> str:
     field = value.get(key)
     if not isinstance(field, str):
         raise SourceError(f"malformed {what} response: missing {key}")
     return field
 
 
-def _commit_identity(value: Any) -> tuple[str, str, str]:
+def _commit_identity(value: object) -> tuple[str, str, str]:
     """Return the SHA, committer timestamp, and message of a commit object."""
     item = _object(value, "commit")
     sha = _string(item, "sha", "commit")
@@ -206,13 +252,13 @@ def _baseline(
 
 def _commits_after(
     source: GitHubSource, full_name: str, tracked_branch: str, baseline: str, since: str
-) -> tuple[list[dict[str, str]], bool]:
+) -> tuple[list[CommitRow], bool]:
     """Return the commits that touched the path after the baseline, newest first, and whether the page filled."""
     params = {"sha": tracked_branch, "since": since, "per_page": str(PAGE_SIZE)}
     if source.path:
         params["path"] = source.path
     items = _list(gh_json(f"repos/{full_name}/commits", params), "commit list")
-    commits: list[dict[str, str]] = []
+    commits: list[CommitRow] = []
     for item in items:
         sha, timestamp, message = _commit_identity(item)
         if sha == baseline:
@@ -269,7 +315,7 @@ def _validate_arguments(baseline_commit: str | None, last_reviewed_at: str | Non
 
 def detect_changes(
     url: str, source: GitHubSource, *, last_reviewed_at: str | None, baseline_commit: str | None, max_commits: int
-) -> dict[str, Any]:
+) -> SourceReport:
     """Classify a parsed GitHub source as unchanged, changed, moved, or gone from metadata endpoints only."""
     if baseline_commit is not None:
         baseline_commit = baseline_commit.lower()

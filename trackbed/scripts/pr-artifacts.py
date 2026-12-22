@@ -35,10 +35,12 @@ import re
 import subprocess
 import sys
 import unicodedata
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TypedDict, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from json_values import JsonObject  # noqa: E402
 from pr_staging import (  # noqa: E402
     StagingError,
     UnignoredSourceError,
@@ -94,6 +96,70 @@ EXTRA_SECRET_PATTERNS = (
         ),
     ),
 )
+
+
+class UploadedArtifact(TypedDict):
+    number: int | None
+    url: str
+
+
+class _StagedDocument(TypedDict):
+    file: str
+    name: str
+    sha256: str
+    source: str
+    type: str
+
+
+class StagedArtifact(_StagedDocument, total=False):
+    """One manifest entry. `unconfirmed` marks a request that was sent and may have arrived."""
+
+    public_ok: bool
+    unconfirmed: bool
+    uploaded: UploadedArtifact
+
+
+class _RunEntries(TypedDict):
+    schema_version: int
+    run_id: str
+    entries: list[StagedArtifact]
+
+
+class ArtifactManifest(_RunEntries, total=False):
+    """The run's manifest. The first upload sets `pull_request`, which binds the run to that Pull Request."""
+
+    pull_request: str
+
+
+class _RemovedDocument(TypedDict):
+    remaining: int
+    removed: str
+
+
+class RemovedArtifact(_RemovedDocument, total=False):
+    cleanup_warning: str
+
+
+class StagedArtifacts(TypedDict):
+    dir: str
+    entries: list[StagedArtifact]
+    manifest: str
+
+
+class UploadResult(UploadedArtifact):
+    name: str
+
+
+class UploadReport(TypedDict):
+    already_uploaded: int
+    dir: str
+    failed: list[dict[str, str]]
+    not_attempted: list[str]
+    pull_request: str
+    skipped_visibility: list[str]
+    stopped: str | None
+    unconfirmed: list[str]
+    uploaded: list[UploadResult]
 
 
 def clean_name(value: str) -> str:
@@ -180,9 +246,9 @@ def command_inspect(args: argparse.Namespace, repo_root: Path) -> dict[str, str]
     return {"text": text, "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
 
 
-def command_add(args: argparse.Namespace, repo_root: Path, manifest: Path) -> dict[str, Any]:
-    payload = load_manifest(manifest, SCHEMA_VERSION)
-    entries: list[dict[str, Any]] = payload["entries"]
+def command_add(args: argparse.Namespace, repo_root: Path, manifest: Path) -> StagedArtifact:
+    payload = cast(ArtifactManifest, load_manifest(manifest, SCHEMA_VERSION))
+    entries = payload["entries"]
     if len(entries) >= MAX_ARTIFACTS:
         raise StagingError(f"a Pull Request gets at most {MAX_ARTIFACTS} artifacts from one run")
 
@@ -215,7 +281,13 @@ def command_add(args: argparse.Namespace, repo_root: Path, manifest: Path) -> di
         raise StagingError(f"{file_name} already exists in the run directory")
     destination.write_bytes(data)
 
-    entry = {"file": file_name, "name": name, "sha256": digest, "source": args.source, "type": kind}
+    entry: StagedArtifact = {
+        "file": file_name,
+        "name": name,
+        "sha256": digest,
+        "source": args.source,
+        "type": kind,
+    }
     if args.public_ok:
         entry["public_ok"] = True
     entries.append(entry)
@@ -227,13 +299,13 @@ def command_add(args: argparse.Namespace, repo_root: Path, manifest: Path) -> di
     return entry
 
 
-def validated_documents(repo_root: Path, manifest: Path) -> tuple[dict[str, Any], list[str]]:
+def validated_documents(repo_root: Path, manifest: Path) -> tuple[ArtifactManifest, list[str]]:
     """Return the manifest and each staged document's text, read once and checked again.
 
     The caller uploads this text, so nothing reaches GitHub that the credential
     scan did not see, whatever happened to the run directory after staging.
     """
-    payload = load_manifest(manifest, SCHEMA_VERSION)
+    payload = cast(ArtifactManifest, load_manifest(manifest, SCHEMA_VERSION))
     if len(payload["entries"]) > MAX_ARTIFACTS:
         raise StagingError(f"a Pull Request gets at most {MAX_ARTIFACTS} artifacts from one run")
     texts: list[str] = []
@@ -253,21 +325,23 @@ def validated_documents(repo_root: Path, manifest: Path) -> tuple[dict[str, Any]
     return payload, texts
 
 
-def command_remove(args: argparse.Namespace, repo_root: Path, manifest: Path) -> dict[str, Any]:
+def command_remove(args: argparse.Namespace, repo_root: Path, manifest: Path) -> RemovedArtifact:
     payload = load_manifest(manifest, SCHEMA_VERSION)
-    entries: list[Any] = payload["entries"]
+    entries = payload["entries"]
     matches = [
-        index for index, entry in enumerate(entries) if isinstance(entry, dict) and entry.get("name") == args.name
+        (index, entry)
+        for index, entry in enumerate(entries)
+        if isinstance(entry, dict) and entry.get("name") == args.name
     ]
     if not matches:
         raise StagingError(f"no staged artifact is named {args.name!r}")
-    index = matches[0]
-    if entries[index].get("uploaded") or entries[index].get("unconfirmed"):
+    index, entry = matches[0]
+    if entry.get("uploaded") or entry.get("unconfirmed"):
         raise StagingError(f"{args.name!r} was already sent to the Pull Request")
-    path = staged_file(repo_root, manifest, entries[index], index, FILE_NAME_PATTERN)
+    path = staged_file(repo_root, manifest, entry, index, FILE_NAME_PATTERN)
     del entries[index]
     write_manifest(manifest, payload)
-    result = {"remaining": len(entries), "removed": args.name}
+    result: RemovedArtifact = {"remaining": len(entries), "removed": args.name}
     try:
         path.unlink(missing_ok=True)
     except OSError as exc:
@@ -275,7 +349,7 @@ def command_remove(args: argparse.Namespace, repo_root: Path, manifest: Path) ->
     return result
 
 
-def command_show(args: argparse.Namespace, repo_root: Path, manifest: Path) -> dict[str, Any]:
+def command_show(args: argparse.Namespace, repo_root: Path, manifest: Path) -> StagedArtifacts:
     for spec in args.check_source:
         path_text, _ = split_source(spec)
         source = source_path(path_text)
@@ -289,7 +363,7 @@ def command_show(args: argparse.Namespace, repo_root: Path, manifest: Path) -> d
     return {"dir": str(manifest.parent), "entries": entries, "manifest": str(manifest)}
 
 
-def create_artifact(target: dict[str, str], entry: dict[str, Any], body: str) -> tuple[int | None, dict[str, Any], str]:
+def create_artifact(target: dict[str, str], entry: StagedArtifact, body: str) -> tuple[int | None, JsonObject, str]:
     """POST one artifact and return the HTTP status, the decoded response, and a diagnostic.
 
     A timeout raises ``subprocess.TimeoutExpired``: the request may still have arrived.
@@ -343,7 +417,13 @@ def allows_private_artifacts(target: dict[str, str]) -> bool:
     return result.returncode == 0 and result.stdout.strip() in ("PRIVATE", "INTERNAL")
 
 
-def command_upload(args: argparse.Namespace, repo_root: Path, manifest: Path) -> dict[str, Any]:
+def command_upload(args: argparse.Namespace, repo_root: Path, manifest: Path) -> UploadReport:
+    """Create one artifact per staged document and record every outcome in the manifest.
+
+    An entry is marked `unconfirmed` before its request and keeps the mark when the outcome is unknown. Later calls
+    skip it, so no document is sent twice. A workflow document without `public_ok` goes only to a private or
+    internal repository. An unknown outcome or a status in STOP_STATUSES leaves the remaining documents unsent.
+    """
     match = PR_URL_PATTERN.fullmatch(args.pr_url)
     if match is None or match["repo"] in (".", ".."):
         raise StagingError("--pr-url must be https://<host>/<owner>/<repo>/pull/<number>")
@@ -355,7 +435,7 @@ def command_upload(args: argparse.Namespace, repo_root: Path, manifest: Path) ->
     payload["pull_request"] = args.pr_url
     write_manifest(manifest, payload)
 
-    uploaded: list[dict[str, Any]] = []
+    uploaded: list[UploadResult] = []
     failed: list[dict[str, str]] = []
     not_attempted: list[str] = []
     skipped_visibility: list[str] = []
@@ -468,7 +548,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-COMMANDS = {
+COMMANDS: dict[str, Callable[[argparse.Namespace, Path, Path], Mapping[str, object]]] = {
     "add": command_add,
     "remove": command_remove,
     "show": command_show,
@@ -478,6 +558,7 @@ COMMANDS = {
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    result: Mapping[str, object]
     try:
         repo_root = resolve_repo_root(args.repo_root)
         if args.command == "init":

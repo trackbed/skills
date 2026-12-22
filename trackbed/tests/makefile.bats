@@ -11,7 +11,7 @@ teardown() {
 create_fake_tool() {
   local path="$1"
   mkdir -p "$(dirname "$path")"
-  cat >"$path" <<'SH'
+  cat > "$path" << 'SH'
 #!/bin/sh
 exit 0
 SH
@@ -34,7 +34,7 @@ setup_check_deps_repo() {
   create_fake_tool "$CHECK_DEPS_REPO/node_modules/.bin/tsc"
   create_fake_tool "$CHECK_DEPS_REPO/node_modules/.bin/eslint"
 
-  cat >"$CHECK_DEPS_REPO/trackbed/skills/test/SKILL.md" <<'MD'
+  cat > "$CHECK_DEPS_REPO/trackbed/skills/test/SKILL.md" << 'MD'
 ---
 name: test
 description: Test skill
@@ -43,9 +43,9 @@ MD
 
   init_empty_test_git_repo "$CHECK_DEPS_REPO"
   git -C "$CHECK_DEPS_REPO" add .
-  git -C "$CHECK_DEPS_REPO" commit -m "initial" >/dev/null
+  git -C "$CHECK_DEPS_REPO" commit -m "initial" > /dev/null
   git -C "$CHECK_DEPS_REPO" branch -M main
-  git -C "$CHECK_DEPS_REPO" switch -c feature >/dev/null
+  git -C "$CHECK_DEPS_REPO" switch -c feature > /dev/null
 }
 
 setup_format_repo() {
@@ -71,9 +71,9 @@ setup_makefile_contract_repo() {
     "$MAKEFILE_CONTRACT_BIN"
   cp "$BATS_TEST_DIRNAME/../Makefile" "$MAKEFILE_CONTRACT_REPO/plugin/Makefile"
   cp "$BATS_TEST_DIRNAME/../scripts/coverage-gate.py" "$MAKEFILE_CONTRACT_REPO/plugin/scripts/"
-  cp "$BATS_TEST_DIRNAME/../mypy.ini" "$MAKEFILE_CONTRACT_REPO/plugin/mypy.ini"
+  cp "$BATS_TEST_DIRNAME/../mypy.ini" "$BATS_TEST_DIRNAME/../mypy-tests.ini" "$MAKEFILE_CONTRACT_REPO/plugin/"
 
-  cat >"$MAKEFILE_CONTRACT_REPO/plugin/config/coverage-production-sources.json" <<'JSON'
+  cat > "$MAKEFILE_CONTRACT_REPO/plugin/config/coverage-production-sources.json" << 'JSON'
 {
   "javascript": {
     "measured": [
@@ -101,17 +101,17 @@ setup_makefile_contract_repo() {
   }
 }
 JSON
-  printf '"use strict";\n' >"$MAKEFILE_CONTRACT_REPO/plugin/scripts/example.js"
-  printf 'VALUE = 1\n' >"$MAKEFILE_CONTRACT_REPO/plugin/hooks/example.py"
-  printf 'VALUE = 2\n' >"$MAKEFILE_CONTRACT_REPO/plugin/scripts/contract.py"
-  printf '#!/bin/sh\nexit 0\n' >"$MAKEFILE_CONTRACT_REPO/plugin/hooks/example.sh"
+  printf '"use strict";\n' > "$MAKEFILE_CONTRACT_REPO/plugin/scripts/example.js"
+  printf 'VALUE = 1\n' > "$MAKEFILE_CONTRACT_REPO/plugin/hooks/example.py"
+  printf 'VALUE = 2\n' > "$MAKEFILE_CONTRACT_REPO/plugin/scripts/contract.py"
+  printf '#!/bin/sh\nexit 0\n' > "$MAKEFILE_CONTRACT_REPO/plugin/hooks/example.sh"
   printf '%s\n' \
     '#!/usr/bin/env bats' \
     '' \
     '@test "example shell contract" {' \
     '  true' \
     '}' \
-    >"$MAKEFILE_CONTRACT_REPO/plugin/tests/example.bats"
+    > "$MAKEFILE_CONTRACT_REPO/plugin/tests/example.bats"
 }
 
 setup_bats_runner_repo() {
@@ -127,7 +127,7 @@ setup_bats_runner_repo() {
     "$MAKEFILE_CONTRACT_REPO/plugin/tests/z.bats" \
     "$MAKEFILE_CONTRACT_REPO/plugin/tests/nested/ignored.bats"
   create_fake_tool "$MAKEFILE_CONTRACT_BIN/jq"
-  cat >"$MAKEFILE_CONTRACT_BIN/bats" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_BIN/bats" << 'SH'
 #!/bin/sh
 printf 'argc=%s\n' "$#"
 printf 'arg=%s\n' "$@"
@@ -206,7 +206,7 @@ All tests passed!" ]
 
 create_fake_parallel() {
   local version="$1"
-  printf '#!/bin/sh\nprintf "%%s\\n" "%s"\n' "$version" >"$MAKEFILE_CONTRACT_BIN/parallel"
+  printf '#!/bin/sh\nprintf "%%s\\n" "%s"\n' "$version" > "$MAKEFILE_CONTRACT_BIN/parallel"
   chmod +x "$MAKEFILE_CONTRACT_BIN/parallel"
 }
 
@@ -236,7 +236,7 @@ All tests passed!" ]
 @test "Bats parallel mode runs unmarked suites in parallel, then marked suites serially" {
   setup_bats_runner_repo
   create_fake_parallel 'GNU parallel 20261022'
-  printf '# trackbed-bats: serial (fixture shares state)\n' >"$MAKEFILE_CONTRACT_REPO/plugin/tests/z.bats"
+  printf '# trackbed-bats: serial (fixture shares state)\n' > "$MAKEFILE_CONTRACT_REPO/plugin/tests/z.bats"
 
   run --separate-stderr env PATH="$MAKEFILE_CONTRACT_BIN:/usr/bin:/bin" LC_ALL=C TRACKBED_BATS_JOBS=4 \
     bash "$MAKEFILE_CONTRACT_REPO/plugin/tests/run-tests.sh"
@@ -262,7 +262,7 @@ All tests passed!" ]
 @test "Bats parallel mode runs the serial suites after a parallel failure and keeps the first failure" {
   setup_bats_runner_repo
   create_fake_parallel 'GNU parallel 20261022'
-  printf '# trackbed-bats: serial (fixture shares state)\n' >"$MAKEFILE_CONTRACT_REPO/plugin/tests/z.bats"
+  printf '# trackbed-bats: serial (fixture shares state)\n' > "$MAKEFILE_CONTRACT_REPO/plugin/tests/z.bats"
   local failing
   for failing in --jobs z.bats; do
     run env PATH="$MAKEFILE_CONTRACT_BIN:/usr/bin:/bin" LC_ALL=C TRACKBED_BATS_JOBS=4 FAIL_SUITE="$failing" \
@@ -333,7 +333,7 @@ All tests passed!" ]
 }
 
 create_fake_node_coverage_tool() {
-  cat >"$MAKEFILE_CONTRACT_BIN/node" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_BIN/node" << 'SH'
 #!/bin/sh
 case "$1" in
   -e) exit 0 ;;
@@ -394,7 +394,7 @@ write_node_lcov_record() {
   local branch_total="$5"
   local function_hit="$6"
   local function_total="$7"
-  cat >>"$MAKEFILE_CONTRACT_REPO/node-coverage.lcov" <<REPORT
+  cat >> "$MAKEFILE_CONTRACT_REPO/node-coverage.lcov" << REPORT
 TN:
 SF:$path
 FNF:$function_total
@@ -419,16 +419,16 @@ REPORT
 
 @test "format-check sends changed Python files to Ruff and propagates failures" {
   setup_format_repo
-  printf 'VALUE = 0\n' >"$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
+  printf 'VALUE = 0\n' > "$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
   git -C "$CHECK_DEPS_REPO" add .
-  git -C "$CHECK_DEPS_REPO" commit -m "add base Python source" >/dev/null
+  git -C "$CHECK_DEPS_REPO" commit -m "add base Python source" > /dev/null
   git -C "$CHECK_DEPS_REPO" branch -f main HEAD
-  printf 'VALUE = 1\n' >"$CHECK_DEPS_REPO/trackbed/scripts/committed.py"
+  printf 'VALUE = 1\n' > "$CHECK_DEPS_REPO/trackbed/scripts/committed.py"
   git -C "$CHECK_DEPS_REPO" add .
-  git -C "$CHECK_DEPS_REPO" commit -m "add Python source" >/dev/null
-  printf 'VALUE = 2\n' >"$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
-  printf 'VALUE = 2\n' >"$CHECK_DEPS_REPO/trackbed/scripts/untracked.py"
-  cat >"$CHECK_DEPS_BIN/ruff" <<'SH'
+  git -C "$CHECK_DEPS_REPO" commit -m "add Python source" > /dev/null
+  printf 'VALUE = 2\n' > "$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
+  printf 'VALUE = 2\n' > "$CHECK_DEPS_REPO/trackbed/scripts/untracked.py"
+  cat > "$CHECK_DEPS_BIN/ruff" << 'SH'
 #!/bin/sh
 printf 'ruff-args=%s\n' "$*"
 exit "${RUFF_EXIT_STATUS:-0}"
@@ -450,38 +450,38 @@ SH
 @test "format and format-check share changed files and settings with write or check modes" {
   setup_format_repo
   CHECK_DEPS_REPO=$(cd "$CHECK_DEPS_REPO" && pwd -P)
-  printf 'base\n' >"$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
-  printf 'base\n' >"$CHECK_DEPS_REPO/modified.js"
-  printf 'base\n' >"$CHECK_DEPS_REPO/deleted.py"
-  printf 'base\n' >"$CHECK_DEPS_REPO/renamed.js"
-  printf 'base\n' >"$CHECK_DEPS_REPO/staged-source.py"
-  printf 'base\n' >"$CHECK_DEPS_REPO/type-changed.js"
-  printf 'base\n' >"$CHECK_DEPS_REPO/base-only.js"
+  printf 'base\n' > "$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
+  printf 'base\n' > "$CHECK_DEPS_REPO/modified.js"
+  printf 'base\n' > "$CHECK_DEPS_REPO/deleted.py"
+  printf 'base\n' > "$CHECK_DEPS_REPO/renamed.js"
+  printf 'base\n' > "$CHECK_DEPS_REPO/staged-source.py"
+  printf 'base\n' > "$CHECK_DEPS_REPO/type-changed.js"
+  printf 'base\n' > "$CHECK_DEPS_REPO/base-only.js"
   git -C "$CHECK_DEPS_REPO" add .
-  git -C "$CHECK_DEPS_REPO" commit -m "base sources" >/dev/null
+  git -C "$CHECK_DEPS_REPO" commit -m "base sources" > /dev/null
   git -C "$CHECK_DEPS_REPO" branch -f main HEAD
-  git -C "$CHECK_DEPS_REPO" switch main >/dev/null
-  printf 'changed on main\n' >"$CHECK_DEPS_REPO/base-only.js"
-  git -C "$CHECK_DEPS_REPO" commit -am "advance base" >/dev/null
-  git -C "$CHECK_DEPS_REPO" switch feature >/dev/null
-  printf 'committed\n' >"$CHECK_DEPS_REPO/committed.py"
-  printf 'committed\n' >"$CHECK_DEPS_REPO/committed.js"
-  printf 'committed\n' >"$CHECK_DEPS_REPO/removed-after-commit.py"
+  git -C "$CHECK_DEPS_REPO" switch main > /dev/null
+  printf 'changed on main\n' > "$CHECK_DEPS_REPO/base-only.js"
+  git -C "$CHECK_DEPS_REPO" commit -am "advance base" > /dev/null
+  git -C "$CHECK_DEPS_REPO" switch feature > /dev/null
+  printf 'committed\n' > "$CHECK_DEPS_REPO/committed.py"
+  printf 'committed\n' > "$CHECK_DEPS_REPO/committed.js"
+  printf 'committed\n' > "$CHECK_DEPS_REPO/removed-after-commit.py"
   git -C "$CHECK_DEPS_REPO" mv renamed.js moved.js
   git -C "$CHECK_DEPS_REPO" add .
-  git -C "$CHECK_DEPS_REPO" commit -m "committed sources" >/dev/null
+  git -C "$CHECK_DEPS_REPO" commit -m "committed sources" > /dev/null
   git -C "$CHECK_DEPS_REPO" mv staged-source.py staged-destination.py
-  printf 'dirty\n' >"$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
-  printf 'dirty\n' >"$CHECK_DEPS_REPO/modified.js"
-  printf 'untracked\n' >"$CHECK_DEPS_REPO/untracked.py"
-  printf 'untracked\n' >"$CHECK_DEPS_REPO/untracked notes.md"
-  printf '/renamed.js\n/ignored.py\n' >>"$CHECK_DEPS_REPO/.git/info/exclude"
-  printf 'ignored\n' >"$CHECK_DEPS_REPO/renamed.js"
-  printf 'ignored\n' >"$CHECK_DEPS_REPO/ignored.py"
+  printf 'dirty\n' > "$CHECK_DEPS_REPO/trackbed/scripts/modified.py"
+  printf 'dirty\n' > "$CHECK_DEPS_REPO/modified.js"
+  printf 'untracked\n' > "$CHECK_DEPS_REPO/untracked.py"
+  printf 'untracked\n' > "$CHECK_DEPS_REPO/untracked notes.md"
+  printf '/renamed.js\n/ignored.py\n' >> "$CHECK_DEPS_REPO/.git/info/exclude"
+  printf 'ignored\n' > "$CHECK_DEPS_REPO/renamed.js"
+  printf 'ignored\n' > "$CHECK_DEPS_REPO/ignored.py"
   rm "$CHECK_DEPS_REPO/"{deleted.py,removed-after-commit.py,type-changed.js}
   ln -s modified.js "$CHECK_DEPS_REPO/type-changed.js"
   for tool in ruff prettier; do
-    cat >"$CHECK_DEPS_BIN/$tool" <<'SH'
+    cat > "$CHECK_DEPS_BIN/$tool" << 'SH'
 #!/bin/sh
 printf '%s:%s:' "${0##*/}" "$PWD"
 printf '[%s]' "$@"
@@ -510,12 +510,12 @@ SH
 @test "format-check uses local changes when the base has no common ancestor" {
   setup_format_repo
   git -C "$CHECK_DEPS_REPO" add trackbed/scripts
-  git -C "$CHECK_DEPS_REPO" commit -m "add format helper" >/dev/null
+  git -C "$CHECK_DEPS_REPO" commit -m "add format helper" > /dev/null
   local disconnected
   disconnected=$(git -C "$CHECK_DEPS_REPO" commit-tree 'HEAD^{tree}' -m "unrelated base")
   git -C "$CHECK_DEPS_REPO" branch disconnected "$disconnected"
-  printf 'local\n' >"$CHECK_DEPS_REPO/untracked.js"
-  cat >"$CHECK_DEPS_BIN/prettier" <<'SH'
+  printf 'local\n' > "$CHECK_DEPS_REPO/untracked.js"
+  cat > "$CHECK_DEPS_BIN/prettier" << 'SH'
 #!/bin/sh
 printf 'prettier-args=%s\n' "$*"
 SH
@@ -529,9 +529,9 @@ SH
 
 @test "format-check fails when Git cannot list changed paths" {
   setup_format_repo
-  printf 'corrupt index\n' >"$CHECK_DEPS_REPO/.git/index"
+  printf 'corrupt index\n' > "$CHECK_DEPS_REPO/.git/index"
   for tool in ruff prettier; do
-    cat >"$CHECK_DEPS_BIN/$tool" <<'SH'
+    cat > "$CHECK_DEPS_BIN/$tool" << 'SH'
 #!/bin/sh
 echo "formatter invoked"
 SH
@@ -555,7 +555,7 @@ SH
 
 @test "check-deps requires skillspector when a skill directory changed" {
   setup_check_deps_repo
-  printf '\nChanged.\n' >>"$CHECK_DEPS_REPO/trackbed/skills/test/SKILL.md"
+  printf '\nChanged.\n' >> "$CHECK_DEPS_REPO/trackbed/skills/test/SKILL.md"
 
   run env PATH="$CHECK_DEPS_BIN:/usr/bin:/bin" make -C "$CHECK_DEPS_REPO/trackbed" --no-print-directory check-deps SKILLSPECTOR_BASE=main
 
@@ -636,7 +636,7 @@ SH
 @test "lint-shell uses the local virtualenv from repository paths containing spaces" {
   setup_makefile_contract_repo "repo with spaces"
   mkdir -p "$MAKEFILE_CONTRACT_REPO/.venv/bin"
-  cat >"$MAKEFILE_CONTRACT_REPO/.venv/bin/shellcheck" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_REPO/.venv/bin/shellcheck" << 'SH'
 #!/bin/sh
 printf 'venv-shellcheck=%s\n' "$0"
 exit 0
@@ -669,8 +669,7 @@ SH
   run make -C "$BATS_TEST_DIRNAME/.." --no-print-directory --dry-run test-python
 
   [ "$status" -eq 0 ]
-  [[ "$output" == *"unittest discover -s tests/python -p 'test_*.py'"* ]] || false
-  [[ "$output" == *"unittest discover -s ../.agents/skills/trackbed:skill:audit-sources/scripts -p 'test_*.py'"* ]] || false
+  [[ "$output" == *"python3 tests/run_python_tests.py --jobs \"4\" --pattern 'test_*.py' \"tests/python\" \"../.agents/skills/trackbed:skill:audit-sources/scripts\""* ]] || false
 }
 
 @test "Python static inventory accepts every registered production module" {
@@ -682,9 +681,9 @@ SH
   [[ "$output" == *"Python static inventory: 3 production files registered."* ]] || false
 }
 
-@test "typecheck-python checks the production inventory with the strict config" {
+@test "typecheck-python checks the production inventory and the Python tests with strict configs" {
   setup_makefile_contract_repo
-  cat >"$MAKEFILE_CONTRACT_BIN/mypy" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_BIN/mypy" << 'SH'
 #!/bin/sh
 printf 'mypy-args=%s\n' "$*"
 config_path=
@@ -716,13 +715,14 @@ SH
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"mypy-args=--config-file plugin/mypy.ini plugin/hooks/example.py plugin/scripts/contract.py plugin/scripts/coverage-gate.py"* ]] || false
-  [[ "$output" == *"mypy-config=strict"* ]] || false
+  [[ "$output" == *"mypy-args=--config-file plugin/mypy-tests.ini plugin/tests/python plugin/tests/test_helper plugin/tests/run_python_tests.py"* ]] || false
+  [ "$(grep -c '^mypy-config=strict$' <<< "$output")" -eq 2 ]
 }
 
 @test "typecheck-python validates the production inventory before mypy" {
   setup_makefile_contract_repo
   create_fake_tool "$MAKEFILE_CONTRACT_BIN/mypy"
-  printf 'VALUE = 3\n' >"$MAKEFILE_CONTRACT_REPO/plugin/hooks/unlisted.py"
+  printf 'VALUE = 3\n' > "$MAKEFILE_CONTRACT_REPO/plugin/hooks/unlisted.py"
 
   run env PATH="$MAKEFILE_CONTRACT_BIN:/usr/bin:/bin" make -C "$MAKEFILE_CONTRACT_REPO/plugin" --no-print-directory typecheck-python MYPY=mypy
 
@@ -748,7 +748,7 @@ SH
 
 @test "test-node-file requires NODE_TEST_FILE" {
   setup_makefile_contract_repo
-  cat >"$MAKEFILE_CONTRACT_BIN/node" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_BIN/node" << 'SH'
 #!/bin/sh
 case "$1" in
   -e) exit 0 ;;
@@ -765,7 +765,7 @@ SH
 
 @test "test-node-file forwards a path as one argument" {
   setup_makefile_contract_repo
-  cat >"$MAKEFILE_CONTRACT_BIN/node" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_BIN/node" << 'SH'
 #!/bin/sh
 printf 'argc=%s\narg1=%s\narg2=%s\n' "$#" "$1" "$2"
 SH
@@ -788,7 +788,7 @@ SH
 
 @test "test-python-file forwards a path as one argument" {
   setup_makefile_contract_repo
-  cat >"$MAKEFILE_CONTRACT_BIN/python3" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_BIN/python3" << 'SH'
 #!/bin/sh
 printf 'argc=%s\narg1=%s\narg2=%s\narg3=%s\n' "$#" "$1" "$2" "$3"
 SH
@@ -815,7 +815,7 @@ SH
   mkdir -p "$MAKEFILE_CONTRACT_REPO/plugin/tests/test_helper/mocks"
   touch "$MAKEFILE_CONTRACT_REPO/plugin/tests/test_helper/mocks/git"
   create_fake_tool "$MAKEFILE_CONTRACT_BIN/jq"
-  cat >"$MAKEFILE_CONTRACT_BIN/bats" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_BIN/bats" << 'SH'
 #!/bin/sh
 printf 'argc=%s\narg1=%s\n' "$#" "$1"
 SH
@@ -841,7 +841,7 @@ SH
   mkdir -p "$MAKEFILE_CONTRACT_REPO/plugin/tests/test_helper/mocks"
   touch "$MAKEFILE_CONTRACT_REPO/plugin/tests/test_helper/mocks/git"
   create_fake_tool "$MAKEFILE_CONTRACT_BIN/jq"
-  cat >"$MAKEFILE_CONTRACT_BIN/node" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_BIN/node" << 'SH'
 #!/bin/sh
 case "$1" in
   -e) exit 0 ;;
@@ -852,7 +852,7 @@ case "$1" in
 esac
 exit 0
 SH
-  cat >"$MAKEFILE_CONTRACT_BIN/bats" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_BIN/bats" << 'SH'
 #!/bin/sh
 echo "BATS_SMOKE_RAN"
 exit 0
@@ -886,8 +886,8 @@ SH
   mkdir -p \
     "$MAKEFILE_CONTRACT_REPO/plugin/node_modules/yaml" \
     "$MAKEFILE_CONTRACT_REPO/plugin/tests/node"
-  printf 'module.exports = {};\n' >"$MAKEFILE_CONTRACT_REPO/plugin/node_modules/yaml/index.js"
-  cat >"$MAKEFILE_CONTRACT_REPO/plugin/scripts/example.js" <<'JS'
+  printf 'module.exports = {};\n' > "$MAKEFILE_CONTRACT_REPO/plugin/node_modules/yaml/index.js"
+  cat > "$MAKEFILE_CONTRACT_REPO/plugin/scripts/example.js" << 'JS'
 "use strict";
 
 function classify(value) {
@@ -920,7 +920,7 @@ JS
     printf '%s\n' \
       '  assert.equal(classify(25), "very-large");' \
       '});'
-  } >"$MAKEFILE_CONTRACT_REPO/plugin/tests/node/coverage-runtime.test.js"
+  } > "$MAKEFILE_CONTRACT_REPO/plugin/tests/node/coverage-runtime.test.js"
 
   run make -C "$MAKEFILE_CONTRACT_REPO/plugin" --no-print-directory coverage-node NODE_TEST_FILES=tests/node/coverage-runtime.test.js
 
@@ -934,9 +934,9 @@ JS
   setup_makefile_contract_repo "makefile-contract" "$MAKEFILE_RUNTIME_ROOT"
   local plugin="$MAKEFILE_CONTRACT_REPO/plugin"
   mkdir -p "$plugin/maintenance" "$plugin/tests/test_helper"
-  cp "$BATS_TEST_DIRNAME/__init__.py" "$plugin/tests/"
+  cp "$BATS_TEST_DIRNAME/__init__.py" "$BATS_TEST_DIRNAME/run_python_tests.py" "$plugin/tests/"
   cp "$BATS_TEST_DIRNAME/test_helper/traced_unittest.py" "$plugin/tests/test_helper/"
-  cat >"$plugin/hooks/example.py" <<'PYTHON'
+  cat > "$plugin/hooks/example.py" << 'PYTHON'
 def first():
     return 1
 
@@ -944,7 +944,7 @@ def first():
 def second():
     return 2
 PYTHON
-  cat >"$plugin/tests/test_example.py" <<'PYTHON'
+  cat > "$plugin/tests/test_example.py" << 'PYTHON'
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -961,22 +961,22 @@ class ExampleTest(unittest.TestCase):
             self.assertEqual(workers.submit(example.first).result(), 1)
 PYTHON
   # Both roots can contain a module with the same name.
-  sed 's/example.first).result(), 1/example.second).result(), 2/' "$plugin/tests/test_example.py" >"$plugin/maintenance/test_example.py"
+  sed 's/example.first).result(), 1/example.second).result(), 2/' "$plugin/tests/test_example.py" > "$plugin/maintenance/test_example.py"
   local -a coverage_command=(make -C "$plugin" --no-print-directory coverage-python
     PYTHON_TEST_DIR=tests PYTHON_MAINTENANCE_TEST_DIR=maintenance)
 
   run "${coverage_command[@]}"
 
   [ "$status" -eq 0 ]
-  [ "$(printf '%s\n' "$output" | awk '/^Ran 1 test / { count++ } END { print count+0 }')" -eq 2 ]
+  [ "$(printf '%s\n' "$output" | grep -c '^ok .*test_example.py (1 tests')" -eq 2 ]
   [[ "$output" == *"Python production aggregate: 100.00%"* ]] || false
 
   # An uncovered line should fail only the coverage floor.
-  printf '\ndef uncovered():\n    return 3\n' >>"$plugin/hooks/example.py"
+  printf '\ndef uncovered():\n    return 3\n' >> "$plugin/hooks/example.py"
   run "${coverage_command[@]}" PYTHON_COVERAGE_MIN=100
 
   [ "$status" -ne 0 ]
-  [ "$(printf '%s\n' "$output" | awk '/^OK$/ { count++ } END { print count+0 }')" -eq 2 ]
+  [[ "$output" == *"All 2 Python test files passed."* ]] || false
   [[ "$output" == *"Python coverage below baseline"* ]] || false
 
   local root
@@ -1008,7 +1008,7 @@ PYTHON
 
 @test "required browser target selects the interaction case and propagates failure" {
   setup_makefile_contract_repo
-  cat >"$MAKEFILE_CONTRACT_BIN/bats" <<'SH'
+  cat > "$MAKEFILE_CONTRACT_BIN/bats" << 'SH'
 #!/bin/sh
 printf 'required=%s\narg=%s\n' "$TRACKBED_REQUIRE_BROWSER_SMOKE" "$1"
 printf 'filter=%s\nfile=%s\n' "$2" "$3"

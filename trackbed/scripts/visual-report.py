@@ -116,6 +116,8 @@ class Span:
 
 @dataclass
 class Open:
+    """An element whose end tag has not been read, with what has been found inside it so far."""
+
     tag: str
     attrs: Attrs
     has_heading: bool = False
@@ -128,6 +130,8 @@ class Open:
 
 @dataclass
 class Scan:
+    """What a page holds. The slots and `charset_end` that `finalize` needs are sure only without `problems`."""
+
     problems: list[str] = field(default_factory=list)
     entries: int = 0
     sections: int = 0
@@ -194,6 +198,12 @@ class PageParser(HTMLParser):
             self.handle_endtag(tag)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Check one start tag against the contract, given the elements it sits in.
+
+        Rules that need an element's content, such as a missing heading, wait for `_check_closed`; rules about
+        the whole page wait for `finish`. An element goes on the stack last, so every check here sees only
+        its ancestors.
+        """
         attr_map: Attrs = {name: value or "" for name, value in attrs}
         start = self._offset()
         end = start + len(self.get_starttag_text() or "")
@@ -469,6 +479,7 @@ class PageParser(HTMLParser):
                 self._removed_by[finding] = entry_id
 
     def finish(self) -> Scan:
+        """Close what is still open, add the problems only the whole page can show, and return the result."""
         self.close()
         for node in self._stack:
             self._check_closed(node)

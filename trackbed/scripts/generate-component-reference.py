@@ -59,6 +59,10 @@ def read_if_present(path: Path) -> str | None:
 
 
 def main() -> int:
+    """Check or write the README rows and the component catalog, returning 1 for stale or invalid output.
+
+    Both are rendered before either is written, so invalid source metadata changes no file.
+    """
     args = parse_cli()
     root = args.repo_root.resolve()
     registry_path = args.registry.resolve()

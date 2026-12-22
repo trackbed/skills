@@ -42,9 +42,9 @@ import math
 import re
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
 
 NO_VALUE = "—"
 UNCLASSIFIED = "Unclassified"
@@ -67,10 +67,10 @@ class Test:
 
 @dataclass
 class Run:
-    setup_ms_by_file: Dict[str, float] = field(default_factory=dict)
-    tests: List[Test] = field(default_factory=list)
+    setup_ms_by_file: dict[str, float] = field(default_factory=dict)
+    tests: list[Test] = field(default_factory=list)
     has_setup: bool = False
-    _occurrences: Dict[str, int] = field(default_factory=dict)
+    _occurrences: dict[str, int] = field(default_factory=dict)
 
     def add_test(self, file: str, name: str, ms: float) -> None:
         key = f"{file} > {name}"
@@ -86,14 +86,14 @@ class Run:
 @dataclass
 class Category:
     name: str
-    budget_ms: Optional[float]
+    budget_ms: float | None
 
 
 @dataclass
 class SpeedMap:
-    categories: List[Category]
-    files: Dict[str, str]
-    file_budget_ms: Optional[float]
+    categories: list[Category]
+    files: dict[str, str]
+    file_budget_ms: float | None
 
     def category_of(self, file: str) -> str:
         category = self.files.get(file, UNCLASSIFIED)
@@ -101,7 +101,7 @@ class SpeedMap:
             raise InputError(f"{file} is mapped to \"{category}\", which the map's categories don't declare")
         return category
 
-    def budget_of(self, category: str) -> Optional[float]:
+    def budget_of(self, category: str) -> float | None:
         return next((c.budget_ms for c in self.categories if c.name == category), None)
 
 
@@ -143,14 +143,14 @@ def parse_log(text: str) -> Run:
     return run
 
 
-def seconds_to_ms(value: Optional[str]) -> Optional[float]:
+def seconds_to_ms(value: str | None) -> float | None:
     try:
         return None if value is None else float(value.replace(",", "")) * 1000
     except ValueError:
         return None
 
 
-def suite_file(suite: ET.Element) -> Optional[str]:
+def suite_file(suite: ET.Element) -> str | None:
     name = suite.get("name", "")
     return suite.get("file") or (name if PATH_LIKE.search(name) else None)
 
@@ -209,8 +209,8 @@ def median(values: Sequence[float]) -> float:
     return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
 
 
-def median_ms_by_test(reruns: Sequence[Run]) -> Dict[str, float]:
-    samples: Dict[str, List[float]] = {}
+def median_ms_by_test(reruns: Sequence[Run]) -> dict[str, float]:
+    samples: dict[str, list[float]] = {}
     for rerun in reruns:
         for test in rerun.tests:
             samples.setdefault(test.id, []).append(test.ms)
@@ -242,7 +242,7 @@ def format_percent(part: float, whole: float) -> str:
 @dataclass
 class Row:
     name: str
-    budget_ms: Optional[float] = None
+    budget_ms: float | None = None
     total_ms: float = 0.0
     setup_ms: float = 0.0
     tests: int = 0
@@ -250,7 +250,7 @@ class Row:
     over_budget: int = 0
 
 
-def rows_by_category(run: Run, speed_map: SpeedMap, medians: Dict[str, float]) -> List[Row]:
+def rows_by_category(run: Run, speed_map: SpeedMap, medians: dict[str, float]) -> list[Row]:
     rows = {c.name: Row(c.name, c.budget_ms) for c in speed_map.categories}
     rows[UNCLASSIFIED] = Row(UNCLASSIFIED)
     for file, setup_ms in run.setup_ms_by_file.items():
@@ -272,7 +272,7 @@ def markdown_table(header: Sequence[str], lines: Sequence[Sequence[str]]) -> str
     return "\n".join(f"| {' | '.join(cells)} |" for cells in rendered)
 
 
-def category_table(run: Run, speed_map: SpeedMap, medians: Dict[str, float]) -> str:
+def category_table(run: Run, speed_map: SpeedMap, medians: dict[str, float]) -> str:
     rows = rows_by_category(run, speed_map, medians)
     everything = Row("All")
     for row in rows:
@@ -283,7 +283,7 @@ def category_table(run: Run, speed_map: SpeedMap, medians: Dict[str, float]) -> 
         everything.over_budget += row.over_budget
     with_budget = sum(row.tests for row in rows if row.budget_ms is not None)
 
-    def cells(row: Row) -> List[str]:
+    def cells(row: Row) -> list[str]:
         has_budget = row.budget_ms is not None
         is_all = row is everything
         budget_known = has_budget or (is_all and with_budget > 0)
@@ -317,8 +317,8 @@ def category_table(run: Run, speed_map: SpeedMap, medians: Dict[str, float]) -> 
     return markdown_table(header, [cells(row) for row in [*rows, everything]])
 
 
-def files_to_rerun(run: Run, speed_map: SpeedMap) -> List[str]:
-    files: Dict[str, None] = {}
+def files_to_rerun(run: Run, speed_map: SpeedMap) -> list[str]:
+    files: dict[str, None] = {}
     for test in run.tests:
         budget = speed_map.budget_of(speed_map.category_of(test.file))
         if budget is not None and test.ms > budget:
@@ -330,13 +330,13 @@ def files_to_rerun(run: Run, speed_map: SpeedMap) -> List[str]:
 
 
 def file_counts(run: Run) -> str:
-    counts: Dict[str, int] = {file: 0 for file in run.setup_ms_by_file}
+    counts: dict[str, int] = {file: 0 for file in run.setup_ms_by_file}
     for test in run.tests:
         counts[test.file] = counts.get(test.file, 0) + 1
     return "\n".join(f"{count}\t{file}" for file, count in sorted(counts.items()))
 
 
-def slowest(run: Run, medians: Dict[str, float], limit: int) -> str:
+def slowest(run: Run, medians: dict[str, float], limit: int) -> str:
     tests = sorted(run.tests, key=lambda t: medians.get(t.id, t.ms), reverse=True)[:limit]
     test_table = markdown_table(
         ["Slowest tests", "Time"],
@@ -368,7 +368,7 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     return arguments
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     try:
         runs = [read_run(path) for path in arguments.runs]

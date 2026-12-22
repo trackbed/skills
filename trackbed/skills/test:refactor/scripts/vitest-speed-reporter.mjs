@@ -12,7 +12,22 @@
 // Marek Kirejczyk. Full notice: ../references/marekkirejczyk-skills-LICENSE.
 import { relative } from "node:path";
 
+/**
+ * The parts of Vitest's reporter types that this file reads. The project under test supplies
+ * Vitest, so its types cannot be imported here.
+ *
+ * @typedef {{ setupDuration: number, collectDuration: number, duration: number }} ModuleDiagnostic
+ * @typedef {{ fullName: string, result(): { state: string }, diagnostic(): { duration: number } | undefined }} TestCase
+ * @typedef {object} TestModule
+ * @property {string} moduleId
+ * @property {string} [relativeModuleId]
+ * @property {{ config: { root: string } }} project
+ * @property {{ allTests(): Iterable<TestCase> }} children
+ * @property {() => ModuleDiagnostic} diagnostic
+ */
+
 export default class VitestSpeedReporter {
+  /** @param {TestModule} testModule */
   onTestModuleEnd(testModule) {
     const { setupDuration, collectDuration, duration } =
       testModule.diagnostic();

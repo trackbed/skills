@@ -188,7 +188,7 @@ setup() {
 }
 
 @test "every resolve-review implement-only path has exactly one defined status" {
-  run python3 - "$RESOLVE_REVIEW" "skills/pr:resolve-review/references/resolution-output.md" "skills/pr:github-review-reply/SKILL.md" <<'PY'
+  run python3 - "$RESOLVE_REVIEW" "skills/pr:resolve-review/references/resolution-output.md" "skills/pr:github-review-reply/SKILL.md" << 'PY'
 import pathlib
 import re
 import sys
@@ -240,7 +240,10 @@ assert "Find its target from the comment text and the branch diff against its ba
 assert "When its target stays unclear, defer it" in skill
 assert "Every finding this step would defer or acknowledge without a change, including an advisory finding stopped by a condition no request path bypasses, returns `deferred`" in skill
 PY
-  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "resolve-review team-mode agents return one result per finding and the lead re-judges blocked ones" {

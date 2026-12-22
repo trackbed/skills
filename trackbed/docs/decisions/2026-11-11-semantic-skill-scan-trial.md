@@ -3,7 +3,7 @@
 - Status: PROPOSED
 - Date: 2026-11-11
 - Deciders: repository maintainer
-- Decision review: two weeks after the scan is first enabled, and no later than 2026-12-16
+- Decision review: 2027-01-20 (re-dated on 2026-12-22 from 2026-12-16)
 
 ## Context
 
@@ -54,5 +54,7 @@ After two weeks of enabled runs, download the reports and answer:
 - Which static findings did it drop, and were any of them real?
 - How many runs failed, and why?
 - What did the provider bill?
+
+The scan has run on `main` since 2026-11-11 with `gpt-6.1-terra`, and the date first set for this review, 2026-12-16, passed without recorded answers. On 2026-12-22 the review moved to 2027-01-20. Reports expire after 90 days, so download the earliest ones before 2027-02-09.
 
 Then keep the scan as it is, change the model, surface findings where someone will see them, or remove it. Blocking merges on LLM findings needs its own decision record.
