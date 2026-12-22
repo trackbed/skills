@@ -157,6 +157,7 @@
       "trackbed/scripts/changelog.py",
       "trackbed/scripts/code-outline.py",
       "trackbed/scripts/check-doc-citations.py",
+      "trackbed/scripts/check-external-links.py",
       "trackbed/scripts/git-rewrite/stack-publication.py",
       "trackbed/scripts/generate-frontmatter-manifest.py",
       "trackbed/scripts/generate-protected-artifacts.py",
@@ -634,6 +635,9 @@
     ],
     "trackbed/tests/python/test_doc_citations.py": [
       "trackbed/scripts/check-doc-citations.py"
+    ],
+    "trackbed/tests/python/test_external_links.py": [
+      "trackbed/scripts/check-external-links.py"
     ],
     "trackbed/tests/python/test_git_command_parser.py": [
       "trackbed/hooks/lib/command_safety/*.py"

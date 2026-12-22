@@ -241,6 +241,8 @@ Earlier runs, with their hosts and results, are in [Bats suite runtime](measurem
 
 GitHub Actions also runs the standalone skill-review eval as a separate path-filtered, scheduled, and manual workflow. That workflow uploads the aggregate JSON result as the `skill-review-eval` artifact and is meant to catch harness or fixture regressions without treating score movement as a merge gate.
 
+The `docs-links.yml` workflow checks external links in the README and the guides once a week and on demand. It fails only for a page or host that no longer exists, and it never runs on a Pull Request, because an outage on another site must not block a merge.
+
 The separate **Live Skill Review Eval** workflow has one opt-in job per provider, enabled once that provider's model and organization variables are set; its key secret supplies the keys. The Claude job runs the Agent SDK and the OpenAI job runs a Responses API adapter against the same pilot. Each switches organizations only on confirmed credit exhaustion and preserves unfinished runs through its own checkpoint artifacts. Its daily/manual trusted-main runs are outside required merge gates. Setup and behavior are in the [skill-review eval guide](../evals/skill-review/README.md#live-provider-adapters). Run `make -C trackbed test-skill-review-live-eval` for focused fake-SDK, fake-Responses, and CLI/workflow tests; all default verification remains credential-free. The archive round-trip test uses `zip` and `unzip` (install on Linux development hosts when absent). Do not deplete an organization's real balance to test rotation.
 
 Before a release candidate or before marking a larger Pull Request ready, run the stronger local gate:
