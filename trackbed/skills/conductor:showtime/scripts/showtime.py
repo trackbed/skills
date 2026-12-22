@@ -38,6 +38,7 @@ import sys
 import time
 import uuid
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TypedDict
@@ -142,217 +143,300 @@ def read_nudges(where: Path) -> JsonObject:
     return as_object(saved.get("nudges")) if saved.get("schema_version") == SCHEMA_VERSION else {}
 
 
-def build_board(args: argparse.Namespace, target: int | None = None) -> Board:
-    """Read every workspace and open Pull Request, and place each on one stage.
+@dataclass(frozen=True)
+class Snapshot:
+    """What a command read before it places anything. Only what is listed here is placed."""
 
-    `target` limits the pass to one Pull Request and its workspaces, for the recheck `merge` makes. A Pull
-    Request that cannot be read gets the stage `unreadable_pr` and never merges; a failed read of the Conductor
-    file, the repository, or the lists raises `ShowtimeError`. Saves the board and the command counts unless
-    `args.dry_run`.
-    """
-    conductor = reads.load_conductor(Path(args.conductor))
-    now = datetime.now(timezone.utc)
+    conductor: reads.ConductorRecords
+    now: datetime
+    idle_minutes: int
+    nudges: JsonObject
+    repo: reads.GatedRepository
+    base_oid: str
+    open_prs: list[shapes.OpenPullRequest]
+    past: dict[tuple[str, str, str], shapes.PastPullRequest]
+    # The Pull Requests read in full so far, by number.
+    facts: dict[int, shapes.PullRequestFacts] = field(default_factory=dict)
+
+    def facts_for(self, pr: shapes.OpenPullRequest) -> shapes.PullRequestFacts:
+        number = pr["number"]
+        if number not in self.facts:
+            self.facts[number] = reads.pr_facts(pr, self.repo, self.base_oid)
+        return self.facts[number]
+
+
+@dataclass(frozen=True)
+class Placement:
+    """Where everything in a snapshot stands. `train` lists what may merge, in order; `held` needs a decision."""
+
+    rows: list[shapes.WorkspaceRow]
+    orphans: list[shapes.OrphanRow]
+    train: list[JsonObject]
+    held: list[JsonObject]
+    notes: list[str]
+
+
+def read_repository() -> tuple[reads.GatedRepository, str]:
+    """The repository with its required checks, and the freshly fetched head of its default branch."""
     origin = reads.repository()
     repo: reads.GatedRepository = {**origin, "required_checks": reads.required_check_names(origin)}
-    default, selector = repo["default_branch"], repo["selector"]
-    base_ref = git("rev-parse", reads.fetch_base(default)).strip()
-    open_prs = reads.open_pull_requests(selector)
-    if target is not None:
-        open_prs = [pr for pr in open_prs if pr["number"] == target]
-    by_branch: dict[str, list[shapes.OpenPullRequest]] = {}
-    for opened in open_prs:
-        by_branch.setdefault(opened["head_branch"], []).append(opened)
-    past = reads.past_pull_requests(selector) if target is None else {}
-    where = state_dir(args.state_dir)
-    nudges = read_nudges(where)
-    repository_key = repo["name_with_owner"].casefold()
-    chats = reads.chats_by_workspace(conductor["sessions"], now)
-    notes: list[str] = []
-    facts_by_number: dict[int, shapes.PullRequestFacts] = {}
-    # Every open Pull Request that was read, with its result and the workspace that owns it.
-    placed: list[tuple[shapes.PullRequestFacts, shapes.StageResult, str | None]] = []
-    claimed: set[int] = set()
-    kept_nudges: JsonObject = {}
-    rows: list[shapes.WorkspaceRow] = []
+    return repo, git("rev-parse", reads.fetch_base(repo["default_branch"])).strip()
 
-    def facts_for(pr: shapes.OpenPullRequest) -> shapes.PullRequestFacts:
-        number = pr["number"]
-        if number not in facts_by_number:
-            facts_by_number[number] = reads.pr_facts(pr, repo, base_ref)
-        return facts_by_number[number]
 
-    for ws in sorted(conductor["workspaces"], key=lambda item: item["name"]):
-        workspace_id = ws["id"]
-        branch = str(ws["branch"] or "")
-        matches = by_branch.get(branch, [])
-        if target is not None and not matches:
-            continue
-        claimed.update(pr["number"] for pr in matches)
-        local_matches = [pr for pr in matches if pr["head_repository"] == repository_key]
-        matched = min(local_matches, key=lambda pr: (pr["base"] != default, pr["number"]), default=None)
-        if workspace_id == conductor["self_workspace"]:
-            notes.extend(f"Pull Request #{pr['number']} belongs to this workspace and is left out." for pr in matches)
-            continue
-        for extra in matches:
-            if extra is not matched:
-                notes.append(f"Pull Request #{extra['number']} shares branch {branch!r} and is left out.")
-        workspace_chats = chats.get(workspace_id, [])
-        facts: shapes.WorkspaceFacts = {
-            "state": ws["state"],
-            "failure_reason": ws["failure_reason"],
-            "chats": workspace_chats,
-        }
-        pr: shapes.PullRequestFacts | None = None
-        result: shapes.StageResult | None = None
-        checkout: shapes.CheckoutFacts | None = None
-        if ws["state"] == "ready":
+def workspace_branch(ws: shapes.ConductorWorkspace) -> str:
+    return str(ws["branch"] or "")
+
+
+def repository_key(repo: reads.Repository) -> str:
+    return repo["name_with_owner"].casefold()
+
+
+def match_workspace_prs(
+    seen: Snapshot, branch: str
+) -> tuple[list[shapes.OpenPullRequest], shapes.OpenPullRequest | None]:
+    """The open Pull Requests on a branch, and the one that decides its workspace's stage.
+
+    That one comes from this repository, not a fork. One into the default branch wins, then the lowest number.
+    """
+    matches = [pr for pr in seen.open_prs if pr["head_branch"] == branch]
+    local = [pr for pr in matches if pr["head_repository"] == repository_key(seen.repo)]
+    default = seen.repo["default_branch"]
+    return matches, min(local, key=lambda pr: (pr["base"] != default, pr["number"]), default=None)
+
+
+def workspace_checkout(seen: Snapshot, ws: shapes.ConductorWorkspace) -> shapes.CheckoutFacts:
+    checkout = reads.workspace_git(ws["path"], seen.base_oid)
+    if checkout["branch"] != workspace_branch(ws):
+        raise ShowtimeError("the checked-out branch differs from the Conductor workspace branch")
+    return checkout
+
+
+def branch_history(
+    seen: Snapshot, ws: shapes.ConductorWorkspace, head: str
+) -> tuple[shapes.PastPullRequest | None, shapes.PastPullRequest | None]:
+    """The branch's past Pull Request at the checkout's head, and the first one whose head it does not contain."""
+    history = reads.branch_pull_requests(seen.repo["selector"], workspace_branch(ws), repository_key(seen.repo))
+    at_head = next((past for past in history if past["head_oid"] == head), None)
+    elsewhere = next((past for past in history if not reads.contains(str(ws["path"]), past["head_oid"])), None)
+    return at_head, elsewhere
+
+
+def place_workspace(
+    seen: Snapshot,
+    ws: shapes.ConductorWorkspace,
+    chats: list[shapes.ChatFacts],
+    matches: list[shapes.OpenPullRequest],
+    matched: shapes.OpenPullRequest | None,
+) -> tuple[shapes.StageResult, shapes.PullRequestFacts | None, shapes.PastPullRequest | None]:
+    """The workspace's stage, with the open and the past Pull Request that were read to decide it.
+
+    A Pull Request or a branch history that cannot be read gets the stage `unreadable_pr`, so nothing is sent or
+    merged on a guess.
+    """
+    facts: shapes.WorkspaceFacts = {"state": ws["state"], "failure_reason": ws["failure_reason"], "chats": chats}
+    checkout: shapes.CheckoutFacts | None = None
+    if ws["state"] == "ready":
+        try:
+            checkout = facts["git"] = workspace_checkout(seen, ws)
+        except ShowtimeError as error:
+            facts["git_error"] = str(error)
+    pr: shapes.PullRequestFacts | None = None
+    past_pr: shapes.PastPullRequest | None = None
+    result: shapes.StageResult | None = None
+    if matches and matched is None:
+        result = rules.unreadable_pr(matches[0]["number"], "its head repository differs from the workspace origin")
+    elif checkout is not None and matched is not None:
+        try:
+            pr = seen.facts_for(matched)
+        except ShowtimeError as error:
+            result = rules.unreadable_pr(matched["number"], str(error))
+    elif checkout is not None:
+        past_pr = seen.past.get((repository_key(seen.repo), checkout["branch"], checkout["head"]))
+        if past_pr is None and checkout["ahead"] and not checkout["dirty"]:
+            # About to plan the creation command: read the branch's own history, which the newest-first lists may miss.
             try:
-                local_git = reads.workspace_git(ws["path"], base_ref)
-                if local_git["branch"] != branch:
-                    raise ShowtimeError("the checked-out branch differs from the Conductor workspace branch")
-                checkout = local_git
-                facts["git"] = checkout
-            except ShowtimeError as error:
-                facts["git_error"] = str(error)
-            if matched is not None and checkout is not None:
-                try:
-                    pr = facts_for(matched)
-                except ShowtimeError as error:
-                    result = rules.unreadable_pr(matched["number"], str(error))
-        if matched is None and matches:
-            result = rules.unreadable_pr(matches[0]["number"], "its head repository differs from the workspace origin")
-        past_pr = past.get((repository_key, branch, checkout["head"])) if checkout else None
-        if (
-            result is None
-            and pr is None
-            and past_pr is None
-            and checkout
-            and not checkout["dirty"]
-            and checkout["ahead"]
-        ):
-            # About to plan the creation command: read the branch's own history, which the lists above may miss.
-            try:
-                history = reads.branch_pull_requests(selector, branch, repository_key)
+                past_pr, facts["past_elsewhere"] = branch_history(seen, ws, checkout["head"])
             except ShowtimeError as error:
                 result = rules.unreadable_history(str(error))
-            else:
-                past_pr = next((past for past in history if past["head_oid"] == checkout["head"]), None)
-                facts["past_elsewhere"] = next(
-                    (past for past in history if not reads.contains(str(ws["path"]), past["head_oid"])), None
-                )
-        if result is None:
-            pace: shapes.Pace = {
-                "idle_minutes": args.idle_minutes,
-                "now": int(now.timestamp()),
-                "nudge": nudges.get(workspace_id),
-            }
-            result = rules.workspace_stage(facts, pr, past_pr, default, pace)
-        move = result["move"]
-        chat = rules.driving_chat(workspace_chats)
-        if move is not None and move["kind"] == "send":
-            nudge = result["nudge"]
-            identity = json.dumps([ws["id"], move["session_id"], chat and chat["last_message_at"], nudge])
-            move["message_id"] = str(uuid.uuid5(uuid.NAMESPACE_OID, identity))
-            move["nudge"] = nudge
-        if result["stage"] in rules.NUDGE_KEEPING_STAGES and workspace_id in nudges:
-            kept_nudges[workspace_id] = nudges[workspace_id]
-        shown = pr or matched or (past_pr if result["stage"] in ("merged", "pr_closed") else None)
-        rows.append(
-            {
-                "id": workspace_id,
-                "name": ws["name"],
-                "branch": branch,
-                "app_url": ws["app_url"],
-                "section_id": ws["section_id"],
-                "stage": result["stage"],
-                "label": rules.STAGE_LABELS[result["stage"]],
-                "group": result["group"],
-                "reasons": result["reasons"],
-                "move": move,
-                "read_tail": bool(result["read_tail"] and chat is not None and chat["state"] == "idle"),
-                "chat": chat,
-                "pr": pr_summary(shown or matches[0]) if shown or matches else None,
-                "holds": hold_texts(result),
-            }
-        )
-        if pr is not None:
-            placed.append((pr, result, workspace_id))
-            failing = pr["checks"]["optional_failing"]
-            if failing:
-                notes.append(f"#{pr['number']}: checks that are not required are failing: {rules.listed(failing)}.")
-
-    orphans: list[shapes.OrphanRow] = []
-    for opened in open_prs:
-        if opened["number"] in claimed:
-            continue
-        try:
-            orphan = facts_for(opened)
-        except ShowtimeError as error:
-            result = rules.unreadable_pr(opened["number"], str(error))
-        else:
-            result = rules.orphan_stage(orphan, default)
-            placed.append((orphan, result, None))
-        orphans.append(
-            {
-                "pr": pr_summary(opened),
-                "stage": result["stage"],
-                "label": rules.STAGE_LABELS[result["stage"]],
-                "reasons": result["reasons"],
-                "holds": hold_texts(result),
-            }
-        )
-
-    overlaps = rules.shared_with({number: set(facts["files"]) for number, facts in facts_by_number.items()})
-    ready = {pr["number"]: owner for pr, result, owner in placed if result["stage"] == "merge_ready"}
-    train: list[JsonObject] = [
-        {
-            **pr_summary(facts_by_number[number]),
-            "workspace_id": ready[number],
-            "shared_with": overlaps.get(number, []),
+    if result is None:
+        pace: shapes.Pace = {
+            "idle_minutes": seen.idle_minutes,
+            "now": int(seen.now.timestamp()),
+            "nudge": seen.nudges.get(ws["id"]),
         }
-        for number in rules.order_train(ready, overlaps)
-    ]
-    held: list[JsonObject] = [
-        {**pr_summary(pr), "workspace_id": owner, "holds": hold_texts(result)}
-        for pr, result, owner in placed
-        if result["stage"] == "held"
-    ]
+        result = rules.workspace_stage(facts, pr, past_pr, seen.repo["default_branch"], pace)
+    return result, pr, past_pr
 
+
+def workspace_row(
+    seen: Snapshot,
+    ws: shapes.ConductorWorkspace,
+    chats: list[shapes.ChatFacts],
+    matches: list[shapes.OpenPullRequest],
+    matched: shapes.OpenPullRequest | None,
+) -> tuple[shapes.WorkspaceRow, shapes.PullRequestFacts | None]:
+    """The workspace's row, and the facts of its open Pull Request when they were read."""
+    result, pr, past_pr = place_workspace(seen, ws, chats, matches, matched)
+    chat, move = rules.driving_chat(chats), result["move"]
+    if move is not None and move["kind"] == "send":
+        nudge = result["nudge"]
+        identity = json.dumps([ws["id"], move["session_id"], chat and chat["last_message_at"], nudge])
+        move["message_id"] = str(uuid.uuid5(uuid.NAMESPACE_OID, identity))
+        move["nudge"] = nudge
+    shown: shapes.OpenPullRequest | shapes.PastPullRequest | None = matched or (matches[0] if matches else None)
+    if shown is None and result["stage"] in ("merged", "pr_closed"):
+        shown = past_pr
+    row: shapes.WorkspaceRow = {
+        "id": ws["id"],
+        "name": ws["name"],
+        "branch": workspace_branch(ws),
+        "app_url": ws["app_url"],
+        "section_id": ws["section_id"],
+        "stage": result["stage"],
+        "label": rules.STAGE_LABELS[result["stage"]],
+        "group": result["group"],
+        "reasons": result["reasons"],
+        "move": move,
+        "read_tail": result["read_tail"] and chat is not None and chat["state"] == "idle",
+        "chat": chat,
+        "pr": pr_summary(shown) if shown else None,
+        "holds": hold_texts(result),
+    }
+    return row, pr
+
+
+def orphan_row(seen: Snapshot, pr: shapes.OpenPullRequest) -> tuple[shapes.OrphanRow, shapes.PullRequestFacts | None]:
+    """The row of an open Pull Request that has no workspace, and its facts when they were read."""
+    facts: shapes.PullRequestFacts | None = None
+    try:
+        facts = seen.facts_for(pr)
+        result = rules.orphan_stage(facts, seen.repo["default_branch"])
+    except ShowtimeError as error:
+        result = rules.unreadable_pr(pr["number"], str(error))
+    row: shapes.OrphanRow = {
+        "pr": pr_summary(pr),
+        "stage": result["stage"],
+        "label": rules.STAGE_LABELS[result["stage"]],
+        "reasons": result["reasons"],
+        "holds": hold_texts(result),
+    }
+    return row, facts
+
+
+def merge_lists(
+    seen: Snapshot, placed: Sequence[tuple[shapes.PullRequestFacts, shapes.WorkspaceRow | shapes.OrphanRow, str | None]]
+) -> tuple[list[JsonObject], list[JsonObject]]:
+    """What may merge, in merge order, and what a hold rule keeps back. Without a merge method both are empty.
+
+    `placed` pairs each Pull Request that was read with its row and the workspace that owns it.
+    """
+    if not seen.repo["merge_method"]:
+        return [], []
+    overlaps = rules.shared_with({number: set(facts["files"]) for number, facts in seen.facts.items()})
+    ready: dict[int, JsonObject] = {}
+    held: list[JsonObject] = []
+    for pr, row, owner in placed:
+        number = pr["number"]
+        if row["stage"] == "merge_ready":
+            ready[number] = {**pr_summary(pr), "workspace_id": owner, "shared_with": overlaps.get(number, [])}
+        elif row["stage"] == "held":
+            held.append({**pr_summary(pr), "workspace_id": owner, "holds": row["holds"]})
+    return [ready[number] for number in rules.order_train(ready, overlaps)], held
+
+
+def place(seen: Snapshot) -> Placement:
+    """Put every workspace and open Pull Request in the snapshot on a stage, and list what may merge."""
+    chats = reads.chats_by_workspace(seen.conductor["sessions"], seen.now)
+    rows: list[shapes.WorkspaceRow] = []
+    orphans: list[shapes.OrphanRow] = []
+    placed: list[tuple[shapes.PullRequestFacts, shapes.WorkspaceRow | shapes.OrphanRow, str | None]] = []
+    notes: list[str] = []
+    for ws in sorted(seen.conductor["workspaces"], key=lambda item: item["name"]):
+        branch = workspace_branch(ws)
+        matches, matched = match_workspace_prs(seen, branch)
+        if ws["id"] == seen.conductor["self_workspace"]:
+            notes += [f"Pull Request #{pr['number']} belongs to this workspace and is left out." for pr in matches]
+            continue
+        notes += [
+            f"Pull Request #{pr['number']} shares branch {branch!r} and is left out."
+            for pr in matches
+            if pr is not matched
+        ]
+        row, facts = workspace_row(seen, ws, chats.get(ws["id"], []), matches, matched)
+        rows.append(row)
+        if facts is not None:
+            placed.append((facts, row, ws["id"]))
+            if failing := facts["checks"]["optional_failing"]:
+                notes.append(f"#{facts['number']}: checks that are not required are failing: {rules.listed(failing)}.")
+    branches = {workspace_branch(ws) for ws in seen.conductor["workspaces"]}
+    for opened in seen.open_prs:
+        if opened["head_branch"] not in branches:
+            orphan, facts = orphan_row(seen, opened)
+            orphans.append(orphan)
+            if facts is not None:
+                placed.append((facts, orphan, None))
+    train, held = merge_lists(seen, placed)
+    return Placement(rows, orphans, train, held, notes)
+
+
+def board_notes(seen: Snapshot, rows: list[shapes.WorkspaceRow]) -> list[str]:
+    """What the user should know about the board as a whole."""
     by_key: dict[str, list[str]] = {}
     for row in rows:
         key = rules.issue_key(row["branch"])
         if key:
             by_key.setdefault(key, []).append(row["name"])
-    notes += [
+    notes = [
         f"{len(names)} workspaces work on {key}: {rules.listed(names)}."
         for key, names in by_key.items()
         if len(names) > 1
     ]
-    if len(open_prs) == reads.MAX_PULL_REQUESTS:
+    if len(seen.open_prs) == reads.MAX_PULL_REQUESTS:
         notes.append(f"Only your first {reads.MAX_PULL_REQUESTS} open Pull Requests were read.")
-    if repo["merge_method"] is None:
+    if seen.repo["merge_method"] is None:
         notes.append("The repository allows no merge method, so nothing can merge.")
+    return notes
 
+
+def make_board(args: argparse.Namespace) -> Board:
+    """Place everything, and save the board and the command counts unless this is a dry run.
+
+    A failed read of the Conductor file, the repository, or the lists raises `ShowtimeError`.
+    """
+    conductor = reads.load_conductor(Path(args.conductor))
+    now = datetime.now(timezone.utc)
+    repo, base_oid = read_repository()
+    open_prs = reads.open_pull_requests(repo["selector"])
+    past = reads.past_pull_requests(repo["selector"])
+    where = state_dir(args.state_dir)
+    nudges = read_nudges(where)
+    seen = Snapshot(conductor, now, args.idle_minutes, nudges, repo, base_oid, open_prs, past)
+    placed = place(seen)
     board: Board = {
         "schema_version": SCHEMA_VERSION,
         "status": "ok",
         "checked_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "checked_at_epoch": int(now.timestamp()),
-        "dry_run": bool(args.dry_run),
+        "dry_run": args.dry_run,
         "idle_minutes": args.idle_minutes,
         "repository": repo,
-        "base_oid": base_ref,
-        "workspaces": rows,
-        "orphans": orphans,
-        "train": train if repo["merge_method"] else [],
-        "held": held if repo["merge_method"] else [],
-        "sections": rules.plan_sections(rows, conductor["sections"], lambda: str(uuid.uuid4())),
-        "changes": diff_boards(read_json(where / "board.json"), rows, orphans),
-        "notes": notes,
+        "base_oid": base_oid,
+        "workspaces": placed.rows,
+        "orphans": placed.orphans,
+        "train": placed.train,
+        "held": placed.held,
+        "sections": rules.plan_sections(placed.rows, conductor["sections"], lambda: str(uuid.uuid4())),
+        "changes": diff_boards(read_json(where / "board.json"), placed.rows, placed.orphans),
+        "notes": placed.notes + board_notes(seen, placed.rows),
     }
     if not args.dry_run:
+        kept = {
+            row["id"]: nudges[row["id"]]
+            for row in placed.rows
+            if row["stage"] in rules.NUDGE_KEEPING_STAGES and row["id"] in nudges
+        }
         write_json(where / "board.json", board)
-        write_json(where / "state.json", {"schema_version": SCHEMA_VERSION, "nudges": kept_nudges})
+        write_json(where / "state.json", {"schema_version": SCHEMA_VERSION, "nudges": kept})
     return board
 
 
@@ -433,6 +517,19 @@ def archive_check(args: argparse.Namespace) -> JsonObject:
     return {"schema_version": SCHEMA_VERSION, "status": "ok", "workspace": args.workspace}
 
 
+def recheck(conductor_file: Path, number: int, idle_minutes: int, nudges: JsonObject) -> tuple[Snapshot, Placement]:
+    """Read one open Pull Request and the workspaces on its branch again, and place only those."""
+    conductor = reads.load_conductor(conductor_file)
+    now = datetime.now(timezone.utc)
+    repo, base_oid = read_repository()
+    open_prs = [pr for pr in reads.open_pull_requests(repo["selector"]) if pr["number"] == number]
+    branches = {pr["head_branch"] for pr in open_prs}
+    conductor["workspaces"] = [ws for ws in conductor["workspaces"] if workspace_branch(ws) in branches]
+    # A workspace on an open Pull Request's branch is never placed by a past one.
+    seen = Snapshot(conductor, now, idle_minutes, nudges, repo, base_oid, open_prs, past={})
+    return seen, place(seen)
+
+
 def merge(args: argparse.Namespace) -> tuple[JsonObject, int]:
     """Recheck one cleared Pull Request and merge it synchronously with its head pinned."""
     where = state_dir(args.state_dir)
@@ -446,18 +543,14 @@ def merge(args: argparse.Namespace) -> tuple[JsonObject, int]:
     approved = cleared_entry(board, args.pr, args.head, args.allow_held)
     if approved is None:
         return refused(f"the saved board does not clear Pull Request #{args.pr} at `{args.head}` for merging")
-    fresh = build_board(
-        argparse.Namespace(
-            conductor=args.conductor, state_dir=args.state_dir, dry_run=True, idle_minutes=board["idle_minutes"]
-        ),
-        target=args.pr,
-    )
-    repo = fresh["repository"]
+    idle_minutes = rules.integer_value(board["idle_minutes"], "idle_minutes")
+    fresh, placed = recheck(Path(args.conductor), args.pr, idle_minutes, read_nudges(where))
+    repo = fresh.repo
     if repo != board["repository"]:
         return refused("the repository, default branch, or merge method changed")
-    current = cleared_entry(fresh, args.pr, args.head, args.allow_held)
+    current = cleared_entry({"train": placed.train, "held": placed.held}, args.pr, args.head, args.allow_held)
     if current is None:
-        rows: list[shapes.WorkspaceRow | shapes.OrphanRow] = [*fresh["workspaces"], *fresh["orphans"]]
+        rows: list[shapes.WorkspaceRow | shapes.OrphanRow] = [*placed.rows, *placed.orphans]
         reasons = next(
             (
                 row["reasons"]
@@ -470,14 +563,14 @@ def merge(args: argparse.Namespace) -> tuple[JsonObject, int]:
     if current["workspace_id"] != approved["workspace_id"] or current.get("holds") != approved.get("holds"):
         return refused("the workspace or hold reasons changed")
     base = git("ls-remote", "--exit-code", "origin", f"refs/heads/{repo['default_branch']}").split()
-    if not base or base[0] != fresh["base_oid"]:
+    if not base or base[0] != fresh.base_oid:
         return refused("the default branch moved during verification")
     if current["workspace_id"] is not None:
         workspaces = reads.load_conductor(Path(args.conductor))["workspaces"]
         workspace = next((row for row in workspaces if row["id"] == current["workspace_id"]), None)
         if workspace is None:
             return refused("the workspace disappeared during verification")
-        checkout = reads.workspace_git(workspace["path"], fresh["base_oid"])
+        checkout = reads.workspace_git(workspace["path"], fresh.base_oid)
         if checkout["dirty"] or checkout["head"] != args.head or checkout["branch"] != workspace["branch"]:
             return refused("the workspace checkout changed during verification")
     if problem := available_board(board):
@@ -550,7 +643,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "board":
             if args.idle_minutes < 0:
                 raise ShowtimeError("`--idle-minutes` must not be negative")
-            document, code = build_board(args), 0
+            document, code = make_board(args), 0
         elif args.command == "reply":
             document, code = read_reply(args), 0
         elif args.command == "record-nudge":
