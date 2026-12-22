@@ -25,7 +25,7 @@ import shutil
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import cast
+from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from command_gates import (  # noqa: E402
@@ -76,6 +76,28 @@ COMMANDS = GatedCommands(report_argv=False)
 run, git = COMMANDS.run, COMMANDS.git
 
 
+class Facts(TypedDict, total=False):
+    """What the preflight proved, added step by step, so a stop reports only the facts reached before it."""
+
+    gh_host: str
+    entry_branch: str | None
+    entry_commit: str
+    base_source_ref: str
+    base_ref: str
+    base_branch: str
+    worktree_status: str
+    ahead_count: int
+    protected_branches: list[str]
+    linear_issue_id: str | None
+    changed_paths: list[str]
+    feature_branch: str
+    observed_origin_oid: str | None
+    branch_action: str | None
+    remote_mode: str | None
+    stack_membership: str | None
+    unpublished_commits: list[JsonObject]
+
+
 def gh_host(origin_url: str) -> str:
     """Derive the GitHub host exactly as pre-validation-checks.md 1.1 does."""
     host = "github.com"
@@ -101,7 +123,7 @@ def validate_branch(root: Path, value: str, reason: str, label: str) -> None:
         raise Stop(reason, f"{label} is not a valid branch name.", {"value": value, "stderr": stderr_tail(result)})
 
 
-def step_1(facts: JsonObject) -> Path:
+def step_1(facts: Facts) -> Path:
     if shutil.which("gh") is None:
         raise Stop("gh_missing", "MISSING REQUIREMENT: gh CLI not installed. Install from https://cli.github.com.")
     inside = run(["git", "rev-parse", "--is-inside-work-tree"], None, "not_a_repository")
@@ -133,12 +155,13 @@ def step_1(facts: JsonObject) -> Path:
     return root
 
 
-def step_2(root: Path, base_override: str | None, facts: JsonObject, object_id: re.Pattern[str]) -> None:
+def step_2(root: Path, base_override: str | None, facts: Facts, object_id: re.Pattern[str]) -> None:
     entry_branch = decode(git(root, "branch", "--show-current").stdout).strip() or None
     entry_commit = decode(git(root, "rev-parse", "--verify", "HEAD^{commit}", reason="head_unresolved").stdout).strip()
     if not object_id.fullmatch(entry_commit):
         raise Stop("head_unresolved", "HEAD did not resolve to a full commit ID in the repository's object format.")
-    facts.update(entry_branch=entry_branch, entry_commit=entry_commit)
+    facts["entry_branch"] = entry_branch
+    facts["entry_commit"] = entry_commit
     if entry_branch is not None:
         validate_branch(root, entry_branch, "entry_branch_invalid", "The current branch name")
     argv = [str(RESOLVE_BASE), "--format", "json"]
@@ -164,13 +187,16 @@ def step_2(root: Path, base_override: str | None, facts: JsonObject, object_id: 
     ).strip()
     if not object_id.fullmatch(pinned):
         raise Stop("base_unresolved", "The base ref did not resolve to a full commit ID.")
-    facts.update(base_source_ref=source_ref, base_ref=pinned, base_branch=base_branch)
+    facts["base_source_ref"] = source_ref
+    facts["base_ref"] = pinned
+    facts["base_branch"] = base_branch
 
 
-def step_4_local(root: Path, facts: JsonObject) -> None:
+def step_4_local(root: Path, facts: Facts) -> None:
     status = decode(git(root, "status", "--porcelain", "--untracked-files=all").stdout)
     ahead = int(decode(git(root, "rev-list", "--count", f"{facts['base_ref']}..HEAD").stdout).strip())
-    facts.update(worktree_status=status.rstrip("\n"), ahead_count=ahead)
+    facts["worktree_status"] = status.rstrip("\n")
+    facts["ahead_count"] = ahead
     if not status and ahead == 0:
         raise Stop("no_changes", f"No changes detected compared to {facts['base_branch']}.")
 
@@ -197,9 +223,8 @@ def changed_paths(root: Path, base_ref: str) -> list[str]:
     return sorted(paths)
 
 
-def step_3(root: Path, options: argparse.Namespace, facts: JsonObject, object_id: re.Pattern[str]) -> str:
-    entry = cast("str | None", facts["entry_branch"])
-    base_branch = cast(str, facts["base_branch"])
+def step_3(root: Path, options: argparse.Namespace, facts: Facts, object_id: re.Pattern[str]) -> str:
+    entry, base_branch = facts["entry_branch"], facts["base_branch"]
     protected = protected_branches(root)
     facts["protected_branches"] = protected
     linear = options.linear_issue.upper() if options.linear_issue else None
@@ -213,7 +238,7 @@ def step_3(root: Path, options: argparse.Namespace, facts: JsonObject, object_id
             raise Stop("feature_branch_mismatch", "--feature-branch differs from the current feature branch.", details)
         feature = entry
     elif options.feature_branch is None:
-        facts["changed_paths"] = changed_paths(root, cast(str, facts["base_ref"]))
+        facts["changed_paths"] = changed_paths(root, facts["base_ref"])
         raise Stop("feature_branch_required", "Name a feature branch, then rerun.", status="feature_branch_required")
     else:
         feature = str(options.feature_branch)
@@ -264,7 +289,7 @@ def step_3_5(root: Path, feature: str) -> None:
         raise Stop("pull_request_open", f"An open Pull Request already uses {feature}.", {"urls": urls})
 
 
-def step_4_4(root: Path, options: argparse.Namespace, facts: JsonObject) -> str | None:
+def step_4_4(root: Path, options: argparse.Namespace, facts: Facts) -> str | None:
     """Return the remote mode, or None when the agent must classify the existing remote."""
     action = facts["branch_action"]
     if action in ("use-current", "create-from-entry-head"):
@@ -287,7 +312,7 @@ def step_4_4(root: Path, options: argparse.Namespace, facts: JsonObject) -> str 
     return "recovery"
 
 
-def step_4_5(root: Path, facts: JsonObject) -> None:
+def step_4_5(root: Path, facts: Facts) -> None:
     if facts["branch_action"] == "create-from-entry-head":
         # The branch does not exist yet; recreate-commits and Step 8 resolve it after Step 5 creates it.
         facts["stack_membership"] = "none"
@@ -334,7 +359,7 @@ def unpublished_commits(root: Path, base_ref: str) -> list[JsonObject]:
     return list(reversed(commits))
 
 
-def preflight(options: argparse.Namespace, facts: JsonObject) -> str:
+def preflight(options: argparse.Namespace, facts: Facts) -> str:
     missing = [path.name for path in REQUIRED_SCRIPTS if not os.access(path, os.X_OK)]
     if missing:
         raise Stop("plugin_scripts_missing", "Required plugin scripts are missing.", {"missing": missing}, "error")
@@ -360,7 +385,7 @@ def preflight(options: argparse.Namespace, facts: JsonObject) -> str:
             status="remote_classification_required",
         )
     if mode == "fresh":
-        facts["unpublished_commits"] = unpublished_commits(root, cast(str, facts["base_ref"]))
+        facts["unpublished_commits"] = unpublished_commits(root, facts["base_ref"])
     return "Preflight passed."
 
 
@@ -375,7 +400,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def report(status: str, reason: str | None, message: str, facts: JsonObject, details: JsonObject | None = None) -> int:
+def report(status: str, reason: str | None, message: str, facts: Facts, details: JsonObject | None = None) -> int:
     fields: JsonObject = {
         "schema_version": SCHEMA_VERSION,
         "reason": reason,
@@ -388,7 +413,7 @@ def report(status: str, reason: str | None, message: str, facts: JsonObject, det
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    facts: JsonObject = {}
+    facts: Facts = {}
     try:
         options = build_parser().parse_args(list(sys.argv[1:] if argv is None else argv))
         message = preflight(options, facts)

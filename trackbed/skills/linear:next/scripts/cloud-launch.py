@@ -37,11 +37,11 @@ import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
-from typing import NamedTuple, cast
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from command_gates import JsonArgumentParser, Stop, usage_error  # noqa: E402
-from json_values import JsonObject, as_object  # noqa: E402
+from json_values import JsonObject, as_object, as_str  # noqa: E402
 
 SCHEMA_VERSION = 1
 CONDUCTOR = "conductor"
@@ -317,7 +317,7 @@ def build_parser() -> JsonArgumentParser:
 
 def emit(command: str, document: JsonObject) -> int:
     sys.stdout.write(json.dumps({"schema_version": SCHEMA_VERSION, "command": command, **document}) + "\n")
-    return EXIT_CODES[cast(str, document["status"])]
+    return EXIT_CODES[as_str(document["status"])]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
