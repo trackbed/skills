@@ -118,6 +118,7 @@ runpy.run_path(script_path, run_name="__main__")
                     stream.close()
 
         self.addCleanup(cleanup_process)
+        assert process.stdin is not None and process.stdout is not None and process.stderr is not None
         process.stdin.write(CODEX_SESSION)
         process.stdin.flush()
 
@@ -1016,7 +1017,7 @@ runpy.run_path(script_path, run_name="__main__")
                 for _ in range(20):
                     fixture.write(large_prefix_event + "\n")
 
-            commands = (
+            commands: tuple[tuple[str, str, list[str | Path], Path, int], ...] = (
                 (
                     "skeleton-output",
                     "extract-skeleton.py",

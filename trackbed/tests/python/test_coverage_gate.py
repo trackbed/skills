@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from typing import Any
 
 if __package__:
     from .script_loader import load_script
@@ -42,7 +43,7 @@ class CoverageGateTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.inventory_path = self.root / "inventory.json"
-        self.data = {
+        self.data: dict[str, dict[str, Any]] = {
             "javascript": {"measured": [JS], "contract_only": {}},
             "python": {"measured": [PYTHON], "contract_only": {}},
             "shell": {"contract_only": {SHELL: [SUITE]}},
@@ -219,7 +220,7 @@ class CoverageGateTests(unittest.TestCase):
 
     def test_rejects_malformed_inventory(self):
         original = copy.deepcopy(self.data)
-        cases = (
+        cases: tuple[tuple[str, str, object], ...] = (
             ("javascript", "measured", []),
             ("javascript", "measured", [None]),
             ("javascript", "measured", [JS, JS]),

@@ -299,10 +299,11 @@ class Overview(OverviewCase):
 
     def test_review_state_and_checks_are_reported_per_layer(self) -> None:
         failing = [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE"}]
-        self.publish(
-            self.stack(),
-            **{"11": {"reviewDecision": "APPROVED", "isDraft": True}, "13": {"statusCheckRollup": failing}},
-        )
+        overrides: dict[str, dict[str, Any]] = {
+            "11": {"reviewDecision": "APPROVED", "isDraft": True},
+            "13": {"statusCheckRollup": failing},
+        }
+        self.publish(self.stack(), **overrides)
 
         layers = self.invoke(self.context())["layers"]
 

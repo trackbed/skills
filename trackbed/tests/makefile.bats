@@ -71,7 +71,7 @@ setup_makefile_contract_repo() {
     "$MAKEFILE_CONTRACT_BIN"
   cp "$BATS_TEST_DIRNAME/../Makefile" "$MAKEFILE_CONTRACT_REPO/plugin/Makefile"
   cp "$BATS_TEST_DIRNAME/../scripts/coverage-gate.py" "$MAKEFILE_CONTRACT_REPO/plugin/scripts/"
-  cp "$BATS_TEST_DIRNAME/../mypy.ini" "$MAKEFILE_CONTRACT_REPO/plugin/mypy.ini"
+  cp "$BATS_TEST_DIRNAME/../mypy.ini" "$BATS_TEST_DIRNAME/../mypy-tests.ini" "$MAKEFILE_CONTRACT_REPO/plugin/"
 
   cat >"$MAKEFILE_CONTRACT_REPO/plugin/config/coverage-production-sources.json" <<'JSON'
 {
@@ -681,7 +681,7 @@ SH
   [[ "$output" == *"Python static inventory: 3 production files registered."* ]] || false
 }
 
-@test "typecheck-python checks the production inventory with the strict config" {
+@test "typecheck-python checks the production inventory and the Python tests with strict configs" {
   setup_makefile_contract_repo
   cat >"$MAKEFILE_CONTRACT_BIN/mypy" <<'SH'
 #!/bin/sh
@@ -715,7 +715,8 @@ SH
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"mypy-args=--config-file plugin/mypy.ini plugin/hooks/example.py plugin/scripts/contract.py plugin/scripts/coverage-gate.py"* ]] || false
-  [[ "$output" == *"mypy-config=strict"* ]] || false
+  [[ "$output" == *"mypy-args=--config-file plugin/mypy-tests.ini plugin/tests/python plugin/tests/test_helper plugin/tests/run_python_tests.py"* ]] || false
+  [ "$(grep -c '^mypy-config=strict$' <<<"$output")" -eq 2 ]
 }
 
 @test "typecheck-python validates the production inventory before mypy" {

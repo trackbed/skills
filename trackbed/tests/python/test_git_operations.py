@@ -92,7 +92,7 @@ class GitOperationTests(unittest.TestCase):
                     git("branch", "other")
                     git("commit", "-qm", "Empty change", "--allow-empty")
                     git("switch", "-q", "other")
-                    args = ("cherry-pick", "main")
+                    args: tuple[str, ...] = ("cherry-pick", "main")
                 else:
                     file.write_text("first\n")
                     git("commit", "-qam", "First change")

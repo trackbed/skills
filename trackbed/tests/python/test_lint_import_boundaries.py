@@ -106,7 +106,8 @@ class ImportBoundaryTest(unittest.TestCase):
     def test_a_registry_without_the_section_skips_the_check_and_a_bad_section_fails(self) -> None:
         self.write("skills/test:own/scripts/run.py", "import other_helper\n")
         self.assertEqual(self.check({}), CheckResult())
-        for section in ([], {}, {"skill_glob": "skills/*/SKILL.md"}):
+        malformed: tuple[object, ...] = ([], {}, {"skill_glob": "skills/*/SKILL.md"})
+        for section in malformed:
             with self.subTest(section=section):
                 self.assertEqual(
                     self.check({"import_boundaries": section}).failures,

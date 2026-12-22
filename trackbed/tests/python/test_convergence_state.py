@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from typing import Any
 
 if __package__:
     from .script_loader import load_script
@@ -42,7 +43,7 @@ class ConvergenceStateTests(unittest.TestCase):
         os.chdir(self.repo)
         self.addCleanup(os.chdir, self.previous_cwd)
 
-    def invoke(self, *argv: str) -> tuple[int, dict, str]:
+    def invoke(self, *argv: str) -> tuple[int, dict[str, Any], str]:
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             code = self.module.main(list(argv))
@@ -120,7 +121,7 @@ class ConvergenceStateTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("exceeds the budget", err)
 
-    def record(self, key: str, entry: object) -> tuple[int, dict, str]:
+    def record(self, key: str, entry: object) -> tuple[int, dict[str, Any], str]:
         return self.invoke("ledger", "record", "--archive-key", key, "--entry", json.dumps(entry))
 
     def test_ledger_allows_one_extra_cycle_once_the_budget_is_used(self) -> None:
@@ -381,7 +382,7 @@ class ConvergenceStateTests(unittest.TestCase):
         run_git(self.repo, "add", ".")
         run_git(self.repo, "commit", "-q", "-m", "feature work")
 
-    def _profile(self, *extra: str) -> tuple[int, dict, str]:
+    def _profile(self, *extra: str) -> tuple[int, dict[str, Any], str]:
         return self.invoke(
             "profile",
             "--archive-key",

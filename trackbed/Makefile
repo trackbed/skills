@@ -34,6 +34,8 @@ PYTHON_TEST_PATTERN = test_*.py
 PYTHON_JOBS ?= 4
 PYTHON_MAINTENANCE_TEST_DIR = ../.agents/skills/trackbed:skill:audit-sources/scripts
 PYTHON_MYPY_CONFIG = mypy.ini
+PYTHON_TEST_MYPY_CONFIG = mypy-tests.ini
+PYTHON_TEST_SOURCES = tests/python tests/test_helper tests/run_python_tests.py
 PYTHON_RUFF_CONFIG = .ruff.toml
 # Aggregate floors sit a few points below what CI measures, because the numbers
 # differ slightly between supported Node and Python versions. Only raise them.
@@ -87,6 +89,7 @@ lint-python: check-python-deps check-ruff-deps typecheck-python
 typecheck-python: check-python-deps check-mypy-deps
 	@files=$$($(COVERAGE_GATE) inventory --list) || exit $$?; \
 		cd "$(ROOT_DIR)" && "$(MYPY)" --config-file "$(PLUGIN_REL)/$(PYTHON_MYPY_CONFIG)" $$files
+	@cd "$(ROOT_DIR)" && "$(MYPY)" --config-file "$(PLUGIN_REL)/$(PYTHON_TEST_MYPY_CONFIG)" $(addprefix $(PLUGIN_REL)/,$(PYTHON_TEST_SOURCES))
 
 check-python-static-inventory: check-python-deps
 	@$(COVERAGE_GATE) inventory

@@ -33,8 +33,8 @@ class ReviewProcessTests(unittest.TestCase):
             text=True,
         )
         self.assertEqual((result.returncode, result.stdout), (7, "hello\n"))
-        result = run_bounded([sys.executable, "-c", "import sys; print(len(sys.stdin.read()))"], timeout=2)
-        self.assertEqual(result.stdout, b"0\n")
+        silent = run_bounded([sys.executable, "-c", "import sys; print(len(sys.stdin.read()))"], timeout=2)
+        self.assertEqual(silent.stdout, b"0\n")
 
     def test_preserve_ssh_command_keeps_git_transport_overrides(self):
         command = 'SSH_AUTH_SOCK=/tmp/ssh ssh -i "--"'
@@ -250,7 +250,7 @@ class CallerError(Exception):
     pass
 
 
-def completed(code: int, stdout: bytes = b"", stderr: bytes = b"") -> subprocess.CompletedProcess:
+def completed(code: int, stdout: bytes = b"", stderr: bytes = b"") -> subprocess.CompletedProcess[bytes]:
     return subprocess.CompletedProcess([], code, stdout, stderr)
 
 

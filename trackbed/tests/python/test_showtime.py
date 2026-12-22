@@ -45,7 +45,7 @@ def oid(letter: str) -> str:
 def review_page(
     threads: Sequence[Json] = (), decision: str | None = None, comments: Sequence[Json] = (), cursor: str | None = None
 ) -> Json:
-    node = {
+    node: Json = {
         "reviewDecision": decision,
         "author": {"login": "me"},
         "comments": {"nodes": list(comments)},

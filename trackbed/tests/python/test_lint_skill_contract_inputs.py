@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from dataclasses import FrozenInstanceError
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
@@ -32,6 +33,7 @@ from lint_skill_contracts.checks.types import (  # noqa: E402
 )
 from lint_skill_contracts.io import load_json_object, load_registry  # noqa: E402
 from lint_skill_contracts.readme import check_component_syncs, render_readme_component_sync  # noqa: E402
+from lint_skill_contracts.registry_types import Registry  # noqa: E402
 
 
 class WarningComparisonTest(unittest.TestCase):
@@ -101,7 +103,7 @@ class WarningComparisonTest(unittest.TestCase):
             root = Path(directory)
             readme = root / "README.md"
             readme.write_text("Longest paragraph here.\n\nStill too long.", encoding="utf-8")
-            registry = {"readme_prose": {"warn_paragraph_chars": 5, "report_limit": 1}}
+            registry: Registry = {"readme_prose": {"warn_paragraph_chars": 5, "report_limit": 1}}
             result = cli.run(root, registry)
             self.assertEqual(len(result.warnings), 1)
             self.assertEqual(len(result.overflow), 1)
@@ -318,7 +320,7 @@ class ReadmeSkillSyncInputsTest(unittest.TestCase):
             hooks = root / "trackbed/hooks/hooks.json"
             hooks.parent.mkdir()
             hooks.write_text('{"hooks": {}}', encoding="utf-8")
-            registry = {
+            registry: Registry = {
                 "component_catalog": {},
                 "readme_agent_sync": {},
                 "readme_hook_sync": {},
@@ -327,10 +329,11 @@ class ReadmeSkillSyncInputsTest(unittest.TestCase):
             (root / "trackbed/skills").mkdir()
             _, rendered, failures = render_component_catalog(root, registry, {})
             self.assertEqual(failures, [])
+            assert rendered is not None
             self.assertEqual(json.loads(rendered)["agents"][0]["path"], "trackbed/agents/reviewer.md")
             for key, field in (("readme_agent_sync", "agents_dir"), ("readme_hook_sync", "hooks_json")):
                 with self.subTest(field=field), self.assertRaisesRegex(TypeError, "int"):
-                    render_component_catalog(root, {**registry, key: {field: 42}}, {})
+                    render_component_catalog(root, cast(Registry, {**registry, key: {field: 42}}), {})
 
     def test_hook_sync_rejects_non_string_command_settings(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -404,9 +407,11 @@ class ValidatedTextContractTest(unittest.TestCase):
             ],
         )
         with self.assertRaises(FrozenInstanceError):
-            records[0].label = "changed"
+            records[0].label = "changed"  # type: ignore[misc]
+        parsed = records[0].inventory
+        assert parsed is not None
         with self.assertRaises(FrozenInstanceError):
-            records[0].inventory.marker = "changed"
+            parsed.marker = "changed"  # type: ignore[misc]
 
     def test_partial_paths_execute_before_next_group_diagnostics(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -444,14 +449,15 @@ class ValidatedTextContractTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             (root / "a.md").write_text("value: one", encoding="utf-8")
-            for inventory, failures in [
+            cases: list[tuple[object, list[str]]] = [
                 (None, []),
                 ([], ["copies: inventory must be an object"]),
                 ({}, ["copies: inventory glob must be a non-empty string"]),
                 ({"glob": 1, "marker": ""}, ["copies: inventory glob must be a non-empty string"]),
                 ({"glob": "*.md"}, ["copies: inventory marker must be a non-empty string"]),
                 ({"glob": "*.md", "marker": []}, ["copies: inventory marker must be a non-empty string"]),
-            ]:
+            ]
+            for inventory, failures in cases:
                 with self.subTest(inventory=inventory):
                     context = basic.LintContext(
                         root=root,
@@ -474,7 +480,8 @@ class ValidatedTextContractTest(unittest.TestCase):
             root = Path(tmp_dir)
             (root / "a.md").write_text("one   two", encoding="utf-8")
             (root / "b.md").write_text("one two", encoding="utf-8")
-            for normalizer in [None, False, 1, [], {}, "unknown"]:
+            normalizers: list[object] = [None, False, 1, [], {}, "unknown"]
+            for normalizer in normalizers:
                 with self.subTest(normalizer=normalizer):
                     context = basic.LintContext(
                         root=root,

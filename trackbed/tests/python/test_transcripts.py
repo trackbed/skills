@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "lib"))
@@ -28,19 +29,23 @@ class TranscriptsTests(unittest.TestCase):
 
     def test_user_text_excludes_tool_results_and_supports_codex_event_variants(self):
         blocks = [{"type": "text", "text": "Proceed"}, {"type": "tool_result", "content": "private output"}]
-        claude = {"type": "user", "message": {"content": blocks}}
-        cursor = {"role": "user", "message": {"content": "Proceed"}}
-        codex_message = {
+        claude: dict[str, Any] = {"type": "user", "message": {"content": blocks}}
+        cursor: dict[str, object] = {"role": "user", "message": {"content": "Proceed"}}
+        codex_message: dict[str, object] = {
             "type": "response_item",
             "payload": {"role": "user", "type": "message", "content": [{"type": "input_text", "text": "Proceed"}]},
         }
-        codex_event = {"type": "event_msg", "payload": {"type": "user_message", "message": "Proceed"}}
-        for platform, event in (
+        codex_event: dict[str, object] = {
+            "type": "event_msg",
+            "payload": {"type": "user_message", "message": "Proceed"},
+        }
+        cases: tuple[tuple[transcripts.Platform, dict[str, object]], ...] = (
             ("claude", claude),
             ("cursor", cursor),
             ("codex", codex_message),
             ("codex", codex_event),
-        ):
+        )
+        for platform, event in cases:
             with self.subTest(platform=platform, event=event.get("type", "message")):
                 self.assertEqual(transcripts.user_text(event, platform), ["Proceed"])
         claude["message"]["content"] = [None, *blocks]
@@ -58,7 +63,7 @@ class TranscriptsTests(unittest.TestCase):
             + prompt
             + "<task-notification>Background result</task-notification>"
         )
-        cases = (
+        cases: tuple[tuple[transcripts.Platform, dict[str, object]], ...] = (
             ("claude", {"type": "user", "message": {"content": wrapped}}),
             ("claude", {"type": "user", "message": {"content": [{"type": "text", "text": wrapped}]}}),
             ("codex", {"type": "event_msg", "payload": {"type": "user_message", "message": wrapped}}),
@@ -365,10 +370,11 @@ class TranscriptsTests(unittest.TestCase):
         second = f"<system_instruction>\n```xml\n~~~xml\nHost example.\n~~~\n{close}"
         preamble = f"\n\n{first}\n\n{second}" * 256
         prompt = "\n\nUser prompt.\n\n~~~\nCode\n~~~"
-        for clean, value, expected in (
+        cases: tuple[tuple[Any, object, object], ...] = (
             (transcripts.strip_host_wrappers, preamble + prompt, prompt),
             (transcripts.strip_host_wrappers_from_blocks, [preamble, prompt], ["", prompt]),
-        ):
+        )
+        for clean, value, expected in cases:
             with self.subTest(clean=clean.__name__):
                 with patch.object(transcripts, "_fence_spans", wraps=transcripts._fence_spans) as scan:
                     self.assertEqual(clean(value), expected)
@@ -664,7 +670,8 @@ class TranscriptsTests(unittest.TestCase):
         self.assertLessEqual(pair.call_count, 4 * count)
 
     def test_advancing_expired_fence_pairs_bounds_cached_reads(self):
-        class CountingSuccessors(dict):
+        # Python 3.8 also runs this suite and cannot subscript dict here.
+        class CountingSuccessors(dict):  # type: ignore[type-arg]
             reads = 0
 
             def __getitem__(self, end):
@@ -996,7 +1003,7 @@ class TranscriptsTests(unittest.TestCase):
         arguments = {"file_path": "src/example.py"}
         block = {"type": "tool_use", "name": "Read", "id": "c1", "input": arguments}
         message = {"content": [block, {"type": "text", "text": "Reading"}]}
-        for platform, event in (
+        cases: tuple[tuple[transcripts.Platform, dict[str, object]], ...] = (
             ("claude", {"type": "assistant", "message": message}),
             ("cursor", {"role": "assistant", "message": message}),
             (
@@ -1011,7 +1018,8 @@ class TranscriptsTests(unittest.TestCase):
                     },
                 },
             ),
-        ):
+        )
+        for platform, event in cases:
             with self.subTest(platform=platform):
                 expected = json.dumps(arguments) if platform == "codex" else arguments
                 self.assertEqual(transcripts.tool_calls(event, platform), [("Read", expected, "c1")])

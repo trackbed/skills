@@ -685,7 +685,7 @@ class FreshBranchTests(RepoCase):
 
     def test_github_failures_are_blockers_not_evidence_of_absence(self) -> None:
         git(self.repo, "remote", "set-url", "origin", str(self.tmp / "missing-origin.git"))
-        cases = [
+        cases: list[tuple[dict[str, Any], str]] = [
             ({"raw": "", "exit_code": 4, "stderr": "authentication required"}, "gh_failed"),
             ({"raw": "not json"}, "gh_output_malformed"),
             ({"payload": {"number": 1}}, "gh_output_malformed"),
