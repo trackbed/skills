@@ -4,26 +4,26 @@
 load 'test_helper/common'
 
 setup() {
-	HOOK="$BATS_TEST_DIRNAME/../hooks/confirm-review-responses.sh"
-	# Create temp directory for git mocking
-	MOCK_DIR=$(mktemp -d)
-	export MOCK_DIR
-	export PATH="$MOCK_DIR:$PATH"
-	REAL_COMMIT_REPO=""
+  HOOK="$BATS_TEST_DIRNAME/../hooks/confirm-review-responses.sh"
+  # Create temp directory for git mocking
+  MOCK_DIR=$(mktemp -d)
+  export MOCK_DIR
+  export PATH="$MOCK_DIR:$PATH"
+  REAL_COMMIT_REPO=""
 }
 
 teardown() {
-	unset CONFIRM_REVIEW_ARTIFACT_LIST_FILE
-	if [ -n "$REAL_COMMIT_REPO" ]; then
-		rm -rf "$REAL_COMMIT_REPO"
-	fi
-	rm -rf "$MOCK_DIR"
+  unset CONFIRM_REVIEW_ARTIFACT_LIST_FILE
+  if [ -n "$REAL_COMMIT_REPO" ]; then
+    rm -rf "$REAL_COMMIT_REPO"
+  fi
+  rm -rf "$MOCK_DIR"
 }
 
 # Helper: Create a mock git command that returns specific staged files
 mock_git_staged() {
-	local staged_files="$1"
-	cat >"$MOCK_DIR/git" <<EOF
+  local staged_files="$1"
+  cat >"$MOCK_DIR/git" <<EOF
 #!/bin/bash
 has_arg() {
     local wanted="\$1"
@@ -43,14 +43,14 @@ fi
 # Pass through other git commands
 /usr/bin/git "\$@"
 EOF
-	chmod +x "$MOCK_DIR/git"
+  chmod +x "$MOCK_DIR/git"
 }
 
 mock_git_staged_for_repo() {
-	local repo="$1"
-	local staged_files="$2"
-	local default_files="${3:-}"
-	cat >"$MOCK_DIR/git" <<EOF
+  local repo="$1"
+  local staged_files="$2"
+  local default_files="${3:-}"
+  cat >"$MOCK_DIR/git" <<EOF
 #!/bin/bash
 has_arg() {
     local wanted="\$1"
@@ -91,83 +91,83 @@ if has_arg diff "\$@" && has_arg --cached "\$@" && has_arg --name-only "\$@"; th
 fi
 /usr/bin/git "\$@"
 EOF
-	chmod +x "$MOCK_DIR/git"
+  chmod +x "$MOCK_DIR/git"
 }
 
 # Helper to run hook with given command
 run_hook() {
-	run_safety_hook "$HOOK" "$1"
+  run_safety_hook "$HOOK" "$1"
 }
 
 run_hook_with_system_bash() {
-	local command="$1"
-	local working_dir="${2:-$PWD}"
-	make_bash_input "$command" | (cd "$working_dir" && /bin/bash "$HOOK")
+  local command="$1"
+  local working_dir="${2:-$PWD}"
+  make_bash_input "$command" | (cd "$working_dir" && /bin/bash "$HOOK")
 }
 
 run_hook_with_repo_env() {
-	local repo="$1"
-	local cmd="$2"
-	make_bash_input "$cmd" | env GIT_DIR="$repo/.git" GIT_WORK_TREE="$repo" bash "$HOOK"
+  local repo="$1"
+  local cmd="$2"
+  make_bash_input "$cmd" | env GIT_DIR="$repo/.git" GIT_WORK_TREE="$repo" bash "$HOOK"
 }
 
 setup_real_commit_repo() {
-	REAL_COMMIT_REPO="$(mktemp -d)"
-	init_empty_test_git_repo "$REAL_COMMIT_REPO"
-	git -C "$REAL_COMMIT_REPO" config user.name "Hook Test"
-	printf 'base\n' >"$REAL_COMMIT_REPO/notes.txt"
-	printf 'base\n' >"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	git -C "$REAL_COMMIT_REPO" add notes.txt REVIEW_OVERVIEW.md
-	git -C "$REAL_COMMIT_REPO" commit -qm "base"
+  REAL_COMMIT_REPO="$(mktemp -d)"
+  init_empty_test_git_repo "$REAL_COMMIT_REPO"
+  git -C "$REAL_COMMIT_REPO" config user.name "Hook Test"
+  printf 'base\n' >"$REAL_COMMIT_REPO/notes.txt"
+  printf 'base\n' >"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  git -C "$REAL_COMMIT_REPO" add notes.txt REVIEW_OVERVIEW.md
+  git -C "$REAL_COMMIT_REPO" commit -qm "base"
 }
 
 PARSER_FIXTURES="$BATS_TEST_DIRNAME/fixtures/git-command-parser-cases.json"
 
 setup_review_parser_fixture_mock() {
-	local case_json="$1"
-	local review_mock
-	review_mock="$(printf '%s\n' "$case_json" | jq -r '.reviewMock')"
+  local case_json="$1"
+  local review_mock
+  review_mock="$(printf '%s\n' "$case_json" | jq -r '.reviewMock')"
 
-	case "$review_mock" in
-		stagedArtifact)
-			mock_git_staged "REVIEW_OVERVIEW.md"
-			;;
-		repoArtifact)
-			mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-			;;
-		repoArtifactWithDefaultNotes)
-			mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
-			;;
-		*)
-			printf 'Unknown review fixture mock "%s"\n' "$review_mock" >&2
-			return 1
-			;;
-	esac
+  case "$review_mock" in
+    stagedArtifact)
+      mock_git_staged "REVIEW_OVERVIEW.md"
+      ;;
+    repoArtifact)
+      mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+      ;;
+    repoArtifactWithDefaultNotes)
+      mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
+      ;;
+    *)
+      printf 'Unknown review fixture mock "%s"\n' "$review_mock" >&2
+      return 1
+      ;;
+  esac
 }
 
 assert_review_parser_fixture_decision() {
-	local case_name="$1"
-	local mode="$2"
-	local expected="$3"
+  local case_name="$1"
+  local mode="$2"
+  local expected="$3"
 
-	case "$expected" in
-		allow)
-			if [ "$status" -ne 0 ] || [ -n "$output" ]; then
-				printf 'Expected fixture "%s" (%s) to be allowed, got status %s and output: %s\n' "$case_name" "$mode" "$status" "$output" >&2
-				return 1
-			fi
-			;;
-		block)
-			if ! is_blocked; then
-				printf 'Expected fixture "%s" (%s) to be blocked, got status %s and output: %s\n' "$case_name" "$mode" "$status" "$output" >&2
-				return 1
-			fi
-			;;
-		*)
-			printf 'Unknown fixture expectation "%s" for "%s"\n' "$expected" "$case_name" >&2
-			return 1
-			;;
-	esac
+  case "$expected" in
+    allow)
+      if [ "$status" -ne 0 ] || [ -n "$output" ]; then
+        printf 'Expected fixture "%s" (%s) to be allowed, got status %s and output: %s\n' "$case_name" "$mode" "$status" "$output" >&2
+        return 1
+      fi
+      ;;
+    block)
+      if ! is_blocked; then
+        printf 'Expected fixture "%s" (%s) to be blocked, got status %s and output: %s\n' "$case_name" "$mode" "$status" "$output" >&2
+        return 1
+      fi
+      ;;
+    *)
+      printf 'Unknown fixture expectation "%s" for "%s"\n' "$expected" "$case_name" >&2
+      return 1
+      ;;
+  esac
 }
 
 # ============================================================================
@@ -175,448 +175,448 @@ assert_review_parser_fixture_decision() {
 # ============================================================================
 
 @test "allows empty input" {
-	run bash "$HOOK" <<<'{}'
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run bash "$HOOK" <<<'{}'
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows missing tool_input" {
-	run bash "$HOOK" <<<'{"other":"data"}'
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run bash "$HOOK" <<<'{"other":"data"}'
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "blocks malformed hook input" {
-	run bash "$HOOK" <<<'{"tool_input":'
-	is_blocked
-	[[ "$output" == *"Unable to safely parse command"* ]] || false
+  run bash "$HOOK" <<<'{"tool_input":'
+  is_blocked
+  [[ "$output" == *"Unable to safely parse command"* ]] || false
 }
 
 @test "blocks malformed parser output" {
-	run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" '{}'
-	is_blocked
-	[[ "$output" == *"commit-context field contract"* ]] || false
+  run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" '{}'
+  is_blocked
+  [[ "$output" == *"commit-context field contract"* ]] || false
 }
 
 @test "blocks malformed commit context fields" {
-	run run_safety_hook_with_parser_output \
-		"$HOOK" \
-		"git commit -m 'test'" \
-		'[{"git_args":{},"git_env":[]}]'
-	is_blocked
-	[[ "$output" == *"Unable to safely decode git commit context"* ]] || false
-	[[ "$output" == *"commit-context field contract"* ]] || false
+  run run_safety_hook_with_parser_output \
+    "$HOOK" \
+    "git commit -m 'test'" \
+    '[{"git_args":{},"git_env":[]}]'
+  is_blocked
+  [[ "$output" == *"Unable to safely decode git commit context"* ]] || false
+  [[ "$output" == *"commit-context field contract"* ]] || false
 }
 
 @test "names the failing contract for every malformed commit context field type" {
-	local parser_output
+  local parser_output
 
-	while IFS= read -r parser_output; do
-		run run_safety_hook_with_parser_output \
-			"$HOOK" \
-			"git commit -m 'test'" \
-			"$parser_output"
-		if ! is_blocked; then
-			printf 'Expected malformed context to be blocked: %s\n' "$parser_output" >&2
-			return 1
-		fi
-		if [[ "$output" != *"commit-context field contract"* ]]; then
-			printf 'Expected contract reason for %s, got: %s\n' "$parser_output" "$output" >&2
-			return 1
-		fi
-	done < <(printf '%s\n' \
-		'["not-an-object"]' \
-		'[{"git_args":{}}]' \
-		'[{"git_env":[1]}]' \
-		'[{"pathspecs":"REVIEW_OVERVIEW.md"}]' \
-		'[{"selection_mode":[]}]' \
-		'[{"pathspec_from_file":null}]' \
-		'[{"pathspec_file_nul":"true"}]' \
-		'[{"parse_error":5}]')
+  while IFS= read -r parser_output; do
+    run run_safety_hook_with_parser_output \
+      "$HOOK" \
+      "git commit -m 'test'" \
+      "$parser_output"
+    if ! is_blocked; then
+      printf 'Expected malformed context to be blocked: %s\n' "$parser_output" >&2
+      return 1
+    fi
+    if [[ "$output" != *"commit-context field contract"* ]]; then
+      printf 'Expected contract reason for %s, got: %s\n' "$parser_output" "$output" >&2
+      return 1
+    fi
+  done < <(printf '%s\n' \
+    '["not-an-object"]' \
+    '[{"git_args":{}}]' \
+    '[{"git_env":[1]}]' \
+    '[{"pathspecs":"REVIEW_OVERVIEW.md"}]' \
+    '[{"selection_mode":[]}]' \
+    '[{"pathspec_from_file":null}]' \
+    '[{"pathspec_file_nul":"true"}]' \
+    '[{"parse_error":5}]')
 }
 
 @test "blocks commit contexts carrying a NUL byte instead of truncating them" {
-	local parser_output
-	parser_output="$(jq -nc '[{git_args: ["-C", ("re" + ([0] | implode) + "po")], git_env: []}]')"
+  local parser_output
+  parser_output="$(jq -nc '[{git_args: ["-C", ("re" + ([0] | implode) + "po")], git_env: []}]')"
 
-	run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" "$parser_output"
+  run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" "$parser_output"
 
-	is_blocked
-	[[ "$output" == *"Unable to safely decode git commit context"* ]] || false
-	[[ "$output" == *"NUL byte"* ]] || false
+  is_blocked
+  [[ "$output" == *"Unable to safely decode git commit context"* ]] || false
+  [[ "$output" == *"NUL byte"* ]] || false
 }
 
 @test "preserves special characters when decoding commit context arrays" {
-	local artifact_list="$MOCK_DIR/artifacts.txt"
-	local newline_path=$'first line\nsecond line.txt'
-	local spaced_artifact='odd name.md'
-	local parser_output
+  local artifact_list="$MOCK_DIR/artifacts.txt"
+  local newline_path=$'first line\nsecond line.txt'
+  local spaced_artifact='odd name.md'
+  local parser_output
 
-	setup_real_commit_repo
-	printf 'base\n' >"$REAL_COMMIT_REPO/$spaced_artifact"
-	printf 'base\n' >"$REAL_COMMIT_REPO/$newline_path"
-	git -C "$REAL_COMMIT_REPO" add "$spaced_artifact" "$newline_path"
-	git -C "$REAL_COMMIT_REPO" commit -qm "add special-character paths"
-	printf 'change\n' >>"$REAL_COMMIT_REPO/$spaced_artifact"
-	printf 'change\n' >>"$REAL_COMMIT_REPO/$newline_path"
-	printf '%s\n' "$spaced_artifact" >"$artifact_list"
-	export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$artifact_list"
+  setup_real_commit_repo
+  printf 'base\n' >"$REAL_COMMIT_REPO/$spaced_artifact"
+  printf 'base\n' >"$REAL_COMMIT_REPO/$newline_path"
+  git -C "$REAL_COMMIT_REPO" add "$spaced_artifact" "$newline_path"
+  git -C "$REAL_COMMIT_REPO" commit -qm "add special-character paths"
+  printf 'change\n' >>"$REAL_COMMIT_REPO/$spaced_artifact"
+  printf 'change\n' >>"$REAL_COMMIT_REPO/$newline_path"
+  printf '%s\n' "$spaced_artifact" >"$artifact_list"
+  export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$artifact_list"
 
-	parser_output="$(
-		jq -nc \
-			--arg repo "$REAL_COMMIT_REPO" \
-			--arg newline_path "$newline_path" \
-			--arg spaced_artifact "$spaced_artifact" \
-			'[{
+  parser_output="$(
+    jq -nc \
+      --arg repo "$REAL_COMMIT_REPO" \
+      --arg newline_path "$newline_path" \
+      --arg spaced_artifact "$spaced_artifact" \
+      '[{
 				git_args: ["-C", $repo],
 				git_env: [],
 				selection_mode: "only",
 				pathspecs: [$newline_path, $spaced_artifact]
 			}]'
-	)"
+  )"
 
-	run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" "$parser_output"
+  run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" "$parser_output"
 
-	is_blocked
-	[[ "$output" == *"$spaced_artifact"* ]] || false
+  is_blocked
+  [[ "$output" == *"$spaced_artifact"* ]] || false
 }
 
 @test "blocks malformed later contexts even after a valid context" {
-	mock_git_staged "notes.txt"
+  mock_git_staged "notes.txt"
 
-	run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" '[{},{"staging_steps":[null]}]'
+  run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" '[{},{"staging_steps":[null]}]'
 
-	is_blocked
-	[[ "$output" == *"commit-context field contract"* ]] || false
+  is_blocked
+  [[ "$output" == *"commit-context field contract"* ]] || false
 }
 
 @test "blocks when the private inspection workspace cannot be created" {
-	run env TMPDIR="$BATS_TEST_TMPDIR/absent-tmpdir" bash "$HOOK" \
-		<<<"$(make_bash_input "git commit -m 'test'")"
+  run env TMPDIR="$BATS_TEST_TMPDIR/absent-tmpdir" bash "$HOOK" \
+    <<<"$(make_bash_input "git commit -m 'test'")"
 
-	is_blocked
-	[[ "$output" == *"private workspace for commit inspection"* ]] || false
+  is_blocked
+  [[ "$output" == *"private workspace for commit inspection"* ]] || false
 }
 
 @test "names the failing step when staged commit content cannot be read" {
-	run run_safety_hook_with_parser_output \
-		"$HOOK" \
-		"git -C /nonexistent-hook-repo commit -m 'test'" \
-		'[{"git_args":["-C","/nonexistent-hook-repo"],"git_env":[]}]'
+  run run_safety_hook_with_parser_output \
+    "$HOOK" \
+    "git -C /nonexistent-hook-repo commit -m 'test'" \
+    '[{"git_args":["-C","/nonexistent-hook-repo"],"git_env":[]}]'
 
-	is_blocked
-	[[ "$output" == *"Unable to read the already staged commit content"* ]] || false
+  is_blocked
+  [[ "$output" == *"Unable to read the already staged commit content"* ]] || false
 }
 
 @test "names the failing step when the repository index is not a regular file" {
-	local parser_output
+  local parser_output
 
-	setup_real_commit_repo
-	rm -f "$REAL_COMMIT_REPO/.git/index"
-	mkdir "$REAL_COMMIT_REPO/.git/index"
-	parser_output="$(
-		jq -nc --arg repo "$REAL_COMMIT_REPO" \
-			'[{git_args: ["-C", $repo], git_env: [], selection_mode: "all", pathspecs: []}]'
-	)"
+  setup_real_commit_repo
+  rm -f "$REAL_COMMIT_REPO/.git/index"
+  mkdir "$REAL_COMMIT_REPO/.git/index"
+  parser_output="$(
+    jq -nc --arg repo "$REAL_COMMIT_REPO" \
+      '[{git_args: ["-C", $repo], git_env: [], selection_mode: "all", pathspecs: []}]'
+  )"
 
-	run run_safety_hook_with_parser_output "$HOOK" "git -C $REAL_COMMIT_REPO commit -a -m 'test'" "$parser_output"
+  run run_safety_hook_with_parser_output "$HOOK" "git -C $REAL_COMMIT_REPO commit -a -m 'test'" "$parser_output"
 
-	is_blocked
-	[[ "$output" == *"Repository index is not a regular file"* ]] || false
+  is_blocked
+  [[ "$output" == *"Repository index is not a regular file"* ]] || false
 }
 
 @test "blocks commits of review reports without jq" {
-	setup_real_commit_repo
-	printf 'change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
+  setup_real_commit_repo
+  printf 'change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
-	run run_safety_hook_without_jq "$HOOK" "git -C '$REAL_COMMIT_REPO' commit -m test"
+  run run_safety_hook_without_jq "$HOOK" "git -C '$REAL_COMMIT_REPO' commit -m test"
 
-	is_blocked
-	[[ "$output" == *"Review artifact file(s) staged for commit"* ]] || false
+  is_blocked
+  [[ "$output" == *"Review artifact file(s) staged for commit"* ]] || false
 }
 
 @test "allows disabled hook when Python and jq are unavailable" {
-	run run_disabled_safety_hook_without_python "$HOOK" "confirm-review-responses" "git commit -m 'test commit'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_disabled_safety_hook_without_python "$HOOK" "confirm-review-responses" "git commit -m 'test commit'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "blocks when python parser file is unavailable" {
-	run run_safety_hook_without_python_parser "$HOOK" "git commit -m 'test commit'"
-	is_blocked
-	[[ "$output" == *"Unable to safely parse command"* ]] || false
+  run run_safety_hook_without_python_parser "$HOOK" "git commit -m 'test commit'"
+  is_blocked
+  [[ "$output" == *"Unable to safely parse command"* ]] || false
 }
 
 @test "blocks commands when python3 is unavailable" {
-	run run_safety_hook_without_python "$HOOK" "ls -la"
-	is_blocked
-	[[ "$output" == *"python3 not found"* ]] || false
-	[[ "$output" == *"refusing to run safety hook without the shared git command parser"* ]] || false
-	[[ "$output" == *"Install python3 or disable this hook explicitly"* ]] || false
+  run run_safety_hook_without_python "$HOOK" "ls -la"
+  is_blocked
+  [[ "$output" == *"python3 not found"* ]] || false
+  [[ "$output" == *"refusing to run safety hook without the shared git command parser"* ]] || false
+  [[ "$output" == *"Install python3 or disable this hook explicitly"* ]] || false
 }
 
 @test "blocks when Python cannot start the safety runtime" {
-	run run_safety_hook_without_runtime "$HOOK" "git commit -m test"
+  run run_safety_hook_without_runtime "$HOOK" "git commit -m test"
 
-	is_blocked
-	[[ "$output" == *"unable to run the Python safety hook"* ]] || false
+  is_blocked
+  [[ "$output" == *"unable to run the Python safety hook"* ]] || false
 }
 
 @test "blocks when the review artifact matcher cannot load" {
-	local plugin_root="$BATS_TEST_TMPDIR/missing-review-matcher"
-	_prepare_safety_hook_plugin_root "$plugin_root"
-	cp -R "$HOOKS_DIR/lib/command_safety" "$plugin_root/hooks/lib/"
-	rm "$plugin_root/scripts/lib/review-artifacts.sh"
-	mock_git_staged "notes.txt"
+  local plugin_root="$BATS_TEST_TMPDIR/missing-review-matcher"
+  _prepare_safety_hook_plugin_root "$plugin_root"
+  cp -R "$HOOKS_DIR/lib/command_safety" "$plugin_root/hooks/lib/"
+  rm "$plugin_root/scripts/lib/review-artifacts.sh"
+  mock_git_staged "notes.txt"
 
-	run env CLAUDE_PLUGIN_ROOT="$plugin_root" bash "$HOOK" <<<"$(make_bash_input "git commit -m test")"
+  run env CLAUDE_PLUGIN_ROOT="$plugin_root" bash "$HOOK" <<<"$(make_bash_input "git commit -m test")"
 
-	is_blocked
-	[[ "$output" == *"Unable to inspect protected review artifact patterns"* ]] || false
+  is_blocked
+  [[ "$output" == *"Unable to inspect protected review artifact patterns"* ]] || false
 }
 
 @test "allows non-git commands" {
-	run run_hook "ls -la"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "ls -la"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows git status" {
-	run run_hook "git status"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "git status"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows git add" {
-	run run_hook "git add file.txt"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "git add file.txt"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows git push" {
-	run run_hook "git push origin main"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "git push origin main"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows git diff" {
-	run run_hook "git diff"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "git diff"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "shared parser fixtures match review-response artifact decisions" {
-	local case_json case_name command expected mode
+  local case_json case_name command expected mode
 
-	# Common shell/git parser cases belong in the shared fixture file so parser
-	# changes are checked against the same baseline.
-	while IFS= read -r case_json; do
-		case_name="$(printf '%s\n' "$case_json" | jq -r '.name')"
-		command="$(printf '%s\n' "$case_json" | jq -r '.command')"
-		expected="$(printf '%s\n' "$case_json" | jq -r '.reviewResponseExpected')"
-		while IFS= read -r mode; do
-			setup_review_parser_fixture_mock "$case_json"
-			case "$mode" in
-				python)
-					run run_hook "$command"
-					;;
-				*)
-					printf 'Unknown fixture python mode "%s" for "%s"\n' "$mode" "$case_name" >&2
-					return 1
-					;;
-			esac
-			assert_review_parser_fixture_decision "$case_name" "$mode" "$expected"
-		done < <(printf '%s\n' "$case_json" | jq -r '.pythonModes[]')
-	done < <(jq -c '.cases[] | select(.reviewResponseExpected != null)' "$PARSER_FIXTURES")
+  # Common shell/git parser cases belong in the shared fixture file so parser
+  # changes are checked against the same baseline.
+  while IFS= read -r case_json; do
+    case_name="$(printf '%s\n' "$case_json" | jq -r '.name')"
+    command="$(printf '%s\n' "$case_json" | jq -r '.command')"
+    expected="$(printf '%s\n' "$case_json" | jq -r '.reviewResponseExpected')"
+    while IFS= read -r mode; do
+      setup_review_parser_fixture_mock "$case_json"
+      case "$mode" in
+        python)
+          run run_hook "$command"
+          ;;
+        *)
+          printf 'Unknown fixture python mode "%s" for "%s"\n' "$mode" "$case_name" >&2
+          return 1
+          ;;
+      esac
+      assert_review_parser_fixture_decision "$case_name" "$mode" "$expected"
+    done < <(printf '%s\n' "$case_json" | jq -r '.pythonModes[]')
+  done < <(jq -c '.cases[] | select(.reviewResponseExpected != null)' "$PARSER_FIXTURES")
 }
 
 @test "normalizes supported command prefixes before review-artifact policy" {
-	local command
-	mock_git_staged "REVIEW_OVERVIEW.md"
+  local command
+  mock_git_staged "REVIEW_OVERVIEW.md"
 
-	while IFS= read -r command; do
-		run run_hook "$command"
-		if ! is_blocked; then
-			printf 'Expected prefixed command to be blocked: %s\n' "$command" >&2
-			return 1
-		fi
-		[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
-	done < <(safety_command_prefix_matrix "git commit -m test")
+  while IFS= read -r command; do
+    run run_hook "$command"
+    if ! is_blocked; then
+      printf 'Expected prefixed command to be blocked: %s\n' "$command" >&2
+      return 1
+    fi
+    [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  done < <(safety_command_prefix_matrix "git commit -m test")
 }
 
 @test "preserves unguarded commit behavior across supported command prefixes" {
-	local command
-	mock_git_staged "notes.txt"
+  local command
+  mock_git_staged "notes.txt"
 
-	while IFS= read -r command; do
-		run run_hook "$command"
-		if [ "$status" -ne 0 ] || [ -n "$output" ]; then
-			printf 'Expected prefixed command to be allowed: %s\n' "$command" >&2
-			return 1
-		fi
-	done < <(safety_command_prefix_matrix "git commit -m test")
+  while IFS= read -r command; do
+    run run_hook "$command"
+    if [ "$status" -ne 0 ] || [ -n "$output" ]; then
+      printf 'Expected prefixed command to be allowed: %s\n' "$command" >&2
+      return 1
+    fi
+  done < <(safety_command_prefix_matrix "git commit -m test")
 }
 
 @test "blocks review-artifact commit behind separated --attr-source" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
+  mock_git_staged "REVIEW_OVERVIEW.md"
 
-	run run_hook "git --attr-source HEAD commit -m test"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  run run_hook "git --attr-source HEAD commit -m test"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks review-artifact commit behind --attr-source=<tree-ish>" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
+  mock_git_staged "REVIEW_OVERVIEW.md"
 
-	run run_hook "git --attr-source=HEAD commit -m test"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  run run_hook "git --attr-source=HEAD commit -m test"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "preserves unguarded commit behavior behind --attr-source" {
-	mock_git_staged "notes.txt"
+  mock_git_staged "notes.txt"
 
-	run run_hook "git --attr-source HEAD commit -m test"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "git --attr-source HEAD commit -m test"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "fails closed when --attr-source changes worktree pathspec selection" {
-	local attr_source
-	setup_real_commit_repo
-	printf 'REVIEW_OVERVIEW.md review\n' >"$REAL_COMMIT_REPO/.gitattributes"
-	git -C "$REAL_COMMIT_REPO" add .gitattributes
-	git -C "$REAL_COMMIT_REPO" commit -qm "add attributes"
-	printf 'REVIEW_OVERVIEW.md -review\nnotes.txt review\n' >"$REAL_COMMIT_REPO/.gitattributes"
-	printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	printf 'ordinary change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  local attr_source
+  setup_real_commit_repo
+  printf 'REVIEW_OVERVIEW.md review\n' >"$REAL_COMMIT_REPO/.gitattributes"
+  git -C "$REAL_COMMIT_REPO" add .gitattributes
+  git -C "$REAL_COMMIT_REPO" commit -qm "add attributes"
+  printf 'REVIEW_OVERVIEW.md -review\nnotes.txt review\n' >"$REAL_COMMIT_REPO/.gitattributes"
+  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'ordinary change\n' >>"$REAL_COMMIT_REPO/notes.txt"
 
-	for attr_source in "--attr-source HEAD" "--attr-source=HEAD"; do
-		run run_hook "git -C $REAL_COMMIT_REPO $attr_source commit --only -m test ':(attr:review)'"
-		if ! is_blocked || [[ "$output" != *"alter config or attributes"* ]]; then
-			printf 'Expected attr-source prefix to fail closed: %s\n' "$attr_source" >&2
-			return 1
-		fi
-		# The specific reason replaces the generic one instead of joining it.
-		if [ "${#lines[@]}" -ne 1 ]; then
-			printf 'Expected one reason for %s, got: %s\n' "$attr_source" "$output" >&2
-			return 1
-		fi
-	done
+  for attr_source in "--attr-source HEAD" "--attr-source=HEAD"; do
+    run run_hook "git -C $REAL_COMMIT_REPO $attr_source commit --only -m test ':(attr:review)'"
+    if ! is_blocked || [[ "$output" != *"alter config or attributes"* ]]; then
+      printf 'Expected attr-source prefix to fail closed: %s\n' "$attr_source" >&2
+      return 1
+    fi
+    # The specific reason replaces the generic one instead of joining it.
+    if [ "${#lines[@]}" -ne 1 ]; then
+      printf 'Expected one reason for %s, got: %s\n' "$attr_source" "$output" >&2
+      return 1
+    fi
+  done
 }
 
 @test "preserves shallow and no-literal-pathspec globals for commit inspection" {
-	local artifact_list="$MOCK_DIR/artifacts.txt"
-	setup_real_commit_repo
-	printf 'literal base\n' >"$REAL_COMMIT_REPO/guard*.txt"
-	printf 'guarded base\n' >"$REAL_COMMIT_REPO/guarded.txt"
-	git -C "$REAL_COMMIT_REPO" add 'guard*.txt' guarded.txt
-	git -C "$REAL_COMMIT_REPO" commit -qm "add pathspec fixtures"
-	printf 'literal change\n' >>"$REAL_COMMIT_REPO/guard*.txt"
-	printf 'guarded change\n' >>"$REAL_COMMIT_REPO/guarded.txt"
-	printf 'guarded.txt\n' >"$artifact_list"
-	export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$artifact_list"
+  local artifact_list="$MOCK_DIR/artifacts.txt"
+  setup_real_commit_repo
+  printf 'literal base\n' >"$REAL_COMMIT_REPO/guard*.txt"
+  printf 'guarded base\n' >"$REAL_COMMIT_REPO/guarded.txt"
+  git -C "$REAL_COMMIT_REPO" add 'guard*.txt' guarded.txt
+  git -C "$REAL_COMMIT_REPO" commit -qm "add pathspec fixtures"
+  printf 'literal change\n' >>"$REAL_COMMIT_REPO/guard*.txt"
+  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/guarded.txt"
+  printf 'guarded.txt\n' >"$artifact_list"
+  export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$artifact_list"
 
-	run run_hook "GIT_LITERAL_PATHSPECS=1 git -C $REAL_COMMIT_REPO --shallow-file $REAL_COMMIT_REPO/.git/shallow --no-literal-pathspecs commit --only -m test 'guard*.txt'"
+  run run_hook "GIT_LITERAL_PATHSPECS=1 git -C $REAL_COMMIT_REPO --shallow-file $REAL_COMMIT_REPO/.git/shallow --no-literal-pathspecs commit --only -m test 'guard*.txt'"
 
-	is_blocked
-	[[ "$output" == *"guarded.txt"* ]] || false
+  is_blocked
+  [[ "$output" == *"guarded.txt"* ]] || false
 }
 
 @test "fails closed for commits behind an unknown git global option" {
-	mock_git_staged "notes.txt"
+  mock_git_staged "notes.txt"
 
-	run run_hook "git --future-global value commit -m test"
-	is_blocked
-	[[ "$output" == *"Unable to safely parse command"* ]] || false
+  run run_hook "git --future-global value commit -m test"
+  is_blocked
+  [[ "$output" == *"Unable to safely parse command"* ]] || false
 }
 
 @test "allows supported non-commit command behind legacy --super-prefix" {
-	mock_git_staged "notes.txt"
+  mock_git_staged "notes.txt"
 
-	run run_hook "git --super-prefix sub/ submodule--helper status"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "git --super-prefix sub/ submodule--helper status"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "fails closed for malformed supported command prefixes" {
-	local command
+  local command
 
-	while IFS= read -r command; do
-		run run_hook "$command"
-		if ! is_blocked; then
-			printf 'Expected malformed prefixed command to be blocked: %s\n' "$command" >&2
-			return 1
-		fi
-		[[ "$output" == *"Unable to safely parse command"* ]] || false
-	done < <(safety_malformed_prefix_matrix "git commit -m test")
+  while IFS= read -r command; do
+    run run_hook "$command"
+    if ! is_blocked; then
+      printf 'Expected malformed prefixed command to be blocked: %s\n' "$command" >&2
+      return 1
+    fi
+    [[ "$output" == *"Unable to safely parse command"* ]] || false
+  done < <(safety_malformed_prefix_matrix "git commit -m test")
 }
 
 @test "does not persist shell builtins through external command prefixes" {
-	local prefix
-	mock_git_staged_for_repo "other" "notes.txt" "REVIEW_OVERVIEW.md"
+  local prefix
+  mock_git_staged_for_repo "other" "notes.txt" "REVIEW_OVERVIEW.md"
 
-	while IFS= read -r prefix; do
-		run run_hook "$prefix export GIT_DIR=other/.git GIT_WORK_TREE=other; git commit -m test"
-		if ! is_blocked; then
-			printf 'Expected external-wrapper export to leave the current repo selected: %s\n' "$prefix" >&2
-			return 1
-		fi
-		[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
-	done < <(printf '%s\n' "timeout 1" "nice" "nohup" "env" "sudo" "exec" "command time")
+  while IFS= read -r prefix; do
+    run run_hook "$prefix export GIT_DIR=other/.git GIT_WORK_TREE=other; git commit -m test"
+    if ! is_blocked; then
+      printf 'Expected external-wrapper export to leave the current repo selected: %s\n' "$prefix" >&2
+      return 1
+    fi
+    [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  done < <(printf '%s\n' "timeout 1" "nice" "nohup" "env" "sudo" "exec" "command time")
 }
 
 @test "does not persist prefixed repo selection through a payload-less wrapper" {
-	mock_git_staged_for_repo "other" "notes.txt" "REVIEW_OVERVIEW.md"
+  mock_git_staged_for_repo "other" "notes.txt" "REVIEW_OVERVIEW.md"
 
-	run run_hook "GIT_DIR=other/.git GIT_WORK_TREE=other env -i; export GIT_DIR GIT_WORK_TREE; git commit -m test"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  run run_hook "GIT_DIR=other/.git GIT_WORK_TREE=other env -i; export GIT_DIR GIT_WORK_TREE; git commit -m test"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "preserves shell builtin state through the time keyword" {
-	mock_git_staged_for_repo "other" "REVIEW_OVERVIEW.md" "notes.txt"
+  mock_git_staged_for_repo "other" "REVIEW_OVERVIEW.md" "notes.txt"
 
-	run run_hook "time export GIT_DIR=other/.git GIT_WORK_TREE=other; git commit -m test"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  run run_hook "time export GIT_DIR=other/.git GIT_WORK_TREE=other; git commit -m test"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "preserves shell builtin state through builtin lookup prefixes" {
-	local prefix
-	mock_git_staged_for_repo "other" "REVIEW_OVERVIEW.md" "notes.txt"
+  local prefix
+  mock_git_staged_for_repo "other" "REVIEW_OVERVIEW.md" "notes.txt"
 
-	while IFS= read -r prefix; do
-		run run_hook "$prefix export GIT_DIR=other/.git GIT_WORK_TREE=other; git commit -m test"
-		if ! is_blocked; then
-			printf 'Expected builtin-lookup export to select the redirected repo: %s\n' "$prefix" >&2
-			return 1
-		fi
-		[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
-	done < <(printf '%s\n' "command" "builtin")
+  while IFS= read -r prefix; do
+    run run_hook "$prefix export GIT_DIR=other/.git GIT_WORK_TREE=other; git commit -m test"
+    if ! is_blocked; then
+      printf 'Expected builtin-lookup export to select the redirected repo: %s\n' "$prefix" >&2
+      return 1
+    fi
+    [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  done < <(printf '%s\n' "command" "builtin")
 }
 
 @test "treats quoted and escaped time as an external command" {
-	local prefix
-	mock_git_staged_for_repo "other" "notes.txt" "REVIEW_OVERVIEW.md"
+  local prefix
+  mock_git_staged_for_repo "other" "notes.txt" "REVIEW_OVERVIEW.md"
 
-	while IFS= read -r prefix; do
-		run run_hook "$prefix export GIT_DIR=other/.git GIT_WORK_TREE=other; git commit -m test"
-		if ! is_blocked; then
-			printf 'Expected non-keyword time to leave the current repo selected: %s\n' "$prefix" >&2
-			return 1
-		fi
-		[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
-	done < <(printf '%s\n' '\time' '"time"' "'time'")
+  while IFS= read -r prefix; do
+    run run_hook "$prefix export GIT_DIR=other/.git GIT_WORK_TREE=other; git commit -m test"
+    if ! is_blocked; then
+      printf 'Expected non-keyword time to leave the current repo selected: %s\n' "$prefix" >&2
+      return 1
+    fi
+    [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  done < <(printf '%s\n' '\time' '"time"' "'time'")
 }
 
 @test "exec -c clears prefixed repo selection" {
-	mock_git_staged_for_repo "other" "notes.txt" "REVIEW_OVERVIEW.md"
+  mock_git_staged_for_repo "other" "notes.txt" "REVIEW_OVERVIEW.md"
 
-	run run_hook "GIT_DIR=other/.git GIT_WORK_TREE=other exec -c git commit -m test"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  run run_hook "GIT_DIR=other/.git GIT_WORK_TREE=other exec -c git commit -m test"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 # ============================================================================
@@ -624,60 +624,60 @@ assert_review_parser_fixture_decision() {
 # ============================================================================
 
 @test "allows git commit when configured artifacts are not staged" {
-	mock_git_staged "file1.txt
+  mock_git_staged "file1.txt
 file2.js
 src/component.tsx"
-	run run_hook "git commit -m 'test commit'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "git commit -m 'test commit'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows git commit -a under the system bash with no git prefixes" {
-	setup_real_commit_repo
-	printf 'ordinary change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  setup_real_commit_repo
+  printf 'ordinary change\n' >>"$REAL_COMMIT_REPO/notes.txt"
 
-	run run_hook_with_system_bash "git commit -a -m 'test commit'" "$REAL_COMMIT_REPO"
+  run run_hook_with_system_bash "git commit -a -m 'test commit'" "$REAL_COMMIT_REPO"
 
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "ignores config-bearing git prefixes when checking staged files" {
-	local repo marker
-	repo="$(mktemp -d)"
-	marker="$BATS_TEST_TMPDIR/fsmonitor-prefix-marker"
-	rm -f "$marker"
+  local repo marker
+  repo="$(mktemp -d)"
+  marker="$BATS_TEST_TMPDIR/fsmonitor-prefix-marker"
+  rm -f "$marker"
 
-	init_empty_test_git_repo "$repo"
-	touch "$repo/file.txt"
-	git -C "$repo" add file.txt
+  init_empty_test_git_repo "$repo"
+  touch "$repo/file.txt"
+  git -C "$repo" add file.txt
 
-	run run_hook "git -C $repo -c \"core.fsmonitor=touch $marker; false\" commit -m 'test'"
-	rm -rf "$repo"
+  run run_hook "git -C $repo -c \"core.fsmonitor=touch $marker; false\" commit -m 'test'"
+  rm -rf "$repo"
 
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
-	[ ! -f "$marker" ]
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [ ! -f "$marker" ]
 }
 
 @test "allows git commit when no files are staged" {
-	mock_git_staged ""
-	run run_hook "git commit -m 'empty commit'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged ""
+  run run_hook "git commit -m 'empty commit'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows git commit with similar but different filename" {
-	mock_git_staged "REVIEW_OVERVIEW.md.bak
+  mock_git_staged "REVIEW_OVERVIEW.md.bak
 MY_REVIEW_OVERVIEW.md
 REVIEW_OVERVIEW.markdown
 AUDIT_IMPLEMENTATION_REPORT.md.bak
 AUDIT_SPEC_REPORT.md.bak
 DEPRECATION_PLANNING.md
 DEPRECATION_PLAN_billing-v1-api.txt"
-	run run_hook "git commit -m 'test'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "git commit -m 'test'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 # ============================================================================
@@ -685,11 +685,11 @@ DEPRECATION_PLAN_billing-v1-api.txt"
 # ============================================================================
 
 @test "allows git commit when other review markdown files are staged" {
-	mock_git_staged "REVIEW_NOTES.md
+  mock_git_staged "REVIEW_NOTES.md
 REVIEW_SUMMARY.md"
-	run run_hook "git commit -m 'test commit'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "git commit -m 'test commit'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 # ============================================================================
@@ -697,225 +697,225 @@ REVIEW_SUMMARY.md"
 # ============================================================================
 
 @test "blocks git commit when REVIEW_OVERVIEW.md is staged" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "git commit -m 'test commit'"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
-	[[ "$output" == *"Unstage these files"* ]] || false
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "git commit -m 'test commit'"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  [[ "$output" == *"Unstage these files"* ]] || false
 }
 
 @test "blocks git commit when AUDIT_IMPLEMENTATION_REPORT.md is staged" {
-	mock_git_staged "AUDIT_IMPLEMENTATION_REPORT.md"
-	run run_hook "git commit -m 'audit report staged'"
-	is_blocked
-	[[ "$output" == *"AUDIT_IMPLEMENTATION_REPORT.md"* ]] || false
+  mock_git_staged "AUDIT_IMPLEMENTATION_REPORT.md"
+  run run_hook "git commit -m 'audit report staged'"
+  is_blocked
+  [[ "$output" == *"AUDIT_IMPLEMENTATION_REPORT.md"* ]] || false
 }
 
 @test "blocks git commit when AUDIT_IMPLEMENTATION_REPORT.md is staged in subdirectory" {
-	mock_git_staged "siw/AUDIT_IMPLEMENTATION_REPORT.md"
-	run run_hook "git commit -m 'audit report in siw'"
-	is_blocked
-	[[ "$output" == *"siw/AUDIT_IMPLEMENTATION_REPORT.md"* ]] || false
+  mock_git_staged "siw/AUDIT_IMPLEMENTATION_REPORT.md"
+  run run_hook "git commit -m 'audit report in siw'"
+  is_blocked
+  [[ "$output" == *"siw/AUDIT_IMPLEMENTATION_REPORT.md"* ]] || false
 }
 
 @test "blocks git commit when AUDIT_SPEC_REPORT.md is staged" {
-	mock_git_staged "AUDIT_SPEC_REPORT.md"
-	run run_hook "git commit -m 'spec audit report staged'"
-	is_blocked
-	[[ "$output" == *"AUDIT_SPEC_REPORT.md"* ]] || false
+  mock_git_staged "AUDIT_SPEC_REPORT.md"
+  run run_hook "git commit -m 'spec audit report staged'"
+  is_blocked
+  [[ "$output" == *"AUDIT_SPEC_REPORT.md"* ]] || false
 }
 
 @test "blocks git commit when AUDIT_SPEC_REPORT.md is staged in subdirectory" {
-	mock_git_staged "siw/AUDIT_SPEC_REPORT.md"
-	run run_hook "git commit -m 'spec audit report in siw'"
-	is_blocked
-	[[ "$output" == *"siw/AUDIT_SPEC_REPORT.md"* ]] || false
+  mock_git_staged "siw/AUDIT_SPEC_REPORT.md"
+  run run_hook "git commit -m 'spec audit report in siw'"
+  is_blocked
+  [[ "$output" == *"siw/AUDIT_SPEC_REPORT.md"* ]] || false
 }
 
 @test "allows git commit when siw/LOG.md is staged" {
-	mock_git_staged "siw/LOG.md"
-	run run_hook "git commit -m 'log staged'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged "siw/LOG.md"
+  run run_hook "git commit -m 'log staged'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows git commit when siw/OPEN_ISSUES_OVERVIEW.md is staged" {
-	mock_git_staged "siw/OPEN_ISSUES_OVERVIEW.md"
-	run run_hook "git commit -m 'overview staged'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged "siw/OPEN_ISSUES_OVERVIEW.md"
+  run run_hook "git commit -m 'overview staged'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows git commit when siw/issues content is staged" {
-	mock_git_staged "siw/issues/ISSUE-G-001.md"
-	run run_hook "git commit -m 'issue staged'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged "siw/issues/ISSUE-G-001.md"
+  run run_hook "git commit -m 'issue staged'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows git commit when session-search cache content is staged" {
-	mock_git_staged ".context/session-search/results.json"
-	run run_hook "git commit -m 'session search cache staged'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged ".context/session-search/results.json"
+  run run_hook "git commit -m 'session search cache staged'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows git commit when siw/PROJECT_PLAN.md is staged" {
-	mock_git_staged "siw/PROJECT_PLAN.md"
-	run run_hook "git commit -m 'plan staged'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged "siw/PROJECT_PLAN.md"
+  run run_hook "git commit -m 'plan staged'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "blocks git commit when PRODUCT_REVIEW_OVERVIEW.md is staged" {
-	mock_git_staged "PRODUCT_REVIEW_OVERVIEW.md"
-	run run_hook "git commit -m 'product review staged'"
-	is_blocked
-	[[ "$output" == *"PRODUCT_REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged "PRODUCT_REVIEW_OVERVIEW.md"
+  run run_hook "git commit -m 'product review staged'"
+  is_blocked
+  [[ "$output" == *"PRODUCT_REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks git commit when PRODUCT_AUDIT_OVERVIEW.md is staged" {
-	mock_git_staged "PRODUCT_AUDIT_OVERVIEW.md"
-	run run_hook "git commit -m 'product audit overview staged'"
-	is_blocked
-	[[ "$output" == *"PRODUCT_AUDIT_OVERVIEW.md"* ]] || false
+  mock_git_staged "PRODUCT_AUDIT_OVERVIEW.md"
+  run run_hook "git commit -m 'product audit overview staged'"
+  is_blocked
+  [[ "$output" == *"PRODUCT_AUDIT_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks git commit when COPY_REVIEW_OVERVIEW.md is staged" {
-	mock_git_staged "COPY_REVIEW_OVERVIEW.md"
-	run run_hook "git commit -m 'copy review staged'"
-	is_blocked
-	[[ "$output" == *"COPY_REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged "COPY_REVIEW_OVERVIEW.md"
+  run run_hook "git commit -m 'copy review staged'"
+  is_blocked
+  [[ "$output" == *"COPY_REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks git commit when CONVENTION_REVIEW_OVERVIEW.md is staged" {
-	mock_git_staged "CONVENTION_REVIEW_OVERVIEW.md"
-	run run_hook "git commit -m 'convention review staged'"
-	is_blocked
-	[[ "$output" == *"CONVENTION_REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged "CONVENTION_REVIEW_OVERVIEW.md"
+  run run_hook "git commit -m 'convention review staged'"
+  is_blocked
+  [[ "$output" == *"CONVENTION_REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks git commit when OVERENGINEERING_REVIEW_OVERVIEW.md is staged" {
-	mock_git_staged "OVERENGINEERING_REVIEW_OVERVIEW.md"
-	run run_hook "git commit -m 'overengineering review staged'"
-	is_blocked
-	[[ "$output" == *"OVERENGINEERING_REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged "OVERENGINEERING_REVIEW_OVERVIEW.md"
+  run run_hook "git commit -m 'overengineering review staged'"
+  is_blocked
+  [[ "$output" == *"OVERENGINEERING_REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks git commit when CODEBASE_WEAKNESS_REPORT.md is staged" {
-	mock_git_staged "CODEBASE_WEAKNESS_REPORT.md"
-	run run_hook "git commit -m 'weakness report staged'"
-	is_blocked
-	[[ "$output" == *"CODEBASE_WEAKNESS_REPORT.md"* ]] || false
+  mock_git_staged "CODEBASE_WEAKNESS_REPORT.md"
+  run run_hook "git commit -m 'weakness report staged'"
+  is_blocked
+  [[ "$output" == *"CODEBASE_WEAKNESS_REPORT.md"* ]] || false
 }
 
 @test "blocks git commit when GITHUB_PR_REVIEW_OVERVIEW.md is staged" {
-	mock_git_staged "GITHUB_PR_REVIEW_OVERVIEW.md"
-	run run_hook "git commit -m 'github pr review staged'"
-	is_blocked
-	[[ "$output" == *"GITHUB_PR_REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged "GITHUB_PR_REVIEW_OVERVIEW.md"
+  run run_hook "git commit -m 'github pr review staged'"
+  is_blocked
+  [[ "$output" == *"GITHUB_PR_REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks git commit when PR plan artifact matching glob is staged" {
-	local artifact
-	for artifact in PR_PLAN_ADD_API_ERROR_HANDLING.md docs/review/PR_PLAN_NESTED.md; do
-		mock_git_staged "$artifact"
-		run run_hook "git commit -m 'plan staged'"
-		is_blocked
-		[[ "$output" == *"$artifact"* ]] || false
-	done
+  local artifact
+  for artifact in PR_PLAN_ADD_API_ERROR_HANDLING.md docs/review/PR_PLAN_NESTED.md; do
+    mock_git_staged "$artifact"
+    run run_hook "git commit -m 'plan staged'"
+    is_blocked
+    [[ "$output" == *"$artifact"* ]] || false
+  done
 }
 
 @test "blocks git commit when QA_REPORT.md is staged" {
-	mock_git_staged "QA_REPORT.md"
-	run run_hook "git commit -m 'qa report staged'"
-	is_blocked
-	[[ "$output" == *"QA_REPORT.md"* ]] || false
+  mock_git_staged "QA_REPORT.md"
+  run run_hook "git commit -m 'qa report staged'"
+  is_blocked
+  [[ "$output" == *"QA_REPORT.md"* ]] || false
 }
 
 @test "blocks git commit when QA_BASELINE.json is staged" {
-	mock_git_staged "QA_BASELINE.json"
-	run run_hook "git commit -m 'qa baseline staged'"
-	is_blocked
-	[[ "$output" == *"QA_BASELINE.json"* ]] || false
+  mock_git_staged "QA_BASELINE.json"
+  run run_hook "git commit -m 'qa baseline staged'"
+  is_blocked
+  [[ "$output" == *"QA_BASELINE.json"* ]] || false
 }
 
 @test "blocks git commit when OUTSIDE_VIEW_REPORT.md is staged" {
-	mock_git_staged "OUTSIDE_VIEW_REPORT.md"
-	run run_hook "git commit -m 'outside view report staged'"
-	is_blocked
-	[[ "$output" == *"OUTSIDE_VIEW_REPORT.md"* ]] || false
+  mock_git_staged "OUTSIDE_VIEW_REPORT.md"
+  run run_hook "git commit -m 'outside view report staged'"
+  is_blocked
+  [[ "$output" == *"OUTSIDE_VIEW_REPORT.md"* ]] || false
 }
 
 @test "blocks git commit when AGENT_NATIVE_AUDIT.md is staged" {
-	mock_git_staged "AGENT_NATIVE_AUDIT.md"
-	run run_hook "git commit -m 'agent native audit staged'"
-	is_blocked
-	[[ "$output" == *"AGENT_NATIVE_AUDIT.md"* ]] || false
+  mock_git_staged "AGENT_NATIVE_AUDIT.md"
+  run run_hook "git commit -m 'agent native audit staged'"
+  is_blocked
+  [[ "$output" == *"AGENT_NATIVE_AUDIT.md"* ]] || false
 }
 
 @test "blocks git commit when DEPENDENCY_AUDIT.md is staged" {
-	mock_git_staged "DEPENDENCY_AUDIT.md"
-	run run_hook "git commit -m 'dependency audit staged'"
-	is_blocked
-	[[ "$output" == *"DEPENDENCY_AUDIT.md"* ]] || false
+  mock_git_staged "DEPENDENCY_AUDIT.md"
+  run run_hook "git commit -m 'dependency audit staged'"
+  is_blocked
+  [[ "$output" == *"DEPENDENCY_AUDIT.md"* ]] || false
 }
 
 @test "blocks git commit when legacy DEPRECATION_PLAN.md is staged" {
-	mock_git_staged "DEPRECATION_PLAN.md"
-	run run_hook "git commit -m 'legacy deprecation plan staged'"
-	is_blocked
-	[[ "$output" == *"DEPRECATION_PLAN.md"* ]] || false
+  mock_git_staged "DEPRECATION_PLAN.md"
+  run run_hook "git commit -m 'legacy deprecation plan staged'"
+  is_blocked
+  [[ "$output" == *"DEPRECATION_PLAN.md"* ]] || false
 }
 
 @test "blocks git commit when suffixed deprecation plan matching glob is staged" {
-	mock_git_staged "DEPRECATION_PLAN_billing-v1-api.md"
-	run run_hook "git commit -m 'suffixed deprecation plan staged'"
-	is_blocked
-	[[ "$output" == *"DEPRECATION_PLAN_billing-v1-api.md"* ]] || false
+  mock_git_staged "DEPRECATION_PLAN_billing-v1-api.md"
+  run run_hook "git commit -m 'suffixed deprecation plan staged'"
+  is_blocked
+  [[ "$output" == *"DEPRECATION_PLAN_billing-v1-api.md"* ]] || false
 }
 
 @test "blocks git commit when suffixed deprecation plan is staged in subdirectory" {
-	mock_git_staged "siw/DEPRECATION_PLAN_billing-v1-api.md"
-	run run_hook "git commit -m 'suffixed deprecation plan in siw'"
-	is_blocked
-	[[ "$output" == *"siw/DEPRECATION_PLAN_billing-v1-api.md"* ]] || false
+  mock_git_staged "siw/DEPRECATION_PLAN_billing-v1-api.md"
+  run run_hook "git commit -m 'suffixed deprecation plan in siw'"
+  is_blocked
+  [[ "$output" == *"siw/DEPRECATION_PLAN_billing-v1-api.md"* ]] || false
 }
 
 @test "blocks git commit when configured artifact is staged with other files" {
-	mock_git_staged "file1.txt
+  mock_git_staged "file1.txt
 REVIEW_OVERVIEW.md
 file2.js"
-	run run_hook "git commit -m 'multiple files'"
-	is_blocked
+  run run_hook "git commit -m 'multiple files'"
+  is_blocked
 }
 
 @test "blocks git commit when REVIEW_OVERVIEW.md is in subdirectory" {
-	mock_git_staged "src/REVIEW_OVERVIEW.md"
-	run run_hook "git commit -m 'subdir file'"
-	is_blocked
+  mock_git_staged "src/REVIEW_OVERVIEW.md"
+  run run_hook "git commit -m 'subdir file'"
+  is_blocked
 }
 
 @test "blocks git commit when REVIEW_OVERVIEW.md is in deep path" {
-	mock_git_staged "path/to/deep/REVIEW_OVERVIEW.md"
-	run run_hook "git commit -m 'deep path'"
-	is_blocked
+  mock_git_staged "path/to/deep/REVIEW_OVERVIEW.md"
+  run run_hook "git commit -m 'deep path'"
+  is_blocked
 }
 
 @test "blocks git commit when artifact and other markdown files are all staged" {
-	mock_git_staged "REVIEW_OVERVIEW.md
+  mock_git_staged "REVIEW_OVERVIEW.md
 REVIEW_NOTES.md
 REVIEW_SUMMARY.md"
-	run run_hook "git commit -m 'both files'"
-	is_blocked
+  run run_hook "git commit -m 'both files'"
+  is_blocked
 }
 
 @test "names an artifact once when several commit contexts stage it" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "git commit -m 'first' && git commit -m 'second'"
-	is_blocked
-	# Two contexts resolve to the same file, so the reason must not repeat it.
-	[[ "$output" == *"commit: REVIEW_OVERVIEW.md."* ]] || false
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "git commit -m 'first' && git commit -m 'second'"
+  is_blocked
+  # Two contexts resolve to the same file, so the reason must not repeat it.
+  [[ "$output" == *"commit: REVIEW_OVERVIEW.md."* ]] || false
 }
 
 # ============================================================================
@@ -923,666 +923,664 @@ REVIEW_SUMMARY.md"
 # ============================================================================
 
 @test "blocks git commit without message flag" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "git commit"
-	is_blocked
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "git commit"
+  is_blocked
 }
 
 @test "blocks git commit with --amend" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "git commit --amend"
-	is_blocked
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "git commit --amend"
+  is_blocked
 }
 
 @test "blocks git commit with -a flag" {
-	setup_real_commit_repo
-	printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
+  setup_real_commit_repo
+  printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
+  run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
 
-	is_blocked
+  is_blocked
 }
 
 @test "blocks -a when a protected tracked file is only modified in the worktree" {
-	setup_real_commit_repo
-	printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  setup_real_commit_repo
+  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
+  run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
 
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "selection inspection leaves the real index and object store unchanged" {
-	local index_before index_after objects_before objects_after
-	setup_real_commit_repo
-	printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-	git -C "$REAL_COMMIT_REPO" add notes.txt
-	printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	index_before="$(git hash-object "$REAL_COMMIT_REPO/.git/index")"
-	objects_before="$(git -C "$REAL_COMMIT_REPO" count-objects -v | sed -n 's/^count: //p')"
+  local index_before index_after objects_before objects_after
+  setup_real_commit_repo
+  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  git -C "$REAL_COMMIT_REPO" add notes.txt
+  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  index_before="$(git hash-object "$REAL_COMMIT_REPO/.git/index")"
+  objects_before="$(git -C "$REAL_COMMIT_REPO" count-objects -v | sed -n 's/^count: //p')"
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
+  run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
 
-	is_blocked
-	index_after="$(git hash-object "$REAL_COMMIT_REPO/.git/index")"
-	objects_after="$(git -C "$REAL_COMMIT_REPO" count-objects -v | sed -n 's/^count: //p')"
-	[ "$index_after" = "$index_before" ]
-	[ "$objects_after" = "$objects_before" ]
+  is_blocked
+  index_after="$(git hash-object "$REAL_COMMIT_REPO/.git/index")"
+  objects_after="$(git -C "$REAL_COMMIT_REPO" count-objects -v | sed -n 's/^count: //p')"
+  [ "$index_after" = "$index_before" ]
+  [ "$objects_after" = "$objects_before" ]
 }
 
 @test "allows worktree selection when configured filters are inactive on selected paths" {
-	local clean_marker="$MOCK_DIR/clean-filter-ran"
-	local process_marker="$MOCK_DIR/process-filter-ran"
-	setup_real_commit_repo
-	git -C "$REAL_COMMIT_REPO" config filter.review.clean "touch $clean_marker; cat"
-	git -C "$REAL_COMMIT_REPO" config filter.review.process "touch $process_marker; exit 1"
-	printf 'REVIEW_OVERVIEW.md filter=review\n' >"$REAL_COMMIT_REPO/.gitattributes"
-	printf 'ordinary selected change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  local clean_marker="$MOCK_DIR/clean-filter-ran"
+  local process_marker="$MOCK_DIR/process-filter-ran"
+  setup_real_commit_repo
+  git -C "$REAL_COMMIT_REPO" config filter.review.clean "touch $clean_marker; cat"
+  git -C "$REAL_COMMIT_REPO" config filter.review.process "touch $process_marker; exit 1"
+  printf 'REVIEW_OVERVIEW.md filter=review\n' >"$REAL_COMMIT_REPO/.gitattributes"
+  printf 'ordinary selected change\n' >>"$REAL_COMMIT_REPO/notes.txt"
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit --only -m 'only notes' notes.txt"
+  run run_hook "git -C $REAL_COMMIT_REPO commit --only -m 'only notes' notes.txt"
 
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
-	[ ! -e "$clean_marker" ]
-	[ ! -e "$process_marker" ]
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [ ! -e "$clean_marker" ]
+  [ ! -e "$process_marker" ]
 }
 
 @test "fails closed without executing configured clean filters" {
-	local marker="$MOCK_DIR/clean-filter-ran"
-	setup_real_commit_repo
-	git -C "$REAL_COMMIT_REPO" config filter.review.clean "touch $marker; cat"
-	printf '*.md filter=review\n' >"$REAL_COMMIT_REPO/.gitattributes"
-	printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  local marker="$MOCK_DIR/clean-filter-ran"
+  setup_real_commit_repo
+  git -C "$REAL_COMMIT_REPO" config filter.review.clean "touch $marker; cat"
+  printf '*.md filter=review\n' >"$REAL_COMMIT_REPO/.gitattributes"
+  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
+  run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
 
-	is_blocked
-	[[ "$output" == *"configured clean filters"* ]] || false
-	# The specific reason replaces the generic one instead of joining it.
-	[ "${#lines[@]}" -eq 1 ]
-	[ ! -e "$marker" ]
+  is_blocked
+  [[ "$output" == *"configured clean filters"* ]] || false
+  # The specific reason replaces the generic one instead of joining it.
+  [ "${#lines[@]}" -eq 1 ]
+  [ ! -e "$marker" ]
 }
 
 @test "fails closed without executing configured process filters" {
-	local marker="$MOCK_DIR/process-filter-ran"
-	setup_real_commit_repo
-	git -C "$REAL_COMMIT_REPO" config filter.review.process "touch $marker; exit 1"
-	printf '*.md filter=review\n' >"$REAL_COMMIT_REPO/.gitattributes"
-	printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  local marker="$MOCK_DIR/process-filter-ran"
+  setup_real_commit_repo
+  git -C "$REAL_COMMIT_REPO" config filter.review.process "touch $marker; exit 1"
+  printf '*.md filter=review\n' >"$REAL_COMMIT_REPO/.gitattributes"
+  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
+  run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
 
-	is_blocked
-	[[ "$output" == *"configured clean filters"* ]] || false
-	[ "${#lines[@]}" -eq 1 ]
-	[ ! -e "$marker" ]
+  is_blocked
+  [[ "$output" == *"configured clean filters"* ]] || false
+  [ "${#lines[@]}" -eq 1 ]
+  [ ! -e "$marker" ]
 }
 
 @test "blocks --include when it adds an unstaged protected file to staged content" {
-	setup_real_commit_repo
-	printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-	printf 'guarded included change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	git -C "$REAL_COMMIT_REPO" add notes.txt
+  setup_real_commit_repo
+  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'guarded included change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  git -C "$REAL_COMMIT_REPO" add notes.txt
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit --include -m 'include' REVIEW_OVERVIEW.md"
+  run run_hook "git -C $REAL_COMMIT_REPO commit --include -m 'include' REVIEW_OVERVIEW.md"
 
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "allows --include to resolve the selected path in an unmerged index" {
-	local base_branch
-	setup_real_commit_repo
-	base_branch="$(git -C "$REAL_COMMIT_REPO" branch --show-current)"
-	git -C "$REAL_COMMIT_REPO" checkout -qb conflict-side
-	printf 'side\n' >"$REAL_COMMIT_REPO/notes.txt"
-	git -C "$REAL_COMMIT_REPO" commit -qam "side"
-	git -C "$REAL_COMMIT_REPO" checkout -q "$base_branch"
-	printf 'main\n' >"$REAL_COMMIT_REPO/notes.txt"
-	git -C "$REAL_COMMIT_REPO" commit -qam "main"
-	git -C "$REAL_COMMIT_REPO" merge conflict-side >/dev/null 2>&1 || true
-	printf 'resolved\n' >"$REAL_COMMIT_REPO/notes.txt"
+  local base_branch
+  setup_real_commit_repo
+  base_branch="$(git -C "$REAL_COMMIT_REPO" branch --show-current)"
+  git -C "$REAL_COMMIT_REPO" checkout -qb conflict-side
+  printf 'side\n' >"$REAL_COMMIT_REPO/notes.txt"
+  git -C "$REAL_COMMIT_REPO" commit -qam "side"
+  git -C "$REAL_COMMIT_REPO" checkout -q "$base_branch"
+  printf 'main\n' >"$REAL_COMMIT_REPO/notes.txt"
+  git -C "$REAL_COMMIT_REPO" commit -qam "main"
+  git -C "$REAL_COMMIT_REPO" merge conflict-side >/dev/null 2>&1 || true
+  printf 'resolved\n' >"$REAL_COMMIT_REPO/notes.txt"
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit --include -m 'resolve' notes.txt"
+  run run_hook "git -C $REAL_COMMIT_REPO commit --include -m 'resolve' notes.txt"
 
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "blocks --only and -o when an unstaged protected file is selected" {
-	local only_flag
+  local only_flag
 
-	for only_flag in --only -o; do
-		setup_real_commit_repo
-		printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-		printf 'guarded selected change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-		git -C "$REAL_COMMIT_REPO" add notes.txt
+  for only_flag in --only -o; do
+    setup_real_commit_repo
+    printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+    printf 'guarded selected change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+    git -C "$REAL_COMMIT_REPO" add notes.txt
 
-		run run_hook "git -C $REAL_COMMIT_REPO commit $only_flag -m 'only' REVIEW_OVERVIEW.md"
+    run run_hook "git -C $REAL_COMMIT_REPO commit $only_flag -m 'only' REVIEW_OVERVIEW.md"
 
-		if ! is_blocked; then
-			printf 'Expected %s selection to block, got status %s and output: %s\n' "$only_flag" "$status" "$output" >&2
-			return 1
-		fi
-		[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
-		rm -rf "$REAL_COMMIT_REPO"
-		REAL_COMMIT_REPO=""
-	done
+    if ! is_blocked; then
+      printf 'Expected %s selection to block, got status %s and output: %s\n' "$only_flag" "$status" "$output" >&2
+      return 1
+    fi
+    [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+    rm -rf "$REAL_COMMIT_REPO"
+    REAL_COMMIT_REPO=""
+  done
 }
 
 @test "allows --only when a staged protected file is outside the selected commit set" {
-	setup_real_commit_repo
-	printf 'ordinary selected change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-	printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
+  setup_real_commit_repo
+  printf 'ordinary selected change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit --only -m 'only notes' -- notes.txt"
+  run run_hook "git -C $REAL_COMMIT_REPO commit --only -m 'only notes' -- notes.txt"
 
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "honors pathspecs after the commit option separator" {
-	setup_real_commit_repo
-	printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-	printf 'guarded selected change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	git -C "$REAL_COMMIT_REPO" add notes.txt
+  setup_real_commit_repo
+  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'guarded selected change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  git -C "$REAL_COMMIT_REPO" add notes.txt
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit -m 'selected' -- REVIEW_OVERVIEW.md"
+  run run_hook "git -C $REAL_COMMIT_REPO commit -m 'selected' -- REVIEW_OVERVIEW.md"
 
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "allows a heredoc commit message with quotes when no artifact is staged" {
-	setup_real_commit_repo
-	printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-	git -C "$REAL_COMMIT_REPO" add notes.txt
+  setup_real_commit_repo
+  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  git -C "$REAL_COMMIT_REPO" add notes.txt
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit -m \"\$(cat <<'EOF'
+  run run_hook "git -C $REAL_COMMIT_REPO commit -m \"\$(cat <<'EOF'
 Don't break the \"build
 EOF
 )\""
 
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "blocks a heredoc commit message when a protected artifact is staged" {
-	setup_real_commit_repo
-	printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
+  setup_real_commit_repo
+  printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit -m \"\$(cat <<'EOF'
+  run run_hook "git -C $REAL_COMMIT_REPO commit -m \"\$(cat <<'EOF'
 Don't break the build
 EOF
 )\""
 
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "allows redirected commits when no artifact is staged" {
-	local command
-	local -a commands
-	setup_real_commit_repo
-	printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-	git -C "$REAL_COMMIT_REPO" add notes.txt
-	commands=(
-		"git -C $REAL_COMMIT_REPO commit -m 'msg' 2>&1"
-		"git -C $REAL_COMMIT_REPO commit -m 'msg' >/dev/null"
-		"git -C $REAL_COMMIT_REPO commit -m 'msg' 2> errors.log"
-		"git -C $REAL_COMMIT_REPO commit -F - <<'EOF'
+  local command
+  local -a commands
+  setup_real_commit_repo
+  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  git -C "$REAL_COMMIT_REPO" add notes.txt
+  commands=(
+    "git -C $REAL_COMMIT_REPO commit -m 'msg' 2>&1"
+    "git -C $REAL_COMMIT_REPO commit -m 'msg' >/dev/null"
+    "git -C $REAL_COMMIT_REPO commit -m 'msg' 2> errors.log"
+    "git -C $REAL_COMMIT_REPO commit -F - <<'EOF'
 Don't break the build
 EOF"
-	)
+  )
 
-	for command in "${commands[@]}"; do
-		run run_hook "$command"
-		if [ "$status" -ne 0 ] || [ -n "$output" ]; then
-			printf 'Expected %s to be allowed, got status %s and output: %s\n' "$command" "$status" "$output" >&2
-			return 1
-		fi
-	done
+  for command in "${commands[@]}"; do
+    run run_hook "$command"
+    if [ "$status" -ne 0 ] || [ -n "$output" ]; then
+      printf 'Expected %s to be allowed, got status %s and output: %s\n' "$command" "$status" "$output" >&2
+      return 1
+    fi
+  done
 }
 
 @test "blocks a redirected commit when a protected artifact is staged" {
-	setup_real_commit_repo
-	printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
+  setup_real_commit_repo
+  printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit -m 'msg' 2>&1"
+  run run_hook "git -C $REAL_COMMIT_REPO commit -m 'msg' 2>&1"
 
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks redirected commits whose later words select a protected artifact" {
-	local command
-	local -a commands
+  local command
+  local -a commands
 
-	commands=(
-		"git -C %s commit -m 'msg' 2>&1 -a"
-		"git -C %s commit -m 'msg' >& /dev/null -a"
-		"git -C %s commit -m 'msg' &>/dev/null -a"
-		">/dev/null git -C %s commit -a -m 'msg'"
-		"git -C %s commit -m 'msg' >|out.txt REVIEW_OVERVIEW.md"
-	)
-	for command in "${commands[@]}"; do
-		setup_real_commit_repo
-		printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-		printf 'guarded unstaged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-		git -C "$REAL_COMMIT_REPO" add notes.txt
-		# shellcheck disable=SC2059
-		printf -v command "$command" "$REAL_COMMIT_REPO"
+  commands=(
+    "git -C %s commit -m 'msg' 2>&1 -a"
+    "git -C %s commit -m 'msg' >& /dev/null -a"
+    "git -C %s commit -m 'msg' &>/dev/null -a"
+    ">/dev/null git -C %s commit -a -m 'msg'"
+    "git -C %s commit -m 'msg' >|out.txt REVIEW_OVERVIEW.md"
+  )
+  for command in "${commands[@]}"; do
+    setup_real_commit_repo
+    printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+    printf 'guarded unstaged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+    git -C "$REAL_COMMIT_REPO" add notes.txt
+    # shellcheck disable=SC2059
+    printf -v command "$command" "$REAL_COMMIT_REPO"
 
-		run run_hook "$command"
+    run run_hook "$command"
 
-		if ! is_blocked || [[ "$output" != *"REVIEW_OVERVIEW.md"* ]]; then
-			printf 'Expected %s to block, got status %s and output: %s\n' "$command" "$status" "$output" >&2
-			return 1
-		fi
-		rm -rf "$REAL_COMMIT_REPO"
-		REAL_COMMIT_REPO=""
-	done
+    if ! is_blocked || [[ "$output" != *"REVIEW_OVERVIEW.md"* ]]; then
+      printf 'Expected %s to block, got status %s and output: %s\n' "$command" "$status" "$output" >&2
+      return 1
+    fi
+    rm -rf "$REAL_COMMIT_REPO"
+    REAL_COMMIT_REPO=""
+  done
 }
 
 @test "allows a heredoc commit message whose delimiter line closes the substitution" {
-	setup_real_commit_repo
-	printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-	git -C "$REAL_COMMIT_REPO" add notes.txt
+  setup_real_commit_repo
+  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  git -C "$REAL_COMMIT_REPO" add notes.txt
 
-	run run_hook "git -C $REAL_COMMIT_REPO commit -m \"\$(cat <<'EOF'
+  run run_hook "git -C $REAL_COMMIT_REPO commit -m \"\$(cat <<'EOF'
 Don't break the build
 EOF)\""
 
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "honors line and nul delimited pathspec files" {
-	local pathspec_args
+  local pathspec_args
 
-	for pathspec_args in \
-		"--pathspec-from-file=$MOCK_DIR/pathspecs.txt" \
-		"--pathspec-from-file=$MOCK_DIR/pathspecs.bin --pathspec-file-nul"
-	do
-		setup_real_commit_repo
-		printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-		printf 'guarded selected change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-		git -C "$REAL_COMMIT_REPO" add notes.txt
-		printf 'REVIEW_OVERVIEW.md\n' >"$MOCK_DIR/pathspecs.txt"
-		printf 'REVIEW_OVERVIEW.md\0' >"$MOCK_DIR/pathspecs.bin"
+  for pathspec_args in \
+    "--pathspec-from-file=$MOCK_DIR/pathspecs.txt" \
+    "--pathspec-from-file=$MOCK_DIR/pathspecs.bin --pathspec-file-nul"; do
+    setup_real_commit_repo
+    printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+    printf 'guarded selected change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+    git -C "$REAL_COMMIT_REPO" add notes.txt
+    printf 'REVIEW_OVERVIEW.md\n' >"$MOCK_DIR/pathspecs.txt"
+    printf 'REVIEW_OVERVIEW.md\0' >"$MOCK_DIR/pathspecs.bin"
 
-		run run_hook "git -C $REAL_COMMIT_REPO commit -m 'pathspec file' $pathspec_args"
+    run run_hook "git -C $REAL_COMMIT_REPO commit -m 'pathspec file' $pathspec_args"
 
-		if ! is_blocked; then
-			printf 'Expected pathspec selection to block: %s\n' "$pathspec_args" >&2
-			return 1
-		fi
-		[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
-		rm -rf "$REAL_COMMIT_REPO"
-		REAL_COMMIT_REPO=""
-	done
+    if ! is_blocked; then
+      printf 'Expected pathspec selection to block: %s\n' "$pathspec_args" >&2
+      return 1
+    fi
+    [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+    rm -rf "$REAL_COMMIT_REPO"
+    REAL_COMMIT_REPO=""
+  done
 }
 
 @test "blocks unsupported interactive commit selection explicitly" {
-	setup_real_commit_repo
-	printf 'changed\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	run run_hook_with_system_bash "git commit --patch -m 'partial'" "$REAL_COMMIT_REPO"
+  setup_real_commit_repo
+  printf 'changed\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  run run_hook_with_system_bash "git commit --patch -m 'partial'" "$REAL_COMMIT_REPO"
 
-	is_blocked
-	[[ "$output" == *"Unable to safely inspect git commit content selection"* ]] || false
+  is_blocked
+  [[ "$output" == *"Unable to safely inspect git commit content selection"* ]] || false
 }
 
 @test "blocks dynamic commit pathspec selection" {
-	run run_hook "git commit --only -m 'dynamic' \$(printf REVIEW_OVERVIEW.md)"
+  run run_hook "git commit --only -m 'dynamic' \$(printf REVIEW_OVERVIEW.md)"
 
-	is_blocked
-	[[ "$output" == *"Unable to safely inspect git commit content selection"* ]] || false
+  is_blocked
+  [[ "$output" == *"Unable to safely inspect git commit content selection"* ]] || false
 }
 
 @test "blocks abbreviated long commit options that could consume pathspecs" {
-	setup_real_commit_repo
-	printf 'changed\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-	run run_hook_with_system_bash "git commit --mes notes.txt" "$REAL_COMMIT_REPO"
+  setup_real_commit_repo
+  printf 'changed\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  run run_hook_with_system_bash "git commit --mes notes.txt" "$REAL_COMMIT_REPO"
 
-	is_blocked
-	[[ "$output" == *"unrecognized commit option --mes"* ]] || false
+  is_blocked
+  [[ "$output" == *"unrecognized commit option --mes"* ]] || false
 }
 
 @test "blocks git commit with multiple flags" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "git commit -v --no-verify -m 'test'"
-	is_blocked
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "git commit -v --no-verify -m 'test'"
+  is_blocked
 }
 
 @test "blocks env-wrapped git commit when artifact is staged" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "/usr/bin/env git commit -m 'test'"
-	is_blocked
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "/usr/bin/env git commit -m 'test'"
+  is_blocked
 }
 
 @test "blocks env -C wrapped git commit when artifact is staged" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "env -C repo git commit -m 'test'"
-	is_blocked
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "env -C repo git commit -m 'test'"
+  is_blocked
 }
 
 @test "blocks env --chdir wrapped git commit when artifact is staged" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "env --chdir=repo git commit -m 'test'"
-	is_blocked
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "env --chdir=repo git commit -m 'test'"
+  is_blocked
 }
 
 @test "allows env -u clearing repo selection before git commit" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
-	run run_hook "GIT_DIR=repo/.git GIT_WORK_TREE=repo env -u GIT_DIR -u GIT_WORK_TREE git commit -m 'test'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
+  run run_hook "GIT_DIR=repo/.git GIT_WORK_TREE=repo env -u GIT_DIR -u GIT_WORK_TREE git commit -m 'test'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows env -i clearing repo selection before git commit" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
-	run run_hook "GIT_DIR=repo/.git GIT_WORK_TREE=repo env -i git commit -m 'test'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
+  run run_hook "GIT_DIR=repo/.git GIT_WORK_TREE=repo env -i git commit -m 'test'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows env -u clearing exported repo selection before git commit" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
-	run run_hook_with_repo_env "repo" "env -u GIT_DIR -u GIT_WORK_TREE git commit -m 'test'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
+  run run_hook_with_repo_env "repo" "env -u GIT_DIR -u GIT_WORK_TREE git commit -m 'test'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "allows env -i clearing exported repo selection before git commit" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
-	run run_hook_with_repo_env "repo" "env -i git commit -m 'test'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
+  run run_hook_with_repo_env "repo" "env -i git commit -m 'test'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "checks staged artifacts in repo selected via exported GIT_DIR and GIT_WORK_TREE" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook_with_repo_env "repo" "git commit -m 'test'"
-	is_blocked
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook_with_repo_env "repo" "git commit -m 'test'"
+  is_blocked
 }
 
 @test "blocks git commit when repo selection is exported in an earlier shell segment" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo && git commit -m 'test'"
-	is_blocked
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo && git commit -m 'test'"
+  is_blocked
 }
 
 @test "blocks git commit when repo selection is exported from earlier shell assignments" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "GIT_DIR=repo/.git; GIT_WORK_TREE=repo; export GIT_DIR GIT_WORK_TREE && git commit -m 'test'"
-	is_blocked
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "GIT_DIR=repo/.git; GIT_WORK_TREE=repo; export GIT_DIR GIT_WORK_TREE && git commit -m 'test'"
+  is_blocked
 }
 
 @test "blocks git commit after exported repo selection is nameref-unset" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo && unset -n GIT_DIR GIT_WORK_TREE && git commit -m 'test'"
-	is_blocked
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo && unset -n GIT_DIR GIT_WORK_TREE && git commit -m 'test'"
+  is_blocked
 }
 
 @test "allows git commit after exported repo selection is unset" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo && unset GIT_DIR GIT_WORK_TREE && git commit -m 'test'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo && unset GIT_DIR GIT_WORK_TREE && git commit -m 'test'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "blocks git commit after exported repo selection is function-unset" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo && unset -f GIT_DIR GIT_WORK_TREE && git commit -m 'test'"
-	is_blocked
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo && unset -f GIT_DIR GIT_WORK_TREE && git commit -m 'test'"
+  is_blocked
 }
 
 @test "allows git commit when function-unset does not retain prefixed repo selection" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "GIT_DIR=repo/.git GIT_WORK_TREE=repo unset -f nope && export GIT_DIR GIT_WORK_TREE && git commit -m 'test'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "GIT_DIR=repo/.git GIT_WORK_TREE=repo unset -f nope && export GIT_DIR GIT_WORK_TREE && git commit -m 'test'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "blocks git commit when piped export does not actually retarget the repo" {
-	mock_git_staged_for_repo "repo" "" "REVIEW_OVERVIEW.md"
-	run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo | git commit -m 'test'"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged_for_repo "repo" "" "REVIEW_OVERVIEW.md"
+  run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo | git commit -m 'test'"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks git commit when subshell export does not actually retarget the repo" {
-	mock_git_staged_for_repo "repo" "" "REVIEW_OVERVIEW.md"
-	run run_hook "(export GIT_DIR=repo/.git GIT_WORK_TREE=repo) && git commit -m 'test'"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged_for_repo "repo" "" "REVIEW_OVERVIEW.md"
+  run run_hook "(export GIT_DIR=repo/.git GIT_WORK_TREE=repo) && git commit -m 'test'"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks chained git commit when artifact is staged" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "git status && git commit -m 'test'"
-	is_blocked
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "git status && git commit -m 'test'"
+  is_blocked
 }
 
 @test "blocks git commit inside if condition when artifact is staged" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "if git commit -m 'test'; then echo ok; fi"
-	is_blocked
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "if git commit -m 'test'; then echo ok; fi"
+  is_blocked
 }
 
 @test "blocks git commit inside subshell grouping when artifact is staged" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "(git commit -m 'test')"
-	is_blocked
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "(git commit -m 'test')"
+  is_blocked
 }
 
 @test "blocks shell-wrapped git commit when artifact is staged" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "sh -c 'git commit -m \"test\"'"
-	is_blocked
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "sh -c 'git commit -m \"test\"'"
+  is_blocked
 }
 
 @test "normalizes ANSI-C shell payloads before checking commit contexts" {
-	local command
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	for command in \
-		"bash -c \$'git commit -m test'" \
-		"bash -c \$'git\\x20commit -m test'" \
-		$'bash -c $\'echo ok\ngit commit -m test\'' \
-		"bash -O extglob -c \$'git commit -m test'" \
-		"env FOO=bar bash -c \$'git commit -m test'"
-	do
-		run run_hook "$command"
-		is_blocked
-	done
+  local command
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  for command in \
+    "bash -c \$'git commit -m test'" \
+    "bash -c \$'git\\x20commit -m test'" \
+    $'bash -c $\'echo ok\ngit commit -m test\'' \
+    "bash -O extglob -c \$'git commit -m test'" \
+    "env FOO=bar bash -c \$'git commit -m test'"; do
+    run run_hook "$command"
+    is_blocked
+  done
 
-	run run_hook "bash -c \$'echo safe'"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  run run_hook "bash -c \$'echo safe'"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "fails closed for malformed ANSI-C shell commit payload" {
-	run run_hook "bash -c \$'git commit -m test"
-	is_blocked
+  run run_hook "bash -c \$'git commit -m test"
+  is_blocked
 }
 
 @test "blocks shell alias git commit when parser cannot prove target" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook $'shopt -s expand_aliases\nalias g=git\ng commit -m test'
-	is_blocked
-	[[ "$output" == *"Unable to safely parse command"* ]] || false
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook $'shopt -s expand_aliases\nalias g=git\ng commit -m test'
+  is_blocked
+  [[ "$output" == *"Unable to safely parse command"* ]] || false
 }
 
 @test "blocks nested shell commit contexts when later context stages artifact" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
-	run run_hook "sh -c 'git commit -m \"default\"; git -C repo commit -m \"selected\"'"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md" "notes.txt"
+  run run_hook "sh -c 'git commit -m \"default\"; git -C repo commit -m \"selected\"'"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks git commit inside command substitution when exported repo selection is inherited" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo && out=\$(git commit -m 'test')"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "export GIT_DIR=repo/.git GIT_WORK_TREE=repo && out=\$(git commit -m 'test')"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "allows git commit text inside heredoc command substitution" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "cat <<'EOF'
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "cat <<'EOF'
 \$(git commit -m 'test')
 EOF"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "blocks git commit inside unquoted heredoc command substitution" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "cat <<EOF
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "cat <<EOF
 \$(git commit -m 'test')
 EOF"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "blocks git commit with prefixed command substitution when artifact is staged" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "MSG=\$(cat /tmp/msg) git -C repo commit -m 'test'"
-	is_blocked
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "MSG=\$(cat /tmp/msg) git -C repo commit -m 'test'"
+  is_blocked
 }
 
 @test "blocks git commit inside command substitution when artifact is staged" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook "out=\$(git commit -m 'test')"
-	is_blocked
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook "out=\$(git commit -m 'test')"
+  is_blocked
 }
 
 @test "blocks git commit inside command substitution when repo selection is inherited through sh -c" {
-	local repo
-	repo="$(mktemp -d)"
-	init_empty_test_git_repo "$repo"
-	touch "$repo/REVIEW_OVERVIEW.md"
-	git -C "$repo" add REVIEW_OVERVIEW.md
+  local repo
+  repo="$(mktemp -d)"
+  init_empty_test_git_repo "$repo"
+  touch "$repo/REVIEW_OVERVIEW.md"
+  git -C "$repo" add REVIEW_OVERVIEW.md
 
-	run run_hook "env GIT_DIR=$repo/.git GIT_WORK_TREE=$repo sh -c 'echo \$(git commit -m \"test\")'"
-	rm -rf "$repo"
+  run run_hook "env GIT_DIR=$repo/.git GIT_WORK_TREE=$repo sh -c 'echo \$(git commit -m \"test\")'"
+  rm -rf "$repo"
 
-	is_blocked
+  is_blocked
 }
 
 @test "blocks git -C commit when artifact is staged" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "git -C repo commit -m 'test'"
-	is_blocked
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "git -C repo commit -m 'test'"
+  is_blocked
 }
 
 @test "blocks git -C command substitution when repo selection is dynamic" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "git -C \$(printf repo) commit -m 'test'"
-	is_blocked
-	[[ "$output" == *"Unable to safely determine the git commit target"* ]] || false
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "git -C \$(printf repo) commit -m 'test'"
+  is_blocked
+  [[ "$output" == *"Unable to safely determine the git commit target"* ]] || false
 }
 
 @test "blocks GIT_DIR command substitution when repo selection is dynamic" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
-	run run_hook "GIT_DIR=\$(printf repo/.git) GIT_WORK_TREE=repo git commit -m 'test'"
-	is_blocked
-	[[ "$output" == *"Unable to safely determine the git commit target"* ]] || false
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  run run_hook "GIT_DIR=\$(printf repo/.git) GIT_WORK_TREE=repo git commit -m 'test'"
+  is_blocked
+  [[ "$output" == *"Unable to safely determine the git commit target"* ]] || false
 }
 
 @test "blocks sudo git commit when artifact is staged" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
+  mock_git_staged "REVIEW_OVERVIEW.md"
 
-	run run_hook "sudo git commit -m 'test'"
+  run run_hook "sudo git commit -m 'test'"
 
-	is_blocked
+  is_blocked
 }
 
 @test "blocks sudo --user git commit when artifact is staged" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
+  mock_git_staged "REVIEW_OVERVIEW.md"
 
-	run run_hook "sudo --user root git commit -m 'test'"
+  run run_hook "sudo --user root git commit -m 'test'"
 
-	is_blocked
+  is_blocked
 }
 
 @test "blocks sudo --chdir git commit when artifact is staged" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
 
-	run run_hook "sudo --chdir repo git commit -m 'test'"
+  run run_hook "sudo --chdir repo git commit -m 'test'"
 
-	is_blocked
+  is_blocked
 }
 
 @test "blocks sudo --chdir= git commit when artifact is staged" {
-	mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
+  mock_git_staged_for_repo "repo" "REVIEW_OVERVIEW.md"
 
-	run run_hook "sudo --chdir=repo git commit -m 'test'"
+  run run_hook "sudo --chdir=repo git commit -m 'test'"
 
-	is_blocked
+  is_blocked
 }
 
 @test "checks staged artifacts in repo selected via GIT_DIR and GIT_WORK_TREE" {
-	local repo
-	repo="$(mktemp -d)"
-	init_empty_test_git_repo "$repo"
-	touch "$repo/REVIEW_OVERVIEW.md"
-	git -C "$repo" add REVIEW_OVERVIEW.md
+  local repo
+  repo="$(mktemp -d)"
+  init_empty_test_git_repo "$repo"
+  touch "$repo/REVIEW_OVERVIEW.md"
+  git -C "$repo" add REVIEW_OVERVIEW.md
 
-	run run_hook "GIT_DIR=$repo/.git GIT_WORK_TREE=$repo git commit -m 'test'"
-	rm -rf "$repo"
+  run run_hook "GIT_DIR=$repo/.git GIT_WORK_TREE=$repo git commit -m 'test'"
+  rm -rf "$repo"
 
-	is_blocked
+  is_blocked
 }
 
 @test "checks staged artifacts in repo selected via GIT_DIR and GIT_WORK_TREE without executing fsmonitor config" {
-	local repo marker
-	repo="$(mktemp -d)"
-	marker="$BATS_TEST_TMPDIR/fsmonitor-config-marker"
-	rm -f "$marker"
+  local repo marker
+  repo="$(mktemp -d)"
+  marker="$BATS_TEST_TMPDIR/fsmonitor-config-marker"
+  rm -f "$marker"
 
-	init_empty_test_git_repo "$repo"
-	touch "$repo/REVIEW_OVERVIEW.md"
-	git -C "$repo" add REVIEW_OVERVIEW.md
-	git -C "$repo" config core.fsmonitor "touch $marker; false"
+  init_empty_test_git_repo "$repo"
+  touch "$repo/REVIEW_OVERVIEW.md"
+  git -C "$repo" add REVIEW_OVERVIEW.md
+  git -C "$repo" config core.fsmonitor "touch $marker; false"
 
-	run run_hook "GIT_DIR=$repo/.git GIT_WORK_TREE=$repo git commit -m 'test'"
-	rm -rf "$repo"
+  run run_hook "GIT_DIR=$repo/.git GIT_WORK_TREE=$repo git commit -m 'test'"
+  rm -rf "$repo"
 
-	is_blocked
-	[ ! -f "$marker" ]
+  is_blocked
+  [ ! -f "$marker" ]
 }
 
 @test "checks staged artifacts via env GIT_DIR wrapper" {
-	local repo
-	repo="$(mktemp -d)"
-	init_empty_test_git_repo "$repo"
-	touch "$repo/REVIEW_OVERVIEW.md"
-	git -C "$repo" add REVIEW_OVERVIEW.md
+  local repo
+  repo="$(mktemp -d)"
+  init_empty_test_git_repo "$repo"
+  touch "$repo/REVIEW_OVERVIEW.md"
+  git -C "$repo" add REVIEW_OVERVIEW.md
 
-	run run_hook "env GIT_DIR=$repo/.git GIT_WORK_TREE=$repo git commit -m 'test'"
-	rm -rf "$repo"
+  run run_hook "env GIT_DIR=$repo/.git GIT_WORK_TREE=$repo git commit -m 'test'"
+  rm -rf "$repo"
 
-	is_blocked
+  is_blocked
 }
 
 @test "blocks env -u GIT_INDEX_FILE after explicit assignment" {
-	local repo
-	repo="$(mktemp -d)"
-	init_empty_test_git_repo "$repo"
-	touch "$repo/REVIEW_OVERVIEW.md"
-	git -C "$repo" add REVIEW_OVERVIEW.md
-	: >"$repo/alt.index"
+  local repo
+  repo="$(mktemp -d)"
+  init_empty_test_git_repo "$repo"
+  touch "$repo/REVIEW_OVERVIEW.md"
+  git -C "$repo" add REVIEW_OVERVIEW.md
+  : >"$repo/alt.index"
 
-	run run_hook "GIT_INDEX_FILE=$repo/alt.index env -u GIT_INDEX_FILE git -C $repo commit -m 'test'"
-	rm -rf "$repo"
+  run run_hook "GIT_INDEX_FILE=$repo/alt.index env -u GIT_INDEX_FILE git -C $repo commit -m 'test'"
+  rm -rf "$repo"
 
-	is_blocked
+  is_blocked
 }
 
 # ============================================================================
@@ -1590,157 +1588,157 @@ EOF"
 # ============================================================================
 
 @test "uses custom artifact list from CONFIRM_REVIEW_ARTIFACT_LIST_FILE" {
-	custom_list="$MOCK_DIR/custom-artifacts.txt"
-	cat >"$custom_list" <<'EOF'
+  custom_list="$MOCK_DIR/custom-artifacts.txt"
+  cat >"$custom_list" <<'EOF'
 # Custom artifact list for this test
 CUSTOM_REVIEW.md
 siw/CUSTOM_LOG.md
 EOF
-	export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$custom_list"
-	local artifact
-	for artifact in siw/CUSTOM_LOG.md docs/siw/CUSTOM_LOG.md; do
-		mock_git_staged "$artifact"
-		run run_hook "git commit -m 'custom artifact'"
-		is_blocked
-		[[ "$output" == *"$artifact"* ]] || false
-	done
+  export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$custom_list"
+  local artifact
+  for artifact in siw/CUSTOM_LOG.md docs/siw/CUSTOM_LOG.md; do
+    mock_git_staged "$artifact"
+    run run_hook "git commit -m 'custom artifact'"
+    is_blocked
+    [[ "$output" == *"$artifact"* ]] || false
+  done
 }
 
 @test "falls back to REVIEW_OVERVIEW.md when configured list file is missing" {
-	export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$MOCK_DIR/does-not-exist.txt"
-	mock_git_staged "REVIEW_OVERVIEW.md"
+  export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$MOCK_DIR/does-not-exist.txt"
+  mock_git_staged "REVIEW_OVERVIEW.md"
 
-	run run_hook "git commit -m 'fallback list'"
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  run run_hook "git commit -m 'fallback list'"
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "compound add commands inspect untracked reports without changing the real index" {
-	local add_args before after
-	setup_real_commit_repo
-	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-	before="$(git -C "$REAL_COMMIT_REPO" status --porcelain)"
-	for add_args in '-A' '--all' '.' 'AUDIT_SPEC_REPORT.md' '-- AUDIT_SPEC_REPORT.md'; do
-		run run_hook_with_system_bash "git add $add_args && git commit -m test" "$REAL_COMMIT_REPO"
-		is_blocked
-		[[ "$output" == *"AUDIT_SPEC_REPORT.md"* ]] || false
-		[[ "$output" == *"Unstage these files or select commit paths"* ]] || false
-		[[ "$output" != *"Please confirm"* ]] || false
-		after="$(git -C "$REAL_COMMIT_REPO" status --porcelain)"
-		[ "$before" = "$after" ]
-	done
+  local add_args before after
+  setup_real_commit_repo
+  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  before="$(git -C "$REAL_COMMIT_REPO" status --porcelain)"
+  for add_args in '-A' '--all' '.' 'AUDIT_SPEC_REPORT.md' '-- AUDIT_SPEC_REPORT.md'; do
+    run run_hook_with_system_bash "git add $add_args && git commit -m test" "$REAL_COMMIT_REPO"
+    is_blocked
+    [[ "$output" == *"AUDIT_SPEC_REPORT.md"* ]] || false
+    [[ "$output" == *"Unstage these files or select commit paths"* ]] || false
+    [[ "$output" != *"Please confirm"* ]] || false
+    after="$(git -C "$REAL_COMMIT_REPO" status --porcelain)"
+    [ "$before" = "$after" ]
+  done
 }
 
 @test "compound adds preserve commit selections that exclude the report" {
-	local commit_args
-	setup_real_commit_repo
-	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-	printf 'change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-	for commit_args in '--only notes.txt' '-- notes.txt'; do
-		run run_hook_with_system_bash "git add -A && git commit -m test $commit_args" "$REAL_COMMIT_REPO"
-		[ "$status" -eq 0 ]
-		[ -z "$output" ]
-	done
+  local commit_args
+  setup_real_commit_repo
+  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  for commit_args in '--only notes.txt' '-- notes.txt'; do
+    run run_hook_with_system_bash "git add -A && git commit -m test $commit_args" "$REAL_COMMIT_REPO"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+  done
 }
 
 @test "compound explicit add of ordinary content permits commit" {
-	setup_real_commit_repo
-	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-	printf 'change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-	run run_hook_with_system_bash "git add notes.txt && git commit -m test" "$REAL_COMMIT_REPO"
-	[ "$status" -eq 0 ]
-	[ -z "$output" ]
+  setup_real_commit_repo
+  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  run run_hook_with_system_bash "git add notes.txt && git commit -m test" "$REAL_COMMIT_REPO"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "multiple prior adds are inspected before commit" {
-	setup_real_commit_repo
-	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-	run run_hook_with_system_bash "git add notes.txt; git add AUDIT_SPEC_REPORT.md; git commit -m test" "$REAL_COMMIT_REPO"
-	is_blocked
-	[[ "$output" == *"AUDIT_SPEC_REPORT.md"* ]] || false
+  setup_real_commit_repo
+  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  run run_hook_with_system_bash "git add notes.txt; git add AUDIT_SPEC_REPORT.md; git commit -m test" "$REAL_COMMIT_REPO"
+  is_blocked
+  [[ "$output" == *"AUDIT_SPEC_REPORT.md"* ]] || false
 }
 
 @test "compound add refuses clean filters without executing them" {
-	local marker
-	setup_real_commit_repo
-	marker="$MOCK_DIR/clean-marker"
-	git -C "$REAL_COMMIT_REPO" config filter.trap.clean "touch $marker; cat"
-	printf 'AUDIT_SPEC_REPORT.md filter=trap\n' >"$REAL_COMMIT_REPO/.gitattributes"
-	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-	run run_hook_with_system_bash "git add -A && git commit -m test" "$REAL_COMMIT_REPO"
-	is_blocked
-	[[ "$output" == *"clean filters"* ]] || false
-	[ ! -f "$marker" ]
+  local marker
+  setup_real_commit_repo
+  marker="$MOCK_DIR/clean-marker"
+  git -C "$REAL_COMMIT_REPO" config filter.trap.clean "touch $marker; cat"
+  printf 'AUDIT_SPEC_REPORT.md filter=trap\n' >"$REAL_COMMIT_REPO/.gitattributes"
+  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  run run_hook_with_system_bash "git add -A && git commit -m test" "$REAL_COMMIT_REPO"
+  is_blocked
+  [[ "$output" == *"clean filters"* ]] || false
+  [ ! -f "$marker" ]
 }
 
 @test "compound add with different repository context blocks with an accurate reason" {
-	setup_real_commit_repo
-	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-	run run_hook "git -C $REAL_COMMIT_REPO add -A && git commit -m test"
-	is_blocked
-	[[ "$output" == *"different repository or index context"* ]] || false
+  setup_real_commit_repo
+  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  run run_hook "git -C $REAL_COMMIT_REPO add -A && git commit -m test"
+  is_blocked
+  [[ "$output" == *"different repository or index context"* ]] || false
 }
 
 @test "protected commit between apostrophe comment lines remains blocked" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook $'# don\'t hide\ngit commit -m test\n# another\'s comment'
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook $'# don\'t hide\ngit commit -m test\n# another\'s comment'
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "compound staging survives command substitutions and nested shells" {
-	local command
-	setup_real_commit_repo
-	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-	for command in \
-		'git add -A && echo "$(git commit -m test)"' \
-		'bash -c "git add -A" && git commit -m test' \
-		'echo "$(git add -A)" && git commit -m test' \
-		'git add -A && bash -c "git commit -m test"'; do
-		run run_hook_with_system_bash "$command" "$REAL_COMMIT_REPO"
-		is_blocked
-		[[ "$output" == *"AUDIT_SPEC_REPORT.md"* ]] || false
-	done
+  local command
+  setup_real_commit_repo
+  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  for command in \
+    'git add -A && echo "$(git commit -m test)"' \
+    'bash -c "git add -A" && git commit -m test' \
+    'echo "$(git add -A)" && git commit -m test' \
+    'git add -A && bash -c "git commit -m test"'; do
+    run run_hook_with_system_bash "$command" "$REAL_COMMIT_REPO"
+    is_blocked
+    [[ "$output" == *"AUDIT_SPEC_REPORT.md"* ]] || false
+  done
 }
 
 @test "parameter expansion hashes cannot hide a protected commit" {
-	mock_git_staged "REVIEW_OVERVIEW.md"
-	run run_hook 'echo ${x:- # literal}; git commit -m test'
-	is_blocked
-	[[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
+  mock_git_staged "REVIEW_OVERVIEW.md"
+  run run_hook 'echo ${x:- # literal}; git commit -m test'
+  is_blocked
+  [[ "$output" == *"REVIEW_OVERVIEW.md"* ]] || false
 }
 
 @test "forced add of an ignored report refuses clean filters without executing them" {
-	local marker
-	setup_real_commit_repo
-	marker="$MOCK_DIR/ignored-clean-marker"
-	git -C "$REAL_COMMIT_REPO" config filter.trap.clean "touch $marker; cat"
-	printf 'AUDIT_SPEC_REPORT.md filter=trap\n' >"$REAL_COMMIT_REPO/.gitattributes"
-	printf 'AUDIT_SPEC_REPORT.md\n' >"$REAL_COMMIT_REPO/.gitignore"
-	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-	run run_hook_with_system_bash "git add -f AUDIT_SPEC_REPORT.md && git commit -m test" "$REAL_COMMIT_REPO"
-	is_blocked
-	[[ "$output" == *"clean filters"* ]] || false
-	[ ! -f "$marker" ]
+  local marker
+  setup_real_commit_repo
+  marker="$MOCK_DIR/ignored-clean-marker"
+  git -C "$REAL_COMMIT_REPO" config filter.trap.clean "touch $marker; cat"
+  printf 'AUDIT_SPEC_REPORT.md filter=trap\n' >"$REAL_COMMIT_REPO/.gitattributes"
+  printf 'AUDIT_SPEC_REPORT.md\n' >"$REAL_COMMIT_REPO/.gitignore"
+  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  run run_hook_with_system_bash "git add -f AUDIT_SPEC_REPORT.md && git commit -m test" "$REAL_COMMIT_REPO"
+  is_blocked
+  [[ "$output" == *"clean filters"* ]] || false
+  [ ! -f "$marker" ]
 }
 
 @test "staging steps reject malformed arrays and NUL values" {
-	local parser_output
-	for parser_output in \
-		'[{"staging_steps":{}}]' \
-		'[{"staging_steps":["-A"]}]' \
-		'[{"staging_steps":[[1]]}]' \
-		'[{"staging_steps":[["bad\u0000path"]]}]'; do
-		run run_safety_hook_with_parser_output "$HOOK" "git commit -m test" "$parser_output"
-		is_blocked
-		[[ "$output" == *"Unable to safely decode git commit context"* ]] || false
-	done
+  local parser_output
+  for parser_output in \
+    '[{"staging_steps":{}}]' \
+    '[{"staging_steps":["-A"]}]' \
+    '[{"staging_steps":[[1]]}]' \
+    '[{"staging_steps":[["bad\u0000path"]]}]'; do
+    run run_safety_hook_with_parser_output "$HOOK" "git commit -m test" "$parser_output"
+    is_blocked
+    [[ "$output" == *"Unable to safely decode git commit context"* ]] || false
+  done
 }
 
 @test "staging from an unplaced heredoc expansion blocks with its ordering reason" {
-	setup_real_commit_repo
-	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-	run run_hook_with_system_bash $'cat <<EOF\n$(git add -A)\nEOF\ngit commit -m test' "$REAL_COMMIT_REPO"
-	is_blocked
-	[[ "$output" == *"heredoc expansion cannot be replayed safely"* ]] || false
+  setup_real_commit_repo
+  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  run run_hook_with_system_bash $'cat <<EOF\n$(git add -A)\nEOF\ngit commit -m test' "$REAL_COMMIT_REPO"
+  is_blocked
+  [[ "$output" == *"heredoc expansion cannot be replayed safely"* ]] || false
 }
