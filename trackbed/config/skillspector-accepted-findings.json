@@ -3,18 +3,18 @@
     {
       "path": "trackbed/skills/linear:review-pr/references/pr-inspection.md",
       "rule_id": "TM1",
-      "reason": "Reviewed false-positive TM1 findings in the static-only PR inspection procedure: --no-checkout prevents Git from materializing attacker-controlled content or invoking checkout-time hooks and filters, while rmdir is limited to workflow-owned temporary directories after exact worktree registration and empty-directory checks; neither construct bypasses a safety gate. Re-reviewed on 2026-10-20 against content unchanged since the 2026-09-19 acceptance: the mandatory --no-checkout and core.hooksPath=/dev/null guards, the exact `git worktree list --porcelain` registration match, the find-based emptiness proof before any forced removal, and the rmdir-only parent cleanup are all still present.",
+      "reason": "Reviewed false-positive TM1 findings in the static-only PR inspection procedure: --no-checkout prevents Git from materializing attacker-controlled content or invoking checkout-time hooks and filters, while rmdir is limited to workflow-owned temporary directories after exact worktree registration and empty-directory checks; neither construct bypasses a safety gate. Re-reviewed on 2026-10-20 against content unchanged since the 2026-09-19 acceptance: the mandatory --no-checkout and core.hooksPath=/dev/null guards, the exact `git worktree list --porcelain` registration match, the find-based emptiness proof before any forced removal, and the rmdir-only parent cleanup are all still present. Re-reviewed on 2026-12-22: the worktree is still added with --no-checkout and core.hooksPath=/dev/null, no command materializes the Pull Request tree, and every failure path runs the packaged cleanup script, which proves the directory is empty before a forced removal.",
       "owner": "kramme",
       "accepted_at": "2026-10-20",
-      "review_after": "2026-11-19"
+      "review_after": "2027-01-21"
     },
     {
       "path": "trackbed/skills/linear:review-pr/scripts/cleanup-review-worktree.sh",
       "rule_id": "TM1",
-      "reason": "SKILLS-119 moves the already-reviewed cleanup procedure out of pr-inspection.md into a Bash entrypoint with explicit arguments. The reported rm removes only the exact .git administrative file in a partial worktree; rmdir removes only empty workflow-owned directories. Registered worktree removal still requires the find-based proof that no materialized content exists. Fresh-shell Bash/zsh fixtures and the registered-worktree Bats fixture verify that unexpected content is retained. No recursive deletion or publication command was added.",
+      "reason": "SKILLS-119 moves the already-reviewed cleanup procedure out of pr-inspection.md into a Bash entrypoint with explicit arguments. The reported rm removes only the exact .git administrative file in a partial worktree; rmdir removes only empty workflow-owned directories. Registered worktree removal still requires the find-based proof that no materialized content exists. Fresh-shell Bash/zsh fixtures and the registered-worktree Bats fixture verify that unexpected content is retained. No recursive deletion or publication command was added. Re-reviewed on 2026-12-22: only the header comment changed since acceptance. The find check still runs before any removal, rm still targets only the .git file, and unexpected content still stops the script with exit 1.",
       "owner": "kramme",
       "accepted_at": "2026-11-16",
-      "review_after": "2026-12-16"
+      "review_after": "2027-01-21"
     },
     {
       "path": "trackbed/skills/pr:stack/SKILL.md",
@@ -51,10 +51,10 @@
     {
       "path": "trackbed/skills/git:recreate-commits/SKILL.md",
       "rule_id": "TM1",
-      "reason": "Re-reviewed on 2026-10-08 after workbench guidance edits: this user-triggered history-recreation skill creates a recovery ref before reset, revalidates branch, tip, worktree, and stack membership at the rewrite boundary, and requires the final tree to match the original tip. --auto authorizes only one unstacked branch; stack-wide rewriting requires separate authorization. Publication freezes one URL, ref, and exact lease, disables tag following, and rejects remote-only commits. The flagged reset and force-with-lease instructions remain guarded workflow operations. Re-reviewed on 2026-11-09 after the trackbed rename, #1083's settings rename, default-auto shipping (cddcaca7), the single-commit fast path, and #1102's stack fixes. The skill is now model-invocable only for an explicit user request or the guarded trackbed:pr:create delegation, which passes --require-unstacked --no-push, and it never invents --authorize-history-rewrite, --force-backup, or --backup-ref. Auto mode authorizes one unstacked branch; stacks still need --authorize-history-rewrite or --manual confirmations. Every TM1 location is the backup-protected reset or recovery path, the lease-pinned single-ref push, or --no-verify guidance; the backup ref, verify-rewrite-state.sh revalidation, final-tree identity check, and resolve-push-target.sh lease are unchanged.",
+      "reason": "Re-reviewed on 2026-10-08 after workbench guidance edits: this user-triggered history-recreation skill creates a recovery ref before reset, revalidates branch, tip, worktree, and stack membership at the rewrite boundary, and requires the final tree to match the original tip. --auto authorizes only one unstacked branch; stack-wide rewriting requires separate authorization. Publication freezes one URL, ref, and exact lease, disables tag following, and rejects remote-only commits. The flagged reset and force-with-lease instructions remain guarded workflow operations. Re-reviewed on 2026-11-09 after the trackbed rename, #1083's settings rename, default-auto shipping (cddcaca7), the single-commit fast path, and #1102's stack fixes. The skill is now model-invocable only for an explicit user request or the guarded trackbed:pr:create delegation, which passes --require-unstacked --no-push, and it never invents --authorize-history-rewrite, --force-backup, or --backup-ref. Auto mode authorizes one unstacked branch; stacks still need --authorize-history-rewrite or --manual confirmations. Every TM1 location is the backup-protected reset or recovery path, the lease-pinned single-ref push, or --no-verify guidance; the backup ref, verify-rewrite-state.sh revalidation, final-tree identity check, and resolve-push-target.sh lease are unchanged. Re-reviewed on 2026-12-22 after #1303 and #1339 moved the setup steps into scripts/recreate.sh: the flagged lines are the reset to a recorded reset point after a backup ref exists, recovery from that ref, and the rule that limits --no-verify to fine and atomic granularity. Stacks still need --authorize-history-rewrite or --manual, and publication still uses one captured ref-specific lease without tags.",
       "owner": "kramme",
       "accepted_at": "2026-08-03",
-      "review_after": "2026-12-09"
+      "review_after": "2027-01-21"
     },
     {
       "path": "trackbed/skills/git:recreate-commits/scripts/recreate.sh",
@@ -99,26 +99,26 @@
     {
       "path": "trackbed/skills/git:fixup/SKILL.md",
       "rule_id": "TM1",
-      "reason": "Re-reviewed on 2026-10-08 after workbench guidance edits: this user-triggered fixup skill limits rewrites to the current feature branch, requires explicit flags for unattended or validation-skip modes, and aborts unattended on upstream divergence, merge commits, validation failures, stale locks, or unsafe stack state. It does not publish automatically; collaborator-coordinated force-with-lease or stack publication remains a separate step. The flagged history operations retain those guards. Re-reviewed on 2026-11-09 after the trackbed rename and #1102: changes since 2026-10-08 only route remote stacks through the shared stack-checkout reference and spell the manual publication command as env -u GH_STACK_NO_ATOMIC gh stack push. The skill stays user-only (disable-model-invocation: true), and every TM1 location is a skip or --no-confirm flag, or an abort rule for divergence, merge commits, validation failures, or lock files; the guards are unchanged.",
+      "reason": "Re-reviewed on 2026-10-08 after workbench guidance edits: this user-triggered fixup skill limits rewrites to the current feature branch, requires explicit flags for unattended or validation-skip modes, and aborts unattended on upstream divergence, merge commits, validation failures, stale locks, or unsafe stack state. It does not publish automatically; collaborator-coordinated force-with-lease or stack publication remains a separate step. The flagged history operations retain those guards. Re-reviewed on 2026-11-09 after the trackbed rename and #1102: changes since 2026-10-08 only route remote stacks through the shared stack-checkout reference and spell the manual publication command as env -u GH_STACK_NO_ATOMIC gh stack push. The skill stays user-only (disable-model-invocation: true), and every TM1 location is a skip or --no-confirm flag, or an abort rule for divergence, merge commits, validation failures, or lock files; the guards are unchanged. Re-reviewed on 2026-12-22: the skill is still user-only, and under --no-confirm it still aborts on validation failures, merge commits, and lock files. The flagged lines name skip and --no-confirm flags or those abort rules, and the skill still never publishes on its own.",
       "owner": "kramme",
       "accepted_at": "2026-08-03",
-      "review_after": "2026-12-09"
+      "review_after": "2027-01-21"
     },
     {
       "path": "trackbed/skills/pr:review-convergence/scripts/convergence-state.py",
       "rule_id": "AST4",
-      "reason": "Re-reviewed on 2026-11-21. The Git wrapper and risk-profile runner pass argument lists with Python's default shell=False. The workflow supplies the installed risk-signals.py path, and the runner rejects a symlink or non-file at that path. Git staging uses normalized paths after the -- separator, and commit messages are passed as one -m argument. The profile resolves the supplied base to a commit before computing the merge base.",
+      "reason": "Re-reviewed on 2026-11-21. The Git wrapper and risk-profile runner pass argument lists with Python's default shell=False. The workflow supplies the installed risk-signals.py path, and the runner rejects a symlink or non-file at that path. Git staging uses normalized paths after the -- separator, and commit messages are passed as one -m argument. The profile resolves the supplied base to a commit before computing the merge base. Re-reviewed on 2026-12-22 after the script gained type annotations: git() still passes an argument list without a shell, staged paths are normalized and follow --, and the risk helper must still be a regular file named risk-signals.py.",
       "owner": "kramme",
       "accepted_at": "2026-10-20",
-      "review_after": "2026-12-21"
+      "review_after": "2027-01-21"
     },
     {
       "path": "trackbed/skills/pr:review-convergence/scripts/convergence-state.py",
       "rule_id": "OH1",
-      "reason": "Re-reviewed on 2026-11-21. The flagged call captures Git output for reading repository state and reporting diagnostics. Git results used in later calls are passed as individual arguments. Risk-profile output is parsed as JSON and its schema and profile values are checked before use. Review text is treated as data, and the workflow requires the fixed installed helper rather than running commands from a report.",
+      "reason": "Re-reviewed on 2026-11-21. The flagged call captures Git output for reading repository state and reporting diagnostics. Git results used in later calls are passed as individual arguments. Risk-profile output is parsed as JSON and its schema and profile values are checked before use. Review text is treated as data, and the workflow requires the fixed installed helper rather than running commands from a report. Re-reviewed on 2026-12-22: the flagged call is the same git() wrapper. Its output is used only as commit IDs, paths, and diagnostics passed as separate arguments, and the risk report still goes through the shared run_risk_report check.",
       "owner": "kramme",
       "accepted_at": "2026-10-20",
-      "review_after": "2026-12-21"
+      "review_after": "2027-01-21"
     },
     {
       "path": "trackbed/skills/pr:github-review-reply/scripts/commit-and-push-fixes.sh",
