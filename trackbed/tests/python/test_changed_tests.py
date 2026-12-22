@@ -128,7 +128,7 @@ class SelectSuitesTests(Fixture):
         )
         self.assertEqual(unmapped, ["plugin/shared/git/references/unnamed.md"])
 
-    def test_a_named_path_is_the_last_resort_for_other_files(self) -> None:
+    def test_a_named_path_is_the_last_resort_for_sources(self) -> None:
         workflow = ".github/workflows/tests.yml"
         self.write("plugin/tests/named.bats", f"cat ../../{workflow}\ncat scripts/check.js\n")
         suites, unmapped = self.select(workflow, "plugin/scripts/check.js")
@@ -136,6 +136,13 @@ class SelectSuitesTests(Fixture):
         self.assertEqual(
             sorted(suites), ["plugin/tests/check.bats", "plugin/tests/named.bats", "plugin/tests/node/check.test.js"]
         )
+        self.assertEqual(unmapped, [])
+
+    def test_a_root_file_is_named_only_through_the_parent_folder(self) -> None:
+        self.write("plugin/tests/real.bats", "cat \"$PLUGIN_ROOT/../README.md\"\n")
+        self.write("plugin/tests/other.bats", "cat README.md skills/other/README.md\n")
+        suites, unmapped = self.select("README.md")
+        self.assertEqual(suites, {"plugin/tests/real.bats": ["README.md (names the path)"]})
         self.assertEqual(unmapped, [])
 
     def test_a_mapped_source_selects_its_contract_suites_and_name_matched_unit_tests(self) -> None:
@@ -183,6 +190,59 @@ class SelectSuitesTests(Fixture):
             },
         )
         self.assertEqual(unmapped, [excluded, marker])
+
+    def test_a_shared_library_selects_the_suites_of_every_script_that_uses_it(self) -> None:
+        library = "plugin/scripts/lib/values.py"
+        self.write(library)
+        self.write("plugin/scripts/lib/gates.py", "import values\n")
+        self.write("plugin/scripts/risk-signals.py", "from values import read\n")
+        self.write("plugin/skills/pr:create/scripts/preflight.py", "import gates\n")
+        suites, unmapped = self.select(library)
+        self.assertEqual(
+            suites,
+            {
+                "plugin/tests/python/test_pr_create_preflight.py": [
+                    f"{library} (used by skills/pr:create/scripts/preflight.py)"
+                ],
+                "plugin/tests/python/test_risk_signals.py": [f"{library} (used by scripts/risk-signals.py)"],
+                "plugin/tests/risk.bats": [f"{library} (used by scripts/risk-signals.py)"],
+            },
+        )
+        self.assertEqual(unmapped, [])
+
+    def test_a_script_outside_the_library_does_not_select_its_users_suites(self) -> None:
+        self.write("plugin/scripts/module.py")
+        self.write("plugin/scripts/risk-signals.py", "import module\n")
+        self.assertEqual(self.select("plugin/scripts/module.py"), ({}, ["plugin/scripts/module.py"]))
+
+    def test_a_unit_suite_covers_what_it_loads_directly_or_through_a_test_helper(self) -> None:
+        source, helper = "plugin/scripts/module.py", "plugin/tests/python/fixtures.py"
+        self.write(source)
+        self.write("plugin/scripts/check.js")
+        self.write(helper, "import module\n")
+        self.write("plugin/tests/python/test_feature.py", "from fixtures import module\n")
+        self.write("plugin/tests/node/feature.test.js", 'require("../../scripts/check");\n')
+        suites, unmapped = self.select(source, helper, "plugin/scripts/check.js")
+        self.assertEqual(
+            suites["plugin/tests/python/test_feature.py"], [f"{source} (loads the file)", f"{helper} (loads the file)"]
+        )
+        self.assertEqual(suites["plugin/tests/node/feature.test.js"], ["plugin/scripts/check.js (loads the file)"])
+        self.assertEqual(unmapped, [])
+
+    def test_a_skill_file_selects_unit_suites_that_run_the_skills_code(self) -> None:
+        self.write("plugin/tests/python/fixtures.py", 'ROOT / "skills" / "other" / "scripts" / "run.py"\n')
+        self.write("plugin/tests/python/test_feature.py", "import fixtures\n")
+        self.write("plugin/tests/node/page.test.js", 'path.join(root, "skills/other/assets/page.js");\n')
+        self.write("plugin/tests/node/sample.test.js", '"skills/other/SKILL.md"\n')
+        suites, _ = self.select("plugin/skills/other/SKILL.md")
+        self.assertEqual(
+            {suite: reasons[0].split(" (")[1] for suite, reasons in suites.items()},
+            {
+                "plugin/tests/node/page.test.js": "skill code)",
+                "plugin/tests/other-guidance.bats": "skill contract)",
+                "plugin/tests/python/test_feature.py": "skill code)",
+            },
+        )
 
     def test_a_changed_test_file_selects_itself(self) -> None:
         suites, unmapped = self.select(
@@ -439,6 +499,19 @@ class SuitesForTests(MainFixture):
 
 
 class RepositoryInventoryTests(unittest.TestCase):
+    def suites_by_path(self, *files: str) -> dict[str, list[str]]:
+        """Select suites for plugin files in one lookup, because each one reads every source and suite."""
+        root = SCRIPT_PATH.parents[1]
+        inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
+        paths = {f"{root.name}/{file}": file for file in files}
+        suites, unmapped = changed_tests.select_suites(list(paths), inventory, root.parent, root.name)
+        self.assertEqual(unmapped, [])
+        selected: dict[str, list[str]] = {file: [] for file in files}
+        for suite, reasons in suites.items():
+            for path in dict.fromkeys(reason.split(" (")[0] for reason in reasons):
+                selected[paths[path]].append(suite.removeprefix(f"{root.name}/tests/"))
+        return selected
+
     def test_path_entries_name_existing_files_and_runnable_suites(self) -> None:
         root = SCRIPT_PATH.parents[1]
         inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
@@ -450,20 +523,16 @@ class RepositoryInventoryTests(unittest.TestCase):
                     self.assertTrue((root.parent / suite).is_file(), suite)
 
     def test_shared_references_and_agents_select_their_guidance_suites(self) -> None:
-        root = SCRIPT_PATH.parents[1]
-        inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
-        for reference, suite in (
-            ("shared/agents/references/resumable-fanout.md", "codebase-audit-guidance.bats"),
-            ("shared/architecture/references/architecture-language.md", "module-design-guidance.bats"),
-            ("shared/findings/references/findings-intake.md", "finding-disputes-guidance.bats"),
-            ("agents/code-reviewer.md", "review-execution-guidance.bats"),
-        ):
+        expected = {
+            "shared/agents/references/resumable-fanout.md": "codebase-audit-guidance.bats",
+            "shared/architecture/references/architecture-language.md": "module-design-guidance.bats",
+            "shared/findings/references/findings-intake.md": "finding-disputes-guidance.bats",
+            "agents/code-reviewer.md": "review-execution-guidance.bats",
+        }
+        for reference, suites in self.suites_by_path(*expected).items():
             with self.subTest(reference=reference):
-                path = f"{root.name}/{reference}"
-                self.assertTrue((root.parent / path).is_file())
-                suites, unmapped = changed_tests.select_suites([path], inventory, root.parent, root.name)
-                self.assertIn(f"{root.name}/tests/{suite}", suites)
-                self.assertEqual(unmapped, [])
+                self.assertTrue((SCRIPT_PATH.parents[1] / reference).is_file())
+                self.assertIn(expected[reference], suites)
 
     def test_every_measured_source_selects_a_suite_and_each_pattern_matches(self) -> None:
         root = SCRIPT_PATH.parents[1]
@@ -480,20 +549,52 @@ class RepositoryInventoryTests(unittest.TestCase):
             for pattern in patterns:
                 self.assertTrue(any(fnmatchcase(path, pattern) for path in sources), pattern)
 
-    def test_module_rules_select_only_the_focused_suite(self) -> None:
-        root = SCRIPT_PATH.parents[1]
-        inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
-        for source, test in (
-            ("scripts/convert-plugin/codex-transformer.js", "node/converter-core.test.js"),
-            ("hooks/lib/command_safety/lexer.py", "python/test_git_command_parser.py"),
-            ("hooks/lib/hook_runtime/core.py", "python/test_hook_runtime.py"),
-            ("scripts/lint_skill_contracts/checks/mechanical.py", "python/test_lint_skill_contracts.py"),
-        ):
-            with self.subTest(source=source):
-                path = f"{root.name}/{source}"
-                suites, unmapped = changed_tests.select_suites([path], inventory, root.parent, root.name)
-                self.assertEqual(list(suites), [f"{root.name}/tests/{test}"])
-                self.assertEqual(unmapped, [])
+    def test_a_shared_library_selects_the_suites_of_its_users(self) -> None:
+        expected = {
+            "scripts/lib/pr_checks.py": {
+                "pr-review-queue.bats",
+                "python/test_author_queue.py",
+                "python/test_pr_checks.py",
+                "python/test_pr_watch.py",
+                "python/test_shape_snapshot.py",
+                "python/test_showtime.py",
+                "python/test_showtime_merge.py",
+                "python/test_showtime_rules.py",
+                "python/test_stack_overview.py",
+            },
+            "scripts/lib/review_threads.py": {"python/test_showtime.py", "python/test_showtime_rules.py"},
+            "scripts/lib/plan_text.py": {"plan-to-pr-validation.bats", "python/test_plan_text.py"},
+            "scripts/lib/hidden_edits.py": {
+                "pr-create-guidance.bats",
+                "pr-rebase-batch.bats",
+                "recreate-commits-base.bats",
+            },
+        }
+        for library, suites in self.suites_by_path(*expected).items():
+            with self.subTest(library=library):
+                self.assertLessEqual(expected[library], set(suites))
+
+    def test_module_rules_select_only_the_suites_that_run_the_module(self) -> None:
+        expected = {
+            "scripts/convert-plugin/codex-transformer.js": [
+                "node/codex-hook-compat.test.js",
+                "node/converter-build.test.js",
+                "node/converter-core.test.js",
+                "node/converter-integration.test.js",
+            ],
+            "hooks/lib/command_safety/lexer.py": [
+                "block-rm-rf.bats",
+                "confirm-review-responses.bats",
+                "python/test_git_command_parser.py",
+            ],
+            "hooks/lib/hook_runtime/core.py": ["python/test_hook_runtime.py"],
+            "scripts/lint_skill_contracts/checks/mechanical.py": [
+                "lint-skill-contracts-mechanical.bats",
+                "python/test_component_metadata.py",
+                "python/test_lint_skill_contracts.py",
+            ],
+        }
+        self.assertEqual(self.suites_by_path(*expected), expected)
 
     def test_the_real_inventory_maps_a_skill_and_a_source(self) -> None:
         plugin_root = SCRIPT_PATH.parents[1]
