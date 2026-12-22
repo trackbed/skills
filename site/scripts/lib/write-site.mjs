@@ -8,8 +8,8 @@ import { stringify } from "yaml";
 
 /**
  * Replace the generated content: one Markdown file per page in `contentDir`,
- * and the sidebar in `generatedDir`.
- * @param {Pick<SiteContent, "pages" | "sidebar">} site
+ * and the sidebar and Codex skill names in `generatedDir`.
+ * @param {Pick<SiteContent, "pages" | "sidebar" | "codexSkills">} site
  * @param {{contentDir: string, generatedDir: string}} paths
  */
 export function writeSite(site, { contentDir, generatedDir }) {
@@ -27,6 +27,6 @@ export function writeSite(site, { contentDir, generatedDir }) {
   }
   writeFileSync(
     path.join(generatedDir, "site.json"),
-    `${JSON.stringify({ sidebar: site.sidebar }, null, 2)}\n`,
+    `${JSON.stringify({ sidebar: site.sidebar, codexSkills: site.codexSkills }, null, 2)}\n`,
   );
 }

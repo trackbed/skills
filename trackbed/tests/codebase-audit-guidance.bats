@@ -187,7 +187,7 @@ setup() {
   grep -qF 'trackbed:code:refactor-opportunities --ranked' "skills/code:outside-view/assets/report-template.md"
   grep -qF '$trackbed:code:refactor-opportunities --ranked' "shared/findings/references/findings-intake.md"
   grep -qF 'trackbed:code:refactor-opportunities --ranked' "skills/discovery:strategic-inquiry/SKILL.md"
-  grep -qF '`/kramme:code:weakness-audit` → `/trackbed:code:refactor-opportunities --ranked`' ../README.md
+  grep -qF '`/kramme:code:weakness-audit` → `/trackbed:code:refactor-opportunities --ranked`' docs/renamed-and-removed-commands.md
   run python3 - "shared/workflow-artifacts/references/workflow-artifacts.json" << 'PY'
 import json
 import pathlib

@@ -4,11 +4,15 @@
 /**
  * Write the site's content from the repository's own sources: README sections,
  * the user-facing guides under trackbed/docs/, and one page per skill and
- * agent. The output directories are git-ignored and rebuilt on every run.
+ * agent. It also writes public/llms.txt, an index of those pages for agents.
+ * The output is git-ignored and rebuilt on every run.
  */
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSite } from "./lib/build-site.mjs";
+import { SITE_URL } from "./lib/config.mjs";
+import { renderLlmsTxt } from "./lib/llms.mjs";
 import { writeSite } from "./lib/write-site.mjs";
 
 const siteRoot = path.resolve(
@@ -25,4 +29,9 @@ writeSite(site, {
   contentDir: path.join(siteRoot, "src/content/docs"),
   generatedDir: path.join(siteRoot, "src/generated"),
 });
+const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+writeFileSync(
+  path.join(siteRoot, "public/llms.txt"),
+  renderLlmsTxt(site, productionHost ? `https://${productionHost}` : SITE_URL),
+);
 console.log(`Synced ${site.pages.length} pages for trackbed v${site.version}.`);

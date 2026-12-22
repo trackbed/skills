@@ -8,6 +8,8 @@
  */
 
 export const REPO_URL = "https://github.com/trackbed/skills";
+/** Where the site is published. Local and CI builds use it for absolute links. */
+export const SITE_URL = "https://trackbed.dev";
 export const DEFAULT_BRANCH = "main";
 
 export const README_PATH = "README.md";
@@ -43,16 +45,13 @@ export const README_PAGES = [
   { heading: "Skills", slug: SKILLS_PAGE, dropTableColumns: ["Arguments"] },
   { heading: "Agents", slug: AGENTS_PAGE },
   { heading: "Hooks", slug: "reference/hooks" },
-  {
-    heading: "Renamed and Removed Commands",
-    slug: "reference/renamed-and-removed-commands",
-  },
-  { heading: "Attribution", slug: "reference/attribution" },
 ];
 
 /** README `##` sections that stay on GitHub; links to them point there. */
 export const README_SECTIONS_OFF_SITE = [
   "Table of Contents",
+  // A short pointer to the guide that is the page.
+  "Renamed and Removed Commands",
   "Documentation",
   "Related Plugins",
   "Releases",
@@ -61,6 +60,8 @@ export const README_SECTIONS_OFF_SITE = [
   "Plugin Structure",
   "Adding Components",
   "Local Repository Maintenance",
+  // Also a pointer to its guide.
+  "Attribution",
   "License",
 ];
 
@@ -77,6 +78,11 @@ export const GUIDE_PAGES = [
   { file: "tutorial-plan.md", slug: "tutorials/idea-to-linear" },
   { file: "tutorial-ship.md", slug: "tutorials/issue-to-green-ci" },
   { file: "tutorial-review.md", slug: "tutorials/branch-to-verified-code" },
+  {
+    file: "renamed-and-removed-commands.md",
+    slug: "reference/renamed-and-removed-commands",
+  },
+  { file: "attribution.md", slug: "reference/attribution" },
 ];
 
 /** Maintainer docs under `trackbed/docs/` that stay on GitHub. */
