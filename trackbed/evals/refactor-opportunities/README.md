@@ -125,3 +125,17 @@ therefore protects a contract the model already met; it records no observed
 failure. Base runs cost $0.72 and took 96 seconds each, candidate runs $0.64
 and 76 seconds; the comparison cost $4.07. Reports stay local under
 `trackbed/.context/adr-drift-eval/`.
+
+## Scan agent model comparison
+
+On 2026-12-22, all four cases ran twice with the scan agents on Opus and twice
+with them on Sonnet, on the working tree that followed `49638250`. Temporary
+copies of the suite asked for the parallel roster and set `--subagent-model`;
+the main thread stayed on Opus. The traces show 32 scan agents on
+`claude-opus-5-6` and 32 on `claude-sonnet-5-6`.
+
+Both passed all 32 checks. The runs cost $1.65 each with Opus scan agents and
+$1.32 with Sonnet, about 20% less; the comparison cost $23.76 at list price.
+The fixtures hold about ten source files, so this does not show that Sonnet
+finds as much in a large codebase. The default stays on the main thread's model;
+pass `--subagent-model sonnet` to choose the cheaper scan.

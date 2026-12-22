@@ -62,6 +62,14 @@ setup() {
   grep -qF 'Let a running check finish before editing the tree for an unrelated fix.' "$RUN_SKILL"
 }
 
+@test "subagents keep waits shorter than their prompt cache lasts" {
+  local handoff="$REPO_DIR/shared/findings/references/audit-handoff.md"
+  assert_required_text "$RUN_SKILL" 'In a subagent, keep every wait under four minutes.'
+  assert_required_text "$RUN_SKILL" 'poll with calls that each return within 240 seconds'
+  assert_required_text "$RUN_SKILL" 'In the main conversation, an explicit timeout above its expected duration also works.'
+  assert_required_text "$handoff" 'Keep every wait under four minutes. Start a longer check in the background and poll its log with calls that each return within 240 seconds.'
+}
+
 @test "verify run gates completion claims on current-tree evidence" {
   grep -qF '## Evidence Before Claims' "$RUN_SKILL"
   grep -qF '"${CLAUDE_PLUGIN_ROOT}/scripts/worktree-tree-id.sh"' "$RUN_SKILL"
