@@ -11,16 +11,11 @@ import re
 import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path, PurePosixPath
-from typing import cast
+from typing import Literal, TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
-from json_values import (  # noqa: E402
-    JsonObject,
-    JsonShapeError,
-    as_object,
-    as_str,
-    string_list_field,
-)
+from json_values import JsonObject, JsonShapeError, as_object  # noqa: E402
+from pr_checks import CheckState  # noqa: E402
 from review_threads import classify_thread, login  # noqa: E402
 
 GROUP_WORKING = "working"
@@ -106,6 +101,253 @@ BREAKING_TITLE_RE = re.compile(r"^[A-Za-z]+(?:\([^)]*\))?!:")
 BREAKING_FOOTER_RE = re.compile(r"(?m)^BREAKING[ -]CHANGE:")
 ISSUE_KEY_RE = re.compile(r"(?:^|/)([a-z][a-z0-9]{1,9}-\d+)(?=-|$)")
 
+# The records below cross module boundaries. A field typed `object` comes from Conductor or `gh` unchecked, and
+# showtime only prints it, compares it, or passes it on.
+
+
+class ConductorWorkspace(TypedDict):
+    """One workspace as Conductor lists it; only `id`, `name`, and `state` are checked."""
+
+    id: str
+    name: str
+    state: str
+    path: object
+    branch: object
+    failure_reason: object
+    app_url: object
+    section_id: object
+
+
+class ConductorSession(TypedDict):
+    """One chat as Conductor lists it; `last_message_at` falls back to the time the chat was created."""
+
+    id: str
+    workspace_id: str
+    agent: str
+    state: str
+    archived: bool
+    last_message_at: object
+    app_url: object
+
+
+class ConductorSection(TypedDict):
+    """One sidebar section; showtime plans moves only for the ones whose `kind` is `custom`."""
+
+    id: str
+    name: str
+    kind: str
+
+
+class ChatFacts(TypedDict):
+    """A workspace's chat that is not archived, with how long it has been idle."""
+
+    id: str
+    agent: str
+    state: str
+    last_message_at: object
+    idle_minutes: int
+    app_url: object
+
+
+class CheckoutFacts(TypedDict):
+    """A workspace checkout; `ahead` counts its commits beyond the fetched default branch."""
+
+    branch: str
+    head: str
+    dirty: bool
+    ahead: int
+
+
+class OpenPullRequest(TypedDict):
+    """One of the caller's open Pull Requests, before its checks and reviews are read."""
+
+    number: int
+    title: str
+    url: str
+    body: str
+    head_branch: str
+    head_repository: str | None
+    head_oid: str
+    base: str
+    draft: bool
+    mergeable: str
+    merge_state: str
+    host: str
+
+
+class PastPullRequest(TypedDict):
+    """A merged or closed Pull Request; only its head commit was checked."""
+
+    number: object
+    url: object
+    state: object
+    head_oid: str
+
+
+class CheckFacts(TypedDict):
+    """The checks that gate a merge. `optional_failing` names failures that do not gate it."""
+
+    state: CheckState
+    required: bool
+    count: int
+    failing: list[str]
+    pending: list[str]
+    optional_failing: list[str]
+
+
+class ThreadCounts(TypedDict):
+    """Unresolved review threads by who must act; `summarize_threads` defines each count."""
+
+    ai: int
+    human: int
+    answered: int
+    unclassified: int
+
+
+class FeedbackFacts(TypedDict):
+    """What people left outside review threads; `feedback_facts` defines when it counts as answered."""
+
+    changes_requested: bool
+    requested_by: list[str]
+    review_required: bool
+    unanswered: list[str]
+
+
+class ReviewFacts(TypedDict):
+    threads: ThreadCounts
+    feedback: FeedbackFacts
+
+
+class StaleFacts(TypedDict):
+    """Whether later merges to the base outdate the checks, and which of the `moved` paths do so."""
+
+    stale: bool
+    overlap: list[str]
+    shared: list[str]
+    moved: int
+
+
+class RiskFacts(TypedDict, total=False):
+    """Either `error`, or the risk `floor` with the ids of its high-level `signals`."""
+
+    error: str
+    floor: str
+    signals: list[str]
+
+
+class PullRequestFacts(OpenPullRequest, ReviewFacts):
+    """Everything the merge gate and the hold rules read; `risk` is None until the Pull Request has no blocker."""
+
+    checks: CheckFacts
+    stale: StaleFacts
+    files: list[str]
+    risk: RiskFacts | None
+
+
+class _CheckoutFields(TypedDict, total=False):
+    git: CheckoutFacts
+    git_error: str
+    past_elsewhere: PastPullRequest | None
+
+
+class WorkspaceFacts(_CheckoutFields):
+    """One workspace as `workspace_stage` reads it; a ready one has `git`, or `git_error` when that read failed."""
+
+    state: str
+    failure_reason: object
+    chats: list[ChatFacts]
+
+
+class Reason(TypedDict):
+    """Why a Pull Request is blocked or held: a stable code, and a sentence part for the report."""
+
+    code: str
+    text: str
+
+
+class Nudge(TypedDict):
+    """How many commands went out for one problem, named by its signature."""
+
+    signature: str
+    count: int
+
+
+class Pace(TypedDict):
+    """`idle_minutes` and `nudge` can come from a saved file, so `_send` and `next_nudge` check them."""
+
+    idle_minutes: object
+    now: int
+    nudge: object
+
+
+class _MoveFields(TypedDict, total=False):
+    command: str
+    minutes_left: int
+    session_id: str
+    message: str
+    message_id: str
+    nudge: Nudge
+
+
+class Move(_MoveFields):
+    """The one next step for a workspace; only a `send` carries a message and, once planned, its delivery id."""
+
+    kind: Literal["wait", "send", "archive"]
+
+
+class _StageFields(TypedDict, total=False):
+    nudge: Nudge
+    blockers: list[Reason]
+    holds: list[Reason]
+
+
+class StageResult(_StageFields):
+    """Where one workspace or Pull Request stands; `workspace_stage` says when the optional fields are present."""
+
+    stage: str
+    group: str | None
+    reasons: list[str]
+    move: Move | None
+    read_tail: bool
+
+
+class PullRequestSummary(TypedDict):
+    """The Pull Request fields a board row shows; `title` is None for a merged or closed one."""
+
+    number: object
+    url: object
+    title: object
+    head_oid: str
+
+
+class OrphanRow(TypedDict):
+    """The board's row for an open Pull Request that has no live workspace."""
+
+    pr: PullRequestSummary
+    stage: str
+    label: str
+    reasons: list[str]
+    holds: list[str]
+
+
+class WorkspaceRow(TypedDict):
+    """The board's row for one workspace. `showtime.py` prints and saves it, so every key is part of its output."""
+
+    id: str
+    name: str
+    branch: str
+    app_url: object
+    section_id: object
+    stage: str
+    label: str
+    group: str | None
+    reasons: list[str]
+    move: Move | None
+    read_tail: bool
+    chat: ChatFacts | None
+    pr: PullRequestSummary | None
+    holds: list[str]
+
 
 def listed(items: Iterable[str]) -> str:
     """Up to five items in backticks, then how many more there are."""
@@ -133,21 +375,21 @@ def issue_key(branch: str) -> str | None:
     return match.group(1).upper() if match else None
 
 
-def driving_chat(chats: list[JsonObject]) -> JsonObject | None:
+def driving_chat(chats: list[ChatFacts]) -> ChatFacts | None:
     """The chat that decides the workspace's stage: running first, then waiting, then errored, then the most recent."""
-    recent_first = sorted(chats, key=lambda chat: str(chat.get("last_message_at") or ""), reverse=True)
-    ranked = sorted(recent_first, key=lambda chat: CHAT_PRIORITY.get(str(chat.get("state")), 3))
+    recent_first = sorted(chats, key=lambda chat: str(chat["last_message_at"] or ""), reverse=True)
+    ranked = sorted(recent_first, key=lambda chat: CHAT_PRIORITY.get(chat["state"], 3))
     return ranked[0] if ranked else None
 
 
-def summarize_threads(threads: list[JsonObject], pr_author: str | None) -> dict[str, int]:
+def summarize_threads(threads: list[JsonObject], pr_author: str | None) -> ThreadCounts:
     """Count the unresolved review threads by who must act, as `trackbed:pr:shape-up` sorts them.
 
     `ai` threads hold only bot feedback the author has not answered, so shape-up can clear them. A thread
     with any feedback from a person is `human`. `answered` threads wait for someone to resolve them.
     `unclassified` threads hold no visible feedback but the author's, and also wait to be resolved.
     """
-    counts = {"ai": 0, "human": 0, "answered": 0, "unclassified": 0}
+    counts: ThreadCounts = {"ai": 0, "human": 0, "answered": 0, "unclassified": 0}
     for thread in threads:
         kind, _ = classify_thread(thread, pr_author)
         if kind != "resolved":
@@ -157,7 +399,7 @@ def summarize_threads(threads: list[JsonObject], pr_author: str | None) -> dict[
 
 def feedback_facts(
     decision: str | None, comments: list[JsonObject], reviews: list[JsonObject], pr_author: str | None
-) -> JsonObject:
+) -> FeedbackFacts:
     """Feedback from people outside review threads that the author has not answered since.
 
     A person's comment on the Pull Request, or a review with a body, counts until the author comments, or
@@ -205,33 +447,29 @@ def feedback_facts(
     }
 
 
-def pr_blockers(pr: JsonObject, default_branch: str) -> list[dict[str, str]]:
+def pr_blockers(pr: PullRequestFacts, default_branch: str) -> list[Reason]:
     """Everything that keeps an open Pull Request from the merge gate, each as a code and a sentence part."""
-    found: list[dict[str, str]] = []
+    found: list[Reason] = []
 
     def add(code: str, text: str) -> None:
         found.append({"code": code, "text": text})
 
-    checks = cast(JsonObject, pr["checks"])
-    threads = cast("dict[str, int]", pr["threads"])
-    stale = cast(JsonObject, pr["stale"])
+    checks, threads, stale = pr["checks"], pr["threads"], pr["stale"]
     if pr["mergeable"] == "CONFLICTING":
         add("conflict", f"it conflicts with `{pr['base']}`")
     if pr.get("merge_state") == "BEHIND":
         add("behind", f"it is behind `{pr['base']}`, which branch protection requires it to be up to date with")
     if checks["state"] == "failing":
-        failing = cast("list[str]", checks["failing"])
-        add("checks_failing", f"required checks failing: {listed(failing)}")
+        add("checks_failing", f"required checks failing: {listed(checks['failing'])}")
     if stale["stale"]:
-        touched = cast("list[str]", stale["overlap"]) or cast("list[str]", stale["shared"])
+        touched = stale["overlap"] or stale["shared"]
         add("stale", f"its checks are stale: {listed(touched)} changed on `{pr['base']}` since its head commit")
     if threads["ai"]:
         add("ai_threads", f"{threads['ai']} open thread(s) from AI reviewers")
     if threads["human"]:
         add("human_threads", f"{threads['human']} open thread(s) from people")
     if checks["state"] == "pending":
-        pending = cast("list[str]", checks["pending"])
-        add("checks_pending", f"required checks still running: {listed(pending)}")
+        add("checks_pending", f"required checks still running: {listed(checks['pending'])}")
     if pr["mergeable"] == "UNKNOWN":
         add("mergeable_unknown", "GitHub is still working out whether it can merge")
     if pr["draft"]:
@@ -246,14 +484,14 @@ def pr_blockers(pr: JsonObject, default_branch: str) -> list[dict[str, str]]:
     unresolved = threads["answered"] + threads["unclassified"]
     if unresolved:
         add("threads_open", f"{unresolved} other review thread(s) are still unresolved")
-    if cast(JsonObject, pr["feedback"]).get("review_required"):
+    if pr["feedback"].get("review_required"):
         add("review_required", "it needs an approving review before it can merge")
     if pr.get("merge_state") == "BLOCKED" and not found:
         add("protected", "GitHub reports that branch protection blocks the merge")
     return found
 
 
-def pr_stage(blockers: list[dict[str, str]]) -> str:
+def pr_stage(blockers: list[Reason]) -> str:
     """The stage an open Pull Request's blockers put it on, or `gate_passed` when it has none."""
     codes = {blocker["code"] for blocker in blockers}
     if codes & set(SHAPEABLE):
@@ -268,33 +506,27 @@ def pr_stage(blockers: list[dict[str, str]]) -> str:
     return "gate_passed"
 
 
-def pr_holds(pr: JsonObject) -> list[dict[str, str]]:
+def pr_holds(pr: PullRequestFacts) -> list[Reason]:
     """The hold rules a Pull Request matches after it passed the gate; a held one is never merged unattended.
 
-    Call it only for a Pull Request with no blocker: the risk report is read only then, so a missing `risk`
-    on any other Pull Request would read as a risk that could not be computed.
+    Call it only for a Pull Request with no blocker: the risk report is read only then, so the `risk` of
+    None on any other Pull Request would read as a risk that could not be computed.
     """
-    holds: list[dict[str, str]] = []
-    risk = pr.get("risk")
-    feedback = cast(JsonObject, pr["feedback"])
-    if not isinstance(risk, dict) or risk.get("error"):
-        reason = risk.get("error") if isinstance(risk, dict) else "no risk report"
+    holds: list[Reason] = []
+    risk, feedback = pr["risk"], pr["feedback"]
+    if risk is None or risk.get("error"):
+        reason = "no risk report" if risk is None else risk["error"]
         holds.append({"code": "risk_unknown", "text": f"its risk tier could not be computed ({reason})"})
     elif risk.get("floor") == "high":
-        holds.append(
-            {
-                "code": "risk_high",
-                "text": f"risk signals report a high tier: {listed(string_list_field(risk, 'signals'))}",
-            }
-        )
+        signals = listed(risk.get("signals", []))
+        holds.append({"code": "risk_high", "text": f"risk signals report a high tier: {signals}"})
     if breaking_change(str(pr.get("title") or ""), str(pr.get("body") or "")):
         holds.append({"code": "breaking_change", "text": "its title or description marks a breaking change"})
     if feedback["changes_requested"]:
-        who = listed(cast("list[str]", feedback.get("requested_by", []))) or "a reviewer"
+        who = listed(feedback.get("requested_by", [])) or "a reviewer"
         holds.append({"code": "person_feedback", "text": f"{who} requested changes"})
     elif feedback["unanswered"]:
-        people = listed(cast("list[str]", feedback["unanswered"]))
-        holds.append({"code": "person_feedback", "text": f"unanswered feedback from {people}"})
+        holds.append({"code": "person_feedback", "text": f"unanswered feedback from {listed(feedback['unanswered'])}"})
     return holds
 
 
@@ -307,47 +539,73 @@ def integer_value(value: object, field: str) -> int:
     raise JsonShapeError(f"{field} is not an integer")
 
 
-def next_nudge(signature: str, pace: JsonObject) -> JsonObject | None:
+def next_nudge(signature: str, pace: Pace) -> Nudge | None:
     """Propose the next delivery, or return None when the same problem already got two."""
-    previous = as_object(pace.get("nudge"))
+    previous = as_object(pace["nudge"])
     count = integer_value(previous["count"], "count") if previous.get("signature") == signature else 0
     return None if count >= NUDGE_LIMIT else {"signature": signature, "count": count + 1}
 
 
-def _result(stage: str, group: str | None, reasons: list[str], **extra: object) -> JsonObject:
-    return {"stage": stage, "group": group, "reasons": reasons, "move": None, "read_tail": False} | extra
+def _result(
+    stage: str,
+    group: str | None,
+    reasons: list[str],
+    *,
+    move: Move | None = None,
+    read_tail: bool = False,
+    blockers: list[Reason] | None = None,
+    holds: list[Reason] | None = None,
+) -> StageResult:
+    result: StageResult = {
+        "stage": stage,
+        "group": group,
+        "reasons": reasons,
+        "move": move,
+        "read_tail": read_tail,
+    }
+    if blockers is not None:
+        result["blockers"] = blockers
+    if holds is not None:
+        result["holds"] = holds
+    return result
 
 
 def _send(
-    command: str, signature: str, chat: JsonObject | None, pace: JsonObject, reasons: list[str], stage: str
-) -> JsonObject:
+    command: str, signature: str, chat: ChatFacts | None, pace: Pace, reasons: list[str], stage: str
+) -> StageResult:
     """Plan one command for an idle chat, or say why it does not go out."""
     if chat is None:
         return _result("no_chat", GROUP_NEEDS_ME, [*reasons, "the workspace has no chat to send a command to"])
-    agent = as_str(chat.get("agent"))
+    agent = chat["agent"]
     if agent not in COMMANDS[command]:
-        text = f"its chat runs `{chat.get('agent')}`, which cannot run trackbed skills"
+        text = f"its chat runs `{agent}`, which cannot run trackbed skills"
         return _result("agent_unsupported", GROUP_NEEDS_ME, [*reasons, text])
     counted = next_nudge(signature, pace)
     if counted is None:
         text = f"`trackbed:pr:{command}` was sent {NUDGE_LIMIT} times for the same problem"
         return _result("nudge_limit", GROUP_NEEDS_ME, [*reasons, text], read_tail=True)
-    waited = cast(int, chat.get("idle_minutes") or 0)
+    waited = chat["idle_minutes"]
     needed = integer_value(pace["idle_minutes"], "idle_minutes")
-    previous = as_object(pace.get("nudge"))
+    previous = as_object(pace["nudge"])
     if previous.get("signature") == signature:
-        elapsed = cast(int, pace["now"]) - integer_value(previous["at"], "at")
+        elapsed = pace["now"] - integer_value(previous["at"], "at")
         waited = min(waited, max(0, elapsed // 60))
     if waited < needed:
-        move = {"kind": "wait", "command": command, "minutes_left": needed - waited}
-        return _result(stage, GROUP_NUDGE, reasons, move=move)
-    move = {"kind": "send", "command": command, "session_id": chat["id"], "message": COMMANDS[command][agent]}
-    return _result(stage, GROUP_NUDGE, reasons, move=move, nudge=counted, read_tail=True)
+        wait: Move = {"kind": "wait", "command": command, "minutes_left": needed - waited}
+        return _result(stage, GROUP_NUDGE, reasons, move=wait)
+    send: Move = {"kind": "send", "command": command, "session_id": chat["id"], "message": COMMANDS[command][agent]}
+    planned = _result(stage, GROUP_NUDGE, reasons, move=send, read_tail=True)
+    planned["nudge"] = counted
+    return planned
 
 
 def workspace_stage(
-    ws: JsonObject, pr: JsonObject | None, past_pr: JsonObject | None, default_branch: str, pace: JsonObject
-) -> JsonObject:
+    ws: WorkspaceFacts,
+    pr: PullRequestFacts | None,
+    past_pr: PastPullRequest | None,
+    default_branch: str,
+    pace: Pace,
+) -> StageResult:
     """Place one workspace on exactly one stage and name its next move.
 
     `pr` is the open Pull Request on the workspace's branch. `past_pr` is the merged or closed Pull Request whose
@@ -357,26 +615,24 @@ def workspace_stage(
     The result holds `stage`, `group`, `reasons`, `move`, and `read_tail`, plus `nudge` when a command is
     planned, and `blockers` and `holds` when the Pull Request reached the gate.
     """
-    state, git = ws.get("state"), ws.get("git")
+    state, git = ws["state"], ws.get("git")
     if state == "failed":
-        return _result(
-            "setup_failed", GROUP_NEEDS_ME, [f"setup failed: {ws.get('failure_reason') or 'no reason given'}"]
-        )
+        return _result("setup_failed", GROUP_NEEDS_ME, [f"setup failed: {ws['failure_reason'] or 'no reason given'}"])
     if state in ("initializing", "setting_up"):
         return _result("starting", GROUP_WORKING, ["Conductor is still setting the workspace up"])
-    if not isinstance(git, dict):
+    if git is None:
         return _result(
             "unreadable", GROUP_NEEDS_ME, [f"its folder could not be read: {ws.get('git_error') or 'unknown error'}"]
         )
-    chat = driving_chat(cast("list[JsonObject]", ws.get("chats", [])))
-    if chat is not None and chat.get("state") == "running":
+    chat = driving_chat(ws["chats"])
+    if chat is not None and chat["state"] == "running":
         return _result("working", GROUP_WORKING, ["its chat is running"])
-    if chat is not None and chat.get("state") == "waiting_for_user":
+    if chat is not None and chat["state"] == "waiting_for_user":
         return _result("waiting", GROUP_NEEDS_ME, ["its chat waits on a dialog or a permission prompt in Conductor"])
-    if chat is not None and chat.get("state") == "error":
+    if chat is not None and chat["state"] == "error":
         return _result("chat_error", GROUP_NEEDS_ME, ["its chat stopped on an error"])
 
-    head, dirty, ahead = git["head"], bool(git["dirty"]), cast(int, git["ahead"])
+    head, dirty, ahead = git["head"], git["dirty"], git["ahead"]
     if pr is None and past_pr is not None and past_pr["head_oid"] == head:
         if past_pr["state"] != "MERGED":
             return _result(
@@ -397,8 +653,8 @@ def workspace_stage(
         if ahead == 0:
             return _result("empty", None, ["nothing to ship: no commits beyond the default branch"], read_tail=True)
         elsewhere = ws.get("past_elsewhere")
-        if isinstance(elsewhere, dict):
-            verb = "merged" if elsewhere.get("state") == "MERGED" else "closed"
+        if elsewhere is not None:
+            verb = "merged" if elsewhere["state"] == "MERGED" else "closed"
             text = (
                 f"Pull Request #{elsewhere['number']} on this branch was {verb} at a commit this checkout does not"
                 " contain; pull the branch, or start new work on a new branch"
@@ -416,7 +672,8 @@ def workspace_stage(
     if stage == "pr_not_in_shape":
         codes = sorted(blocker["code"] for blocker in blockers if blocker["code"] in SHAPEABLE)
         planned = _send("shape-up", "shape-up:" + ",".join(codes), chat, pace, reasons, stage)
-        return planned | {"blockers": blockers}
+        planned["blockers"] = blockers
+        return planned
     if stage == "checks_running":
         return _result(stage, GROUP_WORKING, reasons, blockers=blockers)
     if stage != "gate_passed":
@@ -430,17 +687,17 @@ def workspace_stage(
     return _result("merge_ready", GROUP_MERGE_READY, ["it passes the merge gate"], blockers=[], holds=[])
 
 
-def unreadable_pr(number: int, reason: str) -> JsonObject:
+def unreadable_pr(number: int, reason: str) -> StageResult:
     """The stage of a Pull Request whose checks or reviews could not be read: nothing is sent and nothing merges."""
     return _result("unreadable_pr", GROUP_NEEDS_ME, [f"Pull Request #{number} could not be read: {reason}"])
 
 
-def unreadable_history(reason: str) -> JsonObject:
+def unreadable_history(reason: str) -> StageResult:
     """The stage of a workspace whose branch history could not be read, so the creation command is not planned."""
     return _result("unreadable_pr", GROUP_NEEDS_ME, [f"the Pull Requests from its branch could not be read: {reason}"])
 
 
-def orphan_stage(pr: JsonObject, default_branch: str) -> JsonObject:
+def orphan_stage(pr: PullRequestFacts, default_branch: str) -> StageResult:
     """Place an open Pull Request that has no live workspace: it can join the merge train but cannot be nudged."""
     blockers = pr_blockers(pr, default_branch)
     if blockers:
@@ -468,7 +725,7 @@ def order_train(numbers: Iterable[int], overlaps: dict[int, list[int]]) -> list[
 
 
 def plan_sections(
-    rows: list[JsonObject], sections: list[JsonObject] | None, new_id: Callable[[], str]
+    rows: list[WorkspaceRow], sections: list[ConductorSection] | None, new_id: Callable[[], str]
 ) -> JsonObject | None:
     """Which sidebar sections to create and which workspaces to move into them.
 
@@ -478,18 +735,16 @@ def plan_sections(
     """
     if sections is None:
         return None
-    by_name = {
-        cast(str, section["name"]): cast(str, section["id"]) for section in sections if section.get("kind") == "custom"
-    }
+    by_name = {section["name"]: section["id"] for section in sections if section["kind"] == "custom"}
     ours = {by_name[name] for name in SECTION_NAMES.values() if name in by_name}
     create: list[JsonObject] = []
-    moves: dict[str, tuple[str, list[object]]] = {}
+    moves: dict[str, tuple[str, list[str]]] = {}
     left: list[str] = []
     for row in rows:
-        if row.get("group") is None:
+        group = row["group"]
+        if group is None:
             continue
-        group = cast(str, row["group"])
-        current = row.get("section_id")
+        current = row["section_id"]
         if current is not None and current not in ours:
             left.append(str(row["name"]))
             continue
