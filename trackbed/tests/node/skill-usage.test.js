@@ -7,6 +7,8 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
+const { scanFile } = require("../../scripts/lib/skill-usage-scan");
+
 const SCRIPT = path.resolve(__dirname, "../../scripts/skill-usage.js");
 const MIB = 1024 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -1696,15 +1698,21 @@ for (const [name, content] of [
   ],
 ]) {
   test(`scan propagates callback failure once for ${name}`, async (t) => {
-    const { scanFile } = require(SCRIPT);
     const root = await tempDir(t);
     const file = path.join(root, "events.jsonl");
     await fs.writeFile(file, content);
     const diagnostics = { readFailures: 0, skippedLines: 0 };
     const failure = new SyntaxError("callback failed");
+    /** @param {string} command @returns {(text: unknown) => string[]} */
+    const matching = (command) => (text) =>
+      String(text).includes(command) ? ["trackbed:pr:create"] : [];
+    const skills = {
+      extractSlashSkillNames: matching("/trackbed:pr:create"),
+      extractCodexSkillNames: matching("$trackbed:pr:create"),
+    };
     let calls = 0;
     await assert.rejects(
-      scanFile(file, diagnostics, () => {
+      scanFile(file, diagnostics, skills, () => {
         calls += 1;
         throw failure;
       }),

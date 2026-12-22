@@ -748,20 +748,6 @@ function applyStrictMode(strict, diagnostics) {
 /**
  * @param {string} file
  * @param {import("./lib/skill-usage-input").UsageDiagnostics} diagnostics
- * @param {(record: import("./lib/skill-usage-scan").ScannedUsageRecord) => void} onRecord
- */
-async function scanFile(file, diagnostics, onRecord) {
-  await require("./lib/skill-usage-scan").scanFile(
-    file,
-    diagnostics,
-    scanSkillMatchers,
-    onRecord,
-  );
-}
-
-/**
- * @param {string} file
- * @param {import("./lib/skill-usage-input").UsageDiagnostics} diagnostics
  * @param {(record: UsageRecord) => void} onRecord
  * @param {boolean} ignoreMissing
  * @param {(record: UnrecognizedUsageRecord) => void} [onUnrecognized] Without it, unrecognized-skill records are ignored.
@@ -907,7 +893,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  scanFile,
   readUsageRecords,
   runCli,
 };

@@ -44,11 +44,6 @@ while [ $# -gt 0 ]; do
       EXPLICIT_PORT="${2:-}"
       shift 2
       ;;
-    --type)
-      require_value "$1" "${2-}" 1 "ERROR: "
-      PROJECT_TYPE="${2:-}"
-      shift 2
-      ;;
     --launch-config)
       require_value "$1" "${2-}" 1 "ERROR: "
       LAUNCH_CONFIG="${2:-}"
@@ -261,29 +256,21 @@ fi
 
 APP_ROOT="$PROJECT_ROOT"
 
-if [ -z "$PROJECT_TYPE" ]; then
-  detected_type=$("$SCRIPT_DIR/detect-project-type.sh" "$PROJECT_ROOT" 2> /dev/null || true)
-  case "$detected_type" in
-    multiple:*)
-      APP_CANDIDATES="${detected_type#multiple:}"
-      PROJECT_TYPE=""
-      ;;
-    *@*)
-      PROJECT_TYPE="${detected_type%@*}"
-      rel_dir="${detected_type#*@}"
-      APP_ROOT="$PROJECT_ROOT/$rel_dir"
-      ;;
-    multiple*)
-      PROJECT_TYPE=""
-      ;;
-    unknown | "")
-      PROJECT_TYPE=""
-      ;;
-    *)
-      PROJECT_TYPE="$detected_type"
-      ;;
-  esac
-fi
+detected_type=$("$SCRIPT_DIR/detect-project-type.sh" "$PROJECT_ROOT" 2> /dev/null || true)
+case "$detected_type" in
+  multiple:*)
+    APP_CANDIDATES="${detected_type#multiple:}"
+    ;;
+  *@*)
+    PROJECT_TYPE="${detected_type%@*}"
+    rel_dir="${detected_type#*@}"
+    APP_ROOT="$PROJECT_ROOT/$rel_dir"
+    ;;
+  multiple* | unknown | "") ;;
+  *)
+    PROJECT_TYPE="$detected_type"
+    ;;
+esac
 
 LAUNCH_PORT=""
 if command -v jq > /dev/null 2>&1; then

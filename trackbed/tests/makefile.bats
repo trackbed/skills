@@ -666,15 +666,6 @@ SH
   [[ "$output" == *"python3 tests/run_python_tests.py --jobs \"4\" --pattern 'test_*.py' \"tests/python\" \"../.agents/skills/trackbed:skill:audit-sources/scripts\""* ]] || false
 }
 
-@test "Python static inventory accepts every registered production module" {
-  setup_makefile_contract_repo
-
-  run make -C "$MAKEFILE_CONTRACT_REPO/plugin" --no-print-directory check-python-static-inventory
-
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"Python static inventory: 3 production files registered."* ]] || false
-}
-
 @test "typecheck-python checks the production inventory and the Python tests with strict configs" {
   setup_makefile_contract_repo
   cat > "$MAKEFILE_CONTRACT_BIN/mypy" << 'SH'
@@ -708,6 +699,7 @@ SH
   run env PATH="$MAKEFILE_CONTRACT_BIN:/usr/bin:/bin" make -C "$MAKEFILE_CONTRACT_REPO/plugin" --no-print-directory typecheck-python MYPY=mypy
 
   [ "$status" -eq 0 ]
+  [[ "$output" == *"Python static inventory: 3 production files registered."* ]] || false
   [[ "$output" == *"mypy-args=--config-file plugin/mypy.ini plugin/hooks/example.py plugin/scripts/contract.py plugin/scripts/coverage-gate.py"* ]] || false
   [[ "$output" == *"mypy-args=--config-file plugin/mypy-tests.ini plugin/tests/python plugin/tests/test_helper plugin/tests/run_python_tests.py"* ]] || false
   [ "$(grep -c '^mypy-config=strict$' <<< "$output")" -eq 2 ]
