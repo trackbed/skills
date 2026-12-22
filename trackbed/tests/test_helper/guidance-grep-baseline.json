@@ -12,7 +12,7 @@
   "commit-message-guidance.bats": 18,
   "comprehension-read-guidance.bats": 24,
   "convention-review-markers-guidance.bats": 7,
-  "copy-review-guidance.bats": 52,
+  "copy-review-guidance.bats": 22,
   "debug-root-cause-guidance.bats": 12,
   "decision-request-guidance.bats": 6,
   "docs-adr-guidance.bats": 56,

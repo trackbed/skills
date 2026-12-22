@@ -13,7 +13,7 @@
   "comprehension-read-guidance.bats": 16,
   "conductor-showtime-guidance.bats": 65,
   "convention-review-markers-guidance.bats": 4,
-  "copy-review-guidance.bats": 40,
+  "copy-review-guidance.bats": 2,
   "debug-root-cause-guidance.bats": 3,
   "decision-request-guidance.bats": 76,
   "discovery-delegation-guidance.bats": 27,
