@@ -382,73 +382,8 @@ if [ "$RUN_MODE" = "local" ]; then
   TREE_ENTRIES_FILE="$TEMP_ROOT/tracked-tree.entries"
   git ls-tree -rz --full-tree HEAD > "$TREE_ENTRIES_FILE" \
     || die "could not enumerate the tracked HEAD tree"
-  python3 -I -B - "$TREE_ENTRIES_FILE" "$SNAPSHOT_DIR" "$SCRIPT_LIB" << 'PYTHON' || die "could not build tracked snapshot"
-import os
-import subprocess
-import sys
-from pathlib import Path
-
-tree_file, snapshot_dir, script_lib = sys.argv[1:]
-sys.path.insert(0, script_lib)
-from review_process import object_id_pattern
-
-oid_pattern = object_id_pattern()
-modes = {b"100644": 0o644, b"100755": 0o755}
-entries = []
-records = Path(tree_file).read_bytes().split(b"\0")
-if records.pop():
-    sys.exit("tracked tree entry was malformed")
-for record in records:
-    metadata, separator, path = record.partition(b"\t")
-    fields = metadata.split()
-    if not separator or len(fields) != 3:
-        sys.exit("tracked tree entry was malformed")
-    mode, kind, oid = fields
-    if any(part in (b"", b".", b"..") for part in path.split(b"/")):
-        sys.exit("tracked tree contains an unsafe path")
-    name = os.fsdecode(path)
-    if kind != b"blob":
-        sys.exit(f"tracked tree entry is unsupported for isolated review: {name} ({os.fsdecode(kind)})")
-    if mode not in modes:
-        sys.exit(f"tracked tree entry mode is unsupported for isolated review: {name} ({os.fsdecode(mode)})")
-    if not oid_pattern.fullmatch(oid.decode("ascii", errors="replace")):
-        sys.exit("tracked tree object ID was malformed")
-    entries.append((Path(snapshot_dir, name), modes[mode], oid))
-
-try:
-    with subprocess.Popen(
-        ["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
-    ) as batch:
-        try:
-            for destination, mode, oid in entries:
-                # Drain each response before sending the next request so neither pipe fills.
-                batch.stdin.write(oid + b"\n")
-                batch.stdin.flush()
-                header = batch.stdout.readline().split()
-                if (len(header) != 3 or header[:2] != [oid, b"blob"]
-                        or not header[2].isdigit()):
-                    raise ValueError(f"invalid blob header for {destination}")
-                remaining = int(header[2])
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                with destination.open("wb") as output:
-                    while remaining:
-                        chunk = batch.stdout.read(min(remaining, 1024 * 1024))
-                        if not chunk:
-                            raise ValueError(f"truncated blob for {destination}")
-                        output.write(chunk)
-                        remaining -= len(chunk)
-                    if batch.stdout.read(1) != b"\n":
-                        raise ValueError(f"missing blob delimiter for {destination}")
-                    os.fchmod(output.fileno(), mode)
-            batch.stdin.close()
-            if batch.wait():
-                raise ValueError("git cat-file --batch failed")
-        finally:
-            if batch.poll() is None:
-                batch.kill()
-except (OSError, ValueError) as error:
-    sys.exit(str(error))
-PYTHON
+  python3 -I -B "$SCRIPT_DIR/build-review-snapshot.py" "$TREE_ENTRIES_FILE" "$SNAPSHOT_DIR" \
+    || die "could not build tracked snapshot"
 fi
 git diff --no-ext-diff --no-textconv --binary "$MERGE_BASE"...HEAD -- > "$PATCH_FILE"
 
@@ -558,8 +493,15 @@ validate_review_result() {
   ' "$1" > /dev/null
 }
 
+# Stop after run_with_timeout fails. It exits 124 when time runs out.
+die_after_failure() {
+  local command_status="$1" timeout_message="$2" failure_message="$3"
+  [ "$command_status" -ne 124 ] || die "$timeout_message"
+  die "$failure_message"
+}
+
 run_local_claude() {
-  local claude_command schema_json command_status
+  local claude_command schema_json
   resolve_trusted_command claude "Claude CLI is unavailable" claude_command
   schema_json=$(jq -c . "$SCHEMA_FILE")
   local -a command=(
@@ -570,15 +512,10 @@ run_local_claude() {
     --json-schema "$schema_json"
   )
   [ -z "$MODEL" ] || command+=(--model "$MODEL")
-  if (cd "$SNAPSHOT_DIR" \
+  (cd "$SNAPSHOT_DIR" \
     && run_with_timeout "$COMMAND_TIMEOUT_SECONDS" "${command[@]}" < "$PROMPT_FILE") \
-    > "$RAW_RESULT"; then
-    :
-  else
-    command_status=$?
-    [ "$command_status" -ne 124 ] || die "Claude adversarial review timed out"
-    die "Claude adversarial review failed"
-  fi
+    > "$RAW_RESULT" \
+    || die_after_failure "$?" "Claude adversarial review timed out" "Claude adversarial review failed"
   jq -e '
     if type == "object" and has("structured_output") then .structured_output
     elif type == "object" and has("result") and (.result | type == "object") then .result
@@ -589,7 +526,7 @@ run_local_claude() {
 }
 
 run_local_codex() {
-  local codex_command last_message="$TEMP_ROOT/codex-last-message.json" command_status
+  local codex_command last_message="$TEMP_ROOT/codex-last-message.json"
   resolve_trusted_command codex "Codex CLI is unavailable" codex_command
   # The overrides skip project AGENTS.md files, turn off web search, plugins,
   # apps, and hooks, hide the skills catalog and bundled skills, and never ask
@@ -609,14 +546,9 @@ run_local_codex() {
   )
   [ -z "$MODEL" ] || command+=(--model "$MODEL")
   command+=(-)
-  if run_with_timeout "$COMMAND_TIMEOUT_SECONDS" "${command[@]}" \
-    < "$PROMPT_FILE" > "$RAW_RESULT"; then
-    :
-  else
-    command_status=$?
-    [ "$command_status" -ne 124 ] || die "Codex adversarial review timed out"
-    die "Codex adversarial review failed"
-  fi
+  run_with_timeout "$COMMAND_TIMEOUT_SECONDS" "${command[@]}" \
+    < "$PROMPT_FILE" > "$RAW_RESULT" \
+    || die_after_failure "$?" "Codex adversarial review timed out" "Codex adversarial review failed"
   jq -e . "$last_message" > "$REVIEW_RESULT" \
     || die "Codex returned unusable JSON"
 }
@@ -626,20 +558,15 @@ read_conductor_transcript() {
   local destination="$2"
   local page_file="$TEMP_ROOT/conductor-page.json"
   local merged_file="$TEMP_ROOT/conductor-merged.json"
-  local offset=0 page_count has_more command_status
+  local offset=0 page_count has_more
   jq -n '{data:[]}' > "$destination"
 
   while :; do
-    if run_with_timeout "$COMMAND_TIMEOUT_SECONDS" \
+    run_with_timeout "$COMMAND_TIMEOUT_SECONDS" \
       "$CONDUCTOR_COMMAND" --json session message "$session_id" --limit 100 --offset "$offset" \
-      > "$page_file"; then
-      :
-    else
-      command_status=$?
-      [ "$command_status" -ne 124 ] \
-        || die "Conductor adversarial review transcript read timed out"
-      die "Conductor adversarial review transcript could not be read"
-    fi
+      > "$page_file" \
+      || die_after_failure "$?" "Conductor adversarial review transcript read timed out" \
+        "Conductor adversarial review transcript could not be read"
     jq -e '(.data | type == "array") and ((.hasMore // false) | type == "boolean")' \
       "$page_file" > /dev/null || die "Conductor transcript response was invalid"
     page_count=$(jq -r '.data | length' "$page_file")
@@ -671,7 +598,7 @@ run_conductor() {
   resolve_trusted_command conductor "Conductor CLI is unavailable" CONDUCTOR_COMMAND
   [ -n "${CONDUCTOR_WORKSPACE_ID:-}" ] \
     || die "CONDUCTOR_WORKSPACE_ID is unavailable for Conductor mode"
-  local create_result session_id returned_session_id resolved_model status_result status command_status
+  local create_result session_id returned_session_id resolved_model status_result status
   local transcript_file="$TEMP_ROOT/conductor-transcript.json"
   local observed_working=0 assistant_count
   # Isolated mode keeps a uuid.py in the repository root from shadowing the
@@ -687,13 +614,9 @@ run_conductor() {
     --message-file "$PROMPT_FILE"
   )
   [ -z "$MODEL" ] || command+=(--model "$MODEL")
-  if create_result=$(run_with_timeout "$COMMAND_TIMEOUT_SECONDS" "${command[@]}"); then
-    :
-  else
-    command_status=$?
-    [ "$command_status" -ne 124 ] || die "Conductor session creation timed out"
-    die "Conductor could not create the adversarial review session"
-  fi
+  create_result=$(run_with_timeout "$COMMAND_TIMEOUT_SECONDS" "${command[@]}") \
+    || die_after_failure "$?" "Conductor session creation timed out" \
+      "Conductor could not create the adversarial review session"
   returned_session_id=$(jq -er '.id' <<< "$create_result") \
     || die "Conductor create response did not include a session id"
   [ "$returned_session_id" = "$session_id" ] \
@@ -704,14 +627,10 @@ run_conductor() {
   local max_polls=${ADVERSARIAL_REVIEW_MAX_POLLS:-900}
   local poll_count=0
   while :; do
-    if status_result=$(run_with_timeout "$COMMAND_TIMEOUT_SECONDS" \
-      "$CONDUCTOR_COMMAND" --json session status "$session_id"); then
-      :
-    else
-      command_status=$?
-      [ "$command_status" -ne 124 ] || die "Conductor status check timed out"
-      die "Conductor adversarial review status check failed"
-    fi
+    status_result=$(run_with_timeout "$COMMAND_TIMEOUT_SECONDS" \
+      "$CONDUCTOR_COMMAND" --json session status "$session_id") \
+      || die_after_failure "$?" "Conductor status check timed out" \
+        "Conductor adversarial review status check failed"
     status=$(jq -er '.status' <<< "$status_result") || die "Conductor status response was invalid"
     case "$status" in
       idle)
