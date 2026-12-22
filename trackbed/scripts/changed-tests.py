@@ -274,7 +274,7 @@ def print_suites(suites: dict[str, list[str]], unmapped: Sequence[str], repo_roo
             for reason in reasons:
                 print(f"    <- {reason}")
     if unmapped:
-        print(f"Files with no mapped suite: {len(unmapped)}; choose a suite from docs/code-map.md and run make lint")
+        print(f"Files with no mapped suite: {len(unmapped)}; run make lint and the checks docs/code-map.md lists for the area")
         for path in unmapped:
             print(f"  {path}")
 

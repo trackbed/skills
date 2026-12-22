@@ -24,7 +24,7 @@ bash trackbed/scripts/bootstrap-dev.sh --install
 
 ### Running Tests
 
-Start with the closest single-file target in [code-map.md](code-map.md#source-to-test-map). Use smoke for representative feedback and the complete gates below for Pull Request and release validation; focused and smoke checks do not replace those gates. The [dated Bats measurements](#measuring-bats-suite-cost) record host conditions and suite costs separately from the older aggregate timings.
+Start with the suites that `make -C trackbed suites-for FILE=<path>` lists, run through the [single-file targets](code-map.md#test-entry-points). Use smoke for representative feedback and the complete gates below for Pull Request and release validation; focused and smoke checks do not replace those gates. The [dated Bats measurements](#measuring-bats-suite-cost) record host conditions and suite costs separately from the older aggregate timings.
 
 ```bash
 # Run the representative cross-language smoke loop (budget: under 30 seconds)
@@ -112,7 +112,7 @@ The optional `python.measured_floors` map records accepted debt against the per-
 - A Python or JavaScript source also selects the suites whose `measured_suites` patterns match its repository-relative path in [the coverage inventory](../config/coverage-production-sources.json), unless `contract_only` or `excluded` lists it or it is an `__init__.py` file. These case-sensitive patterns use Python's `fnmatchcase`, so `*` includes subdirectories. Add a mapping only when the other rules miss a suite, such as a Bats suite that runs a module through a hook or a command. Each suite runs once even if multiple rules match.
 - A JavaScript or Python source in the plugin or a maintenance skill also selects the unit test that shares its name: `tests/node/<name>.test.js` for JavaScript, `tests/python/test_<name>.py` for Python with hyphens read as underscores, and for a maintenance-skill script, `test_<name>.py` beside it.
 
-The target prints each selected suite with the files that selected it, then lists changed files with no mapped suite so you can pick one from [code-map.md](code-map.md#source-to-test-map). With no changes, or none that map, it reports that no tests ran and exits 0. CI and `pr-verify` still run the full suite.
+The target prints each selected suite with the files that selected it, then lists changed files with no mapped suite so you can check whether the area needs [another check](code-map.md#where-to-start) or the lookup misses a suite. With no changes, or none that map, it reports that no tests ran and exits 0. CI and `pr-verify` still run the full suite.
 
 To find the tests of one file before you change it, ask for its suites. Test files are often named after a feature instead of the source, so a search by file name misses about half of them:
 
@@ -122,7 +122,7 @@ make -C trackbed suites-for FILE=scripts/lib/pr_checks.py
 
 `trackbed/scripts/changed-tests.py` also lists paths for `make format` and `make format-check`. Each formatter receives existing paths that match its Git pathspecs. These come from Git's added, copied, modified, and renamed entries and from non-ignored untracked files. Test selection also considers deleted paths and rename sources when looking for existing suites.
 
-For Node changes, `test-node-watch` uses the [built-in test runner's dependency watching](https://nodejs.org/docs/latest-v20.x/api/test.html#watch-mode). For a focused change-to-test loop, use `test-node-file` with the closest mapping in [code-map.md](code-map.md); the equivalent npm command is `npm run test:node:file -- trackbed/tests/node/<file>.test.js` from the repository root.
+For Node changes, `test-node-watch` uses the [built-in test runner's dependency watching](https://nodejs.org/docs/latest-v20.x/api/test.html#watch-mode). For a focused change-to-test loop, use `test-node-file` with a suite that `suites-for` lists; the equivalent npm command is `npm run test:node:file -- trackbed/tests/node/<file>.test.js` from the repository root.
 
 The `NODE_TEST_FILE`, `PYTHON_TEST_FILE`, and `BATS_TEST_FILE` values are paths relative to `trackbed/`, because `make -C trackbed` enters that directory before running the target. Each single-file target exits with a usage error when its variable is omitted.
 

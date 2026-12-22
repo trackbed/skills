@@ -456,7 +456,7 @@ class MainTests(MainFixture):
         self.write("notes.md")
         status, out, _ = self.main()
         self.assertEqual(status, 0)
-        self.assertIn("Files with no mapped suite: 1; choose a suite from docs/code-map.md", out)
+        self.assertIn("Files with no mapped suite: 1; run make lint and the checks docs/code-map.md lists for the area", out)
         self.assertIn("\n  notes.md\n", out)
         self.assertIn("No tests ran.", out)
         self.assertEqual(self.commands, [])

@@ -10,7 +10,7 @@
 	[ "$status" -eq 0 ]
 }
 
-@test "maintainer source and focused-test pointers resolve from the repository root" {
+@test "code map pointers resolve and leave suites to the lookup" {
 	project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 	run python3 - "$project_root" <<'PYTEST'
 from pathlib import Path
@@ -25,9 +25,15 @@ for row in code_map.splitlines():
     cells = row.split(" | ")
     if len(cells) < 3:
         continue
-    for path in re.findall(r"`(trackbed/[^`]+)`", cells[1]):
+    for path in re.findall(r"`((?:trackbed|\.github|\.claude|\.agents|site)/[^`]+)`", cells[1]):
         if re.fullmatch(r"[A-Za-z0-9_./:-]+", path):
             assert (root / path).exists(), path
+areas = code_map.split("\n## Where to Start\n", 1)[1].split("\n## ", 1)[0]
+assert "suites-for" in areas
+# `suites-for` finds a file's unit suites, so the area table must not list them again.
+assert not re.findall(r"tests/(?:python|node)/\S+", areas), "code map lists a unit suite"
+for path in re.findall(r"trackbed/tests/[A-Za-z0-9_-]+\.bats", areas):
+    assert (root / path).is_file(), path
 for path in re.findall(r"(?:BATS|NODE|PYTHON)_TEST_FILE=([A-Za-z0-9_./-]+\.(?:bats|py|js))", code_map):
     assert (root / "trackbed" / path).is_file(), path
 for owner in ["Setup and installation discovery", "Contract configuration and schemas",

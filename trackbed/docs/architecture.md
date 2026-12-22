@@ -13,7 +13,7 @@ This repository packages a personal workflow plugin for Claude Code and includes
 
 ## Plugin Subsystems
 
-The [code map](code-map.md) lists the closest tests for each owner.
+The [code map](code-map.md) names the first files to read in each area and the checks it needs besides its test suites.
 
 | Subsystem | Main files | Responsibility |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ The live eval entry point `trackbed/evals/skill-review/run-live-eval.js` delegat
 
 ## Verification Model
 
-The smallest useful check is the focused test closest to the changed source, selected from [code-map.md](code-map.md). The representative cross-language smoke loop is:
+The smallest useful check is the focused test closest to the changed source. `make -C trackbed suites-for FILE=<path>` lists the suites that cover a file. The representative cross-language smoke loop is:
 
 ```bash
 make -C trackbed test-smoke
@@ -67,4 +67,4 @@ The complete default suite runs Node, Python, and Bats tests:
 make -C trackbed test
 ```
 
-Use `make -C trackbed lint` for shell, Python, and JavaScript linting. Use `make -C trackbed pr-verify` for Pull Request gates and `make -C trackbed verify` for release candidates. For focused source-to-test mapping, see [code-map.md](code-map.md).
+Use `make -C trackbed lint` for shell, Python, and JavaScript linting. Use `make -C trackbed pr-verify` for Pull Request gates and `make -C trackbed verify` for release candidates. For the other checks an area needs, see the [code map](code-map.md#where-to-start).
