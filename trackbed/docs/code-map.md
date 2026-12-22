@@ -70,7 +70,7 @@ Paths are relative to the repository root. The last column lists only what `suit
 | Linear MCP tool names (older and newer catalogs) | `trackbed/shared/linear/references/mcp-operations.md`, `trackbed/skills/siw:transfer-to-linear/references/linear-mapping.md` | — |
 | Ranked codebase audits and implicit state machines | `trackbed/skills/code:refactor-opportunities/`; the outline and import graph come from `trackbed/scripts/code-outline.py` | — |
 | Shared debugging and writing methods | `trackbed/shared/debug/`, `trackbed/shared/writing/` | — |
-| Session transcripts | `trackbed/scripts/lib/transcripts.py`, `trackbed/skills/session:automate-repeats/scripts/`, `trackbed/skills/code:audit-practice/scripts/session-signals.py` | `make -C trackbed test-python38-compatibility` |
+| Session transcripts and Codex log formats | `trackbed/scripts/lib/transcripts.py`, `trackbed/scripts/lib/codex_events.py`, `trackbed/skills/session:automate-repeats/scripts/`, `trackbed/skills/code:audit-practice/scripts/session-signals.py` | `make -C trackbed test-python38-compatibility` |
 | Skill usage stats | `trackbed/scripts/skill-usage.js`, `trackbed/hooks/lib/hook_runtime/skill_usage_stats.py` | — |
 | Visual reports (`--visual`) | `trackbed/scripts/visual-report.py`, `trackbed/shared/visual/references/visual-report.md`, `trackbed/shared/visual/assets/` | `make -C trackbed lint-js` |
 | Decision documents (`trackbed:visual:decisions`) | `trackbed/skills/visual:decisions/scripts/build-decisions.py`, `trackbed/skills/visual:decisions/assets/decisions.js` | `make -C trackbed lint-js`; in a browser, build `trackbed/skills/visual:decisions/assets/example/content.json` and open the page |

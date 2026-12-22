@@ -217,6 +217,7 @@ test-python38-compatibility:
 	@"$(PYTHON38)" tests/python/test_session_search_python38.py
 	@"$(PYTHON38)" tests/python/test_shell_segments.py
 	@"$(PYTHON38)" tests/python/test_host_wrappers.py
+	@"$(PYTHON38)" tests/python/test_codex_events.py
 	@"$(PYTHON38)" tests/python/test_hook_runtime.py
 
 # Verbose output (shows each test name)

@@ -7,6 +7,7 @@
   "include": [
     "astro.config.mjs",
     "scripts/**/*.mjs",
-    "src/host-command-language.mjs"
+    "src/host-command-language.mjs",
+    "src/host-switch.mjs"
   ]
 }
