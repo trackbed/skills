@@ -1,406 +1,45 @@
-"""Behavioral tests for the showtime helper's `board`, `reply`, and `merge` commands.
-
-Every `git` and `gh` call the helper makes is answered by an in-memory host, so no test needs a repository,
-a network, a GitHub account, or Conductor. The host refuses any command it does not know, which keeps the
-helper's promises under test: `board` writes nothing to GitHub, and `merge` runs one pinned merge and nothing else.
-"""
+"""Behavioral tests for the showtime helper's `board` and `reply` commands."""
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import subprocess
 import tempfile
 import unittest
-from collections.abc import Sequence
-from contextlib import redirect_stdout
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
 if __package__:
     from .review_thread_fixtures import comment, connection, thread
-    from .script_loader import load_script
+    from .showtime_fixtures import (
+        BASE,
+        ORIGIN,
+        REPO,
+        RISK_REPORT,
+        SELF_ID,
+        Json,
+        ShowtimeCase,
+        oid,
+        review_page,
+        showtime,
+    )
 else:
     from review_thread_fixtures import comment, connection, thread
-    from script_loader import load_script
-
-SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "conductor:showtime" / "scripts"
-showtime = load_script("showtime", SCRIPTS / "showtime.py")
-
-REPO = "acme/demo"
-ORIGIN = "github.com/acme/demo"
-BASE_REF = "refs/remotes/origin/main"
-BASE = "f" * 40
-SELF_ID = "ws-self"
-RISK_REPORT = {
-    "schema": "trackbed-pr-triage-risk-signals/v1",
-    "policy": {"ref": BASE},
-    "floor": "low",
-    "hard_floor": "low",
-    "totals": {},
-    "signals": [],
-}
-Json = dict[str, Any]
-
-
-def oid(letter: str) -> str:
-    return letter * 40
-
-
-def review_page(
-    threads: Sequence[Json] = (), decision: str | None = None, comments: Sequence[Json] = (), cursor: str | None = None
-) -> Json:
-    node: Json = {
-        "reviewDecision": decision,
-        "author": {"login": "me"},
-        "comments": {"nodes": list(comments)},
-        "reviews": {"nodes": []},
-        "reviewThreads": connection(list(threads), cursor),
-    }
-    return {"data": {"repository": {"pullRequest": node}}}
-
-
-class FakeHost:
-    """Answers the helper's commands from in-memory repository state and records each call."""
-
-    def __init__(self, root: Path) -> None:
-        self.root = root
-        self.repo: Json = {
-            "nameWithOwner": REPO,
-            "url": f"https://{ORIGIN}",
-            "defaultBranchRef": {"name": "main"},
-            "squashMergeAllowed": True,
-            "mergeCommitAllowed": True,
-            "rebaseMergeAllowed": False,
-        }
-        self.fetch_exit = 0
-        self.remote_base = BASE
-        self.lists: dict[str, list[Json]] = {"open": [], "merged": [], "closed": []}
-        # Past Pull Requests too old for the newest-first lists, found only by a lookup of their branch.
-        self.older: list[Json] = []
-        self.checkouts: dict[str, Json] = {}
-        self.objects: set[str] = set()
-        self.moved: dict[str, list[str]] = {}
-        self.files: dict[str, list[str]] = {}
-        self.checks: dict[str, list[Json]] = {}
-        self.required: dict[str, list[Json]] = {}
-        self.reviews: dict[str, Any] = {}
-        self.thread_pages: dict[str, Json] = {}
-        self.comment_pages: dict[str, Json] = {}
-        self.risk: dict[str, Any] = {}
-        self.rules: list[Json] = []
-        self.protection: Json | None = None
-        self.merge_exit = 0
-        self.merge_lands = True
-        self.calls: list[list[str]] = []
-        self.workspaces: list[Json] = []
-        self.sessions: list[Json] = []
-        self.sections: list[Json] | None = []
-
-    def workspace(self, name: str, head: str = oid("a"), **fields: Any) -> str:
-        """Add a workspace with one chat; `branch`, `ahead`, `status`, `chat`, `agent`, and `idle` set its facts."""
-        path = self.root / name
-        path.mkdir()
-        self.checkouts[str(path)] = {
-            "head": head,
-            "branch": fields.get("branch", f"me/{name}"),
-            "status": fields.get("status", ""),
-            "ahead": fields.get("ahead", 1),
-            "contains": set(fields.get("contains", ())),
-        }
-        self.objects.add(head)
-        last = datetime.now(UTC) - timedelta(minutes=fields.get("idle", 30))
-        record = {
-            "id": f"ws-{name}",
-            "name": name,
-            "branch": fields.get("branch", f"me/{name}"),
-            "path": str(path),
-            "state": fields.get("state", "ready"),
-            "failureReason": None,
-            "sectionId": fields.get("section"),
-            "appUrl": f"conductor://workspace?id=ws-{name}",
-        }
-        self.workspaces.append(record)
-        self.sessions.append(
-            {
-                "id": f"chat-{name}",
-                "workspaceId": record["id"],
-                "agent": fields.get("agent", "claude"),
-                "state": fields.get("chat", "idle"),
-                "archived": False,
-                "lastMessageAt": last.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
-            }
-        )
-        return str(record["id"])
-
-    def pull_request(self, number: int, branch: str, head: str = oid("a"), **fields: Any) -> None:
-        """Add an open Pull Request that passes the gate unless `checks`, `title`, or another field says otherwise."""
-        self.lists["open"].append(
-            {
-                "number": number,
-                "title": fields.get("title", f"fix: change {number}"),
-                "url": f"https://github.com/{REPO}/pull/{number}",
-                "body": fields.get("body", ""),
-                "headRefName": branch,
-                "headRefOid": head,
-                "headRepository": {"nameWithOwner": fields.get("head_repository", REPO)},
-                "baseRefName": fields.get("base", "main"),
-                "isDraft": fields.get("draft", False),
-                "mergeable": fields.get("mergeable", "MERGEABLE"),
-                "mergeStateStatus": fields.get("merge_state", "CLEAN"),
-            }
-        )
-        self.objects.add(head)
-        self.files[head] = fields.get("files", [f"src/file{number}.py"])
-        self.moved[head] = fields.get("moved", [])
-        self.checks[str(number)] = fields.get("checks", [{"name": "test", "state": "SUCCESS"}])
-        self.required[str(number)] = fields.get("required", self.checks[str(number)])
-        self.reviews[str(number)] = fields.get("reviews", review_page())
-        risk = fields.get("risk", {})
-        self.risk[head] = None if risk is None else RISK_REPORT | risk
-
-    def conductor_file(self) -> str:
-        document: Json = {"self": {"workspaceId": SELF_ID}, "workspaces": self.workspaces, "sessions": self.sessions}
-        if self.sections is not None:
-            document["sections"] = self.sections
-        path = self.root / "conductor.json"
-        path.write_text(json.dumps(document), encoding="utf-8")
-        return str(path)
-
-    def __call__(
-        self, argv: Sequence[str], timeout: float, input: bytes | None = None
-    ) -> subprocess.CompletedProcess[bytes]:
-        command = list(argv)
-        self.calls.append(command)
-        code, out, err = self.answer(command)
-        return subprocess.CompletedProcess(command, code, out.encode(), err.encode())
-
-    def run_text(
-        self, argv: Sequence[str], *, timeout: float | None = None, **_: Any
-    ) -> subprocess.CompletedProcess[str]:
-        """Answer the shared risk report reader, which reads text and must be given a deadline here."""
-        assert timeout, argv
-        result = self(argv, timeout)
-        return subprocess.CompletedProcess(argv, result.returncode, result.stdout.decode(), result.stderr.decode())
-
-    def check_answer(self, rows: list[Json], *, required: bool = False) -> tuple[int, str, str]:
-        if not rows:
-            branch = "feature/" + "/".join(["x" * 105] * 3)
-            kind = "required checks" if required else "checks"
-            return 1, "", f"* Request at 2026-12-07\nno {kind} reported on the '{branch}' branch"
-        return 0, json.dumps(rows), ""
-
-    def answer(self, argv: list[str]) -> tuple[int, str, str]:
-        match argv:
-            case ["git", "remote", "get-url", "origin"]:
-                return 0, "git@github.com:acme/demo.git\n", ""
-            case ["gh", "repo", "view", "github.com/acme/demo", "--json", _]:
-                return 0, json.dumps(self.repo), ""
-            case ["git", "check-ref-format", "--branch", name]:
-                return 0, name + "\n", ""
-            case ["git", "fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"]:
-                return self.fetch_exit, "", "fatal: could not read from remote"
-            case ["git", "rev-parse", "refs/remotes/origin/main"]:
-                return 0, BASE + "\n", ""
-            case ["git", "ls-remote", "--exit-code", "origin", "refs/heads/main"]:
-                return 0, f"{self.remote_base}\trefs/heads/main\n", ""
-            case [
-                "gh",
-                "pr",
-                "list",
-                "--repo",
-                "github.com/acme/demo",
-                "--author",
-                "@me",
-                "--state",
-                state,
-                "--limit",
-                "100",
-                "--json",
-                _,
-            ]:
-                return 0, json.dumps(self.lists[state]), ""
-            case [
-                "gh",
-                "pr",
-                "list",
-                "--repo",
-                "github.com/acme/demo",
-                "--author",
-                "@me",
-                head,
-                "--state",
-                "all",
-                "--limit",
-                "30",
-                "--json",
-                _,
-            ] if head.startswith("--head="):
-                branch = head.removeprefix("--head=")
-                rows = self.lists["merged"] + self.lists["closed"] + self.older
-                return 0, json.dumps([row for row in rows if row["headRefName"] == branch]), ""
-            case ["gh", "api", "--hostname", "github.com", "repos/acme/demo/rules/branches/main?per_page=100"]:
-                return 0, json.dumps(self.rules), ""
-            case [
-                "gh",
-                "api",
-                "--hostname",
-                "github.com",
-                "repos/acme/demo/branches/main/protection/required_status_checks",
-            ]:
-                if self.protection is None:
-                    return 1, "", "gh: Required status checks not enabled (HTTP 404)"
-                return 0, json.dumps(self.protection), ""
-            case ["git", "-C", path, "merge-base", "--is-ancestor", commit, "HEAD"]:
-                return (0 if commit in self.checkouts[path]["contains"] else 1), "", ""
-            case ["git", "-C", path, "rev-parse", "HEAD"]:
-                return 0, self.checkouts[path]["head"] + "\n", ""
-            case ["git", "-C", path, "rev-parse", "--abbrev-ref", "HEAD"]:
-                return 0, self.checkouts[path]["branch"] + "\n", ""
-            case ["git", "-C", path, "status", "--porcelain", "--untracked-files=normal"]:
-                return 0, self.checkouts[path]["status"], ""
-            case ["git", "-C", path, "rev-list", "--count", revision] if revision == f"{BASE}..HEAD":
-                return 0, f"{self.checkouts[path]['ahead']}\n", ""
-            case ["git", "cat-file", "-e", spec]:
-                return (0 if spec.removesuffix("^{commit}") in self.objects else 1), "", ""
-            case ["git", "fetch", "--quiet", "--no-tags", "origin", ref] if ref.startswith("refs/pull/"):
-                number = ref.split("/")[2]
-                self.objects.update(row["headRefOid"] for row in self.lists["open"] if str(row["number"]) == number)
-                return 0, "", ""
-            case ["git", "show", "-s", "--format=%cI", _]:
-                return 0, "2026-01-01T10:00:00+00:00\n", ""
-            case [
-                "git",
-                "log",
-                "--first-parent",
-                "--diff-merges=first-parent",
-                "--since-as-filter=2026-01-01T10:00:00+00:00",
-                "--format=",
-                "--name-only",
-                "--no-renames",
-                span,
-            ]:
-                head, base = span.split("..")
-                assert base == BASE
-                return 0, "\n\n".join(self.moved[head]) + "\n", ""
-            case ["git", "diff", "--no-renames", "--name-only", span]:
-                base, head = span.split("...")
-                assert base == BASE
-                return 0, "\n".join(self.files[head]) + "\n", ""
-            case [
-                "gh",
-                "pr",
-                "checks",
-                number,
-                "--repo",
-                "github.com/acme/demo",
-                "--json",
-                "name,state,link,workflow",
-            ]:
-                return self.check_answer(self.checks[number])
-            case [
-                "gh",
-                "pr",
-                "checks",
-                number,
-                "--repo",
-                "github.com/acme/demo",
-                "--json",
-                "name,state,link,workflow",
-                "--required",
-            ]:
-                return self.check_answer(self.required[number], required=True)
-            case ["gh", "api", "graphql", "--hostname", "github.com", *fields]:
-                cursor = next((field.removeprefix("cursor=") for field in fields if field.startswith("cursor=")), None)
-                if "thread=T_1" in fields:
-                    return 0, json.dumps({"data": {"node": {"comments": self.comment_pages[cursor or ""]}}}), ""
-                assert "owner=acme" in fields and "name=demo" in fields
-                assert not any("mutation" in field for field in fields)
-                number = next(field.removeprefix("number=") for field in fields if field.startswith("number="))
-                page = self.thread_pages[cursor] if cursor else self.reviews[number]
-                return (1, "", "graphql failed") if page is None else (0, json.dumps(page), "")
-            case ["git", "merge-base", base, _] if base == BASE:
-                return 0, oid("0") + "\n", ""
-            case [_, script, "--merge-base", _, "--head", head, "--policy-rev", base] if (
-                script.endswith("risk-signals.py") and base == BASE
-            ):
-                report = self.risk[head]
-                return (1, "", "risk-signals: git diff failed\n") if report is None else (0, json.dumps(report), "")
-            case [
-                "gh",
-                "api",
-                "--hostname",
-                "github.com",
-                "--method",
-                "PUT",
-                endpoint,
-                "-f",
-                head,
-                "-f",
-                "merge_method=squash",
-            ]:
-                pr = next(row for row in self.lists["open"] if endpoint == f"repos/{REPO}/pulls/{row['number']}/merge")
-                assert head == f"sha={pr['headRefOid']}"
-                if self.merge_exit == 0:
-                    return 0, json.dumps({"merged": self.merge_lands}), ""
-                return self.merge_exit, "", "HTTP 405: Required status check is expected"
-        return 97, "", "unexpected command: " + " ".join(argv)
-
-
-class ShowtimeCase(unittest.TestCase):
-    def setUp(self) -> None:
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name)
-        self.state = self.root / "state"
-        self.host = FakeHost(self.root)
-        # The shared git and gh helpers call the shared runner, so the host answers there too.
-        for module in (showtime, showtime.reads, showtime.reads.review_process):
-            patcher = mock.patch.object(module, "run", self.host)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        # The risk report reader starts its script with the standard library.
-        patcher = mock.patch("subprocess.run", self.host.run_text)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
-    def invoke(self, *argv: str) -> tuple[int, Json]:
-        out = io.StringIO()
-        with redirect_stdout(out):
-            code = showtime.main(list(argv))
-        lines = out.getvalue().splitlines()
-        self.assertEqual(len(lines), 1, "the helper prints exactly one line")
-        return code, json.loads(lines[0])
-
-    def board(self, *extra: str) -> Json:
-        code, document = self.invoke(
-            "board", "--conductor", self.host.conductor_file(), "--state-dir", str(self.state), *extra
-        )
-        self.assertEqual((code, document["status"]), (0, "ok"), document)
-        return document
-
-    def row(self, board: Json, name: str) -> Json:
-        return next(row for row in board["workspaces"] if row["name"] == name)
-
-    def merge(self, number: int, head: str, *extra: str) -> tuple[int, Json]:
-        return self.invoke(
-            "merge",
-            "--conductor",
-            self.host.conductor_file(),
-            "--pr",
-            str(number),
-            "--head",
-            head,
-            "--state-dir",
-            str(self.state),
-            *extra,
-        )
-
-    def merges(self) -> list[list[str]]:
-        return [call for call in self.host.calls if call[:2] == ["gh", "api"] and "PUT" in call]
+    from showtime_fixtures import (
+        BASE,
+        ORIGIN,
+        REPO,
+        RISK_REPORT,
+        SELF_ID,
+        Json,
+        ShowtimeCase,
+        oid,
+        review_page,
+        showtime,
+    )
 
 
 class BoardTests(ShowtimeCase):
@@ -444,6 +83,267 @@ class BoardTests(ShowtimeCase):
         self.assertEqual([entry["number"] for entry in board["train"]], [12])
         self.assertEqual(board["train"][0]["workspace_id"], "ws-perth")
         self.assertEqual(self.row(board, "hanoi")["label"], "PR not in shape")
+
+    def test_the_board_document_and_the_saved_state(self) -> None:
+        host = self.host
+        host.sections = [{"id": "s-mine", "name": "Client work", "kind": "custom"}]
+        host.workspace("cairo", oid("b"), section="s-mine")
+        host.workspace("lima", oid("c"))
+        host.pull_request(5, "me/lima", oid("c"), title="feat!: drop v1", files=["a.py"])
+        host.workspace("perth", oid("d"))
+        host.pull_request(6, "me/perth", oid("d"), files=["a.py"])
+        host.pull_request(7, "me/gone", oid("e"), draft=True, files=["a.py"])
+        board = self.board("--idle-minutes", "5")
+
+        def pull_request(number: int, letter: str, title: str) -> Json:
+            url = f"https://github.com/{REPO}/pull/{number}"
+            return {"number": number, "url": url, "title": title, "head_oid": oid(letter)}
+
+        def row(name: str, **fields: Any) -> Json:
+            session = next(item for item in host.sessions if item["id"] == f"chat-{name}")
+            chat = {
+                "id": f"chat-{name}",
+                "agent": "claude",
+                "state": "idle",
+                "last_message_at": session["lastMessageAt"],
+                "idle_minutes": 30,
+                "app_url": None,
+            }
+            return {
+                "id": f"ws-{name}",
+                "name": name,
+                "branch": f"me/{name}",
+                "app_url": f"conductor://workspace?id=ws-{name}",
+                "section_id": None,
+                "move": None,
+                "read_tail": False,
+                "chat": chat,
+                "holds": [],
+            } | fields
+
+        lima, perth = pull_request(5, "c", "feat!: drop v1"), pull_request(6, "d", "fix: change 6")
+        breaking = ["its title or description marks a breaking change"]
+        nudge = {"signature": "create", "count": 1}
+        needs_me, ready = (section["section_id"] for section in board["sections"]["create"])
+        self.assertEqual(
+            board,
+            {
+                "schema_version": 2,
+                "status": "ok",
+                "checked_at": datetime.fromtimestamp(board["checked_at_epoch"], UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "checked_at_epoch": board["checked_at_epoch"],
+                "dry_run": False,
+                "idle_minutes": 5,
+                "repository": {
+                    "name_with_owner": REPO,
+                    "host": "github.com",
+                    "selector": ORIGIN,
+                    "default_branch": "main",
+                    "merge_method": "squash",
+                    "required_checks": [],
+                },
+                "base_oid": BASE,
+                "workspaces": [
+                    row(
+                        "cairo",
+                        section_id="s-mine",
+                        stage="work_done_no_pr",
+                        label="Work done, no PR",
+                        group="nudge",
+                        reasons=["1 commit(s) ahead of `main` and no Pull Request"],
+                        move={
+                            "kind": "send",
+                            "command": "create",
+                            "session_id": "chat-cairo",
+                            "message": "/trackbed:pr-create --showtime",
+                            "message_id": board["workspaces"][0]["move"]["message_id"],
+                            "nudge": nudge,
+                        },
+                        read_tail=True,
+                        pr=None,
+                    ),
+                    row(
+                        "lima",
+                        stage="held",
+                        label="Held",
+                        group="needs_me",
+                        reasons=breaking,
+                        pr=lima,
+                        holds=breaking,
+                    ),
+                    row(
+                        "perth",
+                        stage="merge_ready",
+                        label="Merge-ready",
+                        group="merge_ready",
+                        reasons=["it passes the merge gate"],
+                        pr=perth,
+                    ),
+                ],
+                "orphans": [
+                    {
+                        "pr": pull_request(7, "e", "fix: change 7"),
+                        "stage": "orphan_blocked",
+                        "label": "PR with no workspace, not ready",
+                        "reasons": ["it is a draft", "it has no workspace, so no command can be sent"],
+                        "holds": [],
+                    }
+                ],
+                "train": [perth | {"workspace_id": "ws-perth", "shared_with": [5, 7]}],
+                "held": [lima | {"workspace_id": "ws-lima", "holds": breaking}],
+                "sections": {
+                    "create": [
+                        {"name": "Needs me", "section_id": needs_me},
+                        {"name": "Merge-ready", "section_id": ready},
+                    ],
+                    "moves": [
+                        {"section_id": needs_me, "name": "Needs me", "workspace_ids": ["ws-lima"]},
+                        {"section_id": ready, "name": "Merge-ready", "workspace_ids": ["ws-perth"]},
+                    ],
+                    "left_in_place": ["cairo"],
+                },
+                "changes": ["First pass: there is no earlier board to compare with."],
+                "notes": [],
+            },
+        )
+        self.assertEqual(json.loads((self.state / "board.json").read_text()), board)
+        self.assertEqual(json.loads((self.state / "state.json").read_text()), {"schema_version": 2, "nudges": {}})
+
+    def test_a_workspace_that_does_not_match_its_records_is_never_moved(self) -> None:
+        host = self.host
+        host.workspace("cork", oid("b"), state="failed")
+        host.workspaces[-1]["failureReason"] = "setup script exited 1"
+        host.workspace("lima", oid("c"))
+        host.pull_request(5, "me/lima", oid("c"))
+        host.checkouts[host.workspaces[-1]["path"]]["branch"] = "me/other"
+        host.workspace("perth", oid("d"))
+        host.pull_request(6, "me/perth", oid("d"), head_repository="fork/demo")
+        host.workspace("quito", oid("e"))
+        host.workspaces[-1]["path"] = str(self.root / "absent")
+        board = self.board()
+
+        self.assertEqual(
+            {row["name"]: (row["stage"], row["reasons"], row["move"]) for row in board["workspaces"]},
+            {
+                "cork": ("setup_failed", ["setup failed: setup script exited 1"], None),
+                "lima": (
+                    "unreadable",
+                    [
+                        "its folder could not be read: the checked-out branch differs from the Conductor workspace"
+                        " branch"
+                    ],
+                    None,
+                ),
+                "perth": (
+                    "unreadable_pr",
+                    ["Pull Request #6 could not be read: its head repository differs from the workspace origin"],
+                    None,
+                ),
+                "quito": ("unreadable", ["its folder could not be read: the folder is missing"], None),
+            },
+        )
+        self.assertEqual([row["pr"] and row["pr"]["number"] for row in board["workspaces"]], [None, 5, 6, None])
+        self.assertFalse([call for call in host.calls if str(self.root / "cork") in call or "checks" in call])
+        self.assertEqual((board["train"], board["held"], board["orphans"]), ([], [], []))
+
+    def test_a_past_pull_request_is_shown_only_when_it_decided_the_stage(self) -> None:
+        host = self.host
+        for name, letter, status, chat in (("lima", "b", "", "idle"), ("perth", "c", "", "running")):
+            host.workspace(name, oid(letter), status=status, chat=chat)
+            host.lists["closed"].append(
+                {
+                    "number": 9,
+                    "url": f"u-{name}",
+                    "state": "CLOSED",
+                    "headRefOid": oid(letter),
+                    "headRefName": f"me/{name}",
+                    "headRepository": {"nameWithOwner": REPO},
+                }
+            )
+        board = self.board()
+        self.assertEqual(
+            [(row["stage"], row["pr"]) for row in board["workspaces"]],
+            [("pr_closed", {"number": 9, "url": "u-lima", "title": None, "head_oid": oid("b")}), ("working", None)],
+        )
+
+    def test_only_an_idle_chat_about_to_get_a_command_has_its_branch_history_read(self) -> None:
+        host = self.host
+        host.workspace("cairo", oid("b"))
+        host.workspace("dirty", oid("c"), status="?? new.py")
+        host.workspace("empty", oid("d"), ahead=0)
+        host.workspace("perth", oid("e"))
+        host.pull_request(12, "me/perth", oid("e"))
+        host.workspace("quito", oid("6"))
+        host.pull_request(13, "me/quito", oid("6"), head_repository="fork/demo")
+        for name, letter, status in (("dublin", "7", ""), ("accra", "8", "?? new.py")):
+            host.workspace(name, oid(letter), status=status)
+            host.lists["merged"].append(
+                {
+                    "number": 9,
+                    "url": "u9",
+                    "state": "MERGED",
+                    "headRefOid": oid(letter),
+                    "headRefName": f"me/{name}",
+                    "headRepository": {"nameWithOwner": REPO},
+                }
+            )
+        board = self.board()
+        self.assertEqual(self.row(board, "dublin")["move"], {"kind": "archive"})
+        self.assertEqual(
+            (self.row(board, "accra")["stage"], self.row(board, "accra")["move"], self.row(board, "accra")["reasons"]),
+            ("merged", None, ["Pull Request #9 is merged, but the workspace has uncommitted changes"]),
+        )
+        looked_up = [part for call in host.calls for part in call if part.startswith("--head=")]
+        self.assertEqual(looked_up, ["--head=me/cairo"])
+
+    def test_the_last_message_is_read_only_from_an_idle_chat(self) -> None:
+        self.host.workspace("cairo", oid("b"))
+        self.host.workspace("lima", oid("c"), ahead=0)
+        self.host.workspace("perth", oid("d"), ahead=0, chat="paused")
+        self.host.workspace("quito", oid("e"), ahead=0)
+        self.host.sessions.pop()
+        self.assertEqual(
+            {row["name"]: row["read_tail"] for row in self.board()["workspaces"]},
+            {"cairo": True, "lima": True, "perth": False, "quito": False},
+        )
+
+    def test_extra_pull_requests_on_one_branch_and_a_full_list_are_noted(self) -> None:
+        self.host.workspace("perth")
+        self.host.pull_request(1, "me/perth", base="staging")
+        self.host.pull_request(2, "me/perth", reviews=None)
+        for number in range(3, 101):
+            self.host.pull_request(number, f"me/gone-{number}", oid("b"), draft=True)
+        board = self.board()
+        self.assertEqual(self.row(board, "perth")["pr"]["number"], 2)
+        self.assertEqual(
+            board["notes"],
+            [
+                "Pull Request #1 shares branch 'me/perth' and is left out.",
+                "Only your first 100 open Pull Requests were read.",
+            ],
+        )
+
+    def test_a_held_or_unreadable_pull_request_without_a_workspace_is_listed(self) -> None:
+        self.host.pull_request(21, "me/held", title="feat!: drop v1")
+        self.host.pull_request(22, "me/unread", oid("b"), reviews=None)
+        board = self.board()
+        breaking = ["its title or description marks a breaking change"]
+        unread = "Pull Request #22 could not be read: could not read the reviews of Pull Request #22: graphql failed"
+        self.assertEqual(
+            [(row["stage"], row["reasons"], row["holds"]) for row in board["orphans"]],
+            [("held", breaking, breaking), ("unreadable_pr", [unread], [])],
+        )
+        self.assertEqual(
+            [(entry["number"], entry["workspace_id"], entry["holds"]) for entry in board["held"]],
+            [(21, None, breaking)],
+        )
+
+    def test_no_merge_method_also_empties_the_held_list(self) -> None:
+        self.host.workspace("perth")
+        self.host.pull_request(12, "me/perth", title="feat!: drop v1")
+        self.host.repo |= {"squashMergeAllowed": False, "mergeCommitAllowed": False}
+        board = self.board()
+        self.assertEqual((self.row(board, "perth")["stage"], board["held"]), ("held", []))
 
     def test_the_board_names_the_repository_and_its_merge_method(self) -> None:
         self.host.workspace("perth")
@@ -756,6 +656,8 @@ class BoardTests(ShowtimeCase):
             self.assertEqual(move["kind"], "send")
             message_ids.add(move["message_id"])
         self.assertEqual(len(message_ids), 1)
+        self.host.sessions[0]["lastMessageAt"] = "2026-01-01T10:00:00.000Z"
+        self.assertNotIn(self.row(self.board(), "cairo")["move"]["message_id"], message_ids)
         self.assertEqual(json.loads((self.state / "state.json").read_text())["nudges"], {})
 
     def test_a_second_pr_on_a_live_branch_cannot_make_the_first_an_orphan(self) -> None:
@@ -833,6 +735,34 @@ class BoardTests(ShowtimeCase):
         self.host.workspaces.pop()
         self.assertEqual(self.board()["changes"], ["`oslo` is no longer listed (archived or removed)"])
 
+    def test_changes_name_pull_requests_without_a_workspace(self) -> None:
+        self.host.workspace("oslo", oid("b"), chat="running")
+        self.board()
+        self.host.pull_request(21, "me/gone", oid("c"), draft=True)
+        self.assertEqual(self.board()["changes"], ["#21 has no workspace: PR with no workspace, not ready"])
+        self.assertEqual(self.board()["changes"], [])
+        self.host.lists["open"][0]["isDraft"] = False
+        self.assertEqual(self.board()["changes"], ["#21: PR with no workspace, not ready → Merge-ready"])
+        self.host.lists["open"].clear()
+        self.assertEqual(self.board()["changes"], ["#21 no longer waits without a workspace"])
+
+    def test_the_board_is_saved_in_the_workspace_by_default(self) -> None:
+        self.host.workspace("cairo")
+        with mock.patch.dict(os.environ, {"CONDUCTOR_WORKSPACE_PATH": str(self.root / "own")}):
+            code, board = self.invoke("board", "--conductor", self.host.conductor_file())
+        self.assertEqual(code, 0)
+        saved = self.root / "own" / ".context" / "showtime"
+        self.assertEqual(json.loads((saved / "board.json").read_text()), board)
+        self.assertEqual(sorted(path.name for path in saved.iterdir()), ["board.json", "state.json"])
+
+    def test_a_dry_run_leaves_an_earlier_board_as_it_was(self) -> None:
+        self.host.workspace("cairo")
+        self.board()
+        before = {path.name: path.read_bytes() for path in self.state.iterdir()}
+        self.host.workspace("oslo", oid("b"), chat="running")
+        self.assertEqual(self.board("--dry-run")["changes"], ["`oslo` is new: Agent working"])
+        self.assertEqual({path.name: path.read_bytes() for path in self.state.iterdir()}, before)
+
     def test_a_dry_run_saves_nothing(self) -> None:
         self.host.workspace("cairo", ahead=2)
         board = self.board("--dry-run")
@@ -850,7 +780,8 @@ class BoardTests(ShowtimeCase):
     def test_two_workspaces_on_one_issue_are_noted(self) -> None:
         self.host.workspace("lyon", branch="me/skills-147-first")
         self.host.workspace("dakar", oid("b"), branch="me/skills-147-again")
-        self.assertIn("2 workspaces work on SKILLS-147: `dakar`, `lyon`.", self.board()["notes"])
+        self.host.workspace("oslo", oid("c"), branch="me/skills-9-alone")
+        self.assertEqual(self.board()["notes"], ["2 workspaces work on SKILLS-147: `dakar`, `lyon`."])
 
     def test_failures_that_stop_the_board_are_reported_as_errors(self) -> None:
         self.host.fetch_exit = 1
@@ -867,171 +798,6 @@ class BoardTests(ShowtimeCase):
             code, document = self.invoke("board", "--conductor", str(bad), "--state-dir", str(self.state))
             self.assertEqual(code, 1)
             self.assertIn(expected, document["message"])
-
-
-class MergeTests(ShowtimeCase):
-    def ready(self, **change: Any) -> Json:
-        self.host.workspace("perth")
-        self.host.pull_request(12, "me/perth", **change)
-        return self.board()
-
-    def test_merges_a_cleared_pull_request_pinned_to_its_head(self) -> None:
-        self.ready()
-        board = self.state / "board.json"
-        board.chmod(0o644)
-        code, document = self.merge(12, oid("a"))
-        self.assertEqual(
-            (code, document["status"], document["outcome"], document["method"]), (0, "ok", "merged", "squash")
-        )
-        self.assertEqual(
-            self.merges(),
-            [
-                [
-                    "gh",
-                    "api",
-                    "--hostname",
-                    "github.com",
-                    "--method",
-                    "PUT",
-                    f"repos/{REPO}/pulls/12/merge",
-                    "-f",
-                    f"sha={oid('a')}",
-                    "-f",
-                    "merge_method=squash",
-                ]
-            ],
-        )
-        self.assertEqual(json.loads(board.read_text())["train"], [])
-        self.assertEqual(board.stat().st_mode & 0o777, 0o600)
-        code, document = self.merge(12, oid("a"))
-        self.assertEqual((code, document["status"]), (1, "refused"))
-
-    def test_merge_cleans_a_saved_board_with_no_held_entries(self) -> None:
-        saved = self.ready()
-        saved["held"] = None
-        board = self.state / "board.json"
-        board.write_text(json.dumps(saved), encoding="utf-8")
-
-        code, document = self.merge(12, oid("a"))
-
-        self.assertEqual((code, document["status"], document["outcome"]), (0, "ok", "merged"))
-        self.assertEqual(len(self.merges()), 1)
-        stored = json.loads(board.read_text())
-        self.assertEqual((stored["train"], stored["held"]), ([], []))
-
-    def test_merge_refuses_a_malformed_held_entry_before_the_request(self) -> None:
-        saved = self.ready()
-        saved["held"] = [None]
-        board = self.state / "board.json"
-        before = json.dumps(saved)
-        board.write_text(before, encoding="utf-8")
-
-        code, document = self.merge(12, oid("a"))
-
-        self.assertEqual((code, document["status"]), (1, "error"))
-        self.assertFalse(self.merges())
-        self.assertEqual(board.read_text(encoding="utf-8"), before)
-
-    def test_refuses_what_the_saved_board_did_not_clear(self) -> None:
-        code, document = self.merge(12, oid("a"))
-        self.assertEqual((code, document["status"]), (1, "refused"))
-        self.assertIn("no saved board", document["message"])
-        self.ready()
-        for number, head, expected in ((13, oid("a"), "does not clear"), (12, oid("b"), "does not clear")):
-            code, document = self.merge(number, head)
-            self.assertEqual((code, document["status"]), (1, "refused"))
-            self.assertIn(expected, document["message"])
-        with mock.patch.object(showtime.time, "time", return_value=showtime.time.time() + 901):
-            code, document = self.merge(12, oid("a"))
-        self.assertIn("older than fifteen minutes", document["message"])
-        self.assertFalse(self.merges())
-
-    def test_merge_replaces_symlinked_board_and_leaves_its_target_intact(self) -> None:
-        self.ready()
-        board = self.state / "board.json"
-        target = board.with_name("saved-board.json")
-        board.rename(target)
-        board.symlink_to(target)
-        original = target.read_bytes()
-
-        code, document = self.merge(12, oid("a"))
-
-        self.assertEqual((code, document.get("outcome")), (0, "merged"), document)
-        self.assertFalse(board.is_symlink())
-        self.assertEqual(json.loads(board.read_text())["train"], [])
-        self.assertEqual(target.read_bytes(), original)
-
-    def test_refuses_when_the_pull_request_changed_after_the_board(self) -> None:
-        self.ready()
-        pr = self.host.lists["open"][0]
-        for change, expected in (
-            ({"isDraft": True}, "it is a draft"),
-            ({"baseRefName": "staging"}, "showtime does not merge stacked"),
-            ({"mergeable": "CONFLICTING"}, "conflicts"),
-        ):
-            with mock.patch.dict(pr, change):
-                code, document = self.merge(12, oid("a"))
-            self.assertEqual((code, document["status"]), (1, "refused"), change)
-            self.assertIn(expected, document["message"])
-        self.host.lists["open"].clear()
-        self.assertIn("no longer open at the approved head", self.merge(12, oid("a"))[1]["message"])
-        self.assertFalse(self.merges())
-
-    def test_merging_rechecks_feedback_workspace_and_base(self) -> None:
-        self.ready()
-        with mock.patch.dict(self.host.reviews, {"12": review_page(decision="CHANGES_REQUESTED")}):
-            self.assertIn("requested changes", self.merge(12, oid("a"))[1]["message"])
-        with mock.patch.dict(self.host.sessions[0], {"state": "running"}):
-            self.assertIn("chat is running", self.merge(12, oid("a"))[1]["message"])
-        self.host.remote_base = oid("e")
-        self.assertIn("default branch moved", self.merge(12, oid("a"))[1]["message"])
-        self.assertFalse(self.merges())
-
-    def test_a_local_edit_during_merge_verification_blocks_the_write(self) -> None:
-        self.ready()
-        checkout = self.host.checkouts[self.host.workspaces[0]["path"]]
-
-        def edit_when_reading_base(argv: Sequence[str], timeout: float, input: bytes | None = None) -> Any:
-            result = self.host(argv, timeout, input)
-            if list(argv[:2]) == ["git", "ls-remote"]:
-                checkout["status"] = "?? local.txt"
-            return result
-
-        with mock.patch.object(showtime.reads.review_process, "run", edit_when_reading_base):
-            self.assertIn("checkout changed during verification", self.merge(12, oid("a"))[1]["message"])
-        self.assertFalse(self.merges())
-
-    def test_a_held_pull_request_merges_only_with_the_explicit_flag(self) -> None:
-        board = self.ready(title="feat!: drop the v1 API")
-        self.assertEqual(([entry["number"] for entry in board["held"]], board["train"]), ([12], []))
-        code, document = self.merge(12, oid("a"))
-        self.assertEqual((code, document["status"]), (1, "refused"))
-        code, document = self.merge(12, oid("a"), "--allow-held")
-        self.assertEqual((code, document["outcome"]), (0, "merged"))
-
-    def test_a_held_pull_request_whose_holds_changed_is_refused(self) -> None:
-        self.ready(title="feat!: drop the v1 API")
-        with mock.patch.dict(self.host.reviews, {"12": review_page(decision="CHANGES_REQUESTED")}):
-            code, document = self.merge(12, oid("a"), "--allow-held")
-        self.assertEqual((code, document["status"]), (1, "refused"))
-        self.assertIn("hold reasons changed", document["message"])
-        self.assertFalse(self.merges())
-
-    def test_a_dry_run_board_clears_nothing(self) -> None:
-        self.host.workspace("perth")
-        self.host.pull_request(12, "me/perth")
-        self.board("--dry-run")
-        self.assertEqual(self.merge(12, oid("a"))[1]["status"], "refused")
-
-    def test_reports_failure_when_github_does_not_confirm_a_synchronous_merge(self) -> None:
-        self.ready()
-        self.host.merge_exit = 1
-        code, document = self.merge(12, oid("a"))
-        self.assertEqual((code, document["status"]), (1, "failed"))
-        self.assertIn("Required status check is expected", document["message"])
-        self.host.merge_exit, self.host.merge_lands = 0, False
-        code, document = self.merge(12, oid("a"))
-        self.assertEqual((code, document["status"]), (1, "failed"))
 
 
 class GitHistoryTests(unittest.TestCase):
@@ -1067,12 +833,6 @@ class GitHistoryTests(unittest.TestCase):
             with mock.patch.object(showtime.reads, "git", git):
                 _, stale = showtime.reads.stale_facts({"head_oid": "candidate"}, "main")
             self.assertEqual((stale["stale"], stale["shared"]), (True, ["Makefile", "web/uv.lock"]))
-
-
-class MergeArgumentsTests(ShowtimeCase):
-    def test_rejects_a_head_that_is_not_a_full_commit_id(self) -> None:
-        code, document = self.merge(12, "abc123")
-        self.assertEqual((code, document["status"]), (1, "error"))
 
 
 class ReplyTests(ShowtimeCase):
