@@ -40,7 +40,7 @@ from .vocabulary import (
     extract_placeholder_indexes,
 )
 
-CommitSelectionMode = Literal["index", "all", "include", "only", "add"]
+CommitSelectionMode = Literal["index", "all", "include", "only"]
 
 
 class CommitContext(TypedDict, total=False):
@@ -53,6 +53,18 @@ class CommitContext(TypedDict, total=False):
     pathspec_file_nul: bool
     selection_error: str
     parse_error: str
+
+
+class AddStep(_StructValue):
+    """One `git add`, kept in command order so a later commit can replay it."""
+
+    __slots__ = ("git_args", "git_env", "pathspecs", "replayable")
+
+    def __init__(self, git_args: list[str], git_env: list[str], pathspecs: list[str], replayable: bool) -> None:
+        self.git_args = git_args
+        self.git_env = git_env
+        self.pathspecs = pathspecs
+        self.replayable = replayable
 
 
 COMMIT_REPLAY_ENV_VARS = {
@@ -376,15 +388,15 @@ class ParseError(Exception):
 
 
 class CommitSegmentResult(_StructValue):
-    __slots__ = ("contexts", "persisted_git_env", "persisted_shell_git_vars")
+    __slots__ = ("steps", "persisted_git_env", "persisted_shell_git_vars")
 
     def __init__(
         self,
-        contexts: list[CommitContext],
+        steps: list[CommitContext | AddStep],
         persisted_git_env: list[str],
         persisted_shell_git_vars: list[str],
     ) -> None:
-        self.contexts = contexts
+        self.steps = steps
         self.persisted_git_env = persisted_git_env
         self.persisted_shell_git_vars = persisted_shell_git_vars
 
@@ -394,15 +406,43 @@ def parse_commit_contexts(
     inherited_git_args: Optional[list[str]] = None,
     inherited_git_env: Optional[list[str]] = None,
     inherited_shell_git_vars: Optional[list[str]] = None,
-    depth: int = 0,
-    include_adds: bool = False,
 ) -> list[CommitContext]:
     """Return every commit in the command, including those in inline shell commands and substitutions.
 
-    Environment changes reach the next segment only across `ENV_PERSISTING_CONTROL_TOKENS`. A commit that
-    follows a `git add` carries it in `staging_steps`, or a `selection_error` when the add cannot be replayed.
-    `include_adds` also returns each add as its own context, so an outer command can match it to a later commit.
-    Raises ParseError for syntax it cannot read and for nesting deeper than 4.
+    A commit that follows a `git add` carries it in `staging_steps`, or a `selection_error` when the add cannot be
+    replayed. Raises ParseError for syntax it cannot read and for nesting deeper than 4.
+    """
+    if inherited_git_env is None:
+        inherited_git_env = inherited_replay_env_from_process()
+    if inherited_shell_git_vars is None:
+        inherited_shell_git_vars = list(inherited_git_env)
+    contexts: list[CommitContext] = []
+    pending_adds: list[AddStep] = []
+    for step in _parse_commit_steps(command, inherited_git_args or [], inherited_git_env, inherited_shell_git_vars):
+        if isinstance(step, AddStep):
+            pending_adds.append(step)
+            continue
+        if pending_adds and "git_args" in step:
+            _attach_staging_steps(step, pending_adds)
+        contexts.append(step)
+    return contexts
+
+
+def _attach_staging_steps(context: CommitContext, adds: list[AddStep]) -> None:
+    if any(add.git_args != context["git_args"] or add.git_env != context["git_env"] for add in adds):
+        context.update(commit_selection_error("preceding git add uses a different repository or index context."))
+    elif not all(add.replayable for add in adds):
+        context.update(commit_selection_error("preceding git add has unsupported or dynamic arguments."))
+    else:
+        context["staging_steps"] = [add.pathspecs for add in adds]
+
+
+def _parse_commit_steps(
+    command: str, git_args: list[str], git_env: list[str], shell_git_vars: list[str], depth: int = 0
+) -> list[CommitContext | AddStep]:
+    """Return every commit and `git add` in `command`, in the order the shell runs them.
+
+    Environment changes reach the next segment only across `ENV_PERSISTING_CONTROL_TOKENS`.
     """
     # Cap recursion so pathological nesting can't hit Python's stack limit
     # and convert a ValueError into an uncaught RecursionError (which would
@@ -410,65 +450,38 @@ def parse_commit_contexts(
     if depth > 4:
         raise ParseError("command substitution nesting too deep")
 
-    contexts: list[CommitContext] = []
-    if inherited_git_env is None:
-        inherited_git_env = inherited_replay_env_from_process()
-    if inherited_shell_git_vars is None:
-        inherited_shell_git_vars = list(inherited_git_env)
+    steps: list[CommitContext | AddStep] = []
     try:
         sanitized_command, substitutions = replace_command_substitutions(command)
         tokens = tokenize(sanitized_command)
     except ValueError as exc:
         raise ParseError(str(exc)) from exc
 
-    def collect_contexts(found: list[CommitContext]) -> None:
-        for context in found:
-            if context.get("selection_mode") == "add":
-                pending_adds.append(context)
-                if include_adds:
-                    contexts.append(context)
-                continue
-            if pending_adds and not include_adds:
-                if any(
-                    step.get("git_args") != context.get("git_args") or step.get("git_env") != context.get("git_env")
-                    for step in pending_adds
-                ):
-                    context.update(
-                        commit_selection_error("preceding git add uses a different repository or index context.")
-                    )
-                elif any(step.get("selection_error") for step in pending_adds):
-                    context.update(commit_selection_error("preceding git add has unsupported or dynamic arguments."))
-                else:
-                    context["staging_steps"] = [step["pathspecs"] for step in pending_adds]
-            contexts.append(context)
-
-    pending_adds: list[CommitContext] = []
-    current_git_env = list(inherited_git_env or [])
-    current_shell_git_vars = list(inherited_shell_git_vars or [])
+    current_git_env = list(git_env)
+    current_shell_git_vars = list(shell_git_vars)
     used_placeholder_indexes: set[int] = set()
     for segment, separator in split_segments(tokens):
         segment_input_env = list(current_git_env)
         segment_input_shell_git_vars = list(current_shell_git_vars)
         for placeholder_index in extract_placeholder_indexes(segment):
             used_placeholder_indexes.add(placeholder_index)
-            collect_contexts(
-                parse_commit_contexts(
+            steps.extend(
+                _parse_commit_steps(
                     substitutions[placeholder_index],
-                    inherited_git_args=inherited_git_args,
-                    inherited_git_env=segment_input_env,
-                    inherited_shell_git_vars=segment_input_shell_git_vars,
-                    depth=depth + 1,
-                    include_adds=True,
+                    git_args,
+                    segment_input_env,
+                    segment_input_shell_git_vars,
+                    depth + 1,
                 )
             )
         segment_result = parse_commit_segment(
             segment,
-            list(inherited_git_args or []),
+            list(git_args),
             list(segment_input_env),
             list(segment_input_shell_git_vars),
             depth=depth,
         )
-        collect_contexts(segment_result.contexts)
+        steps.extend(segment_result.steps)
         if separator in ENV_PERSISTING_CONTROL_TOKENS:
             current_git_env = segment_result.persisted_git_env
             current_shell_git_vars = segment_result.persisted_shell_git_vars
@@ -479,22 +492,12 @@ def parse_commit_contexts(
     for placeholder_index, substitution in enumerate(substitutions):
         if placeholder_index in used_placeholder_indexes:
             continue
-        remaining_contexts = parse_commit_contexts(
-            substitution,
-            inherited_git_args=inherited_git_args,
-            inherited_git_env=inherited_git_env,
-            inherited_shell_git_vars=inherited_shell_git_vars,
-            depth=depth + 1,
-            include_adds=True,
-        )
-        if any(context.get("selection_mode") == "add" for context in remaining_contexts) and any(
-            context.get("selection_mode") != "add" for context in contexts
-        ):
-            contexts.append(
-                commit_selection_error("git add ordering in a heredoc expansion cannot be replayed safely.")
-            )
-        collect_contexts(remaining_contexts)
-    return contexts
+        remaining_steps = _parse_commit_steps(substitution, git_args, git_env, shell_git_vars, depth + 1)
+        adds_something = any(isinstance(step, AddStep) for step in remaining_steps)
+        if adds_something and any(not isinstance(step, AddStep) for step in steps):
+            steps.append(commit_selection_error("git add ordering in a heredoc expansion cannot be replayed safely."))
+        steps.extend(remaining_steps)
+    return steps
 
 
 def _apply_export(tokens: list[str], idx: int, replay_env: _ReplayEnvironment) -> int:
@@ -591,10 +594,10 @@ def _scan_git_globals(tokens: list[str], idx: int, git_args: list[str]) -> int:
     return idx
 
 
-def _parse_git_add(args: list[str]) -> CommitContext:
+def _parse_git_add(args: list[str], git_args: list[str], git_env: list[str]) -> AddStep:
     add_args: list[str] = []
     after_separator = False
-    error = False
+    replayable = True
     idx = 0
     while idx < len(args):
         arg = args[idx]
@@ -603,21 +606,15 @@ def _parse_git_add(args: list[str]) -> CommitContext:
             idx += redirection_tokens
             continue
         if COMMAND_SUBSTITUTION_PREFIX in arg or "$" in arg or "`" in arg:
-            error = True
+            replayable = False
         if arg == "--":
             after_separator = True
         elif not after_separator and arg.startswith("-"):
             if arg not in {"-A", "--all", "-u", "--update", "-f", "--force"}:
-                error = True
+                replayable = False
         add_args.append(arg)
         idx += 1
-    add_context: CommitContext = {
-        "selection_mode": "add",
-        "pathspecs": add_args,
-    }
-    if error:
-        add_context.update(commit_selection_error("unsupported git add arguments."))
-    return add_context
+    return AddStep(git_args, git_env, add_args, replayable)
 
 
 def parse_commit_segment(
@@ -661,9 +658,9 @@ def parse_commit_segment(
     git_args = normalized.repository_modifiers
     tokens = [executable, *normalized.arguments] if executable is not None else []
 
-    def finish(contexts: list[CommitContext]) -> CommitSegmentResult:
+    def finish(steps: list[CommitContext | AddStep]) -> CommitSegmentResult:
         return CommitSegmentResult(
-            contexts=contexts,
+            steps=steps,
             persisted_git_env=replay_env.exported_env if shell_env_persists else git_env[:],
             persisted_shell_git_vars=replay_env.shell_vars if shell_env_persists else shell_git_vars[:],
         )
@@ -690,13 +687,12 @@ def parse_commit_segment(
             if nested_command is None:
                 return finish([])
             return finish(
-                parse_commit_contexts(
+                _parse_commit_steps(
                     nested_command,
-                    inherited_git_args=git_args,
-                    inherited_git_env=replay_env.command_env,
-                    inherited_shell_git_vars=list(replay_env.command_env),
-                    depth=depth + 1,
-                    include_adds=True,
+                    git_args,
+                    replay_env.command_env,
+                    list(replay_env.command_env),
+                    depth + 1,
                 )
             )
 
@@ -711,13 +707,12 @@ def parse_commit_segment(
     if idx >= len(tokens):
         return finish([])
 
-    context: CommitContext = {"git_args": git_args, "git_env": replay_env.command_env}
     if tokens[idx] == "add":
-        context.update(_parse_git_add(tokens[idx + 1 :]))
-    elif tokens[idx] == "commit":
-        context.update(parse_commit_selection(tokens[idx + 1 :]))
-    else:
+        return finish([_parse_git_add(tokens[idx + 1 :], git_args, replay_env.command_env)])
+    if tokens[idx] != "commit":
         return finish([])
+    context: CommitContext = {"git_args": git_args, "git_env": replay_env.command_env}
+    context.update(parse_commit_selection(tokens[idx + 1 :]))
     return finish([context])
 
 

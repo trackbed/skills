@@ -353,12 +353,12 @@ class StructValueTest(unittest.TestCase):
             (
                 parser_commit.CommitSegmentResult,
                 {
-                    "contexts": [],
+                    "steps": [],
                     "persisted_git_env": ["GIT_EDITOR=true"],
                     "persisted_shell_git_vars": ["GIT_SEQUENCE_EDITOR=true"],
                 },
                 {
-                    "contexts": [object()],
+                    "steps": [object()],
                     "persisted_git_env": ["GIT_EDITOR=false"],
                     "persisted_shell_git_vars": ["GIT_SEQUENCE_EDITOR=false"],
                 },
@@ -377,7 +377,7 @@ class StructValueTest(unittest.TestCase):
         class OtherSegmentResult(parser_commit.CommitSegmentResult):
             __slots__ = ()
 
-        fields: dict[str, list[Any]] = {"contexts": [], "persisted_git_env": [], "persisted_shell_git_vars": []}
+        fields: dict[str, list[Any]] = {"steps": [], "persisted_git_env": [], "persisted_shell_git_vars": []}
         self.assertNotEqual(
             parser_commit.CommitSegmentResult(**fields),
             OtherSegmentResult(**fields),
@@ -387,10 +387,10 @@ class StructValueTest(unittest.TestCase):
         self.assertEqual(
             repr(
                 parser_commit.CommitSegmentResult(
-                    contexts=[], persisted_git_env=["GIT_DIR=.git"], persisted_shell_git_vars=[]
+                    steps=[], persisted_git_env=["GIT_DIR=.git"], persisted_shell_git_vars=[]
                 )
             ),
-            "CommitSegmentResult(contexts=[], persisted_git_env=['GIT_DIR=.git'], persisted_shell_git_vars=[])",
+            "CommitSegmentResult(steps=[], persisted_git_env=['GIT_DIR=.git'], persisted_shell_git_vars=[])",
         )
 
 
@@ -509,7 +509,7 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
         self.assertEqual(
             result,
             parser_commit.CommitSegmentResult(
-                contexts=[
+                steps=[
                     {
                         "git_args": ["-C", "worktree"],
                         "git_env": ["GIT_DIR=/tmp/repo"],
@@ -531,11 +531,10 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
         )
 
         self.assertEqual(git_args, ["--literal-pathspecs"])
-        self.assertEqual(
-            result.contexts[0]["git_args"],
-            ["--literal-pathspecs", "-C", "worktree"],
-        )
-        self.assertIsNot(result.contexts[0]["git_args"], git_args)
+        [commit] = result.steps
+        assert not isinstance(commit, parser_commit.AddStep)
+        self.assertEqual(commit["git_args"], ["--literal-pathspecs", "-C", "worktree"])
+        self.assertIsNot(commit["git_args"], git_args)
 
     def test_parse_commit_segment_preserves_content_selection(self) -> None:
         cases: list[tuple[str, list[str], dict[str, object]]] = [
@@ -650,7 +649,7 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
                 )
 
                 self.assertEqual(
-                    result.contexts,
+                    result.steps,
                     [{"git_args": [], "git_env": [], **expected_selection}],
                 )
 
@@ -680,7 +679,9 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
                     shell_git_vars=[],
                 )
 
-                self.assertIn("selection_error", result.contexts[0])
+                [commit] = result.steps
+                assert not isinstance(commit, parser_commit.AddStep)
+                self.assertIn("selection_error", commit)
 
     def test_parse_commit_segment_exposes_exported_replay_state(self) -> None:
         result = parser_commit.parse_commit_segment(
@@ -693,7 +694,7 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
         self.assertEqual(
             result,
             parser_commit.CommitSegmentResult(
-                contexts=[],
+                steps=[],
                 persisted_git_env=["GIT_DIR=/tmp/repo"],
                 persisted_shell_git_vars=["GIT_DIR=/tmp/repo"],
             ),
