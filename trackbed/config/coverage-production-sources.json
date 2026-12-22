@@ -544,6 +544,9 @@
     "trackbed/tests/python/test_external_links.py": [
       "trackbed/scripts/check-external-links.py"
     ],
+    "trackbed/tests/python/test_finished_reviews.py": [
+      "trackbed/skills/pr:github-review/scripts/save-prepared-review.py"
+    ],
     "trackbed/tests/python/test_git_command_parser.py": [
       "trackbed/hooks/lib/command_safety/*.py"
     ],

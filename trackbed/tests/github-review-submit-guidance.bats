@@ -324,12 +324,19 @@ for draft_state, expected in [
 for kwargs, expected in [
     ({"head": "b" * 40}, "not submitted — PR head moved"),
     ({"reviews": json.dumps([[{"id": 5, "state": "PENDING", "user": {"login": "reviewer"}}]])}, "not submitted — pending review already exists"),
+    ({"reviews": json.dumps([[{"id": 6, "state": "COMMENTED", "user": {"login": "reviewer"}, "commit_id": HEAD, "body": "A few questions inline\r\nabout the empty-list case. ", "html_url": "https://example.test/6"}]])}, "not submitted — this review was already posted (https://example.test/6)"),
     ({"draft_status": "PENDING — reviewed head is stale; do not submit", "draft_id": "77"}, "not submitted — draft review state is not confirmed; inspect GitHub"),
     ({"draft_status": "write outcome unknown — GitHub API request failed; inspect GitHub"}, "not submitted — draft review state is not confirmed; inspect GitHub"),
 ]:
     status, calls = run("Post the prepared review to PR 8683 as request changes", **kwargs)
     assert status == expected, (kwargs, status)
     assert writes(calls) == [], (kwargs, calls)
+
+# Another review of yours, or the same text on an older head or from someone else, does not block it.
+same = {"id": 6, "state": "COMMENTED", "user": {"login": "reviewer"}, "commit_id": HEAD, "body": "A few questions inline about the empty-list case."}
+for other in [{"body": "Something else."}, {"body": None}, {"commit_id": "b" * 40}, {"user": {"login": "peer"}}]:
+    status, calls = run("Post the prepared review to PR 8683 as request changes", reviews=json.dumps([[{**same, **other}]]))
+    assert status == "submitted — CHANGES_REQUESTED", (other, status)
 
 status, calls = run("Post the prepared review to PR 8683 as approve", state="COMMENTED")
 assert status == "unexpected state — inspect GitHub", status
@@ -441,15 +448,27 @@ PY
   assert_required_text "$PLUGIN_ROOT/docs/usage/pr-github-review.md" 'not personally reviewed'
 }
 
+@test "github review saves the finished review for the review queue after every report write" {
+  local skill="$PLUGIN_ROOT/skills/pr:github-review/SKILL.md"
+  assert_required_text "$skill" 'SAVE_PREPARED="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/save-prepared-review.py"'
+  assert_text_order "$skill" '**Ordering gate:**' '**Save it for the review queue.**'
+  assert_concepts "$skill" "Step 11" "after every Step 12 refresh" "Section 5" "references/draft-review.md"
+  assert_required_text "$DRAFT_REFERENCE" '| python3 "$SAVE_PREPARED" --root "$ORIG_ROOT" --report "$REPORT_PATH"'
+  assert_concepts "$DRAFT_REFERENCE" "Save the review" "never run it after" "submission attempt"
+  assert_concepts "$DRAFT_REFERENCE" "Fail closed" "DRAFT_REVIEW_STATUS=" "not created" "already posted"
+}
+
 @test "github review writes to GitHub from one script, and only through the disclosing route" {
-  run python3 - "$PLUGIN_ROOT/skills/pr:github-review" << 'PY'
+  run python3 - "$PLUGIN_ROOT/skills/pr:github-review" "$PLUGIN_ROOT/scripts/lib/github_review.py" << 'PY'
 import pathlib
 import re
 import sys
 
-root = pathlib.Path(sys.argv[1])
+root, library = map(pathlib.Path, sys.argv[1:])
 scripts = [path for path in (root / "scripts").iterdir() if path.is_file()]
-writers = [path.name for path in scripts if re.search(r"-X\W+POST", path.read_text())]
+assert [path.name for path in scripts if re.search(r"-X\W+POST", path.read_text())] == []
+assert len(re.findall(r"-X\W+POST", library.read_text())) == 1
+writers = [path.name for path in scripts if "submit_review" in path.read_text()]
 assert writers == ["post-auto-review.py"], writers
 auto = (root / "references/auto-mode.md").read_text()
 assert "gh api" not in auto and "gh pr" not in auto, "auto mode must post through the script"

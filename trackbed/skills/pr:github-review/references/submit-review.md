@@ -51,7 +51,7 @@ if [ -z "$SUBMIT_STATUS" ] && [ "$REVIEW_EVENT" != "APPROVE" ] && [ -z "$PREPARE
 fi
 ```
 
-Choose the request from the draft-review outcome. A pending review this run created and confirmed as current is submitted in place, keeping whatever inline comments it holds in GitHub now; Section 3 re-reads it first, because the report invites the user to edit or submit it in GitHub before confirming. Any other created or possibly created pending review blocks submission. Otherwise create one review that carries the eligible inline comments, the body, and the event together.
+Choose the request from the draft-review outcome. A pending review this run created and confirmed as current is submitted in place, keeping whatever inline comments it holds in GitHub now; Section 3 re-reads it first, because the report invites the user to edit or submit it in GitHub before confirming. Any other created or possibly created pending review blocks submission. A submitted review of yours on this head with the same body also blocks it: the review queue or an earlier run already posted this review, and a second one would repeat every comment. Give the user its URL; an approval or a change request can be added in GitHub. Otherwise create one review that carries the eligible inline comments, the body, and the event together.
 
 ```bash
 SUBMIT_IN_PLACE=false
@@ -72,6 +72,14 @@ if [ -z "$SUBMIT_STATUS" ]; then
     SUBMIT_STATUS="not submitted — pending-review response invalid"
   elif [ -n "$PENDING_REVIEW_IDS" ]; then
     SUBMIT_STATUS="not submitted — pending review already exists"
+  elif ! POSTED_REVIEW_URL=$(printf '%s' "$REVIEWS_JSON" \
+    | jq -r --arg self "$SELF" --arg head "$HEAD_OID" --arg body "$PREPARED_REVIEW_BODY" '
+      def text: gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+      first(.[][] | select($body != "" and .user.login == $self and .state != "PENDING" and .commit_id == $head
+        and ((.body // "") | text) == ($body | text)) | .html_url // "posted")'); then
+    SUBMIT_STATUS="not submitted — existing-review response invalid"
+  elif [ -n "$POSTED_REVIEW_URL" ]; then
+    SUBMIT_STATUS="not submitted — this review was already posted ($POSTED_REVIEW_URL)"
   elif ! SUBMIT_PAYLOAD_JSON=$(jq -cne --arg head "$HEAD_OID" --arg event "$REVIEW_EVENT" \
     --arg body "$PREPARED_REVIEW_BODY" --argjson comments "$DRAFT_REVIEW_COMMENTS_JSON" '
       select(all($comments[];

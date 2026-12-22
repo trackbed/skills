@@ -225,7 +225,7 @@ A caller-only validation mode instead reruns the applicable gates once when auth
 
 ## Your Review Queue
 
-`/trackbed:pr:review-queue` reports which Pull Requests wait on your review and where each one stands. Its table always lists the Pull Request's title and link, its author, the linked Linear issue, CI, how long it has waited, whether it looks ready for review, and your part. It only reads from GitHub; it never reviews, comments, re-runs jobs, or merges.
+`/trackbed:pr:review-queue` reports which Pull Requests wait on your review and where each one stands. Its table always lists the Pull Request's title and link, its author, the linked Linear issue, CI, how long it has waited, whether it looks ready for review, and your part. It posts to GitHub only when you pick [finished reviews to post](#posting-finished-reviews); it never approves, re-runs jobs, or merges.
 
 - **Waiting** counts from your latest review request, or from when a draft was marked ready after that request.
 - **Ready?** is an estimate from GitHub state, so you do not review code that is about to change.
@@ -258,9 +258,20 @@ In a local Conductor workspace whose agent has Conductor's workspace tools, the 
 - **Finding a workspace:** it matches a workspace whose branch is the Pull Request's branch, as when Conductor opens a workspace from a Pull Request, or whose name holds the reference, such as `acme/web#412`. It also searches the repository's chats once for a review command that was run with a Pull Request URL, which finds a review started in another workspace. A chat that only suggests the command does not count.
 - **Where the review stands:** running, waiting for your answer, stopped on an error, or idle with what it reached, such as the recommended verdict. A review older than the latest push or request is called out.
 - **Starting reviews:** the report ends with one offer to start `/trackbed:pr:github-review` for the Pull Requests that have no workspace, look ready, and have no pending review of yours. Nothing starts until you answer yes and name which. Each one gets its own new workspace named `Review OWNER/NAME#N`, which the next queue run finds.
-- **What a started review may do:** it only reports. It posts nothing to GitHub without asking you in its own workspace, because the queue never adds `--draft-review`.
+- **What a started review may do:** it only reports. It posts nothing to GitHub until you confirm, in its own workspace or in the queue chat, because the queue never adds `--draft-review`.
 
 The queue never messages, cancels, or archives a chat or a workspace. The [proposed decision](decisions/2026-11-21-review-queue-conductor-workspaces.md) records why it stays model-invocable.
+
+### Posting Finished Reviews
+
+When reviews of the queue's Pull Requests have finished, the report ends with an offer to post them. It shows each verdict, the number of comments, and the review text, and links the report.
+
+- **Picking:** reply "post all as comments", or name them, such as "post 412 and 415 as comments". A script reads the reply and refuses one that says anything more.
+- **Comments only:** every review is posted as a comment review, whatever its verdict. Approve or request changes in the review's own workspace.
+- **Skipped, with the reason:** an unfinished review, a head or target branch that changed since the review, a pending review of yours, and a head you already reviewed. The checks run at the offer and again before each post.
+- **Where it looks:** the worktrees of the current repository, where `/trackbed:pr:github-review` saves each finished review in the Git directory.
+
+The [proposed decision](decisions/2026-12-22-review-queue-posts-finished-reviews.md) records why the queue posts the reviews itself instead of passing your approval on.
 
 ## Reviewing Someone Else's Pull Request
 
@@ -299,6 +310,8 @@ Its only writes are:
 - **One pending review.** With confirmation or `--draft-review`, it creates one unsubmitted pending review containing only eligible inline comments.
 - **One review submission**, after you send a separate message such as `Post the prepared review to PR 8683 as request changes` (or `as comment`, `as approve`). A bundled checker refuses any other wording, and the skill takes the review event only from the checker.
 - **One automatic submission** with `--auto`, instead of the other two. It posts the eligible inline comments, and an approval if that is the verdict. The review and each comment say that an AI agent wrote them and that you have not personally reviewed them. It never submits a change request. See [Posting Without Asking](#posting-without-asking).
+
+`/trackbed:pr:review-queue` can also post the finished review as comments after you [pick it there](#posting-finished-reviews).
 
 It never replies to or resolves threads, dismisses reviews, edits PR metadata, pushes, or merges; it hands you the prepared text instead.
 
