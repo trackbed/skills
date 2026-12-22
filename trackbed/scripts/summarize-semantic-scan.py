@@ -14,10 +14,9 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TypedDict, cast
 
-Issue = dict[str, Any]
-IssueKey = tuple[str, str, Any]
+IssueKey = tuple[str, str, object]
 
 SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 MAX_LISTED = 100
@@ -35,30 +34,49 @@ MODEL_LOG_LINE = re.compile(
 ACCOUNT_TOKEN = re.compile(r"\b(?:sk|org|proj|user)-[A-Za-z0-9_*-]{6,}")
 
 
-def load_report(path: Path) -> dict[str, Any] | None:
+class Issue(TypedDict, total=False):
+    """The SkillSpector finding fields this summary reads. The report is untrusted, so readers narrow each value."""
+
+    id: object
+    severity: object
+    location: object
+    explanation: object
+    pattern: object
+    finding: object
+
+
+class Report(TypedDict, total=False):
+    """The SkillSpector report sections this summary reads, unchecked like the fields of `Issue`."""
+
+    metadata: object
+    components: object
+    issues: object
+
+
+def load_report(path: Path) -> Report | None:
     """Return the parsed report, or None when it is missing or unreadable."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
-    return data if isinstance(data, dict) else None
+    return cast(Report, data) if isinstance(data, dict) else None
 
 
-def report_issues(report: dict[str, Any] | None) -> list[Issue]:
+def report_issues(report: Report | None) -> list[Issue]:
     issues = (report or {}).get("issues")
     if not isinstance(issues, list):
         return []
-    return [issue for issue in issues if isinstance(issue, dict)]
+    return [cast(Issue, issue) for issue in issues if isinstance(issue, dict)]
 
 
-def scanned_files(report: dict[str, Any] | None) -> set[str]:
+def scanned_files(report: Report | None) -> set[str]:
     components = (report or {}).get("components")
     if not isinstance(components, list):
         return set()
     return {str(component.get("path")) for component in components if isinstance(component, dict)}
 
 
-def issue_location(issue: Issue) -> tuple[str, Any]:
+def issue_location(issue: Issue) -> tuple[str, object]:
     location = issue.get("location")
     if not isinstance(location, dict):
         return "", None

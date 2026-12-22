@@ -21,7 +21,7 @@ import sys
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import risk_patterns as patterns  # noqa: E402
@@ -41,13 +41,13 @@ from risk_classification import (  # noqa: E402
     load_policy,
     matches_any,
 )
-from risk_report import LEVELS, SCHEMA  # noqa: E402
+from risk_report import LEVELS, SCHEMA, RiskFile, RiskLevel, RiskReport, RiskSignal, RiskTotals  # noqa: E402
 
 MAX_EVIDENCE = 20
 ORIGIN_REFS = "refs/remotes/origin/"
 
 # id -> (level, discountable). references/signals.md documents every id.
-SIGNALS: dict[str, tuple[str, bool]] = {
+SIGNALS: dict[str, tuple[RiskLevel, bool]] = {
     "content:secret": ("high", False),
     "policy:changed": ("high", False),
     "policy:invalid": ("high", False),
@@ -117,7 +117,7 @@ class Signals:
     def add(self, signal_id: str, evidence: str) -> None:
         self._evidence[signal_id][evidence] = None
 
-    def to_json(self) -> list[dict[str, Any]]:
+    def to_json(self) -> list[RiskSignal]:
         return [
             {
                 "id": signal_id,
@@ -263,7 +263,7 @@ def apply_path_signals(changes: list[FileChange], policy: Policy, signals: Signa
                     signals.add(signal_id, path)
 
 
-def apply_shape_signals(changes: list[FileChange], signals: Signals) -> dict[str, Any]:
+def apply_shape_signals(changes: list[FileChange], signals: Signals) -> RiskTotals:
     code = [change for change in changes if change.kind == "code" and (change.is_source or not change.binary)]
     code_lines = sum(change.added + change.deleted for change in code)
     size_evidence = f"{code_lines} code lines in {len(code)} code files"
@@ -299,20 +299,20 @@ def apply_shape_signals(changes: list[FileChange], signals: Signals) -> dict[str
     }
 
 
-def file_record(change: FileChange) -> dict[str, Any]:
+def file_record(change: FileChange) -> RiskFile:
     # Unset markers are omitted so a report for a wide branch stays under host tool-output caps.
     record = asdict(change)
     for key in ("old_path", "binary", "submodule"):
         if not record[key]:
             del record[key]
-    return record
+    return cast(RiskFile, record)
 
 
-def highest(levels: list[str]) -> str:
+def highest(levels: list[RiskLevel]) -> RiskLevel:
     return max(levels, key=LEVELS.index, default="low")
 
 
-def build_report(root: str, merge_base: str, head: str, policy_ref: str | None = None) -> dict[str, Any]:
+def build_report(root: str, merge_base: str, head: str, policy_ref: str | None = None) -> RiskReport:
     if policy_ref is None:
         policy_ref, policy_rev = default_policy_revision(root)
     else:
