@@ -246,7 +246,7 @@ test-skill-usage:
 
 # Run only skill contract lint tests
 test-skill-contracts:
-	@bats tests/lint-skill-contracts.bats
+	@bats tests/lint-skill-contracts-*.bats
 
 # Run only skill review eval harness tests
 test-skill-review-eval:

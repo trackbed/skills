@@ -61,7 +61,7 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 | `check-skill-edit.sh` | The project Claude Code `PostToolUse` hook in `.claude/settings.json`, checking skill edits under `skills/` | `tests/check-skill-edit.bats` |
 | `convert-plugin.js` | Codex conversion entry point for `install-codex.sh`, the `setup` checkout instructions, and CI | `tests/convert-plugin.bats` |
 | `coverage-gate.py` | The `make coverage` targets, which check the coverage inventory and per-file floors | `tests/python/test_coverage_gate.py` |
-| `generate-component-reference.py` | Contributors regenerating `docs/component-catalog.json` after component changes | `tests/lint-skill-contracts.bats` |
+| `generate-component-reference.py` | Contributors regenerating `docs/component-catalog.json` after component changes | `tests/lint-skill-contracts-readme.bats` |
 | `generate-frontmatter-manifest.py` | `make skill-contracts`, contributors regenerating `docs/frontmatter-manifest.json` after frontmatter changes, and the converter when that manifest is missing or stale | `tests/python/test_component_metadata.py` |
 | `generate-protected-artifacts.py` | `make skill-contracts` and contributors updating protected patterns in `shared/workflow-artifacts/references/workflow-artifacts.json` | `tests/python/test_generate_protected_artifacts.py` |
 | `install-codex.sh` | Codex checkout installs and the installer CI workflow | `tests/convert-plugin.bats` |
@@ -71,7 +71,7 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 | `run-skillspector.sh` | `make skill-security`, `make skill-security-changed`, and the semantic variants | `tests/skillspector-runner.bats` |
 | `skill-eval-compare.js` | `make skill-eval-compare` | `tests/node/skill-eval-compare.test.js` |
 | `summarize-semantic-scan.py` | The semantic SkillSpector CI workflow | `tests/python/test_summarize_semantic_scan.py` |
-| `synced-contracts.yaml` | Data, not code: the contract registry read by `lint-skill-contracts.py` and the documentation site | `tests/lint-skill-contracts.bats` |
+| `synced-contracts.yaml` | Data, not code: the contract registry read by `lint-skill-contracts.py` and the documentation site | `tests/lint-skill-contracts-registry.bats` |
 
 ## Subfolders
 

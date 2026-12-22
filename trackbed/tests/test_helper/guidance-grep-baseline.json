@@ -25,7 +25,7 @@
   "finding-disputes-guidance.bats": 77,
   "finding-lifecycle-guidance.bats": 23,
   "forward-progress-guidance.bats": 31,
-  "github-review-guidance.bats": 1,
+  "github-review-reply-guidance.bats": 1,
   "harden-security-guidance.bats": 88,
   "interview-ui-guidance.bats": 64,
   "issue-and-plan-to-pr-guidance.bats": 1,

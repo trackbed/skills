@@ -272,16 +272,32 @@
         "trackbed/tests/pr-generate-description-guidance.bats"
       ],
       "trackbed/scripts/generate-component-reference.py": [
-        "trackbed/tests/lint-skill-contracts.bats"
+        "trackbed/tests/lint-skill-contracts-readme.bats",
+        "trackbed/tests/lint-skill-contracts-text.bats"
       ],
       "trackbed/scripts/lint_skill_contracts/checks/types.py": [
-        "trackbed/tests/lint-skill-contracts.bats"
+        "trackbed/tests/lint-skill-contracts-mechanical.bats",
+        "trackbed/tests/lint-skill-contracts-readme.bats",
+        "trackbed/tests/lint-skill-contracts-registry.bats",
+        "trackbed/tests/lint-skill-contracts-repository.bats",
+        "trackbed/tests/lint-skill-contracts-routing.bats",
+        "trackbed/tests/lint-skill-contracts-text.bats"
       ],
       "trackbed/scripts/lint_skill_contracts/io.py": [
-        "trackbed/tests/lint-skill-contracts.bats"
+        "trackbed/tests/lint-skill-contracts-mechanical.bats",
+        "trackbed/tests/lint-skill-contracts-readme.bats",
+        "trackbed/tests/lint-skill-contracts-registry.bats",
+        "trackbed/tests/lint-skill-contracts-repository.bats",
+        "trackbed/tests/lint-skill-contracts-routing.bats",
+        "trackbed/tests/lint-skill-contracts-text.bats"
       ],
       "trackbed/scripts/lint_skill_contracts/registry_types.py": [
-        "trackbed/tests/lint-skill-contracts.bats"
+        "trackbed/tests/lint-skill-contracts-mechanical.bats",
+        "trackbed/tests/lint-skill-contracts-readme.bats",
+        "trackbed/tests/lint-skill-contracts-registry.bats",
+        "trackbed/tests/lint-skill-contracts-repository.bats",
+        "trackbed/tests/lint-skill-contracts-routing.bats",
+        "trackbed/tests/lint-skill-contracts-text.bats"
       ],
       "trackbed/scripts/release.py": ["trackbed/tests/release.bats"],
       "trackbed/scripts/plan_archive.py": [
@@ -291,7 +307,7 @@
         "trackbed/tests/plan-to-pr-validation.bats"
       ],
       "trackbed/skills/pr:github-review/scripts/check-submit-confirmation.py": [
-        "trackbed/tests/github-review-guidance.bats"
+        "trackbed/tests/github-review-submit-guidance.bats"
       ],
       "trackbed/skills/pr:walkthrough/scripts/render_walkthrough.py": [
         "trackbed/tests/pr-walkthrough.bats"
@@ -528,16 +544,16 @@
         "trackbed/tests/adversarial-review-runner.bats"
       ],
       "trackbed/skills/pr:github-review/scripts/check-comment-anchors.sh": [
-        "trackbed/tests/github-review-guidance.bats"
+        "trackbed/tests/github-review-comments-guidance.bats"
       ],
       "trackbed/skills/pr:github-review/scripts/local-report.sh": [
-        "trackbed/tests/github-review-guidance.bats"
+        "trackbed/tests/github-review-rereview-guidance.bats"
       ],
       "trackbed/skills/pr:github-review-reply/scripts/check-fix-on-head.sh": [
-        "trackbed/tests/github-review-guidance.bats"
+        "trackbed/tests/github-review-reply-guidance.bats"
       ],
       "trackbed/skills/pr:github-review-reply/scripts/commit-and-push-fixes.sh": [
-        "trackbed/tests/github-review-guidance.bats"
+        "trackbed/tests/github-review-reply-guidance.bats"
       ],
       "trackbed/skills/pr:create/scripts/validate-branch-name.sh": [
         "trackbed/tests/pr-create-guidance.bats"
@@ -581,7 +597,7 @@
     }
   },
   "measured_suites": {
-    "trackbed/tests/lint-skill-contracts.bats": [
+    "trackbed/tests/lint-skill-contracts-repository.bats": [
       "trackbed/scripts/lint_skill_contracts/checks/epilogue.py",
       "trackbed/scripts/lint_skill_contracts/checks/hooks_json.py",
       "trackbed/scripts/lint_skill_contracts/checks/marker_manifest.py"
@@ -855,7 +871,7 @@
       "reason": "Passes the skill path as a changed-file input to the suite selector against the real inventory; does not read or execute the skill."
     },
     {
-      "suite": "trackbed/tests/lint-skill-contracts.bats",
+      "suite": "trackbed/tests/lint-skill-contracts-registry.bats",
       "skills": [
         "trackbed/skills/code:plan-to-pr/SKILL.md",
         "trackbed/skills/code:refactor-pass/SKILL.md",
