@@ -173,7 +173,7 @@ PY
 @test "github review reply never replies to comments hidden as spam or abuse" {
   run bash -c '
     set -e
-    pin "Never draft or post a reply to a comment hidden as \`spam\` or \`abuse\`" "$1"
+    assert_concepts "$1" "Build the Review Map" "never draft or post|do not draft or post" "spam" "abuse" "even with \`--all\`"
     pin "even with \`--all\`" "$1"
     pin "isMinimized" "$1"
     pin "minimizedReason" "$1"

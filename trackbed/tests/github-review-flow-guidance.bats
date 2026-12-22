@@ -196,15 +196,15 @@ PY
     pin "Defaults: \`CREATE_DRAFT_REVIEW=false\`" "$1"
     pin "## Step 11: Materialize the Markdown Report" "$1"
     pin "## Step 12: Offer or Create a Pending Draft Review" "$1"
-    pin "the report must have been successfully written, or fully presented inline, before showing the pending-review offer or running any GitHub mutation" "$1"
+    assert_concepts "$1" "Materialize the Markdown Report" "ordering gate" "successfully written" "before showing the pending-review offer|before offering the pending review" "any GitHub mutation" "do not offer or attempt|never offer or attempt"
     pin "not created — awaiting authorization" "$1"
     pin "not created — authorized; creation not attempted yet" "$1"
-    pin "clear the temporary pre-write sentinel with \`DRAFT_REVIEW_STATUS=\"\"\`" "$1"
+    assert_concepts "$1" "Offer or Create a Pending Draft Review" "pre-write sentinel" "DRAFT_REVIEW_STATUS=\"\"" "references/draft-review.md" "never enter them|do not enter them"
     pin "Draft comments are ready:" "$1"
     pin "$2" "$1"
-    pin "Silence or an ambiguous answer is not authorization" "$1"
+    assert_concepts "$1" "Offer or Create a Pending Draft Review" "silence" "ambiguous answer is not authorization|ambiguous answer is never authorization|ambiguous answer does not authorize"
     pin "If the user declines" "$1"
-    pin "never authorizes submitting the review" "$1"
+    assert_concepts "$1" "Parse Arguments" "--draft-review" "only that pending-review write|only the pending-review write" "never authorizes submitting|does not authorize submitting" "approving" "Step 14"
     pin "Never call the submit-review endpoint" "$1"
     python3 - "$1" <<'PY'
 import pathlib
@@ -259,7 +259,7 @@ PY
 
   run bash -c '
     pin "Sound like a person, not a report" "$1"
-    pin "give each anchored question its own \`Draft comment\` body" "$1"
+    assert_concepts "$1" "Draft findings" "Strengths" "never post|do not post" "anchored question" "own \`Draft comment\`"
     pin "Send only the prose bodies" "$1"
   ' _ "$COMMENT_REFERENCE"
 
@@ -363,13 +363,13 @@ PY
     pin "[--code-only] [--sequential] [--fresh]" "$1"
     pin -- "- \`--sequential\` → \`PARALLEL_REVIEWERS=false\`" "$1"
     pin -- "- \`--parallel\` → \`PARALLEL_REVIEWERS=true\`, the default." "$1"
-    pin "If both \`--sequential\` and \`--parallel\` are given, ask the user to pick one and stop." "$1"
+    assert_concepts "$1" "Parse Arguments" "both \`--sequential\` and \`--parallel\`|both \`--parallel\` and \`--sequential\`" "ask the user to pick|ask the user to choose" "stop"
     pin "\`CODE_ONLY=false\`, \`PARALLEL_REVIEWERS=true\`," "$1"
-    pin "When \`PARALLEL_REVIEWERS=true\` (the default), append \`--parallel\` to both invocations" "$1"
+    assert_concepts "$1" "Run the Reviews" "PARALLEL_REVIEWERS=true" "default" "\`--parallel\` to both" "With \`--sequential\`, omit|\`--sequential\` omits"
     pin "With \`--sequential\`, omit it" "$1"
     pin_absent "[--parallel]" "$1" || exit 1
     pin "[--code-only] [--sequential] [--fresh]" "$2"
-    pin "pass \`--sequential\` to run them one at a time" "$3"
+    assert_concepts "$3" "Linked Linear Issues" "in parallel" "--sequential" "one at a time"
   ' _ "$SKILL" "$README" "$REVIEW_GUIDE"
   [ "$status" -eq 0 ] || {
     echo "$output"

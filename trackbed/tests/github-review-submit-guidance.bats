@@ -34,15 +34,13 @@ PY
   run bash -c '
     set -e
     pin "include Blocking, Important, Suggestions / Nits, and Questions for the Author" "$1"
-    pin "Use Section 1 after the draft comments are humanized" "$1"
-    pin "Follow Sections 2–4 only after the user authorizes the write" "$1"
-    pin "exclude replies to existing threads" "$1"
-    pin "must name every proposed item omitted" "$1"
-    pin "compare the validated snapshot'\''s comment count with the selected eligible count" "$1"
+    assert_concepts "$1" "Creating one pending GitHub review" "after the draft comments are humanized|once the draft comments are humanized" "only after the user authorizes|only once the user authorizes" "unsubmitted" "does not authorize|never authorizes" "review submission"
+    assert_concepts "$1" "Select the proposed comments" "exclude replies to existing threads|leave out replies to existing threads" "cannot add" "separate manual action"
+    assert_concepts "$1" "Select the proposed comments" "every proposed item omitted|each proposed item omitted" "why" "never silently claim|do not claim"
+    assert_concepts "$1" "Build and validate the payload" "before posting" "comment count" "eligible count" "match exactly" "mismatch"
     pin "They must match exactly" "$1"
-    pin "Do not add a top-level review \`body\` to the pending review" "$1"
-    pin "is empty, do not offer or create a pending review" "$1"
-    pin "give each anchored question its own \`Draft comment\` body" "$2"
+    assert_concepts "$1" "Select the proposed comments" "do not add a top-level|never add a top-level" "DRAFT_REVIEW_COMMENTS\` is empty" "do not offer or create|never offer or create"
+    assert_concepts "$2" "Draft findings" "Strengths" "never post|do not post" "anchored question" "own \`Draft comment\`"
   ' _ "$DRAFT_REFERENCE" "$COMMENT_REFERENCE"
 
   [ "$status" -eq 0 ] || {
@@ -61,8 +59,8 @@ PY
 	    pin ".state == \"PENDING\"" "$1"
 	    pin "No second review was created" "$1"
 	    pin "if ! PREWRITE_HEAD_OID=" "$1"
-	    pin "skip the remaining creation steps and continue to the report" "$1"
-	    pin "Do not delete, replace, submit, or mutate an existing pending review" "$1"
+	    assert_concepts "$1" "Fail closed" "DRAFT_REVIEW_STATUS" "skip the remaining creation steps" "continue to the report" "preserve the completed findings|keep the completed findings"
+	    assert_concepts "$1" "Fail closed" "do not delete, replace|never delete, replace" "submit" "existing pending review"
 	  ' _ "$DRAFT_REFERENCE"
 
   [ "$status" -eq 0 ] || {

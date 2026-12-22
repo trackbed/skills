@@ -19,15 +19,13 @@ setup() {
 @test "github review draft comments name code outside their anchor" {
   run bash -c '
     set -e
-    pin "Make the comment stand on its own" "$1"
-    pin "name that code explicitly by file and symbol" "$1"
+    assert_concepts "$1" "Draft findings" "stand on its own|make sense on its own" "outside that view" "by file and symbol" "do not use \"this\"|never use \"this\""
     pin "Anchor where the fix belongs" "$1"
-    pin "run a cold-read check on each draft" "$1"
-    pin "explicit references to code outside the anchor" "$1"
-    pin "Identifiers and code references inside a body stay in that body" "$1"
-    pin "Do not send report metadata such as" "$1"
+    assert_concepts "$1" "Draft findings" "before finalizing" "cold-read" "each draft|every draft" "missing reference"
+    assert_concepts "$1" "Humanize safely" "accept humanized text only when|only accept humanized text when" "explicit references to code outside" "never swapped|not swapped" "vague pointer"
+    assert_concepts "$1" "Humanize safely" "only the prose bodies|nothing but the prose bodies" "do not send report metadata|never send report metadata" "identifiers and code references" "come back unchanged|return unchanged"
     pin_absent "Do not send file paths" "$1" || exit 1
-    pin "Name the code you actually read" "$1"
+    assert_concepts "$1" "Draft replies" "name the code you|say which code you" "actually read" "outdated" "file and symbol"
     pin "  - Refers to: " "$2"
     pin -- "- **Refers to** — " "$2"
     pin "standalone-context rules" "$3"
@@ -42,21 +40,18 @@ setup() {
 @test "github review draft comments state the problem before the ask" {
   run bash -c '
     set -e
-    pin "**Use the code'\''s and ticket'\''s words, not your own labels.**" "$1"
+    assert_concepts "$1" "Draft findings" "ticket" "not your own labels|never your own labels" "do not invent names|never invent names" "exact prop"
     pin "**Problem first, ask last.**" "$1"
-    pin "State the conclusion, not the evidence that leads to it, and use at most one code identifier" "$1"
-    pin "A reader who stops after that sentence should know what'\''s wrong." "$1"
-    pin "End with the ask as a question in its own paragraph." "$1"
+    assert_concepts "$1" "Draft findings" "one plain sentence" "not the evidence|never the evidence" "at most one code identifier|no more than one code identifier" "stops after that sentence" "end with the ask" "question" "own paragraph"
     pin "**Make the ask concrete.**" "$1"
     pin "**Short sentences, one concern.**" "$1"
-    pin "**First-line test:** read only the first sentence." "$1"
-    pin "**Fact cut:** for each fact, ask whether the author would miss it: do they need it to see the problem or act on it? If not, move it to \`Evidence\`." "$1"
-    pin "Facts the concern does not depend on belong in \`Evidence\` too" "$1"
+    assert_concepts "$1" "Draft findings" "first-line test" "only the first sentence|the first sentence alone" "rewrite"
+    assert_concepts "$1" "Draft findings" "fact cut" "each fact|every fact" "author would miss|author needs" "if not, move it to \`Evidence\`|otherwise move it to \`Evidence\`"
+    assert_concepts "$1" "Draft findings" "concern does not depend on|unrelated to the concern" "belong in \`Evidence\`|go in \`Evidence\`" "commit title"
     pin "### Worked examples" "$1"
-    pin "the problem sentence as its own first paragraph with its lead-in, if it has one" "$1"
-    pin "**Opener spread:** read the opening words of every draft in the review together." "$1"
-    pin "no lead-in may be added to a body that has none" "$1"
-    pin "Judge density, not length: reject text that adds a fact or claim" "$1"
+    assert_concepts "$1" "Humanize safely" "accept humanized text only when|only accept humanized text when" "problem sentence" "own first paragraph" "lead-in" "density, not length|density rather than length" "reject text that adds"
+    assert_concepts "$1" "Draft findings" "opener spread" "opening words" "every draft|all drafts" "more than two comments" "different lead-in"
+    assert_concepts "$1" "Humanize safely" "paragraph breaks" "must stay" "no lead-in may be added|never add a lead-in|do not add a lead-in" "has none"
     pin_absent "Lead with a question" "$1" || exit 1
     pin_absent "one to three sentences" "$1" || exit 1
     pin_absent "no added length" "$1" || exit 1
@@ -199,10 +194,7 @@ PY
   run bash -c '
     set -e
     pin "**Claim only what ran.**" "$1"
-    pin "make that change in a disposable checkout of \`HEAD_OID\`, run the affected specs, revert it, and word the claim to exactly what ran" "$1"
-    pin "only when it has no tracked changes and its \`HEAD\` is \`HEAD_OID\`" "$1"
-    pin "confirm \`git status\` shows no tracked changes" "$1"
-    pin "If neither can run the specs, do not claim the result" "$1"
+    assert_concepts "$1" "Draft findings" "make that change" "disposable checkout" "HEAD_OID" "revert" "exactly what ran" "only when it has no tracked changes|only if it has no tracked changes" "shows no tracked changes|is clean" "do not claim the result|never claim the result"
   ' _ "$COMMENT_REFERENCE"
 
   [ "$status" -eq 0 ] || {

@@ -14,7 +14,7 @@ setup() {
 
 @test "conversation fetch keeps its read-only boundary scoped to that operation" {
   run bash -c '
-    pin "All operations in this reference are reads" "$1"
+    assert_concepts "$1" "^Fetching and mapping" "all operations|every operation" "reads|read-only"
     pin_absent "this skill never posts" "$1"
   ' _ "$CONVERSATION_REFERENCE"
 
