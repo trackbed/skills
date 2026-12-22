@@ -147,11 +147,23 @@ parse_compose_port() {
   preferred_line=$(awk '
     {
       line = $0
+      sub(/(^|[[:space:]]+)#.*$/, "", line)
       stripped = line
       sub(/^[[:space:]]*/, "", stripped)
+      if (stripped == "") next
       indent = length(line) - length(stripped)
 
-      if (indent == 2 && stripped ~ /^[A-Za-z0-9_.-]+:[[:space:]]*$/) {
+      if (indent == 0) {
+        in_services = (stripped ~ /^services:[[:space:]]*$/)
+        service_indent = 0
+        preferred = 0
+        next
+      }
+      if (!in_services) next
+      # The first key under "services:" sets the indentation of service names.
+      if (!service_indent) service_indent = indent
+
+      if (indent == service_indent) {
         service = stripped
         sub(/:.*/, "", service)
         preferred = (service ~ /^(web|app|frontend|front-end|client|server|ui)$/)

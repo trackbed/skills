@@ -902,3 +902,30 @@ unknown|3000
 procfile|5432
 MATRIX
 }
+
+@test "resolve-port finds a browser-facing docker-compose service despite indentation and comments" {
+  cat > "$WORK_DIR/docker-compose.yml" << 'YAML'
+services:
+    db: # database
+        ports:
+            - "5432:5432"
+    web: # app
+        ports:
+            - "4173:3000"
+YAML
+  run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type next
+  [ "$status" -eq 0 ]
+  [ "$output" = "4173" ]
+
+  cat > "$WORK_DIR/docker-compose.yml" << 'YAML'
+services:
+  web:
+    build: .
+  db: # database
+    ports:
+      - "5432:5432"
+YAML
+  run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type next
+  [ "$status" -eq 0 ]
+  [ "$output" = "3000" ]
+}
