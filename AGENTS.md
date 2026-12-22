@@ -4,7 +4,7 @@ Edit shipped components in the canonical plugin source under `trackbed/`. Instal
 
 ## Context Map
 
-- **ALWAYS** read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, authoring conventions, and verification. Use the [code map](trackbed/docs/code-map.md) to find source files and focused tests.
+- **ALWAYS** read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, authoring conventions, and verification. Use the [code map](trackbed/docs/code-map.md) to find where to start reading and which checks an area needs besides its test suites.
 - **ALWAYS** read the [architecture guide](trackbed/docs/architecture.md) before changing subsystem boundaries or runtime flow, and the [portability guide](trackbed/docs/agent-portability.md) before changing converter, hook, MCP, or host-adapter behavior.
 - **ALWAYS** consult the [decision index](trackbed/docs/decisions/README.md) before revisiting a settled decision.
 - **PREFER** the [component catalog](trackbed/docs/component-catalog.json) when looking up a shipped skill, agent, or hook. Repository-only maintenance skills live in [.agents/skills/](.agents/skills/) and are listed in [Local Repository Maintenance](README.md#local-repository-maintenance).

@@ -83,7 +83,7 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 | `lib/` | Runtime: shell, Python, and Node helpers that other scripts source or import | [README](lib/README.md) |
 | `lint_skill_contracts/` | Maintainer: the skill-contract linter package | [README](lint_skill_contracts/README.md) |
 | `schemas/` | Maintainer: the contract schema in `skill-contracts.json`, loaded for the converter by `skill-contracts.js` and read by the linter | none |
-| `siw-issue-reservation/` | Runtime: POSIX shell modules sourced by `siw-issue-reservation.sh` | [Code map](../docs/code-map.md#source-to-test-map) |
+| `siw-issue-reservation/` | Runtime: POSIX shell modules sourced by `siw-issue-reservation.sh` | [Code map](../docs/code-map.md#where-to-start) |
 
 The reservation helper loads `siw-issue-reservation/inputs.sh` for validation and owner tokens, `siw-issue-reservation/hashes.sh` for SHA-256, `siw-issue-reservation/claims.sh` for ownership and locks, and `siw-issue-reservation/reservations.sh` for issue IDs. It uses `siw-issue-reservation/publication-state.sh` for state and baselines and `siw-issue-reservation/receipts.sh` for publication evidence.
 
@@ -96,4 +96,4 @@ Name a command with hyphens, such as `pr-watch.py`, and a module that other Pyth
 3. In shipped JavaScript, require only Node core modules and files inside the plugin: the converted plugin installs no npm dependencies.
 4. `make lint` type-checks every JavaScript file and applies the type-aware ESLint rules in [`eslint.config.mjs`](../eslint.config.mjs). Do not add a new file to the `exclude` list in [`jsconfig.json`](../jsconfig.json); that list is for browser assets, which have their own type-check pass, and eval fixtures.
 
-Then add a row to the matching table above and to the [code map](../docs/code-map.md), and name the `${CLAUDE_PLUGIN_ROOT}/scripts/...` path in the body of every `SKILL.md` that runs it.
+Then add a row to the matching table above, and name the `${CLAUDE_PLUGIN_ROOT}/scripts/...` path in the body of every `SKILL.md` that runs it. Check that `make -C trackbed suites-for FILE=<path>` lists the script's suites, and follow the [selection rules](../docs/development.md#running-tests) when one is missing. The [code map](../docs/code-map.md#where-to-start) needs a row only when the script opens a new area or needs a check that is not a test suite.
