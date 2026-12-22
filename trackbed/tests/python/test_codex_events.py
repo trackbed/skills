@@ -144,7 +144,8 @@ SHAPES = {"paginated": PAGINATED, "legacy": LEGACY, "mixed": MIXED}
 
 def normalize(records: list[dict[str, Any]]) -> list[CodexPrompt | CodexAction]:
     normalizer = CodexNormalizer()
-    return [*(found for entry in records for found in normalizer.feed(entry)), *normalizer.finish()]
+    found = [found for entry in records for found in normalizer.feed(entry)]
+    return found + normalizer.finish()
 
 
 def actions(records: list[dict[str, Any]]) -> list[tuple[str, str, str]]:
