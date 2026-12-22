@@ -40,12 +40,16 @@ from queue_common import (  # noqa: E402
     SLUG_RE,
     CheckState,
     QueueError,
+    RunLookupError,
     UsageError,
     current_repository,
     github_login,
     graphql,
+    pr_number,
+    pr_slug,
     read_ci,
     search,
+    stack_parent,
     superseded_runs,
 )
 
@@ -55,7 +59,6 @@ from json_values import (  # noqa: E402
     JsonObject,
     JsonShapeError,
     as_object,
-    list_value,
     object_value,
     string_list_field,
     string_value,
@@ -212,18 +215,22 @@ class AuthorSnapshot(TypedDict):
     warnings: list[str]
 
 
+def pr_slug(node: JsonObject) -> str:
+    slug = string_value(object_value(node.get("repository"), "repository").get("nameWithOwner"), "nameWithOwner")
+    if not SLUG_RE.fullmatch(slug):
+        raise JsonShapeError("nameWithOwner is not an OWNER/NAME repository")
+    return slug
+
+
 def pr_number(node: JsonObject) -> int:
-    number = node.get("number")
-    if not isinstance(number, int):
-        raise QueueError("could not parse the Pull Request number")
-    return number
+    return int_value(node.get("number"), "Pull Request number")
 
 
 def open_threads(node: JsonObject, slug: str) -> dict[str, int]:
     """Count the unresolved threads that still need a reply from the author."""
     page = node.get("reviewThreads")
     if not isinstance(page, dict):
-        raise QueueError(f"could not parse the review threads of {slug}#{node['number']}")
+        raise QueueError(f"could not parse the review threads of {slug}#{pr_number(node)}")
     threads = read_review_threads(slug, pr_number(node), timeout=NETWORK_TIMEOUT, error=QueueError, first_page=page)
     author = login(node)
     counts = {"ai": 0, "human": 0}
@@ -232,26 +239,6 @@ def open_threads(node: JsonObject, slug: str) -> dict[str, int]:
         if kind in counts:
             counts[kind] += 1
     return counts
-
-
-def stacked_on(node: JsonObject, slug: str, default_branch: str | None) -> int | None:
-    """The open Pull Request in the same repository whose head branch is this one's base.
-
-    As in the reviewer view, a base that is the default branch or that branch protection or a ruleset covers is a
-    long-lived branch, such as develop under a release Pull Request, not a stack.
-    """
-    if node.get("baseRefName") == default_branch:
-        return None
-    base = object_value(node.get("baseRef") or {}, "baseRef")
-    if base.get("refUpdateRule") or object_value(base.get("rules") or {}, "rules").get("totalCount"):
-        return None
-    associated = object_value(base.get("associatedPullRequests") or {}, "associatedPullRequests")
-    nodes = associated.get("nodes")
-    for item in list_value([] if nodes is None else nodes, "associatedPullRequests.nodes"):
-        other = as_object(item)
-        if object_value(other.get("headRepository") or {}, "headRepository").get("nameWithOwner") == slug:
-            return pr_number(other)
-    return None
 
 
 def classify(node: JsonObject, ci: CheckState, threads: dict[str, int]) -> str:
@@ -465,8 +452,12 @@ def report(
     node: JsonObject, slug: str, default_branch: str | None, worktrees: Worktrees, warnings: list[str]
 ) -> AuthorQueueRow:
     """Build one Pull Request's row, reading its remaining review threads and workflow runs from GitHub."""
-    replaced = superseded_runs(node, slug, warnings)
-    rollup = read_ci(node, slug, replaced or (), warnings)
+    replaced: set[int] | None = None
+    try:
+        replaced = superseded_runs(node, slug)
+    except RunLookupError as error:
+        warnings.append(f"{error}; superseded checks still count")
+    rollup = read_ci(node, slug, replaced or (), warnings, cancelled_is_failure=True)
     ci: CiSummary = {
         "state": rollup.state,
         "failing": sorted({str(check.get("name") or check.get("context")) for check in rollup.failing}),
@@ -475,10 +466,11 @@ def report(
     }
     threads = open_threads(node, slug)
     state = classify(node, rollup.state, threads)
-    base_pr = stacked_on(node, slug, default_branch)
+    parent = stack_parent(node, slug, default_branch)
+    base_pr = None if parent is None else pr_number(parent)
     worktree = worktrees.eligibility(slug, node, base_pr)
     return {
-        "pr": f"{slug}#{node['number']}",
+        "pr": f"{slug}#{pr_number(node)}",
         "url": node.get("url"),
         "title": node.get("title"),
         "state": state,
@@ -500,6 +492,16 @@ def pr_key(ref: str) -> tuple[str, int]:
     """Sort `OWNER/NAME#N` by repository, then by number, so #9 comes before #10."""
     slug, number = ref.rsplit("#", 1)
     return slug, int(number)
+
+
+def search_prs(query: str, warnings: list[str]) -> list[JsonObject]:
+    """The Pull Requests a search found. An incomplete answer is a warning, because the rest still helps the author."""
+    found = search(query, SEARCH_FRAGMENT, page_size=SEARCH_PAGE_SIZE, limit=SEARCH_LIMIT)
+    if found.problem:
+        warnings.append(found.problem)
+    if found.total > len(found.prs):
+        warnings.append(f"only the first {len(found.prs)} of {found.total} results read for: {query}")
+    return found.prs
 
 
 def snapshot(scope: str | None, all_repos: bool, since: str | None) -> AuthorSnapshot:
@@ -527,23 +529,8 @@ def snapshot(scope: str | None, all_repos: bool, since: str | None) -> AuthorSna
             f"cannot find the current directory's GitHub repository ({why}); no local worktree was inspected"
         )
     qualifier = f" repo:{scope}" if scope else ""
-    found = search(
-        f"is:pr is:open archived:false author:@me{qualifier}",
-        SEARCH_FRAGMENT,
-        warnings,
-        page_size=SEARCH_PAGE_SIZE,
-        limit=SEARCH_LIMIT,
-    )
-    refs = sorted(
-        {
-            (
-                string_value(object_value(node.get("repository"), "repository").get("nameWithOwner"), "nameWithOwner"),
-                pr_number(node),
-            )
-            for node in found
-            if node.get("state") == "OPEN"
-        }
-    )
+    found = search_prs(f"is:pr is:open archived:false author:@me{qualifier}", warnings)
+    refs = sorted({(pr_slug(node), pr_number(node)) for node in found if node.get("state") == "OPEN"})
     nodes = read_prs(refs)
     unknown = [ref for ref, (node, _) in nodes.items() if node.get("mergeStateStatus") == "UNKNOWN"]
     if unknown:
@@ -560,17 +547,10 @@ def snapshot(scope: str | None, all_repos: bool, since: str | None) -> AuthorSna
     )
     closed: list[ClosedPullRequest] = []
     if since:
-        for node in search(
-            f"is:pr is:closed author:@me closed:>={since}{qualifier}",
-            SEARCH_FRAGMENT,
-            warnings,
-            page_size=SEARCH_PAGE_SIZE,
-            limit=SEARCH_LIMIT,
-        ):
-            slug = object_value(node.get("repository"), "repository")["nameWithOwner"]
+        for node in search_prs(f"is:pr is:closed author:@me closed:>={since}{qualifier}", warnings):
             closed.append(
                 {
-                    "pr": f"{slug}#{node['number']}",
+                    "pr": f"{pr_slug(node)}#{pr_number(node)}",
                     "url": node.get("url"),
                     "title": node.get("title"),
                     "state": node.get("state"),

@@ -38,7 +38,7 @@ The top level:
 | `localRepository` | The GitHub repository of the current directory, or null. Only its worktrees are inspected. |
 | `prs` | One entry per open Pull Request you authored, in report order (below). |
 | `closed` | With `--since`: your Pull Requests that closed since then, each with `pr`, `url`, `title`, `state` (`MERGED` or `CLOSED`), and `at`. Empty without it. |
-| `warnings` | Searches capped at 1,000 results, Pull Requests with more than 100 checks, workflow runs that could not be listed, and a current repository, local worktrees, or protected branches that could not be read. |
+| `warnings` | Searches capped at 1,000 results or answered incompletely, Pull Requests with more than 100 checks or with unreadable ones, workflow runs that could not be listed, and a current repository, local worktrees, or protected branches that could not be read. |
 
 Each entry of `prs`:
 

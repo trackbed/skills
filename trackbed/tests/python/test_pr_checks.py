@@ -64,10 +64,11 @@ def watcher_state(checks: list[dict[str, Any]]) -> str:
 
 
 def queue_state(checks: list[dict[str, Any]]) -> str:
-    pr, warnings = pull_request(checks), []
+    pr = pull_request(checks)
+    warnings: list[str] = []
     with mock.patch.object(queue_common, "gh_json", return_value={"workflow_runs": [rest_run(c) for c in checks]}):
-        replaced = queue_common.superseded_runs(pr, "acme/widgets", warnings)
-    state: str = queue_common.read_ci(pr, "acme/widgets", replaced, warnings).state
+        replaced = queue_common.superseded_runs(pr, "acme/widgets")
+    state: str = queue_common.read_ci(pr, "acme/widgets", replaced, warnings, cancelled_is_failure=True).state
     assert not warnings, warnings
     return state
 

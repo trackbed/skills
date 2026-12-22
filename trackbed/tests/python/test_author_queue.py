@@ -566,24 +566,33 @@ class StateTests(QueueCase):
         row = self.only(pr_node(1, checks=[]))
         self.assertEqual((row["state"], row["ci"]["state"]), ("ready", "none"))
 
-    def test_an_object_in_place_of_check_nodes_is_ignored(self) -> None:
+    def test_check_nodes_that_are_not_a_list_return_a_json_error(self) -> None:
+        for nodes in (42, "", {"unexpected": None}):
+            with self.subTest(nodes=nodes):
+                self.setUp()
+                node = pr_node(1)
+                node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"] = nodes
+                self.host.add(node)
+
+                code, document = self.invoke()
+
+                self.assertEqual((code, document["status"]), (1, "error"))
+                self.assertIn(f"{REPO}#1", document["message"])
+                self.assertIn("contexts.nodes", document["message"])
+
+    def test_an_unreadable_check_row_takes_the_state_of_the_rollup(self) -> None:
+        self.host.runs[HEAD] = []
         node = pr_node(1)
-        node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"] = {"unexpected": None}
-
-        row = self.only(node)
-
-        self.assertEqual((row["state"], row["ci"]["state"]), ("ready", "none"))
-
-    def test_a_non_iterable_check_connection_returns_a_json_error(self) -> None:
-        node = pr_node(1)
-        node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"] = 42
+        set_checks(node, [check("test", "SUCCESS")])
+        rollup = node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
+        rollup["contexts"] = {"totalCount": 2, "nodes": [*rollup["contexts"]["nodes"], None]}
+        rollup["state"] = "FAILURE"
         self.host.add(node)
 
-        code, document = self.invoke()
+        document = self.snapshot()
 
-        self.assertEqual((code, document["status"]), (1, "error"))
-        self.assertIn(f"{REPO}#1", document["message"])
-        self.assertIn("contexts.nodes", document["message"])
+        self.assertEqual(document["prs"][0]["state"], "ci-failing")
+        self.assertEqual(document["warnings"], [f"could not read 1 of 2 checks for {REPO}#1"])
 
     def test_an_answered_bot_thread_does_not_count(self) -> None:
         reply = comment(ME, "2026-04-01T11:00:00Z")
@@ -983,7 +992,19 @@ class ScopeTests(QueueCase):
 
         self.assertEqual([row["pr"] for row in document["prs"]], [f"{REPO}#1"])
         self.assertEqual([row["pr"] for row in document["closed"]], [f"{REPO}#8"])
+        self.assertTrue(any("missing continuation cursor" in warning for warning in document["warnings"]))
         self.assertTrue(any("only the first 1 of 2 results read" in warning for warning in document["warnings"]))
+
+    def test_an_unreadable_search_row_is_warned_about(self) -> None:
+        self.host.add(pr_node(1))
+        page = self.host.search(f"is:pr is:open archived:false author:@me repo:{REPO}")
+        page["data"]["search"]["nodes"].append(None)
+
+        with mock.patch.object(self.host, "search", return_value=page):
+            document = self.snapshot()
+
+        self.assertEqual([row["pr"] for row in document["prs"]], [f"{REPO}#1"])
+        self.assertTrue(any("unreadable Pull Request" in warning for warning in document["warnings"]))
 
     def test_repeated_search_cursor_keeps_the_partial_snapshot(self) -> None:
         self.host.add(pr_node(1))

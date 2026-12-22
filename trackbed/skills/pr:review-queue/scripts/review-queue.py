@@ -23,6 +23,7 @@ from queue_common import (  # noqa: E402
     CheckState,
     CiRollup,
     QueueError,
+    RunLookupError,
     UsageError,
     check_name,
     current_repository,
@@ -30,6 +31,7 @@ from queue_common import (  # noqa: E402
     graphql,
     read_ci,
     search,
+    stack_parent,
     superseded_runs,
     workflow_run_id,
 )
@@ -40,6 +42,7 @@ from review_queries import (  # noqa: E402
     PR_FRAGMENT,
     PR_QUERY,
     REQUIRED_QUERY,
+    AssociatedPullRequest,
     PullRequestNode,
     RequiredChecksData,
     Review,
@@ -362,17 +365,11 @@ def wait_fields(pr: PullRequestNode, requested: bool, me: str, now: datetime) ->
 
 def stack_base(pr: PullRequestNode, default_branch: str | None) -> StackBase | None:
     """The open Pull Request this one is stacked on; a default or protected base branch is not a stack."""
-    base = pr.get("baseRef") or {}
-    if (
-        pr.get("baseRefName") == default_branch
-        or base.get("refUpdateRule") is not None
-        or ((base.get("rules") or {}).get("totalCount") or 0) > 0
-    ):
+    parent = stack_parent(pr, pr_slug(pr), default_branch)
+    if parent is None:
         return None
-    for candidate in present((base.get("associatedPullRequests") or {}).get("nodes")):
-        if (candidate.get("headRepository") or {}).get("nameWithOwner") == pr_slug(pr):
-            return {"number": candidate["number"], "url": candidate["url"], "draft": candidate["isDraft"]}
-    return None
+    base_pr = cast(AssociatedPullRequest, parent)
+    return {"number": base_pr["number"], "url": base_pr["url"], "draft": base_pr["isDraft"]}
 
 
 def ci_fields(ci: CiRollup) -> CiFields:
@@ -492,7 +489,7 @@ def summarize(pr: PullRequestNode, me: str, now: datetime, replaced: Collection[
     base_pr = stack_base(pr, default_branch)
     heads = present((pr.get("commits") or {}).get("nodes"))
     commit = (heads[0].get("commit") if heads else None) or {}
-    ci = read_ci(pr, pr_slug(pr), replaced, warnings, reviewer=True)
+    ci = read_ci(pr, pr_slug(pr), replaced, warnings, cancelled_is_failure=False)
     url = pr["url"]
     return {
         "pr": pr_ref(pr),
@@ -527,6 +524,35 @@ def summarize(pr: PullRequestNode, me: str, now: datetime, replaced: Collection[
     }
 
 
+def summarize_all(
+    prs: Sequence[PullRequestNode],
+    me: str,
+    now: datetime,
+    by_head: Mapping[tuple[str, str], Collection[int]],
+    warnings: list[str],
+) -> list[QueueRow]:
+    """Every Pull Request's row; one that GitHub returned in an unexpected shape fails the run by name."""
+    rows = []
+    for pr in prs:
+        try:
+            rows.append(summarize(pr, me, now, by_head.get((pr_slug(pr), pr["headRefOid"]), ()), warnings))
+        except KeyError as error:
+            raise QueueError(f"could not parse {pr_ref(pr)}: {error} is missing") from error
+        except (TypeError, ValueError) as error:
+            raise QueueError(f"could not parse {pr_ref(pr)}: {error}") from error
+    return rows
+
+
+def search_prs(query: str, me: str, warnings: list[str]) -> list[PullRequestNode]:
+    """The Pull Requests a search found. A queue that silently lacks a request is worse than none, so gaps fail."""
+    found = search(query, PR_FRAGMENT, page_size=SEARCH_PAGE, limit=SEARCH_LIMIT, variables={"me": me})
+    if found.total > SEARCH_LIMIT:
+        warnings.append(f"only the first {SEARCH_LIMIT} of {found.total} results for: {query}")
+    if found.problem:
+        raise QueueError(found.problem)
+    return [cast(PullRequestNode, pr) for pr in found.prs]
+
+
 def snapshot(
     repo: str | None, all_repos: bool, since: str | None, refs: list[str], warnings: list[str]
 ) -> QueueSnapshot:
@@ -556,16 +582,8 @@ def snapshot(
 
     by_url: dict[str, PullRequestNode] = {}
     for query in queries:
-        for candidate in search(
-            query + scope,
-            PR_FRAGMENT,
-            warnings,
-            page_size=SEARCH_PAGE,
-            limit=SEARCH_LIMIT,
-            reviewer=me,
-        ):
-            url = string_value(candidate.get("url"), "Pull Request URL")
-            by_url.setdefault(url, cast(PullRequestNode, candidate))
+        for candidate in search_prs(query + scope, me, warnings):
+            by_url.setdefault(string_value(candidate.get("url"), "Pull Request URL"), candidate)
     for ref in refs:
         if (resolved := read_ref(ref, me, warnings)) is not None:
             by_url.setdefault(resolved["url"], resolved)
@@ -576,12 +594,17 @@ def snapshot(
         if pr["state"] != "OPEN":
             continue
         slug = pr_slug(pr)
-        if (replaced := superseded_runs(pr, slug, warnings, reviewer=True)) is not None:
+        try:
+            replaced = superseded_runs(pr, slug)
+        except RunLookupError as error:
+            warnings.append(str(error))
+            continue
+        if replaced is not None:
             by_head[(slug, pr["headRefOid"])] = replaced
     return {
         "checkedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "me": me,
-        "prs": [summarize(pr, me, now, by_head.get((pr_slug(pr), pr["headRefOid"]), ()), warnings) for pr in ordered],
+        "prs": summarize_all(ordered, me, now, by_head, warnings),
     }
 
 

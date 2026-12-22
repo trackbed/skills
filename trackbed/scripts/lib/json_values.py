@@ -51,6 +51,20 @@ def string_value(value: object, field: str) -> str:
     return value
 
 
+def int_value(value: object, field: str) -> int:
+    """Require an integer value."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise JsonShapeError(f"{field} is not an integer")
+    return value
+
+
+def bool_value(value: object, field: str) -> bool:
+    """Require a boolean value."""
+    if not isinstance(value, bool):
+        raise JsonShapeError(f"{field} is not a boolean")
+    return value
+
+
 def string_field(obj: JsonObject, key: str, default: str = "") -> str:
     """Read an optional checked string field."""
     if key not in obj:
