@@ -449,22 +449,10 @@ test("a changes page hands back the changes to undo, not the ones to keep", () =
   );
   // A changes page that names no labels still offers Keep and Revert, so its
   // buttons and its prompt agree on what a dismissal means.
-  assert.deepEqual(runtime.decisionLabels("changes", undefined, ""), {
-    acceptLabel: "Keep",
-    dismissLabel: "Revert",
-  });
-  assert.deepEqual(runtime.decisionLabels("findings", undefined, undefined), {
-    acceptLabel: "Accept",
-    dismissLabel: "Dismiss",
-  });
-  assert.deepEqual(runtime.decisionLabels("plan", "Run", "Skip"), {
-    acceptLabel: "Run",
-    dismissLabel: "Skip",
-  });
   assert.ok(
     runtime
       .buildPrompt(
-        { ...changes, acceptLabel: "Accept", dismissLabel: "Dismiss" },
+        { ...changes, ...runtime.decisionLabels("changes", undefined, "") },
         entries,
         { "COPY-001": { decision: "dismiss", note: "" } },
         "",
@@ -477,6 +465,44 @@ test("a changes page hands back the changes to undo, not the ones to keep", () =
       .buildPrompt({ ...changes, shape: "findings" }, entries, {}, "")
       .includes("No changes were accepted."),
   );
+});
+
+test("a page's verbs name its buttons, its decided entries, and its counts", () => {
+  const builtIn = {
+    acceptLabel: "Accept",
+    dismissLabel: "Dismiss",
+    acceptedLabel: "Accepted",
+    dismissedLabel: "Dismissed",
+    acceptedPhrase: "accepted",
+    dismissedPhrase: "dismissed",
+  };
+  const run = {
+    acceptLabel: "Run",
+    acceptedLabel: "Run",
+    acceptedPhrase: "to run",
+  };
+  const skip = {
+    dismissLabel: "Skip",
+    dismissedLabel: "Skip",
+    dismissedPhrase: "to skip",
+  };
+  assert.deepEqual(runtime.decisionLabels("findings"), builtIn);
+  assert.deepEqual(runtime.decisionLabels("plan", "Run", "Skip"), {
+    ...run,
+    ...skip,
+  });
+  assert.deepEqual(runtime.decisionLabels("plan", "Run", ""), {
+    ...builtIn,
+    ...run,
+  });
+  assert.deepEqual(runtime.decisionLabels("changes"), {
+    acceptLabel: "Keep",
+    dismissLabel: "Revert",
+    acceptedLabel: "Keep",
+    dismissedLabel: "Revert",
+    acceptedPhrase: "to keep",
+    dismissedPhrase: "to revert",
+  });
 });
 
 test("the prompt calls entries what the page calls them", () => {
@@ -644,6 +670,34 @@ test("blocked storage keeps decisions and notes for this visit", () => {
   assert.equal(page.state.decisions.a.note, "keep");
   page.decide("a", "dismiss");
   assert.equal(page.setNote("a", "ignored"), false);
+  assert.deepEqual(page.state.decisions, {});
+});
+
+test("a refused save is reported until a later save succeeds", () => {
+  const storage = fakeStorage();
+  /** @type {ReturnType<typeof fakeStorage> | null} */
+  let available = storage;
+  const page = runtime.createTriage("key", () => available);
+  assert.equal(page.saved, true, "nothing has been lost before the first save");
+  page.decide("a", "accept");
+  assert.equal(page.saved, true);
+
+  available = null;
+  page.setNote("a", "blocked");
+  assert.equal(page.saved, false, "the browser blocks storage");
+
+  available = storage;
+  page.setNote("a", "kept");
+  assert.equal(page.saved, true);
+
+  available = {
+    ...storage,
+    setItem: () => {
+      throw new Error("QuotaExceededError");
+    },
+  };
+  page.clear();
+  assert.equal(page.saved, false, "the browser refuses the write");
   assert.deepEqual(page.state.decisions, {});
 });
 

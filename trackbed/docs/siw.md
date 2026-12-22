@@ -163,7 +163,7 @@ After a clean transfer:
 
 ## Cleanup
 
-`/trackbed:workflow:cleanup-artifacts --siw` is deliberately separate from transfer because deletion has a different permission boundary. It is a direct-user-only mode: it never runs with `--auto`, and model-invoked cleanup never selects it. It scopes cleanup to `siw/` and is the only mode that offers the log, open-issues overview, issue directory, QA intake directory, discovery brief, and spec-strengthening plan for deletion. It uses recoverable deletion when available, inventories the exact target set, and requires confirmation for permanent specification files.
+`/trackbed:workflow:cleanup-artifacts --siw` is deliberately separate from transfer because deletion has a different permission boundary. It is a direct-user-only mode: it never runs with `--auto`, and model-invoked cleanup never selects it. It scopes cleanup to `siw/` and is the only mode that offers the log, open-issues overview, issue directory, QA intake directory, discovery brief, and spec-strengthening plan for deletion. It uses recoverable deletion when available, inventories the exact target set, and requires confirmation for permanent specification files. It also clears the lock and ID reservations that issue publication keeps in `siw/`. If a workflow still holds that lock, cleanup asks you separately before it abandons the publication, and keeps every file if you decline.
 
 When retiring a successfully transferred run, use it only after:
 

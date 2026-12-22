@@ -25,7 +25,7 @@ When it exits non-zero, stop and show its message. It refuses a stack that branc
 
 The JSON measures each layer as GitHub shows it, against its parent layer's head:
 
-- **Per layer:** `pr`, `title`, `head`, `draft`, `review_decision`, `checks` (`failing`, `pending`, `passing`, or `none`, from the latest run of each check), `needs_restack`, `commits`, `files`, `added` and `deleted` lines by group, `database_files`, and `extended_by` (the later layers that change this layer's production or database files).
+- **Per layer:** `pr`, `title`, `head`, `draft`, `review_decision`, `checks` (`failing`, `pending`, `passing`, or `none`, judged by the newest run of each check; a skipped run replaces nothing), `needs_restack`, `commits`, `files`, `added` and `deleted` lines by group, `database_files`, and `extended_by` (the later layers that change this layer's production or database files).
 - **Groups:** `production` (source files that are not tests), `tests`, `database` (migrations and schema files), `generated` (lockfiles, and paths the trunk's `.github/pr-risk.json` lists as generated), and `other` (documentation, data, configuration, fixtures, and snapshots).
 - **Stack-wide:** `totals`; `hot_files`, the files two or more layers change, with `end_lines` at the top of the stack, `created_in_stack`, and `churn` (lines a later layer deleted from a file the stack created); and `database`, with `trunk_added_since_base`, `number_collisions`, and `out_of_order`.
 

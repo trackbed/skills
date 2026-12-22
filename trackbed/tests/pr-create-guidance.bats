@@ -101,6 +101,7 @@ file_mode() {
     pr-create-deferred-upstream-contract \
     pr-create-absence-lease-contract \
     pr-create-origin-push-url-helper \
+    push-endpoint-helper \
     pr-create-push-failure-rollback \
     pr-create-remote-absence-contract \
     pr-create-preflight-helper \
@@ -670,6 +671,7 @@ file_mode() {
   assert_required_contracts_registered \
     pr-create-existing-remote-orchestration \
     pr-create-clean-worktree-helper \
+    hidden-edits-helper \
     pr-create-existing-remote-classification \
     pr-create-existing-remote-publication
 
@@ -808,6 +810,22 @@ file_mode() {
   run bash -c 'cd "$1" && PATH="$2:$PATH" "$3"' _ "$repo" "$fake_bin" "$verifier"
   [ "$status" -ne 0 ]
   [[ "$output" == *"Could not inspect the working tree"* ]] || false
+}
+
+@test "pr-create clean-worktree verifier fails closed when hidden paths cannot be compared" {
+  verifier="$BATS_TEST_DIRNAME/../skills/pr:create/scripts/verify-clean-worktree.sh"
+  repo="$BATS_TEST_TMPDIR/repo"
+  fake_bin="$BATS_TEST_TMPDIR/fake-bin"
+  real_git=$(command -v git)
+
+  init_empty_test_git_repo "$repo"
+  mkdir -p "$fake_bin"
+  printf '#!/bin/sh\ncase " $* " in *" ls-files "*) exit 73 ;; esac\nexec "%s" "$@"\n' "$real_git" > "$fake_bin/git"
+  chmod +x "$fake_bin/git"
+
+  run bash -c 'cd "$1" && PATH="$2:$PATH" "$3" --allow-visible' _ "$repo" "$fake_bin" "$verifier"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Could not compare hidden tracked paths with the index"* ]] || false
 }
 
 @test "pr-create guidance contracts are registered and files are wired" {

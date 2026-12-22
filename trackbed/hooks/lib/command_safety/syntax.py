@@ -1,8 +1,7 @@
 """Shell syntax primitives shared by every parser mode.
 
-Bottom of the package dependency order: nothing here imports another
-command_safety module, so the command-prefix normalizer, the tokenizer, and
-both policy modes can depend on it without a cycle.
+Imports only `quoting` from this package, so the command-prefix normalizer, the
+tokenizer, and both policy modes can depend on it without a cycle.
 """
 
 from __future__ import annotations
@@ -11,6 +10,8 @@ import os
 import re
 import shlex
 from typing import Optional
+
+from .quoting import ANSI_C_QUOTE, WORD_SEPARATORS, CommandStructure, expands, read_shell_unit
 
 CONTROL_TOKENS = {";", ";;", "&&", "||", "|", "|&", "&"}
 NON_KEYWORD_TIME_SENTINEL = "\0trackbed-non-keyword-time\0"
@@ -151,58 +152,39 @@ def _quote_ansi_c_fragment(value: str) -> str:
 def _expand_ansi_c_quoted_strings(command: str) -> str:
     """Replace unquoted $'...' forms with equivalent shlex-safe strings."""
     expanded: list[str] = []
-    idx = 0
+    ansi_start = 0
     quote: Optional[str] = None
+    idx = 0
     while idx < len(command):
-        char = command[idx]
+        end, next_quote = read_shell_unit(command, idx, quote)
+        if next_quote == ANSI_C_QUOTE:
+            if quote is None:
+                ansi_start = end
+        elif quote == ANSI_C_QUOTE:
+            expanded.append(_quote_ansi_c_fragment(_decode_ansi_c_string(command[ansi_start:idx])))
+        else:
+            expanded.append(command[idx:end])
+        idx, quote = end, next_quote
 
-        if quote == "'":
-            expanded.append(char)
-            if char == "'":
-                quote = None
-            idx += 1
-            continue
-
-        if quote == '"':
-            expanded.append(char)
-            if char == "\\" and idx + 1 < len(command):
-                expanded.append(command[idx + 1])
-                idx += 2
-                continue
-            if char == '"':
-                quote = None
-            idx += 1
-            continue
-
-        if command.startswith("$'", idx):
-            value: list[str] = []
-            end = idx + 2
-            while end < len(command):
-                if command[end] == "\\" and end + 1 < len(command):
-                    value.extend((command[end], command[end + 1]))
-                    end += 2
-                    continue
-                if command[end] == "'":
-                    break
-                value.append(command[end])
-                end += 1
-            if end >= len(command):
-                raise ValueError("Unterminated ANSI-C quoted string.")
-            decoded = _decode_ansi_c_string("".join(value))
-            expanded.append(_quote_ansi_c_fragment(decoded))
-            idx = end + 1
-            continue
-
-        expanded.append(char)
-        if char in {"'", '"'}:
-            quote = char
-        elif char == "\\" and idx + 1 < len(command):
-            expanded.append(command[idx + 1])
-            idx += 2
-            continue
-        idx += 1
-
+    if quote == ANSI_C_QUOTE:
+        raise ValueError("Unterminated ANSI-C quoted string.")
     return "".join(expanded)
+
+
+def _read_expansion(command: str, idx: int, quote: Optional[str]) -> Optional[tuple[str, int]]:
+    """Return the expansion starting at `idx`, without its shell comments, and the index after it."""
+    if not expands(quote):
+        return None
+    if command.startswith("$(", idx):
+        inner, end = read_dollar_substitution(command, idx)
+        return f"$({inner})", end
+    if command.startswith("${", idx):
+        end = read_parameter_expansion(command, idx)
+        return command[idx:end], end
+    if command[idx] == "`":
+        inner, end = read_backtick_substitution(command, idx)
+        return f"`{inner}`", end
+    return None
 
 
 def read_parameter_expansion(command: str, start: int) -> int:
@@ -210,32 +192,19 @@ def read_parameter_expansion(command: str, start: int) -> int:
     idx = start + 2
     quote: Optional[str] = None
     while idx < len(command):
-        char = command[idx]
-        if char == "\\" and quote != "'":
-            idx += 2
+        expansion = _read_expansion(command, idx, quote)
+        if expansion is not None:
+            idx = expansion[1]
             continue
-        if quote not in {"'", "ansi"} and command.startswith("$(", idx):
-            _, idx = read_dollar_substitution(command, idx)
-            continue
-        if quote not in {"'", "ansi"} and command.startswith("${", idx):
-            idx = read_parameter_expansion(command, idx)
-            continue
-        if quote not in {"'", "ansi"} and char == "`":
-            _, idx = read_backtick_substitution(command, idx)
-            continue
-        if quote is not None:
-            if char == ("'" if quote == "ansi" else quote):
-                quote = None
-        elif command.startswith("$'", idx):
-            quote = "ansi"
-            idx += 2
-            continue
-        elif char in {"'", '"'}:
-            quote = char
-        elif char == "}":
+        if quote is None and command[idx] == "}":
             return idx + 1
-        idx += 1
+        idx, quote = read_shell_unit(command, idx, quote)
     raise ValueError("Unterminated shell parameter expansion.")
+
+
+def _comment_end(command: str, idx: int) -> int:
+    end = command.find("\n", idx)
+    return len(command) if end == -1 else end
 
 
 def strip_shell_comments(command: str) -> str:
@@ -245,49 +214,21 @@ def strip_shell_comments(command: str) -> str:
     word_start = True
     idx = 0
     while idx < len(command):
-        char = command[idx]
-        if char == "\\" and quote != "'":
-            result.append(command[idx : idx + 2])
-            if command[idx + 1 : idx + 2] != "\n":
-                word_start = False
-            idx += 2
+        if quote is None and word_start and command[idx] == "#":
+            idx = _comment_end(command, idx)
             continue
-        if command.startswith("${", idx) and quote not in {"'", "ansi"}:
-            end = read_parameter_expansion(command, idx)
-            result.append(command[idx:end])
-            idx = end
+        expansion = _read_expansion(command, idx, quote)
+        if expansion is not None:
+            text, idx = expansion
+            result.append(text)
             word_start = False
             continue
-        if command.startswith("$(", idx) and quote not in {"'", "ansi"}:
-            inner, idx = read_dollar_substitution(command, idx)
-            result.append("$(" + inner + ")")
-            word_start = False
-            continue
-        if char == "`" and quote not in {"'", "ansi"}:
-            inner, idx = read_backtick_substitution(command, idx)
-            result.append("`" + inner + "`")
-            word_start = False
-            continue
-        if quote is not None:
-            if char == ("'" if quote == "ansi" else quote):
-                quote = None
-        elif char == "#" and word_start:
-            end = command.find("\n", idx)
-            idx = len(command) if end == -1 else end
-            continue
-        elif command.startswith("$'", idx):
-            result.append("$'")
-            quote = "ansi"
-            word_start = False
-            idx += 2
-            continue
-        elif char in {"'", '"'}:
-            quote = char
-            word_start = False
-        else:
-            word_start = char in " \t\r\n;&|()<>"
-        result.append(char)
-        idx += 1
+        end, next_quote = read_shell_unit(command, idx, quote)
+        unit = command[idx:end]
+        result.append(unit)
+        if unit != "\\\n":
+            word_start = quote is None and next_quote is None and unit in WORD_SEPARATORS
+        idx, quote = end, next_quote
     return "".join(result)
 
 
@@ -298,71 +239,29 @@ def read_dollar_substitution(command: str, start: int) -> tuple[str, int]:
     command. Raises ValueError when no `)` closes the substitution.
     """
     inner: list[str] = []
-    depth = 1
+    structure = CommandStructure()
+    quote: Optional[str] = None
     idx = start + 2
-    in_single = False
-    in_double = False
-    escaped = False
-    word_start = True
 
     while idx < len(command):
-        char = command[idx]
-
-        if escaped:
-            inner.append(char)
-            if char != "\n":
-                word_start = False
-            escaped = False
-            idx += 1
+        if quote is None and structure.at_word_start and command[idx] == "#":
+            idx = _comment_end(command, idx)
             continue
-
-        if char == "\\" and not in_single:
-            inner.append(char)
-            escaped = True
-            idx += 1
+        expansion = _read_expansion(command, idx, quote)
+        if expansion is not None:
+            text, idx = expansion
+            inner.append(text)
+            structure.extend_word(text)
             continue
-
-        if char == "'" and not in_double:
-            word_start = False
-            in_single = not in_single
-            inner.append(char)
-            idx += 1
-            continue
-
-        if char == '"' and not in_single:
-            word_start = False
-            in_double = not in_double
-            inner.append(char)
-            idx += 1
-            continue
-
-        if not in_single and not in_double and command.startswith("$" + "(", idx):
-            nested_inner, idx = read_dollar_substitution(command, idx)
-            inner.append("$" + "(" + nested_inner + ")")
-            word_start = False
-            continue
-
-        if not in_single and command.startswith("${", idx):
-            end = read_parameter_expansion(command, idx)
-            inner.append(command[idx:end])
-            idx = end
-            word_start = False
-            continue
-
-        if not in_single and not in_double and char == "#" and word_start:
-            end = command.find("\n", idx)
-            idx = len(command) if end == -1 else end
-            continue
-
-        if not in_single and not in_double and char == ")":
-            depth -= 1
-            if depth == 0:
-                return "".join(inner), idx + 1
-
-        inner.append(char)
-        if not in_single and not in_double:
-            word_start = char in " \t\r\n;&|()<>"
-        idx += 1
+        end, next_quote = read_shell_unit(command, idx, quote)
+        unit = command[idx:end]
+        if quote is None and next_quote is None and len(unit) == 1:
+            if not structure.feed(unit):
+                return "".join(inner), end
+        elif unit != "\\\n":
+            structure.extend_word(unit)
+        inner.append(unit)
+        idx, quote = end, next_quote
 
     raise ValueError("Unterminated command substitution.")
 
@@ -400,9 +299,13 @@ def read_backtick_substitution(command: str, start: int) -> tuple[str, int]:
     raise ValueError("Unterminated backtick command substitution.")
 
 
+def unescape_backtick_body(inner: str, quote: Optional[str] = None) -> str:
+    """Remove the backslash level the shell strips before it runs a backtick substitution."""
+    return re.sub(r'\\([$`\\"])' if quote == '"' else r"\\([$`\\])", r"\1", inner)
+
+
 def _extract_body_substitutions(line: str) -> list[str]:
-    # Collect $(...) / `...` contents from an unquoted heredoc body line.
-    # Mirrors the bash extract_body_substitutions helper.
+    # Collect $(...) / `...` contents from unquoted heredoc body text.
     subs: list[str] = []
     idx = 0
     length = len(line)
@@ -414,7 +317,7 @@ def _extract_body_substitutions(line: str) -> list[str]:
             continue
         if ch == chr(96):
             inner, idx = read_backtick_substitution(line, idx)
-            subs.append(inner)
+            subs.append(unescape_backtick_body(inner))
             continue
         idx += 1
     return subs
@@ -535,7 +438,7 @@ def normalize_shell_tokens(tokens: list[str]) -> list[str]:
 
 
 def _tokenize_heredoc_prefix(line: str) -> list[str]:
-    lexer = shlex.shlex(line, posix=True, punctuation_chars="()|&;")
+    lexer = shlex.shlex(_expand_ansi_c_quoted_strings(line), posix=True, punctuation_chars="()|&;")
     lexer.whitespace_split = True
     lexer.commenters = ""
     return normalize_shell_tokens(list(lexer))

@@ -23,7 +23,9 @@ Specification files come from the `siw-spec-files` entry: expand `siw/*.md`, the
 
 For `siw/issues/` and `siw/qa-intake/`, accept a `.gitkeep` placeholder alongside entries that match the directory's `expected_contents` glob.
 
-If both lists are empty, report `No SIW workflow files found in this directory.` and stop.
+After the same symlink and containment check, also record `found_publication_state`: every `siw/.issue-publication.*` file and `siw/.issue-id-reservations/`. The issue-reservation helper owns these paths, so never delete them or pass them to `trash`; Step 4 retires them through the helper.
+
+If both lists and `found_publication_state` are empty, report `No SIW workflow files found in this directory.` and stop.
 
 ## Step 2 override: uncommitted SIW changes
 
@@ -52,15 +54,23 @@ options:
     description: "Cancel and keep all files"
 ```
 
+When `found_publication_state` is not empty, add `Also clear the issue-publication state.` to both deletion descriptions. When it is the only thing found, offer only "Clear issue-publication state" and "Abort".
+
 Omit "All SIW files" when `found_permanent` is empty. Permanent files are kept unless the user selects "All SIW files". On "Abort", stop without deleting.
 
-## Step 4: delete
+## Step 4: retire publication state, then delete
 
-Follow `SKILL.md` Step 4 for the confirmed set, including the explicit confirmation after the permanent-deletion warning when `trash` is missing. Directories have no fallback without `trash`; skip and report them.
+First get every confirmation `SKILL.md` Step 4 asks for, including the explicit one after the permanent-deletion warning when `trash` is missing. Then, before deleting anything, run `sh {reservation-helper} retire siw` from the directory that contains `siw/`. It deletes only the helper's own files.
+
+- Exit `0`: continue.
+- An error that says `publication is held by another writer`: nothing was removed. Another workflow may still be publishing issues. Show the reserved issue IDs from the message and the modification time of `siw/.issue-publication.lock`, and say that abandoning the publication drops those reservations and makes that workflow's next step fail. Ask with the host's question tool: "Abandon that publication and continue" or "Stop and keep all files". The Step 3 answer does not cover this choice. Only when the user picks the first option, run `sh {reservation-helper} retire siw <lock-id>` with the lock ID from the message. If that is refused as held, the lock changed after the user answered: ask again about the new one.
+- Any other error, or no clear answer: stop, keep every file, and report the message. Never remove the lock another way.
+
+After it succeeds, follow `SKILL.md` Step 4 for the confirmed set. Directories have no fallback without `trash`; skip and report them.
 
 ## Step 5 additions: empty `siw/` and report
 
-After verification, if `siw/` exists, is a real non-symlink directory, and is empty, remove it with the non-recursive `rmdir siw` and record that it was removed. Leave it in place when anything remains, such as kept specifications or skipped directories.
+After verification, if `siw/` exists, is a real non-symlink directory, and is empty, remove it with the non-recursive `rmdir siw` and record that it was removed. Leave it in place when anything remains, such as kept specifications or skipped directories, and name what remains.
 
 Report:
 
@@ -75,6 +85,8 @@ Failed to delete:
 
 Skipped:
 {each skipped path with reason; omit section if empty}
+
+{If publication state was found: Issue-publication state cleared{, abandoning a held publication as you confirmed}.}
 
 {If using trash: Files moved to Trash and can be restored if needed.}
 {If siw/ was removed: siw/ directory removed.}

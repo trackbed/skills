@@ -611,9 +611,20 @@ test("only empty downstream agent stages may be skipped, with explicit evidence"
     /must start with `Skipped:`/,
   );
   f.ok("finish", "--job", "relevance", "--status", "skipped", "--output", skip);
-  f.finish("slop-meta");
-  for (const id of ["previous-context", "aggregation", "final-check"])
-    f.finish(id);
+  assert.match(
+    f.command("start", "--job", "slop-meta", "--agent-id", "deslop-1").stderr,
+    /skip it too/,
+  );
+  assert.equal(f.ledger().jobs["slop-meta"].status, "pending");
+  f.ok("finish", "--job", "slop-meta", "--status", "skipped", "--output", skip);
+});
+
+test("sealing rejects an older record that ran slop-meta after a skipped relevance stage", (t) => {
+  const f = fixture(t);
+  f.complete();
+  const ledger = f.ledger();
+  ledger.jobs.relevance.status = "skipped";
+  f.database("UPDATE run SET ledger = ?", JSON.stringify(ledger));
   f.draft();
   fs.appendFileSync(f.report, "Relevance validation: skipped (no findings)\n");
   assert.match(f.command("seal", "--report", f.report).stderr, /skip it too/);

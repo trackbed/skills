@@ -98,43 +98,7 @@ valid_branch() {
 }
 
 resolve_push_url() {
-  local output push_url url_after_scheme url_authority url_scheme url_userinfo
-  local -a push_urls=()
-  if ! output=$(git remote get-url --push --all -- origin 2> /dev/null); then
-    die "Remote 'origin' must have one readable push URL before batch rebasing."
-  fi
-  while IFS= read -r push_url; do
-    [ -n "$push_url" ] || continue
-    push_urls+=("$push_url")
-  done <<< "$output"
-  [ "${#push_urls[@]}" -eq 1 ] \
-    || die "Remote 'origin' must resolve to exactly one push URL before batch rebasing."
-  ORIGIN_PUSH_URL=${push_urls[0]}
-  case "$ORIGIN_PUSH_URL" in
-    *://*)
-      url_after_scheme=${ORIGIN_PUSH_URL#*://}
-      url_authority=${url_after_scheme%%/*}
-      url_scheme=${ORIGIN_PUSH_URL%%://*}
-      url_userinfo=""
-      case "$url_authority" in *@*) url_userinfo=${url_authority%@*} ;; esac
-      case "$url_scheme" in
-        [Hh][Tt][Tt][Pp] | [Hh][Tt][Tt][Pp][Ss] | [Ss][Ss][Hh] | [Gg][Ii][Tt] | [Ff][Ii][Ll][Ee] | \
-          [Ff][Tt][Pp] | [Ff][Tt][Pp][Ss] | [Gg][Ii][Tt]+[Ss][Ss][Hh] | [Ss][Ss][Hh]+[Gg][Ii][Tt]) ;;
-        *) die "Remote 'origin' push URL uses an unsupported transport before batch rebasing." ;;
-      esac
-      case "$url_scheme" in
-        [Hh][Tt][Tt][Pp] | [Hh][Tt][Tt][Pp][Ss])
-          [ -z "$url_userinfo" ] \
-            || die "Remote 'origin' push URL must not contain inline HTTP credentials before batch rebasing."
-          ;;
-      esac
-      if [[ "$url_userinfo" == *:* ]] || [[ "$url_after_scheme" == *\?* ]] || [[ "$url_after_scheme" == *\#* ]]; then
-        die "Remote 'origin' push URL contains credential-bearing data before batch rebasing."
-      fi
-      ;;
-    *::*) die "Remote 'origin' push URL must not use executable remote-helper syntax before batch rebasing." ;;
-  esac
-  [ -n "$ORIGIN_PUSH_URL" ] || die "Remote 'origin' push URL is empty before batch rebasing."
+  ORIGIN_PUSH_URL=$(python3 "$SCRIPT_LIB/push_endpoint.py" --strict origin) || die "Stop before batch rebasing."
   [[ "$ORIGIN_PUSH_URL" != *[[:cntrl:]]* ]] \
     || die "The origin push URL contains control characters and cannot be represented safely in the plan."
 }
@@ -253,73 +217,6 @@ clean_status() {
   git -C "$1" status --porcelain --untracked-files=all --ignore-submodules=none 2> /dev/null
 }
 
-# Returns 0 for clean hidden tracked paths, 1 when content differs, and 2
-# when the hidden-path inventory cannot be inspected. Git status hides
-# assume-unchanged and materialized skip-worktree edits, so compare those paths
-# through a temporary index with the hiding flags cleared.
-hidden_tracked_status() {
-  local worktree="$1" tracked_file hidden_file index_path temp_index entry flag path hidden_status
-  local -a hidden_paths=()
-  tracked_file=$(mktemp "${TMPDIR:-/tmp}/batch-rebase-tracked.XXXXXX") || return 2
-  hidden_file=$(mktemp "${TMPDIR:-/tmp}/batch-rebase-hidden.XXXXXX") || {
-    rm -f "$tracked_file"
-    return 2
-  }
-  temp_index=""
-  cleanup_hidden() {
-    rm -f "$tracked_file" "$hidden_file"
-    [ -z "$temp_index" ] || rm -f "$temp_index"
-  }
-  if ! git -C "$worktree" ls-files -v -z > "$tracked_file"; then
-    cleanup_hidden
-    return 2
-  fi
-  while IFS= read -r -d '' entry; do
-    flag=${entry:0:1}
-    path=${entry:2}
-    case "$flag" in
-      h) printf '%s\0' "$path" >> "$hidden_file" ;;
-      S | s)
-        if [ -e "$worktree/$path" ] || [ -L "$worktree/$path" ]; then
-          printf '%s\0' "$path" >> "$hidden_file"
-        fi
-        ;;
-    esac
-  done < "$tracked_file"
-  if [ ! -s "$hidden_file" ]; then
-    cleanup_hidden
-    return 0
-  fi
-  index_path=$(git -C "$worktree" rev-parse --path-format=absolute --git-path index 2> /dev/null) || {
-    cleanup_hidden
-    return 2
-  }
-  temp_index=$(mktemp "$(dirname "$index_path")/batch-rebase-index.XXXXXX") || {
-    cleanup_hidden
-    return 2
-  }
-  if ! cp -- "$index_path" "$temp_index" \
-    || ! GIT_INDEX_FILE="$temp_index" git -C "$worktree" update-index --no-assume-unchanged -z --stdin < "$hidden_file" \
-    || ! GIT_INDEX_FILE="$temp_index" git -C "$worktree" update-index --no-skip-worktree -z --stdin < "$hidden_file"; then
-    cleanup_hidden
-    return 2
-  fi
-  while IFS= read -r -d '' path; do
-    hidden_paths+=("$path")
-  done < "$hidden_file"
-  set +e
-  GIT_INDEX_FILE="$temp_index" git -C "$worktree" diff-files --quiet --no-ext-diff \
-    --ignore-submodules=none -- "${hidden_paths[@]}"
-  hidden_status=$?
-  set -e
-  cleanup_hidden
-  case "$hidden_status" in
-    0) return 0 ;;
-    1) return 1 ;;
-    *) return 2 ;;
-  esac
-}
-
 # Prints the skip reason for worktree state shared by plan and apply, or
 # nothing when the worktree is checked out on the branch, clean, and unstacked.
 worktree_reason() {
@@ -349,11 +246,11 @@ worktree_reason() {
     echo "dirty worktree"
     return
   fi
-  if hidden_tracked_status "$worktree"; then
+  if python3 "$SCRIPT_LIB/hidden_edits.py" "$worktree"; then
     :
   else
     case "$?" in
-      1) echo "dirty worktree" ;;
+      3) echo "dirty worktree" ;;
       *) echo "worktree unavailable" ;;
     esac
     return

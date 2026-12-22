@@ -46,21 +46,21 @@ create_reserved_fixture_issue() {
 
   SIW_RESERVATION_RETRY_DELAY=0 sh "$helper" acquire "$siw_dir" "$owner" 500
   issue_id="$(sh "$helper" reserve "$siw_dir" G "$owner" 100)"
-  printf '# ISSUE-%s: %s\n' "$issue_id" "$title" >"$siw_dir/issues/ISSUE-$issue_id-$title.md"
-  printf '| %s | %s | READY |\n' "$issue_id" "$title" >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf -- '- Created %s: %s\n' "$issue_id" "$title" >>"$siw_dir/LOG.md"
+  printf '# ISSUE-%s: %s\n' "$issue_id" "$title" > "$siw_dir/issues/ISSUE-$issue_id-$title.md"
+  printf '| %s | %s | READY |\n' "$issue_id" "$title" >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf -- '- Created %s: %s\n' "$issue_id" "$title" >> "$siw_dir/LOG.md"
   sh "$helper" publish-receipt "$siw_dir" "$owner" "$issue_id"
   sh "$helper" release "$siw_dir" "$issue_id" "$owner"
   sh "$helper" release-publication "$siw_dir" "$owner"
-  printf '%s\n' "$issue_id" >"$result_file"
+  printf '%s\n' "$issue_id" > "$result_file"
 }
 
 @test "siw issue reservation generates unique owners and preserves a contended lock" {
   local hash_backend hash_backend_path hash_log issue_id mock_bin owner_a owner_b siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   owner_a="$(sh "$ISSUE_DEFINE_RESERVATION_HELPER" new-owner)"
   owner_b="$(sh "$GENERATE_PHASES_RESERVATION_HELPER" new-owner)"
@@ -74,15 +74,15 @@ create_reserved_fixture_issue() {
   hash_log="$TMP_ROOT/hash-calls"
   mock_bin="$TMP_ROOT/hash-bin"
   mkdir -p "$mock_bin"
-  if command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum > /dev/null 2>&1; then
     hash_backend=sha256sum
-  elif command -v shasum >/dev/null 2>&1; then
+  elif command -v shasum > /dev/null 2>&1; then
     hash_backend=shasum
   else
     hash_backend=openssl
   fi
   hash_backend_path="$(command -v "$hash_backend")"
-  write_file "$mock_bin/$hash_backend" <<EOF
+  write_file "$mock_bin/$hash_backend" << EOF
 #!/bin/sh
 printf 'called\n' >>"$hash_log"
 exec "$hash_backend_path" "\$@"
@@ -113,7 +113,7 @@ EOF
   local siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues" "$siw_dir/.issue-publication.lock"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
 
   run env SIW_RESERVATION_RETRY_DELAY=0 sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
 
@@ -127,16 +127,16 @@ EOF
   local siw_dir round left_pid right_pid issue_id matches
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues" "$TMP_ROOT/results"
-  cat >"$siw_dir/OPEN_ISSUES_OVERVIEW.md" <<'EOF'
+  cat > "$siw_dir/OPEN_ISSUES_OVERVIEW.md" << 'EOF'
 # Open Issues
 | # | Title | Status |
 | --- | --- | --- |
 | G-001 | Existing overview issue | READY |
 EOF
-  cat >"$siw_dir/issues/ISSUE-G-003-existing-disk-gap.md" <<'EOF'
+  cat > "$siw_dir/issues/ISSUE-G-003-existing-disk-gap.md" << 'EOF'
 # ISSUE-G-003: Existing disk issue
 EOF
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   for round in $(seq 1 12); do
     create_reserved_fixture_issue "$ISSUE_DEFINE_RESERVATION_HELPER" "$siw_dir" "define-$round" "define-$round" "$TMP_ROOT/results/define-$round" &
@@ -147,8 +147,8 @@ EOF
     wait "$right_pid"
   done
 
-  cat "$TMP_ROOT"/results/* | sort >"$TMP_ROOT/created-ids"
-  [ "$(wc -l <"$TMP_ROOT/created-ids" | tr -d ' ')" -eq 24 ]
+  cat "$TMP_ROOT"/results/* | sort > "$TMP_ROOT/created-ids"
+  [ "$(wc -l < "$TMP_ROOT/created-ids" | tr -d ' ')" -eq 24 ]
   [ "$(sort -u "$TMP_ROOT/created-ids" | wc -l | tr -d ' ')" -eq 24 ]
   [ "$(head -n 1 "$TMP_ROOT/created-ids")" = "G-004" ]
   [ "$(tail -n 1 "$TMP_ROOT/created-ids")" = "G-027" ]
@@ -163,7 +163,7 @@ EOF
     [ "$matches" -eq 1 ]
     matches="$(grep -c "^- Created $issue_id:" "$siw_dir/LOG.md")"
     [ "$matches" -eq 1 ]
-  done <"$TMP_ROOT/created-ids"
+  done < "$TMP_ROOT/created-ids"
 
   [ ! -e "$siw_dir/.issue-publication.lock" ]
   set -- "$siw_dir"/.issue-id-reservations/ISSUE-*
@@ -174,8 +174,8 @@ EOF
   local siw_dir issue_id
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n\n_Use /kramme:siw:issue-define to create first issue (G-001)_\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n\n_Use /kramme:siw:issue-define to create first issue (G-001)_\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" P12x owner-a 5
@@ -201,13 +201,13 @@ EOF
   sh "$GENERATE_PHASES_RESERVATION_HELPER" acquire "$siw_dir" owner-b 1
   issue_id="$(sh "$GENERATE_PHASES_RESERVATION_HELPER" reserve "$siw_dir" G owner-b 5)"
   [ "$issue_id" = G-001 ]
-  printf '# ISSUE-%s: recovered\n' "$issue_id" >"$siw_dir/issues/ISSUE-$issue_id-recovered.md"
+  printf '# ISSUE-%s: recovered\n' "$issue_id" > "$siw_dir/issues/ISSUE-$issue_id-recovered.md"
 
   run sh "$GENERATE_PHASES_RESERVATION_HELPER" abandon "$siw_dir" "$issue_id" owner-b
   [ "$status" -ne 0 ]
   [[ "$output" == *'cannot abandon G-001 after its issue file exists'* ]] || false
-  printf '| %s | recovered | READY |\n' "$issue_id" >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf -- '- Created %s: recovered\n' "$issue_id" >>"$siw_dir/LOG.md"
+  printf '| %s | recovered | READY |\n' "$issue_id" >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf -- '- Created %s: recovered\n' "$issue_id" >> "$siw_dir/LOG.md"
   sh "$GENERATE_PHASES_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-b "$issue_id"
   sh "$GENERATE_PHASES_RESERVATION_HELPER" verify-receipt "$siw_dir" owner-b "$issue_id"
   sh "$GENERATE_PHASES_RESERVATION_HELPER" release "$siw_dir" "$issue_id" owner-b
@@ -222,8 +222,8 @@ EOF
   local siw_dir first_id next_id
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n| G-003 | existing | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# ISSUE-G-005: existing\n' >"$siw_dir/issues/ISSUE-G-005-existing.md"
+  printf '# Open Issues\n| G-003 | existing | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# ISSUE-G-005: existing\n' > "$siw_dir/issues/ISSUE-G-005-existing.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   first_id="$(sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve-exact "$siw_dir" G-010 owner-a)"
@@ -241,11 +241,11 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   reservation_root="$siw_dir/.issue-id-reservations"
   mkdir -p "$siw_dir/issues" "$reservation_root"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
-  printf '# ISSUE-G-001: existing\n' >"$siw_dir/issues/ISSUE-G-001-existing.md"
-  printf '# ISSUE-G-002: existing\n' >"$siw_dir/issues/ISSUE-G-002-existing.md"
-  printf 'owner-stale\n' >"$reservation_root/ISSUE-G-002"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: existing\n' > "$siw_dir/issues/ISSUE-G-001-existing.md"
+  printf '# ISSUE-G-002: existing\n' > "$siw_dir/issues/ISSUE-G-002-existing.md"
+  printf 'owner-stale\n' > "$reservation_root/ISSUE-G-002"
 
   sh "$GENERATE_PHASES_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   [ "$(sh "$GENERATE_PHASES_RESERVATION_HELPER" reserve-exact "$siw_dir" G-001 owner-a)" = G-001 ]
@@ -273,8 +273,8 @@ EOF
   reservation_root="$siw_dir/.issue-id-reservations"
   reservation_dir="$reservation_root/ISSUE-G-001"
   mkdir -p "$siw_dir/issues" "$reservation_dir" "$TMP_ROOT/external-reservations"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   [ "$status" -ne 0 ]
@@ -285,7 +285,7 @@ EOF
   [ -f "$siw_dir/.issue-publication.lock" ]
 
   rmdir "$reservation_dir"
-  : >"$reservation_root/ISSUE-G-999"
+  : > "$reservation_root/ISSUE-G-999"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" release-publication "$siw_dir" owner-a
   [ "$status" -ne 0 ]
   [[ "$output" == *'ownership claim has an empty token'* ]] || false
@@ -312,9 +312,9 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   reservation_root="$siw_dir/.issue-id-reservations"
   mkdir -p "$siw_dir/issues" "$reservation_root"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
-  printf 'owner-a\nsame-key\n' >"$reservation_root/ISSUE-G-010"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
+  printf 'owner-a\nsame-key\n' > "$reservation_root/ISSUE-G-010"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   chmod 300 "$reservation_root"
@@ -334,8 +334,8 @@ EOF
   local first_issue_path issue_id issue_link reservation_claim second_issue_path siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
   issue_link="$siw_dir/issues/ISSUE-G-001-dangling.md"
   ln -s "$TMP_ROOT/missing-issue" "$issue_link"
 
@@ -362,8 +362,8 @@ EOF
   unlink "$issue_link"
   first_issue_path="$siw_dir/issues/ISSUE-G-001-first.md"
   second_issue_path="$siw_dir/issues/ISSUE-G-001-second.md"
-  printf '# ISSUE-G-001: first\n' >"$first_issue_path"
-  printf '# ISSUE-G-001: second\n' >"$second_issue_path"
+  printf '# ISSUE-G-001: first\n' > "$first_issue_path"
+  printf '# ISSUE-G-001: second\n' > "$second_issue_path"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" G owner-a 1 duplicate-check
   [ "$status" -ne 0 ]
   [[ "$output" == *'multiple issue files exist for G-001'* ]] || false
@@ -384,8 +384,8 @@ EOF
   siw_dir="$TMP_ROOT/reservation-permissions/siw"
   reservation_root="$siw_dir/.issue-id-reservations"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   issue_id="$(sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" G owner-a 1)"
@@ -402,9 +402,9 @@ EOF
   siw_dir="$TMP_ROOT/issue-permissions/siw"
   reservation_root="$siw_dir/.issue-id-reservations"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
-  printf '# ISSUE-G-001: existing\n' >"$siw_dir/issues/ISSUE-G-001-existing.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: existing\n' > "$siw_dir/issues/ISSUE-G-001-existing.md"
 
   sh "$GENERATE_PHASES_RESERVATION_HELPER" acquire "$siw_dir" owner-b 1
   chmod 300 "$siw_dir/issues"
@@ -421,17 +421,17 @@ EOF
   local siw_dir issue_id reservation_claim
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   issue_id="$(sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" G owner-a 1)"
   reservation_claim="$siw_dir/.issue-id-reservations/ISSUE-$issue_id"
   [ -f "$reservation_claim" ]
   [ "$(cat "$reservation_claim")" = owner-a ]
-  printf '# ISSUE-%s: test\n' "$issue_id" >"$siw_dir/issues/ISSUE-$issue_id-test.md"
-  printf '| %s | test | READY |\n' "$issue_id" >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf -- '- Created %s: test\n' "$issue_id" >>"$siw_dir/LOG.md"
+  printf '# ISSUE-%s: test\n' "$issue_id" > "$siw_dir/issues/ISSUE-$issue_id-test.md"
+  printf '| %s | test | READY |\n' "$issue_id" >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf -- '- Created %s: test\n' "$issue_id" >> "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a "$issue_id"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" verify-receipt "$siw_dir" owner-a "$issue_id"
 
@@ -447,14 +447,14 @@ EOF
   receipt_file="$siw_dir/.issue-publication.receipt"
   first_receipt_copy="$TMP_ROOT/first-publication-receipt"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   issue_id="$(sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" G owner-a 1 receipt-crash)"
   reservation_claim="$siw_dir/.issue-id-reservations/ISSUE-$issue_id"
 
-  printf '# ISSUE-%s: receipt crash\n' "$issue_id" >"$siw_dir/issues/ISSUE-$issue_id-receipt-crash.md"
+  printf '# ISSUE-%s: receipt crash\n' "$issue_id" > "$siw_dir/issues/ISSUE-$issue_id-receipt-crash.md"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a "$issue_id"
   [ "$status" -ne 0 ]
   [[ "$output" == *"overview does not reference $issue_id"* ]] || false
@@ -463,7 +463,7 @@ EOF
   [ -f "$reservation_claim" ]
   [ -f "$siw_dir/.issue-publication.lock" ]
 
-  printf '| %s | receipt crash | READY |\n' "$issue_id" >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '| %s | receipt crash | READY |\n' "$issue_id" >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a "$issue_id"
   [ "$status" -ne 0 ]
   [[ "$output" == *"log does not reference $issue_id"* ]] || false
@@ -472,7 +472,7 @@ EOF
   [ -f "$reservation_claim" ]
   [ -f "$siw_dir/.issue-publication.lock" ]
 
-  printf -- '- Created %s: receipt crash\n' "$issue_id" >>"$siw_dir/LOG.md"
+  printf -- '- Created %s: receipt crash\n' "$issue_id" >> "$siw_dir/LOG.md"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" release "$siw_dir" "$issue_id" owner-a
   [ "$status" -ne 0 ]
   [[ "$output" == *'publication receipt is required'* ]] || false
@@ -519,11 +519,11 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
   issue_path="$siw_dir/issues/ISSUE-G-001-legacy.md"
-  printf '# ISSUE-G-001: original\n' >"$issue_path"
-  printf '# Open Issues\n| G-001 | original | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n- Created G-001: original\n' >"$siw_dir/LOG.md"
-  printf 'owner-a\n' >"$siw_dir/.issue-publication.lock"
-  printf '# ISSUE-G-001: partial legacy edit\n' >"$issue_path"
+  printf '# ISSUE-G-001: original\n' > "$issue_path"
+  printf '# Open Issues\n| G-001 | original | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n- Created G-001: original\n' > "$siw_dir/LOG.md"
+  printf 'owner-a\n' > "$siw_dir/.issue-publication.lock"
+  printf '# ISSUE-G-001: partial legacy edit\n' > "$issue_path"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   [ "$(sed -n '1p' "$siw_dir/.issue-publication.lock")" = owner-a ]
@@ -534,7 +534,7 @@ EOF
   [[ "$output" == *'publication receipt is required before ownership can be released'* ]] || false
   [ -f "$siw_dir/.issue-publication.lock" ]
 
-  printf '# ISSUE-G-001: original\n' >"$issue_path"
+  printf '# ISSUE-G-001: original\n' > "$issue_path"
   run sh "$GENERATE_PHASES_RESERVATION_HELPER" release-publication "$siw_dir" owner-a
   [ "$status" -ne 0 ]
   [[ "$output" == *'publication receipt is required before ownership can be released'* ]] || false
@@ -560,19 +560,19 @@ EOF
   second_claim="$siw_dir/.issue-id-reservations/ISSUE-G-002"
   third_claim="$siw_dir/.issue-id-reservations/ISSUE-G-003"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   for issue_id in $issue_ids; do
     sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve-exact "$siw_dir" "$issue_id" owner-a
-    printf '# ISSUE-%s: batch\n' "$issue_id" >"$siw_dir/issues/ISSUE-$issue_id-batch.md"
-    printf '| %s | batch | READY |\n' "$issue_id" >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-    printf -- '- Created %s: batch\n' "$issue_id" >>"$siw_dir/LOG.md"
+    printf '# ISSUE-%s: batch\n' "$issue_id" > "$siw_dir/issues/ISSUE-$issue_id-batch.md"
+    printf '| %s | batch | READY |\n' "$issue_id" >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+    printf -- '- Created %s: batch\n' "$issue_id" >> "$siw_dir/LOG.md"
   done
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a $issue_ids
 
-  printf 'owner-b\nexact-G-002\n' >"$second_claim"
+  printf 'owner-b\nexact-G-002\n' > "$second_claim"
   run sh "$GENERATE_PHASES_RESERVATION_HELPER" release-batch "$siw_dir" owner-a $issue_ids
   [ "$status" -ne 0 ]
   [[ "$output" == *'reservation belongs to a different owner'* ]] || false
@@ -580,7 +580,7 @@ EOF
   [ -f "$second_claim" ]
   [ -f "$third_claim" ]
 
-  printf 'owner-a\nexact-G-002\n' >"$second_claim"
+  printf 'owner-a\nexact-G-002\n' > "$second_claim"
   run sh "$GENERATE_PHASES_RESERVATION_HELPER" release-batch "$siw_dir" owner-a G-001 ISSUE-G-001
   [ "$status" -ne 0 ]
   [[ "$output" == *'release contains duplicate issue ID: G-001'* ]] || false
@@ -601,18 +601,18 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   receipt_file="$siw_dir/.issue-publication.receipt"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   issue_id="$(sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" G owner-a 1 receipt-stale)"
   reservation_claim="$siw_dir/.issue-id-reservations/ISSUE-$issue_id"
-  printf '# ISSUE-%s: receipt stale\n' "$issue_id" >"$siw_dir/issues/ISSUE-$issue_id-receipt-stale.md"
-  printf '| %s | receipt stale | READY |\n' "$issue_id" >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf -- '- Created %s: receipt stale\n' "$issue_id" >>"$siw_dir/LOG.md"
+  printf '# ISSUE-%s: receipt stale\n' "$issue_id" > "$siw_dir/issues/ISSUE-$issue_id-receipt-stale.md"
+  printf '| %s | receipt stale | READY |\n' "$issue_id" >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf -- '- Created %s: receipt stale\n' "$issue_id" >> "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a "$issue_id"
 
-  printf -- '- Updated %s: later partial edit\n' "$issue_id" >>"$siw_dir/LOG.md"
+  printf -- '- Updated %s: later partial edit\n' "$issue_id" >> "$siw_dir/LOG.md"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" verify-receipt "$siw_dir" owner-a "$issue_id"
   [ "$status" -ne 0 ]
   [[ "$output" == *'publication receipt does not match the current log'* ]] || false
@@ -623,7 +623,7 @@ EOF
   [ -f "$siw_dir/.issue-publication.lock" ]
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a "$issue_id"
-  printf 'malformed\n' >"$receipt_file"
+  printf 'malformed\n' > "$receipt_file"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" verify-receipt "$siw_dir" owner-a "$issue_id"
   [ "$status" -ne 0 ]
   [[ "$output" == *'publication receipt has an invalid version record'* ]] || false
@@ -633,7 +633,7 @@ EOF
   [ -f "$siw_dir/.issue-publication.lock" ]
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a "$issue_id"
-  printf 'unterminated' >>"$receipt_file"
+  printf 'unterminated' >> "$receipt_file"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" verify-receipt "$siw_dir" owner-a "$issue_id"
   [ "$status" -ne 0 ]
   [[ "$output" == *'publication receipt has an invalid issue record'* ]] || false
@@ -651,14 +651,14 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   issue_id=G-001
   mkdir -p "$siw_dir/issues"
-  printf '# ISSUE-%s: original\n' "$issue_id" >"$siw_dir/issues/ISSUE-$issue_id-update-only.md"
-  printf '# Open Issues\n| %s | original | READY |\n' "$issue_id" >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n- Created %s: original\n' "$issue_id" >"$siw_dir/LOG.md"
+  printf '# ISSUE-%s: original\n' "$issue_id" > "$siw_dir/issues/ISSUE-$issue_id-update-only.md"
+  printf '# Open Issues\n| %s | original | READY |\n' "$issue_id" > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n- Created %s: original\n' "$issue_id" > "$siw_dir/LOG.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
-  printf '# ISSUE-%s: improved\n' "$issue_id" >"$siw_dir/issues/ISSUE-$issue_id-update-only.md"
-  printf '# Open Issues\n| %s | improved | READY |\n' "$issue_id" >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n- Updated %s: title\n' "$issue_id" >"$siw_dir/LOG.md"
+  printf '# ISSUE-%s: improved\n' "$issue_id" > "$siw_dir/issues/ISSUE-$issue_id-update-only.md"
+  printf '# Open Issues\n| %s | improved | READY |\n' "$issue_id" > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n- Updated %s: title\n' "$issue_id" > "$siw_dir/LOG.md"
 
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" release-publication "$siw_dir" owner-a
   [ "$status" -ne 0 ]
@@ -677,10 +677,10 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   reservation_claim="$siw_dir/.issue-id-reservations/ISSUE-G-001"
   mkdir -p "$siw_dir/issues" "$siw_dir/.issue-id-reservations"
-  printf '# Open Issues\nPartial edit mentions G-001\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
-  printf 'owner-a\n' >"$siw_dir/.issue-publication.lock"
-  printf 'owner-a\nlegacy-request\n' >"$reservation_claim"
+  printf '# Open Issues\nPartial edit mentions G-001\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
+  printf 'owner-a\n' > "$siw_dir/.issue-publication.lock"
+  printf 'owner-a\nlegacy-request\n' > "$reservation_claim"
 
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a
   [ "$status" -ne 0 ]
@@ -693,9 +693,9 @@ EOF
   [ -f "$reservation_claim" ]
   [ -f "$siw_dir/.issue-publication.lock" ]
 
-  printf '# ISSUE-G-001: recovered\n' >"$siw_dir/issues/ISSUE-G-001-recovered.md"
-  printf '# Open Issues\n| G-001 | recovered | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n- Created G-001: recovered\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: recovered\n' > "$siw_dir/issues/ISSUE-G-001-recovered.md"
+  printf '# Open Issues\n| G-001 | recovered | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n- Created G-001: recovered\n' > "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-001
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" release "$siw_dir" G-001 owner-a
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" release-publication "$siw_dir" owner-a
@@ -705,28 +705,28 @@ EOF
   local issue_id issue_path siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   issue_id="$(sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" G owner-a 1 exact-views)"
   issue_path="$siw_dir/issues/ISSUE-$issue_id-exact-views.md"
-  printf '# Wrong heading\n\nA later paragraph says # ISSUE-%s: exact views\n' "$issue_id" >"$issue_path"
-  printf 'A paragraph mentions %s but is not a tracker row.\n' "$issue_id" >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf 'A paragraph mentions %s but is not a publication entry.\n' "$issue_id" >>"$siw_dir/LOG.md"
+  printf '# Wrong heading\n\nA later paragraph says # ISSUE-%s: exact views\n' "$issue_id" > "$issue_path"
+  printf 'A paragraph mentions %s but is not a tracker row.\n' "$issue_id" >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf 'A paragraph mentions %s but is not a publication entry.\n' "$issue_id" >> "$siw_dir/LOG.md"
 
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a "$issue_id"
   [ "$status" -ne 0 ]
   [[ "$output" == *"issue file heading does not identify $issue_id"* ]] || false
-  printf '# ISSUE-%s: exact views\n' "$issue_id" >"$issue_path"
+  printf '# ISSUE-%s: exact views\n' "$issue_id" > "$issue_path"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a "$issue_id"
   [ "$status" -ne 0 ]
   [[ "$output" == *"overview does not reference $issue_id in an issue row"* ]] || false
-  printf '# Open Issues\n| %s | exact views | READY |\n' "$issue_id" >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Open Issues\n| %s | exact views | READY |\n' "$issue_id" > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a "$issue_id"
   [ "$status" -ne 0 ]
   [[ "$output" == *"log does not reference $issue_id in a publication entry"* ]] || false
 
-  printf '# Log\n- Created %s: exact views\n' "$issue_id" >"$siw_dir/LOG.md"
+  printf '# Log\n- Created %s: exact views\n' "$issue_id" > "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a "$issue_id"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" release "$siw_dir" "$issue_id" owner-a
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" release-publication "$siw_dir" owner-a
@@ -737,13 +737,13 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   reservation_claim="$siw_dir/.issue-id-reservations/ISSUE-G-001"
   mkdir -p "$siw_dir/issues" "$siw_dir/.issue-id-reservations"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
-  printf 'owner-b\nforeign-request\n' >"$reservation_claim"
-  printf '# ISSUE-G-001: foreign reservation\n' >"$siw_dir/issues/ISSUE-G-001-foreign-reservation.md"
-  printf '| G-001 | foreign reservation | READY |\n' >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf -- '- Created G-001: foreign reservation\n' >>"$siw_dir/LOG.md"
+  printf 'owner-b\nforeign-request\n' > "$reservation_claim"
+  printf '# ISSUE-G-001: foreign reservation\n' > "$siw_dir/issues/ISSUE-G-001-foreign-reservation.md"
+  printf '| G-001 | foreign reservation | READY |\n' >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf -- '- Created G-001: foreign reservation\n' >> "$siw_dir/LOG.md"
 
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-001
   [ "$status" -ne 0 ]
@@ -756,15 +756,15 @@ EOF
   local siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# ISSUE-G-001: original one\n' >"$siw_dir/issues/ISSUE-G-001-one.md"
-  printf '# ISSUE-G-002: original two\n' >"$siw_dir/issues/ISSUE-G-002-two.md"
-  printf '# Open Issues\n| G-001 | original one | READY |\n| G-002 | original two | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n- Created G-001: original one\n- Created G-002: original two\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: original one\n' > "$siw_dir/issues/ISSUE-G-001-one.md"
+  printf '# ISSUE-G-002: original two\n' > "$siw_dir/issues/ISSUE-G-002-two.md"
+  printf '# Open Issues\n| G-001 | original one | READY |\n| G-002 | original two | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n- Created G-001: original one\n- Created G-002: original two\n' > "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
 
-  printf '# ISSUE-G-001: changed one\n' >"$siw_dir/issues/ISSUE-G-001-one.md"
-  printf '# Open Issues\n| G-001 | changed one | READY |\n| G-002 | original two | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n- Created G-001: original one\n- Created G-002: original two\n- Updated G-001: title\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: changed one\n' > "$siw_dir/issues/ISSUE-G-001-one.md"
+  printf '# Open Issues\n| G-001 | changed one | READY |\n| G-002 | original two | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n- Created G-001: original one\n- Created G-002: original two\n- Updated G-001: title\n' > "$siw_dir/LOG.md"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-002
   [ "$status" -ne 0 ]
   [[ "$output" == *'publication receipt omits changed issue ID: G-001'* ]] || false
@@ -779,13 +779,13 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   issue_path="$siw_dir/issues/ISSUE-G-001-fresh-log.md"
   mkdir -p "$siw_dir/issues"
-  printf '# ISSUE-G-001: original\n' >"$issue_path"
-  printf '# Open Issues\n| G-001 | original | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n- Created G-001: original\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: original\n' > "$issue_path"
+  printf '# Open Issues\n| G-001 | original | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n- Created G-001: original\n' > "$siw_dir/LOG.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
-  printf '# ISSUE-G-001: changed\n' >"$issue_path"
-  printf '# Open Issues\n| G-001 | changed | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# ISSUE-G-001: changed\n' > "$issue_path"
+  printf '# Open Issues\n| G-001 | changed | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
 
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-001
   [ "$status" -ne 0 ]
@@ -793,12 +793,12 @@ EOF
   [ ! -e "$siw_dir/.issue-publication.receipt" ]
   [ -f "$siw_dir/.issue-publication.lock" ]
 
-  printf -- '- Updated G-001: title\n' >>"$siw_dir/LOG.md"
+  printf -- '- Updated G-001: title\n' >> "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-001
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" release-publication "$siw_dir" owner-a
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-b 1
-  printf '\nBody-only detail changed.\n' >>"$issue_path"
+  printf '\nBody-only detail changed.\n' >> "$issue_path"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-b G-001
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" release-publication "$siw_dir" owner-b
 }
@@ -808,28 +808,28 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   issue_path="$siw_dir/issues/ISSUE-G-001-attribution.md"
   mkdir -p "$siw_dir/issues"
-  printf '# ISSUE-G-001: original\n' >"$issue_path"
-  printf '# Open Issues\nProtected overview text.\n| G-001 | original | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\nProtected log text.\n- Created G-001: original\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: original\n' > "$issue_path"
+  printf '# Open Issues\nProtected overview text.\n| G-001 | original | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\nProtected log text.\n- Created G-001: original\n' > "$siw_dir/LOG.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
-  printf '# ISSUE-G-001: changed\n' >"$issue_path"
-  printf '# Open Issues\nProtected overview text.\n| G-001 | changed | READY |\nUnrelated overview mutation.\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\nProtected log text.\n- Created G-001: original\n- Updated G-001: title\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: changed\n' > "$issue_path"
+  printf '# Open Issues\nProtected overview text.\n| G-001 | changed | READY |\nUnrelated overview mutation.\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\nProtected log text.\n- Created G-001: original\n- Updated G-001: title\n' > "$siw_dir/LOG.md"
 
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-001
   [ "$status" -ne 0 ]
   [[ "$output" == *'overview changed without a canonical issue-row change'* ]] || false
   [ ! -e "$siw_dir/.issue-publication.receipt" ]
 
-  printf '# Open Issues\nProtected overview text.\n| G-001 | changed | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\nProtected log text.\n- Created G-001: original\n- Updated G-001: title\nUnrelated log mutation.\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\nProtected overview text.\n| G-001 | changed | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\nProtected log text.\n- Created G-001: original\n- Updated G-001: title\nUnrelated log mutation.\n' > "$siw_dir/LOG.md"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-001
   [ "$status" -ne 0 ]
   [[ "$output" == *'log changed without a recognized publication entry'* ]] || false
   [ ! -e "$siw_dir/.issue-publication.receipt" ]
 
-  printf '# Log\nProtected log text.\n- Created G-001: original\n- Updated G-001: title\n' >"$siw_dir/LOG.md"
+  printf '# Log\nProtected log text.\n- Created G-001: original\n- Updated G-001: title\n' > "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-001
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" release-publication "$siw_dir" owner-a
 }
@@ -838,14 +838,14 @@ EOF
   local siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues Overview\n\n## General\n\n**Parallelization:** Safe to parallelize\n\n| # | Title | Status | Size | Priority | Mode | Related |\n| --- | --- | --- | --- | --- | --- | --- |\n| _None_ | No issues | | | | | |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues Overview\n\n## General\n\n**Parallelization:** Safe to parallelize\n\n| # | Title | Status | Size | Priority | Mode | Related |\n| --- | --- | --- | --- | --- | --- | --- |\n| _None_ | No issues | | | | | |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   sh "$GENERATE_PHASES_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   sh "$GENERATE_PHASES_RESERVATION_HELPER" reserve-exact "$siw_dir" P1-001 owner-a
-  printf '# ISSUE-P1-001: first phase issue\n' >"$siw_dir/issues/ISSUE-P1-001-first.md"
-  printf '\n## Phase 1: First goal\n\n**Parallelization:** Must be sequential\n\n| # | Title | Status | Size | Priority | Mode | Related |\n| --- | --- | --- | --- | --- | --- | --- |\n| P1-001 | first phase issue | READY | S | High | AUTO | |\n' >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '\n## Current Progress\n\n- Created P1-001: first phase issue\n' >>"$siw_dir/LOG.md"
+  printf '# ISSUE-P1-001: first phase issue\n' > "$siw_dir/issues/ISSUE-P1-001-first.md"
+  printf '\n## Phase 1: First goal\n\n**Parallelization:** Must be sequential\n\n| # | Title | Status | Size | Priority | Mode | Related |\n| --- | --- | --- | --- | --- | --- | --- |\n| P1-001 | first phase issue | READY | S | High | AUTO | |\n' >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '\n## Current Progress\n\n- Created P1-001: first phase issue\n' >> "$siw_dir/LOG.md"
 
   sh "$GENERATE_PHASES_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a P1-001
   sh "$GENERATE_PHASES_RESERVATION_HELPER" release "$siw_dir" P1-001 owner-a
@@ -856,18 +856,18 @@ EOF
   local siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# ISSUE-G-001: old one\n' >"$siw_dir/issues/ISSUE-G-001-old-one.md"
-  printf '# ISSUE-G-002: old two\n' >"$siw_dir/issues/ISSUE-G-002-old-two.md"
-  printf '# Open Issues\n| G-001 | old one | READY |\n| G-002 | old two | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n- Created G-001: old one\n- Created G-002: old two\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: old one\n' > "$siw_dir/issues/ISSUE-G-001-old-one.md"
+  printf '# ISSUE-G-002: old two\n' > "$siw_dir/issues/ISSUE-G-002-old-two.md"
+  printf '# Open Issues\n| G-001 | old one | READY |\n| G-002 | old two | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n- Created G-001: old one\n- Created G-002: old two\n' > "$siw_dir/LOG.md"
 
   sh "$GENERATE_PHASES_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   sh "$GENERATE_PHASES_RESERVATION_HELPER" reserve-exact "$siw_dir" P1-001 owner-a
   unlink "$siw_dir/issues/ISSUE-G-001-old-one.md"
   unlink "$siw_dir/issues/ISSUE-G-002-old-two.md"
-  printf '# ISSUE-P1-001: replacement\n' >"$siw_dir/issues/ISSUE-P1-001-replacement.md"
-  printf '# Open Issues\n| P1-001 | replacement | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n- Created P1-001: replacement\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-P1-001: replacement\n' > "$siw_dir/issues/ISSUE-P1-001-replacement.md"
+  printf '# Open Issues\n| P1-001 | replacement | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n- Created P1-001: replacement\n' > "$siw_dir/LOG.md"
 
   run sh "$GENERATE_PHASES_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a P1-001
   [ "$status" -ne 0 ]
@@ -887,19 +887,19 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   issue_path="$siw_dir/issues/ISSUE-G-001-parallelization.md"
   mkdir -p "$siw_dir/issues"
-  printf '# ISSUE-G-001: parallelization\n\n**Parallelization:** Safe to parallelize\n' >"$issue_path"
-  printf '# Open Issues\n\n## General\n\n**Parallelization:** Safe to parallelize\n\n| G-001 | parallelization | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n\n## Current Progress\n\n- Created G-001: parallelization\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: parallelization\n\n**Parallelization:** Safe to parallelize\n' > "$issue_path"
+  printf '# Open Issues\n\n## General\n\n**Parallelization:** Safe to parallelize\n\n| G-001 | parallelization | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n\n## Current Progress\n\n- Created G-001: parallelization\n' > "$siw_dir/LOG.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
-  printf '# ISSUE-G-001: parallelization\n\n**Parallelization:** Must be sequential\n' >"$issue_path"
-  printf '# Open Issues\n\n## General\n\n**Parallelization:** Must be sequential\n\n| G-001 | parallelization | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n\n## Current Progress\n\n- Created G-001: parallelization\n- Updated G-001: parallelization\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: parallelization\n\n**Parallelization:** Must be sequential\n' > "$issue_path"
+  printf '# Open Issues\n\n## General\n\n**Parallelization:** Must be sequential\n\n| G-001 | parallelization | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n\n## Current Progress\n\n- Created G-001: parallelization\n- Updated G-001: parallelization\n' > "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-001
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" release-publication "$siw_dir" owner-a
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-b 1
-  printf '\nUnrelated overview edit.\n' >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '\nUnrelated overview edit.\n' >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-b G-001
   [ "$status" -ne 0 ]
   [[ "$output" == *'overview changed without a canonical issue-row change'* ]] || false
@@ -913,17 +913,17 @@ EOF
   hash_log="$TMP_ROOT/hash-calls"
   mock_bin="$TMP_ROOT/hash-bin"
   mkdir -p "$siw_dir/issues" "$mock_bin"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
-  if command -v sha256sum >/dev/null 2>&1; then
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
+  if command -v sha256sum > /dev/null 2>&1; then
     hash_backend=sha256sum
-  elif command -v shasum >/dev/null 2>&1; then
+  elif command -v shasum > /dev/null 2>&1; then
     hash_backend=shasum
   else
     hash_backend=openssl
   fi
   hash_backend_path="$(command -v "$hash_backend")"
-  write_file "$mock_bin/$hash_backend" <<EOF
+  write_file "$mock_bin/$hash_backend" << EOF
 #!/bin/sh
 printf 'called\n' >>"$hash_log"
 exec "$hash_backend_path" "\$@"
@@ -939,16 +939,16 @@ EOF
   [ "$status" -eq 0 ]
   issue_ids="$(printf '%s\n' "$output" | awk '{ print $2 }')"
   for issue_id in $issue_ids; do
-    printf '# ISSUE-%s: generated\n' "$issue_id" >"$siw_dir/issues/ISSUE-$issue_id-generated.md"
-    printf '| %s | generated | READY |\n' "$issue_id" >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-    printf -- '- Created %s: generated\n' "$issue_id" >>"$siw_dir/LOG.md"
+    printf '# ISSUE-%s: generated\n' "$issue_id" > "$siw_dir/issues/ISSUE-$issue_id-generated.md"
+    printf '| %s | generated | READY |\n' "$issue_id" >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+    printf -- '- Created %s: generated\n' "$issue_id" >> "$siw_dir/LOG.md"
   done
 
   env PATH="$mock_bin:$PATH" sh "$GENERATE_PHASES_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a $issue_ids
   env PATH="$mock_bin:$PATH" sh "$GENERATE_PHASES_RESERVATION_HELPER" release-batch "$siw_dir" owner-a $issue_ids
   env PATH="$mock_bin:$PATH" sh "$GENERATE_PHASES_RESERVATION_HELPER" release-publication "$siw_dir" owner-a
 
-  [ "$(wc -l <"$hash_log" | tr -d ' ')" -le 16 ]
+  [ "$(wc -l < "$hash_log" | tr -d ' ')" -le 16 ]
   [ ! -e "$siw_dir/.issue-publication.lock" ]
   [ ! -e "$siw_dir/.issue-publication.baseline" ]
 }
@@ -958,15 +958,15 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   reservation_root="$siw_dir/.issue-id-reservations"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
 
-  : >"$siw_dir/.issue-publication.lock"
+  : > "$siw_dir/.issue-publication.lock"
   run env SIW_RESERVATION_RETRY_DELAY=0 sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   [ "$status" -ne 0 ]
   [[ "$output" == *'ownership claim has an empty token'* ]] || false
   [[ "$output" != *'owned by another writer'* ]] || false
 
-  printf 'owner-a\n' >"$siw_dir/.issue-publication.lock"
+  printf 'owner-a\n' > "$siw_dir/.issue-publication.lock"
   mkdir -p "$reservation_root/ISSUE-G-999"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" G owner-a 1 malformed-check
   [ "$status" -ne 0 ]
@@ -982,9 +982,9 @@ EOF
   siw_dir="$work_dir/siw"
   alternate_root="$TMP_ROOT/alternate"
   mkdir -p "$siw_dir/issues" "$alternate_root/siw/issues"
-  printf '# Local Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Alternate Open Issues\n' >"$alternate_root/siw/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Local Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Alternate Open Issues\n' > "$alternate_root/siw/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
 
   run env CDPATH="$alternate_root" sh -c 'cd "$1" && sh "$2" acquire siw owner-a 1' sh "$work_dir" "$ISSUE_DEFINE_RESERVATION_HELPER"
   [ "$status" -eq 0 ]
@@ -998,9 +998,9 @@ EOF
   [ "$status" -eq 0 ]
   [ "$output" = G-001 ]
 
-  printf '# ISSUE-G-001: test\n' >"$siw_dir/issues/ISSUE-G-001-test.md"
-  printf '| G-001 | test | READY |\n' >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf -- '- Created G-001: test\n' >>"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: test\n' > "$siw_dir/issues/ISSUE-G-001-test.md"
+  printf '| G-001 | test | READY |\n' >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf -- '- Created G-001: test\n' >> "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-001
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" release "$siw_dir" ISSUE-G-001 owner-a
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" release "$siw_dir" G-001 owner-a
@@ -1012,7 +1012,7 @@ EOF
   local first_id retry_id siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   first_id="$(sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" G owner-a 5 issue-create)"
@@ -1039,8 +1039,8 @@ EOF
   local siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf 'interrupted-owner\n' >"$siw_dir/.siw-owner-claim.12345"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf 'interrupted-owner\n' > "$siw_dir/.siw-owner-claim.12345"
 
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   [ "$(sed -n '1p' "$siw_dir/.issue-publication.lock")" = owner-a ]
@@ -1053,9 +1053,9 @@ EOF
   local siw_dir stale_temp
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues" "$TMP_ROOT/term-bin" "$TMP_ROOT/kill-bin"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
 
-  cat >"$TMP_ROOT/term-bin/ln" <<'EOF'
+  cat > "$TMP_ROOT/term-bin/ln" << 'EOF'
 #!/bin/sh
 operation_token=$(sed -n '2p' "$1")
 case "$operation_token" in
@@ -1076,7 +1076,7 @@ EOF
   [ ! -e "$1" ]
   [ ! -e "$siw_dir/.issue-publication.lock" ]
 
-  cat >"$TMP_ROOT/kill-bin/ln" <<'EOF'
+  cat > "$TMP_ROOT/kill-bin/ln" << 'EOF'
 #!/bin/sh
 /bin/ln "$@" || exit
 operation_token=$(sed -n '2p' "$1")
@@ -1111,7 +1111,7 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   reservation_root="$siw_dir/.issue-id-reservations"
   mkdir -p "$siw_dir/issues" "$reservation_root/ISSUE-G-999"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
 
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   [ "$status" -ne 0 ]
@@ -1131,16 +1131,16 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   reservation_root="$siw_dir/.issue-id-reservations"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf 'owner-a\n\n\nhidden\n' >"$siw_dir/.issue-publication.lock"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf 'owner-a\n\n\nhidden\n' > "$siw_dir/.issue-publication.lock"
 
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   [ "$status" -ne 0 ]
   [[ "$output" == *'ownership claim has unexpected data'* ]] || false
 
-  printf 'owner-a\n' >"$siw_dir/.issue-publication.lock"
+  printf 'owner-a\n' > "$siw_dir/.issue-publication.lock"
   mkdir -p "$reservation_root"
-  printf 'owner-a\nrequest-key\n\nhidden\n' >"$reservation_root/ISSUE-G-001"
+  printf 'owner-a\nrequest-key\n\nhidden\n' > "$reservation_root/ISSUE-G-001"
   run sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   [ "$status" -ne 0 ]
   [[ "$output" == *'ownership claim has unexpected data'* ]] || false
@@ -1151,14 +1151,14 @@ EOF
   siw_dir="$TMP_ROOT/siw"
   reservation_root="$siw_dir/.issue-id-reservations"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
 
   env SIW_OPERATION_MAX_ATTEMPTS=500 SIW_OPERATION_RETRY_DELAY=0.01 \
-    sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve-batch "$siw_dir" G owner-a 5 key-a key-b >"$TMP_ROOT/left-result" &
+    sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve-batch "$siw_dir" G owner-a 5 key-a key-b > "$TMP_ROOT/left-result" &
   left_pid=$!
   env SIW_OPERATION_MAX_ATTEMPTS=500 SIW_OPERATION_RETRY_DELAY=0.01 \
-    sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve-batch "$siw_dir" G owner-a 5 key-b key-a >"$TMP_ROOT/right-result" &
+    sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve-batch "$siw_dir" G owner-a 5 key-b key-a > "$TMP_ROOT/right-result" &
   right_pid=$!
   wait "$left_pid"
   wait "$right_pid"
@@ -1181,10 +1181,10 @@ EOF
   local release_pid reserve_pid siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues" "$TMP_ROOT/release-bin" "$TMP_ROOT/release-barrier"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
 
-  cat >"$TMP_ROOT/release-bin/unlink" <<'EOF'
+  cat > "$TMP_ROOT/release-bin/unlink" << 'EOF'
 #!/bin/sh
 case "$1" in
   */.issue-publication.lock)
@@ -1197,16 +1197,16 @@ EOF
   chmod +x "$TMP_ROOT/release-bin/unlink"
 
   env PATH="$TMP_ROOT/release-bin:$PATH" SIW_RELEASE_BARRIER="$TMP_ROOT/release-barrier" \
-    sh "$ISSUE_DEFINE_RESERVATION_HELPER" release-publication "$siw_dir" owner-a >"$TMP_ROOT/release-output" 2>&1 &
+    sh "$ISSUE_DEFINE_RESERVATION_HELPER" release-publication "$siw_dir" owner-a > "$TMP_ROOT/release-output" 2>&1 &
   release_pid=$!
   while [ ! -e "$TMP_ROOT/release-barrier/ready" ]; do sleep 0.01; done
 
   env SIW_OPERATION_MAX_ATTEMPTS=500 SIW_OPERATION_RETRY_DELAY=0.01 \
-    sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" G owner-a 2 same-key >"$TMP_ROOT/reserve-output" 2>&1 &
+    sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve "$siw_dir" G owner-a 2 same-key > "$TMP_ROOT/reserve-output" 2>&1 &
   reserve_pid=$!
   sleep 0.05
   kill -0 "$reserve_pid"
-  : >"$TMP_ROOT/release-barrier/go"
+  : > "$TMP_ROOT/release-barrier/go"
   wait "$release_pid"
   if wait "$reserve_pid"; then
     false
@@ -1223,7 +1223,7 @@ EOF
 # was taken from it.
 write_recovery_hold_ln_shim() {
   mkdir -p "$1"
-  cat >"$1/ln" <<'EOF'
+  cat > "$1/ln" << 'EOF'
 #!/bin/sh
 printf '%s\n' "$2" >>"$SIW_RECOVERY_BARRIER/b-links"
 case "$2" in
@@ -1241,21 +1241,118 @@ EOF
   chmod +x "$1/ln"
 }
 
+write_siw_views() {
+  mkdir -p "$1/issues"
+  printf '# Open Issues\n' > "$1/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$1/LOG.md"
+}
+
+retire_lock_id() {
+  sed -n 's/^ERROR: .* lock ID \([0-9a-f]\{64\}\)$/\1/p' <<< "$output"
+}
+
+@test "siw retire frees a held publication for the next run only with its confirmed lock ID" {
+  local helper="$ISSUE_DEFINE_RESERVATION_HELPER" lock_id siw_dir
+  siw_dir="$TMP_ROOT/siw"
+  write_siw_views "$siw_dir"
+  sh "$helper" acquire "$siw_dir" owner-a 1
+  sh "$helper" reserve "$siw_dir" G owner-a 1
+
+  run sh "$helper" retire "$siw_dir"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'publication is held by another writer'*'G-001'* ]] || false
+  [[ "$output" != *owner-a* ]] || false
+  lock_id="$(retire_lock_id)"
+  [ -n "$lock_id" ]
+  sh "$helper" abandon "$siw_dir" G-001 owner-a
+  sh "$helper" release-publication "$siw_dir" owner-a
+
+  # Confirming one publication never covers a writer that took the lock afterwards.
+  sh "$helper" acquire "$siw_dir" owner-b 1
+  sh "$helper" reserve "$siw_dir" G owner-b 1
+  run sh "$helper" retire "$siw_dir" "$lock_id"
+  [ "$status" -eq 1 ]
+  [ "$(sed -n '1p' "$siw_dir/.issue-publication.lock")" = owner-b ]
+  [ -f "$siw_dir/.issue-id-reservations/ISSUE-G-001" ]
+  [ -f "$siw_dir/.issue-publication.baseline" ]
+  lock_id="$(retire_lock_id)"
+
+  run sh "$helper" retire "$siw_dir" "$lock_id"
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
+  [ "$(LC_ALL=C ls -A "$siw_dir")" = "$(printf 'LOG.md\nOPEN_ISSUES_OVERVIEW.md\nissues')" ]
+  run sh "$helper" reserve "$siw_dir" G owner-b 1
+  [ "$status" -eq 1 ]
+
+  rm "$siw_dir/LOG.md" "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  rmdir "$siw_dir/issues" "$siw_dir"
+  write_siw_views "$siw_dir"
+  sh "$helper" acquire "$siw_dir" owner-c 1
+}
+
+@test "siw retire removes leftover state without a lock or an overview and keeps other files" {
+  local helper="$ISSUE_DEFINE_RESERVATION_HELPER" siw_dir
+  siw_dir="$TMP_ROOT/siw"
+  write_siw_views "$siw_dir"
+  sh "$helper" acquire "$siw_dir" owner-a 1
+  sh "$helper" reserve "$siw_dir" G owner-a 1
+  printf 'version 2\nowner owner-a\n' > "$siw_dir/.issue-publication.receipt"
+  rm "$siw_dir/.issue-publication.lock" "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf 'keep\n' > "$siw_dir/.issue-notes"
+  printf 'keep\n' > "$siw_dir/.issue-id-reservations/notes"
+
+  run sh "$helper" retire "$siw_dir"
+
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
+  [ "$(LC_ALL=C ls -A "$siw_dir")" = "$(printf '.issue-id-reservations\n.issue-notes\nLOG.md\nissues')" ]
+  [ "$(ls -A "$siw_dir/.issue-id-reservations")" = notes ]
+}
+
+@test "siw retire removes nothing when the lock or a reservation is not a valid claim" {
+  local helper="$ISSUE_DEFINE_RESERVATION_HELPER" case_name siw_dir
+  for case_name in directory-lock symlink-lock symlink-reservation; do
+    siw_dir="$TMP_ROOT/$case_name/siw"
+    write_siw_views "$siw_dir"
+    sh "$helper" acquire "$siw_dir" owner-a 1
+    sh "$helper" reserve "$siw_dir" G owner-a 1
+    rm "$siw_dir/.issue-publication.lock"
+    case "$case_name" in
+      directory-lock) mkdir "$siw_dir/.issue-publication.lock" ;;
+      symlink-lock) ln -s missing "$siw_dir/.issue-publication.lock" ;;
+      symlink-reservation) ln -s "$siw_dir/LOG.md" "$siw_dir/.issue-id-reservations/ISSUE-G-002" ;;
+    esac
+
+    run sh "$helper" retire "$siw_dir"
+
+    [ "$status" -eq 1 ] || {
+      echo "$case_name: $output"
+      false
+    }
+    [ -f "$siw_dir/.issue-id-reservations/ISSUE-G-001" ]
+    [ -f "$siw_dir/.issue-publication.baseline" ]
+  done
+}
+
 @test "siw stale operation lock recovery never deletes a live lock" {
   local a_pid a_status b_held_during_recovery b_pid b_status barrier dead_pid operation_lock siw_dir tries
   siw_dir="$TMP_ROOT/siw"
   barrier="$TMP_ROOT/recovery-barrier"
   operation_lock="$siw_dir/.issue-reservation-operation.lock"
   mkdir -p "$siw_dir/issues" "$TMP_ROOT/recover-bin" "$barrier"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
   sh -c 'exit 0' &
   dead_pid=$!
   wait "$dead_pid"
-  printf 'owner-x\noperation:%s:stale-nonce\n' "$dead_pid" >"$operation_lock"
+  printf 'owner-x\noperation:%s:stale-nonce\n' "$dead_pid" > "$operation_lock"
 
   # Helper A pauses once at its first unlink of the operation lock, which runs inside the
   # recovery guard after the re-check (without the guard, right after the liveness check).
-  cat >"$TMP_ROOT/recover-bin/unlink" <<'EOF'
+  cat > "$TMP_ROOT/recover-bin/unlink" << 'EOF'
 #!/bin/sh
 case "$1" in
   */.issue-reservation-operation.lock)
@@ -1272,20 +1369,23 @@ EOF
   chmod +x "$TMP_ROOT/recover-bin/unlink"
 
   env PATH="$TMP_ROOT/recover-bin:$PATH" SIW_RECOVERY_BARRIER="$barrier" SIW_OPERATION_MAX_ATTEMPTS=500 \
-    sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1 >"$TMP_ROOT/a-output" 2>&1 &
+    sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1 > "$TMP_ROOT/a-output" 2>&1 &
   a_pid=$!
   tries=0
-  while [ ! -e "$barrier/a-paused" ] && [ "$tries" -lt 1000 ]; do tries=$((tries + 1)); sleep 0.01; done
+  while [ ! -e "$barrier/a-paused" ] && [ "$tries" -lt 1000 ]; do
+    tries=$((tries + 1))
+    sleep 0.01
+  done
   [ -e "$barrier/a-paused" ]
 
   env PATH="$TMP_ROOT/hold-bin:$PATH" SIW_RECOVERY_BARRIER="$barrier" SIW_OPERATION_MAX_ATTEMPTS=500 \
-    sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-b 1 >"$TMP_ROOT/b-output" 2>&1 &
+    sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-b 1 > "$TMP_ROOT/b-output" 2>&1 &
   b_pid=$!
   # Wait until B either holds the operation lock or has been refused the recovery guard
   # twice, which shows it retries instead of going ahead.
   tries=0
   while [ ! -e "$barrier/b-holding" ] \
-    && [ "$(cat "$barrier/b-links" 2>/dev/null | grep -c '/\.issue-reservation-operation\.guard$')" -lt 2 ] \
+    && [ "$(cat "$barrier/b-links" 2> /dev/null | grep -c '/\.issue-reservation-operation\.guard$')" -lt 2 ] \
     && [ "$tries" -lt 1000 ]; do
     tries=$((tries + 1))
     sleep 0.01
@@ -1293,13 +1393,13 @@ EOF
   b_held_during_recovery=
   [ ! -e "$barrier/b-holding" ] || b_held_during_recovery=1
 
-  : >"$barrier/a-go"
+  : > "$barrier/a-go"
   tries=0
-  while kill -0 "$a_pid" 2>/dev/null && [ ! -e "$barrier/b-holding" ] && [ "$tries" -lt 1000 ]; do
+  while kill -0 "$a_pid" 2> /dev/null && [ ! -e "$barrier/b-holding" ] && [ "$tries" -lt 1000 ]; do
     tries=$((tries + 1))
     sleep 0.01
   done
-  : >"$barrier/b-go"
+  : > "$barrier/b-go"
   a_status=0
   wait "$a_pid" || a_status=$?
   b_status=0
@@ -1328,14 +1428,14 @@ EOF
   operation_lock="$siw_dir/.issue-reservation-operation.lock"
   operation_guard="$siw_dir/.issue-reservation-operation.guard"
   mkdir -p "$siw_dir/issues" "$TMP_ROOT/guard-bin" "$barrier"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
   sh -c 'exit 0' &
   dead_pid=$!
   wait "$dead_pid"
-  printf 'owner-x\noperation:%s:stale-nonce\n' "$dead_pid" >"$operation_lock"
+  printf 'owner-x\noperation:%s:stale-nonce\n' "$dead_pid" > "$operation_lock"
 
   # Helper A pauses once after judging the lock stale, before it takes the guard.
-  cat >"$TMP_ROOT/guard-bin/ln" <<'EOF'
+  cat > "$TMP_ROOT/guard-bin/ln" << 'EOF'
 #!/bin/sh
 case "$2" in
   */.issue-reservation-operation.guard)
@@ -1356,22 +1456,28 @@ EOF
   write_recovery_hold_ln_shim "$TMP_ROOT/hold-bin"
 
   env PATH="$TMP_ROOT/guard-bin:$PATH" SIW_RECOVERY_BARRIER="$barrier" SIW_OPERATION_MAX_ATTEMPTS=500 \
-    sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1 >"$TMP_ROOT/a-output" 2>&1 &
+    sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1 > "$TMP_ROOT/a-output" 2>&1 &
   a_pid=$!
   tries=0
-  while [ ! -e "$barrier/a-paused" ] && [ "$tries" -lt 1000 ]; do tries=$((tries + 1)); sleep 0.01; done
+  while [ ! -e "$barrier/a-paused" ] && [ "$tries" -lt 1000 ]; do
+    tries=$((tries + 1))
+    sleep 0.01
+  done
   [ -e "$barrier/a-paused" ]
 
   # B recovers the stale lock, creates its own, and pauses while holding it.
   env PATH="$TMP_ROOT/hold-bin:$PATH" SIW_RECOVERY_BARRIER="$barrier" SIW_OPERATION_MAX_ATTEMPTS=500 \
-    sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-b 1 >"$TMP_ROOT/b-output" 2>&1 &
+    sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-b 1 > "$TMP_ROOT/b-output" 2>&1 &
   b_pid=$!
   tries=0
-  while [ ! -e "$barrier/b-holding" ] && [ "$tries" -lt 1000 ]; do tries=$((tries + 1)); sleep 0.01; done
+  while [ ! -e "$barrier/b-holding" ] && [ "$tries" -lt 1000 ]; do
+    tries=$((tries + 1))
+    sleep 0.01
+  done
   [ -e "$barrier/b-holding" ]
 
   # A now takes the guard and re-reads the lock, which names B instead of the dead holder.
-  : >"$barrier/a-go"
+  : > "$barrier/a-go"
   tries=0
   while { [ ! -e "$barrier/a-linked" ] || [ -e "$operation_guard" ]; } && [ "$tries" -lt 1000 ]; do
     tries=$((tries + 1))
@@ -1381,7 +1487,7 @@ EOF
   [ ! -e "$operation_guard" ]
   [ "$(sed -n '1p' "$operation_lock")" = owner-b ]
 
-  : >"$barrier/b-go"
+  : > "$barrier/b-go"
   b_status=0
   wait "$b_pid" || b_status=$?
   a_status=0
@@ -1405,16 +1511,16 @@ EOF
   issue_path_3="$siw_dir/issues/ISSUE-G-003-gamma.md"
   mock_bin="$TMP_ROOT/hash-inject-bin"
   mkdir -p "$siw_dir/issues" "$mock_bin"
-  printf '# ISSUE-G-001: alpha\nAlpha body.\n' >"$issue_path_1"
-  printf '# ISSUE-G-003: gamma\nGamma body, a different length than alpha.\n' >"$issue_path_3"
-  printf '# Open Issues\n| G-001 | alpha | READY |\n| G-003 | gamma | READY |\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n- Created G-001: alpha\n- Created G-003: gamma\n' >"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: alpha\nAlpha body.\n' > "$issue_path_1"
+  printf '# ISSUE-G-003: gamma\nGamma body, a different length than alpha.\n' > "$issue_path_3"
+  printf '# Open Issues\n| G-001 | alpha | READY |\n| G-003 | gamma | READY |\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n- Created G-001: alpha\n- Created G-003: gamma\n' > "$siw_dir/LOG.md"
 
-  if command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum > /dev/null 2>&1; then
     hash_backend=sha256sum
     expected_hash_1="$(sha256sum "$issue_path_1" | awk '{ print $1 }')"
     expected_hash_3="$(sha256sum "$issue_path_3" | awk '{ print $1 }')"
-  elif command -v shasum >/dev/null 2>&1; then
+  elif command -v shasum > /dev/null 2>&1; then
     hash_backend=shasum
     expected_hash_1="$(shasum -a 256 "$issue_path_1" | awk '{ print $1 }')"
     expected_hash_3="$(shasum -a 256 "$issue_path_3" | awk '{ print $1 }')"
@@ -1425,7 +1531,7 @@ EOF
   fi
   [ "$expected_hash_1" != "$expected_hash_3" ]
   hash_backend_path="$(command -v "$hash_backend")"
-  write_file "$mock_bin/$hash_backend" <<EOF
+  write_file "$mock_bin/$hash_backend" << EOF
 #!/bin/sh
 "$hash_backend_path" "\$@"
 hash_status=\$?
@@ -1448,19 +1554,19 @@ EOF
   local hash_backend hash_backend_path siw_dir
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues" "$TMP_ROOT/hash-term-bin"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
-  printf '# ISSUE-G-001: existing\n' >"$siw_dir/issues/ISSUE-G-001-existing.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: existing\n' > "$siw_dir/issues/ISSUE-G-001-existing.md"
 
-  if command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum > /dev/null 2>&1; then
     hash_backend=sha256sum
-  elif command -v shasum >/dev/null 2>&1; then
+  elif command -v shasum > /dev/null 2>&1; then
     hash_backend=shasum
   else
     hash_backend=openssl
   fi
   hash_backend_path="$(command -v "$hash_backend")"
-  write_file "$TMP_ROOT/hash-term-bin/$hash_backend" <<EOF
+  write_file "$TMP_ROOT/hash-term-bin/$hash_backend" << EOF
 #!/bin/sh
 kill -TERM \$PPID
 exec "$hash_backend_path" "\$@"
@@ -1481,7 +1587,7 @@ load_reservation_functions() {
   {
     printf 'set -eu\n'
     cat "${ISSUE_DEFINE_RESERVATION_HELPER%.sh}"/*.sh
-  } >"$TMP_ROOT/reservation-functions.sh"
+  } > "$TMP_ROOT/reservation-functions.sh"
 }
 
 @test "siw publication claim decoder preserves legacy framing and rejects invalid state hashes" {
@@ -1513,7 +1619,7 @@ load_reservation_functions() {
 
 @test "siw attribution matrix preserves exact remainder and per-issue bytes" {
   load_reservation_functions
-  cat >"$TMP_ROOT/overview" <<'EOF_OVERVIEW'
+  cat > "$TMP_ROOT/overview" << 'EOF_OVERVIEW'
 # Open Issues Overview
 
 ## General Issues
@@ -1529,7 +1635,7 @@ load_reservation_functions() {
 | G-01 | invalid ID | READY |
 Unrelated text G-001
 EOF_OVERVIEW
-  cat >"$TMP_ROOT/overview-remainder" <<'EOF_OVERVIEW'
+  cat > "$TMP_ROOT/overview-remainder" << 'EOF_OVERVIEW'
 ## Notes
 | G-01 | invalid ID | READY |
 Unrelated text G-001
@@ -1539,8 +1645,8 @@ EOF_OVERVIEW
     printf 'overview-issue G-001\t| G-001 | first | READY |\n'
     printf 'overview-issue P12-002\t  | ISSUE-P12-002 | second | READY |\n'
     printf 'overview-issue P12-003\t| P12-003 | third | READY |\n'
-  } >"$TMP_ROOT/overview-issues"
-  cat >"$TMP_ROOT/log" <<'EOF_LOG'
+  } > "$TMP_ROOT/overview-issues"
+  cat > "$TMP_ROOT/log" << 'EOF_LOG'
 # Log
 
 - Created G-001: first
@@ -1554,7 +1660,7 @@ EOF_OVERVIEW
 - Updated P12-002: recognized outside progress
 Plain G-001 mention
 EOF_LOG
-  cat >"$TMP_ROOT/log-remainder" <<'EOF_LOG'
+  cat > "$TMP_ROOT/log-remainder" << 'EOF_LOG'
 - Created no issue here
 - Other work without an ID
 ## History
@@ -1568,12 +1674,12 @@ EOF_LOG
     printf 'log-issue G-001\t  - Updated ISSUE-P12-002 and G-001 and G-001: mixed references\n'
     printf 'log-issue P12-003\t- Reviewed ISSUE-P12-003: recognized progress bullet\n'
     printf 'log-issue P12-002\t- Updated P12-002: recognized outside progress\n'
-  } >"$TMP_ROOT/log-issues"
+  } > "$TMP_ROOT/log-issues"
   local view mode
   for view in overview log; do
     for mode in remainder issues; do
       sh -c '. "$1"; classify_publication_view "$2" "$3" "$4"' sh \
-        "$TMP_ROOT/reservation-functions.sh" "$view" "$mode" "$TMP_ROOT/$view" >"$TMP_ROOT/actual"
+        "$TMP_ROOT/reservation-functions.sh" "$view" "$mode" "$TMP_ROOT/$view" > "$TMP_ROOT/actual"
       cmp "$TMP_ROOT/$view-$mode" "$TMP_ROOT/actual"
     done
   done
@@ -1584,13 +1690,13 @@ EOF_LOG
   load_reservation_functions
   siw_dir="$TMP_ROOT/siw"
   mkdir -p "$siw_dir/issues"
-  printf '# Open Issues\n' >"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf '# Log\n' >"$siw_dir/LOG.md"
+  printf '# Open Issues\n' > "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf '# Log\n' > "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" acquire "$siw_dir" owner-a 1
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" reserve-exact "$siw_dir" G-001 owner-a
-  printf '# ISSUE-G-001: fixture\n' >"$siw_dir/issues/ISSUE-G-001-fixture.md"
-  printf '| G-001 | fixture | READY |\n' >>"$siw_dir/OPEN_ISSUES_OVERVIEW.md"
-  printf -- '- Created G-001: fixture\n' >>"$siw_dir/LOG.md"
+  printf '# ISSUE-G-001: fixture\n' > "$siw_dir/issues/ISSUE-G-001-fixture.md"
+  printf '| G-001 | fixture | READY |\n' >> "$siw_dir/OPEN_ISSUES_OVERVIEW.md"
+  printf -- '- Created G-001: fixture\n' >> "$siw_dir/LOG.md"
   sh "$ISSUE_DEFINE_RESERVATION_HELPER" publish-receipt "$siw_dir" owner-a G-001
 
   for case_name in omitted state overview log manifest baseline-hash baseline-manifest; do
@@ -1624,10 +1730,10 @@ EOF_LOG
     [ "$status" -ne 0 ]
     case "$case_name" in
       omitted) [[ "$output" == *'requires explicit current state'* ]] ;;
-      state|overview|log) [[ "$output" == *"current publication $case_name hash must be a lowercase SHA-256 hash"* ]] ;;
+      state | overview | log) [[ "$output" == *"current publication $case_name hash must be a lowercase SHA-256 hash"* ]] ;;
       manifest) [[ "$output" == *'current publication state manifest is required'* ]] ;;
       baseline-hash) [[ "$output" == *'publication baseline hash must be a lowercase SHA-256 hash'* ]] ;;
-      baseline-manifest) [[ "$output" == *'publication baseline is missing after SIW state changed'*  ]] ;;
+      baseline-manifest) [[ "$output" == *'publication baseline is missing after SIW state changed'* ]] ;;
     esac
   done
 }

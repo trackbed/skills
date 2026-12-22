@@ -1,4 +1,4 @@
-.PHONY: test-walkthrough-browser test-python38-compatibility lint lint-shell lint-python lint-js typecheck-python format format-check pre-commit pr-verify verify test test-smoke test-changed suites-for installed-resources test-bootstrap test-bats test-bats-file test-node test-node-watch test-node-file test-python test-python-file test-verbose test-convert test-block test-format test-skill-usage test-skill-contracts test-skill-review-eval test-skill-review-live-eval coverage unit-coverage coverage-node coverage-python coverage-bats-contract check-python-static-inventory skill-contracts skill-security skill-security-changed skill-security-semantic skill-security-semantic-changed skill-eval-skill-review skill-eval-compare skillopt-candidate-check bootstrap-check bootstrap-install install-test-deps check-deps check-bats-deps check-node-deps check-python-deps check-coverage-inventory-deps check-shell-deps check-ruff-deps check-mypy-deps check-js-deps check-static-deps check-test-deps check-format-deps check-security-deps check-security-changed-deps
+.PHONY: test-walkthrough-browser test-python38-compatibility lint lint-shell lint-python lint-js typecheck-python format format-check pre-commit pr-verify verify test test-smoke test-changed suites-for installed-resources test-bootstrap test-bats test-bats-file test-node test-node-watch test-node-file test-python test-python-file test-verbose test-convert test-block test-format test-skill-usage test-skill-contracts test-skill-review-eval test-skill-review-live-eval coverage unit-coverage coverage-node coverage-python coverage-bats-contract skill-contracts skill-security skill-security-changed skill-security-semantic skill-security-semantic-changed skill-eval-skill-review skill-eval-compare skillopt-candidate-check bootstrap-check bootstrap-install install-test-deps check-deps check-bats-deps check-node-deps check-python-deps check-coverage-inventory-deps check-shell-deps check-ruff-deps check-mypy-deps check-js-deps check-static-deps check-test-deps check-format-deps check-security-deps check-security-changed-deps
 
 ROOT_DIR := $(abspath ..)
 PLUGIN_REL := $(shell basename "$(CURDIR)")
@@ -90,9 +90,6 @@ typecheck-python: check-python-deps check-mypy-deps
 	@files=$$($(COVERAGE_GATE) inventory --list) || exit $$?; \
 		cd "$(ROOT_DIR)" && "$(MYPY)" --config-file "$(PLUGIN_REL)/$(PYTHON_MYPY_CONFIG)" $$files
 	@cd "$(ROOT_DIR)" && "$(MYPY)" --config-file "$(PLUGIN_REL)/$(PYTHON_TEST_MYPY_CONFIG)" $(addprefix $(PLUGIN_REL)/,$(PYTHON_TEST_SOURCES))
-
-check-python-static-inventory: check-python-deps
-	@$(COVERAGE_GATE) inventory
 
 lint-js: check-js-deps
 	@"$(TSC)" -p jsconfig.json && \
@@ -219,6 +216,7 @@ test-python38-compatibility:
 	@"$(PYTHON38)" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 8) else "Use Python 3.8 for this compatibility check")'
 	@"$(PYTHON38)" tests/python/test_session_search_python38.py
 	@"$(PYTHON38)" tests/python/test_shell_segments.py
+	@"$(PYTHON38)" tests/python/test_host_wrappers.py
 	@"$(PYTHON38)" tests/python/test_hook_runtime.py
 
 # Verbose output (shows each test name)

@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 if __package__:
     from .script_loader import load_script
@@ -290,6 +291,55 @@ class PrEvidenceTest(unittest.TestCase):
         result = self.add("--file", str(source), "--alt", "After again", "--source", "capture")
         self.assertEqual(result.returncode, 1)
         self.assertIn("already staged", result.stderr)
+
+    def test_a_run_in_use_refuses_every_other_command_on_its_manifest(self) -> None:
+        first, second = self.media("before.png"), self.media("after.png")
+        body = self.outside / "body.md"
+        body.write_text("Body\n", encoding="utf-8")
+        common = ("--repo-root", str(self.repo), "--manifest", self.manifest)
+        copyfile = pr_evidence.shutil.copyfile
+        competing: list[subprocess.CompletedProcess[str]] = []
+
+        def compete(source: Path, destination: Path) -> None:
+            with mock.patch.object(pr_evidence.shutil, "copyfile", copyfile):
+                competing.append(self.add("--file", str(second), "--source", "capture"))
+                competing.append(run("show", *common))
+                competing.append(run("prepare", *common, "--body-file", str(body), "--out-dir", str(self.outside)))
+            copyfile(source, destination)
+
+        with mock.patch.object(pr_evidence.shutil, "copyfile", side_effect=compete):
+            added = self.add("--file", str(first), "--source", "capture")
+
+        self.assertEqual(added.returncode, 0, added.stderr)
+        self.assertEqual(len(competing), 3)
+        for result in competing:
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn("another command is using this evidence run", result.stderr)
+        retried = self.add("--file", str(second), "--source", "capture")
+        self.assertEqual(retried.returncode, 0, retried.stderr)
+        entries = json.loads(run("show", *common).stdout)["entries"]
+        self.assertEqual([entry["alt"] for entry in entries], ["before", "after"])
+
+    def test_a_failed_add_leaves_no_copy_and_can_be_retried(self) -> None:
+        source = self.media("after.png")
+        run_dir = Path(self.manifest).parent
+
+        def partial_copy(_source: Path, destination: Path) -> None:
+            destination.write_bytes(PNG)
+            raise OSError("disk full")
+
+        failures = {
+            "manifest write": mock.patch.object(pr_evidence, "write_manifest", side_effect=OSError("disk full")),
+            "copy": mock.patch.object(pr_evidence.shutil, "copyfile", side_effect=partial_copy),
+        }
+        for name, failure in failures.items():
+            with self.subTest(failure=name):
+                with failure:
+                    result = self.add("--file", str(source), "--source", "capture")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("disk full", result.stderr)
+                self.assertEqual([path.name for path in run_dir.iterdir()], ["manifest.json"])
+        self.assertEqual(self.add("--file", str(source), "--source", "capture").returncode, 0)
 
     def test_prepare_keeps_only_the_canonical_form_and_drops_leftover_paths(self) -> None:
         entry = json.loads(

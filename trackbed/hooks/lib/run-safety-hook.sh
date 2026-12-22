@@ -19,7 +19,7 @@ if command -v python3 > /dev/null 2>&1; then
 fi
 
 source "${CLAUDE_PLUGIN_ROOT}/hooks/lib/check-enabled.sh" || exit 2
-exit_if_hook_disabled "$1" ""
+exit_if_hook_disabled "$1"
 [ -t 0 ] || /bin/cat > /dev/null
 printf '%s hook: python3 not found; refusing to run safety hook without the shared %s. Install python3 or disable this hook explicitly.\n' "$1" "$2" >&2
 exit 2

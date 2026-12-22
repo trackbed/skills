@@ -263,7 +263,7 @@ An open Pull Request whose workspace is gone can still pass the gate and merge. 
 
 By default, `/trackbed:git:recreate-commits` authorizes one backup-protected unstacked history rewrite and any required lease-protected force-push. Before it resets anything, it:
 
-- rejects visible or assume-unchanged tracked edits, ordinary untracked work, and reset-colliding ignored work;
+- rejects tracked edits, including those hidden by `assume-unchanged` or `skip-worktree`, ordinary untracked work, and reset-colliding ignored work;
 - refuses mismatched or base-branch upstreams, renamed push destinations, and effective push-destination commits missing locally;
 - honors `branch.<name>.pushRemote` and `remote.pushDefault`;
 - freezes one push URL, branch, and lease, and disables tag following;

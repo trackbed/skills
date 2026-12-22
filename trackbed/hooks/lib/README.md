@@ -9,7 +9,7 @@ toggle behavior here.
 
 | File | Responsibility |
 | --- | --- |
-| `check-enabled.sh` | Reads the resolved hook state file, honors disabled hooks, drains stdin on disabled hooks, and optionally emits `{}` for JSON hook events. Loads the state and config path resolver from [`scripts/lib/trackbed-paths.sh`](../../scripts/lib/trackbed-paths.sh). |
+| `check-enabled.sh` | Reads the resolved hook state file, honors disabled hooks, and drains stdin on disabled hooks. Loads the state and config path resolver from [`scripts/lib/trackbed-paths.sh`](../../scripts/lib/trackbed-paths.sh). |
 | `command_safety/` | Parser functions called directly by the Python hook runtime. They handle shell wrappers, environment propagation, command substitutions, heredocs, and Git subcommands. See the module map below. |
 | `run-safety-hook.sh` | Starts the isolated Python runtime for safety hooks. If Python is missing, checks the toggle in Bash and blocks enabled hooks with exit 2. |
 | `run_hook.py` | Entry point of the Python hook runtime: `python3 -I -S -B run_hook.py <hook-name>`. Informational launchers print `{}` if Python is missing. The safety launchers use the exit-status contract above. It adds its own directory to `sys.path`, which isolated mode leaves out, and calls `hook_runtime.cli.main`. See [Python hook runtime](#python-hook-runtime). |
@@ -26,8 +26,9 @@ mode can load and run on its own.
 | --- | --- |
 | `__init__.py` | Import-free package marker that lets each hook load its parser mode independently. |
 | `structs.py` | `_StructValue`, the `__slots__` value-object base the result types share instead of `dataclasses`. |
-| `syntax.py` | Shell syntax primitives: quoting and ANSI-C decoding, command-substitution readers, token normalization (splitting shlex-joined operators such as `);` and rejoining redirections such as `2>&1`), redirection and heredoc-prefix helpers, basename and assignment helpers, and the shared shell keyword/executable/option sets. Imports nothing else in the package. |
-| `heredoc.py` | `HeredocScanner`: finds the `<<` operators that open a heredoc body. It carries quote, `$(...)`, backtick, `$'...'`, and arithmetic context across command lines, ignores `<<` in comments, and reports where the owning command's text starts on the operator's line and whether that command began on an earlier line. Imports nothing else in the package. |
+| `quoting.py` | The one place that decides what a quote, escape, `$'...'`, parenthesis, or `case` pattern covers. Every function that walks raw shell text advances with `read_shell_unit()`, and `CommandStructure` finds the `)` that closes a `$(...)`. Imports nothing else in the package. |
+| `syntax.py` | Shell syntax primitives: ANSI-C decoding, command-substitution readers, token normalization (splitting shlex-joined operators such as `);` and rejoining redirections such as `2>&1`), redirection and heredoc-prefix helpers, basename and assignment helpers, and the shared shell keyword/executable/option sets. Imports only `quoting.py`. |
+| `heredoc.py` | `HeredocScanner`: finds the `<<` operators that open a heredoc body. It carries quote, `$(...)`, backtick, `$'...'`, and arithmetic context across command lines, ignores `<<` in comments, and reports where the owning command's text starts on the operator's line and whether that command began on an earlier line. Imports only `quoting.py` and `syntax.py`. |
 | `vocabulary.py` | Shared command-substitution placeholders and the options consumed by `xargs` (for `rm-rf`) and `git` (for `commit-contexts`). |
 | `prefix.py` | `normalize_command_prefix()` and one handler per execution wrapper (`env`, `sudo`, `nice`, `timeout`, `time`, `nohup`, `exec`, `command`/`builtin`). Reports what actually runs; applies no policy. |
 | `lexer.py` | Heredoc stripping, newline folding, tokenization, segment splitting, and command-substitution placeholders. Uses `prefix.py` to decide whether a heredoc body is executable. |
@@ -102,11 +103,12 @@ replaying the selection:
 
 ## Boundary Rules
 
-- Every hook must check the toggle state before doing real work: Bash hook
-  scripts source `check-enabled.sh` and call `exit_if_hook_disabled`, and
-  hooks on the Python runtime get the check from `hook_runtime/cli.py`. Keep
-  `core.py` and the Bash helpers resolving the same paths. This is the "every
-  hook supports toggling" decision; see
+- Every hook must check the toggle state before doing real work. Hooks on the
+  Python runtime get the check from `hook_runtime/cli.py`. Bash code that acts
+  without the runtime, such as `run-safety-hook.sh` when Python is missing,
+  sources `check-enabled.sh` and calls `exit_if_hook_disabled`. Keep `core.py`
+  and the Bash helpers resolving the same paths. This is the "every hook
+  supports toggling" decision; see
   [docs/decisions/README.md](../../docs/decisions/README.md).
 - Helpers must fail open only where the hook policy already treats missing or
   malformed local state as non-blocking.

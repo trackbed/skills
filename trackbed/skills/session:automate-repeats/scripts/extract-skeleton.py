@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Callable, TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from host_wrappers import strip_host_wrappers, strip_host_wrappers_from_blocks
 from session_output import extracted_output, redact_sensitive
 from transcripts import (
     JsonObject,
@@ -52,8 +53,6 @@ from transcripts import (
     string_field,
     string_list_field,
     string_value,
-    strip_host_wrappers,
-    strip_host_wrappers_from_blocks,
 )
 
 EventHandler = Callable[[JsonObject], None]

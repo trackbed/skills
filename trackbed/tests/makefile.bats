@@ -76,15 +76,9 @@ setup_makefile_contract_repo() {
   cat > "$MAKEFILE_CONTRACT_REPO/plugin/config/coverage-production-sources.json" << 'JSON'
 {
   "javascript": {
-    "measured": [
-      "plugin/scripts/example.js"
-    ],
     "contract_only": {}
   },
   "python": {
-    "measured": [
-      "plugin/hooks/example.py"
-    ],
     "contract_only": {
       "plugin/scripts/coverage-gate.py": ["plugin/tests/example.bats"],
       "plugin/scripts/contract.py": [
@@ -672,15 +666,6 @@ SH
   [[ "$output" == *"python3 tests/run_python_tests.py --jobs \"4\" --pattern 'test_*.py' \"tests/python\" \"../.agents/skills/trackbed:skill:audit-sources/scripts\""* ]] || false
 }
 
-@test "Python static inventory accepts every registered production module" {
-  setup_makefile_contract_repo
-
-  run make -C "$MAKEFILE_CONTRACT_REPO/plugin" --no-print-directory check-python-static-inventory
-
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"Python static inventory: 3 production files registered."* ]] || false
-}
-
 @test "typecheck-python checks the production inventory and the Python tests with strict configs" {
   setup_makefile_contract_repo
   cat > "$MAKEFILE_CONTRACT_BIN/mypy" << 'SH'
@@ -714,6 +699,7 @@ SH
   run env PATH="$MAKEFILE_CONTRACT_BIN:/usr/bin:/bin" make -C "$MAKEFILE_CONTRACT_REPO/plugin" --no-print-directory typecheck-python MYPY=mypy
 
   [ "$status" -eq 0 ]
+  [[ "$output" == *"Python static inventory: 3 production files registered."* ]] || false
   [[ "$output" == *"mypy-args=--config-file plugin/mypy.ini plugin/hooks/example.py plugin/scripts/contract.py plugin/scripts/coverage-gate.py"* ]] || false
   [[ "$output" == *"mypy-args=--config-file plugin/mypy-tests.ini plugin/tests/python plugin/tests/test_helper plugin/tests/run_python_tests.py"* ]] || false
   [ "$(grep -c '^mypy-config=strict$' <<< "$output")" -eq 2 ]
@@ -722,12 +708,12 @@ SH
 @test "typecheck-python validates the production inventory before mypy" {
   setup_makefile_contract_repo
   create_fake_tool "$MAKEFILE_CONTRACT_BIN/mypy"
-  printf 'VALUE = 3\n' > "$MAKEFILE_CONTRACT_REPO/plugin/hooks/unlisted.py"
+  rm "$MAKEFILE_CONTRACT_REPO/plugin/scripts/contract.py"
 
   run env PATH="$MAKEFILE_CONTRACT_BIN:/usr/bin:/bin" make -C "$MAKEFILE_CONTRACT_REPO/plugin" --no-print-directory typecheck-python MYPY=mypy
 
   [ "$status" -ne 0 ]
-  [[ "$output" == *"Python production files missing static inventory entries (1): plugin/hooks/unlisted.py"* ]] || false
+  [[ "$output" == *"Python static inventory entries missing production files (1): plugin/scripts/contract.py"* ]] || false
 }
 
 @test "test-smoke covers representative Node Python and Bats contracts" {

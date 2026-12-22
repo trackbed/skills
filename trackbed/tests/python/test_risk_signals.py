@@ -571,6 +571,22 @@ class RiskSignalsTests(unittest.TestCase):
         with self.assertRaisesRegex(self.module.TriageError, r"bad ref refs/remotes/origin/main"):
             risk_report.run_risk_report(SCRIPT_PATH, self.base, root=self.repo)
 
+    def test_report_reader_passes_the_policy_revision(self) -> None:
+        policy_commit = self.policy_on_main()
+        self.write("src/auth/session.py", "TIMEOUT = 30\n")
+        head = self.commit("change")
+
+        report = risk_report.run_risk_report(
+            SCRIPT_PATH, self.base, head, root=self.repo, policy_rev=policy_commit, timeout=60
+        )
+
+        self.assertEqual((report["policy"]["ref"], report["policy"]["rev"]), (policy_commit, policy_commit))
+        self.assertIn("policy:high-path", self.signals(report))
+
+    def test_report_reader_stops_at_its_deadline(self) -> None:
+        with self.assertRaises(subprocess.TimeoutExpired):
+            risk_report.run_risk_report(SCRIPT_PATH, self.base, root=self.repo, timeout=0.001)
+
     def test_report_reader_rejects_malformed_output(self) -> None:
         valid = {
             "schema": risk_report.SCHEMA,
@@ -586,6 +602,7 @@ class RiskSignalsTests(unittest.TestCase):
             json.dumps(valid | {"floor": "unknown"}),
             json.dumps(valid | {"hard_floor": "unknown"}),
             json.dumps(valid | {"signals": [{}]}),
+            *(json.dumps({key: value for key, value in valid.items() if key != field}) for field in valid),
         ):
             with (
                 self.subTest(stdout=invalid),

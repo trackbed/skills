@@ -1,13 +1,16 @@
 """Heredoc operator scanning shared by every parser mode.
 
 Finds the `<<` operators that open a heredoc body while carrying quote and
-substitution context from one command line to the next. Imports nothing else
-in the package, so the tokenizer can depend on it without a cycle.
+substitution context from one command line to the next. Imports only `quoting`
+and `syntax` from the package, so the tokenizer can depend on it without a cycle.
 """
 
 from __future__ import annotations
 
 from typing import Optional, TypedDict
+
+from .quoting import CommandStructure, expands, read_shell_unit
+from .syntax import read_backtick_substitution
 
 
 class HeredocSpec(TypedDict):
@@ -22,26 +25,25 @@ class HeredocSpec(TypedDict):
     owner_started_earlier: bool
     # True inside `$(...)`, where bash also ends the body at a `<delimiter>)` line.
     in_substitution: bool
+    # True anywhere inside backticks, whose text is analyzed again, body included, once its escapes are removed.
+    in_backtick: bool
 
 
 class PendingHeredoc(HeredocSpec):
     keep_body: bool
 
 
-# A `#` starts a comment only at the start of a word in command context.
-COMMENT_PRECEDING_CHARS = frozenset(" \t;&|()<>")
-COMMAND_FRAME_KINDS = frozenset({"command", "substitution", "backtick"})
-
-
 class _ShellFrame:
-    """One open shell context: command, substitution, backtick, a quote kind, or arithmetic."""
+    """One open shell context: command, substitution, backtick, quote, or arithmetic."""
 
-    __slots__ = ("carried", "kind", "parens", "start", "started_earlier")
+    __slots__ = ("carried", "kind", "parens", "quote", "start", "started_earlier", "structure")
 
-    def __init__(self, kind: str, start: int) -> None:
+    def __init__(self, kind: str, start: int, quote: Optional[str] = None) -> None:
         self.kind = kind
         self.start = start
+        self.quote = quote
         self.parens = 0
+        self.structure = CommandStructure()
         self.carried = False
         self.started_earlier = False
 
@@ -57,11 +59,17 @@ class HeredocScanner:
     A heredoc whose substitution closes on its own line is dropped: bash 3.2
     runs the following lines as commands while bash 5 reads them as the body,
     so analyzing them as commands is the conservative reading.
+
+    The shell removes one level of backslashes from a backtick substitution
+    before it reads the quotes inside. One that closes on its own line is
+    skipped whole; `ambiguous` reports escapes or backticks in a longer one
+    that this line-by-line scan could misread.
     """
 
     def __init__(self) -> None:
         self._frames = [_ShellFrame("command", 0)]
         self._continued_frame: Optional[_ShellFrame] = None
+        self.ambiguous = False
 
     def scan(self, line: str) -> list[HeredocSpec]:
         """Return the heredocs this command line opens, in order, and carry its open quotes and substitutions forward.
@@ -82,25 +90,10 @@ class HeredocScanner:
             frame = self._frames[-1]
             char = line[idx]
 
-            if frame.kind == "single":
-                if char == "'":
-                    self._close_frame(idx + 1)
-                idx += 1
-                continue
-
-            if char == "\\":
-                if frame.kind in COMMAND_FRAME_KINDS and line[idx + 1 : idx + 2] in ("\n", "\r"):
-                    self._continued_frame = frame
-                idx += 2
-                continue
-
-            if frame.kind == "ansi":
-                if char == "'":
-                    self._close_frame(idx + 1)
-                idx += 1
-                continue
-
             if frame.kind == "arithmetic":
+                if char == "\\":
+                    idx += 2
+                    continue
                 if char == "(":
                     frame.parens += 1
                 elif char == ")" and frame.parens:
@@ -112,53 +105,69 @@ class HeredocScanner:
                 idx += 1
                 continue
 
-            if frame.kind == "double":
-                if char == '"':
-                    self._close_frame(idx + 1)
-                    idx += 1
-                    continue
-                idx = self._open_expansion(line, idx)
-                continue
-
-            # Command context: top level, `$(...)`, or backticks.
-            if char == "#" and (idx == 0 or line[idx - 1] in COMMENT_PRECEDING_CHARS):
+            in_command = frame.kind != "quote"
+            if char in "\\`" and any(open_frame.kind == "backtick" for open_frame in self._frames):
+                closes_backtick = char == "`" and frame.kind == "backtick"
+                escapes_syntax = char == "\\" and line[idx + 1 : idx + 2] in set('\\`"$')
+                self.ambiguous = self.ambiguous or escapes_syntax or (char == "`" and not closes_backtick)
+            if in_command and char == "#" and frame.structure.at_word_start:
                 break
-            if char in {"'", '"'}:
-                self._frames.append(_ShellFrame("single" if char == "'" else "double", idx + 1))
-                idx += 1
-                continue
-            if line.startswith("$'", idx):
-                self._frames.append(_ShellFrame("ansi", idx + 2))
-                idx += 2
-                continue
-            if char == "`" and frame.kind == "backtick":
+            if in_command and char == "`" and frame.kind == "backtick":
                 self._close_frame(idx + 1)
                 idx += 1
                 continue
-            if line.startswith("((", idx):
+            if expands(frame.quote) and char == "`":
+                try:
+                    _, end = read_backtick_substitution(line, idx)
+                except ValueError:
+                    pass
+                else:
+                    frame.structure.extend_word(line[idx:end])
+                    idx = end
+                    continue
+            if expands(frame.quote) and self._open_expansion(line, idx):
+                if in_command:
+                    frame.structure.extend_word(char)
+                idx = self._frames[-1].start
+                continue
+
+            end, quote = read_shell_unit(line, idx, frame.quote)
+            unit = line[idx:end]
+            if quote != frame.quote:
+                if quote is None:
+                    self._close_frame(end)
+                else:
+                    frame.structure.extend_word(unit)
+                    self._frames.append(_ShellFrame("quote", end, quote))
+                idx = end
+                continue
+            if not in_command:
+                idx = end
+                continue
+            if len(unit) > 1:
+                if unit in {"\\\n", "\\\r"}:
+                    self._continued_frame = frame
+                else:
+                    frame.structure.extend_word(unit)
+                idx = end
+                continue
+
+            # One unquoted character of command text.
+            if line.startswith("((", idx) and frame.structure.at_word_start:
                 self._frames.append(_ShellFrame("arithmetic", idx + 2))
                 idx += 2
-                continue
-            if char == "(":
-                frame.parens += 1
-                frame.started_earlier = False
-                idx += 1
-                continue
-            if char == ")":
-                if frame.parens:
-                    frame.parens -= 1
-                elif frame.kind == "substitution":
-                    self._close_frame(idx + 1)
-                idx += 1
                 continue
             if line.startswith("<<", idx):
                 heredoc, idx = _read_heredoc_operator(line, idx, frame)
                 if heredoc is not None:
+                    heredoc["in_backtick"] = any(open_frame.kind == "backtick" for open_frame in self._frames)
                     heredocs.append((heredoc, frame))
                 continue
-            if _separates_commands(line, idx):
+            if not frame.structure.feed(char) and frame.kind == "substitution":
+                self._close_frame(end)
+            elif char == "(" or _separates_commands(line, idx):
                 frame.started_earlier = False
-            idx = self._open_expansion(line, idx)
+            idx = end
 
         return [heredoc for heredoc, owner in heredocs if any(owner is frame for frame in self._frames)]
 
@@ -170,16 +179,13 @@ class HeredocScanner:
             self._frames[-1].start = end
             self._frames[-1].started_earlier = True
 
-    def _open_expansion(self, line: str, idx: int) -> int:
-        if line.startswith("$((", idx):
-            self._frames.append(_ShellFrame("arithmetic", idx + 3))
-            return idx + 3
-        if line.startswith("$(", idx):
-            self._frames.append(_ShellFrame("substitution", idx + 2))
-            return idx + 2
-        if line[idx] == "`":
-            self._frames.append(_ShellFrame("backtick", idx + 1))
-        return idx + 1
+    def _open_expansion(self, line: str, idx: int) -> bool:
+        """Open a frame for the expansion at `idx`, if one starts there."""
+        for opener, kind in (("$((", "arithmetic"), ("$(", "substitution"), ("`", "backtick")):
+            if line.startswith(opener, idx):
+                self._frames.append(_ShellFrame(kind, idx + len(opener)))
+                return True
+        return False
 
 
 def _separates_commands(line: str, idx: int) -> bool:
@@ -237,4 +243,5 @@ def _read_heredoc_operator(line: str, start: int, owner: _ShellFrame) -> tuple[O
         "command_start": owner.start,
         "owner_started_earlier": owner.started_earlier,
         "in_substitution": owner.kind == "substitution",
+        "in_backtick": False,
     }, idx

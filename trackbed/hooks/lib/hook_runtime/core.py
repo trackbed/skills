@@ -1,8 +1,8 @@
 """Shared hook runtime: settings, state and config paths, toggles, and I/O.
 
 The path lookup and the enabled check match `scripts/lib/trackbed-paths.sh`
-and `hooks/lib/check-enabled.sh`, which the Bash hooks still use, so a Bash
-hook and a Python hook always agree on which file they read.
+and `hooks/lib/check-enabled.sh`, which safety hooks fall back to when Python
+is missing, so both always agree on which file they read.
 `tests/python/test_hook_runtime.py` compares both implementations.
 """
 

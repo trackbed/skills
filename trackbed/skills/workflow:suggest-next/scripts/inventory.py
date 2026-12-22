@@ -35,13 +35,13 @@ from json_values import (  # noqa: E402
     string_list_field,
     string_value,
 )
+from skill_frontmatter import frontmatter_boolean_value, read_bounded_frontmatter  # noqa: E402
 
 SCHEMA_VERSION = 1
 SELF_NAME = "workflow:suggest-next"
 STAGE_TABLE = Path(__file__).resolve().parent.parent / "references" / "artifact-stages.json"
 CATALOG = Path("shared/workflow-artifacts/references/workflow-artifacts.json")
 MAX_PATHS_PER_ARTIFACT = 10
-BLOCK_SCALAR_INDICATORS = {">", ">-", ">+", "|", "|-", "|+"}
 
 
 class InventoryError(Exception):
@@ -131,52 +131,6 @@ def emit(payload: Mapping[str, object], code: int) -> int:
     return code
 
 
-def parse_scalar(raw: str) -> object:
-    """Read a quoted string, a boolean, or plain text; other YAML types stay text."""
-    value = raw.strip()
-    if value.startswith('"') and value.endswith('"') and len(value) >= 2:
-        try:
-            return json.loads(value)
-        except ValueError:
-            return value[1:-1]
-    if value.startswith("'") and value.endswith("'") and len(value) >= 2:
-        return value[1:-1].replace("''", "'")
-    if value in ("true", "false"):
-        return value == "true"
-    return value
-
-
-def parse_frontmatter(text: str) -> JsonObject | None:
-    """Parse the top-level scalar keys of a SKILL.md frontmatter block; return None without one."""
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
-        return None
-    try:
-        end = next(index for index in range(1, len(lines)) if lines[index].strip() == "---")
-    except StopIteration:
-        return None
-
-    data: JsonObject = {}
-    index = 1
-    while index < end:
-        line = lines[index]
-        index += 1
-        if not line.strip() or line.startswith((" ", "\t", "#", "-")) or ":" not in line:
-            continue
-        key, _, rest = line.partition(":")
-        rest = rest.strip()
-        if rest in BLOCK_SCALAR_INDICATORS:
-            block: list[str] = []
-            while index < end and (not lines[index].strip() or lines[index].startswith((" ", "\t"))):
-                block.append(lines[index].strip())
-                index += 1
-            joiner = "\n" if rest.startswith("|") else " "
-            data[key.strip()] = joiner.join(part for part in block if part)
-            continue
-        data[key.strip()] = parse_scalar(rest) if rest else None
-    return data
-
-
 def read_manifest(root: Path) -> tuple[str, str, str]:
     """Return (plugin name, host, command prefix); the converter writes `.codex-plugin` only for Codex."""
     for directory, host, prefix in ((".codex-plugin", "codex", "$"), (".claude-plugin", "claude-code", "/")):
@@ -209,8 +163,8 @@ def load_skills(root: Path, plugin: str, prefix: str) -> tuple[list[SkillRow], l
     for path in sorted(skills_dir.glob("*/SKILL.md")):
         folder = path.parent.name
         try:
-            frontmatter = parse_frontmatter(path.read_text(encoding="utf-8")) or {}
-        except (OSError, UnicodeDecodeError) as error:
+            frontmatter = read_bounded_frontmatter(path)
+        except (OSError, ValueError) as error:
             skipped.append({"folder": folder, "reason": f"unreadable: {error}"})
             continue
         raw_name = frontmatter.get("name")
@@ -218,22 +172,22 @@ def load_skills(root: Path, plugin: str, prefix: str) -> tuple[list[SkillRow], l
             skipped.append({"folder": folder, "reason": "no frontmatter name"})
             continue
         name = qualified(raw_name, plugin)
-        user_invocable = frontmatter.get("user-invocable")
         if name == qualified(SELF_NAME, plugin):
             skipped.append({"name": name, "reason": "this skill"})
             continue
         # Shipped skills declare user-invocable explicitly; Codex agent skills carry only name and description.
-        if user_invocable is None:
+        if "user-invocable" not in frontmatter:
             skipped.append({"name": name, "reason": "no user-invocable key (agent, not a skill)"})
             continue
-        if user_invocable is not True:
+        if not frontmatter_boolean_value(frontmatter, "user-invocable"):
             skipped.append({"name": name, "reason": "background skill the user cannot start"})
             continue
+        user_only = frontmatter_boolean_value(frontmatter, "disable-model-invocation")
         skills.append(
             {
                 "name": name,
                 "command": f"{prefix}{name}",
-                "invocation": "user" if frontmatter.get("disable-model-invocation") is True else "user, auto",
+                "invocation": "user" if user_only else "user, auto",
                 "argument_hint": frontmatter.get("argument-hint") or None,
                 "description": frontmatter.get("description") or "",
             }

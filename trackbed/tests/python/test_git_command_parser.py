@@ -160,9 +160,9 @@ class GitCommandLexerTest(unittest.TestCase):
                 [],
             ),
             (
-                "backtick substitution",
+                "backtick substitution keeps its body for the unescaped pass",
                 "x=`cat <<'EOF'\nit's\nEOF\n`\n",
-                "x=`cat <<'EOF'\n\nEOF\n`\n",
+                "x=`cat <<'EOF'\nit's\nEOF\n`\n",
                 [],
             ),
             (
@@ -353,12 +353,12 @@ class StructValueTest(unittest.TestCase):
             (
                 parser_commit.CommitSegmentResult,
                 {
-                    "contexts": [],
+                    "steps": [],
                     "persisted_git_env": ["GIT_EDITOR=true"],
                     "persisted_shell_git_vars": ["GIT_SEQUENCE_EDITOR=true"],
                 },
                 {
-                    "contexts": [object()],
+                    "steps": [object()],
                     "persisted_git_env": ["GIT_EDITOR=false"],
                     "persisted_shell_git_vars": ["GIT_SEQUENCE_EDITOR=false"],
                 },
@@ -377,7 +377,7 @@ class StructValueTest(unittest.TestCase):
         class OtherSegmentResult(parser_commit.CommitSegmentResult):
             __slots__ = ()
 
-        fields: dict[str, list[Any]] = {"contexts": [], "persisted_git_env": [], "persisted_shell_git_vars": []}
+        fields: dict[str, list[Any]] = {"steps": [], "persisted_git_env": [], "persisted_shell_git_vars": []}
         self.assertNotEqual(
             parser_commit.CommitSegmentResult(**fields),
             OtherSegmentResult(**fields),
@@ -387,10 +387,10 @@ class StructValueTest(unittest.TestCase):
         self.assertEqual(
             repr(
                 parser_commit.CommitSegmentResult(
-                    contexts=[], persisted_git_env=["GIT_DIR=.git"], persisted_shell_git_vars=[]
+                    steps=[], persisted_git_env=["GIT_DIR=.git"], persisted_shell_git_vars=[]
                 )
             ),
-            "CommitSegmentResult(contexts=[], persisted_git_env=['GIT_DIR=.git'], persisted_shell_git_vars=[])",
+            "CommitSegmentResult(steps=[], persisted_git_env=['GIT_DIR=.git'], persisted_shell_git_vars=[])",
         )
 
 
@@ -509,7 +509,7 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
         self.assertEqual(
             result,
             parser_commit.CommitSegmentResult(
-                contexts=[
+                steps=[
                     {
                         "git_args": ["-C", "worktree"],
                         "git_env": ["GIT_DIR=/tmp/repo"],
@@ -531,11 +531,10 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
         )
 
         self.assertEqual(git_args, ["--literal-pathspecs"])
-        self.assertEqual(
-            result.contexts[0]["git_args"],
-            ["--literal-pathspecs", "-C", "worktree"],
-        )
-        self.assertIsNot(result.contexts[0]["git_args"], git_args)
+        [commit] = result.steps
+        assert not isinstance(commit, parser_commit.AddStep)
+        self.assertEqual(commit["git_args"], ["--literal-pathspecs", "-C", "worktree"])
+        self.assertIsNot(commit["git_args"], git_args)
 
     def test_parse_commit_segment_preserves_content_selection(self) -> None:
         cases: list[tuple[str, list[str], dict[str, object]]] = [
@@ -650,7 +649,7 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
                 )
 
                 self.assertEqual(
-                    result.contexts,
+                    result.steps,
                     [{"git_args": [], "git_env": [], **expected_selection}],
                 )
 
@@ -680,7 +679,9 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
                     shell_git_vars=[],
                 )
 
-                self.assertIn("selection_error", result.contexts[0])
+                [commit] = result.steps
+                assert not isinstance(commit, parser_commit.AddStep)
+                self.assertIn("selection_error", commit)
 
     def test_parse_commit_segment_exposes_exported_replay_state(self) -> None:
         result = parser_commit.parse_commit_segment(
@@ -693,7 +694,7 @@ class GitCommandParserBoundaryTest(unittest.TestCase):
         self.assertEqual(
             result,
             parser_commit.CommitSegmentResult(
-                contexts=[],
+                steps=[],
                 persisted_git_env=["GIT_DIR=/tmp/repo"],
                 persisted_shell_git_vars=["GIT_DIR=/tmp/repo"],
             ),
@@ -856,8 +857,28 @@ class GitCommitContextsTest(unittest.TestCase):
             [{"git_args": [], "git_env": []}],
         ),
         (
-            "backtick substitution",
+            "nested backtick substitution",
+            r"git commit -m `printf a\`printf b\`c`",
+            [{"git_args": [], "git_env": []}],
+        ),
+        (
+            "unterminated nested backtick fails closed",
             r"git commit -m `printf a\`b`",
+            [{"parse_error": COMMIT_PARSE_ERROR_REASON}],
+        ),
+        (
+            "commit after an escaped quote in ANSI-C text",
+            "echo $'it\\'s'\ngit commit -m x",
+            [{"git_args": [], "git_env": []}],
+        ),
+        (
+            "ANSI-C text before a commit adds no pathspec",
+            "echo $'it\\'s' $(git commit -m x)",
+            [{"git_args": [], "git_env": []}],
+        ),
+        (
+            "commit after a case clause inside a substitution",
+            'echo "$(case x in x) :;; esac; git commit -m x)"',
             [{"git_args": [], "git_env": []}],
         ),
         (
@@ -1323,6 +1344,55 @@ class DeletionReasonTest(unittest.TestCase):
             RM_RF_REASON,
         ),
         ("commented deletion allowed", "git status # $(rm -rf directory/)", None),
+        ("deletion after an escaped ANSI-C quote", "echo $'it\\'s'\nrm -rf directory/", RM_RF_REASON),
+        ("substitution after an escaped ANSI-C quote", "echo $'it\\'s' $(rm -rf directory/)", RM_RF_REASON),
+        ("deletion after an ANSI-C backslash", "echo $'a\\\\'; rm -rf directory/; echo ''", RM_RF_REASON),
+        (
+            "shell heredoc after an escaped ANSI-C quote",
+            "echo $'it\\'s' | bash <<EOF\nrm -rf directory/\nEOF",
+            RM_RF_REASON,
+        ),
+        ("process ID before a plain quote", "echo $$'\\'; rm -rf directory/; echo ''", RM_RF_REASON),
+        ("harmless escaped ANSI-C quote", "echo $'it\\'s'\ngit status", None),
+        ("case pattern in a substitution", "echo $(case x in x) rm -rf directory/;; esac)", RM_RF_REASON),
+        ("case pattern in a quoted substitution", 'echo "$(case x in x) rm -rf directory/;; esac)"', RM_RF_REASON),
+        ("parenthesized case pattern", 'echo "$(case x in (x|y) rm -rf directory/;; esac)"', RM_RF_REASON),
+        ("later case pattern", 'echo "$(case x in y) :;; x) rm -rf directory/;; esac)"', RM_RF_REASON),
+        ("deletion after a case clause", 'echo "$(case x in x) :;; esac; rm -rf directory/)"', RM_RF_REASON),
+        (
+            "case clause after a loop keyword",
+            'echo "$(for i do case x in x) rm -rf directory/;; esac; done)"',
+            RM_RF_REASON,
+        ),
+        ("the word case as an argument", 'echo "$(echo in case esac)"; git status', None),
+        ("harmless case clause in a substitution", 'echo "$(case x in x) echo ok;; esac)"', None),
+        ("deletion after a subshell in a substitution", 'echo "$( (true); rm -rf directory/ )"', RM_RF_REASON),
+        ("deletion after arithmetic in a substitution", 'echo "$(echo $((1+(2))); rm -rf directory/)"', RM_RF_REASON),
+        (
+            "deletion after arithmetic in a heredoc substitution",
+            "cat <<EOF\nit's $(echo $((1<<2)); rm -rf directory/)\nEOF",
+            RM_RF_REASON,
+        ),
+        ("multi-line heredoc substitution", "cat <<EOF\n$(\nrm -rf directory/\n)\nEOF", RM_RF_REASON),
+        ("harmless multi-line heredoc substitution", "cat <<EOF\nit's $(echo a\necho b)\nEOF", None),
+        ("closing parenthesis in a nested quoted substitution", 'echo "$(echo "$(printf ")")"; echo hi)"', None),
+        ("deletion in nested backticks", r"echo `echo \`rm -rf directory/\``", RM_RF_REASON),
+        (
+            "heredoc after escaped quotes in backticks",
+            'echo "`echo \\"it\'s\\"`" <<EOF\n$(rm -rf directory/)\nEOF',
+            RM_RF_REASON,
+        ),
+        ("heredoc inside multi-line backticks", "x=`cat <<EOF\nit's\nEOF\n`", None),
+        (
+            "escaped parenthesis in a heredoc inside backticks",
+            "x=`cat <<EOF\n$(echo \\\\); rm -rf directory/)\nEOF\n`",
+            RM_RF_REASON,
+        ),
+        (
+            "heredoc after ambiguous multi-line backticks fails closed",
+            "x=`echo a\necho \\\\'`; cat <<EOF\nit's\nEOF",
+            RM_RF_PARSE_ERROR_REASON,
+        ),
         (
             "quoted hash followed by deletion blocked",
             'printf "# literal"; rm -rf directory/',

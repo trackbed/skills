@@ -302,19 +302,24 @@ run_scan_format() {
   status=$?
   set -e
 
-  if [ "$status" -eq 0 ]; then
+  # Exit 1 can mean findings or a crash; only a written report proves a scan.
+  if [ "$status" -le 1 ] && [ -s "$output_file" ]; then
     return 0
   fi
 
-  if [ "$status" -eq 1 ] && [ -s "$output_file" ]; then
-    return 0
+  if [ "$status" -le 1 ]; then
+    echo "SkillSpector wrote no report for $skill_dir (exit code $status)" >&2
+  else
+    echo "SkillSpector scan failed for $skill_dir with exit code $status" >&2
   fi
-
-  echo "SkillSpector scan failed for $skill_dir with exit code $status" >&2
   if [ -s "$log_file" ]; then
     cat "$log_file" >&2
   fi
-  return "$status"
+  return 1
+}
+
+has_issue_list() {
+  jq -e '(.issues | type) == "array" and all(.issues[]; type == "object")' "$1" > /dev/null 2>&1
 }
 
 SCAN_TEMP_DIRS=()
@@ -653,7 +658,7 @@ ERROR
   exit 127
 fi
 
-if [ "$FAIL_ON" != "none" ] && ! command -v jq > /dev/null 2>&1; then
+if ! command -v jq > /dev/null 2>&1; then
   echo "SkillSpector report evaluation requires jq" >&2
   exit 1
 fi
@@ -679,6 +684,7 @@ for skill_dir in "${SKILL_DIRS[@]}"; do
   log_file="$OUTPUT_DIR/$stem.log"
   primary_ext=$(extension_for_format "$FORMAT")
   primary_report="$OUTPUT_DIR/$stem.$primary_ext"
+  rm -f -- "$json_report" "$primary_report"
   prepare_scan_input "$skill_dir"
   scan_dir="$PREPARED_SCAN_DIR"
 
@@ -687,6 +693,11 @@ for skill_dir in "${SKILL_DIRS[@]}"; do
     echo "  Scanning a filtered copy: source snapshots and LLM-scan excludes removed"
   fi
   if ! run_scan_format "$scan_dir" "json" "$json_report" "$log_file"; then
+    SCAN_FAILED=1
+    continue
+  fi
+  if ! has_issue_list "$json_report"; then
+    echo "SkillSpector report has no list of issues: $json_report" >&2
     SCAN_FAILED=1
     continue
   fi

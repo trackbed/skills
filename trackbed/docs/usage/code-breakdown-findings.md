@@ -23,7 +23,7 @@ Turn review, audit, or QA findings into plans sized for one Pull Request each. U
 | --- | --- |
 | `--auto` | Skip the confirmation of the proposed themes or slices. With `--reconcile`, apply low-risk updates such as status changes without asking; other questions are still asked. |
 | `--resume` | Regenerate only the plan files missing from an existing set, after checking that the sources match and asking you. Not available for a set made with `--split`. |
-| `--reconcile` | Check an existing plan set against the current code and propose updates to plan statuses, outdated code excerpts, and the rejection record. Without `--auto`, it waits for confirmation before writing. Marking a plan `SUPERSEDED` or reopening a `DONE` or `SUPERSEDED` plan always requires confirmation. |
+| `--reconcile` | Check an existing plan set against the current code and propose updates to plan statuses, outdated code excerpts, and the rejection record. Without `--auto`, it waits for confirmation before writing. Marking a plan `SUPERSEDED` or reopening a `DONE` or `SUPERSEDED` plan always requires confirmation. When a plan leaves `IN_PROGRESS`, the progress `trackbed:code:plan-to-pr` saved in it moves to the index's notes, so a later run starts fresh. |
 | `--split` | Plan mergeable Pull Request slices from the current branch's changes instead of from findings. It accepts only `--auto`, `--base`, and `--visual`, and may answer KEEP AS ONE and write nothing. |
 | `--visual` | Also write `PR_PLAN_INDEX.html`, an interactive page of the whole plan set. See [Visual Reports](../visual-reports.md). |
 | `--all` | With `--reconcile`, update every plan in the index that is not `DONE` or `SUPERSEDED`. Cannot be combined with plan files. |

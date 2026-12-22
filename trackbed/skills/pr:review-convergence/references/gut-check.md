@@ -4,7 +4,7 @@ Part of the [review convergence policy](review-convergence.md), which defines th
 
 ## Gate 0: Gut Check
 
-When `VALIDATION_ONLY=false`, run this gate exactly once per workflow, immediately after the implementation commit boundary and before the first applicability evaluation. It is not part of the per-round rotation: never rerun it in a later remediation round or in a validation-only pass. When `VALIDATION_ONLY=true`, skip Gate 0 entirely.
+When `VALIDATION_ONLY=false`, run this gate exactly once per workflow, after the implementation commit boundary and `ledger init`, and before the first applicability evaluation. It is not part of the per-round rotation: never rerun it in a later remediation round or in a validation-only pass. When `VALIDATION_ONLY=true`, skip Gate 0 entirely.
 
 Once, not per round, for three reasons. It is a first-reader reaction, and by the second round the diff has been read repeatedly, so the reaction is no longer a first read. Its items carry no severity, so they cannot be scored under the review-debt formula or measured by the diminishing-returns guard. Its items carry no stable fingerprint, so a rerun would re-emit the same unscoreable observations and could hold the loop open indefinitely.
 

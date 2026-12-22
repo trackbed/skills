@@ -185,9 +185,12 @@ async function loadClaudePlugin(inputPath) {
   const agentFiles = await collectMarkdownFiles(
     resolveComponentDirs(root, "agents", manifest.agents),
   );
-  const commandFiles = await collectMarkdownFiles(
-    resolveComponentDirs(root, "commands", manifest.commands),
-  );
+  // A SKILL.md is a skill, even when the manifest lists its folder as a command path.
+  const commandFiles = (
+    await collectMarkdownFiles(
+      resolveComponentDirs(root, "commands", manifest.commands),
+    )
+  ).filter((file) => path.basename(file) !== "SKILL.md");
   const skillFiles = (
     await collectFiles(resolveComponentDirs(root, "skills", manifest.skills))
   ).filter((file) => path.basename(file) === "SKILL.md");
@@ -198,9 +201,8 @@ async function loadClaudePlugin(inputPath) {
   ]);
 
   const agents = loadAgents(agentFiles, sources);
-  const legacyCommands = loadCommands(commandFiles, sources);
+  const commands = loadCommands(commandFiles, sources);
   const skills = loadSkills(skillFiles, sources);
-  const commands = deriveInvocableCommands(legacyCommands, skills);
   const hooks = await loadHooks(root, manifest.hooks);
   const mcpServers = await loadMcpServers(root, manifest);
 
@@ -258,7 +260,6 @@ function loadAgents(files, sources) {
       capabilities: Array.isArray(data.capabilities)
         ? /** @type {string[]} */ (data.capabilities)
         : undefined,
-      model: data.model,
       body: body.trim(),
       sourcePath: file,
     });
@@ -300,15 +301,18 @@ function validateAgentFrontmatter(data, file) {
 function loadCommands(files, sources) {
   /** @type {ClaudeCommand[]} */
   const commands = [];
+  const seen = new Set();
   for (const file of files) {
     const { data, body } = componentSource(sources, file);
     const name = String(data.name ?? path.basename(file, ".md"));
+    const normalizedName = normalizeName(name);
+    if (seen.has(normalizedName)) continue;
+    seen.add(normalizedName);
     const allowedTools = parseAllowedTools(data["allowed-tools"]);
     commands.push({
       name,
       description: data.description,
       argumentHint: data[ARGUMENT_HINT_FIELD],
-      model: data.model,
       allowedTools,
       disableModelInvocation: normalizeFrontmatterField(
         DISABLE_MODEL_INVOCATION_FIELD,
@@ -336,7 +340,6 @@ function loadSkills(files, sources) {
       description:
         typeof data.description === "string" ? data.description : undefined,
       argumentHint: typeof argumentHint === "string" ? argumentHint : undefined,
-      model: data.model,
       allowedTools,
       disableModelInvocation: /** @type {boolean | undefined} */ (
         normalizeFrontmatterField(
@@ -353,43 +356,9 @@ function loadSkills(files, sources) {
       platforms: parsePlatforms(data[PLATFORMS_FIELD]),
       body: body.trim(),
       sourceDir: path.dirname(file),
-      skillPath: file,
     });
   }
   return skills;
-}
-
-/** @param {ClaudeCommand[]} legacyCommands @param {ClaudeSkill[]} skills @returns {ClaudeCommand[]} */
-function deriveInvocableCommands(legacyCommands, skills) {
-  /** @type {ClaudeCommand[]} */
-  const commands = [];
-  const seen = new Set();
-
-  for (const command of legacyCommands) {
-    const normalizedName = normalizeName(command.name);
-    if (seen.has(normalizedName)) continue;
-    commands.push(command);
-    seen.add(normalizedName);
-  }
-
-  for (const skill of skills) {
-    if (skill.userInvocable === false) continue;
-    const normalizedName = normalizeName(skill.name);
-    if (seen.has(normalizedName)) continue;
-    commands.push({
-      name: skill.name,
-      description: skill.description,
-      argumentHint: skill.argumentHint,
-      model: skill.model,
-      allowedTools: skill.allowedTools,
-      disableModelInvocation: skill.disableModelInvocation,
-      body: skill.body,
-      sourcePath: skill.skillPath,
-    });
-    seen.add(normalizedName);
-  }
-
-  return commands;
 }
 
 /** @param {string} root @param {unknown} hooksField */

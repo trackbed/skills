@@ -2,7 +2,7 @@
 
 Every Git check runs against a real temporary repository whose `origin` is a local bare repository holding
 the stack's branches and `refs/pull/<number>/head` refs, so fetching needs no network. Every GitHub check runs
-against a fake `gh` placed first on PATH that replays configured Pull Request views.
+against a fake `gh` placed first on PATH that replays configured Pull Request views and check pages.
 """
 
 from __future__ import annotations
@@ -10,18 +10,16 @@ from __future__ import annotations
 import io
 import json
 import os
-import subprocess
-import sys
-import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 if __package__:
+    from .git_fixtures import git, isolate, make_origin, make_repository
     from .script_loader import load_script
 else:
+    from git_fixtures import git, isolate, make_origin, make_repository
     from script_loader import load_script
 
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "skills" / "pr:github-review" / "scripts" / "stack-overview.py"
@@ -30,6 +28,10 @@ stack_overview = load_script("stack_overview", SCRIPT_PATH)
 FAKE_GH = """#!{python}
 import json, os, sys
 key = " ".join(sys.argv[1:])
+if sys.argv[1:5] == ["api", "graphql", "--paginate", "--slurp"]:
+    fields = dict(field.split("=", 1) for field in sys.argv[6::2])
+    assert "$endCursor: String" in fields["query"] and "mutation" not in fields["query"]
+    key = "checks {{owner}}/{{name}}#{{number}}".format(**fields)
 with open(os.environ["FAKE_GH_RESPONSES"], encoding="utf-8") as handle:
     responses = json.load(handle)
 if key in responses:
@@ -41,42 +43,20 @@ sys.exit(97)
 SERVICE = "".join(f"line {number}\n" for number in range(1, 11))
 
 
-def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+def checks_page(rows: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """One page of the GraphQL check read; a commit without checks has no rollup."""
+    rollup = None if rows is None else {"contexts": {"nodes": rows}}
+    commits = {"nodes": [{"commit": {"statusCheckRollup": rollup}}]}
+    return {"data": {"repository": {"pullRequest": {"commits": commits}}}}
 
 
 class OverviewCase(unittest.TestCase):
     def setUp(self) -> None:
-        workspace = tempfile.TemporaryDirectory()
-        self.addCleanup(workspace.cleanup)
-        self.tmp = Path(workspace.name).resolve()
-        bin_dir = self.tmp / "bin"
-        bin_dir.mkdir()
-        fake_gh = bin_dir / "gh"
-        fake_gh.write_text(FAKE_GH.format(python=sys.executable), encoding="utf-8")
-        fake_gh.chmod(0o755)
+        self.tmp = isolate(self, FAKE_GH)
         self.responses = self.tmp / "responses.json"
-        global_config = self.tmp / "gitconfig"
-        global_config.write_text(
-            "[user]\n\temail = test@example.com\n\tname = Test\n[commit]\n\tgpgsign = false\n"
-            # Background maintenance could still write to a repository while its folder is being removed.
-            "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n",
-            encoding="utf-8",
-        )
-        environment = {
-            "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
-            "FAKE_GH_RESPONSES": str(self.responses),
-            "GIT_CONFIG_GLOBAL": str(global_config),
-            "GIT_CONFIG_NOSYSTEM": "1",
-        }
-        patcher = mock.patch.dict(os.environ, environment)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        self.addCleanup(os.chdir, os.getcwd())
-        git(self.tmp, "init", "-q", "--bare", "origin.git")
-        self.repo = self.tmp / "work"
-        git(self.tmp, "init", "-q", "-b", "main", "work")
-        git(self.repo, "remote", "add", "origin", str(self.tmp / "origin.git"))
+        os.environ["FAKE_GH_RESPONSES"] = str(self.responses)
+        self.repo = make_repository(self.tmp)
+        git(self.repo, "remote", "add", "origin", str(make_origin(self.tmp)))
         policy = json.dumps({"version": 1, "generated_paths": ["gen/"]})
         self.commit({".github/pr-risk.json": policy, "db/migrations/0001_init.sql": "create table a;\n"})
         os.chdir(self.repo)
@@ -126,11 +106,12 @@ class OverviewCase(unittest.TestCase):
         return tips
 
     def publish(self, tips: dict[str, str], **overrides: dict[str, Any]) -> None:
-        """Push the stack to origin and answer `gh pr view` for #11, #12, and #13."""
+        """Push the stack to origin and answer the reads of #11, #12, and #13. `checks` is a list of pages."""
         git(self.repo, "push", "-q", "origin", "main")
+        pages: dict[int, list[list[dict[str, Any]] | None]] = {}
         for number, (branch, base) in {11: ("a", "main"), 12: ("b", "layer-a"), 13: ("c", "layer-b")}.items():
             git(self.repo, "push", "-q", "-f", "origin", f"{tips[branch]}:refs/pull/{number}/head")
-            view = {
+            view: dict[str, Any] = {
                 "number": number,
                 "title": f"Layer {branch}",
                 "url": f"https://github.com/acme/demo/pull/{number}",
@@ -140,12 +121,14 @@ class OverviewCase(unittest.TestCase):
                 "headRefOid": tips[branch],
                 "baseRefName": base,
                 "reviewDecision": "REVIEW_REQUIRED",
-                "statusCheckRollup": [],
             }
             view.update(overrides.get(str(number), {}))
+            pages[number] = view.pop("checks", [])
             self.views[number] = view
         key = f"--repo acme/demo --json {stack_overview.PR_FIELDS}"
         responses = {f"pr view {number} {key}": json.dumps(view) for number, view in self.views.items()}
+        for number, rollup in pages.items():
+            responses[f"checks acme/demo#{number}"] = json.dumps([checks_page(rows) for rows in rollup or [None]])
         self.responses.write_text(json.dumps(responses), encoding="utf-8")
 
     def context(self, **overrides: Any) -> Path:
@@ -301,10 +284,12 @@ class Overview(OverviewCase):
         self.assertEqual(layers[2]["added"]["generated"], 3)
 
     def test_review_state_and_checks_are_reported_per_layer(self) -> None:
-        failing = [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE"}]
+        passing = {"name": "lint", "status": "COMPLETED", "conclusion": "SUCCESS"}
+        failing = {"name": "test", "status": "COMPLETED", "conclusion": "FAILURE"}
         overrides: dict[str, dict[str, Any]] = {
             "11": {"reviewDecision": "APPROVED", "isDraft": True},
-            "13": {"statusCheckRollup": failing},
+            "12": {"checks": [[passing]]},
+            "13": {"checks": [[passing], [None, failing]]},
         }
         self.publish(self.stack(), **overrides)
 
@@ -314,25 +299,33 @@ class Overview(OverviewCase):
             [layer["review_decision"] for layer in layers], ["APPROVED", "REVIEW_REQUIRED", "REVIEW_REQUIRED"]
         )
         self.assertEqual([layer["draft"] for layer in layers], [True, False, False])
-        self.assertEqual([layer["checks"] for layer in layers], ["none", "none", "failing"])
+        self.assertEqual([layer["checks"] for layer in layers], ["none", "passing", "failing"])
+
+    def test_unreadable_checks_stop_the_overview(self) -> None:
+        self.publish(self.stack())
+        responses = json.loads(self.responses.read_text(encoding="utf-8"))
+        responses["checks acme/demo#12"] = json.dumps([{"data": {"repository": {"pullRequest": None}}}])
+        self.responses.write_text(json.dumps(responses), encoding="utf-8")
+
+        self.assertIn("the checks of Pull Request #12", self.failure(self.context()))
 
     def test_check_rollups_reduce_to_one_state(self) -> None:
-        def run(name: str, started: str = "2026-10-29T09:00:00Z", **fields: str) -> dict[str, str]:
-            check = {"__typename": "CheckRun", "name": name, "workflowName": "CI", "startedAt": started}
-            check.update({"status": "COMPLETED", "conclusion": "SUCCESS"}, **fields)
-            return check
+        def run(name: str, run_id: int = 7001, **fields: str) -> dict[str, Any]:
+            workflow_run = {"databaseId": run_id, "event": "push", "workflow": {"databaseId": 1}}
+            check = {"name": name, "checkSuite": {"status": "COMPLETED", "workflowRun": workflow_run}}
+            return {**check, "status": "COMPLETED", "conclusion": "SUCCESS", **fields}
 
         cancelled = run("build", conclusion="CANCELLED")
-        cases = [
-            ([run("lint"), {"__typename": "StatusContext", "context": "ci", "state": "PENDING"}], "pending"),
-            ([run("lint"), {"__typename": "StatusContext", "context": "ci", "state": "ERROR"}], "failing"),
+        cases: list[tuple[list[dict[str, Any]], str]] = [
+            ([run("lint"), {"context": "ci", "state": "PENDING"}], "pending"),
+            ([run("lint"), {"context": "ci", "state": "ERROR"}], "failing"),
             ([run("lint"), run("build", status="IN_PROGRESS", conclusion="")], "pending"),
             ([run("lint"), run("build", conclusion="SKIPPED")], "passing"),
             ([run("lint"), run("build", conclusion="STALE")], "failing"),
             ([run("lint"), run("build", conclusion="NEW_CONCLUSION")], "pending"),
-            ([cancelled, run("build", started="2026-10-29T09:05:00Z")], "passing"),
-            ([run("build"), run("build", started="2026-10-29T09:05:00Z", conclusion="CANCELLED")], "failing"),
-            (None, "none"),
+            ([cancelled, run("build", 7005)], "passing"),
+            ([run("build"), run("build", 7005, conclusion="CANCELLED")], "failing"),
+            ([], "none"),
         ]
         for rollup, expected in cases:
             with self.subTest(rollup=rollup):

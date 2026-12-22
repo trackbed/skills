@@ -285,6 +285,15 @@ load 'test_helper/common'
   assert_concepts "$skill" "Parse Arguments" "details.repair: plan_from_index" "only the selected plan header" "details.repair: index_from_plan" "only the matching index row" "read-only terminal retry proof" "before updating the index|before the index update"
 }
 
+@test "the validator, plan-to-PR, and reconcile agree on checkpoint retirement" {
+  local root="$BATS_TEST_DIRNAME/.."
+  local reconcile="$root/skills/code:breakdown-findings/references/reconcile-workflow.md"
+
+  assert_required_text "$root/scripts/plan_archive.py" '"CHECKPOINT_RETIREMENT_REQUIRED",'
+  assert_concepts "$root/skills/code:plan-to-pr/SKILL.md" "Parse Arguments" "CHECKPOINT_RETIREMENT_REQUIRED" "never resume from it|do not resume from it" "retires the checkpoint|retire the checkpoint"
+  assert_concepts "$reconcile" "Update and Verify Planning Artifacts" "CHECKPOINT_RETIREMENT_REQUIRED" "retire its checkpoint|retire the checkpoint" "for any other status|to any other status" "in the same update|in one update"
+}
+
 @test "terminal repair checks live publication and binds open pull requests consistently" {
   local skill="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/SKILL.md"
   local attachment="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/references/attachment-input.md"

@@ -118,6 +118,17 @@ EOF
   [[ "$output" == *"command references missing path trackbed/hooks/missing.sh"* ]] || false
 }
 
+write_source_manifest_schema() {
+  write_file "$TMP_ROOT/schema.json" << 'EOF'
+{
+  "source_manifest": {
+    "required_fields": ["id", "title", "rationale", "last_reviewed_at", "baseline_hash"],
+    "one_of_fields": ["url", "context7_library"]
+  }
+}
+EOF
+}
+
 @test "marker manifest empty field fails unless allowlisted" {
   write_minimal_skill "$TMP_ROOT/trackbed/skills/a/SKILL.md" "SIMPLICITY CHECK: minimum viable change"
   write_file "$TMP_ROOT/trackbed/skills/a/references/sources.yaml" << 'EOF'
@@ -129,24 +140,15 @@ sources:
     last_reviewed_at: 2026-06-10
     baseline_hash: ""
 EOF
+  write_source_manifest_schema
   write_file "$TMP_ROOT/registry.yaml" << 'EOF'
 {
+  "contract_schema": "schema.json",
   "marker_implies_manifest": {
     "skill_glob": "trackbed/skills/*/SKILL.md",
     "manifest": "references/sources.yaml",
     "markers": [
       "SIMPLICITY CHECK"
-    ],
-    "required_fields": [
-      "id",
-      "title",
-      "rationale",
-      "last_reviewed_at",
-      "baseline_hash"
-    ],
-    "one_of_fields": [
-      "url",
-      "context7_library"
     ],
     "allow_empty_fields": []
   }
@@ -171,24 +173,15 @@ sources:
     last_reviewed_at: 2026-06-10
     baseline_hash: ""
 EOF
+  write_source_manifest_schema
   write_file "$TMP_ROOT/registry.yaml" << 'EOF'
 {
+  "contract_schema": "schema.json",
   "marker_implies_manifest": {
     "skill_glob": "trackbed/skills/*/SKILL.md",
     "manifest": "references/sources.yaml",
     "markers": [
       "SIMPLICITY CHECK"
-    ],
-    "required_fields": [
-      "id",
-      "title",
-      "rationale",
-      "last_reviewed_at",
-      "baseline_hash"
-    ],
-    "one_of_fields": [
-      "url",
-      "context7_library"
     ],
     "allow_empty_fields": [
       {
@@ -219,24 +212,15 @@ sources:
     last_reviewed_at: 2026-06-10
     baseline_hash: sha256:abc123
 EOF
+  write_source_manifest_schema
   write_file "$TMP_ROOT/registry.yaml" << 'EOF'
 {
+  "contract_schema": "schema.json",
   "marker_implies_manifest": {
     "skill_glob": "trackbed/skills/*/SKILL.md",
     "manifest": "references/sources.yaml",
     "markers": [
       "SIMPLICITY CHECK"
-    ],
-    "required_fields": [
-      "id",
-      "title",
-      "rationale",
-      "last_reviewed_at",
-      "baseline_hash"
-    ],
-    "one_of_fields": [
-      "url",
-      "context7_library"
     ],
     "allow_empty_fields": [
       {
@@ -269,24 +253,15 @@ sources:
     last_reviewed_at: 2026-06-10
     baseline_hash: ""
 EOF
+  write_source_manifest_schema
   write_file "$TMP_ROOT/registry.yaml" << 'EOF'
 {
+  "contract_schema": "schema.json",
   "marker_implies_manifest": {
     "skill_glob": "trackbed/skills/*/SKILL.md",
     "manifest": "references/sources.yaml",
     "markers": [
       "SIMPLICITY CHECK"
-    ],
-    "required_fields": [
-      "id",
-      "title",
-      "rationale",
-      "last_reviewed_at",
-      "baseline_hash"
-    ],
-    "one_of_fields": [
-      "url",
-      "context7_library"
     ],
     "allow_empty_fields": [
       {
@@ -354,51 +329,6 @@ EOF
   [ "$status" -eq 1 ]
   [[ "$output" == *"marker manifest"* ]] || false
   [[ "$output" == *"missing 'audit_token'"* ]] || false
-}
-
-@test "schema-backed marker manifest rejects duplicate registry field lists" {
-  write_minimal_skill "$TMP_ROOT/trackbed/skills/a/SKILL.md" "SIMPLICITY CHECK: minimum viable change"
-  write_file "$TMP_ROOT/trackbed/skills/a/references/sources.yaml" << 'EOF'
-sources:
-  - id: source-a
-    url: https://example.com/source-a
-    title: Source A
-EOF
-  write_file "$TMP_ROOT/schema.json" << 'EOF'
-{
-  "skill_frontmatter": {
-    "fields": {
-      "name": {"type": "string", "required": true}
-    }
-  },
-  "source_manifest": {
-    "required_fields": ["id", "title"],
-    "one_of_fields": ["url"]
-  }
-}
-EOF
-  write_file "$TMP_ROOT/registry.yaml" << 'EOF'
-{
-  "contract_schema": "schema.json",
-  "marker_implies_manifest": {
-    "skill_glob": "trackbed/skills/*/SKILL.md",
-    "manifest": "references/sources.yaml",
-    "markers": [
-      "SIMPLICITY CHECK"
-    ],
-    "required_fields": [
-      "id"
-    ],
-    "allow_empty_fields": []
-  }
-}
-EOF
-
-  run python3 "$SCRIPT" --repo-root "$TMP_ROOT" --registry "$TMP_ROOT/registry.yaml"
-
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"marker manifest"* ]] || false
-  [[ "$output" == *"required_fields must come from contract_schema"* ]] || false
 }
 
 @test "source provenance rejects committed source snapshots" {

@@ -10,9 +10,6 @@ from __future__ import annotations
 import io
 import json
 import os
-import subprocess
-import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -20,8 +17,10 @@ from typing import Any
 from unittest import mock
 
 if __package__:
+    from .git_fixtures import git, isolate, make_repository
     from .script_loader import load_script
 else:
+    from git_fixtures import git, isolate, make_repository
     from script_loader import load_script
 
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "resolve-stack-context.py"
@@ -72,43 +71,13 @@ def pulls(*items: tuple[Any, ...]) -> dict[str, str]:
     return {"stdout": json.dumps(rows)}
 
 
-def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
-
-
 class StackContextCase(unittest.TestCase):
     def setUp(self) -> None:
-        workspace = tempfile.TemporaryDirectory()
-        self.addCleanup(workspace.cleanup)
-        self.tmp = Path(workspace.name).resolve()
-        bin_dir = self.tmp / "bin"
-        bin_dir.mkdir()
-        fake_gh = bin_dir / "gh"
-        fake_gh.write_text(FAKE_GH.format(python=sys.executable), encoding="utf-8")
-        fake_gh.chmod(0o755)
+        self.tmp = isolate(self, FAKE_GH)
         self.gh_log = self.tmp / "gh.log"
         self.responses = self.tmp / "responses.json"
-        global_config = self.tmp / "gitconfig"
-        global_config.write_text(
-            "[user]\n\temail = test@example.com\n\tname = Test\n[commit]\n\tgpgsign = false\n"
-            # Background maintenance could still write to a repository while its folder is being removed.
-            "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n",
-            encoding="utf-8",
-        )
-        environment = {
-            "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
-            "FAKE_GH_LOG": str(self.gh_log),
-            "FAKE_GH_RESPONSES": str(self.responses),
-            "GIT_CONFIG_GLOBAL": str(global_config),
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "CONDUCTOR_DEFAULT_BRANCH": "",
-        }
-        patcher = mock.patch.dict(os.environ, environment)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        self.addCleanup(os.chdir, os.getcwd())
-        self.repo = self.tmp / "work"
-        git(self.tmp, "init", "-q", "-b", "main", "work")
+        os.environ.update(FAKE_GH_LOG=str(self.gh_log), FAKE_GH_RESPONSES=str(self.responses))
+        self.repo = make_repository(self.tmp)
         self.commit("base.txt")
         git(self.repo, "remote", "add", "origin", "https://github.com/acme/demo.git")
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -473,6 +442,29 @@ class PullRequestChain(StackContextCase):
         self.assertTrue(
             context["summary"].startswith("Stack status unknown: could not query open Pull Requests from `layer-b`")
         )
+
+    def test_multiple_pull_requests_for_the_branch_are_unknown(self) -> None:
+        self.layers()
+        self.respond(NO_STACK_EXTENSION, (heads("layer-b"), pulls((12, "layer-b", "main"), (13, "layer-b", "layer-a"))))
+
+        context = self.invoke()
+
+        self.assertEqual((context["state"], context["source"]), ("unknown", None))
+        self.assertIn("`layer-b` matches 2 open Pull Requests; pass the base explicitly", context["reason"])
+
+    def test_unresolved_protected_branches_report_an_unknown_stack(self) -> None:
+        self.layers()
+        git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/heads/main")
+        self.respond(
+            NO_STACK_EXTENSION,
+            (heads("layer-b"), pulls((12, "layer-b", "main"))),
+            (bases("layer-b"), {"stdout": "[]"}),
+        )
+
+        context = self.invoke()
+
+        self.assertEqual(context["state"], "unknown")
+        self.assertIn("branch roles could not be resolved: refs/remotes/origin/HEAD does not point", context["reason"])
 
     def test_malformed_pull_request_entry_reports_an_unknown_stack(self) -> None:
         self.layers()

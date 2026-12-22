@@ -248,6 +248,18 @@ def git_text(context: GitContext | Path, arguments: Sequence[str]) -> str:
     return git_run(context, arguments).stdout.decode("utf-8", errors="strict").strip()
 
 
+def is_ancestor(context: GitContext, ancestor: str, descendant: str) -> bool:
+    result = git_run(context, ["merge-base", "--is-ancestor", ancestor, descendant], check=False)
+    if result.returncode not in {0, 1}:
+        diagnostic = result.stderr.decode("utf-8", errors="replace").strip()
+        raise ValidationError(
+            "GIT_CHECK_FAILED",
+            "Git validation failed for merge-base.",
+            {"command": "merge-base", "diagnostic": diagnostic[:600]},
+        )
+    return result.returncode == 0
+
+
 def build_git_context(repo_root_arg: str) -> GitContext:
     requested_root = Path(repo_root_arg).expanduser().absolute()
     requested = requested_root.resolve(strict=True)
@@ -948,12 +960,12 @@ def classify_archive_status_repair(plan_status: str, index_status: str, text: st
     reached only the plan, or a claim rollback written plan first by an earlier version. Returns None when the
     statuses agree.
     """
-    workflow_state = section(text, "## Workflow State")
+    workflow = WorkflowState.read(text)
     execution_result = section(text, "## Execution Result")
     if plan_status == index_status:
         return None
 
-    if workflow_state is None and execution_result is None:
+    if workflow is None and execution_result is None:
         if plan_status == "IN_PROGRESS" and index_status in CLAIM_PRIOR_STATUSES:
             return "plan_from_index"
         if index_status == "IN_PROGRESS" and plan_status in CLAIM_PRIOR_STATUSES:
@@ -962,8 +974,8 @@ def classify_archive_status_repair(plan_status: str, index_status: str, text: st
     if (
         plan_status == "DONE"
         and index_status in CHECKPOINT_STATUSES
-        and workflow_state
-        and workflow_field(mask_fenced_blocks(workflow_state), "Stage") in TERMINAL_WORKFLOW_STAGES
+        and workflow is not None
+        and workflow.is_terminal
         and execution_result
     ):
         return "index_from_plan"
@@ -983,11 +995,10 @@ def validate_completion_repair(
     Pull Request, and the recorded commits must pass the checkpoint history rules. Every failure is reported as
     `COMPLETION_RECORD_INVALID`. Returns the completion facts for the skill's own publication checks.
     """
-    workflow_state = section(text, "## Workflow State")
+    workflow = WorkflowState.read(text)
     execution_result = section(text, "## Execution Result")
-    assert workflow_state and execution_result  # The repair classifier requires both sections.
-    workflow_fields = mask_fenced_blocks(workflow_state)
-    checkpoint = {field: workflow_field(workflow_fields, field) for field in (*CHECKPOINT_FIELDS, "Base branch")}
+    assert workflow is not None and execution_result  # The repair classifier requires both sections.
+    checkpoint = {field: workflow.field(field) for field in (*CHECKPOINT_FIELDS, "Base branch")}
     result_fields = mask_fenced_blocks(execution_result)
     completion_commit = workflow_field(result_fields, "Completion commit")
     publication = workflow_field(result_fields, "Publication state")
@@ -1069,20 +1080,19 @@ def validate_standalone_lifecycle(text: str, status_value: str, detached: bool) 
     DONE needs a terminal stage and an Execution Result, and no other status may carry a result. DRIFTED, STALE,
     MISSING, and SUPERSEDED may not carry workflow state, and only a detached generated plan may be BLOCKED.
     """
-    workflow_state = section(text, "## Workflow State")
+    workflow = WorkflowState.read(text)
     execution_result = section(text, "## Execution Result")
     if status_value == "DONE":
-        if not workflow_state or not execution_result:
+        if workflow is None or not execution_result:
             raise ValidationError(
                 "ARCHIVE_LIFECYCLE_INVALID",
-                "A DONE standalone archive requires non-empty Workflow State and Execution Result sections.",
+                "A DONE standalone archive requires Workflow State and a non-empty Execution Result.",
             )
-        stage = workflow_field(workflow_state, "Stage")
-        if stage not in TERMINAL_WORKFLOW_STAGES:
+        if not workflow.is_terminal:
             raise ValidationError(
                 "ARCHIVE_LIFECYCLE_INVALID",
                 "A DONE standalone archive requires a terminal workflow stage.",
-                {"stage": stage},
+                {"stage": workflow.stage},
             )
         return
     if execution_result is not None:
@@ -1091,7 +1101,10 @@ def validate_standalone_lifecycle(text: str, status_value: str, detached: bool) 
             "A nonterminal standalone archive cannot contain an Execution Result.",
             {"status": status_value},
         )
-    if status_value in {"DRIFTED", "STALE", "MISSING", "SUPERSEDED"} and workflow_state is not None:
+    if status_value in {"DRIFTED", "STALE", "MISSING", "SUPERSEDED"} and workflow is not None:
+        # Reconcile accepts only W##L plans, so no workflow can retire an independent plan's checkpoint.
+        if detached and status_value in RECOVERY_STATUSES and not workflow.is_terminal:
+            raise checkpoint_retirement_required(workflow, status_value)
         raise ValidationError(
             "ARCHIVE_LIFECYCLE_INVALID",
             "This standalone archive status cannot carry workflow state.",
@@ -1107,7 +1120,7 @@ def validate_attachment(context: GitContext, state: InputState, metadata: PlanMe
     It may not carry workflow state or already have an archive. Only a detached generated plan may have
     dependencies, and it needs readiness evidence for each blocker.
     """
-    if section(text, "## Workflow State") is not None or section(text, "## Execution Result") is not None:
+    if WorkflowState.read(text) is not None or section(text, "## Execution Result") is not None:
         raise ValidationError("ATTACHMENT_LIFECYCLE_PRESENT", "Direct attachment intake cannot adopt workflow state.")
     detached = metadata.execution_label.startswith("W")
     if detached:
@@ -1357,16 +1370,8 @@ def resolve_planned_at(context: GitContext, planned_at: str) -> str:
 
 
 def require_planned_at_ancestor(context: GitContext, planned_commit: str) -> None:
-    ancestor = git_run(context, ["merge-base", "--is-ancestor", planned_commit, "HEAD"], check=False)
-    if ancestor.returncode == 1:
+    if not is_ancestor(context, planned_commit, "HEAD"):
         raise ValidationError("PLANNED_AT_NOT_ANCESTOR", "Planned-at commit is not an ancestor of HEAD.")
-    if ancestor.returncode != 0:
-        diagnostic = ancestor.stderr.decode("utf-8", errors="replace").strip()
-        raise ValidationError(
-            "GIT_CHECK_FAILED",
-            "Git validation failed for merge-base.",
-            {"command": "merge-base", "diagnostic": diagnostic[:600]},
-        )
 
 
 def validate_scope(context: GitContext, text: str, scope_mode: str) -> tuple[list[str], list[str]]:
@@ -1451,6 +1456,42 @@ def workflow_field(block: str, name: str) -> str | None:
     return value if value.strip() else None
 
 
+@dataclass(frozen=True)
+class WorkflowState:
+    """A plan's `## Workflow State` section, with fenced text masked so it never supplies a field."""
+
+    masked: str
+
+    @classmethod
+    def read(cls, text: str) -> WorkflowState | None:
+        body = section(text, "## Workflow State")
+        return None if body is None else cls(mask_fenced_blocks(body))
+
+    def field(self, name: str) -> str | None:
+        return workflow_field(self.masked, name)
+
+    @property
+    def stage(self) -> str | None:
+        return self.field("Stage")
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.stage in TERMINAL_WORKFLOW_STAGES
+
+
+def checkpoint_retirement_required(workflow: WorkflowState, plan_status: str) -> ValidationError:
+    return ValidationError(
+        "CHECKPOINT_RETIREMENT_REQUIRED",
+        "The plan was reclassified or refreshed after this checkpoint; reconcile must retire it before another run.",
+        {
+            "plan_status": plan_status,
+            "stage": workflow.stage,
+            "branch": workflow.field("Branch"),
+            "checkpoint_head": workflow.field("Checkpoint head"),
+        },
+    )
+
+
 def validate_checkpoint(
     context: GitContext,
     state: InputState,
@@ -1458,6 +1499,7 @@ def validate_checkpoint(
     metadata: PlanMetadata,
     plan_set_id: str,
     branch: str,
+    planned_commit: str,
     scope_mode: str,
     scope_paths: list[str],
 ) -> tuple[bool, dict[str, object] | None]:
@@ -1466,12 +1508,14 @@ def validate_checkpoint(
     A plan without Workflow State has no checkpoint. Any other must be archived, at a resumable stage, and
     recorded for this archive, plan, branch, and scope.
     """
-    block = section(text, "## Workflow State")
-    if block is None:
+    workflow = WorkflowState.read(text)
+    if workflow is None:
         return False, None
     if state.mode != "archived":
         raise ValidationError("CHECKPOINT_LOCATION_INVALID", "Workflow checkpoints are valid only in archived plans.")
-    values = {field: workflow_field(block, field) for field in CHECKPOINT_FIELDS}
+    if metadata.status in RECOVERY_STATUSES and not workflow.is_terminal:
+        raise checkpoint_retirement_required(workflow, metadata.status)
+    values = {field: workflow.field(field) for field in CHECKPOINT_FIELDS}
     missing = [field for field, value in values.items() if value is None]
     if missing:
         raise ValidationError(
@@ -1497,6 +1541,9 @@ def validate_checkpoint(
         raise ValidationError("CHECKPOINT_STATUS_INVALID", "Checkpoint requires an accepted nonterminal plan status.")
     if not all(context.oid_is_full(value) for value in (base, head, tree)):
         raise ValidationError("CHECKPOINT_OID_INVALID", "Checkpoint object IDs must be full lowercase IDs.")
+    # A run starts from a base that contains Planned at, so a later Planned at means the plan was refreshed.
+    if not is_ancestor(context, planned_commit, base):
+        raise checkpoint_retirement_required(workflow, metadata.status)
     if recorded_scope != scope_paths:
         raise ValidationError("CHECKPOINT_SCOPE_MISMATCH", "Checkpoint scope does not match validated plan scope.")
     validate_checkpoint_history(context, base, head, tree, scope_mode, scope_paths, branch=branch)
@@ -1524,16 +1571,8 @@ def validate_checkpoint_history(
         raise ValidationError("CHECKPOINT_OID_MISMATCH", "Checkpoint commit IDs do not resolve exactly.")
     if git_text(context, ["rev-parse", f"{head}^{{tree}}"]) != tree:
         raise ValidationError("CHECKPOINT_TREE_MISMATCH", "Checkpoint tree does not match checkpoint head.")
-    ancestry = git_run(context, ["merge-base", "--is-ancestor", base, head], check=False)
-    if ancestry.returncode == 1:
+    if not is_ancestor(context, base, head):
         raise ValidationError("CHECKPOINT_BASE_INVALID", "Checkpoint base is not an ancestor of checkpoint head.")
-    if ancestry.returncode != 0:
-        diagnostic = ancestry.stderr.decode("utf-8", errors="replace").strip()
-        raise ValidationError(
-            "GIT_CHECK_FAILED",
-            "Git validation failed for merge-base.",
-            {"command": "merge-base", "diagnostic": diagnostic[:600]},
-        )
     if branch is not None:
         branch_tip = git_text(context, ["rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}"])
         if branch_tip != head:
@@ -1699,19 +1738,16 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
     terminal_execution_result = section(text, "## Execution Result") if terminal_retry_required else None
     if terminal_retry_required and not terminal_execution_result:
         raise ValidationError("TERMINAL_RESULT_MISSING", "A DONE plan requires one non-empty Execution Result.")
-    terminal_workflow = section(text, "## Workflow State") if terminal_retry_required else None
-    terminal_stage = None
-    if terminal_workflow is not None:
-        terminal_stage = workflow_field(mask_fenced_blocks(terminal_workflow), "Stage")
-        if terminal_stage not in TERMINAL_WORKFLOW_STAGES:
-            raise ValidationError(
-                "TERMINAL_STAGE_INVALID", "A DONE plan with Workflow State requires exactly one terminal Stage."
-            )
+    terminal_workflow = WorkflowState.read(text) if terminal_retry_required else None
+    if terminal_workflow is not None and not terminal_workflow.is_terminal:
+        raise ValidationError(
+            "TERMINAL_STAGE_INVALID", "A DONE plan with Workflow State requires exactly one terminal Stage."
+        )
     if terminal_retry_required:
         completion_resume, checkpoint = False, None
     else:
         completion_resume, checkpoint = validate_checkpoint(
-            context, state, text, metadata, plan_set_id, branch, scope_mode, scope_paths
+            context, state, text, metadata, plan_set_id, branch, planned_commit, scope_mode, scope_paths
         )
     detached_recovery_required = (
         state.mode == "archived"
@@ -1789,7 +1825,7 @@ def validate(args: argparse.Namespace) -> dict[str, object]:
         "ship_mode": bool(args.ship),
         "terminal_retry_required": terminal_retry_required,
         "terminal_execution_result": terminal_execution_result,
-        "terminal_workflow_stage": terminal_stage,
+        "terminal_workflow_stage": terminal_workflow.stage if terminal_workflow is not None else None,
         "prerequisites": list(metadata.blocked_by),
         "prerequisite_records": [record.as_json() for record in prerequisite_records],
         "prerequisite_evidence": [record.as_json() for record in prerequisite_evidence],

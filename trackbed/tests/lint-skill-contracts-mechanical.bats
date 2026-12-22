@@ -27,12 +27,6 @@ EOF
     "skill_glob": "trackbed/skills/*/SKILL.md",
     "max_skill_lines": 500,
     "max_description_chars": 1024,
-    "required_frontmatter": [
-      "name",
-      "description",
-      "disable-model-invocation",
-      "user-invocable"
-    ],
     "allow_line_count_over": []
   }
 }
@@ -529,12 +523,6 @@ EOF
     "warn_skill_lines": 12,
     "skill_line_report_limit": 2,
     "max_description_chars": 1024,
-    "required_frontmatter": [
-      "name",
-      "description",
-      "disable-model-invocation",
-      "user-invocable"
-    ],
     "allow_line_count_over": []
   }
 }
@@ -560,12 +548,6 @@ EOF
     "warn_skill_lines": 12,
     "skill_line_report_limit": 2,
     "max_description_chars": 1024,
-    "required_frontmatter": [
-      "name",
-      "description",
-      "disable-model-invocation",
-      "user-invocable"
-    ],
     "allow_line_count_over": []
   }
 }
@@ -744,12 +726,6 @@ EOF
     "max_skill_lines": 500,
     "warn_skill_lines": 5,
     "max_description_chars": 1024,
-    "required_frontmatter": [
-      "name",
-      "description",
-      "disable-model-invocation",
-      "user-invocable"
-    ],
     "allow_line_count_over": []
   }
 }

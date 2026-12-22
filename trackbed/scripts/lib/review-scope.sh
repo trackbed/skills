@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Source this helper so repository-relative paths also resolve in the caller.
 
+# Hosts run skill commands in the user's shell, which is zsh on macOS. zsh has no
+# BASH_SOURCE, but while it sources a file $0 is that file's path.
+REVIEW_SCOPE_FILE="${BASH_SOURCE[0]:-$0}"
+
 # Scope fields are output variables consumed by the sourcing skill.
 # shellcheck disable=SC2034
 collect_review_scope() {
   local scope_script_dir scope_collector scope_root scope_fields
-  scope_script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || return 1
+  scope_script_dir=$(cd -- "$(dirname -- "$REVIEW_SCOPE_FILE")/.." && pwd -P) || return 1
   scope_collector="$scope_script_dir/collect-review-diff.sh"
   if [ ! -x "$scope_collector" ]; then
     printf 'Review-diff collector is missing or not executable: %s\n' "$scope_collector" >&2
@@ -17,7 +21,7 @@ collect_review_scope() {
     echo "Could not create temporary review-diff file; stop." >&2
     return 1
   }
-  "$scope_collector" "$@" --format nul > "$scope_fields" || {
+  "$scope_collector" "$@" > "$scope_fields" || {
     rm -f "$scope_fields"
     echo "Base/diff collection failed; see the message above and stop." >&2
     return 1

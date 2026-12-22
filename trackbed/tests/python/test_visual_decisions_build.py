@@ -21,13 +21,16 @@ import sys
 import tempfile
 import unittest
 import zlib
+from html import escape
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
 if __package__:
+    from .browser_page import render
     from .script_loader import load_script
 else:
+    from browser_page import render
     from script_loader import load_script
 
 PLUGIN = Path(__file__).resolve().parents[2]
@@ -784,6 +787,42 @@ class CarryChoicesTests(BuilderCase):
         self.assertEqual(code, 2)
         self.assertIn("cannot read the choices file", err)
         self.assertFalse(self.page.exists())
+
+
+class PageTests(BuilderCase):
+    def test_a_page_error_during_a_save_is_not_blamed_on_the_browser(self) -> None:
+        checks = """
+<script>
+window.addEventListener("load", () => {
+  const frame = document.querySelector("iframe");
+  const page = frame.contentDocument;
+  const seen = [];
+  frame.contentWindow.addEventListener("error", () => seen.push("error raised"));
+  // A real download would save a file to the tester's own download folder.
+  frame.contentWindow.HTMLAnchorElement.prototype.click = function () {
+    seen.push(`offered ${this.download}`);
+  };
+  page.querySelector("[data-choice]").click();
+  // Without this element the page can no longer show the record.
+  page.querySelector("[data-review-count]").remove();
+  page.querySelector("[data-export]").click();
+  seen.push(page.querySelector("[data-save-status]").textContent);
+  seen.push(page.querySelector("[data-message]").textContent);
+  const list = document.createElement("ol");
+  for (const text of seen) list.append(Object.assign(document.createElement("li"), { textContent: text }));
+  document.body.append(list);
+});
+</script>
+"""
+        rendered = render(self, f'<iframe srcdoc="{escape(self.built(content()))}"></iframe>{checks}')
+        *events, status, message = re.findall(r"<li>(.*?)</li>", rendered)
+        self.assertRegex(status, r"^Saved in this browser at ")
+        self.assertEqual(
+            events,
+            ["error raised", "offered test-doc-choices.json"],
+            "the reader can still take the choices along",
+        )
+        self.assertRegex(message, r"^Downloading your choices and notes")
 
 
 class CommandTests(BuilderCase):

@@ -62,6 +62,8 @@ const SKIPPABLE = {
   relevance: "Relevance validation: skipped (no findings)",
   "slop-meta": "Slop meta-review: skipped (no findings)",
 };
+const NOTHING_FOR_SLOP_META =
+  "A skipped relevance stage leaves nothing for slop meta-review; skip it too";
 // This review's untracked root report is its output, not its scope. So are the untracked root and siw/ visual pages in
 // the plugin's protected-report list, which collect-review-diff.sh drops from the reviewed scope by default.
 // Other untracked reports stay in that scope, so they stay in the snapshot too.
@@ -292,10 +294,11 @@ function validate(outputs, ledger, root = repositoryRoot()) {
   fresh(ledger);
   const ids = new Set();
   const abandoned = interruptedIds(ledger);
+  // Ledgers written before applyStart checked this can still hold the pair.
   requireValue(
     ledger.jobs.relevance?.status !== "skipped" ||
       ledger.jobs["slop-meta"]?.status === "skipped",
-    "A skipped relevance stage leaves nothing for slop meta-review; skip it too",
+    NOTHING_FOR_SLOP_META,
   );
   for (const [id, job] of Object.entries(ledger.jobs)) {
     requireValue(
@@ -394,6 +397,10 @@ function applyStart(ledger, id, agentId) {
     "Job already started; requeue an interrupted job, or retain failed evidence and start a fresh run for retries",
   );
   requireDependencies(ledger, id);
+  requireValue(
+    id !== "slop-meta" || ledger.jobs.relevance.status !== "skipped",
+    NOTHING_FOR_SLOP_META,
+  );
   if (job.agent !== "orchestrator") {
     requireValue(agentId?.trim(), "Actual host agent ID required");
     requireValue(

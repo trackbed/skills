@@ -331,7 +331,19 @@ acquire_publication() {
 
   [ ! -L "$lock_claim" ] || fail "publication lock must not be a symlink: $lock_claim"
   while [ "$attempt" -le "$max_attempts" ]; do
-    publication_lock_present=
+    last_claim_error="publication lock already exists"
+    if [ ! -f "$lock_claim" ] || [ -L "$lock_claim" ]; then
+      calculate_publication_state "$siw_dir"
+      if create_owned_claim "$lock_claim" "$owner" "state:$publication_state_hash"; then
+        clear_stale_publication_receipt "$siw_dir"
+        clear_stale_publication_baseline "$siw_dir"
+        publication_baseline_hash=$publication_state_hash
+        write_publication_baseline "$siw_dir" "$owner" "$publication_baseline_hash" "$state_temp"
+        validate_reservation_state "$siw_dir"
+        return 0
+      fi
+      last_claim_error=$claim_error
+    fi
     if [ -f "$lock_claim" ] && [ ! -L "$lock_claim" ]; then
       read_claim "$lock_claim"
       publication_baseline_hash=$(decode_publication_claim "$recorded_request_key" "$lock_claim")
@@ -345,35 +357,6 @@ acquire_publication() {
         fi
         validate_reservation_state "$siw_dir"
         return 0
-      fi
-      publication_lock_present=1
-      last_claim_error="publication lock already exists"
-    fi
-    if [ -z "$publication_lock_present" ]; then
-      calculate_publication_state "$siw_dir"
-      if create_owned_claim "$lock_claim" "$owner" "state:$publication_state_hash"; then
-        clear_stale_publication_receipt "$siw_dir"
-        clear_stale_publication_baseline "$siw_dir"
-        publication_baseline_hash=$publication_state_hash
-        write_publication_baseline "$siw_dir" "$owner" "$publication_baseline_hash" "$state_temp"
-        validate_reservation_state "$siw_dir"
-        return 0
-      fi
-      last_claim_error=$claim_error
-      if [ -f "$lock_claim" ] && [ ! -L "$lock_claim" ]; then
-        read_claim "$lock_claim"
-        publication_baseline_hash=$(decode_publication_claim "$recorded_request_key" "$lock_claim")
-        if [ "$recorded_owner" = "$owner" ]; then
-          clear_foreign_publication_receipt "$siw_dir" "$owner"
-          if [ -n "$publication_baseline_hash" ]; then
-            calculate_publication_state "$siw_dir"
-            ensure_publication_baseline "$siw_dir" "$owner" "$publication_baseline_hash" "$publication_state_hash" "$state_temp"
-          else
-            clear_stale_publication_baseline "$siw_dir"
-          fi
-          validate_reservation_state "$siw_dir"
-          return 0
-        fi
       fi
     fi
     attempt=$((attempt + 1))
@@ -394,4 +377,39 @@ acquire_publication() {
     fail "publication lock is not a regular ownership claim; preserve it for owner-guided recovery"
   fi
   fail "could not create publication lock $lock_claim: $last_claim_error"
+}
+
+# Remove this helper's files before cleanup deletes the views they protect. A held lock
+# needs the lock ID that a refused call printed: it ties the user's confirmation to that
+# publication without exposing the owner token, which would let the caller take it over.
+# The lock goes last, so an interrupted retirement can still be confirmed and retried.
+retire_publication() {
+  siw_dir=$1
+  confirmed_lock_id=$2
+  lock_claim="$siw_dir/.issue-publication.lock"
+  reservation_root="$siw_dir/.issue-id-reservations"
+
+  validate_reservation_state "$siw_dir"
+  reserved_ids=
+  for reservation_claim in "$reservation_root"/ISSUE-*; do
+    [ -f "$reservation_claim" ] || continue
+    reserved_ids="$reserved_ids ${reservation_claim##*/ISSUE-}"
+  done
+  if [ -e "$lock_claim" ] || [ -L "$lock_claim" ]; then
+    read_claim "$lock_claim"
+    hash_file "$lock_claim"
+    [ "$calculated_hash" = "$confirmed_lock_id" ] \
+      || fail "publication is held by another writer (reserved issue IDs:${reserved_ids:- none}); if the user confirms abandoning it, retry with lock ID $calculated_hash"
+  fi
+
+  for reserved_id in $reserved_ids; do
+    unlink "$reservation_root/ISSUE-$reserved_id" || fail "could not remove reservation: $reserved_id"
+  done
+  # Anything else in the directory is not this helper's, so leave it and its parent.
+  [ ! -d "$reservation_root" ] || rmdir "$reservation_root" 2> /dev/null || true
+  clear_stale_publication_receipt "$siw_dir"
+  clear_stale_publication_baseline "$siw_dir"
+  if [ -f "$lock_claim" ]; then
+    unlink "$lock_claim" || fail "could not remove ownership claim: $lock_claim"
+  fi
 }

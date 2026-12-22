@@ -99,8 +99,6 @@ function convertClaudeToCodex(
     skills.map((skill) => normalizeSkillName(skill.name)),
   );
   const commandSkillDefinitions = commands
-    // Skill-backed commands already exist as copied skill directories.
-    .filter((command) => path.basename(command.sourcePath ?? "") !== "SKILL.md")
     .map((command) => ({ command, name: normalizeSkillName(command.name) }))
     .filter(({ name }) => !copiedSkillNames.has(name));
   const agentSkillDefinitions = plugin.agents.map((agent) => ({
@@ -153,7 +151,6 @@ function convertClaudeToCodex(
       },
       codexPluginRootExpression(codexPlugin.cacheRelativePath),
     ),
-    mcpServers: plugin.mcpServers,
     ...resolveSharedRuntime(plugin.root, sharedRuntime),
     codexPlugin,
   };
@@ -607,14 +604,6 @@ const CODEX_TOOL_NAME_SUBSTITUTIONS = [
     /The AskUserQuestion tool requires \*\*2-4 predefined options\*\* per question\.\s*Users can always select "Other" to provide free-text input\./g,
     "When asking directly in chat, offer a small set of concrete options when that helps the user answer quickly. Users can always ignore the suggested options and reply freely in chat.",
   ],
-  [
-    /The AskUserQuestion tool requires \*\*2-4 predefined options\*\* per question\./g,
-    "When asking directly in chat, offer a small set of concrete options when that helps the user answer quickly.",
-  ],
-  [
-    /Users can always select "Other" to provide free-text input\./g,
-    "Users can always ignore the suggested options and reply freely in chat.",
-  ],
   [/\*\*Tool structure:\*\*/g, "**Suggested structure:**"],
   [/- `header`: Short label\b/g, "- `Label`: Short label"],
   [
@@ -630,14 +619,6 @@ const CODEX_TOOL_NAME_SUBSTITUTIONS = [
     "- `Multi-select`: Use this style only when multiple options can apply at once",
   ],
   [
-    /- `multiSelect`: Set `true` for non-exclusive choices\b/g,
-    "- `Multi-select`: Use this style only when multiple options can apply at once",
-  ],
-  [
-    /\bKeep the total predefined option count within AskUserQuestion's 2-4 option limit\./g,
-    "Keep the option set concise; 2-4 concrete options is usually enough.",
-  ],
-  [
     /\bKeep the total predefined option count between 2 and 4\./g,
     "Keep the option set concise; 2-4 concrete options is usually enough.",
   ],
@@ -649,8 +630,6 @@ const CODEX_TOOL_NAME_SUBSTITUTIONS = [
     /\buse `?AskUserQuestion`? with multiSelect to\b/g,
     "ask the user directly in chat and explicitly allow multiple selections to",
   ],
-  [/\bUse `?AskUserQuestion`? to ask\b/g, "Ask the user directly in chat"],
-  [/\buse `?AskUserQuestion`? to ask\b/g, "ask the user directly in chat"],
   [/\bUse the `?AskUserQuestion`? tool\b/g, "Ask the user directly in chat"],
   [/\buse the `?AskUserQuestion`? tool\b/g, "ask the user directly in chat"],
   [
@@ -667,16 +646,6 @@ const CODEX_TOOL_NAME_SUBSTITUTIONS = [
     /\bwith `?AskUserQuestion`?(?=[:\s.,)]|$)/g,
     "by asking the user directly in chat",
   ],
-  [/\bOtherwise AskUserQuestion\b/g, "Otherwise ask the user directly in chat"],
-  [/\botherwise AskUserQuestion\b/g, "otherwise ask the user directly in chat"],
-  [
-    /\bOtherwise use `?AskUserQuestion`?(?=[:\s.,)]|$)/g,
-    "Otherwise ask the user directly in chat",
-  ],
-  [
-    /\botherwise use `?AskUserQuestion`?(?=[:\s.,)]|$)/g,
-    "otherwise ask the user directly in chat",
-  ],
   [/\bUse `?AskUserQuestion`?(?=[:\s.,)]|$)/g, "Ask the user directly in chat"],
   [/\buse `?AskUserQuestion`?(?=[:\s.,)]|$)/g, "ask the user directly in chat"],
   [
@@ -687,27 +656,11 @@ const CODEX_TOOL_NAME_SUBSTITUTIONS = [
     /\bvia `?AskUserQuestion`?(?=[:\s.,)]|$)/g,
     "by asking the user directly in chat",
   ],
-  [/\bthe same `?AskUserQuestion`? prompt\b/g, "the same direct chat prompt"],
-  [
-    /\bAskUserQuestion with (\d+) options\b/g,
-    "a direct chat question with $1 concrete options",
-  ],
   [
     /\bAskUserQuestion with multiSelect\b/g,
     "a direct chat question that explicitly allows multiple selections",
   ],
-  [/\bEvery AskUserQuestion option\b/g, "Every option you present"],
-  [/\bAskUserQuestion option\b/g, "option you present"],
-  [/\bskip this AskUserQuestion\b/g, "skip this direct chat question"],
   [/\bsend AskUserQuestion\b/g, "send the direct chat question"],
-  [
-    /\bAfter presenting AskUserQuestion\b/g,
-    "After asking the question in chat",
-  ],
-  [
-    /\bfreeform AskUserQuestion\b/g,
-    "direct chat follow-up for free-form input",
-  ],
   [/\bAskUserQuestion\b/g, "direct chat question"],
   [/\bTask tool calls\b/g, "subagent calls"],
   [
@@ -739,8 +692,6 @@ const CODEX_TOOL_NAME_SUBSTITUTIONS = [
   [/\bvia `?SendMessage`?(?=[\s.,:;)]|$)/g, "with send_message"],
   [/\bSendMessage tool\b/g, "send_message"],
   [/\bTaskList tool\b/g, "list_agents"],
-  [/\bvia the Skill tool to\b/g, "using the corresponding Codex skill to"],
-  [/\busing the Skill tool to\b/g, "using the corresponding Codex skill to"],
   [/\bInvoke via Skill tool\b/g, "Invoke using the corresponding Codex skill"],
   [/\bvia the Skill tool\b/g, "using the corresponding Codex skill"],
   [/\busing the Skill tool\b/g, "using the corresponding Codex skill"],
@@ -783,10 +734,6 @@ const CODEX_PHRASE_REPAIRS = [
     /\bask the user directly in chat to ask\b/g,
     "ask the user directly in chat",
   ],
-  [
-    /\bAsk the user directly in chat with (\d+) options\b/g,
-    "Ask the user directly in chat with $1 concrete options",
-  ],
 ];
 
 /** @param {string} text @param {Array<[RegExp, string]>} replacements */
@@ -822,4 +769,5 @@ module.exports = {
   convertClaudeToCodex,
   transformContentForCodex,
   CODEX_PHRASE_REPAIRS,
+  CODEX_TOOL_NAME_SUBSTITUTIONS,
 };

@@ -4,7 +4,8 @@
 An LLM report keeps only the findings the model confirmed or added. Pairing it
 with the static report shows what the model added and which static findings it
 dropped. The summary is Markdown on stdout; the exit code is 1 when a report
-cannot be trusted because the model was not used or one of its calls failed.
+cannot be trusted because it has no list of issues, the model was not used, or one
+of its calls failed.
 """
 
 from __future__ import annotations
@@ -60,6 +61,10 @@ def load_report(path: Path) -> Report | None:
     except (OSError, json.JSONDecodeError):
         return None
     return cast(Report, data) if isinstance(data, dict) else None
+
+
+def has_issue_list(report: Report) -> bool:
+    return isinstance(report.get("issues"), list)
 
 
 def report_issues(report: Report | None) -> list[Issue]:
@@ -178,12 +183,17 @@ def summarize(static_dir: Path, semantic_dir: Path, model: str) -> tuple[str, bo
         if semantic is None:
             problems.append(f"`{stem}`: the LLM report is not readable JSON.")
             continue
+        if not has_issue_list(semantic):
+            problems.append(f"`{stem}`: the LLM report has no list of issues.")
+            continue
         metadata = semantic.get("metadata")
         if not isinstance(metadata, dict) or not (metadata.get("llm_requested") and metadata.get("llm_available")):
             problems.append(f"`{stem}`: the report says no model was used.")
         static = load_report(static_dir / report_path.name)
         if static is None:
             problems.append(f"`{stem}`: no static report to compare with, so every finding counts as added.")
+        elif not has_issue_list(static):
+            problems.append(f"`{stem}`: the static report has no list of issues, so every finding counts as added.")
         # A file excluded from the LLM scan was never shown to the model, so the
         # model did not drop its static findings.
         unseen = scanned_files(static) - scanned_files(semantic)

@@ -32,7 +32,7 @@ Each file below is listed in the runtime manifest and ships in the converted Cod
 | `review-artifact-patterns.sh` | `pr:code-review`, `code:refactor-pass` | `tests/review-artifact-patterns.bats` |
 | `review-tree-fingerprint.sh` | `pr:code-review`, `pr:product-review`, `pr:generate-description` | `tests/review-shared-tree.bats` |
 | `risk-signals.py` | `pr:triage-risk`, `pr:generate-description`, `pr:review-convergence`, `conductor:showtime` | `tests/python/test_risk_signals.py` |
-| `siw-issue-reservation.sh` | `siw:generate-phases`, `debug:triage-to-issue`, `qa:intake`, `siw:resolve-audit`, `siw:spec-audit` | `tests/siw-issue-reservation.bats` |
+| `siw-issue-reservation.sh` | `siw:generate-phases`, `debug:triage-to-issue`, `qa:intake`, `siw:resolve-audit`, `siw:spec-audit`, `workflow:cleanup-artifacts` | `tests/siw-issue-reservation.bats` |
 | `skill-usage.js` | `skill-usage-stats` hook, `session:automate-repeats` | `tests/node/skill-usage.test.js` |
 | `validate-archive-scope.py` | `code:plan-to-pr`, `pr:fix-ci`, `pr:review-convergence` | `tests/plan-to-pr-validation.bats` |
 | `verify-rewrite-state.sh` | `git:recreate-commits` | `tests/recreate-commits-base.bats` |
@@ -91,7 +91,7 @@ The reservation helper loads `siw-issue-reservation/inputs.sh` for validation an
 
 Name a command with hyphens, such as `pr-watch.py`, and a module that other Python files import with underscores, such as `plan_text.py`, because Python cannot import a name with a hyphen. A command that other files also import needs underscores too, so an underscore name alone does not rule out an entry point: look for `if __name__ == "__main__"` or for the row in the tables above.
 
-1. Register the file in the coverage inventory, [`config/coverage-production-sources.json`](../config/coverage-production-sources.json): under `javascript.measured` or `python.measured` when the native coverage report includes it, otherwise under that language's `contract_only` with the top-level Bats suites that cover it, as the [development guide](../docs/development.md) describes. Shell scripts always use `shell.contract_only`.
+1. Give the file coverage. A JavaScript or Python file that a unit test loads needs no registration: `make coverage` measures every such source it finds and fails while one is missing from the native coverage report. When that report cannot include the file, list it in the coverage inventory, [`config/coverage-production-sources.json`](../config/coverage-production-sources.json), under that language's `contract_only` with the top-level Bats suites that cover it, as the [development guide](../docs/development.md) describes. Shell scripts always use `shell.contract_only`.
 2. For a runtime helper, add a file entry to [`convert-plugin/codex-runtime.json`](convert-plugin/codex-runtime.json). Set `"executable": true` for a script that callers run directly. A single directory entry covers its files, so add individual files only outside listed directories. Update the manifest when moving or deleting a listed source. A missing source fails the build.
 3. In shipped JavaScript, require only Node core modules and files inside the plugin: the converted plugin installs no npm dependencies.
 4. `make lint` type-checks every JavaScript file and applies the type-aware ESLint rules in [`eslint.config.mjs`](../eslint.config.mjs). Do not add a new file to the `exclude` list in [`jsconfig.json`](../jsconfig.json); that list is for browser assets, which have their own type-check pass, and eval fixtures.

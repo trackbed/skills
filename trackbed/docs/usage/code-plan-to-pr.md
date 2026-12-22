@@ -54,3 +54,5 @@ Turn one `PR_PLAN_*.md` from `trackbed:code:breakdown-findings` or an attached p
 When the run cannot decide something safely, it stops and shows a [decision request](../shipping.md#decision-requests). The [shipping guide](../shipping.md#plan-to-pull-request) covers the workflow.
 
 If the run stops between archive writes, rerun it with the archived plan path. The workflow can repair a status mismatch after an interrupted claim or rollback. After an interrupted completion, it verifies the terminal plan record before bringing the index up to date.
+
+If the plan was marked `DRIFTED` or `STALE`, or refreshed, after a run saved its progress, the run stops with `CHECKPOINT_RETIREMENT_REQUIRED` instead of resuming the earlier work. Run `trackbed:code:breakdown-findings --reconcile` with the archived plan path, then rename or delete the old `plan/...` branch before you start the plan again.

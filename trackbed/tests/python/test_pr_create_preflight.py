@@ -12,8 +12,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -21,8 +19,10 @@ from typing import Any
 from unittest import mock
 
 if __package__:
+    from .git_fixtures import git, isolate, published_repository
     from .script_loader import load_script
 else:
+    from git_fixtures import git, isolate, published_repository
     from script_loader import load_script
 
 SKILL_DIR = Path(__file__).resolve().parents[2] / "skills" / "pr:create"
@@ -54,71 +54,16 @@ if args[:3] == ["stack", "view", "--json"]:
     sys.exit(0)
 sys.exit(97)
 """
-SYSTEM_TMP = tempfile.gettempdir()
-TEMPLATES: dict[str, Path] = {}
-TEMPLATE_DIRECTORIES: list[tempfile.TemporaryDirectory[str]] = []
-
-
-def tearDownModule() -> None:
-    for directory in TEMPLATE_DIRECTORIES:
-        directory.cleanup()
-
-
-def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
-
-
-def template(object_format: str) -> Path:
-    """One committed repository plus bare `origin`, copied into each test; the clone reaches `../origin.git`."""
-    if object_format not in TEMPLATES:
-        holder = tempfile.TemporaryDirectory(dir=SYSTEM_TMP)
-        TEMPLATE_DIRECTORIES.append(holder)
-        root = Path(holder.name).resolve()
-        git(root, "init", "-q", f"--object-format={object_format}", "--bare", "-b", "main", "origin.git")
-        git(root, "init", "-q", f"--object-format={object_format}", "-b", "main", "work")
-        work = root / "work"
-        for key, value in (("user.email", "test@example.com"), ("user.name", "Test"), ("commit.gpgsign", "false")):
-            git(work, "config", key, value)
-        (work / "tracked.txt").write_text("base\n", encoding="utf-8")
-        git(work, "add", "tracked.txt")
-        git(work, "commit", "-q", "-m", "initial")
-        git(work, "remote", "add", "origin", "../origin.git")
-        git(work, "push", "-q", "-u", "origin", "main")
-        git(work, "remote", "set-head", "origin", "main")
-        TEMPLATES[object_format] = root
-    return TEMPLATES[object_format]
 
 
 class PreflightCase(unittest.TestCase):
     object_format = "sha1"
 
     def setUp(self) -> None:
-        workspace = tempfile.TemporaryDirectory()
-        self.addCleanup(workspace.cleanup)
-        self.tmp = Path(workspace.name).resolve()
-        self.bin_dir = self.tmp / "bin"
-        self.bin_dir.mkdir()
-        fake_gh = self.bin_dir / "gh"
-        fake_gh.write_text(FAKE_GH.format(python=sys.executable), encoding="utf-8")
-        fake_gh.chmod(0o755)
+        self.tmp = isolate(self, FAKE_GH)
         self.gh_log = self.tmp / "gh.log"
-        global_config = self.tmp / "gitconfig"
-        # Background maintenance could still write to a repository while its folder is being removed.
-        global_config.write_text("[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n", encoding="utf-8")
-        environment = {
-            "PATH": f"{self.bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
-            "FAKE_GH_LOG": str(self.gh_log),
-            "GIT_CONFIG_GLOBAL": str(global_config),
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "CONDUCTOR_DEFAULT_BRANCH": "",
-            "FAKE_GH_PR_LIST": "[]",
-            "FAKE_GH_STACK_JSON": "",
-        }
-        patcher = mock.patch.dict(os.environ, environment)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        self.addCleanup(os.chdir, os.getcwd())
-        shutil.copytree(template(self.object_format), self.tmp / "repo", symlinks=True)
+        os.environ.update(FAKE_GH_LOG=str(self.gh_log), FAKE_GH_PR_LIST="[]", FAKE_GH_STACK_JSON="")
+        shutil.copytree(published_repository(object_format=self.object_format), self.tmp / "repo", symlinks=True)
         self.repo = self.tmp / "repo" / "work"
         self.origin = self.tmp / "repo" / "origin.git"
         os.chdir(self.repo)
@@ -413,6 +358,16 @@ class BranchTests(PreflightCase):
 
         self.assert_status(payload, "blocked", "protected_branch_conflict")
         self.assertIn("workbench", payload["facts"]["protected_branches"])
+
+    def test_unresolved_protected_branches_block(self) -> None:
+        git(self.repo, "checkout", "-q", "-b", "feature/work")
+        self.commit("Work on a feature")
+        git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/heads/main")
+
+        payload = self.invoke("--base", "main")
+
+        self.assert_status(payload, "blocked", "branch_roles_unresolved")
+        self.assertIn("does not point to a valid origin branch", payload["details"]["stderr"])
 
     def test_hostile_names_are_rejected_without_execution(self) -> None:
         self.commit("Work on main")

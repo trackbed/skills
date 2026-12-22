@@ -446,13 +446,13 @@ def prove_continuation(root: Path, captured: JsonObject, object_id: re.Pattern[s
     changed = [key for key in SNAPSHOT_KEYS if fields[key] != captured[key]]
     if changed:
         raise Stop("worktree_changed", "The entry state changed after capture.", {"changed": changed})
-    output = decode(git(root, "merge-base", "HEAD", remote_ref, reason="merge_base_unresolved").stdout)
+    # Use the captured commit, not HEAD, so that both commands and the reported entry head describe the same history.
+    head = current["head"]
+    output = decode(git(root, "merge-base", head, remote_ref, reason="merge_base_unresolved").stdout)
     if not (output.endswith("\n") and object_id.fullmatch(output[:-1])):
         raise Stop("merge_base_unresolved", "git merge-base did not return exactly one full object ID.")
     base_commit = output[:-1]
-    if git(root, "merge-base", "--is-ancestor", base_commit, "HEAD", ok=(0, 1)).returncode != 0:
-        raise Stop("merge_base_not_ancestor", "The merge base is not an ancestor of HEAD.", {"commit": base_commit})
-    diff = git(root, *COMMITTED_DIFF_ARGS, "--no-ext-diff", base_commit, "HEAD").stdout
+    diff = git(root, *COMMITTED_DIFF_ARGS, "--no-ext-diff", base_commit, head).stdout
     committed = sorted({decode(path) for path in diff.split(b"\0") if path})
     dirty = status_paths(current["status_entries"])
     if not committed and not dirty:
@@ -460,7 +460,7 @@ def prove_continuation(root: Path, captured: JsonObject, object_id: re.Pattern[s
     return {
         "base_branch": base,
         "continue_base_commit": base_commit,
-        "entry_head": captured["head"],
+        "entry_head": head,
         "committed_paths": committed,
         "dirty_paths": dirty,
     }

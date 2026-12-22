@@ -1361,6 +1361,10 @@ textarea {
   color: var(--text-dim);
 }
 
+.tr-unsaved {
+  color: var(--red);
+}
+
 .tr-manual,
 .tr-help {
   flex: 1 1 100%;

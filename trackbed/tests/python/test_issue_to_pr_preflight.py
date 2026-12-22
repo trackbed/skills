@@ -13,7 +13,6 @@ import re
 import shutil
 import stat
 import subprocess
-import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -22,8 +21,10 @@ from typing import Any
 from unittest import mock
 
 if __package__:
+    from .git_fixtures import git, isolate, published_repository
     from .script_loader import load_script
 else:
+    from git_fixtures import git, isolate, published_repository
     from script_loader import load_script
 
 SKILL_DIR = Path(__file__).resolve().parents[2] / "skills" / "linear:issue-to-pr"
@@ -42,45 +43,10 @@ sys.stderr.write(os.environ["FAKE_GH_STDERR"])
 sys.exit(int(os.environ["FAKE_GH_EXIT"]))
 """
 REAL_GIT = shutil.which("git")
-SYSTEM_TMP = tempfile.gettempdir()
-# Cache one worktree and bare `origin` per default branch and object format because repository creation dominates this
-# suite's runtime. Each test copies the pair, and the worktree reaches its origin through `../origin.git`.
-TEMPLATES: dict[tuple[str, str], Path] = {}
-TEMPLATE_DIRECTORIES: list[tempfile.TemporaryDirectory[str]] = []
-
-
-def tearDownModule() -> None:
-    for directory in TEMPLATE_DIRECTORIES:
-        directory.cleanup()
-
-
-def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
 def git_may_fail(cwd: Path, *args: str) -> int:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True).returncode
-
-
-def template(default: str, object_format: str) -> Path:
-    cache_key = (default, object_format)
-    if cache_key not in TEMPLATES:
-        holder = tempfile.TemporaryDirectory(dir=SYSTEM_TMP)
-        TEMPLATE_DIRECTORIES.append(holder)
-        root = Path(holder.name).resolve()
-        git(root, "init", "-q", "--bare", f"--object-format={object_format}", "-b", default, "origin.git")
-        git(root, "init", "-q", f"--object-format={object_format}", "-b", default, "work")
-        work = root / "work"
-        for key, value in (("user.email", "test@example.com"), ("user.name", "Test"), ("commit.gpgsign", "false")):
-            git(work, "config", key, value)
-        (work / "tracked.txt").write_text("base\n", encoding="utf-8")
-        git(work, "add", "tracked.txt")
-        git(work, "commit", "-q", "-m", "initial")
-        git(work, "remote", "add", "origin", "../origin.git")
-        git(work, "push", "-q", "-u", "origin", default)
-        git(work, "remote", "set-head", "origin", default)
-        TEMPLATES[cache_key] = root
-    return TEMPLATES[cache_key]
 
 
 def origin_of(repo: Path) -> Path:
@@ -94,38 +60,15 @@ def pull(state: str, number: int = 7, head: str = BRANCH) -> dict[str, Any]:
 
 class HelperCase(unittest.TestCase):
     def setUp(self) -> None:
-        workspace = tempfile.TemporaryDirectory()
-        self.addCleanup(workspace.cleanup)
-        self.tmp = Path(workspace.name).resolve()
+        self.tmp = isolate(self, FAKE_GH)
+        self.gh_log = self.tmp / "gh.log"
+        os.environ.update(FAKE_GH_LOG=str(self.gh_log), GIT_EDITOR="true", CONDUCTOR_IS_LOCAL="0")
+        self.set_gh([])
         self.state_dir = self.tmp / "state"
         self.state_dir.mkdir()
-        bin_dir = self.tmp / "bin"
-        bin_dir.mkdir()
-        fake_gh = bin_dir / "gh"
-        fake_gh.write_text(FAKE_GH.format(python=sys.executable), encoding="utf-8")
-        fake_gh.chmod(0o755)
-        self.gh_log = self.tmp / "gh.log"
-        global_config = self.tmp / "gitconfig"
-        # Background maintenance could still write to a repository while its folder is being removed.
-        global_config.write_text("[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n", encoding="utf-8")
-        environment = {
-            "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
-            "FAKE_GH_LOG": str(self.gh_log),
-            "GIT_CONFIG_GLOBAL": str(global_config),
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_EDITOR": "true",
-            "CONDUCTOR_DEFAULT_BRANCH": "",
-            "CONDUCTOR_IS_LOCAL": "0",
-        }
-        for patcher in (
-            mock.patch.dict(os.environ, environment),
-            mock.patch.object(tempfile, "tempdir", str(self.state_dir)),
-        ):
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        self.set_gh([])
-        previous = os.getcwd()
-        self.addCleanup(os.chdir, previous)
+        patcher = mock.patch.object(tempfile, "tempdir", str(self.state_dir))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def set_gh(self, payload: Any = None, raw: str | None = None, exit_code: int = 0, stderr: str = "") -> None:
         os.environ["FAKE_GH_STDOUT"] = json.dumps(payload) if raw is None else raw
@@ -171,7 +114,7 @@ class RepoCase(HelperCase):
         os.chdir(self.repo)
 
     def make_repo(self, name: str, default: str = "main", object_format: str = "sha1") -> Path:
-        shutil.copytree(template(default, object_format), self.tmp / name, symlinks=True)
+        shutil.copytree(published_repository(default, object_format), self.tmp / name, symlinks=True)
         return self.tmp / name / "work"
 
     def write(self, repo: Path, path: str, content: str) -> None:
@@ -889,17 +832,22 @@ class ContinueBranchTests(RepoCase):
         self.assert_status(self.capture(state), "ok")
         self.assert_status(self.check(state), "blocked", "merge_base_unresolved")
 
-    def test_continuation_requires_the_merge_base_to_be_an_ancestor(self) -> None:
+    def test_continuation_describes_the_captured_commit_when_head_moves(self) -> None:
         state = self.continuation(self.repo)
+        entry_head = git(self.repo, "rev-parse", "HEAD")
         real_git = preflight.git
 
-        def not_an_ancestor(root: Path | None, *args: str, **options: Any) -> Any:
-            if args[:2] == ("merge-base", "--is-ancestor"):
-                return subprocess.CompletedProcess(["git", *args], 1, b"", b"")
-            return real_git(root, *args, **options)
+        def move_head_after_the_merge_base(root: Path | None, *args: str, **options: Any) -> Any:
+            result = real_git(root, *args, **options)
+            if args[0] == "merge-base":
+                git(self.repo, "commit", "-q", "-m", "commit the staged file")
+            return result
 
-        with mock.patch.object(preflight, "git", side_effect=not_an_ancestor):
-            self.assert_status(self.check(state), "blocked", "merge_base_not_ancestor")
+        with mock.patch.object(preflight, "git", side_effect=move_head_after_the_merge_base):
+            payload = self.check(state)
+
+        self.assert_status(payload, "ok")
+        self.assertEqual((payload["entry_head"], payload["committed_paths"]), (entry_head, ["src/feature.txt"]))
 
 
 class SkillContractTests(unittest.TestCase):

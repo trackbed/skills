@@ -27,6 +27,7 @@ required = {
     "required failure": "Required adversarial review failed",
     "tree identity": "`reviewed_head` and `reviewed_tree`",
     "requirements ownership": "--consume-requirements-file",
+    "shared scope helper": "source `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh` and run `collect_review_scope --strict || exit 1`",
 }
 missing = [name for name, phrase in required.items() if phrase not in text]
 raise SystemExit("missing adversarial review contracts: " + ", ".join(missing) if missing else 0)

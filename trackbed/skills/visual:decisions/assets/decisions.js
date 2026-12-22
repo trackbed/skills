@@ -587,44 +587,28 @@
     return found;
   }
 
-  function boot() {
-    /** @type {Catalog} */
-    const catalog = JSON.parse(
-      need(document, "#trackbed-decisions-catalog", HTMLScriptElement)
-        .textContent ?? "",
-    );
-    const stateBlock = need(
-      document,
-      "#trackbed-decisions-state",
-      HTMLScriptElement,
-    );
-    const storageKey = `${FORMAT}:v${SCHEMA_VERSION}:${catalog.documentId}`;
-    const byId = new Map(catalog.items.map((item) => [item.id, item]));
-    const views = all(document, "[data-view]", HTMLElement);
-    const articles = new Map(
-      all(document, "[data-item]", HTMLElement).map((node) => [
-        node.dataset.item ?? "",
-        node,
-      ]),
-    );
-    const sidebar = need(document, "[data-sidebar]", HTMLElement);
-    const browse = need(document, "[data-browse]", HTMLButtonElement);
+  /**
+   * What every part of the page reads: the items, where each is shown, and the
+   * reader's record of them.
+   * @typedef {{
+   *   catalog: Catalog,
+   *   byId: Map<string, ItemInfo>,
+   *   articles: Map<string, HTMLElement>,
+   *   state: ReturnType<typeof createDecisionState>,
+   * }} Page
+   * @typedef {(text: string, failed?: boolean) => void} Say
+   */
+
+  /** @param {Page} page @param {ItemInfo} item */
+  function recordOf({ state }, item) {
+    return state.records[item.id] ?? emptyRecord(item);
+  }
+
+  function createNotices() {
     const toast = need(document, "[data-toast]", HTMLElement);
     const message = need(document, "[data-message]", HTMLElement);
-    const baseTitle = document.title;
-
-    const state = createDecisionState();
-    let storageWorks = true;
-    /** @type {number | undefined} */
-    let saveTimer;
     /** @type {number | undefined} */
     let toastTimer;
-    let currentIndex = 0;
-
-    document.documentElement.classList.replace("no-js", "js");
-
-    /** @param {ItemInfo} item */
-    const recordOf = (item) => state.records[item.id] ?? emptyRecord(item);
 
     /** @param {string} text @param {boolean} [failed] */
     function saveStatus(text, failed) {
@@ -647,183 +631,133 @@
       }, 9000);
     }
 
-    // Every write goes through here, so a tab never erases what another saved.
-    function persist() {
-      window.clearTimeout(saveTimer);
-      saveTimer = undefined;
-      try {
-        const snapshot = state.revision;
-        state.adopt(
-          syncStore(
-            localStorage,
-            storageKey,
-            catalog,
-            state.records,
-            new Date().toISOString(),
-          ),
-        );
-        render();
-        storageWorks = true;
-        state.acknowledge(snapshot);
-        const time = new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-        saveStatus(`Saved in this browser at ${time}`);
-        return true;
-      } catch {
-        storageWorks = false;
-        saveStatus(
-          "Not saved: this browser is not storing choices. Use Save a copy or Export choices before you close this page.",
-          true,
-        );
-        return false;
-      }
+    return { saveStatus, announce };
+  }
+
+  // ---------- showing the record ----------
+
+  /** @param {HTMLElement} node @param {Status} status @param {boolean} review */
+  function badge(node, status, review) {
+    node.textContent = review ? "Needs review" : STATUSES[status];
+    node.dataset.status = review ? "review" : status;
+  }
+
+  /** @param {Page} page @param {ItemInfo} item @param {HTMLElement} article */
+  function renderItem(page, item, article) {
+    const { catalog } = page;
+    const record = recordOf(page, item);
+    const review = needsReview(item, record);
+    const label = choiceLabel(item, record.option);
+
+    for (const input of all(article, "[data-choice]", HTMLInputElement))
+      input.checked = input.value === record.option;
+    for (const card of all(article, "[data-option]", HTMLElement)) {
+      const chosen = card.dataset.option === record.option;
+      card.dataset.selected = String(chosen);
+      const mark = card.querySelector("[data-yours]");
+      if (mark instanceof HTMLElement) mark.hidden = !chosen;
+    }
+    const status = need(article, "[data-decision-status]", HTMLSelectElement);
+    const decided = need(status, 'option[value="decided"]', HTMLOptionElement);
+    decided.disabled = !record.option;
+    status.value = record.status;
+    const notes = need(article, "[data-notes]", HTMLTextAreaElement);
+    if (notes.value !== record.notes) notes.value = record.notes;
+    need(article, "[data-clear]", HTMLButtonElement).disabled = !record.option;
+    need(article, "[data-status-help]", HTMLElement).hidden = Boolean(
+      record.option,
+    );
+    const line = `${STATUSES[record.status]} · ${label}`;
+    need(article, "[data-choice-summary]", HTMLElement).textContent = line;
+    need(article, "[data-print-choice]", HTMLElement).textContent = line;
+    need(article, "[data-print-notes]", HTMLElement).textContent = record.notes;
+
+    const notice = need(article, "[data-review]", HTMLElement);
+    notice.hidden = !review;
+    if (review) {
+      const earlier = record.earlier;
+      const before =
+        earlier && earlier.choiceLabel
+          ? ` Earlier you recorded: ${STATUSES[earlier.status]} · ${earlier.choiceLabel}.`
+          : "";
+      need(notice, "[data-review-text]", HTMLElement).textContent =
+        `This ${catalog.nounOne} or its options changed after you recorded your choice, so it is not counted as decided.${before} Read it again, then keep or change your choice.`;
+      const confirm = need(notice, "[data-confirm]", HTMLButtonElement);
+      confirm.textContent = record.option
+        ? `Keep my earlier choice: ${label}`
+        : "Keep my notes as they are";
     }
 
-    // ---------- showing the record ----------
+    const nav = need(
+      document,
+      `[data-nav-state="${CSS.escape(item.id)}"]`,
+      HTMLElement,
+    );
+    nav.hidden = !hasContent(record);
+    nav.dataset.status = review ? "review" : record.status;
+    nav.textContent = review
+      ? "Needs review"
+      : record.status === "open"
+        ? "Draft"
+        : STATUSES[record.status];
 
-    /** @param {HTMLElement} node @param {Status} status @param {boolean} review */
-    function badge(node, status, review) {
-      node.textContent = review ? "Needs review" : STATUSES[status];
-      node.dataset.status = review ? "review" : status;
+    const cell = need(
+      document,
+      `[data-index-choice="${CSS.escape(item.id)}"]`,
+      HTMLElement,
+    );
+    const cellBadge = document.createElement("span");
+    cellBadge.className = "td-badge";
+    badge(cellBadge, record.status, review);
+    const cellLabel = document.createElement("span");
+    cellLabel.className = "td-approach";
+    cellLabel.textContent = label;
+    cell.replaceChildren(cellBadge, cellLabel);
+
+    const row = need(
+      document,
+      `[data-choice-row="${CSS.escape(item.id)}"]`,
+      HTMLElement,
+    );
+    row.dataset.status = review ? "review" : record.status;
+    need(row, "[data-row-approach]", HTMLElement).textContent = label;
+    const match = matchesRecommendation(item, record);
+    need(row, "[data-row-versus]", HTMLElement).textContent =
+      match === null
+        ? ""
+        : match
+          ? "Same as the recommendation"
+          : `Recommended: ${choiceLabel(item, item.recommended)}`;
+    badge(need(row, "[data-row-status]", HTMLElement), record.status, review);
+    need(row, "[data-row-notes]", HTMLElement).textContent = record.notes;
+  }
+
+  /** @param {Page} page */
+  function renderTotals({ catalog, state }) {
+    const counts = countStatuses(catalog, state.records);
+    for (const node of all(document, "[data-status-count]", HTMLElement)) {
+      const key = node.dataset.statusCount;
+      node.textContent = String(isStatus(key) ? counts[key] : 0);
     }
+    for (const node of all(document, "[data-progress-short]", HTMLElement))
+      node.textContent = `${counts.decided}/${counts.total}`;
+    const reviewCount = need(document, "[data-review-count]", HTMLElement);
+    reviewCount.hidden = counts.needsReview === 0;
+    reviewCount.textContent =
+      counts.needsReview === 0
+        ? ""
+        : `${counts.needsReview} of your earlier choices need review, because what they were about has changed.`;
+  }
 
-    function render() {
-      const counts = countStatuses(catalog, state.records);
-      for (const item of catalog.items) {
-        const record = recordOf(item);
-        const review = needsReview(item, record);
-        const label = choiceLabel(item, record.option);
-        const article = articles.get(item.id);
-        if (!article) continue;
+  // ---------- finding your way ----------
 
-        for (const input of all(article, "[data-choice]", HTMLInputElement))
-          input.checked = input.value === record.option;
-        for (const card of all(article, "[data-option]", HTMLElement)) {
-          const chosen = card.dataset.option === record.option;
-          card.dataset.selected = String(chosen);
-          const mark = card.querySelector("[data-yours]");
-          if (mark instanceof HTMLElement) mark.hidden = !chosen;
-        }
-        const status = need(
-          article,
-          "[data-decision-status]",
-          HTMLSelectElement,
-        );
-        const decided = need(
-          status,
-          'option[value="decided"]',
-          HTMLOptionElement,
-        );
-        decided.disabled = !record.option;
-        status.value = record.status;
-        const notes = need(article, "[data-notes]", HTMLTextAreaElement);
-        if (notes.value !== record.notes) notes.value = record.notes;
-        need(article, "[data-clear]", HTMLButtonElement).disabled =
-          !record.option;
-        need(article, "[data-status-help]", HTMLElement).hidden = Boolean(
-          record.option,
-        );
-        const line = `${STATUSES[record.status]} · ${label}`;
-        need(article, "[data-choice-summary]", HTMLElement).textContent = line;
-        need(article, "[data-print-choice]", HTMLElement).textContent = line;
-        need(article, "[data-print-notes]", HTMLElement).textContent =
-          record.notes;
-
-        const notice = need(article, "[data-review]", HTMLElement);
-        notice.hidden = !review;
-        if (review) {
-          const earlier = record.earlier;
-          const before =
-            earlier && earlier.choiceLabel
-              ? ` Earlier you recorded: ${STATUSES[earlier.status]} · ${earlier.choiceLabel}.`
-              : "";
-          need(notice, "[data-review-text]", HTMLElement).textContent =
-            `This ${catalog.nounOne} or its options changed after you recorded your choice, so it is not counted as decided.${before} Read it again, then keep or change your choice.`;
-          const confirm = need(notice, "[data-confirm]", HTMLButtonElement);
-          confirm.textContent = record.option
-            ? `Keep my earlier choice: ${label}`
-            : "Keep my notes as they are";
-        }
-
-        const nav = need(
-          document,
-          `[data-nav-state="${CSS.escape(item.id)}"]`,
-          HTMLElement,
-        );
-        nav.hidden = !hasContent(record);
-        nav.dataset.status = review ? "review" : record.status;
-        nav.textContent = review
-          ? "Needs review"
-          : record.status === "open"
-            ? "Draft"
-            : STATUSES[record.status];
-
-        const cell = need(
-          document,
-          `[data-index-choice="${CSS.escape(item.id)}"]`,
-          HTMLElement,
-        );
-        const cellBadge = document.createElement("span");
-        cellBadge.className = "td-badge";
-        badge(cellBadge, record.status, review);
-        const cellLabel = document.createElement("span");
-        cellLabel.className = "td-approach";
-        cellLabel.textContent = label;
-        cell.replaceChildren(cellBadge, cellLabel);
-
-        const row = need(
-          document,
-          `[data-choice-row="${CSS.escape(item.id)}"]`,
-          HTMLElement,
-        );
-        row.dataset.status = review ? "review" : record.status;
-        need(row, "[data-row-approach]", HTMLElement).textContent = label;
-        const match = matchesRecommendation(item, record);
-        need(row, "[data-row-versus]", HTMLElement).textContent =
-          match === null
-            ? ""
-            : match
-              ? "Same as the recommendation"
-              : `Recommended: ${choiceLabel(item, item.recommended)}`;
-        badge(
-          need(row, "[data-row-status]", HTMLElement),
-          record.status,
-          review,
-        );
-        need(row, "[data-row-notes]", HTMLElement).textContent = record.notes;
-      }
-      for (const node of all(document, "[data-status-count]", HTMLElement)) {
-        const key = node.dataset.statusCount;
-        node.textContent = String(isStatus(key) ? counts[key] : 0);
-      }
-      for (const node of all(document, "[data-progress-short]", HTMLElement))
-        node.textContent = `${counts.decided}/${counts.total}`;
-      const reviewCount = need(document, "[data-review-count]", HTMLElement);
-      reviewCount.hidden = counts.needsReview === 0;
-      reviewCount.textContent =
-        counts.needsReview === 0
-          ? ""
-          : `${counts.needsReview} of your earlier choices need review, because what they were about has changed.`;
-      filterChoices();
-      filterIndex();
-    }
-
-    /** @param {string} id @param {Change} change @param {boolean} [typing] */
-    function update(id, change, typing) {
-      const item = byId.get(id);
-      if (!item) return;
-      state.update(item, change);
-      render();
-      window.clearTimeout(saveTimer);
-      if (typing && storageWorks) {
-        saveStatus("Saving in this browser");
-        saveTimer = window.setTimeout(persist, 400);
-      } else persist();
-    }
-
-    // ---------- finding your way ----------
+  /** @param {Page} page */
+  function createRouter({ catalog, byId, articles }) {
+    const views = all(document, "[data-view]", HTMLElement);
+    const sidebar = need(document, "[data-sidebar]", HTMLElement);
+    const browse = need(document, "[data-browse]", HTMLButtonElement);
+    const baseTitle = document.title;
+    let currentIndex = 0;
 
     /** @param {string} hash */
     function parseRoute(hash) {
@@ -952,8 +886,16 @@
       },
     );
 
-    // ---------- recording a choice ----------
+    return { show };
+  }
 
+  // ---------- recording a choice ----------
+
+  /**
+   * @param {Page} page
+   * @param {(id: string, change: Change, typing?: boolean) => void} update
+   */
+  function wireChoices({ articles }, update) {
     for (const [id, article] of articles) {
       for (const input of all(article, "[data-choice]", HTMLInputElement))
         input.addEventListener("change", () => {
@@ -984,9 +926,11 @@
         () => update(id, { confirm: true }),
       );
     }
+  }
 
-    // ---------- evidence ----------
+  // ---------- evidence ----------
 
+  function wireGalleries() {
     for (const gallery of all(document, "[data-gallery]", HTMLElement)) {
       const figures = all(gallery, "[data-figure]", HTMLElement);
       const tabs = all(gallery, "[data-shot]", HTMLButtonElement);
@@ -1001,7 +945,9 @@
         tab.addEventListener("click", () => pick(tab.dataset.shot ?? "0"));
       pick("0");
     }
+  }
 
+  function wireZoom() {
     const zoom = need(document, "[data-zoom-dialog]", HTMLDialogElement);
     const zoomImage = need(zoom, "[data-zoom-image]", HTMLImageElement);
     const fit = need(zoom, "[data-fit]", HTMLButtonElement);
@@ -1026,6 +972,9 @@
         zoomMode(false);
         zoom.showModal();
       });
+  }
+
+  function wireDialogs() {
     for (const dialog of all(document, "dialog", HTMLDialogElement)) {
       for (const button of all(dialog, "[data-close]", HTMLButtonElement))
         button.addEventListener("click", () => dialog.close());
@@ -1034,9 +983,13 @@
         if (event.target === dialog) dialog.close();
       });
     }
+  }
 
-    // ---------- the index and the choices table ----------
+  // ---------- the index and the choices table ----------
 
+  /** @param {Page} page */
+  function createFilters(page) {
+    const { catalog, byId } = page;
     const filters = all(document, "[data-filter]", HTMLElement);
     /** @param {string} name */
     function filterValue(name) {
@@ -1063,7 +1016,8 @@
         const visible =
           (!query || (row.dataset.search ?? "").includes(query)) &&
           (!label || (Array.isArray(labels) && labels.includes(label))) &&
-          (!status || (item !== undefined && recordOf(item).status === status));
+          (!status ||
+            (item !== undefined && recordOf(page, item).status === status));
         row.hidden = !visible;
         if (visible) shown += 1;
       }
@@ -1105,7 +1059,7 @@
       let shown = 0;
       for (const row of all(document, "[data-choice-row]", HTMLElement)) {
         const item = byId.get(row.dataset.choiceRow ?? "");
-        const record = item ? recordOf(item) : undefined;
+        const record = item ? recordOf(page, item) : undefined;
         const visible =
           !wanted ||
           (item !== undefined &&
@@ -1121,20 +1075,25 @@
     }
     choiceFilter.addEventListener("change", filterChoices);
 
-    // ---------- keeping and moving the record ----------
+    return { filterIndex, filterChoices };
+  }
 
-    /** @param {string} contents @param {string} type @param {string} name */
-    function download(contents, type, name) {
-      const url = URL.createObjectURL(new Blob([contents], { type }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = name;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }
+  // ---------- keeping and moving the record ----------
 
+  /** @param {string} contents @param {string} type @param {string} name */
+  function download(contents, type, name) {
+    const url = URL.createObjectURL(new Blob([contents], { type }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  /** @param {Page} page @param {() => boolean} persist @param {Say} announce */
+  function wireCopies({ catalog, state }, persist, announce) {
     /** This whole page as a file, holding the current choices. */
     function pageWithChoices() {
       persist();
@@ -1220,7 +1179,13 @@
         );
       },
     );
+  }
 
+  /**
+   * @param {Page} page
+   * @param {{ render: () => void, persist: () => boolean, announce: Say }} actions
+   */
+  function wireImport({ catalog, state }, { render, persist, announce }) {
     const importDialog = need(
       document,
       "[data-import-dialog]",
@@ -1346,10 +1311,116 @@
     importDialog.addEventListener("close", () => {
       pending = undefined;
     });
+  }
 
-    // ---------- printing ----------
+  // ---------- starting up ----------
 
-    // ---------- skipping to the content ----------
+  /** @returns {Page} */
+  function readPage() {
+    /** @type {Catalog} */
+    const catalog = JSON.parse(
+      need(document, "#trackbed-decisions-catalog", HTMLScriptElement)
+        .textContent ?? "",
+    );
+    return {
+      catalog,
+      byId: new Map(catalog.items.map((item) => [item.id, item])),
+      articles: new Map(
+        all(document, "[data-item]", HTMLElement).map((node) => [
+          node.dataset.item ?? "",
+          node,
+        ]),
+      ),
+      state: createDecisionState(),
+    };
+  }
+
+  function boot() {
+    const page = readPage();
+    const { catalog, byId, articles, state } = page;
+    const stateBlock = need(
+      document,
+      "#trackbed-decisions-state",
+      HTMLScriptElement,
+    );
+    const storageKey = `${FORMAT}:v${SCHEMA_VERSION}:${catalog.documentId}`;
+    let storageWorks = true;
+    /** @type {number | undefined} */
+    let saveTimer;
+
+    const { saveStatus, announce } = createNotices();
+    const { show } = createRouter(page);
+    const { filterIndex, filterChoices } = createFilters(page);
+    document.documentElement.classList.replace("no-js", "js");
+
+    function render() {
+      for (const item of catalog.items) {
+        const article = articles.get(item.id);
+        if (article) renderItem(page, item, article);
+      }
+      renderTotals(page);
+      filterChoices();
+      filterIndex();
+    }
+
+    // Every write goes through here, so a tab never erases what another saved.
+    function persist() {
+      window.clearTimeout(saveTimer);
+      saveTimer = undefined;
+      const snapshot = state.revision;
+      try {
+        state.adopt(
+          syncStore(
+            localStorage,
+            storageKey,
+            catalog,
+            state.records,
+            new Date().toISOString(),
+          ),
+        );
+      } catch {
+        storageWorks = false;
+        saveStatus(
+          "Not saved: this browser is not storing choices. Use Save a copy or Export choices before you close this page.",
+          true,
+        );
+        return false;
+      }
+      storageWorks = true;
+      state.acknowledge(snapshot);
+      const time = new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      saveStatus(`Saved in this browser at ${time}`);
+      try {
+        render();
+      } catch (error) {
+        // The choices are stored, so a copy or an export must still go through.
+        reportError(error);
+      }
+      return true;
+    }
+
+    /** @param {string} id @param {Change} change @param {boolean} [typing] */
+    function update(id, change, typing) {
+      const item = byId.get(id);
+      if (!item) return;
+      state.update(item, change);
+      render();
+      window.clearTimeout(saveTimer);
+      if (typing && storageWorks) {
+        saveStatus("Saving in this browser");
+        saveTimer = window.setTimeout(persist, 400);
+      } else persist();
+    }
+
+    wireChoices(page, update);
+    wireGalleries();
+    wireZoom();
+    wireDialogs();
+    wireCopies(page, persist, announce);
+    wireImport(page, { render, persist, announce });
 
     // A plain hash change would route "#main" to the overview; move focus instead.
     need(document, "[data-skip]", HTMLAnchorElement).addEventListener(
@@ -1364,8 +1435,6 @@
       "click",
       () => window.print(),
     );
-
-    // ---------- leaving ----------
 
     window.addEventListener("pagehide", () => {
       if (saveTimer !== undefined) persist();
@@ -1384,8 +1453,6 @@
       state.adopt(absorbStored(catalog, state.records, event.newValue));
       render();
     });
-
-    // ---------- start ----------
 
     try {
       const embedded = parsePayload(

@@ -5,280 +5,291 @@ load 'test_helper/common'
 bats_require_minimum_version 1.5.0
 
 setup() {
-	REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-	SCRIPT="$REPO_ROOT/skills/git:recreate-commits/scripts/resolve-push-target.sh"
-	TMP_DIR="$(mktemp -d)"
-	REMOTE="$TMP_DIR/remote.git"
-	WORK="$TMP_DIR/work"
+  REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  SCRIPT="$REPO_ROOT/skills/git:recreate-commits/scripts/resolve-push-target.sh"
+  TMP_DIR="$(mktemp -d)"
+  REMOTE="$TMP_DIR/remote.git"
+  WORK="$TMP_DIR/work"
 
-	init_test_git_repo "$WORK" --origin "$REMOTE"
-	cd "$WORK"
-	git --git-dir="$REMOTE" symbolic-ref HEAD refs/heads/main
-	git switch -c feature >/dev/null 2>&1
-	printf 'feature\n' >feature.txt
-	git add feature.txt
-	git commit -m "feature" >/dev/null
-	git push -u origin feature >/dev/null 2>&1
+  init_test_git_repo "$WORK" --origin "$REMOTE"
+  cd "$WORK"
+  git --git-dir="$REMOTE" symbolic-ref HEAD refs/heads/main
+  git switch -c feature > /dev/null 2>&1
+  printf 'feature\n' > feature.txt
+  git add feature.txt
+  git commit -m "feature" > /dev/null
+  git push -u origin feature > /dev/null 2>&1
 }
 
 teardown() {
-	if [ -n "${TMP_DIR:-}" ] && [ -d "$TMP_DIR" ]; then
-		rm -rf "$TMP_DIR"
-	fi
+  if [ -n "${TMP_DIR:-}" ] && [ -d "$TMP_DIR" ]; then
+    rm -rf "$TMP_DIR"
+  fi
 }
 
 load_assignments() {
-	local assignments
-	assignments=$(printf '%s\n' "$output" | grep -E '^(PUSH_SOURCE_BRANCH|PUSH_REMOTE_URL|PUSH_REMOTE_REF|PUSH_LEASE_OID)=' || true)
-	eval "$assignments"
+  local assignments
+  assignments=$(printf '%s\n' "$output" | grep -E '^(PUSH_SOURCE_BRANCH|PUSH_REMOTE_URL|PUSH_REMOTE_REF|PUSH_LEASE_OID)=' || true)
+  eval "$assignments"
 }
 
 add_fork_remote() {
-	FORK="$TMP_DIR/fork.git"
-	init_empty_test_git_repo "$FORK" --bare
-	git remote add fork "$FORK"
-	git push fork feature >/dev/null 2>&1
-	git fetch fork feature:refs/remotes/fork/feature >/dev/null 2>&1
+  FORK="$TMP_DIR/fork.git"
+  init_empty_test_git_repo "$FORK" --bare
+  git remote add fork "$FORK"
+  git push fork feature > /dev/null 2>&1
+  git fetch fork feature:refs/remotes/fork/feature > /dev/null 2>&1
 }
 
 @test "resolves the tracked branch to an exact remote ref and lease" {
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$PUSH_SOURCE_BRANCH" = "feature" ]
-	[ "$PUSH_REMOTE_URL" = "$REMOTE" ]
-	[ "$PUSH_REMOTE_REF" = "refs/heads/feature" ]
-	[ "$PUSH_LEASE_OID" = "$(git rev-parse refs/remotes/origin/feature)" ]
+  [ "$status" -eq 0 ]
+  load_assignments
+  [ "$PUSH_SOURCE_BRANCH" = "feature" ]
+  [ "$PUSH_REMOTE_URL" = "$REMOTE" ]
+  [ "$PUSH_REMOTE_REF" = "refs/heads/feature" ]
+  [ "$PUSH_LEASE_OID" = "$(git rev-parse refs/remotes/origin/feature)" ]
 }
 
 @test "honors branch pushRemote and freezes that destination" {
-	add_fork_remote
-	git config push.default current
-	git config branch.feature.pushRemote fork
-	local original_tip origin_tip
-	original_tip="$(git rev-parse HEAD)"
-	origin_tip="$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)"
+  add_fork_remote
+  git config push.default current
+  git config branch.feature.pushRemote fork
+  local original_tip origin_tip
+  original_tip="$(git rev-parse HEAD)"
+  origin_tip="$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)"
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$PUSH_REMOTE_URL" = "$FORK" ]
-	[ "$PUSH_REMOTE_REF" = "refs/heads/feature" ]
-	[ "$PUSH_LEASE_OID" = "$(git rev-parse refs/remotes/fork/feature)" ]
+  [ "$status" -eq 0 ]
+  load_assignments
+  [ "$PUSH_REMOTE_URL" = "$FORK" ]
+  [ "$PUSH_REMOTE_REF" = "refs/heads/feature" ]
+  [ "$PUSH_LEASE_OID" = "$(git rev-parse refs/remotes/fork/feature)" ]
 
-	git commit --amend -m "recreated feature" >/dev/null
-	git push \
-		--no-follow-tags \
-		--force-with-lease="${PUSH_REMOTE_REF}:${PUSH_LEASE_OID}" \
-		-- "$PUSH_REMOTE_URL" "HEAD:${PUSH_REMOTE_REF}" >/dev/null 2>&1
-	[ "$(git --git-dir="$FORK" rev-parse refs/heads/feature)" = "$(git rev-parse HEAD)" ]
-	[ "$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)" = "$origin_tip" ]
+  git commit --amend -m "recreated feature" > /dev/null
+  git push \
+    --no-follow-tags \
+    --force-with-lease="${PUSH_REMOTE_REF}:${PUSH_LEASE_OID}" \
+    -- "$PUSH_REMOTE_URL" "HEAD:${PUSH_REMOTE_REF}" > /dev/null 2>&1
+  [ "$(git --git-dir="$FORK" rev-parse refs/heads/feature)" = "$(git rev-parse HEAD)" ]
+  [ "$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)" = "$origin_tip" ]
 }
 
 @test "honors remote pushDefault when branch pushRemote is absent" {
-	add_fork_remote
-	git config push.default current
-	git config remote.pushDefault fork
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
+  add_fork_remote
+  git config push.default current
+  git config remote.pushDefault fork
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$PUSH_REMOTE_URL" = "$FORK" ]
-	[ "$PUSH_LEASE_OID" = "$(git rev-parse refs/remotes/fork/feature)" ]
+  [ "$status" -eq 0 ]
+  load_assignments
+  [ "$PUSH_REMOTE_URL" = "$FORK" ]
+  [ "$PUSH_LEASE_OID" = "$(git rev-parse refs/remotes/fork/feature)" ]
 }
 
 @test "rejects a push refspec that renames the destination branch" {
-	git push origin feature:refs/heads/review/feature >/dev/null 2>&1
-	git fetch origin refs/heads/review/feature:refs/remotes/origin/review/feature >/dev/null 2>&1
-	git config remote.origin.push refs/heads/feature:refs/heads/review/feature
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
+  git push origin feature:refs/heads/review/feature > /dev/null 2>&1
+  git fetch origin refs/heads/review/feature:refs/remotes/origin/review/feature > /dev/null 2>&1
+  git config remote.origin.push refs/heads/feature:refs/heads/review/feature
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"remaps it to 'refs/remotes/origin/review/feature'"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"remaps it to 'refs/remotes/origin/review/feature'"* ]] || false
 }
 
 @test "rejects fetched upstream commits missing from the local original tip" {
-	local original_tip
-	local collaborator="$TMP_DIR/collaborator"
-	original_tip="$(git rev-parse HEAD)"
+  local original_tip
+  local collaborator="$TMP_DIR/collaborator"
+  original_tip="$(git rev-parse HEAD)"
 
-	clone_test_git_repo "$REMOTE" "$collaborator"
-	git -C "$collaborator" config user.email "collaborator@example.com"
-	git -C "$collaborator" config user.name "Collaborator"
-	git -C "$collaborator" switch feature >/dev/null 2>&1
-	printf 'collaborator\n' >>"$collaborator/feature.txt"
-	git -C "$collaborator" commit -am "collaborator" >/dev/null
-	git -C "$collaborator" push >/dev/null 2>&1
-	git fetch origin feature >/dev/null 2>&1
+  clone_test_git_repo "$REMOTE" "$collaborator"
+  git -C "$collaborator" config user.email "collaborator@example.com"
+  git -C "$collaborator" config user.name "Collaborator"
+  git -C "$collaborator" switch feature > /dev/null 2>&1
+  printf 'collaborator\n' >> "$collaborator/feature.txt"
+  git -C "$collaborator" commit -am "collaborator" > /dev/null
+  git -C "$collaborator" push > /dev/null 2>&1
+  git fetch origin feature > /dev/null 2>&1
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"contains commits absent from the local original tip"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"contains commits absent from the local original tip"* ]] || false
 }
 
 @test "explicit push target ignores wildcard configured push refspecs" {
-	git switch main >/dev/null 2>&1
-	git switch -c victim >/dev/null 2>&1
-	printf 'victim\n' >victim.txt
-	git add victim.txt
-	git commit -m "victim" >/dev/null
-	git push -u origin victim >/dev/null 2>&1
-	local victim_remote_before
-	victim_remote_before="$(git --git-dir="$REMOTE" rev-parse refs/heads/victim)"
+  git switch main > /dev/null 2>&1
+  git switch -c victim > /dev/null 2>&1
+  printf 'victim\n' > victim.txt
+  git add victim.txt
+  git commit -m "victim" > /dev/null
+  git push -u origin victim > /dev/null 2>&1
+  local victim_remote_before
+  victim_remote_before="$(git --git-dir="$REMOTE" rev-parse refs/heads/victim)"
 
-	git switch feature >/dev/null 2>&1
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
-	[ "$status" -eq 0 ]
-	load_assignments
+  git switch feature > /dev/null 2>&1
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  [ "$status" -eq 0 ]
+  load_assignments
 
-	git branch -f victim main
-	git commit --amend -m "recreated feature" >/dev/null
-	git tag -a release-candidate -m "release candidate"
-	git config remote.origin.push 'refs/heads/*:refs/heads/*'
-	git config push.followTags true
-	git push \
-		--no-follow-tags \
-		--force-with-lease="${PUSH_REMOTE_REF}:${PUSH_LEASE_OID}" \
-		-- "$PUSH_REMOTE_URL" "HEAD:${PUSH_REMOTE_REF}" >/dev/null 2>&1
+  git branch -f victim main
+  git commit --amend -m "recreated feature" > /dev/null
+  git tag -a release-candidate -m "release candidate"
+  git config remote.origin.push 'refs/heads/*:refs/heads/*'
+  git config push.followTags true
+  git push \
+    --no-follow-tags \
+    --force-with-lease="${PUSH_REMOTE_REF}:${PUSH_LEASE_OID}" \
+    -- "$PUSH_REMOTE_URL" "HEAD:${PUSH_REMOTE_REF}" > /dev/null 2>&1
 
-	[ "$(git --git-dir="$REMOTE" rev-parse refs/heads/victim)" = "$victim_remote_before" ]
-	[ "$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)" = "$(git rev-parse HEAD)" ]
-	! git --git-dir="$REMOTE" show-ref --verify --quiet refs/tags/release-candidate || false
+  [ "$(git --git-dir="$REMOTE" rev-parse refs/heads/victim)" = "$victim_remote_before" ]
+  [ "$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)" = "$(git rev-parse HEAD)" ]
+  ! git --git-dir="$REMOTE" show-ref --verify --quiet refs/tags/release-candidate || false
 }
 
 @test "returns an empty target for a branch without a remote upstream" {
-	git branch --unset-upstream
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
+  git branch --unset-upstream
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 0 ]
-	load_assignments
-	[ "$PUSH_SOURCE_BRANCH" = "" ]
-	[ "$PUSH_REMOTE_URL" = "" ]
-	[ "$PUSH_REMOTE_REF" = "" ]
-	[ "$PUSH_LEASE_OID" = "" ]
+  [ "$status" -eq 0 ]
+  load_assignments
+  [ "$PUSH_SOURCE_BRANCH" = "" ]
+  [ "$PUSH_REMOTE_URL" = "" ]
+  [ "$PUSH_REMOTE_REF" = "" ]
+  [ "$PUSH_LEASE_OID" = "" ]
 }
 
 @test "rejects an empty upstream config value instead of treating it as absent" {
-	git config branch.feature.remote ""
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
+  git config branch.feature.remote ""
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"branch.feature.remote' is present but empty"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"branch.feature.remote' is present but empty"* ]] || false
 }
 
 @test "fails closed when upstream config cannot be read" {
-	local bin_dir="$TMP_DIR/bin"
-	local real_git
-	real_git="$(command -v git)"
-	mkdir -p "$bin_dir"
-	cat >"$bin_dir/git" <<'GIT'
+  local bin_dir="$TMP_DIR/bin"
+  local real_git
+  real_git="$(command -v git)"
+  mkdir -p "$bin_dir"
+  cat > "$bin_dir/git" << 'GIT'
 #!/bin/sh
 if [ "$1" = "config" ] && [ "$2" = "--get" ] && [ "$3" = "branch.feature.remote" ]; then
   exit 2
 fi
 exec "$REAL_GIT" "$@"
 GIT
-	chmod +x "$bin_dir/git"
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
+  chmod +x "$bin_dir/git"
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
 
-	run env PATH="$bin_dir:$PATH" REAL_GIT="$real_git" "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run env PATH="$bin_dir:$PATH" REAL_GIT="$real_git" "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"Could not read Git configuration 'branch.feature.remote'"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Could not read Git configuration 'branch.feature.remote'"* ]] || false
 }
 
 @test "rejects an upstream that targets the base branch" {
-	git branch --set-upstream-to=origin/main feature >/dev/null
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
+  git branch --set-upstream-to=origin/main feature > /dev/null
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"targets the base branch 'main'"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"targets the base branch 'main'"* ]] || false
 }
 
 @test "rejects incomplete upstream configuration instead of treating it as local-only" {
-	git config --unset branch.feature.merge
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
+  git config --unset branch.feature.merge
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"upstream configuration for 'feature' is incomplete"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"upstream configuration for 'feature' is incomplete"* ]] || false
 }
 
 @test "rejects remotes with multiple push destinations" {
-	local mirror="$TMP_DIR/mirror.git"
-	clone_test_git_repo "$REMOTE" "$mirror" --bare
-	git remote set-url --push origin "$REMOTE"
-	git remote set-url --add --push origin "$mirror"
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
+  local mirror="$TMP_DIR/mirror.git"
+  clone_test_git_repo "$REMOTE" "$mirror" --bare
+  git remote set-url --push origin "$REMOTE"
+  git remote set-url --add --push origin "$mirror"
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"must resolve to exactly one push URL"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"must resolve to exactly one push URL"* ]] || false
+}
+
+@test "accepts a credential URL that the caller keeps in private state" {
+  local credential_url="https://user:secret-token@example.invalid/repo.git"
+  git remote set-url --push origin "$credential_url"
+
+  run "$SCRIPT" --original-tip "$(git rev-parse HEAD)" --base-branch main
+
+  [ "$status" -eq 0 ]
+  load_assignments
+  [ "$PUSH_REMOTE_URL" = "$credential_url" ]
 }
 
 @test "rejects a branch tip that changed after backup creation" {
-	local original_tip
-	original_tip="$(git rev-parse HEAD)"
-	printf 'late\n' >>feature.txt
-	git commit -am "late commit" >/dev/null
+  local original_tip
+  original_tip="$(git rev-parse HEAD)"
+  printf 'late\n' >> feature.txt
+  git commit -am "late commit" > /dev/null
 
-	run "$SCRIPT" --original-tip "$original_tip" --base-branch main
+  run "$SCRIPT" --original-tip "$original_tip" --base-branch main
 
-	[ "$status" -eq 1 ]
-	[[ "$output" == *"current tip changed after backup creation"* ]] || false
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"current tip changed after backup creation"* ]] || false
 }
 
 @test "publication helper preserves the captured endpoint and rejects a stale lease" {
-	local helper="$REPO_ROOT/skills/git:recreate-commits/scripts/recreate.sh"
-	local tip state newer_tip
-	add_fork_remote
-	tip="$(git rev-parse HEAD)"
-	run env TMPDIR="$TMP_DIR" bash "$helper" push-target "$tip" main ""
-	[ "$status" -eq 0 ]
-	state="$(jq -er .push_state <<<"$output")"
-	[ -f "$state" ]
-	[[ "$output" != *"$REMOTE"* ]] || false
+  local helper="$REPO_ROOT/skills/git:recreate-commits/scripts/recreate.sh"
+  local tip state newer_tip
+  add_fork_remote
+  tip="$(git rev-parse HEAD)"
+  run env TMPDIR="$TMP_DIR" bash "$helper" push-target "$tip" main ""
+  [ "$status" -eq 0 ]
+  state="$(jq -er .push_state <<< "$output")"
+  [ -f "$state" ]
+  [[ "$output" != *"$REMOTE"* ]] || false
 
-	git commit -q --allow-empty -m "Concurrent commit"
-	newer_tip="$(git rev-parse HEAD)"
-	git push origin feature >/dev/null 2>&1
+  git commit -q --allow-empty -m "Concurrent commit"
+  newer_tip="$(git rev-parse HEAD)"
+  git push origin feature > /dev/null 2>&1
 
-	git commit --amend --allow-empty -q -m "Recreated commit"
-	git remote set-url --push origin "$FORK"
-	run --separate-stderr bash "$helper" push "$state"
-	[ "$status" -eq 1 ]
-	[ "$(jq -r .message <<<"$output")" = "Git rejected the push to the captured destination." ]
-	[[ "$stderr" == *"stale info"* ]] || false
-	[ "$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)" = "$newer_tip" ]
-	[ "$(git --git-dir="$FORK" rev-parse refs/heads/feature)" = "$tip" ]
+  git commit --amend --allow-empty -q -m "Recreated commit"
+  git remote set-url --push origin "$FORK"
+  run --separate-stderr bash "$helper" push "$state"
+  [ "$status" -eq 1 ]
+  [ "$(jq -r .message <<< "$output")" = "Git rejected the push to the captured destination." ]
+  [[ "$stderr" == *"stale info"* ]] || false
+  [ "$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)" = "$newer_tip" ]
+  [ "$(git --git-dir="$FORK" rev-parse refs/heads/feature)" = "$tip" ]
 }
 
 @test "publication helper rejects a 64-character lease in a SHA-1 repository" {
@@ -286,23 +297,23 @@ GIT
   local state="$TMP_DIR/wrong-length-state"
   local tip
   tip="$(git rev-parse HEAD)"
-  printf '%s\0' feature "$REMOTE" refs/heads/feature "${tip}${tip:0:24}" >"$state"
+  printf '%s\0' feature "$REMOTE" refs/heads/feature "${tip}${tip:0:24}" > "$state"
 
   run bash "$helper" push "$state"
   [ "$status" -eq 1 ]
-  [ "$(jq -er .message <<<"$output")" = "The frozen push lease must be a full 40-character lowercase commit OID." ]
+  [ "$(jq -er .message <<< "$output")" = "The frozen push lease must be a full 40-character lowercase commit OID." ]
   [ "$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)" = "$tip" ]
 }
 
 @test "publication helper withholds a credential-like URL in shell-quoted diagnostics" {
-	local helper="$REPO_ROOT/skills/git:recreate-commits/scripts/recreate.sh"
-	local wire_url="https://tester:synthetic'fixture@example.invalid/test.git"
-	local state="$TMP_DIR/private-state"
-	local tip
-	tip="$(git rev-parse HEAD)"
-	printf '%s\0' feature "$wire_url" refs/heads/feature "$tip" >"$state"
-	mkdir "$TMP_DIR/bin"
-	cat > "$TMP_DIR/bin/git" <<'MOCK'
+  local helper="$REPO_ROOT/skills/git:recreate-commits/scripts/recreate.sh"
+  local wire_url="https://tester:synthetic'fixture@example.invalid/test.git"
+  local state="$TMP_DIR/private-state"
+  local tip
+  tip="$(git rev-parse HEAD)"
+  printf '%s\0' feature "$wire_url" refs/heads/feature "$tip" > "$state"
+  mkdir "$TMP_DIR/bin"
+  cat > "$TMP_DIR/bin/git" << 'MOCK'
 #!/usr/bin/env bash
 if [ "$1" = symbolic-ref ]; then
   printf '%s\n' feature
@@ -313,11 +324,11 @@ else
   exit 1
 fi
 MOCK
-	chmod +x "$TMP_DIR/bin/git"
+  chmod +x "$TMP_DIR/bin/git"
 
-	run --separate-stderr env PATH="$TMP_DIR/bin:$PATH" bash "$helper" push "$state"
-	[ "$status" -eq 1 ]
-	[ "$(jq -r .message <<<"$output")" = "Git rejected the push to the captured destination." ]
-	[ -z "$stderr" ]
-	[[ "$output" != *synthetic* ]] || false
+  run --separate-stderr env PATH="$TMP_DIR/bin:$PATH" bash "$helper" push "$state"
+  [ "$status" -eq 1 ]
+  [ "$(jq -r .message <<< "$output")" = "Git rejected the push to the captured destination." ]
+  [ -z "$stderr" ]
+  [[ "$output" != *synthetic* ]] || false
 }

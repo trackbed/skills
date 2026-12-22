@@ -27,10 +27,8 @@ a one-line diagnostic, or 3 when Git can include an untracked workflow source.
 from __future__ import annotations
 
 import argparse
-import fcntl
 import hashlib
 import json
-import os
 import re
 import subprocess
 import sys
@@ -45,6 +43,7 @@ from pr_staging import (  # noqa: E402
     StagingError,
     UnignoredSourceError,
     load_manifest,
+    locked_run,
     manifest_location,
     open_run,
     reject_uncommitted_repo_file,
@@ -567,15 +566,8 @@ def main(argv: list[str] | None = None) -> int:
             result = command_inspect(args, repo_root)
         else:
             manifest = manifest_location(repo_root, ARTIFACT_DIR, args.manifest)
-            run_fd = os.open(manifest.parent, os.O_RDONLY)
-            try:
-                try:
-                    fcntl.flock(run_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError as exc:
-                    raise StagingError("another command is using this artifact run") from exc
+            with locked_run(manifest, "artifact"):
                 result = COMMANDS[args.command](args, repo_root, manifest)
-            finally:
-                os.close(run_fd)
     except (StagingError, OSError, subprocess.SubprocessError) as exc:
         print(f"pr-artifacts {args.command} failed: {exc}", file=sys.stderr)
         if isinstance(exc, UnignoredSourceError) and (

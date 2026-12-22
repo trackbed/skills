@@ -697,7 +697,6 @@ def main() -> int:
             repo_root,
             new_version,
             dry_run=args.dry_run,
-            fail_on_history_error=True,
         )
         if not args.dry_run or not changelog_updated:
             changelog = ChangelogUpdater(repo_root / "CHANGELOG.md")

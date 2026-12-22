@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 from collections.abc import Sequence
 from datetime import datetime, timezone
@@ -39,6 +40,8 @@ from pr_checks import PR_URL_RE, conclusion_state, read_checks, summarize_states
 from review_process import run as run  # noqa: E402  # re-exported for showtime.py
 from review_process import tail as tail  # noqa: E402  # re-exported for showtime.py
 from review_threads import THREAD_PAGE_FRAGMENT, read_review_threads  # noqa: E402
+from risk_classification import TriageError  # noqa: E402
+from risk_report import run_risk_report  # noqa: E402
 
 LOCAL_TIMEOUT = 60
 NETWORK_TIMEOUT = 120
@@ -526,36 +529,19 @@ def stale_facts(pr: shapes.OpenPullRequest, base_ref: str) -> tuple[list[str], s
 
 def risk_facts(pr: shapes.OpenPullRequest, base_ref: str) -> shapes.RiskFacts:
     """The deterministic risk floor of the Pull Request's diff, or the reason it could not be computed."""
+    head = pr["head_oid"]
     try:
-        merge_base = git("merge-base", base_ref, pr["head_oid"]).strip()
-    except ShowtimeError as error:
+        merge_base = git("merge-base", base_ref, head).strip()
+        report = run_risk_report(RISK_SCRIPT, merge_base, head, policy_rev=base_ref, timeout=LOCAL_TIMEOUT)
+    except (ShowtimeError, OSError) as error:
         return {"error": str(error)}
-    argv = [
-        sys.executable,
-        str(RISK_SCRIPT),
-        "--merge-base",
-        merge_base,
-        "--head",
-        pr["head_oid"],
-        "--policy-rev",
-        base_ref,
-    ]
-    result = run(argv, LOCAL_TIMEOUT)
-    if result.returncode != 0:
-        return {"error": tail(result.stderr) or f"risk-signals.py exited {result.returncode}"}
-    try:
-        report: object = json.loads(result.stdout)
-    except ValueError:
-        return {"error": "risk-signals.py printed no JSON"}
-    report = as_object(report)
-    floor = as_str(report.get("floor"))
-    if floor not in ("low", "medium", "high"):
-        return {"error": "risk-signals.py printed an unexpected report"}
-    try:
-        signals = object_list_value(report.get("signals") or [], "signals")
-    except JsonShapeError:
-        return {"error": "risk-signals.py printed an unexpected report"}
-    return {"floor": floor, "signals": [str(signal.get("id")) for signal in signals if signal.get("level") == "high"]}
+    except subprocess.TimeoutExpired:
+        return {"error": f"timed out after {LOCAL_TIMEOUT}s"}
+    except TriageError as error:
+        # The reader drops the script's name from its message; a hold reason names it.
+        return {"error": tail(f"risk-signals: {error}".encode())}
+    high = [signal["id"] for signal in report["signals"] if signal.get("level") == "high"]
+    return {"floor": report["floor"], "signals": high}
 
 
 def pr_facts(pr: shapes.OpenPullRequest, repo: GatedRepository, base_ref: str) -> shapes.PullRequestFacts:

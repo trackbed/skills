@@ -444,16 +444,14 @@ def generate_changelog(
     version: str,
     repo_url: str | None = None,
     dry_run: bool = False,
-    *,
-    fail_on_history_error: bool = False,
 ) -> bool:
     """
     Main entry point for changelog generation.
 
     Returns True when a section is generated (including previews), False when
     the version already exists or there are no entries to add.
-    When fail_on_history_error is true, git history read failures are raised so
-    callers that require a changelog can abort instead of treating them as no-op.
+    Raises ChangelogHistoryError when git history cannot be read, so a release
+    aborts instead of treating the failure as an empty changelog.
     """
     changelog_path = repo_root / "CHANGELOG.md"
 
@@ -470,14 +468,7 @@ def generate_changelog(
 
     # Get commits since last tag
     last_tag = generator.get_latest_tag()
-    try:
-        commits = generator.get_commits_since_tag(last_tag)
-    except ChangelogHistoryError as exc:
-        if fail_on_history_error:
-            raise
-        print(f"  {exc}")
-        return False
-
+    commits = generator.get_commits_since_tag(last_tag)
     if not commits:
         print("  No commits found since last tag")
         return False

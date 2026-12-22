@@ -1,4 +1,4 @@
-"""Exercise the coverage gates with reports and inventory data in memory."""
+"""Exercise the coverage gates with in-memory reports and a small source tree."""
 
 import copy
 import io
@@ -44,8 +44,8 @@ class CoverageGateTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.inventory_path = self.root / "inventory.json"
         self.data: dict[str, dict[str, Any]] = {
-            "javascript": {"measured": [JS], "contract_only": {}},
-            "python": {"measured": [PYTHON], "contract_only": {}},
+            "javascript": {"contract_only": {}},
+            "python": {"contract_only": {}},
             "shell": {"contract_only": {SHELL: [SUITE]}},
         }
         for path in (JS, PYTHON, SHELL, SUITE):
@@ -58,7 +58,7 @@ class CoverageGateTests(unittest.TestCase):
 
     def load(self):
         self.inventory_path.write_text(json.dumps(self.data), encoding="utf-8")
-        return gate.load_inventory(self.inventory_path, 35)
+        return gate.load_inventory(self.inventory_path, self.root, "plugin", 35)
 
     def check(self, checker, args, expected=True, messages=(), absent=()):
         output = io.StringIO()
@@ -108,7 +108,7 @@ class CoverageGateTests(unittest.TestCase):
 
     def test_lcov_aggregates_counters_and_ignores_tests(self):
         large = "plugin/scripts/large.js"
-        self.data["javascript"]["measured"].append(large)
+        self.write(large, "")
         self.node(
             lcov(JS, (1, 1), (1, 1), (1, 1))
             + lcov(large, (78, 99), (69, 99), (78, 99))
@@ -119,7 +119,7 @@ class CoverageGateTests(unittest.TestCase):
         )
 
     def test_lcov_inventory_membership(self):
-        self.node("", False, f"Node coverage missing inventory files (1): {JS}")
+        self.node("", False, f"map them in javascript.contract_only (1): {JS}")
         contract = "plugin/scripts/contract.js"
         extra = lcov(contract, (0, 100), (0, 100), (0, 100))
         self.node(lcov(JS) + extra, False, f"Node coverage report has unregistered production files (1): {contract}")
@@ -150,21 +150,25 @@ class CoverageGateTests(unittest.TestCase):
                 self.node(report, False, "Node LCOV coverage report is malformed")
 
     def test_report_path_normalization(self):
+        for path in (".agents/skills/demo/scripts/example.js", ".agents/skills/demo/scripts/example.py"):
+            self.write(path, "")
+        for path in (JS, PYTHON):
+            (self.root / path).unlink()
         for prefix in ("", "./", "../", f"{self.root}/"):
             with self.subTest(prefix=prefix):
                 node_path = prefix + ".agents/skills/demo/scripts/example.js"
                 python_path = prefix + ".agents/skills/demo/scripts/example.py"
-                self.data["javascript"]["measured"] = [".agents/skills/demo/scripts/example.js"]
-                self.data["python"]["measured"] = [".agents/skills/demo/scripts/example.py"]
                 self.node(lcov(node_path.replace("/", "\\")))
                 self.python(trace(python_path))
         self.python(trace("/different/checkout/.agents/skills/demo/scripts/example.py"))
-        self.data["javascript"]["measured"] = [JS]
-        self.data["python"]["measured"] = [PYTHON]
+        for path in (JS, PYTHON):
+            self.write(path, "")
+        for path in (".agents/skills/demo/scripts/example.js", ".agents/skills/demo/scripts/example.py"):
+            (self.root / path).unlink()
         self.node(lcov("scripts/example.js"))
         self.python(trace("hooks/example.py"))
         self.python(trace(self.root / PYTHON))
-        self.node(lcov("/different/checkout/" + JS), False, f"Node coverage missing inventory files (1): {JS}")
+        self.node(lcov("/different/checkout/" + JS), False, f"(1): {JS}")
 
     def test_reports_ignore_checkout_root_test_paths(self):
         self.node(lcov(JS) + lcov(self.root / "tests/fixture.js"))
@@ -175,9 +179,9 @@ class CoverageGateTests(unittest.TestCase):
         self.python(trace(PYTHON, 34), False, "Python coverage below baseline")
         self.python(trace(PYTHON, 35.4), True, "Python production aggregate: 35.40%")
         self.python("no production rows\n", False, "Python production coverage summary not found")
-        self.data["python"]["measured"].append(LOW)
+        self.write(LOW, "")
         self.python(trace(PYTHON, 100, 1) + trace(LOW, 30, 99), False, "aggregate: 30.70% (100 executable lines)")
-        self.python(trace(PYTHON), False, f"Python coverage missing inventory files (1): {LOW}")
+        self.python(trace(PYTHON), False, f"map them in python.contract_only (1): {LOW}")
 
     def test_trace_inventory_membership_and_ignored_rows(self):
         report = trace(PYTHON)
@@ -191,7 +195,7 @@ class CoverageGateTests(unittest.TestCase):
         self.assertNotIn("unregistered production files", output)
 
     def test_trace_per_file_floors(self):
-        self.data["python"]["measured"].append(LOW)
+        self.write(LOW, "")
         cases = (
             (45, None, True, "45.00% (floor 20%)"),
             (0, None, False, f"{LOW} (0.00% < 20%)"),
@@ -220,30 +224,31 @@ class CoverageGateTests(unittest.TestCase):
 
     def test_rejects_malformed_inventory(self):
         original = copy.deepcopy(self.data)
-        cases: tuple[tuple[str, str, object], ...] = (
-            ("javascript", "measured", []),
-            ("javascript", "measured", [None]),
-            ("javascript", "measured", [JS, JS]),
-            ("javascript", "excluded", {JS: "duplicate"}),
-            ("javascript", "excluded", {JS: ""}),
-            ("python", "measured", []),
-            ("python", "contract_only", {PYTHON: [SUITE]}),
-            ("python", "contract_only", {"": [SUITE]}),
-            ("shell", "contract_only", {SHELL: []}),
-            ("shell", "contract_only", {SHELL: [""]}),
+        cases: tuple[tuple[str, str, object, str], ...] = (
+            ("javascript", "excluded", {JS: "unmeasured"}, "found no measured javascript sources"),
+            ("javascript", "excluded", {JS: ""}, "invalid javascript exclusions"),
+            ("python", "contract_only", {PYTHON: [SUITE]}, "found no measured python sources"),
+            ("python", "contract_only", {"": [SUITE]}, "invalid python contract mappings"),
+            ("shell", "contract_only", {SHELL: []}, "invalid shell contract mappings"),
+            ("shell", "contract_only", {SHELL: [""]}, "invalid shell contract mappings"),
         )
-        for language, field, invalid in cases:
+        for language, field, invalid, message in cases:
             with self.subTest(language=language, field=field, invalid=invalid):
                 self.data = copy.deepcopy(original)
                 self.data[language][field] = invalid
-                with self.assertRaises(ValueError):
+                with self.assertRaisesRegex(ValueError, message):
                     self.load()
+        vendor = "plugin/scripts/vendor.js"
+        self.data = copy.deepcopy(original)
+        self.data["javascript"] = {"contract_only": {vendor: [SUITE]}, "excluded": {vendor: "vendored"}}
+        with self.assertRaisesRegex(ValueError, "duplicate javascript production sources"):
+            self.load()
         self.inventory_path.write_text("{", encoding="utf-8")
         with self.assertRaises(ValueError):
-            gate.load_inventory(self.inventory_path, 35)
+            gate.load_inventory(self.inventory_path, self.root, "plugin", 35)
 
     def test_invalid_inventory_fails_with_python_optimization(self):
-        self.data["python"] = {"measured": [], "contract_only": {PYTHON: [SUITE]}}
+        self.data["python"] = {"contract_only": {PYTHON: [SUITE]}}
         self.inventory_path.write_text(json.dumps(self.data), encoding="utf-8")
         result = subprocess.run(
             [
@@ -272,17 +277,15 @@ class CoverageGateTests(unittest.TestCase):
     def test_static_inventory_discovery(self):
         self.python_inventory(True, "Python static inventory: 1 production file registered.")
         paths = ["plugin/scripts/lint-skill-contracts.py", "plugin/scripts/lint_skill_contracts.py"]
-        self.data["python"]["measured"].extend(paths)
-        for path in paths:
+        for path in (*paths, "plugin/scripts/__init__.py", "plugin/scripts/test_example.py"):
             self.write(path, "")
         self.python_inventory(True, "Python static inventory: 3 production files registered.")
-        self.write(LOW, "")
+        self.assertEqual(self.load()["python"].measured, sorted([PYTHON, *paths]))
+        self.data["python"]["contract_only"] = {paths[0]: [SUITE]}
+        self.assertEqual(self.load()["python"].measured, sorted([PYTHON, paths[1]]))
+        self.python_inventory(True, "Python static inventory: 3 production files registered.")
         (self.root / paths[0]).unlink()
-        self.python_inventory(
-            False,
-            f"Python production files missing static inventory entries (1): {LOW}",
-            f"Python static inventory entries missing production files (1): {paths[0]}",
-        )
+        self.python_inventory(False, f"Python static inventory entries missing production files (1): {paths[0]}")
 
     def test_bats_inventory_complete(self):
         self.bats(
@@ -293,11 +296,17 @@ class CoverageGateTests(unittest.TestCase):
         self.write("plugin/scripts/unmapped.sh", "")
         self.bats(False, "Shell production files missing inventory entries (1): plugin/scripts/unmapped.sh")
 
-    def test_bats_inventory_counts_es_modules_as_javascript(self):
-        self.write("plugin/skills/demo/scripts/reporter.mjs", "")
-        self.bats(
-            False, "JavaScript production files missing inventory entries (1): plugin/skills/demo/scripts/reporter.mjs"
-        )
+    def test_javascript_contract_and_excluded_entries_must_name_existing_files(self):
+        missing = "plugin/scripts/missing.js"
+        for field, value in (("contract_only", [SUITE]), ("excluded", "vendored")):
+            with self.subTest(field=field):
+                self.data["javascript"] = {"contract_only": {}, field: {missing: value}}
+                self.bats(False, f"JavaScript inventory entries missing production files (1): {missing}")
+
+    def test_es_modules_count_as_javascript(self):
+        module = "plugin/skills/demo/scripts/reporter.mjs"
+        self.write(module, "")
+        self.assertEqual(self.load()["javascript"].measured, [JS, module])
 
     def test_bats_contract_requires_discovered_suite_with_tests(self):
         self.write(SUITE, "# no tests\n")

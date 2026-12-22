@@ -296,7 +296,7 @@
       "extract_regex": "(?s)\\A(?=.*\\$\\{CLAUDE_PLUGIN_ROOT\\}/shared/siw/references/issue-publication\\.md).*?(\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/siw-issue-reservation\\.sh)",
       "inventory": {
         "glob": "trackbed/skills/*/SKILL.md",
-        "marker": "${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh"
+        "marker": "${CLAUDE_PLUGIN_ROOT}/shared/siw/references/issue-publication.md"
       },
       "paths": [
         "trackbed/skills/debug:triage-to-issue/SKILL.md",
@@ -943,9 +943,20 @@
       "name": "pr-create-origin-push-url-helper",
       "path": "trackbed/skills/pr:create/scripts/resolve-origin-push-url.sh",
       "contains": [
-        "git remote get-url --push --all -- origin",
-        "must resolve to exactly one push URL",
+        "push_endpoint.py\" --strict origin",
         "printf 'ORIGIN_PUSH_URL=%q\\n'"
+      ]
+    },
+    {
+      "name": "push-endpoint-helper",
+      "path": "trackbed/scripts/lib/push_endpoint.py",
+      "contains": [
+        "[\"git\", \"remote\", \"get-url\", \"--push\", \"--all\", \"--\", remote]",
+        "must resolve to exactly one push URL",
+        "uses an unsupported transport",
+        "must not contain inline HTTP credentials",
+        "contains credential-bearing data",
+        "must not use executable Git remote-helper syntax"
       ]
     },
     {
@@ -1068,12 +1079,20 @@
       "contains": [
         "git status --porcelain --untracked-files=all",
         "Could not inspect the working tree",
-        "git ls-files -v -z",
-        "git update-index --no-assume-unchanged -z --stdin",
-        "git update-index --no-skip-worktree -z --stdin",
+        "/hidden_edits.py\"",
+        "Hidden tracked content differs from the index",
+        "Could not compare hidden tracked paths with the index"
+      ]
+    },
+    {
+      "name": "hidden-edits-helper",
+      "path": "trackbed/scripts/lib/hidden_edits.py",
+      "contains": [
+        "\"ls-files\", \"-v\", \"-z\"",
+        "\"--no-assume-unchanged\", \"--no-skip-worktree\"",
         "An absent skip-worktree path is normal in a sparse checkout",
-        "git diff-files --quiet",
-        "Hidden tracked content differs from the index"
+        "\"--quiet\", \"--no-ext-diff\", \"--ignore-submodules=none\"",
+        "raise ValueError"
       ]
     },
     {
@@ -1182,7 +1201,7 @@
         "The current tip changed after backup creation",
         "present but empty",
         "effective push destination",
-        "must resolve to exactly one push URL",
+        "push_endpoint.py\" -- \"$PUSH_REMOTE\"",
         "targets the base branch",
         "does not match the current branch",
         "remaps it to",
@@ -1203,9 +1222,9 @@
         "The current branch changed",
         "The current tip no longer matches the captured original tip",
         "git status --porcelain --untracked-files=all",
-        "git ls-files -v -z",
-        "git update-index --no-assume-unchanged -z --stdin",
-        "Assume-unchanged tracked content differs from the index",
+        "lib/hidden_edits.py\" --every-path",
+        "Assume-unchanged or skip-worktree content differs from the index",
+        "Could not compare hidden tracked paths with the index",
         "git ls-files --others --ignored --exclude-standard --directory -z",
         "git ls-tree --format='%(objecttype)'",
         "Ignored path"
@@ -1954,7 +1973,6 @@
     "skills_dir": "trackbed/skills",
     "start_marker": "<!-- BEGIN SOURCE-SYNCED SKILL ROWS -->",
     "end_marker": "<!-- END SOURCE-SYNCED SKILL ROWS -->",
-    "documented_skill_regex": "^\\|\\s*`/(?P<name>trackbed:[A-Za-z0-9:_-]+)`\\s*\\|",
     "allow_readme_only_skills": ["trackbed:skill:audit-sources"],
     "max_summary_chars": 160,
     "summaries": {
@@ -2254,41 +2272,39 @@
         "growth_allowance": 100,
         "baseline": {
           "trackbed/evals/skill-review/run-eval.js": 581,
-          "trackbed/hooks/lib/command_safety/commit.py": 739,
+          "trackbed/hooks/lib/command_safety/commit.py": 734,
           "trackbed/hooks/lib/command_safety/prefix.py": 529,
-          "trackbed/hooks/lib/command_safety/syntax.py": 606,
-          "trackbed/scripts/changelog.py": 501,
+          "trackbed/hooks/lib/command_safety/syntax.py": 509,
           "trackbed/scripts/code-outline.py": 634,
-          "trackbed/scripts/convert-plugin/codex-transformer.js": 825,
-          "trackbed/scripts/convert-plugin/loader.js": 658,
+          "trackbed/scripts/convert-plugin/codex-transformer.js": 773,
+          "trackbed/scripts/convert-plugin/loader.js": 627,
+          "trackbed/scripts/lib/host_wrappers.py": 1284,
           "trackbed/scripts/lib/skill-usage-decision-requests.js": 580,
           "trackbed/scripts/lib/skill_frontmatter.py": 549,
-          "trackbed/scripts/lib/transcripts.py": 1603,
           "trackbed/scripts/lint_skill_contracts/readme.py": 739,
           "trackbed/scripts/plan_archive.py": 1865,
-          "trackbed/scripts/pr-artifacts.py": 591,
-          "trackbed/scripts/release.py": 752,
-          "trackbed/scripts/resolve-stack-context.py": 517,
+          "trackbed/scripts/pr-artifacts.py": 583,
+          "trackbed/scripts/release.py": 751,
           "trackbed/scripts/run-skillspector.sh": 720,
           "trackbed/scripts/skill-eval-compare.js": 972,
-          "trackbed/scripts/skill-usage.js": 913,
+          "trackbed/scripts/skill-usage.js": 898,
           "trackbed/scripts/visual-report.py": 638,
           "trackbed/shared/visual/assets/report-runtime.js": 2282,
           "trackbed/skills/code:prune-instructions/scripts/ablation_grade.py": 600,
           "trackbed/skills/code:prune-instructions/scripts/ablation_plan.py": 581,
           "trackbed/skills/code:prune-instructions/scripts/ablation_runs.py": 683,
           "trackbed/skills/conductor:showtime/scripts/showtime.py": 571,
-          "trackbed/skills/conductor:showtime/scripts/showtime_reads.py": 575,
+          "trackbed/skills/conductor:showtime/scripts/showtime_reads.py": 561,
           "trackbed/skills/conductor:showtime/scripts/showtime_rules.py": 527,
           "trackbed/skills/discovery:interview/assets/interview-ui.js": 967,
           "trackbed/skills/discovery:interview/scripts/interview_ui_round.py": 573,
           "trackbed/skills/linear:issue-to-pr/scripts/preflight.py": 551,
-          "trackbed/skills/pr:adversarial-review/scripts/run-adversarial-review.sh": 782,
+          "trackbed/skills/pr:adversarial-review/scripts/run-adversarial-review.sh": 701,
           "trackbed/skills/pr:code-review/scripts/review-execution.js": 922,
           "trackbed/skills/pr:github-review/scripts/stack-overview.py": 525,
-          "trackbed/skills/pr:rebase/scripts/batch-rebase.sh": 671,
+          "trackbed/skills/pr:rebase/scripts/batch-rebase.sh": 568,
           "trackbed/skills/pr:review-convergence/scripts/convergence-state.py": 698,
-          "trackbed/skills/pr:review-queue/scripts/author-queue.py": 616,
+          "trackbed/skills/pr:review-queue/scripts/author-queue.py": 555,
           "trackbed/skills/pr:review-queue/scripts/review-queue.py": 620,
           "trackbed/skills/pr:walkthrough/assets/walkthrough-runtime.js": 597,
           "trackbed/skills/setup/scripts/check-environment.sh": 753,
@@ -2307,13 +2323,14 @@
         "warn_lines": 1000,
         "growth_allowance": 200,
         "baseline": {
+          "trackbed/tests/adversarial-review-runner.bats": 1033,
           "trackbed/tests/auto-format.bats": 1259,
           "trackbed/tests/block-rm-rf.bats": 1166,
           "trackbed/tests/check-environment.bats": 1073,
           "trackbed/tests/confirm-review-responses.bats": 1740,
           "trackbed/tests/issue-and-plan-to-pr-guidance.bats": 1060,
-          "trackbed/tests/makefile.bats": 1033,
-          "trackbed/tests/node/converter-core.test.js": 1575,
+          "trackbed/tests/makefile.bats": 1019,
+          "trackbed/tests/node/converter-core.test.js": 1572,
           "trackbed/tests/node/review-execution.test.js": 1403,
           "trackbed/tests/node/skill-usage-decision-requests.test.js": 1088,
           "trackbed/tests/node/skill-usage.test.js": 1751,
@@ -2327,8 +2344,6 @@
           "trackbed/tests/python/test_interview_ui.py": 1094,
           "trackbed/tests/python/test_lint_skill_contracts.py": 1708,
           "trackbed/tests/python/test_session_search_extractors.py": 1076,
-          "trackbed/tests/python/test_showtime.py": 1055,
-          "trackbed/tests/python/test_transcripts.py": 1065,
           "trackbed/tests/release.bats": 1142,
           "trackbed/tests/resolve-stack-membership.bats": 1098,
           "trackbed/tests/siw-issue-reservation.bats": 1633
