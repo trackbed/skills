@@ -14,7 +14,7 @@ The flag counts only when it is in the user's own message that started this run:
 
 Run this after the Step 2 guards and before Step 2a, so a review that cannot be posted is never started:
 
-`python3 "$AUTO_POST" check --repo "$PR_NWO" --pr "$PR_NUMBER" --self "$SELF" --head "$HEAD_OID"`
+`python3 "$AUTO_POST" check --repo "$PR_NWO" --pr "$PR_NUMBER" --self "$SELF" --head "$HEAD_OID" --base "$PR_BASE_BRANCH"`
 
 When `full_review` is true, your last automatic review was incomplete. Set `FULL_REVIEW=true`, clear `SINCE_COMMIT`, and say why, so this run covers the whole PR instead of only the new commits.
 
@@ -66,7 +66,7 @@ Post in Step 12, after the report is written. Pass the body and the comments wit
 
 Build the input with `jq` and send it in the same command, with `<verdict>` as `approve`, `comment`, or `request-changes`. Add `--incomplete` whenever the **Incomplete review** condition in Section 4 holds, whatever the verdict. It marks the posted review, so the next automatic run covers the whole PR even without the local report:
 
-`jq -cn --arg body "$PREPARED_REVIEW_BODY" --argjson comments "$DRAFT_REVIEW_COMMENTS_JSON" '{body: $body, comments: $comments}' | python3 "$AUTO_POST" post --repo "$PR_NWO" --pr "$PR_NUMBER" --self "$SELF" --head "$HEAD_OID" --verdict <verdict> [--incomplete]`
+`jq -cn --arg body "$PREPARED_REVIEW_BODY" --argjson comments "$DRAFT_REVIEW_COMMENTS_JSON" '{body: $body, comments: $comments}' | python3 "$AUTO_POST" post --repo "$PR_NWO" --pr "$PR_NUMBER" --self "$SELF" --head "$HEAD_OID" --base "$PR_BASE_BRANCH" --verdict <verdict> [--incomplete]`
 
 The script repeats the Section 2 checks, submits once, and prints `submit_status`, `url`, `event`, `comments`, the posted `body`, and the `comment_notice` it added to each comment. Set `SUBMIT_STATUS` to `submit_status`. When the command fails without printing JSON, set it to `write outcome unknown — the posting script failed; inspect GitHub`. Run `post` at most once per run, whatever it prints.
 
@@ -76,4 +76,4 @@ Refresh the report: the `Review submission` line, and `## Prepared Review` with 
 
 In the Step 13 handoff, lead with what happened: approved, commented, or not posted and why, with the review URL. Then give the number of comments posted, each omitted item, the prepared replies that were not posted, and any approval that was withheld. When the verdict was `REQUEST CHANGES`, say that it was posted as a comment review, and that the user can request changes in GitHub.
 
-After `not submitted — ...`, nothing was posted. When the head moved, running the command again reviews only the new commits and posts the findings that still hold. The user can also read the report and confirm it through Step 14. That review carries no notice, because the user then confirms it personally.
+After `not submitted — ...`, nothing was posted. When the head moved, running the command again reviews only the new commits and posts the findings that still hold. When the base changed, tell the user to run the command again with `--full`: the new target branch can add commits to the PR, and a run that compares heads would not see them. The user can also read the report and confirm it through Step 14. That review carries no notice, because the user then confirms it personally.

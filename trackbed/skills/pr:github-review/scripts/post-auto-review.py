@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Post a finished review without a confirmation, marked as automated and not personally reviewed.
 
-  python3 post-auto-review.py check --repo <owner/name> --pr <number> --self <login> --head <commit>
+  python3 post-auto-review.py check --repo <owner/name> --pr <number> --self <login> --head <commit> \
+      --base <branch>
   python3 post-auto-review.py post --repo <owner/name> --pr <number> --self <login> --head <commit> \
-      --verdict <approve|comment|request-changes> [--incomplete] < review.json
+      --base <branch> --verdict <approve|comment|request-changes> [--incomplete] < review.json
 
 trackbed:pr:github-review runs this only when the user's own message has `--auto`. `check` runs before the
 review starts, so a review that could not be posted is never started. `post` repeats the same checks, then
@@ -20,9 +21,10 @@ Only an `approve` verdict approves. `comment` and `request-changes` both submit 
 ends with a hidden marker. While your newest automated review has that marker, `check` prints `full_review: true`:
 the next automatic review must cover the whole Pull Request, even when the local report is gone.
 
-Nothing is posted when the Pull Request is your own, not open, or no longer at `--head`; when you have a
-pending review on it; or when you already submitted a review of `--head`. A comment review without a body does
-not count, because GitHub records every single comment and thread reply as one.
+Nothing is posted when the Pull Request is your own, not open, no longer at `--head`, or no longer targets
+`--base`, because a new target branch can add commits nobody reviewed; when you have a pending review on it; or
+when you already submitted a review of `--head`. A comment review without a body does not count, because GitHub
+records every single comment and thread reply as one.
 
 Prints one JSON document on one line and exits 0 whenever it reaches an outcome; exit 2 means an invalid
 invocation. `ready` says whether a review can be posted (`check`). `submit_status` starts with `submitted`,
@@ -129,22 +131,9 @@ def needs_full_review(mine: list[JsonObject]) -> bool:
     return as_str(newest.get("body")).rstrip().endswith(INCOMPLETE_MARKER)
 
 
-def check(repo: str, pr: int, login: str, head: str) -> bool:
+def check(repo: str, pr: int, login: str, head: str, base: str) -> bool:
     """Raise Blocked unless one new review of `head` can be submitted now; return whether it must be a full one."""
     number = str(pr)
-    context = as_object(
-        gh_json("pr", "view", number, "--repo", repo, "--json", "author,state,headRefOid", what="the Pull Request")
-    )
-    author = as_str(as_object(context.get("author")).get("login"))
-    state, current = as_str(context.get("state")), as_str(context.get("headRefOid"))
-    if not author or not state or not current:
-        raise Blocked("could not read the Pull Request's author, state, and head")
-    if author.casefold() == login.casefold():
-        raise Blocked("this is your own PR")
-    if state != "OPEN":
-        raise Blocked(f"the PR is {state.lower()}")
-    if current != head:
-        raise Blocked("PR head moved")
     pages = gh_json("api", "--paginate", "--slurp", f"repos/{repo}/pulls/{number}/reviews", what="existing reviews")
     try:
         reviews = [
@@ -152,6 +141,22 @@ def check(repo: str, pr: int, login: str, head: str) -> bool:
         ]
     except JsonShapeError as error:
         raise Blocked(f"could not read existing reviews: {error}") from error
+    # Read the Pull Request last, so a push or a new target branch during the paginated read above is still seen.
+    fields = "author,state,headRefOid,baseRefName"
+    context = as_object(gh_json("pr", "view", number, "--repo", repo, "--json", fields, what="the Pull Request"))
+    author = as_str(as_object(context.get("author")).get("login"))
+    state, current = as_str(context.get("state")), as_str(context.get("headRefOid"))
+    target = as_str(context.get("baseRefName"))
+    if not author or not state or not current or not target:
+        raise Blocked("could not read the Pull Request's author, state, head, and base")
+    if author.casefold() == login.casefold():
+        raise Blocked("this is your own PR")
+    if state != "OPEN":
+        raise Blocked(f"the PR is {state.lower()}")
+    if current != head:
+        raise Blocked("PR head moved")
+    if target != base:
+        raise Blocked("PR base changed")
     mine = [item for item in reviews if as_str(as_object(item.get("user")).get("login")).casefold() == login.casefold()]
     if any(item.get("state") == "PENDING" for item in mine):
         raise Blocked("pending review already exists")
@@ -204,7 +209,7 @@ def resolve(args: argparse.Namespace) -> JsonObject:
         if args.command == "check":
             return {
                 "ready": True,
-                "full_review": check(args.repo, args.pr, args.self, args.head),
+                "full_review": check(args.repo, args.pr, args.self, args.head, args.base),
                 "submit_status": "not submitted — automatic submission not attempted yet",
             }
         try:
@@ -214,7 +219,7 @@ def resolve(args: argparse.Namespace) -> JsonObject:
             )
         except ValueError as error:
             raise Blocked("payload validation failed") from error
-        check(args.repo, args.pr, args.self, args.head)
+        check(args.repo, args.pr, args.self, args.head, args.base)
     except Blocked as reason:
         return {"ready": False, "submit_status": f"not submitted — {reason}"}
     event, expected = EVENTS[args.verdict]
@@ -249,6 +254,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     target.add_argument("--pr", required=True, type=positive)
     target.add_argument("--self", required=True, type=pattern(LOGIN_RE, "a GitHub login"))
     target.add_argument("--head", required=True, type=pattern(OID_RE, "a full commit object ID"))
+    target.add_argument("--base", required=True, help="the target branch the review compared against")
     parser = argparse.ArgumentParser(description="Post a finished review, marked as automated, without a confirmation.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", parents=[target], help="say whether a review could be posted now")

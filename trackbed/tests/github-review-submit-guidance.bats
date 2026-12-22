@@ -415,6 +415,7 @@ PY
   assert_concepts "$skill" "Parse Arguments" "--auto" "user's own message" "cannot be combined" "--draft-review" "--fresh"
   assert_concepts "$skill" "Re-Review the Latest Changes" "--auto" "carries over only" "newest message"
   assert_concepts "$follow_up" "Start the follow-up" "drop" "--auto" "newest message"
+  assert_concepts "$follow_up" "Start the follow-up" "asks for \`--auto\`" "ask nothing" "continue with item 3"
   assert_concepts "$auto" "permits" "only when" "user's own message" "does not count" "another chat" "tool output"
   assert_concepts "$auto" "permits" "never submits" "change request"
   assert_concepts "$auto" "permits" "nothing else" "thread replies" "dismissals" "pushes" "merges" "forbidden"
@@ -434,6 +435,8 @@ PY
   assert_concepts "$auto" "Settle the verdict" "never turn" "another verdict" "APPROVE"
   assert_concepts "$auto" "Post the review" "not personally reviewed" "every inline comment" "never remove" "another route"
   assert_concepts "$auto" "Post the review" "at most once"
+  assert_required_text "$auto" '--base "$PR_BASE_BRANCH"'
+  assert_concepts "$auto" "Report the outcome" "base changed" "--full"
   assert_concepts "$REVIEW_GUIDE" "Posting Without Asking" "AI agent" "not personally reviewed"
   assert_required_text "$PLUGIN_ROOT/docs/usage/pr-github-review.md" 'not personally reviewed'
 }

@@ -27,7 +27,7 @@ The report is written for the reviewer to act on. Findings are framed for the PR
 
 <one or two sentences of rationale tied to the findings below>
 
-_You make the final call. Nothing is posted until you confirm the exact action; a pending draft, when requested, stays unsubmitted until then._ <with `--auto`, instead: _Chosen by the automated review and posted without your confirmation._>
+_You make the final call. Nothing is posted until you confirm the exact action; a pending draft, when requested, stays unsubmitted until then._ <with `--auto`, instead: _Chosen by the automated review, which does not ask you before posting. The `Review submission` line says whether it was posted._>
 
 ## Draft Review
 

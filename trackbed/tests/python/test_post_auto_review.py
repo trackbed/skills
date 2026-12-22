@@ -28,7 +28,7 @@ post_auto_review = load_script("post_auto_review", SCRIPT_PATH)
 
 HEAD = "a" * 40
 OTHER = "b" * 40
-VIEW_CALL = "pr view 12 --repo acme/demo --json author,state,headRefOid"
+VIEW_CALL = "pr view 12 --repo acme/demo --json author,state,headRefOid,baseRefName"
 REVIEWS_CALL = "api --paginate --slurp repos/acme/demo/pulls/12/reviews"
 POST_CALL = "api -X POST repos/acme/demo/pulls/12/reviews --input -"
 REVIEW_URL = "https://github.com/acme/demo/pull/12#pullrequestreview-91"
@@ -42,6 +42,9 @@ with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as handle:
 with open(os.environ["FAKE_GH_RESPONSES"], encoding="utf-8") as handle:
     responses = json.load(handle)
 response = responses.get(key, {{"stderr": "unexpected gh call: " + key, "exit": 97}})
+# `then` replaces later responses, for a Pull Request that changes while the script runs.
+with open(os.environ["FAKE_GH_RESPONSES"], "w", encoding="utf-8") as handle:
+    json.dump({{**responses, **response.get("then", {{}})}}, handle)
 sys.stdout.write(response.get("stdout", ""))
 sys.stderr.write(response.get("stderr", ""))
 sys.exit(response.get("exit", 0))
@@ -75,8 +78,8 @@ class PostAutoReviewCase(unittest.TestCase):
         self.reviews()
         self.answer("APPROVED")
 
-    def pull_request(self, author: str = "hubot", state: str = "OPEN", head: str = HEAD) -> None:
-        value = {"author": {"login": author}, "state": state, "headRefOid": head}
+    def pull_request(self, author: str = "hubot", state: str = "OPEN", head: str = HEAD, base: str = "main") -> None:
+        value = {"author": {"login": author}, "state": state, "headRefOid": head, "baseRefName": base}
         self.responses[VIEW_CALL] = {"stdout": json.dumps(value)}
 
     def reviews(self, *items: dict[str, Any]) -> None:
@@ -88,7 +91,7 @@ class PostAutoReviewCase(unittest.TestCase):
     def run_script(self, *args: str, stdin: str = "", login: str = "octocat") -> dict[str, Any]:
         self.log.write_text("", encoding="utf-8")
         self.responses_file.write_text(json.dumps(self.responses), encoding="utf-8")
-        target = ["--repo", "acme/demo", "--pr", "12", "--self", login, "--head", HEAD]
+        target = ["--repo", "acme/demo", "--pr", "12", "--self", login, "--head", HEAD, "--base", "main"]
         output = io.StringIO()
         stream = io.TextIOWrapper(io.BytesIO(stdin.encode("utf-8")), encoding="utf-8")
         with mock.patch.object(sys, "stdin", stream), redirect_stdout(output):
@@ -159,7 +162,7 @@ class DisclosureTest(PostAutoReviewCase):
 class GuardTest(PostAutoReviewCase):
     def test_check_reads_only(self) -> None:
         self.assertIs(self.run_script("check")["ready"], True)
-        self.assertEqual([key for key, _ in self.calls()], [VIEW_CALL, REVIEWS_CALL])
+        self.assertEqual([key for key, _ in self.calls()], [REVIEWS_CALL, VIEW_CALL])
 
     def test_unsafe_pull_requests_are_refused_by_both_commands(self) -> None:
         cases: list[tuple[dict[str, str], str]] = [
@@ -167,11 +170,26 @@ class GuardTest(PostAutoReviewCase):
             ({"state": "MERGED"}, "the PR is merged"),
             ({"state": "CLOSED"}, "the PR is closed"),
             ({"head": OTHER}, "PR head moved"),
+            ({"base": "release"}, "PR base changed"),
         ]
         for fields, reason in cases:
             with self.subTest(reason=reason):
                 self.pull_request(**fields)
                 self.assert_blocked(self.run_script("check"), reason)
+                self.assert_blocked(self.post(), reason)
+
+    def test_a_pull_request_that_changes_while_reviews_are_read_blocks(self) -> None:
+        cases: list[tuple[dict[str, str], str]] = [
+            ({"head": OTHER}, "PR head moved"),
+            ({"base": "release"}, "PR base changed"),
+            ({"state": "MERGED"}, "the PR is merged"),
+        ]
+        for fields, reason in cases:
+            with self.subTest(reason=reason):
+                self.pull_request(**fields)
+                changed = self.responses[VIEW_CALL]
+                self.pull_request()
+                self.responses[REVIEWS_CALL] = {"stdout": "[[]]", "then": {VIEW_CALL: changed}}
                 self.assert_blocked(self.post(), reason)
 
     def test_an_existing_review_of_this_head_or_a_pending_review_blocks(self) -> None:
@@ -274,7 +292,7 @@ class GuardTest(PostAutoReviewCase):
 class OutcomeTest(PostAutoReviewCase):
     def test_the_last_check_runs_right_before_the_only_write(self) -> None:
         self.post()
-        self.assertEqual([key for key, _ in self.calls()], [VIEW_CALL, REVIEWS_CALL, POST_CALL])
+        self.assertEqual([key for key, _ in self.calls()], [REVIEWS_CALL, VIEW_CALL, POST_CALL])
 
     def test_refusals_and_uncertain_outcomes_are_told_apart_and_never_retried(self) -> None:
         unknown = "write outcome unknown — GitHub API request failed; inspect GitHub"
@@ -308,7 +326,7 @@ class OutcomeTest(PostAutoReviewCase):
                 self.assertEqual(len(self.posted()), 1)
 
     def test_invalid_invocations_exit_2(self) -> None:
-        target = {"--repo": "acme/demo", "--pr": "12", "--self": "octocat", "--head": HEAD}
+        target = {"--repo": "acme/demo", "--pr": "12", "--self": "octocat", "--head": HEAD, "--base": "main"}
         for change in ({"--repo": "acme"}, {"--pr": "0"}, {"--self": "octo cat"}, {"--head": "abc123"}):
             argv = [part for pair in {**target, **change}.items() for part in pair]
             with self.subTest(change=change), redirect_stderr(io.StringIO()):
@@ -319,7 +337,7 @@ class OutcomeTest(PostAutoReviewCase):
     def test_command_line_entry_point(self) -> None:
         self.responses_file.write_text(json.dumps(self.responses), encoding="utf-8")
         command = [sys.executable, str(SCRIPT_PATH), "check", "--repo", "acme/demo", "--pr", "12"]
-        command += ["--self", "octocat", "--head", HEAD]
+        command += ["--self", "octocat", "--head", HEAD, "--base", "main"]
         result = subprocess.run(command, capture_output=True, text=True, check=True)
         self.assertIs(json.loads(result.stdout)["ready"], True)
 
