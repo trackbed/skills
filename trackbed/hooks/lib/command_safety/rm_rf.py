@@ -47,7 +47,10 @@ _DELETES_TEMP_DIR = r"""(?:&&|;|\n)[ \t]*rm -(?:rf|fr) "\$(?:%(name)s|\{%(name)s
 # These could change the variable without naming it, or put existing data in the directory.
 _UNSAFE_BEFORE_TEMP_DELETION = re.compile(
     r"""\b(?:eval|source|g?mv|move|rename|replace)\b|mount|sshfs|remove-source|remove-files"""
-    r"""|(?<![^\s'"\\;&|(){}`])\.(?=['"\s])""",
+    r"""|(?<![^\s'"\\;&|(){}`])\.(?=['"\s])"""
+    # An assignment whose variable name comes from an expansion.
+    r"""|\b(?:read|mapfile|readarray|declare|typeset|local|export|readonly|getopts|let|printf(?:\s|\\\n)+-v)\b"""
+    r"""(?:\\\n|[^;&|\n])*[$`]|\$\{[!(]|\(\(""",
     re.IGNORECASE,
 )
 
@@ -309,8 +312,8 @@ def _without_own_temp_deletion(command: str) -> str:
     if created is None:
         return command
     name = created.group("name")
-    # The separator after the assignment can also be the one before the deletion.
-    deleted = re.compile(_DELETES_TEMP_DIR % {"name": name}).search(command, created.end() - 1)
+    # The separator after the assignment, at most two characters, can also be the one before the deletion.
+    deleted = re.compile(_DELETES_TEMP_DIR % {"name": name}).search(command, created.end() - 2)
     if deleted is None:
         return command
     body = command[created.end() : deleted.start()]

@@ -1825,6 +1825,8 @@ class OwnTemporaryDirectoryDeletionTest(unittest.TestCase):
     def test_allows_the_exact_shape(self) -> None:
         for command in (
             'D=$(mktemp -d); rm -rf "$D"',
+            'D=$(mktemp -d) && rm -rf "$D"',
+            'D=$(mktemp -d)\nrm -rf "$D"',
             'D=$(mktemp -d) && cp a "$D/" && ls "$D"; rm -fr "${D}"',
             'TMP_DIR="$(mktemp -d)"\ngit clone x "$TMP_DIR/r"\ncat <<\'EOF\'\ntext\nEOF\nrm -rf "$TMP_DIR"\n',
             'work=$(mktemp -d "${TMPDIR:-/tmp}/x.XXXXXX")\nls "$work"\nrm -rf "$work"',
@@ -1841,6 +1843,9 @@ class OwnTemporaryDirectoryDeletionTest(unittest.TestCase):
             'D=/x; rm -rf "$D"', 'D+=/..; rm -rf "$D"', 'read D; rm -rf "$D"', 'for D in a; do :; done; rm -rf "$D"',
             'export D=/x; rm -rf "$D"', 'n=D; printf -v "$n" /x; rm -rf "$D"', 'eval "$X"; rm -rf "$D"',
             'source e.sh; rm -rf "$D"', '. ./e.sh; rm -rf "$D"', ': "${D:=/x}"; rm -rf "$D"',
+            # The same, through a computed name that never spells it out.
+            'k=$X; printf -v "$k" /x; rm -rf "$D"', 'k=$X; read "$k" < f; rm -rf "$D"', 'export "$k=/x"; rm -rf "$D"',
+            'printf \\\n -v "$k" /x; rm -rf "$D"', ': "${!k:=/x}"; rm -rf "$D"', '(( $k = 5 )); rm -rf "$D"',
             # Existing data may have moved in.
             'mv ~/docs "$D"; rm -rf "$D"', 'hdiutil attach -mountpoint "$D" x; rm -rf "$D"',
             # Another deletion, or one that is not the last top-level command.

@@ -85,7 +85,7 @@ The temporary-directory exception needs all of the following. Anything else is b
 - The first statement is `NAME=$(mktemp -d)`, optionally with `-t <prefix>` or a template directly under `/tmp` or `${TMPDIR:-/tmp}`. `NAME` is `d` or `dir`, or contains `tmp`, `temp`, `scratch`, or `work`, in any case.
 - The last statement is exactly `rm -rf "$NAME"` or `rm -rf "${NAME}"` (or `-fr`), in double quotes, with no other path, slash, or redirection.
 - In between, `NAME` appears only as `$NAME` or `${NAME}`, so nothing visibly assigns it again.
-- In between, there is no `eval`, `source`, `.`, or unclosed heredoc, nothing that moves or mounts existing data (such as `mv`, `rename`, or `mount`), and no other blocked deletion.
+- In between, there is no `eval`, `source`, `.`, unclosed heredoc, or assignment to a variable whose name is computed, nothing that moves or mounts existing data (such as `mv`, `rename`, or `mount`), and no other blocked deletion.
 
 The hook reads the command text only. It cannot see what a script run in between does.
 
@@ -114,8 +114,8 @@ The hook includes files selected by earlier `git add` commands in the same comma
 Some commands hide what they stage, such as `git add "$FILE"`, `git add` in a loop, or an add of a path that no longer exists. The hook allows such a command when it can rule out a protected report:
 
 - The command does not name a protected report.
-- No repository the command enters has a new, changed, or staged report. An ignored report counts only when the command could stage it, for example with `git add -f`.
-- The command runs only basic shell commands and Git commands that do not write files, so it cannot create a report first. A test run, formatter, or script in the same command does not qualify.
+- No repository the command enters has a new, changed, or staged report. An ignored report counts only when the command could stage it, for example with `git add -f`, or with `git add "$FILE"`, where the variable could hold `-f`. Write `git add -- "$FILE"` to rule that out.
+- The command runs only basic shell commands and Git commands that do not write files, so it cannot create a report first. A test run, formatter, or script in the same command does not qualify, and neither does a Git command that would run a configured content filter or diff program.
 
 Otherwise the hook blocks with a reason. Run `git add` as its own command first, then `git commit`, so the hook can read the staged files.
 

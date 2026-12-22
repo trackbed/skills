@@ -348,8 +348,11 @@ class UnreadableCommitTest(unittest.TestCase):
         (self.repo / ".gitignore").write_text("*.md\n")
         self.commit_all(self.repo)
         (self.repo / "REVIEW_OVERVIEW.md").write_text("report\n")
-        self.assert_allowed(f'git add "$F" && {self.COMMIT}')
+        self.assert_allowed(f'git add -- "$F" && {self.COMMIT}', f"git add a.txt gone.txt && {self.COMMIT}")
         self.assert_blocked(
+            # The expansion could be `-Af`.
+            f'git add "$F" && {self.COMMIT}',
+            f"git add $(git diff --name-only) && {self.COMMIT}",
             f'git add -f "$F" && {self.COMMIT}',
             f'git add -Af "$F" && {self.COMMIT}',
             f'git add --force "$F" && {self.COMMIT}',
@@ -402,11 +405,25 @@ class UnreadableCommitTest(unittest.TestCase):
         result = self.run_hook(f'git add "$F" && {self.COMMIT}', payload_cwd=other)
         self.assertEqual(result.returncode, 2)
 
-    def test_does_not_run_clean_filters(self) -> None:
+    def test_blocks_options_that_change_an_unmodified_report(self) -> None:
+        (self.repo / "REVIEW_OVERVIEW.md").write_text("report\n")
+        self.commit_all(self.repo)
+        self.assert_allowed(f'git add "$F" && {self.COMMIT}')
+        self.assert_blocked(f'git add --chmod=+x "$F" && {self.COMMIT}')
+
+    def test_blocks_diff_commands_with_a_configured_program(self) -> None:
+        self.git(self.repo, "config", "diff.external", "./report.sh")
+        self.assert_allowed(f'git add "$F" && {self.COMMIT}')
+        self.assert_blocked(f'git diff; git add "$F" && {self.COMMIT}')
+
+    def test_blocks_active_clean_filters_without_running_them(self) -> None:
         marker = self.temp / "marker"
         (self.repo / ".gitattributes").write_text("*.txt filter=trap\n")
         self.git(self.repo, "config", "filter.trap.clean", f"touch {marker}; cat")
-        self.assert_allowed(f"git add a.txt && {self.COMMIT}")
+        self.assert_blocked(f"git add a.txt && {self.COMMIT}", f'git add "$F" && {self.COMMIT}')
+        self.assertFalse(marker.exists())
+        (self.repo / ".gitattributes").write_text("*.bin filter=trap\n")
+        self.assert_allowed(f'git add "$F" && {self.COMMIT}')
         self.assertFalse(marker.exists())
 
     def test_does_not_run_clean_filters_on_a_recently_written_report(self) -> None:
@@ -419,7 +436,7 @@ class UnreadableCommitTest(unittest.TestCase):
         os.utime(report, (future, future))
         self.commit_all(self.repo)
         self.git(self.repo, "config", "filter.trap.clean", f"touch {marker}; cat")
-        self.assert_allowed(f'git add "$F" && {self.COMMIT}')
+        self.assert_blocked(f'git add "$F" && {self.COMMIT}')
         self.assertFalse(marker.exists())
 
     def test_uses_the_configured_pattern_list(self) -> None:

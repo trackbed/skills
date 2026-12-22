@@ -11,6 +11,8 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from command_safety.commit import COMMIT_REPLAY_ENV_VARS
 from command_safety.lexer import replace_command_substitutions, split_segments, tokenize
@@ -31,6 +33,11 @@ GIT_COMMANDS = {
     "add", "commit", "diff", "log", "ls-files", "merge-base", "push", "rev-list", "rev-parse", "show", "status",
 }  # fmt: skip
 GIT_FLAGS = {"--no-pager", "-P"}
+# Other `git add` options, such as `--chmod`, can stage a change to an unmodified file.
+ADD_OPTIONS = {"-A", "--all", "-u", "--update", "-f", "--force", "-Af", "-fA", "-v", "--verbose", "--"}
+# These can run a program from the Git configuration while they show a diff.
+DIFF_COMMANDS = {"diff", "log", "show"}
+DIFF_PROGRAMS = r"^diff\.(external|.*\.(command|textconv))$"
 GIT_CONFIG = re.compile(r"(?:user\.(?:name|email)|commit\.gpgsign|core\.quotepath)=", re.IGNORECASE)
 LEADING_WORDS = {"(", "{", "!", "if", "elif", "while", "until", "then", "else", "do"}
 CLOSING_WORDS = {")", "}", "fi", "done"}
@@ -51,6 +58,8 @@ class CommandSurvey:
     def __init__(self, command: str, directories: list[str]) -> None:
         self.directories = list(directories)
         self.delimiters: set[str] = set()
+        self.may_force_add = REACHES_IGNORED.search(command) is not None
+        self.shows_diff = False
         self.names = re.split(r"[\s'\"`;&|<>(){}$=,:\\]+", command)
         self.survey(command)
 
@@ -111,7 +120,7 @@ class CommandSurvey:
         """Add the target of `cd` or `git -C`. Earlier directories stay, because the change may not take effect."""
         if len(arguments) != 1 or not arguments[0] or arguments[0].startswith("-") or DYNAMIC.search(arguments[0]):
             raise Unproven
-        found = []
+        found: list[str] = []
         for directory in self.directories:
             path = os.path.join(directory, arguments[0])
             # The shell resolves `link/..` by name, and Git resolves it on disk.
@@ -136,8 +145,18 @@ class CommandSurvey:
                 raise Unproven
         if index >= len(arguments) or arguments[index] not in GIT_COMMANDS:
             raise Unproven
-        if any(argument.startswith("--ou") for argument in arguments[index:]):
+        subcommand, options = arguments[index], arguments[index + 1 :]
+        if any(option.startswith("--ou") for option in options):
             raise Unproven
+        self.shows_diff = self.shows_diff or subcommand in DIFF_COMMANDS
+        if subcommand == "add":
+            if "--" in options:
+                options = options[: options.index("--")]
+            if any(option.startswith("-") and option not in ADD_OPTIONS for option in options):
+                raise Unproven
+            # Without a `--` before it, an expansion can turn out to be `-f`.
+            if any("$" in option or COMMAND_SUBSTITUTION_PREFIX in option for option in options):
+                self.may_force_add = True
 
 
 def load_pathspecs(root: str, list_path: str) -> list[str]:
@@ -184,23 +203,33 @@ def worktree_roots(directories: list[str]) -> list[str]:
     return list(dict.fromkeys(roots))
 
 
+def refuse_configured_programs(inspection: CommitInspection, shows_diff: bool) -> None:
+    """Raise when the command would run a program from the Git configuration, which could create a report."""
+    with TemporaryDirectory(prefix="confirm-review-responses.") as workspace:
+        inspection.guard_content_filters(Path(workspace))
+    # `git config` exits 1 when no setting matches.
+    if shows_diff and inspection.git("config", "--name-only", "--get-regexp", DIFF_PROGRAMS).returncode != 1:
+        raise Unproven
+
+
 def candidate_paths(command: str, cwd: str, plugin: str, list_path: str) -> bytes | None:
     """Return the NUL-delimited paths the command could commit or names, or None when that is unknown.
 
     The caller may allow the command only when none of them matches a protected pattern.
     """
-    if any(name in os.environ for name in COMMIT_REPLAY_ENV_VARS):
+    if any(name in os.environ for name in COMMIT_REPLAY_ENV_VARS | {"GIT_EXTERNAL_DIFF"}):
         return None
     detail = "Unable to list the repository's files."
-    untracked = ["--others"] if REACHES_IGNORED.search(command) else ["--others", "--exclude-standard"]
     try:
         survey = CommandSurvey(command, list(dict.fromkeys(path for path in (os.getcwd(), cwd) if path)))
+        untracked = ["--others"] if survey.may_force_add else ["--others", "--exclude-standard"]
         pathspecs = load_pathspecs(plugin, list_path)
         found = b"".join(os.fsencode(name) + b"\0" for name in dict.fromkeys(survey.names) if name)
         for root in worktree_roots(survey.directories):
-            inspection = CommitInspection({"git_args": ["-C", root]})
-            # `diff-files` reads a file through its clean filter when the index is too recent to trust metadata.
-            inspection.override_content_filters(detail)
+            inspection = CommitInspection(
+                {"git_args": ["-C", root], "staging_steps": [["-f" if survey.may_force_add else "-A"]]}
+            )
+            refuse_configured_programs(inspection, survey.shows_diff)
             for listing in (
                 # An unchanged tracked report cannot enter the commit.
                 ["diff-files", "--name-only", "-z"],
