@@ -24,7 +24,7 @@ Read {architecture_glossary_path} before judging module structure, interfaces, o
 
 Analyze the codebase against each dimension below. For each dimension:
 
-1. **Explore thoroughly.** Use Glob to understand structure, Grep to find patterns, and Read to examine specific files. Do not guess — gather evidence.
+1. **Measure first, then sample.** Use file listings and content search to get structure, counts, and patterns across the whole codebase. Open a file to confirm what a search suggests or to judge something counts cannot show, and pick files from different areas instead of reading a directory from end to end. Stop reading for a dimension once another file would not change its score or add a finding. Do not guess — gather evidence.
 2. **Score on 1-5 scale** using the rubric provided.
 3. **Provide evidence** for your score (specific files, counts, patterns observed).
 4. **Evaluate Context Pointers where relevant.** Look for links or code/doc entry points that route an agent from compact context to the right deeper file, module, command, schema, ADR, or workflow. Note strong examples and missing or stale pointer gaps.
@@ -41,6 +41,7 @@ For each assigned dimension, return:
 - {Specific observation with file path or pattern}
 - {Specific observation with file path or pattern}
 - {Quantitative data: counts, percentages, file sizes}
+- {Coverage: what was measured across the codebase, and which areas were sampled by reading}
 - {Context Pointer example or gap, where relevant}
 
 **Findings:**

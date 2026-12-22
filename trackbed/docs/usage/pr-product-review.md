@@ -8,7 +8,7 @@ Review the branch's impact on product value, flows, and copy, plus usability, vi
 
 | Argument | Meaning |
 | --- | --- |
-| `[app-url\|auto]` | The URL of the running app, or `auto` to detect your local dev server. The reviewers then also inspect the app in a browser. This needs a browser MCP server such as [Claude in Chrome](../mcp-servers.md#claude-in-chrome); without one the review reads the code only. |
+| `[app-url\|auto]` | The URL of the running app, or `auto` to detect your local dev server. The run then opens the app in a browser, captures the screens your change affects, and gives that evidence to the reviewers. This needs a browser MCP server such as [Claude in Chrome](../mcp-servers.md#claude-in-chrome); without one the review reads the code only. |
 
 ## Options
 

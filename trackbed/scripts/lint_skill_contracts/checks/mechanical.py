@@ -19,7 +19,7 @@ from .types import CheckResult, LintContext
 
 
 class MechanicalConfig(TypedDict, total=False):
-    """The registry's `mechanical` section. Its two `object` fields are checked by the code that reads them."""
+    """The registry's `mechanical` section. Its three `object` fields are checked by the code that reads them."""
 
     skill_glob: str
     agent_glob: str
@@ -33,6 +33,7 @@ class MechanicalConfig(TypedDict, total=False):
     allow_line_count_over: list[str]
     require_skill_contract_coverage: object
     file_line_budgets: object
+    instruction_char_budget: object
 
 
 def mechanical_config(context: LintContext, result: CheckResult) -> MechanicalConfig | None:
@@ -163,6 +164,11 @@ def check_mechanical(context: LintContext) -> CheckResult:
     result.failures.extend(size_result.failures)
     result.warnings.extend(size_result.warnings)
 
+    instruction_result = check_instruction_char_budget(context)
+    result.failures.extend(instruction_result.failures)
+    result.warnings.extend(instruction_result.warnings)
+    result.overflow.extend(instruction_result.overflow)
+
     require_skill_contract_coverage = config.get("require_skill_contract_coverage", False)
     if not isinstance(require_skill_contract_coverage, bool):
         result.failures.append("mechanical: require_skill_contract_coverage must be a boolean")
@@ -284,6 +290,53 @@ def check_skill_contract_coverage(context: LintContext, *, required: bool = Fals
             f"mechanical: skill-contract burndown: {skill} has mechanical checks only; add a suite that reads the skill"
         )
 
+    return result
+
+
+def check_instruction_char_budget(context: LintContext) -> CheckResult:
+    """Warn about instruction files an agent cannot read in one shell call.
+
+    Line budgets miss these files because a paragraph is one line however long it is.
+    """
+    result = CheckResult()
+    config = mechanical_config(context, result)
+    if config is None or "instruction_char_budget" not in config:
+        return result
+    budget = config["instruction_char_budget"]
+    if not isinstance(budget, dict):
+        result.failures.append("mechanical: instruction_char_budget must be an object")
+        return result
+    patterns = budget.get("globs")
+    warn_chars = budget.get("warn_chars")
+    report_limit = budget.get("report_limit", 20)
+    if (
+        not isinstance(patterns, list)
+        or not patterns
+        or not all(isinstance(pattern, str) and pattern for pattern in patterns)
+        or type(warn_chars) is not int
+        or warn_chars <= 0
+        or type(report_limit) is not int
+        or report_limit < 0
+    ):
+        result.failures.append(
+            "mechanical: instruction_char_budget requires non-empty globs, a positive warn_chars integer, "
+            "and a non-negative report_limit integer"
+        )
+        return result
+
+    sizes = {
+        rel(path, context.root): len(read_text(path))
+        for pattern in patterns
+        for path in skill_paths(context.root, pattern)
+    }
+    over = sorted(((chars, path) for path, chars in sizes.items() if chars > warn_chars), key=lambda x: (-x[0], x[1]))
+    for index, (chars, relative) in enumerate(over):
+        result.add_ranked_warning(
+            index,
+            report_limit,
+            f"mechanical: long-instructions burndown: {relative} has {chars} chars "
+            f"({chars - warn_chars} over; warn above {warn_chars}); split it by phase and load each part when needed",
+        )
     return result
 
 

@@ -3,6 +3,7 @@ name: convention-drift-reviewer
 description: Use this agent to review implemented branch changes for drift from the codebase's own established practice - new patterns, conventions, dependencies, or abstractions introduced without rationale, and code more defensive or complicated than comparable existing sites - citing peer-file or documented-rule evidence for every finding. Its refute mode re-checks findings. Not for spec-level pattern review (use trackbed:codebase-pattern-reviewer) or absolute AI-slop pattern detection (use trackbed:deslop-reviewer).
 model: inherit
 color: cyan
+tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
 ---
 

@@ -125,7 +125,7 @@ load 'test_helper/common'
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		format="shared/implementation/references/decision-request.md"
 		skill="skills/pr:review-convergence/SKILL.md"
-		policy="skills/pr:review-convergence/references/review-convergence.md"
+		policy="'"$(review_convergence_policy)"'"
 		guide="docs/shipping.md"
 		review_guide="docs/review.md"
 

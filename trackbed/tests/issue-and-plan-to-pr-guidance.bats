@@ -33,7 +33,7 @@ load 'test_helper/common'
 	    generation_checks="skills/code:breakdown-findings/references/generation-checks.md"
     convergence="skills/pr:review-convergence/SKILL.md"
     handoff="skills/pr:review-convergence/references/standalone-scope-handoff.md"
-    review="skills/pr:review-convergence/references/review-convergence.md"
+    review="'"$(review_convergence_policy)"'"
     shipping="skills/code:plan-to-pr/references/shipping-contract.md"
     fix_ci="skills/pr:fix-ci/SKILL.md"
     fix_ci_scope="skills/pr:fix-ci/references/scoped-plan.md"
@@ -384,7 +384,7 @@ load 'test_helper/common'
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/code:plan-to-pr/SKILL.md"
     convergence="skills/pr:review-convergence/SKILL.md"
-    review="skills/pr:review-convergence/references/review-convergence.md"
+    review="'"$(review_convergence_policy)"'"
     shipping="skills/code:plan-to-pr/references/shipping-contract.md"
     shared_contract="shared/implementation/references/pr-shipping-contract.md"
 
@@ -457,7 +457,7 @@ load 'test_helper/common'
   run python3 \
     "$BATS_TEST_DIRNAME/test_helper/guidance_contracts.py" \
     review-gate-order \
-    "$BATS_TEST_DIRNAME/../skills/pr:review-convergence/references/review-convergence.md"
+    "$(review_convergence_policy)"
   [ "$status" -eq 0 ] || {
     echo "$output"
     false

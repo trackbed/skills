@@ -113,6 +113,8 @@ Group items by source file within each section. In IMPROVE and REMOVE, prefix it
 
 Close with: no files were changed, and removals or improvements can be applied as a follow-up on request. When an IMPROVE item names an enforcing mechanism, point to `/trackbed:code:encode-constraint` as the way to build and prove that check.
 
+Unless another skill invoked this one, then read and follow `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/audit-handoff.md`, grouping the IMPROVE and REMOVE items by the surface they change. This report is inline, so apply that file's rule for inline reports.
+
 ---
 
 ## Error Handling

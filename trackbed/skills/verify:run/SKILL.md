@@ -169,7 +169,8 @@ Before running checks, inspect changed and untracked paths for skill directories
 
 A killed or truncated run proves nothing and costs another full run:
 
-- Run a check that can outlast the shell tool's timeout in the background, or with an explicit timeout above its expected duration, and poll its log rather than restarting it.
+- Run a check that can outlast the shell tool's timeout in the background and poll its log rather than restarting it. In the main conversation, an explicit timeout above its expected duration also works.
+- In a subagent, keep every wait under four minutes. Start a longer check in the background, have it write its exit status to the log, and poll with calls that each return within 240 seconds. On Claude Code a subagent's prompt cache expires after five minutes without a model call, and the next call then pays to write the whole context again. The main conversation's cache usually lasts an hour.
 - Redirect output to a log file and read its tail after the command exits. Piping a check through `tail`, `head`, or `grep` reports the filter's exit status instead of the check's unless `set -o pipefail` is active.
 - Let a running check finish before editing the tree for an unrelated fix. Interrupting it discards the evidence for every other check.
 

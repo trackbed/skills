@@ -1,12 +1,14 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
   ROOT="$BATS_TEST_DIRNAME/.."
   POLICY="$ROOT/shared/pr-review/references/model-selection.md"
 }
 
 @test "review model policy defines the requested provider ladders and floors" {
-  run python3 - "$POLICY" <<'PY'
+  run python3 - "$POLICY" << 'PY'
 import pathlib
 import sys
 
@@ -37,7 +39,7 @@ PY
 }
 
 @test "subagent model override is advertised and parsed before review routing" {
-  run python3 - "$ROOT" <<'PY'
+  run python3 - "$ROOT" << 'PY'
 from pathlib import Path
 import sys
 
@@ -102,7 +104,7 @@ PY
   [[ "$policy" == *'a role never steps down twice'* ]] || false
   [[ "$policy" == *'any agent that edits files, commits, or applies fixes'* ]] || false
   [[ "$policy" == *'explicit different-provider or cross-model modes'* ]] || false
-  run python3 - "$POLICY" <<'PY'
+  run python3 - "$POLICY" << 'PY'
 from pathlib import Path
 import re
 import sys
@@ -124,7 +126,7 @@ PY
     team="$(cat "$ROOT/skills/pr:$skill/references/team-mode.md")"
     [[ "$team" == *'Preserve `SUBAGENT_MODEL_OVERRIDE` from startup parsing'* ]] || false
   done
-  policy="$(cat "$ROOT/skills/pr:review-convergence/references/review-convergence.md")"
+  policy="$(cat "$(review_convergence_policy)")"
   [[ "$policy" == *'forward `--subagent-model <model>` to every code-review, convention-review, and overengineering-review invocation, including reruns, validation-only mode, and bounded-stop validation'* ]] || false
   [[ "$policy" == *'keep the requirements remainder byte-for-byte unchanged'* ]] || false
   [[ "$policy" == *'`--adversarial-model` controls that gate independently'* ]] || false
@@ -164,7 +166,7 @@ PY
   local file text
   for file in \
     "$ROOT/skills/pr:github-review/SKILL.md" \
-    "$ROOT/skills/pr:review-convergence/references/review-convergence.md"; do
+    "$(review_convergence_policy)"; do
     text="$(cat "$file")"
     [[ "$text" == *"Keep delegated review orchestrators on this session's model"* ]] || false
     [[ "$text" == *'do not lower the orchestrator first and cause a second step-down'* ]] || false
@@ -186,6 +188,9 @@ PY
   consumers=$(cd "$ROOT" && grep -rlF "shared/pr-review/references/model-selection.md" skills --include='*.md' | cut -d/ -f2 | sort -u)
   [ -n "$consumers" ]
   for consumer in $consumers; do
-    grep -qF "id: anthropic-claude-code-subagents" "$ROOT/skills/$consumer/references/sources.yaml" || { echo "$consumer does not declare the subagent docs"; return 1; }
+    grep -qF "id: anthropic-claude-code-subagents" "$ROOT/skills/$consumer/references/sources.yaml" || {
+      echo "$consumer does not declare the subagent docs"
+      return 1
+    }
   done
 }

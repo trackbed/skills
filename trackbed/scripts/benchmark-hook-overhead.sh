@@ -172,7 +172,7 @@ def benchmark_hooks(
     warmups: int,
 ) -> dict[str, list[int]]:
     hook_samples: dict[str, list[int]] = {}
-    for (hook_name, _), hook_path in zip(HOOKS, hook_paths, strict=True):
+    for (hook_name, _), hook_path in zip(HOOKS, hook_paths):
         for _ in range(warmups):
             run_process(["bash", str(hook_path)], payload=payload, env=enabled_env)
         hook_samples[hook_name] = [
@@ -184,7 +184,7 @@ def benchmark_hooks(
 
 
 def paired_difference_ms(first: list[int], second: list[int]) -> float:
-    return median_ms([a - b for a, b in zip(first, second, strict=True)])
+    return median_ms([a - b for a, b in zip(first, second)])
 
 
 def benchmark_bytecode_cache(

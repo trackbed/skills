@@ -32,5 +32,6 @@ Get an evidence-backed overview of the repository's security posture and priorit
 
 - A `Security Posture Audit`: a summary, the scope and its limits, a coverage table with a status for every surface, the attack surface inventory, trust boundaries and data flows, ranked findings with details, coverage gaps, candidates it ruled out, and where to take each finding next.
 - Each finding carries a severity, a confidence, whether it is `VERIFIED` or `SUSPECTED`, its location, an owner, a remediation route, and the check that would show it fixed.
+- A proposed grouping of the findings into Pull Requests. Suspected credential exposure stays out of it and goes to its security owner.
 - Without `--output` the report is the reply and nothing is written. With it, the report file is the only file written, plus the page with `--visual`.
 - No secret values in the report. It is a review of the repository's state, not a penetration test or a compliance assessment.

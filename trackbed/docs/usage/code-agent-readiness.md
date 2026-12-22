@@ -35,5 +35,8 @@ Score how well your codebase supports coding agents and get a prioritized refact
 - `AGENT_NATIVE_AUDIT.md` in Git-ignored `.context/` in a Conductor workspace, or in the project root elsewhere. It includes a scorecard with each dimension's score and an overall score rated from Agent-Native down to Agent-Hostile, the evidence and findings behind each score, and a refactoring plan in four phases, from quick wins to polish.
 - When a report already exists and you did not pass `--auto`, a question whether to replace it, compare against it, or abort. Comparing adds the score changes to the new report.
 - A summary in the conversation with the scores, the number of findings by severity, and the number of actions in each phase.
+- A proposed grouping of the findings into Pull Requests, with a command to start them in a new session, which costs less than continuing in the audit's.
+
+The agents measure the whole codebase with searches and read a sample of files, and the evidence says which areas they sampled.
 
 Next, turn the findings into plans with `trackbed:code:breakdown-findings`. Re-run an interrupted audit to [resume it](../review.md#resuming-interrupted-reviews-and-audits).

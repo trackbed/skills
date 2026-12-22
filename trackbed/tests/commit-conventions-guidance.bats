@@ -16,7 +16,7 @@ setup() {
 # Save the shipped block outside the inspected repository and capture its output.
 collect_signals() {
   local repository="$1" history_ref="$2" conductor_base="${3:-}"
-  python3 - "$REFERENCE" "$SIGNAL_BLOCK" "$history_ref" <<'PY'
+  python3 - "$REFERENCE" "$SIGNAL_BLOCK" "$history_ref" << 'PY'
 import pathlib
 import re
 import sys
@@ -50,14 +50,14 @@ collect_fixture_signals() {
 
 write_ticket_history() {
   local count="$1" index
-  git -C "$FIXTURE" commit --amend -m 'feat(api): CP-1 Add thing (#1)' >/dev/null
+  git -C "$FIXTURE" commit --amend -m 'feat(api): CP-1 Add thing (#1)' > /dev/null
   for ((index = 2; index <= count; index++)); do
-    git -C "$FIXTURE" commit --allow-empty -m "feat(api): CP-$index Add thing (#$index)" >/dev/null
+    git -C "$FIXTURE" commit --allow-empty -m "feat(api): CP-$index Add thing (#$index)" > /dev/null
   done
 }
 
 @test "resolver keeps the eight shared sections and the five-tier precedence" {
-  python3 - "$REFERENCE" <<'PY'
+  python3 - "$REFERENCE" << 'PY'
 import pathlib
 import re
 import sys
@@ -90,7 +90,7 @@ PY
 }
 
 @test "history classification pins thresholds, exclusions, shapes, scope, and casing" {
-  python3 - "$REFERENCE" <<'PY'
+  python3 - "$REFERENCE" << 'PY'
 import pathlib
 import sys
 
@@ -116,7 +116,7 @@ PY
 }
 
 @test "ticket sources are ordered and required caller labels keep their own slot" {
-  python3 - "$REFERENCE" <<'PY'
+  python3 - "$REFERENCE" << 'PY'
 import pathlib
 import re
 import sys
@@ -176,7 +176,8 @@ PY
   local issue_implement="$PLUGIN_ROOT/skills/linear:issue-implement/SKILL.md"
   local pr_create="$PLUGIN_ROOT/skills/pr:create/SKILL.md"
   local review_convergence="$PLUGIN_ROOT/skills/pr:review-convergence/SKILL.md"
-  local review_policy="$PLUGIN_ROOT/skills/pr:review-convergence/references/review-convergence.md"
+  local review_policy
+  review_policy="$(review_convergence_policy)"
 
   for skill in "$plan_to_pr" "$issue_to_pr" "$issue_implement" "$pr_create" "$review_policy"; do
     grep -qF '${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md' "$skill"
@@ -192,7 +193,7 @@ PY
   grep -qF 'resolved commit message including {work-id}' "$review_policy"
   ! grep -qF 'plain-English message including {work-id}' "$review_policy" || false
 
-  python3 - "$plan_to_pr" "$issue_to_pr" "$pr_create" <<'PY'
+  python3 - "$plan_to_pr" "$issue_to_pr" "$pr_create" << 'PY'
 import pathlib
 import sys
 
@@ -245,26 +246,26 @@ PY
   init_test_git_repo "$FIXTURE"
   write_ticket_history 12
   git -C "$FIXTURE" update-ref refs/remotes/origin/main HEAD
-  git -C "$FIXTURE" checkout -b user/cp-1054-fix-x >/dev/null
+  git -C "$FIXTURE" checkout -b user/cp-1054-fix-x > /dev/null
 
   collect_fixture_signals "$FIXTURE" refs/remotes/origin/main
 
   [[ "$output" == *'BRANCH=user/cp-1054-fix-x'* ]] || false
-  [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 12 ]
+  [ "$(grep -c '^SUBJECT=' <<< "$output")" -eq 12 ]
   [[ "$output" == *'SUBJECT=feat(api): CP-12 Add thing (#12)'* ]] || false
 }
 
 @test "signal block limits history to 30 non-merge commits" {
   init_test_git_repo "$FIXTURE"
   write_ticket_history 40
-  git -C "$FIXTURE" checkout -b side HEAD~2 >/dev/null
-  git -C "$FIXTURE" commit --allow-empty -m 'fix(api): CP-41 Correct thing' >/dev/null
-  git -C "$FIXTURE" checkout main >/dev/null
-  git -C "$FIXTURE" merge --no-ff side -m 'Merge fixture branch' >/dev/null
+  git -C "$FIXTURE" checkout -b side HEAD~2 > /dev/null
+  git -C "$FIXTURE" commit --allow-empty -m 'fix(api): CP-41 Correct thing' > /dev/null
+  git -C "$FIXTURE" checkout main > /dev/null
+  git -C "$FIXTURE" merge --no-ff side -m 'Merge fixture branch' > /dev/null
 
   collect_fixture_signals "$FIXTURE" main
 
-  [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 30 ]
+  [ "$(grep -c '^SUBJECT=' <<< "$output")" -eq 30 ]
   [[ "$output" == *'SUBJECT=feat(api): CP-40 Add thing (#40)'* ]] || false
   [[ "$output" != *'SUBJECT=Merge fixture branch'* ]] || false
   [[ "$output" != *'SUBJECT=feat(api): CP-1 Add thing (#1)'* ]] || false
@@ -272,10 +273,10 @@ PY
 
 @test "signal block names tooling without executing configuration or hooks" {
   init_test_git_repo "$FIXTURE"
-  write_file "$FIXTURE/commitlint.config.js" <<'JS'
+  write_file "$FIXTURE/commitlint.config.js" << 'JS'
 require('fs').writeFileSync('config-ran', 'unexpected');
 JS
-  write_file "$FIXTURE/.husky/commit-msg" <<'SH'
+  write_file "$FIXTURE/.husky/commit-msg" << 'SH'
 #!/usr/bin/env bash
 printf unexpected > hook-ran
 SH
@@ -293,10 +294,10 @@ SH
 
 @test "signal block discovers package, Python, lefthook, and pre-commit rules" {
   init_test_git_repo "$FIXTURE"
-  printf '{"commitizen": {}}\n' >"$FIXTURE/package.json"
-  printf '[tool.commitizen]\n' >"$FIXTURE/pyproject.toml"
-  printf 'commit-msg:\n' >"$FIXTURE/lefthook.yml"
-  printf 'default_install_hook_types: [commit-msg]\n' >"$FIXTURE/.pre-commit-config.yaml"
+  printf '{"commitizen": {}}\n' > "$FIXTURE/package.json"
+  printf '[tool.commitizen]\n' > "$FIXTURE/pyproject.toml"
+  printf 'commit-msg:\n' > "$FIXTURE/lefthook.yml"
+  printf 'default_install_hook_types: [commit-msg]\n' > "$FIXTURE/.pre-commit-config.yaml"
 
   collect_fixture_signals "$FIXTURE" main
 
@@ -309,7 +310,7 @@ SH
   init_test_git_repo "$FIXTURE"
   for directory in . .github docs; do
     for name in AGENTS.md CLAUDE.md CONTRIBUTING.md; do
-      write_file "$FIXTURE/$directory/$name" <<'MD'
+      write_file "$FIXTURE/$directory/$name" << 'MD'
 # Repository guidance
 Use plain-English branch commit messages without Conventional Commit prefixes.
 MD
@@ -319,16 +320,16 @@ MD
   collect_fixture_signals "$FIXTURE" main
 
   [[ "$output" == *'INSTRUCTION=AGENTS.md:2:Use plain-English branch commit messages'* ]] || false
-  [ "$(grep -c '^INSTRUCTION=' <<<"$output")" -eq 9 ]
+  [ "$(grep -c '^INSTRUCTION=' <<< "$output")" -eq 9 ]
 }
 
 @test "signal collection preserves staged, unstaged, and untracked changes from a subdirectory" {
   init_test_git_repo "$FIXTURE"
-  printf staged >>"$FIXTURE/tracked.txt"
+  printf staged >> "$FIXTURE/tracked.txt"
   git -C "$FIXTURE" add tracked.txt
-  printf unstaged >>"$FIXTURE/tracked.txt"
+  printf unstaged >> "$FIXTURE/tracked.txt"
   mkdir "$FIXTURE/nested"
-  printf untracked >"$FIXTURE/nested/notes.txt"
+  printf untracked > "$FIXTURE/nested/notes.txt"
 
   collect_fixture_signals "$FIXTURE/nested" main
 
@@ -352,19 +353,19 @@ MD
   git -C "$FIXTURE" update-ref refs/remotes/origin/main HEAD~11
   git -C "$FIXTURE" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
   git -C "$FIXTURE" config trackbed.baseBranch origin/development
-  git -C "$FIXTURE" checkout -b user/cp-1054-fix-x >/dev/null
-  git -C "$FIXTURE" commit --allow-empty -m 'Feature-only work' >/dev/null
+  git -C "$FIXTURE" checkout -b user/cp-1054-fix-x > /dev/null
+  git -C "$FIXTURE" commit --allow-empty -m 'Feature-only work' > /dev/null
 
   collect_fixture_signals "$FIXTURE" auto main
-  [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 12 ]
+  [ "$(grep -c '^SUBJECT=' <<< "$output")" -eq 12 ]
   [[ "$output" != *'SUBJECT=Feature-only work'* ]] || false
 
   git -C "$FIXTURE" config --unset trackbed.baseBranch
   collect_fixture_signals "$FIXTURE" auto development
-  [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 12 ]
+  [ "$(grep -c '^SUBJECT=' <<< "$output")" -eq 12 ]
 
   collect_fixture_signals "$FIXTURE" auto
-  [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 1 ]
+  [ "$(grep -c '^SUBJECT=' <<< "$output")" -eq 1 ]
   [[ "$output" == *'SUBJECT=feat(api): CP-1 Add thing (#1)'* ]] || false
 }
 
@@ -389,7 +390,7 @@ MD
   local trace
   trace="$(cat "$trace_file")"
   [[ "$trace" != *'git ls-remote'* && "$trace" != *'git fetch'* ]] || false
-  [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 12 ]
+  [ "$(grep -c '^SUBJECT=' <<< "$output")" -eq 12 ]
 }
 
 @test "auto distinguishes a report error while retaining repository instructions" {
@@ -399,14 +400,14 @@ MD
 
   collect_fixture_signals "$FIXTURE" auto
 
-  [ "$(sed -n '/^HISTORY=/p' <<<"$output")" = 'HISTORY=error' ]
+  [ "$(sed -n '/^HISTORY=/p' <<< "$output")" = 'HISTORY=error' ]
   [[ "$output" != *'SUBJECT='* ]] || false
   [[ "$output" == *'INSTRUCTION=AGENTS.md:1:Use plain-English branch commits.'* ]] || false
   [[ "$stderr" == *'Configured trackbed.baseBranch is empty'* ]] || false
 
   collect_fixture_signals "$FIXTURE" ""
 
-  [ "$(sed -n '/^HISTORY=/p' <<<"$output")" = 'HISTORY=unavailable' ]
+  [ "$(sed -n '/^HISTORY=/p' <<< "$output")" = 'HISTORY=unavailable' ]
   [ -z "$stderr" ]
 }
 
@@ -414,18 +415,18 @@ MD
   init_test_git_repo "$FIXTURE"
   write_ticket_history 12
   base_commit=$(git -C "$FIXTURE" rev-parse HEAD)
-  git -C "$FIXTURE" checkout -b feature >/dev/null
-  git -C "$FIXTURE" commit --allow-empty -m 'Feature-only work' >/dev/null
+  git -C "$FIXTURE" checkout -b feature > /dev/null
+  git -C "$FIXTURE" commit --allow-empty -m 'Feature-only work' > /dev/null
 
   collect_fixture_signals "$FIXTURE" "$base_commit"
 
-  [ "$(grep -c '^SUBJECT=' <<<"$output")" -eq 12 ]
+  [ "$(grep -c '^SUBJECT=' <<< "$output")" -eq 12 ]
   [[ "$output" != *'SUBJECT=Feature-only work'* ]] || false
 }
 
 @test "this repository exposes its explicit plain-English branch rule above history" {
   collect_signals "$REPOSITORY_ROOT" auto
 
-  instruction=$(grep '^INSTRUCTION=CONTRIBUTING\.md:' <<<"$output")
+  instruction=$(grep '^INSTRUCTION=CONTRIBUTING\.md:' <<< "$output")
   [[ "$instruction" == *'plain-English commit messages on branches'* ]] || false
 }

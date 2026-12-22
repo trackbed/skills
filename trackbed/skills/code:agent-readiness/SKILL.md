@@ -372,11 +372,6 @@ Refactoring Plan:
   Phase 4 (Polish):      {N} actions
 
 Report: {absolute report path}
-
-Next Steps:
-  - Start with Phase 1 quick wins for immediate improvement
-  - Address critical findings first
-  - Re-run after improvements to track progress
 ```
 
 Where `{bar}` is a simple visual indicator using the score:
@@ -387,7 +382,9 @@ Where `{bar}` is a simple visual indicator using the score:
 - 2/5: `[====------]`
 - 1/5: `[==--------]`
 
-**STOP.** Do not proceed beyond the summary. Wait for the user's next instruction.
+Unless another skill invoked this one, read and follow `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/audit-handoff.md` after the summary, grouping the `AN-NNN` findings in the plan's phase order and giving the Markdown report's absolute path.
+
+**STOP.** Do not proceed beyond the summary and hand-off. Wait for the user's next instruction.
 
 ---
 

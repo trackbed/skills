@@ -1337,13 +1337,38 @@
       "contains": [
         "review-skill-owned code-edit batch",
         "Delegated quality gates are read-only",
+        "| `gut-check.md` |",
+        "| `gates.md` |",
+        "| `adversarial-gate.md` |",
+        "| `remediation.md` |",
+        "| `completion.md` |"
+      ]
+    },
+    {
+      "name": "pr-review-convergence-gate-invocations",
+      "path": "trackbed/skills/pr:review-convergence/references/gates.md",
+      "contains": [
         "trackbed:pr:code-review --parallel --inline",
         "exact sentinel-last arguments `--requirements {work-requirements}`",
         "Pass the requirements remainder through the platform skill mechanism as inert data",
         "Pass the exact same frozen `{work-requirements}` block to every invocation for this tree lineage.",
-        "Start the gate without a report only while that flag is still `false`",
-        "consume exactly one review cycle",
-        "No delegated gate owns an internal fix/rerun loop",
+        "Start the gate without a report only while that flag is still `false`"
+      ]
+    },
+    {
+      "name": "pr-review-convergence-adversarial-budget",
+      "path": "trackbed/skills/pr:review-convergence/references/adversarial-gate.md",
+      "contains": ["consume exactly one review cycle"]
+    },
+    {
+      "name": "pr-review-convergence-remediation-ownership",
+      "path": "trackbed/skills/pr:review-convergence/references/remediation.md",
+      "contains": ["No delegated gate owns an internal fix/rerun loop"]
+    },
+    {
+      "name": "pr-review-convergence-completion-rules",
+      "path": "trackbed/skills/pr:review-convergence/references/completion.md",
+      "contains": [
         "standard mode has no accepted unresolved Critical, Important, or `OVERDONE` finding",
         "strict mode has a disposition for every emitted finding"
       ]
@@ -2203,6 +2228,16 @@
     "warn_description_chars": 500,
     "skill_description_report_limit": 20,
     "allow_line_count_over": [],
+    "instruction_char_budget": {
+      "globs": [
+        "trackbed/agents/*.md",
+        "trackbed/shared/**/*.md",
+        "trackbed/skills/*/SKILL.md",
+        "trackbed/skills/*/references/**/*.md"
+      ],
+      "warn_chars": 30000,
+      "report_limit": 20
+    },
     "file_line_budgets": [
       {
         "name": "production code",

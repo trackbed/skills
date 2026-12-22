@@ -232,6 +232,8 @@ When `VISUAL_REPORT=true`, add the page once the Markdown report is written and 
 
 **Decision document.** Synced decision document handoff (keep aligned across report producers): when the user asks for a decision document, a walkthrough with options and recommendations, or a place to record their choices, finish this skill's own output first and then invoke `trackbed:visual:decisions` with that output's path; never invoke it unasked, never write that page yourself, and never act on a recorded choice without a new request.
 
+**Hand-off.** Unless another skill invoked this one, end by reading and following `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/audit-handoff.md`, grouping the ranked findings in rank order. Keep suspected credential exposure out of the grouping and leave it with its security owner. Print the route from the Remediation Routing section instead of that file's command where the two differ. Give the `--output` path when the user passed one; otherwise the report is inline.
+
 ## Maintenance
 
 - Adoption owner: Mikkel Abildtoft.

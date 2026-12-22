@@ -6,7 +6,7 @@ setup() {
   PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
   SKILL="$PLUGIN_ROOT/skills/pr:adversarial-review/SKILL.md"
   CONVERGENCE="$PLUGIN_ROOT/skills/pr:review-convergence/SKILL.md"
-  POLICY="$PLUGIN_ROOT/skills/pr:review-convergence/references/review-convergence.md"
+  POLICY="$(review_convergence_policy)"
 }
 
 @test "adversarial review is explicit, different-provider, and fail-closed" {
@@ -212,12 +212,12 @@ PY
 }
 
 @test "forwarded disagreements retain original provider severity through child triage" {
-  run python3 - "$BATS_TEST_DIRNAME/.." << 'PYTEST'
+  run python3 - "$BATS_TEST_DIRNAME/.." "$(review_convergence_policy)" << 'PYTEST'
 import pathlib
 import sys
 root = pathlib.Path(sys.argv[1])
 child = (root / "skills/pr:adversarial-review/SKILL.md").read_text()
-policy = (root / "skills/pr:review-convergence/references/review-convergence.md").read_text()
+policy = pathlib.Path(sys.argv[2]).read_text()
 assert "Preserve the provider's original claim and severity as `reported_severity` before host triage" in child
 assert "Return every provider finding, including rejected and demoted ones" in child
 for field in ("reported_severity", "validated_severity", "disposition", "rationale"):

@@ -15,8 +15,22 @@ setup() {
   grep -qF 'Accept a URL the user enters only when it starts with `http://` or `https://`.' "$SKILL"
 }
 
+@test "product-review captures browser evidence itself because reviewers have no browser tools" {
+  local agent
+  assert_concepts "$SKILL" "Capture Browser Evidence" "capture the evidence" "before launching any reviewer" "no browser tools"
+  assert_required_text "$SKILL" 'Invoke `trackbed:browse` with `app_url`'
+  assert_required_text "$SKILL" 'The `app_url` and `BROWSER_EVIDENCE` (if visual mode)'
+  assert_concepts "$SKILL" "Capture Browser Evidence" "\`trackbed:browse\` stops" "before it captures any screen" "clear \`app_url\`"
+  assert_concepts "$TEAM_MODE" "" "capture" "\`BROWSER_EVIDENCE\`" "Step 6" "before spawning teammates"
+  assert_absent_text "$SKILL" 'so they can take screenshots'
+  assert_absent_text "$TEAM_MODE" 'browser MCP type'
+  for agent in a11y-auditor product-reviewer ux-reviewer visual-reviewer; do
+    assert_concepts "$REPO_DIR/agents/$agent.md" "" "no browser" "calling skill supplies" "read the screenshots"
+  done
+}
+
 @test "product-review labels Mode by browser evidence and names its URL" {
-  grep -qF 'end its output with `Browser evidence: yes` when it inspected `app_url` in the browser, or `Browser evidence: no`' "$SKILL"
+  grep -qF 'end its output with `Browser evidence: yes` when it examined that evidence, or `Browser evidence: no`' "$SKILL"
   grep -qF 'Set `Mode` to `Visual + Code` only when at least one reviewer that completed reports `Browser evidence: yes`; otherwise set `Code-only`, even when an `app_url` was requested.' "$SKILL"
   grep -qF '3. If none found, clear `app_url` and warn:' "$SKILL"
   grep -qF 'or `served from <checkout root>` when the user chose a `__FOREIGN_SERVER__` URL.' "$SKILL"

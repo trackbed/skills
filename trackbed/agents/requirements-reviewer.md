@@ -3,6 +3,7 @@ name: requirements-reviewer
 description: Check changed behavior against documented requirements and existing tests. Used by pr:code-review in Conductor Cloud when the security aspect applies. This reviewer provides no security assessment.
 model: inherit
 color: blue
+tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
 ---
 

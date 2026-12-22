@@ -803,6 +803,30 @@
       "reason": "The producer loop constructs skills/pr:$skill and skills/pr:{name} paths from the enumerated review names, then asserts on each skill."
     },
     {
+      "suite": "trackbed/tests/codebase-audit-guidance.bats",
+      "skills": ["trackbed/skills/pr:review-convergence/SKILL.md"],
+      "kind": "indirect",
+      "reason": "Reads the review convergence policy through review_convergence_policy in test_helper/common.bash and asserts on its text."
+    },
+    {
+      "suite": "trackbed/tests/finding-disputes-guidance.bats",
+      "skills": ["trackbed/skills/pr:review-convergence/SKILL.md"],
+      "kind": "indirect",
+      "reason": "Reads the review convergence policy through review_convergence_policy in test_helper/common.bash and asserts on its text."
+    },
+    {
+      "suite": "trackbed/tests/review-execution-guidance.bats",
+      "skills": ["trackbed/skills/pr:review-convergence/SKILL.md"],
+      "kind": "indirect",
+      "reason": "Reads the review convergence policy through review_convergence_policy in test_helper/common.bash and asserts on its text."
+    },
+    {
+      "suite": "trackbed/tests/review-model-selection-guidance.bats",
+      "skills": ["trackbed/skills/pr:review-convergence/SKILL.md"],
+      "kind": "indirect",
+      "reason": "Reads the review convergence policy through review_convergence_policy in test_helper/common.bash and asserts on its text."
+    },
+    {
       "suite": "trackbed/tests/python/test_linear_next_cloud_launch.py",
       "skills": ["trackbed/skills/linear:issue-to-pr/SKILL.md"],
       "kind": "indirect",

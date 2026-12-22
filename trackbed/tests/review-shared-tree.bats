@@ -37,9 +37,9 @@ teardown() {
 @test "fingerprint compares a SHA-256 repository manifest" {
   local sha_repo="$TMP_DIR/sha256"
   init_empty_test_git_repo "$sha_repo" --object-format=sha256
-  git -C "$sha_repo" commit --allow-empty -m "initial" >/dev/null
+  git -C "$sha_repo" commit --allow-empty -m "initial" > /dev/null
   cd "$sha_repo"
-  "$FINGERPRINT" capture >"$BASELINE"
+  "$FINGERPRINT" capture > "$BASELINE"
 
   run "$FINGERPRINT" compare "$BASELINE"
 
@@ -89,7 +89,7 @@ teardown() {
   fake_bin="$TMP_DIR/bin"
   real_git="$(command -v git)"
   mkdir -p "$fake_bin"
-  cat > "$fake_bin/git" <<'EOF'
+  cat > "$fake_bin/git" << 'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 if [ "${1-}" = "ls-files" ] && [ "${2-}" = "--others" ]; then
@@ -112,7 +112,7 @@ EOF
   fake_bin="$TMP_DIR/bin"
   real_git="$(command -v git)"
   mkdir -p "$fake_bin"
-  cat > "$fake_bin/git" <<'EOF'
+  cat > "$fake_bin/git" << 'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 if [ "${1-}" = "$FAIL_COMMAND" ]; then
@@ -269,7 +269,7 @@ EOF
   "$FINGERPRINT" capture > "$BASELINE"
   fake_bin="$TMP_DIR/bin"
   mkdir "$fake_bin"
-  cat > "$fake_bin/diff" <<'EOF'
+  cat > "$fake_bin/diff" << 'EOF'
 #!/usr/bin/env bash
 exit 127
 EOF
@@ -376,14 +376,22 @@ EOF
 }
 
 @test "every agent except the design iterator withholds file-writing tools" {
-  local path name frontmatter
+  local path name frontmatter tools
 
   for path in "$REPO_DIR"/agents/*.md; do
     name="$(basename "$path" .md)"
     [ "$name" = "design-iterator" ] && continue
     frontmatter="$(awk 'NR == 1 { next } /^---$/ { exit } { print }' "$path")"
-    if ! grep -qxF 'disallowedTools: Write, Edit, NotebookEdit' <<<"$frontmatter"; then
+    if ! grep -qxF 'disallowedTools: Write, Edit, NotebookEdit' <<< "$frontmatter"; then
       printf 'agent can write files: %s\n' "$path" >&2
+      return 1
+    fi
+    # An allowlist also keeps skill, MCP and subagent definitions out of the
+    # reviewer's starting context, which a deny-list leaves in.
+    tools='tools: Read, Grep, Glob, Bash'
+    [ "$name" = "cold-reader" ] && tools='tools: Read, Grep, Glob'
+    if ! grep -qxF "$tools" <<< "$frontmatter"; then
+      printf 'agent lacks the tool allowlist "%s": %s\n' "$tools" "$path" >&2
       return 1
     fi
     if ! grep -qF '**Read-only agent' "$path"; then

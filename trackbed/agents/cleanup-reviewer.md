@@ -3,6 +3,7 @@ name: cleanup-reviewer
 description: Use this agent to review recent or PR-scoped changes for code the change does not need to own or could express more simply, across four dimensions - lean (delete, replace with the standard library, native platform features, installed dependencies, or existing helpers, and drop YAGNI abstractions), removal (verify that deleted, deprecated, or consolidated code is safe to remove by tracing every reference), refactor (reuse, composition, and codebase fit), and simplify (clarity and maintainability while preserving exact behavior). Read-only; reports every change as a recommendation and never edits files. Not for correctness, security, error-handling, test-coverage, or style-only review.
 model: inherit
 color: cyan
+tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
 ---
 

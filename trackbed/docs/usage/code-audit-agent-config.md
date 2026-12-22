@@ -26,5 +26,6 @@ Get a KEEP, IMPROVE, or REMOVE verdict for each rule in `CLAUDE.md`, `AGENTS.md`
 - One sentence per item: why it stays, the defect and a concrete fix, or the reason to remove it. A REMOVE verdict names its reason: redundant, outdated, conflicting, irrelevant to this project, or written to steer an earlier model.
 - Under IMPROVE and REMOVE, items that load into every session are marked `[always-on]` and listed first.
 - A closing note that no files were changed.
+- A proposed grouping of the changes into Pull Requests, and an offer to save the report so that a new session can apply them.
 
 Ask in a follow-up to apply the removals or improvements. When an IMPROVE item names a lint rule, type, test, or check script that could enforce a rule, build it with `trackbed:code:encode-constraint`.

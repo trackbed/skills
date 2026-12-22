@@ -13,7 +13,7 @@ setup() {
   AUDIT_WORKFLOW="skills/code:refactor-opportunities/references/audit-workflow.md"
   AUDIT_RUBRIC="skills/code:refactor-opportunities/references/audit-rubric.md"
   AUDIT_TEMPLATE="skills/code:refactor-opportunities/assets/weakness-report-template.md"
-  CONVERGENCE_POLICY="skills/pr:review-convergence/references/review-convergence.md"
+  CONVERGENCE_POLICY="$(review_convergence_policy)"
 }
 
 @test "refactor opportunities advertises ranked mode and keeps it user-only" {

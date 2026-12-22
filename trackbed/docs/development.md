@@ -334,6 +334,8 @@ Accepted findings are excluded from `--fail-on` threshold calculations only when
 
 Run `make -C trackbed skill-footprint` from the repository root to rank converted instructions, including selected startup reads from `trackbed/scripts/synced-contracts.yaml`. This is an offline size proxy, not measured model use. The [skill run evaluation](../evals/skill-runs/README.md) pairs routing and effect checks with cost per successful task from independent host observations.
 
+The contract linter also warns about any skill, reference, shared file, or agent above the `instruction_char_budget` in the same registry. The footprint covers `SKILL.md` entries and declared startup reads; this warning covers the reference files a run loads later.
+
 ### Review Completion Checks
 
 `/trackbed:pr:code-review` seals each run with local completion evidence; the [review guide](review.md#completion-evidence) describes the contract. Run the completion regression checks with:
