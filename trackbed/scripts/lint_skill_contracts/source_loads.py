@@ -13,10 +13,11 @@ scripts/changed-tests.py uses this to select suites.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from pathlib import Path, PurePosixPath
 
 SOURCE_DIRS = ("scripts", "hooks", "skills", "evals", "tests")
+MAINTENANCE_SKILLS = Path(".agents") / "skills"
 SOURCE_SUFFIXES = (".py", ".sh", ".js", ".mjs")
 PYTHON_IMPORT = re.compile(
     r"^[ \t]*(?:from[ \t]+(?P<package>\w[\w.]*)[ \t]+import[ \t]+(?P<names>\([^)]*\)|[^\n]+)"
@@ -28,7 +29,17 @@ NODE_LOAD = re.compile(r"""(?:\brequire\(|\bimport\(|\bfrom|^[ \t]*import)\s*["'
 LIBRARY_FILE = re.compile(r"(?i)(?P<folder>lib|script_dir)/(?P<name>[\w-]+\.(?:sh|py|js))\b")
 
 
-def python_targets(text: str, folder: Path, plugin_root: Path) -> Iterator[Path]:
+def resolutions(candidates: list[Path], missing: Collection[Path]) -> Iterator[Path]:
+    """The first candidate that exists, plus any missing file before it that the load may have meant."""
+    for candidate in candidates:
+        if candidate in missing:
+            yield candidate
+        elif candidate.is_file():
+            yield candidate
+            break
+
+
+def python_targets(text: str, folder: Path, plugin_root: Path, missing: Collection[Path]) -> Iterator[Path]:
     """The files that absolute imports resolve to, from the folders the plugin puts on `sys.path`."""
     roots = (folder, plugin_root / "scripts" / "lib", plugin_root / "scripts", plugin_root / "hooks" / "lib")
     for match in PYTHON_IMPORT.finditer(text):
@@ -40,47 +51,47 @@ def python_targets(text: str, folder: Path, plugin_root: Path) -> Iterator[Path]
             modules = [name.split()[0] for name in match["modules"].split("#")[0].split(",") if name.strip()]
         for module in modules:
             candidates = [root.joinpath(*module.split(".")).with_suffix(".py") for root in roots]
-            target = next((candidate for candidate in candidates if candidate.is_file()), None)
-            if target is not None:
-                yield target
+            yield from resolutions(candidates, missing)
 
 
-def node_targets(text: str, folder: Path) -> Iterator[Path]:
+def node_targets(text: str, folder: Path, missing: Collection[Path]) -> Iterator[Path]:
     """The files that relative `require` and `import` paths resolve to."""
     for load in NODE_LOAD.findall(text):
-        for target in (folder / load, folder / f"{load}.js"):
-            if target.is_file():
-                yield target.resolve()
-                break
+        yield from resolutions([(folder / load).resolve(), (folder / f"{load}.js").resolve()], missing)
 
 
-def library_targets(text: str, folder: Path, plugin_root: Path) -> Iterator[Path]:
+def library_targets(text: str, folder: Path, plugin_root: Path, missing: Collection[Path]) -> Iterator[Path]:
     """The library files the text names by path."""
     libraries = (plugin_root / "scripts" / "lib", plugin_root / "hooks" / "lib")
     for match in LIBRARY_FILE.finditer(text):
         for library in libraries if match["folder"].lower() == "lib" else (folder,):
-            if (library / match["name"]).is_file():
-                yield library / match["name"]
+            target = library / match["name"]
+            if target in missing or target.is_file():
+                yield target
 
 
-def source_loaders(root: Path, plugin: str) -> dict[str, set[str]]:
-    """Map each plugin source to the plugin files that load it, as repository-relative paths."""
+def source_loaders(root: Path, plugin: str, paths: Collection[str] = ()) -> dict[str, set[str]]:
+    """Map each source to the plugin and maintenance-skill files that load it, as repository-relative paths.
+
+    A file in `paths` counts as a source even when it is gone, so a deleted or renamed one keeps its loaders.
+    """
     root = root.resolve()
     plugin_root = root / plugin
+    missing = {root / path for path in paths if not (root / path).exists()}
     loaders: dict[str, set[str]] = {}
-    for directory in SOURCE_DIRS:
-        for path in (plugin_root / directory).rglob("*"):
+    for folder in (*(plugin_root / directory for directory in SOURCE_DIRS), root / MAINTENANCE_SKILLS):
+        for path in folder.rglob("*"):
             if path.suffix not in SOURCE_SUFFIXES or not path.is_file():
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
             targets: list[Path] = []
             if path.suffix == ".py":
-                targets += python_targets(text, path.parent, plugin_root)
+                targets += python_targets(text, path.parent, plugin_root, missing)
             elif path.suffix != ".sh":
-                targets += node_targets(text, path.parent)
+                targets += node_targets(text, path.parent, missing)
             # Suites and their helpers name library files in fixtures without loading them.
-            if directory != "tests":
-                targets += library_targets(text, path.parent, plugin_root)
+            if folder != plugin_root / "tests" and not path.name.startswith("test_"):
+                targets += library_targets(text, path.parent, plugin_root, missing)
             loader = path.relative_to(root).as_posix()
             for target in targets:
                 if target != path and target.is_relative_to(root):

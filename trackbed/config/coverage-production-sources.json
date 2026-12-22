@@ -570,10 +570,16 @@
     ],
     "trackbed/tests/release.bats": ["trackbed/scripts/changelog.py"],
     "trackbed/tests/skill-usage-stats.bats": [
-      "trackbed/hooks/lib/hook_runtime/skill_usage_stats.py"
+      "trackbed/hooks/lib/hook_runtime/cli.py",
+      "trackbed/hooks/lib/hook_runtime/core.py",
+      "trackbed/hooks/lib/hook_runtime/skill_usage_stats.py",
+      "trackbed/hooks/lib/run_hook.py"
     ],
     "trackbed/tests/update-check.bats": [
-      "trackbed/hooks/lib/hook_runtime/update_check.py"
+      "trackbed/hooks/lib/hook_runtime/cli.py",
+      "trackbed/hooks/lib/hook_runtime/core.py",
+      "trackbed/hooks/lib/hook_runtime/update_check.py",
+      "trackbed/hooks/lib/run_hook.py"
     ]
   },
   "path_suites": {
@@ -597,6 +603,10 @@
     ],
     "trackbed/hooks/lib/hook_runtime/auto_format.py": [
       "trackbed/tests/python/test_hook_runtime.py"
+    ],
+    "trackbed/scripts/changed-tests.py": ["trackbed/tests/makefile.bats"],
+    "trackbed/scripts/lint_skill_contracts/source_loads.py": [
+      "trackbed/tests/python/test_changed_tests.py"
     ],
     "trackbed/scripts/schemas/skill-contracts.json": [
       "trackbed/tests/lint-skill-contracts-mechanical.bats",
@@ -633,6 +643,9 @@
     ],
     "trackbed/shared/visual/assets/report-qa.html": [
       "trackbed/tests/python/test_visual_report.py"
+    ],
+    "trackbed/shared/visual/assets/report-tokens.css": [
+      "trackbed/tests/python/test_shared_visual_accessibility.py"
     ],
     "trackbed/shared/visual/references/css-patterns.md": [
       "trackbed/tests/python/test_shared_visual_accessibility.py"

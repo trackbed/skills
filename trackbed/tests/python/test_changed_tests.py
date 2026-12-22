@@ -139,7 +139,7 @@ class SelectSuitesTests(Fixture):
         self.assertEqual(unmapped, [])
 
     def test_a_root_file_is_named_only_through_the_parent_folder(self) -> None:
-        self.write("plugin/tests/real.bats", "cat \"$PLUGIN_ROOT/../README.md\"\n")
+        self.write("plugin/tests/real.bats", 'cat "$PLUGIN_ROOT/../README.md"\n')
         self.write("plugin/tests/other.bats", "cat README.md skills/other/README.md\n")
         suites, unmapped = self.select("README.md")
         self.assertEqual(suites, {"plugin/tests/real.bats": ["README.md (names the path)"]})
@@ -209,6 +209,35 @@ class SelectSuitesTests(Fixture):
             },
         )
         self.assertEqual(unmapped, [])
+
+    def test_a_library_selects_only_the_skill_suites_that_name_the_script_using_it(self) -> None:
+        library = "plugin/scripts/lib/values.py"
+        self.write(library)
+        self.write("plugin/skills/other/scripts/uses-it.py", "import values\n")
+        self.write("plugin/skills/other/scripts/apart.py", "")
+        folder = 'SCRIPTS = ROOT / "skills" / "other" / "scripts"\n'
+        self.write("plugin/tests/python/test_user.py", f'{folder}load(SCRIPTS / "uses-it.py")\n')
+        self.write("plugin/tests/python/test_apart.py", f'{folder}load(SCRIPTS / "apart.py")\n')
+        self.write("plugin/tests/python/fixtures.py", f'{folder}load(SCRIPTS / "uses-it.py")\n')
+        self.write("plugin/tests/python/test_through_helper.py", "import fixtures\n")
+        suites, _ = self.select(library)
+        self.assertEqual(
+            sorted(suites), ["plugin/tests/python/test_through_helper.py", "plugin/tests/python/test_user.py"]
+        )
+        suites, _ = self.select("plugin/skills/other/scripts/uses-it.py")
+        self.assertIn("plugin/tests/python/test_apart.py", suites)
+
+    def test_a_deleted_library_still_selects_the_suites_of_its_users(self) -> None:
+        self.write("plugin/scripts/risk-signals.py", "from values import read\n")
+        suites, unmapped = self.select("plugin/scripts/lib/values.py")
+        self.assertEqual(sorted(suites), ["plugin/tests/python/test_risk_signals.py", "plugin/tests/risk.bats"])
+        self.assertEqual(unmapped, [])
+
+    def test_a_library_selects_the_maintenance_suite_beside_its_user(self) -> None:
+        self.write("plugin/scripts/lib/values.py")
+        self.write(".agents/skills/audit/scripts/normalize.py", "from values import read\n")
+        suites, _ = self.select("plugin/scripts/lib/values.py")
+        self.assertEqual(sorted(suites), [".agents/skills/audit/scripts/test_normalize.py"])
 
     def test_a_script_outside_the_library_does_not_select_its_users_suites(self) -> None:
         self.write("plugin/scripts/module.py")
@@ -456,7 +485,7 @@ class MainTests(MainFixture):
         self.write("notes.md")
         status, out, _ = self.main()
         self.assertEqual(status, 0)
-        self.assertIn("Files with no mapped suite: 1; run make lint and the checks docs/code-map.md lists for the area", out)
+        self.assertIn("Files with no mapped suite: 1; run make lint and the checks docs/code-map.md lists", out)
         self.assertIn("\n  notes.md\n", out)
         self.assertIn("No tests ran.", out)
         self.assertEqual(self.commands, [])
@@ -587,7 +616,11 @@ class RepositoryInventoryTests(unittest.TestCase):
                 "confirm-review-responses.bats",
                 "python/test_git_command_parser.py",
             ],
-            "hooks/lib/hook_runtime/core.py": ["python/test_hook_runtime.py"],
+            "hooks/lib/hook_runtime/core.py": [
+                "python/test_hook_runtime.py",
+                "skill-usage-stats.bats",
+                "update-check.bats",
+            ],
             "scripts/lint_skill_contracts/checks/mechanical.py": [
                 "lint-skill-contracts-mechanical.bats",
                 "python/test_component_metadata.py",

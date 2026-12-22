@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -160,17 +161,33 @@ class SuiteRules:
             for source, suites in sources["contract_only"].items():
                 self.contracts.setdefault(source, []).extend(suites)
         self.unmeasured = self.contracts.keys() | inventory["javascript"].get("excluded", {}).keys()
-        self.loaders = source_loaders(repo_root, plugin)
-        self.skill_code_suites = {
-            skill: sorted(tests.union(*(self.loading_tests(test) for test in tests)))
-            for skill, tests in tests_of_skill_code(repo_root, inventory, plugin).items()
-        }
+        self.loaders = source_loaders(repo_root, plugin, paths)
+        self.skill_code_tests = tests_of_skill_code(repo_root, inventory, plugin)
 
     def loading_tests(self, path: str) -> list[str]:
         """The test files that load the file, directly or through a test helper. `existing` drops the helpers."""
         from lint_skill_contracts.source_loads import reached
 
         return reached(self.loaders, path, only_under=f"{self.plugin}/tests")
+
+    def skill_code_suites(self, path: str, *, script_only: bool = False) -> list[str]:
+        """The test files that run the code of the skill that holds the file.
+
+        `script_only` keeps those that name the script, themselves or in a helper they load. When none does,
+        the skill's other tests may still run it, so all of them stay.
+        """
+        tests = self.skill_code_tests.get(self.skill_of(path, self.plugin) or "", set())
+        name, stem = re.escape(PurePosixPath(path).name), re.escape(PurePosixPath(path).stem)
+        named = re.compile(rf"""(?<![\w-]){name}\b|\b(?:import|from)[ \t]+{stem}\b|["']{stem}["']""")
+        every: set[str] = set()
+        naming: set[str] = set()
+        for test in tests:
+            loading = self.loading_tests(test)
+            every.update((test, *loading))
+            if script_only:
+                direct = [file for file in (test, *loading) if named.search((self.repo_root / file).read_text("utf-8"))]
+                naming.update((test, *loading) if test in direct else direct)
+        return sorted(naming or every)
 
     def mapped(self, path: str) -> list[tuple[str, str]]:
         """The suites that the inventory or the file's name gives."""
@@ -193,7 +210,7 @@ class SuiteRules:
             for user in reached(self.loaders, path):
                 rule = f"used by {user.removeprefix(f'{self.plugin}/')}"
                 suites = [suite for suite, _ in self.mapped(user)]
-                suites += self.skill_code_suites.get(self.skill_of(user, self.plugin) or "", [])
+                suites += self.skill_code_suites(user, script_only=True)
                 suites += self.loading_tests(user)
                 candidates += [(suite, rule) for suite in suites]
         return candidates
@@ -204,7 +221,7 @@ class SuiteRules:
         found = [(suite, "skill contract") for suite in self.covering.get(skill, [])]
         found += self.mapped(path)
         chosen = {suite for suite, _ in found}
-        code_suites = [(suite, "skill code") for suite in self.skill_code_suites.get(skill, [])]
+        code_suites = [(suite, "skill code") for suite in self.skill_code_suites(path)]
         for suite, rule in code_suites + self.loading(path):
             if suite not in chosen:
                 chosen.add(suite)
@@ -274,7 +291,8 @@ def print_suites(suites: dict[str, list[str]], unmapped: Sequence[str], repo_roo
             for reason in reasons:
                 print(f"    <- {reason}")
     if unmapped:
-        print(f"Files with no mapped suite: {len(unmapped)}; run make lint and the checks docs/code-map.md lists for the area")
+        advice = "run make lint and the checks docs/code-map.md lists for the area"
+        print(f"Files with no mapped suite: {len(unmapped)}; {advice}")
         for path in unmapped:
             print(f"  {path}")
 

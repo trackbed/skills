@@ -68,6 +68,17 @@ class SourceLoadsTests(unittest.TestCase):
             self.loaders(f"{LIBRARY}/usage.js"), {"plugin/scripts/usage-cli.js", "plugin/tests/node/usage.test.js"}
         )
 
+    def test_a_missing_file_keeps_its_loaders_only_when_it_is_requested(self) -> None:
+        gone = [f"{LIBRARY}/gone.py", f"{LIBRARY}/gone.sh", f"{LIBRARY}/gone.js"]
+        self.write("plugin/scripts/a.py", "import gone\n")
+        self.write("plugin/scripts/b.sh", 'source "$SCRIPT_DIR/lib/gone.sh"\n')
+        self.write("plugin/scripts/c.js", 'require("./lib/gone");\n')
+        self.assertEqual(source_loaders(self.root, "plugin"), {})
+        self.assertEqual(
+            source_loaders(self.root, "plugin", gone),
+            {gone[0]: {"plugin/scripts/a.py"}, gone[1]: {"plugin/scripts/b.sh"}, gone[2]: {"plugin/scripts/c.js"}},
+        )
+
     def test_reached_follows_loads_through_cycles_and_stops_outside_the_given_folder(self) -> None:
         loaders = {"a": {"tests/helper", "scripts/b"}, "tests/helper": {"tests/one"}, "scripts/b": {"a", "scripts/c"}}
         self.assertEqual(reached(loaders, "a"), ["scripts/b", "scripts/c", "tests/helper", "tests/one"])
