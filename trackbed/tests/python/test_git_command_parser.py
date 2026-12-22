@@ -1817,3 +1817,55 @@ class ReviewRegressionTest(unittest.TestCase):
             "cat <<EOF\n$(git add -A)\nEOF\ngit commit -m test", inherited_git_env=[]
         )
         self.assertTrue(any("heredoc expansion" in context.get("selection_error", "") for context in contexts))
+
+
+class OwnTemporaryDirectoryDeletionTest(unittest.TestCase):
+    """`rm -rf` passes only on the directory that the same command created with `mktemp -d`."""
+
+    def test_allows_the_exact_shape(self) -> None:
+        for command in (
+            'D=$(mktemp -d); rm -rf "$D"',
+            'D=$(mktemp -d) && rm -rf "$D"',
+            'D=$(mktemp -d)\nrm -rf "$D"',
+            'D=$(mktemp -d) && cp a "$D/" && ls "$D"; rm -fr "${D}"',
+            'TMP_DIR="$(mktemp -d)"\ngit clone x "$TMP_DIR/r"\ncat <<\'EOF\'\ntext\nEOF\nrm -rf "$TMP_DIR"\n',
+            'work=$(mktemp -d "${TMPDIR:-/tmp}/x.XXXXXX")\nls "$work"\nrm -rf "$work"',
+            'tmp=$(mktemp -d -t probe); ls; rm -rf "$tmp"',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(parser_rm_rf.deletion_reason(command))
+
+    def test_blocks_every_departure_from_it(self) -> None:
+        for middle_and_deletion in (
+            # Another target, or a target that an empty variable would turn into `/`.
+            "rm -rf $D", 'rm -rf "$D/"', 'rm -rf "$D"/*', 'rm -rf "$D" ~/x', 'rm -rf "$E"', "rm -rf '$D'",
+            # The variable may have changed.
+            'D=/x; rm -rf "$D"', 'D+=/..; rm -rf "$D"', 'read D; rm -rf "$D"', 'for D in a; do :; done; rm -rf "$D"',
+            'export D=/x; rm -rf "$D"', 'n=D; printf -v "$n" /x; rm -rf "$D"', 'eval "$X"; rm -rf "$D"',
+            'source e.sh; rm -rf "$D"', '. ./e.sh; rm -rf "$D"', ': "${D:=/x}"; rm -rf "$D"',
+            # The same, through a computed name that never spells it out.
+            'k=$X; printf -v "$k" /x; rm -rf "$D"', 'k=$X; read "$k" < f; rm -rf "$D"', 'export "$k=/x"; rm -rf "$D"',
+            'printf \\\n -v "$k" /x; rm -rf "$D"', ': "${!k:=/x}"; rm -rf "$D"', '(( $k = 5 )); rm -rf "$D"',
+            # Existing data may have moved in.
+            'mv ~/docs "$D"; rm -rf "$D"', 'hdiutil attach -mountpoint "$D" x; rm -rf "$D"',
+            # Another deletion, or one that is not the last top-level command.
+            'rm -rf src; rm -rf "$D"', 'find . -delete; rm -rf "$D"', 'rm -rf "$D"; ls', '(cd / && rm -rf "$D")',
+            'sudo rm -rf "$D"', 'bash <<EOF\nrm -rf "$D"',
+        ):  # fmt: skip
+            with self.subTest(command=middle_and_deletion):
+                self.assertIsNotNone(parser_rm_rf.deletion_reason(f"D=$(mktemp -d); {middle_and_deletion}"))
+        for command in (
+            'rm -rf "$D"',
+            'false && D=$(mktemp -d); rm -rf "$D"',
+            '(D=$(mktemp -d)); rm -rf "$D"',
+            'D=$(mktemp -d) | cat; rm -rf "$D"',
+            'D=$(mktemp -d) & rm -rf "$D"',
+            'D=$(mktemp -d) || D=/x; rm -rf "$D"',
+            'D=$(mktemp -d || echo /x); rm -rf "$D"',
+            'D=$(mktemp -d)/..; rm -rf "$D"',
+            'D=$(mktemp -du); rm -rf "$D"',
+            'PWD=$(mktemp -d); cd /x; rm -rf "$PWD"',
+            'RANDOM=$(mktemp -d); rm -rf "$RANDOM"',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(parser_rm_rf.deletion_reason(command))

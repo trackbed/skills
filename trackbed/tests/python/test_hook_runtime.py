@@ -252,6 +252,219 @@ class CommitReplayContractTest(unittest.TestCase):
         self.assertNotIn("UNRELATED_TEST_VAR", inspection.env)
 
 
+class UnreadableCommitTest(unittest.TestCase):
+    """A commit the parser cannot replay passes only when no protected report can be part of it."""
+
+    COMMIT = "git commit -m test"
+
+    def setUp(self) -> None:
+        self.temp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(self.temp))
+        self.repo = self.make_repo("repo")
+
+    def make_repo(self, name: str) -> Path:
+        repo = self.temp / name
+        repo.mkdir()
+        self.git(repo, "init", "-q")
+        for tracked in ("a.txt", "b.txt"):
+            (repo / tracked).write_text("1\n")
+        self.commit_all(repo)
+        (repo / "a.txt").write_text("2\n")
+        return repo
+
+    def git(self, repo: Path, *args: str) -> None:
+        identity = ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false")
+        subprocess.run(["git", *identity, *args], cwd=str(repo), env=self.environment(), check=True)
+
+    def commit_all(self, repo: Path) -> None:
+        self.git(repo, "add", "-A", "-f")
+        self.git(repo, "commit", "-qm", "base")
+
+    def environment(self) -> dict[str, str]:
+        env = {name: value for name, value in base_env().items() if name not in COMMIT_REPLAY_ENV_VARS}
+        return dict(env, HOME=str(self.temp), CLAUDE_PLUGIN_ROOT=str(PLUGIN_ROOT))
+
+    def run_hook(
+        self, command: str, cwd: Path | None = None, payload_cwd: Path | None = None, **env: str
+    ) -> subprocess.CompletedProcess[str]:
+        payload = {"tool_input": {"command": command}, "cwd": str(payload_cwd or cwd or self.repo)}
+        return subprocess.run(
+            ["bash", str(PLUGIN_ROOT / "hooks" / "confirm-review-responses.sh")],
+            input=json.dumps(payload),
+            cwd=str(cwd or self.repo),
+            env=dict(self.environment(), **env),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def assert_allowed(self, *commands: str, cwd: Path | None = None) -> None:
+        for command in commands:
+            with self.subTest(command=command):
+                result = self.run_hook(command, cwd)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+    def assert_blocked(self, *commands: str, cwd: Path | None = None) -> None:
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertEqual(self.run_hook(command, cwd).returncode, 2)
+
+    def test_allows_unreadable_staging_without_a_report(self) -> None:
+        self.assert_allowed(
+            f"git add $(git diff --name-only) && {self.COMMIT}",
+            f'for f in a.txt b.txt; do git add "$f"; done; {self.COMMIT}',
+            f'F=a.txt; git add "$F" && {self.COMMIT}',
+            f"git add a.txt gone.txt && {self.COMMIT}",
+            f'git diff --name-only | while IFS= read -r f; do git add "$f"; done; {self.COMMIT}',
+            f'cd {self.repo} && git add "$F" && '
+            "git commit -m \"$(cat <<'EOF'\nIt's done -> ok\nEOF\n)\" 2>&1 | tail -3",
+            f'git -C {self.repo} add "$F" && git -C {self.repo} commit -m test',
+            f'echo x >"my notes.txt"; git add "$F" && {self.COMMIT}',
+            'git add "$F" && git commit -m "rename a -> b [docs]"',
+        )
+
+    def test_blocks_when_a_new_or_changed_report_exists(self) -> None:
+        dynamic = f'git add "$F" && {self.COMMIT}'
+        report = self.repo / "docs" / "PR_PLAN_1.md"
+        report.parent.mkdir()
+        report.write_text("plan\n")
+        with self.subTest("untracked"):
+            self.assert_blocked(dynamic)
+        self.git(self.repo, "add", "docs")
+        report.unlink()
+        with self.subTest("only in the index"):
+            self.assert_blocked(dynamic)
+        report.write_text("plan\n")
+        self.commit_all(self.repo)
+        with self.subTest("tracked and unchanged"):
+            self.assert_allowed(dynamic)
+        report.write_text("a longer plan\n")
+        with self.subTest("tracked and modified"):
+            self.assert_blocked(dynamic)
+        self.git(self.repo, "rm", "-qf", "docs/PR_PLAN_1.md")
+        with self.subTest("staged deletion"):
+            self.assert_blocked(dynamic)
+
+    def test_ignored_report_blocks_only_when_the_command_can_stage_it(self) -> None:
+        (self.repo / ".gitignore").write_text("*.md\n")
+        self.commit_all(self.repo)
+        (self.repo / "REVIEW_OVERVIEW.md").write_text("report\n")
+        self.assert_allowed(f'git add -- "$F" && {self.COMMIT}', f"git add a.txt gone.txt && {self.COMMIT}")
+        self.assert_blocked(
+            # The expansion could be `-Af`.
+            f'git add "$F" && {self.COMMIT}',
+            f"git add $(git diff --name-only) && {self.COMMIT}",
+            f'git add -f "$F" && {self.COMMIT}',
+            f'git add -Af "$F" && {self.COMMIT}',
+            f'git add --force "$F" && {self.COMMIT}',
+            f'git add --f "$F" && {self.COMMIT}',
+            f'O=-f; git add $O "$F" && {self.COMMIT}',
+            f'echo x > .gitignore; git add "$F" && {self.COMMIT}',
+        )
+
+    def test_blocks_when_the_command_could_create_a_report(self) -> None:
+        tail = f'git add "$F" && {self.COMMIT}'
+        self.assert_blocked(
+            f"echo x > REVIEW_OVERVIEW.md; {tail}",
+            f"echo x >REVIEW_'OVERVIEW'.md; {tail}",
+            f'echo x >"PR_PLAN_my plan.md"; {tail}',
+            f'echo x>"PR_PLAN_my plan.md"; {tail}',
+            f'echo x > "$OUT"; {tail}',
+            f'echo x >"my $OUT"; {tail}',
+            f"python3 report.py && {tail}",
+            f"./report.sh; {tail}",
+            f"echo $(./report.sh); {tail}",
+            f"cat <<EOF\n$(./report.sh)\nEOF\n{tail}",
+            f"cat <(./report.sh); {tail}",
+            f'"$TOOL" && {tail}',
+            f"cp notes.md x.md; {tail}",
+            f"git stash pop && {tail}",
+            f"git checkout other -- . && {tail}",
+            f'git diff --output="$OUT"; {tail}',
+            f"git -c diff.external=./report.sh diff; {tail}",
+            f"PATH=.:$PATH; {tail}",
+            f"build() {{ ./report.sh; }}; build; {tail}",
+        )
+
+    def test_blocks_a_report_in_any_repository_the_command_enters(self) -> None:
+        other = self.make_repo("other")
+        nested = other / "nested"
+        nested.mkdir()
+        (other / "REVIEW_OVERVIEW.md").write_text("report\n")
+        self.assert_blocked(
+            f'cd {other} && git add "$F" && {self.COMMIT}',
+            f'cd ../other/nested && git add "$F" && {self.COMMIT}',
+            'git -C ../other add "$F" && git -C ../other commit -m test',
+            f'(cd ../other; git add "$F"; {self.COMMIT})',
+            f'cd "$DIR" && git add "$F" && {self.COMMIT}',
+            f'cd - && git add "$F" && {self.COMMIT}',
+            f'GIT_DIR=../other/.git git add "$F" && {self.COMMIT}',
+            f'git --git-dir=../other/.git add "$F" && {self.COMMIT}',
+        )
+        self.assert_allowed(f'cd {self.repo} && git add "$F" && {self.COMMIT}', cwd=self.temp)
+        self.assert_blocked(f'git add "$F" && {self.COMMIT}', cwd=self.temp)
+        result = self.run_hook(f'git add "$F" && {self.COMMIT}', payload_cwd=other)
+        self.assertEqual(result.returncode, 2)
+
+    def test_blocks_options_that_change_an_unmodified_report(self) -> None:
+        (self.repo / "REVIEW_OVERVIEW.md").write_text("report\n")
+        self.commit_all(self.repo)
+        self.assert_allowed(f'git add "$F" && {self.COMMIT}')
+        self.assert_blocked(f'git add --chmod=+x "$F" && {self.COMMIT}')
+
+    def test_blocks_diff_commands_with_a_configured_program(self) -> None:
+        self.git(self.repo, "config", "diff.external", "./report.sh")
+        self.assert_allowed(f'git add "$F" && {self.COMMIT}')
+        self.assert_blocked(f'git diff; git add "$F" && {self.COMMIT}')
+
+    def test_blocks_active_clean_filters_without_running_them(self) -> None:
+        marker = self.temp / "marker"
+        (self.repo / ".gitattributes").write_text("*.txt filter=trap\n")
+        self.git(self.repo, "config", "filter.trap.clean", f"touch {marker}; cat")
+        self.assert_blocked(f"git add a.txt && {self.COMMIT}", f'git add "$F" && {self.COMMIT}')
+        self.assertFalse(marker.exists())
+        (self.repo / ".gitattributes").write_text("*.bin filter=trap\n")
+        self.assert_allowed(f'git add "$F" && {self.COMMIT}')
+        self.assertFalse(marker.exists())
+
+    def test_does_not_run_clean_filters_on_a_recently_written_report(self) -> None:
+        marker = self.temp / "marker"
+        report = self.repo / "REVIEW_OVERVIEW.md"
+        (self.repo / ".gitattributes").write_text("*.md filter=trap\n")
+        report.write_text("report\n")
+        # Git compares content, not only metadata, for a file that is newer than the index.
+        future = time.time() + 3600
+        os.utime(report, (future, future))
+        self.commit_all(self.repo)
+        self.git(self.repo, "config", "filter.trap.clean", f"touch {marker}; cat")
+        self.assert_blocked(f'git add "$F" && {self.COMMIT}')
+        self.assertFalse(marker.exists())
+
+    def test_uses_the_configured_pattern_list(self) -> None:
+        patterns = self.temp / "patterns.txt"
+        patterns.write_text("private/[ab]*.txt\n")
+        (self.repo / "private").mkdir()
+        (self.repo / "private" / "a-note.txt").write_text("x\n")
+        command = f'git add "$F" && {self.COMMIT}'
+        self.assert_allowed(command)
+        self.assertEqual(self.run_hook(command, CONFIRM_REVIEW_ARTIFACT_LIST_FILE=str(patterns)).returncode, 2)
+
+    def test_refusal_explains_how_to_continue(self) -> None:
+        (self.repo / "REVIEW_OVERVIEW.md").write_text("report\n")
+        result = self.run_hook(f"git add a.txt gone.txt && {self.COMMIT}")
+        self.assertIn("gone.txt", result.stderr)
+        self.assertIn(confirm_review_responses.RETRY_ADVICE, result.stderr)
+
+    def test_refusal_reports_the_git_error_instead_of_its_hints(self) -> None:
+        (self.repo / ".gitignore").write_text("ignored.txt\n")
+        (self.repo / "ignored.txt").write_text("x\n")
+        (self.repo / "REVIEW_OVERVIEW.md").write_text("report\n")
+        result = self.run_hook(f"git add ignored.txt && {self.COMMIT}")
+        self.assertEqual(result.returncode, 2)
+        self.assertRegex(result.stderr, r"Git reported: .*ignored.* ignored\.txt")
+        self.assertNotIn("hint:", result.stderr)
+
+
 class CommitInspectionIoTest(unittest.TestCase):
     def test_native_windows_replays_through_git_bash_with_literal_arguments(self) -> None:
         repo = "/c/worktrees/repo with spaces"
