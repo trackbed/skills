@@ -78,19 +78,25 @@ class RiskReport(TypedDict):
     files: list[RiskFile]
 
 
-def run_risk_report(script: Path, merge_base: str, head: str = "HEAD", *, root: Path | None = None) -> RiskReport:
-    """Read the committed range using the command's trusted default policy.
+def run_risk_report(
+    script: Path,
+    merge_base: str,
+    head: str = "HEAD",
+    *,
+    root: Path | None = None,
+    policy_rev: str | None = None,
+    timeout: float | None = None,
+) -> RiskReport:
+    """Read the committed range under the policy at a trusted revision, or the command's trusted default policy.
 
-    Raises TriageError when the command fails, or when the schema, floors, policy ref, totals, or
-    signal ids are missing or malformed. The other fields are returned unchecked.
+    Raises TriageError when the command fails, or when the schema, floors, policy ref, totals, or signal ids are
+    missing or malformed. The other fields are returned unchecked. Launch failures and an expired timeout keep
+    their native exceptions, OSError and subprocess.TimeoutExpired.
     """
-    result = subprocess.run(
-        [sys.executable, str(script.absolute()), "--merge-base", merge_base, "--head", head],
-        cwd=root,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
+    command = [sys.executable, str(script.absolute()), "--merge-base", merge_base, "--head", head]
+    if policy_rev is not None:
+        command += ["--policy-rev", policy_rev]
+    result = subprocess.run(command, cwd=root, text=True, capture_output=True, check=False, timeout=timeout)
     if result.returncode != 0:
         message = result.stderr.strip()
         if message.startswith("risk-signals: "):

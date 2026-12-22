@@ -35,6 +35,14 @@ ORIGIN = "github.com/acme/demo"
 BASE_REF = "refs/remotes/origin/main"
 BASE = "f" * 40
 SELF_ID = "ws-self"
+RISK_REPORT = {
+    "schema": "trackbed-pr-triage-risk-signals/v1",
+    "policy": {"ref": BASE},
+    "floor": "low",
+    "hard_floor": "low",
+    "totals": {},
+    "signals": [],
+}
 Json = dict[str, Any]
 
 
@@ -151,7 +159,8 @@ class FakeHost:
         self.checks[str(number)] = fields.get("checks", [{"name": "test", "state": "SUCCESS"}])
         self.required[str(number)] = fields.get("required", self.checks[str(number)])
         self.reviews[str(number)] = fields.get("reviews", review_page())
-        self.risk[head] = fields.get("risk", {"floor": "low", "signals": []})
+        risk = fields.get("risk", {})
+        self.risk[head] = None if risk is None else RISK_REPORT | risk
 
     def conductor_file(self) -> str:
         document: Json = {"self": {"workspaceId": SELF_ID}, "workspaces": self.workspaces, "sessions": self.sessions}
@@ -168,6 +177,14 @@ class FakeHost:
         self.calls.append(command)
         code, out, err = self.answer(command)
         return subprocess.CompletedProcess(command, code, out.encode(), err.encode())
+
+    def run_text(
+        self, argv: Sequence[str], *, timeout: float | None = None, **_: Any
+    ) -> subprocess.CompletedProcess[str]:
+        """Answer the shared risk report reader, which reads text and must be given a deadline here."""
+        assert timeout, argv
+        result = self(argv, timeout)
+        return subprocess.CompletedProcess(argv, result.returncode, result.stdout.decode(), result.stderr.decode())
 
     def check_answer(self, rows: list[Json], *, required: bool = False) -> tuple[int, str, str]:
         if not rows:
@@ -311,7 +328,7 @@ class FakeHost:
                 script.endswith("risk-signals.py") and base == BASE
             ):
                 report = self.risk[head]
-                return (1, "", "git diff failed") if report is None else (0, json.dumps(report), "")
+                return (1, "", "risk-signals: git diff failed\n") if report is None else (0, json.dumps(report), "")
             case [
                 "gh",
                 "api",
@@ -345,6 +362,10 @@ class ShowtimeCase(unittest.TestCase):
             patcher = mock.patch.object(module, "run", self.host)
             patcher.start()
             self.addCleanup(patcher.stop)
+        # The risk report reader starts its script with the standard library.
+        patcher = mock.patch("subprocess.run", self.host.run_text)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def invoke(self, *argv: str) -> tuple[int, Json]:
         out = io.StringIO()
@@ -491,7 +512,7 @@ class BoardTests(ShowtimeCase):
         holds = {row["name"]: row["holds"][0] for row in board["workspaces"]}
         self.assertIn("breaking change", holds["breaking"])
         self.assertIn("`path:ci`", holds["risky"])
-        self.assertIn("could not be computed (git diff failed)", holds["unknown"])
+        self.assertIn("could not be computed (risk-signals: git diff failed)", holds["unknown"])
         self.assertIn("requested changes", holds["asked"])
 
     def test_the_risk_floor_is_read_only_for_a_pull_request_with_no_blocker(self) -> None:
@@ -499,6 +520,29 @@ class BoardTests(ShowtimeCase):
         self.host.pull_request(11, "me/hanoi", draft=True)
         self.board()
         self.assertFalse([call for call in self.host.calls if len(call) > 1 and call[1].endswith("risk-signals.py")])
+
+    def test_a_risk_report_that_lacks_a_field_holds_the_pull_request(self) -> None:
+        self.host.workspace("perth")
+        self.host.pull_request(12, "me/perth")
+        self.assertEqual([entry["number"] for entry in self.board()["train"]], [12])
+        for field in RISK_REPORT:
+            with self.subTest(missing=field):
+                self.host.risk[oid("a")] = {key: value for key, value in RISK_REPORT.items() if key != field}
+                board = self.board()
+                self.assertEqual((board["train"], [entry["number"] for entry in board["held"]]), ([], [12]))
+                self.assertIn("could not be computed", board["held"][0]["holds"][0])
+
+    def test_a_risk_script_that_cannot_finish_holds_the_pull_request(self) -> None:
+        self.host.workspace("perth")
+        self.host.pull_request(12, "me/perth")
+        for failure, reason in (
+            (subprocess.TimeoutExpired("risk-signals.py", 60), "(timed out after 60s)"),
+            (OSError("no such interpreter"), "(no such interpreter)"),
+        ):
+            with self.subTest(reason=reason), mock.patch("subprocess.run", side_effect=failure):
+                board = self.board()
+                self.assertEqual((board["train"], [entry["number"] for entry in board["held"]]), ([], [12]))
+                self.assertIn(reason, board["held"][0]["holds"][0])
 
     def test_checks_go_stale_when_a_later_merge_touches_the_same_or_a_shared_file(self) -> None:
         host = self.host
