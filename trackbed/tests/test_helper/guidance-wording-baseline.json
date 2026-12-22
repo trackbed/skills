@@ -37,7 +37,7 @@
   "hindsight-guidance.bats": 16,
   "hooks-toggle-guidance.bats": 5,
   "interview-ui-guidance.bats": 35,
-  "issue-and-plan-to-pr-guidance.bats": 316,
+  "issue-and-plan-to-pr-guidance.bats": 15,
   "learn-from-fixes-guidance.bats": 47,
   "linear-backlog-refine-guidance.bats": 101,
   "linear-breakdown-findings-guidance.bats": 64,
