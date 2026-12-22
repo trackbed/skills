@@ -65,6 +65,39 @@
   [ "$guard" -lt "$stage" ]
 }
 
+@test "fix-ci commits only the fix paths and leaves already-staged work staged" {
+  local step
+  local repo="$BATS_TEST_TMPDIR/repo"
+  step="$(sed -n '/^### Step 8:/,/^### Step 8b:/p' "$BATS_TEST_DIRNAME/../skills/pr:fix-ci/SKILL.md")"
+
+  # Run the documented block itself, with its placeholders filled in.
+  awk '/^git add /{found=1} /^```$/{if (found) exit} found' <<<"$step" |
+    sed -e 's/<file1> <file2> \.\.\./fix.txt new.txt deleted.txt old-name.txt new-name.txt/' \
+      -e 's/<descriptive message of what was fixed>/Handle `touch ran` in $HOME/' >"$BATS_TEST_TMPDIR/commit.sh"
+
+  git init -q "$repo"
+  cd "$repo"
+  git config user.name Test
+  git config user.email test@example.com
+  git config commit.gpgsign false
+  for file in fix deleted old-name user; do echo "$file" >"$file.txt"; done
+  git add .
+  git commit -qm base
+
+  echo unrelated >>user.txt
+  git add user.txt
+  echo fixed >>fix.txt
+  echo new >new.txt
+  rm deleted.txt
+  mv old-name.txt new-name.txt
+  bash -e "$BATS_TEST_TMPDIR/commit.sh"
+
+  [ "$(git log -1 --format=%B)" = '[FIX PIPELINE] Handle `touch ran` in $HOME' ]
+  [ ! -e ran ]
+  [ "$(git show --no-renames --format= --name-status HEAD)" = $'D\tdeleted.txt\nM\tfix.txt\nA\tnew-name.txt\nA\tnew.txt\nD\told-name.txt' ]
+  [ "$(git status --porcelain)" = 'M  user.txt' ]
+}
+
 @test "fix-ci --rebase and auto mode settle the rebase question without asking by default" {
   local skill_text
   local rebase_line

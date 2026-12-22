@@ -201,8 +201,12 @@ Stage only the files the fix loop actually edited in Step 7 — never `git add -
 
 ```bash
 git add <file1> <file2> ...
-git commit -m "[FIX PIPELINE] <descriptive message of what was fixed>"
+git commit -F - -- <file1> <file2> ... <<'EOF'
+[FIX PIPELINE] <descriptive message of what was fixed>
+EOF
 ```
+
+The paths after `--` keep files the user had already staged out of the commit. List every path the fix changed there, including deleted files and both names of a rename. Omit from `git add` any path that `git rm` or `git mv` already removed.
 
 Compare `git status --porcelain` against the pre-existing dirty state snapshot from Step 2: files that were already modified or untracked before the loop started stay uncommitted. If such pre-existing state exists, warn the user (once) that it is being left untouched.
 
