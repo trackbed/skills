@@ -29,6 +29,8 @@ By now the session holds everything the audit read, and each later turn pays for
 - **Several Pull Requests, planned locally:** `/trackbed:code:breakdown-findings {absolute report path}`
 - **Several Pull Requests, tracked in Linear:** `/trackbed:linear:breakdown-findings {absolute report path}`
 
+Shell-quote the report path in every command, so a path with spaces stays one argument.
+
 When the audit returned its report inline, a new session cannot see it. Offer to save the report to a file first, and write it only after the user agrees.
 
 Then stop. Printing a command is not permission to run it.

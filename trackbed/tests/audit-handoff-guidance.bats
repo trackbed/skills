@@ -37,6 +37,7 @@ PY
   assert_concepts "$HANDOFF" "Move the Work" "recommend" "new session" "same workspace"
   assert_required_text "$HANDOFF" '/trackbed:code:breakdown-findings {absolute report path}'
   assert_required_text "$HANDOFF" '/trackbed:linear:breakdown-findings {absolute report path}'
+  assert_concepts "$HANDOFF" "Move the Work" "shell-quote" "report path" "one argument"
   assert_concepts "$HANDOFF" "Move the Work" "save the report" "only after the user agrees"
   assert_concepts "$HANDOFF" "Move the Work" "printing a command" "not permission"
 }
