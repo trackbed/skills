@@ -4,7 +4,7 @@ Use this adapter only after the standard workflow selects Conductor explicitly o
 
 ## Availability and Fetching
 
-- Eligibility requires both `CONDUCTOR_WORKSPACE_ID` and the already-present `mcp__conductor__GetDiffComments` tool. Detect tools by presence; never call one merely to probe availability.
+- Eligibility requires both `CONDUCTOR_WORKSPACE_ID` and an already-present Conductor tool named `GetDiffComments`, under whatever MCP prefix the host gives it (`mcp__conductor_app__` or the older `mcp__conductor__`). Detect tools by presence; never call one merely to probe availability.
 - Call the reader once for the current workspace using its runtime-exposed schema. Do not hard-code parameters that the exposed schema does not declare.
 - In explicit conductor mode, missing eligibility stops with `Error: Conductor diff comments are unavailable here (not a Conductor workspace or tool absent)`.
 - In auto mode, missing eligibility silently skips this source and continues to chat or URL context, then GitHub.
