@@ -500,7 +500,7 @@ test("transformer rewrites task calls, references, and AskUserQuestion guidance"
     'Users can always select "Other" to provide free-text input.',
     "- `header`: Short label",
     "- `question`: The full question text",
-    "- `multiSelect`: Set `true` for non-exclusive choices",
+    "- `multiSelect`: Set `true` when choices aren't mutually exclusive",
   ].join("\n");
 
   const output = transformContentForCodex(input, {
@@ -666,6 +666,10 @@ test("transformer produces coherent direct-chat instructions", () => {
       "Use AskUserQuestion to ask about scope.",
       "Ask the user directly in chat about scope.",
     ],
+    [
+      "Otherwise use AskUserQuestion with the remaining choices.",
+      "Otherwise ask the user directly in chat with the remaining choices.",
+    ],
   ]) {
     const output = transformContentForCodex(input);
     assert.equal(output, expected);
@@ -701,7 +705,7 @@ test("transformer preserves interview heading levels and option bullets", async 
   assert.doesNotMatch(output, /`options`:|explains tradeoff/);
 });
 
-test("loader derives invocable skill commands and normalizes boolean fields", async () => {
+test("loader normalizes boolean fields", async () => {
   await withTempDir(async (root) => {
     const pluginRoot = path.join(root, "boolean-plugin");
     await createFixturePlugin(pluginRoot, "boolean-plugin");
@@ -756,11 +760,6 @@ Enabled body.
     );
 
     const plugin = await loadClaudePlugin(pluginRoot);
-    assert.deepEqual(plugin.commands.map((command) => command.name).sort(), [
-      "literal-enabled",
-      "quoted-enabled",
-    ]);
-
     const skills = Object.fromEntries(
       plugin.skills.map((skill) => [skill.name, skill]),
     );
@@ -1244,7 +1243,6 @@ test("transformer exposes documented Codex generated surface fields", () => {
   assert.equal(Array.isArray(bundle.skillDirs), true);
   assert.equal(Array.isArray(bundle.generatedSkills), true);
   assert.equal(Array.isArray(bundle.agentSkills), true);
-  assert.deepEqual(bundle.mcpServers, mcpServers);
   assert.equal(Array.isArray(bundle.sharedScriptDirs), true);
   assert.equal(Array.isArray(bundle.sharedScriptFiles), true);
   assert.equal(bundle.codexPlugin.name, "demo-plugin");
@@ -1415,7 +1413,6 @@ test("loader preserves shared public agent metadata forms", async () => {
         `---\n${fixture.frontmatter}\n---\nReview code.\n`,
       );
       const plugin = await loadClaudePlugin(root);
-      assert.equal(plugin.agents[0].model, "inherit", fixture.name);
       assert.equal(plugin.agents[0].name, "reviewer", fixture.name);
       assert.deepEqual(
         plugin.agents[0].capabilities,

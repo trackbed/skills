@@ -2260,7 +2260,7 @@
           "trackbed/scripts/changelog.py": 501,
           "trackbed/scripts/code-outline.py": 634,
           "trackbed/scripts/convert-plugin/codex-transformer.js": 825,
-          "trackbed/scripts/convert-plugin/loader.js": 658,
+          "trackbed/scripts/convert-plugin/loader.js": 627,
           "trackbed/scripts/lib/skill-usage-decision-requests.js": 580,
           "trackbed/scripts/lib/skill_frontmatter.py": 549,
           "trackbed/scripts/lib/transcripts.py": 1603,

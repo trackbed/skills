@@ -22,7 +22,6 @@ export interface ClaudeAgent {
   name: string;
   description?: string;
   capabilities?: string[];
-  model?: unknown;
   body: string;
   sourcePath?: string;
 }
@@ -32,7 +31,6 @@ export interface ClaudeCommand {
   name: string;
   description?: unknown;
   argumentHint?: unknown;
-  model?: unknown;
   allowedTools?: string[];
   disableModelInvocation?: unknown;
   body: string;
@@ -43,14 +41,12 @@ export interface ClaudeSkill {
   name: string;
   description?: string;
   argumentHint?: string;
-  model?: unknown;
   allowedTools?: string[];
   disableModelInvocation?: boolean;
   userInvocable?: boolean;
   platforms?: string[];
   body: string;
   sourceDir: string;
-  skillPath?: string;
 }
 
 export interface ClaudePlugin {
@@ -162,6 +158,5 @@ export interface CodexBundle {
   generatedSkills: CodexGeneratedSkillFile[];
   agentSkills: CodexGeneratedSkillFile[];
   rewriteMarkdown: CodexMarkdownRewriter;
-  mcpServers?: CodexMcpServers;
   codexPlugin: CodexPluginPackage;
 }

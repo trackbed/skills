@@ -53,7 +53,6 @@ function emptyCodexBundle(overrides = {}) {
     agentSkills: [],
     codexPlugin: fixtureCodexPluginPackage(),
     generatedSkills: [],
-    mcpServers: {},
     rewriteMarkdown: () => "",
     sharedScriptDirs: [],
     sharedScriptFiles: [],

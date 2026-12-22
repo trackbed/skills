@@ -10,6 +10,8 @@ const {
   buildCodexMarketplace,
 } = require("../../scripts/convert-plugin/codex-plugin-builder");
 const {
+  CODEX_PHRASE_REPAIRS,
+  CODEX_TOOL_NAME_SUBSTITUTIONS,
   convertClaudeToCodex,
   transformContentForCodex,
 } = require("../../scripts/convert-plugin/codex-transformer");
@@ -453,6 +455,112 @@ test("canonical plugin build preserves runtime path dependency closure", async (
       "the collector used by the scope helper must be packaged",
     );
   });
+});
+
+// Ordinary ways to name a Claude tool or parameter that the converter supports
+// for any plugin. Trackbed's own skills need not use these phrases.
+const GENERIC_PHRASES = [
+  [
+    "Use AskUserQuestion with multiSelect to collect the scopes.",
+    "Ask the user directly in chat and explicitly allow multiple selections to collect the scopes.",
+  ],
+  [
+    "Then use AskUserQuestion with multiSelect to collect the scopes.",
+    "Then ask the user directly in chat and explicitly allow multiple selections to collect the scopes.",
+  ],
+  [
+    "Prepare AskUserQuestion with multiSelect.",
+    "Prepare a direct chat question that explicitly allows multiple selections.",
+  ],
+  ["Then use the AskUserQuestion tool.", "Then ask the user directly in chat."],
+  [
+    "Using the AskUserQuestion tool, confirm the scope.",
+    "By asking the user directly in chat, confirm the scope.",
+  ],
+  [
+    "Confirm the scope using the AskUserQuestion tool.",
+    "Confirm the scope by asking the user directly in chat.",
+  ],
+  [
+    "Use the AskUserQuestion tool to ask the user about scope.",
+    "Ask the user directly in chat about scope.",
+  ],
+  [
+    "Use the AskUserQuestion tool to ask which scope applies.",
+    "Ask the user directly in chat which scope applies.",
+  ],
+  [
+    "Then use the AskUserQuestion tool to ask which scope applies.",
+    "Then ask the user directly in chat which scope applies.",
+  ],
+  [
+    "Use AskUserQuestion; then continue.",
+    "Ask the user directly in chat; then continue.",
+  ],
+  [
+    "Confirm using AskUserQuestion; then continue.",
+    "Confirm by asking the user directly in chat; then continue.",
+  ],
+  [
+    "Confirm via AskUserQuestion; then continue.",
+    "Confirm by asking the user directly in chat; then continue.",
+  ],
+  [
+    "Review via the Task tool with this prompt.",
+    "Review using a subagent when available; otherwise in the main thread, with this prompt.",
+  ],
+  [
+    "Monitor TaskList for completed tasks.",
+    "Monitor agent progress with list_agents for completed tasks.",
+  ],
+  ["Reply via SendMessage.", "Reply with send_message."],
+  ["SendMessage tool", "send_message"],
+  ["TaskList tool", "list_agents"],
+  [
+    "Review using the Skill tool.",
+    "Review using the corresponding Codex skill.",
+  ],
+  [
+    "Invoke via Skill tool: review.",
+    "Invoke using the corresponding Codex skill: review.",
+  ],
+  ["TodoWrite/TodoRead", "update_plan"],
+  ["TodoRead", "update_plan"],
+  ["Question tool", "direct chat questions"],
+  ["Edit/MultiEdit", "apply_patch"],
+  ["MultiEdit", "apply_patch"],
+];
+
+test("every Codex rewrite rule changes shipped text or a generic phrase", async (t) => {
+  const patterns = [
+    ...CODEX_TOOL_NAME_SUBSTITUTIONS,
+    ...CODEX_PHRASE_REPAIRS,
+  ].map(([pattern]) => pattern);
+  const replacements = patterns.map((pattern) =>
+    t.mock.method(pattern, Symbol.replace),
+  );
+
+  await withTempDir(async (root) => {
+    const plugin = await loadClaudePlugin(path.resolve(__dirname, "../.."));
+    await buildCodexMarketplace(
+      path.join(root, "marketplace"),
+      convertClaudeToCodex(plugin),
+    );
+  });
+  for (const [phrase, expected] of GENERIC_PHRASES) {
+    assert.equal(transformContentForCodex(phrase), expected);
+  }
+
+  const unused = patterns.filter((_pattern, index) =>
+    replacements[index].mock.calls.every(
+      ({ arguments: [text], result }) => result === text,
+    ),
+  );
+  assert.deepEqual(
+    unused.map(String),
+    [],
+    "delete each rule, or add a phrase to GENERIC_PHRASES if other plugins need it",
+  );
 });
 
 test("CLI build refuses a non-empty output directory without reporting success", async () => {

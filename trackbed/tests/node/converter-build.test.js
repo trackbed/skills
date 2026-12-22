@@ -576,6 +576,41 @@ test("build writes a marketplace with skills, shared runtime, and rewritten plug
   });
 });
 
+test("skill folders listed as command paths do not become commands", async () => {
+  await withTempDir(async (root) => {
+    const pluginRoot = path.join(root, "demo-plugin");
+    await writeFile(
+      path.join(pluginRoot, ".claude-plugin", "plugin.json"),
+      JSON.stringify({
+        commands: ["./commands", "./skills"],
+        name: "demo-plugin",
+        version: "1.0.0",
+      }),
+    );
+    await writeFile(
+      path.join(pluginRoot, "commands", "check.md"),
+      "---\ndescription: Checks.\n---\nCheck.\n",
+    );
+    await writeFile(
+      path.join(pluginRoot, "skills", "review", "SKILL.md"),
+      "---\ndescription: Reviews.\n---\nReview.\n",
+    );
+
+    const bundle = convertClaudeToCodex(await loadClaudePlugin(pluginRoot), {
+      sharedRuntime: { directories: [], files: [] },
+    });
+
+    assert.deepEqual(
+      bundle.skillDirs.map((skill) => skill.name),
+      ["review"],
+    );
+    assert.deepEqual(
+      bundle.generatedSkills.map((skill) => skill.name),
+      ["check"],
+    );
+  });
+});
+
 test("build marks manual-only skills and commands explicit-only for Codex", async () => {
   await withTempDir(async (root) => {
     const pluginRoot = path.join(root, "plugin");
