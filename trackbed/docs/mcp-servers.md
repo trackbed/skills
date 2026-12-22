@@ -18,7 +18,7 @@ Official [Linear MCP server](https://linear.app/docs/mcp) for issue tracking int
 **Claude Code:**
 
 ```bash
-claude mcp add-json linear '{"command": "npx", "args": ["-y","mcp-remote","https://mcp.linear.app/sse"]}'
+claude mcp add-json linear '{"command": "npx", "args": ["-y","mcp-remote","https://mcp.linear.app/mcp"]}'
 ```
 
 **Claude Desktop / Cursor:**
@@ -86,7 +86,7 @@ claude mcp add nx -s user -- npx nx-mcp@latest
 
 ## Chrome DevTools
 
-[Chrome DevTools MCP](https://github.com/AiDotNet/chrome-devtools-mcp) for browser debugging and automation.
+[Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) for browser debugging and automation.
 
 **Claude Code:**
 
@@ -122,7 +122,7 @@ Official [Chrome extension](https://claude.com/chrome) for browser automation vi
 
 ## Playwright
 
-[Playwright MCP](https://github.com/AiDotNet/playwright-mcp) for browser automation and testing.
+[Playwright MCP](https://github.com/microsoft/playwright-mcp) for browser automation and testing.
 
 **Claude Code:**
 

@@ -3,11 +3,12 @@
 #
 # Serialize SIW issue-ID reservation and publication between concurrent writers.
 #
-# Workflows that write SIW issues (siw:generate-phases, debug:triage-to-issue)
-# use this helper to take exclusive publication ownership of a siw/ directory,
-# reserve issue IDs without collisions, record a receipt that proves what they
-# published, and release ownership again. It reads OPEN_ISSUES_OVERVIEW.md,
-# LOG.md, and issues/ISSUE-*.md but never edits them.
+# Every skill that writes SIW issues uses this helper; find them with
+# `git grep -l siw-issue-reservation trackbed/skills`. A caller takes exclusive
+# publication ownership of a siw/ directory, reserves issue IDs without
+# collisions, records a receipt that proves what it published, and releases
+# ownership again. The helper reads OPEN_ISSUES_OVERVIEW.md, LOG.md, and
+# issues/ISSUE-*.md but never edits them.
 #
 # Recovery contract: trackbed/skills/siw:generate-phases/references/publication-recovery.md
 # Tests:             trackbed/tests/siw-issue-reservation.bats

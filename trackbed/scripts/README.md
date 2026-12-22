@@ -7,7 +7,7 @@ This folder holds two kinds of top-level files:
 
 Claude Code installs the whole `trackbed/` folder, so both kinds reach Claude Code users. The Codex converter copies only the runtime helpers. The [Codex runtime manifest](convert-plugin/codex-runtime.json) defines which scripts ship.
 
-Test paths below are relative to `trackbed/`. Run one with the matching `make -C trackbed test-*-file` target from the [code map](../docs/code-map.md#test-entry-points).
+Paths below are relative to `trackbed/`, and script names to this folder. Run one with the matching `make -C trackbed test-*-file` target from the [code map](../docs/code-map.md#test-entry-points).
 
 ## Runtime Helpers
 
@@ -87,6 +87,8 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 The reservation helper loads `siw-issue-reservation/inputs.sh` for validation and owner tokens, `siw-issue-reservation/hashes.sh` for SHA-256, `siw-issue-reservation/claims.sh` for ownership and locks, and `siw-issue-reservation/reservations.sh` for issue IDs. It uses `siw-issue-reservation/publication-state.sh` for state and baselines and `siw-issue-reservation/receipts.sh` for publication evidence.
 
 ## Adding a Script
+
+Name a command with hyphens, such as `pr-watch.py`, and a module that other Python files import with underscores, such as `plan_text.py`, because Python cannot import a name with a hyphen. A command that other files also import needs underscores too, so an underscore name alone does not rule out an entry point: look for `if __name__ == "__main__"` or for the row in the tables above.
 
 1. Register the file in the coverage inventory, [`config/coverage-production-sources.json`](../config/coverage-production-sources.json): under `javascript.measured` or `python.measured` when the native coverage report includes it, otherwise under that language's `contract_only` with the top-level Bats suites that cover it, as the [development guide](../docs/development.md) describes. Shell scripts always use `shell.contract_only`.
 2. For a runtime helper, add a file entry to [`convert-plugin/codex-runtime.json`](convert-plugin/codex-runtime.json). Set `"executable": true` for a script that callers run directly. A single directory entry covers its files, so add individual files only outside listed directories. Update the manifest when moving or deleting a listed source. A missing source fails the build.

@@ -53,6 +53,26 @@ source "$SCRIPT_DIR/lib/shell-helpers.sh"
 Scripts in a subdirectory should adjust the source path from their own
 `SCRIPT_DIR`, for example `"$SCRIPT_DIR/../lib/shell-helpers.sh"`.
 
+Python scripts put this directory on `sys.path` before importing from it, because
+an installed plugin is not a Python package. Count the parents from the script's
+own location: a script in `trackbed/scripts/` uses `parent / "lib"`, and a script
+in `trackbed/skills/<name>/scripts/` goes up to the plugin root first:
+
+```python
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from json_values import JsonObject, as_object  # noqa: E402
+from review_process import run  # noqa: E402
+```
+
+A module name such as `json_values` therefore always refers to a file in this
+directory. A skill script may import its own siblings, this library, and the
+standard library, but never another skill's scripts; the contract linter checks
+that. When two sibling modules need the library, let one of them set the path and
+import it first, then add `# isort: split` so the formatter keeps the order.
+
 Node scripts require helpers relative to their own file, for example
 `require("./lib/trackbed-runtime")`. Node helpers use only Node core modules
 because they ship unchanged into the converted Codex plugin.

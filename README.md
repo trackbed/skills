@@ -816,6 +816,9 @@ make -C trackbed test-bats-file BATS_TEST_FILE=tests/repository-instructions.bat
 npm run format
 npm run format:check
 
+# Suites that cover one file, printed without running them
+make -C trackbed suites-for FILE=scripts/lib/pr_checks.py
+
 # Suites mapped to the files changed against origin/main, including uncommitted ones
 make -C trackbed test-changed
 
@@ -932,8 +935,8 @@ Copied prose, scripts, templates, and substantial assets must be permitted by a 
 - `trackbed:session:automate-repeats`: Adapted from skill `ce-sessions`, including its safe session discovery and extraction scripts reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`.
 - `trackbed:setup`: Informed by skill `ce-setup`, first reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`; its workflow and checker are original.
 - The advice on recording hard-to-reproduce fixes in `trackbed:code:audit-practice` draws on [ce-compound](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-compound).
-- `trackbed:docs:review`: Adapted from [ce-doc-review](https://github.com/EveryInc/compound-engineering-plugin/tree/main/plugins/compound-engineering/skills/ce-doc-review).
-- `trackbed:code:work-from-plan`: Adapted from [ce-work](https://github.com/EveryInc/compound-engineering-plugin/tree/main/plugins/compound-engineering/skills/ce-work) and [ce-plan](https://github.com/EveryInc/compound-engineering-plugin/tree/main/plugins/compound-engineering/skills/ce-plan) as a thin routing adapter, not a full autonomous execution pipeline.
+- `trackbed:docs:review`: Adapted from [ce-doc-review](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-doc-review).
+- `trackbed:code:work-from-plan`: Adapted from [ce-work](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-work) and [ce-plan](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-plan) as a thin routing adapter, not a full autonomous execution pipeline.
 - `trackbed:linear:issue-implement` showing the issue title before the first write, tool discovery before reporting Linear unavailable, the stop after two failed fixes, and pending user action for acceptance criteria outside the repository: Informed by [ce-work](https://github.com/EveryInc/compound-engineering-plugin/tree/7dc50943bbf959dbe6a93a175e41e5fff8395e00/skills/ce-work), reviewed at commit `7dc50943bbf959dbe6a93a175e41e5fff8395e00`.
 - `trackbed:pr:triage-risk` handling of deleted files and quiet failures: Informed by `ce-code-review` pull requests [#1719](https://github.com/EveryInc/compound-engineering-plugin/pull/1719) and [#1888](https://github.com/EveryInc/compound-engineering-plugin/pull/1888), reviewed at commit `18c2be5e3d79024f20bce936b8cb05272621760a`.
 - `trackbed:code:api-design` Design It Twice framing rules and final-pick verification: Informed by [ce-bakeoff](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-bakeoff), reviewed at commit `6e7655a1ccf359e9e82cdcbdf38fa37a4ec680e1`.
@@ -971,7 +974,7 @@ Reviewed at commit `403d8881d62022490637d740657b33f01e321ea8`, the Codex integra
 - `trackbed:product:prd`: The PRD written after prototyping as a decision record, with its behavior contract, golden-set evals, rollout gates, kill switch, and change log, is adapted from Aakash Gupta's [post on an AI-era PRD template](https://x.com/aakashgupta/status/2112951808050245874).
 - The `shape:deleted-test` risk signal in `trackbed:pr:triage-risk` and the removed-coverage check in `trackbed:pr-test-analyzer`: Informed by the pre-merge check for weakened tests in Daniel Moka's [article on building a software factory](https://x.com/dmokafa/status/2122591275845112164).
 - The background Pull Request watcher that `trackbed:pr:shape-up` and `trackbed:pr:fix-ci` run: Informed by Marek Kirejczyk's [baby-sitting skill](https://github.com/marekkirejczyk/skills/tree/daf174de8ff6f9e3d71c6b2034cd0b7f05e65310/skills/baby-sitting), reviewed at commit `daf174de8ff6f9e3d71c6b2034cd0b7f05e65310`.
-- `trackbed:git:commit-message`: From [getsentry/skills](https://github.com/getsentry/skills/blob/main/plugins/sentry-skills/skills/commit/SKILL.md).
+- `trackbed:git:commit-message`: From [getsentry/skills](https://github.com/getsentry/skills/blob/main/skills/commit/SKILL.md).
 - `trackbed:text:clarify` and the shared plain-language rubric that `trackbed:pr:generate-description` also applies: Inspired by [fofr's GOV.UK style skill](https://gist.github.com/fofr/505e225f9bf5e839d30c12ba6bfa0be2) and official GOV.UK guidance on [identifying user needs](https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/plan-manage-content/identify-user-needs/) and [using clear language](https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/clear-language/), adapted into a locale-neutral reader-task workflow.
 - `trackbed:text:clarify --humanize`: Its AI-writing pattern catalog adapts Wikipedia: Signs of AI writing (maintained by WikiProject AI Cleanup) under CC BY-SA 4.0 and retains adapted text from [blader/humanizer](https://github.com/blader/humanizer)'s `SKILL.md` at commit [`3e1da8bfce43ecbe43a56f3cb00b62fbdf1cbd56`](https://github.com/blader/humanizer/blob/3e1da8bfce43ecbe43a56f3cb00b62fbdf1cbd56/SKILL.md) under the MIT License. Both notices ship with the skill.
 - `trackbed:visual:explain`, including its `--onboarding` mode: Adapted from [nicobailon/visual-explainer](https://github.com/nicobailon/visual-explainer).
