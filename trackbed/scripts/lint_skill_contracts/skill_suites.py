@@ -15,7 +15,8 @@ entry drops a path the suite names without covering the skill, and an
 builds at run time. The skill contract linter checks the exceptions.
 
 suites_naming applies the same idea to any other file: a suite that spells out
-a file's path is taken to cover it. scripts/changed-tests.py uses both lookups.
+a file's path is taken to cover it. tests_of_skill_code finds the unit tests that
+run a skill's scripts or assets. scripts/changed-tests.py uses all three lookups.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ EXCEPTION_KINDS = ("incidental", "indirect")
 # Accept both shell paths and Python's root / "skills" / "domain:name" spelling.
 PATH_JOIN = re.compile(r"""["']\s*/\s*["']""")
 SKILL_REFERENCE = re.compile(r"""\bskills/([a-z][a-z0-9-]*(?::[a-z0-9-]+)*)(?=[/"'\s])""")
+SKILL_CODE_REFERENCE = re.compile(r"""\bskills/([a-z][a-z0-9-]*(?::[a-z0-9-]+)*)/(?:scripts|assets)(?=[/"'\s])""")
 # The Node spelling separates the parts with commas: path.join(root, "shared", "git").
 ANY_PATH_JOIN = re.compile(r"""["']\s*[/,]\s*["']""")
 PATH_TOKEN = re.compile(r"[\w.:@-]+(?:/[\w.:@-]+)+")
@@ -98,11 +100,12 @@ def suites_naming(root: Path, plugin: str, paths: Sequence[str]) -> dict[str, li
     """Map each repository-relative path to the sorted suites whose text spells it out.
 
     A suite may write the path from the repository or from the plugin directory, after any prefix such as
-    `$PLUGIN_ROOT/`. A path with one component, such as a root README, is too ambiguous to match.
+    `$PLUGIN_ROOT/`. A file at the repository root counts only as `../README.md`, because its bare name is too
+    ambiguous to match.
     """
     spellings: dict[str, str] = {}
     for path in paths:
-        for spelling in (path, path.removeprefix(f"{plugin}/")):
+        for spelling in (path if "/" in path else f"../{path}", path.removeprefix(f"{plugin}/")):
             if "/" in spelling:
                 spellings[spelling] = path
     if not spellings:
@@ -174,6 +177,26 @@ def skill_suites(root: Path, inventory: SuiteInventory, plugin: str, skills: set
     for suite, covered_skills in sorted(coverage.items()):
         for skill in skills & covered_skills:
             by_skill.setdefault(skill, []).append(suite)
+    return by_skill
+
+
+def tests_of_skill_code(root: Path, inventory: SuiteInventory, plugin: str) -> dict[str, set[str]]:
+    """Map each SKILL.md path to the Python and Node test files that name the skill's scripts/ or assets/ folder.
+
+    Those files run the skill's code; one that names only its SKILL.md may use it as sample data. A result can be
+    a helper module instead of a suite. Incidental exceptions apply here too.
+    """
+    tests = root / plugin / "tests"
+    exceptions, _problems = parse_exceptions(inventory)
+    incidental = {(item.suite, skill) for item in exceptions if item.kind == "incidental" for skill in item.skills}
+    by_skill: dict[str, set[str]] = {}
+    for test in [*tests.glob("python/*.py"), *tests.glob("node/*.js")]:
+        text = ANY_PATH_JOIN.sub("/", test.read_text(encoding="utf-8"))
+        path = test.relative_to(root).as_posix()
+        for name in set(SKILL_CODE_REFERENCE.findall(text)):
+            skill = f"{plugin}/skills/{name}/SKILL.md"
+            if (path, skill) not in incidental:
+                by_skill.setdefault(skill, set()).add(path)
     return by_skill
 
 

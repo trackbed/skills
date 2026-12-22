@@ -24,7 +24,7 @@ bash trackbed/scripts/bootstrap-dev.sh --install
 
 ### Running Tests
 
-Start with the closest single-file target in [code-map.md](code-map.md#source-to-test-map). Use smoke for representative feedback and the complete gates below for Pull Request and release validation; focused and smoke checks do not replace those gates. The [dated Bats measurements](#measuring-bats-suite-cost) record host conditions and suite costs separately from the older aggregate timings.
+Start with the suites that `make -C trackbed suites-for FILE=<path>` lists, run through the [single-file targets](code-map.md#test-entry-points). Use smoke for representative feedback and the complete gates below for Pull Request and release validation; focused and smoke checks do not replace those gates. The [dated Bats measurements](#measuring-bats-suite-cost) record host conditions and suite costs separately from the older aggregate timings.
 
 ```bash
 # Run the representative cross-language smoke loop (budget: under 30 seconds)
@@ -103,14 +103,16 @@ The optional `python.measured_floors` map records accepted debt against the per-
 `test-changed` runs the Node, Python, and Bats suites mapped to every file changed against `FORMAT_BASE` (`origin/main` locally), including staged, unstaged, and untracked files, so the fast loop follows the change. Each changed file selects suites by these rules:
 
 - A top-level `tests/*.bats` suite, a `tests/node/*.test.js` or `tests/python/test_*.py` file, or a maintenance-skill `test_*.py` selects itself.
-- A file anywhere in a skill directory selects the suites that read that skill, as the [skill contract lookup](code-map.md#skill-contract-lookup) derives them.
-- A file under `trackbed/shared/` or `trackbed/agents/` selects every suite that spells out its path, from the repository or from the plugin directory. Shell paths, Python `/` joins, and `path.join` arguments all count. A file no other rule maps, such as a workflow, gets the same lookup.
-- A file listed in `path_suites` in the coverage inventory selects the suites given there. Use it for files that suites depend on without naming them, such as the Makefile and the test helpers.
+- A file anywhere in a skill directory selects the suites that read that skill, as the [skill contract lookup](code-map.md#skill-contract-lookup) derives them, and the Python and Node suites that run code from its `scripts/` or `assets/` folder.
+- Any file outside the code selects every suite that spells out its path, from the repository or from the plugin directory. Shell paths, Python `/` joins, and `path.join` arguments all count; a file at the repository root counts as `../README.md`. This covers `trackbed/shared/`, `trackbed/agents/`, configuration, and workflows. A source outside `trackbed/shared/` gets the same lookup only when no other rule maps it, because guidance suites name a script to check how a skill calls it.
+- A file listed in `path_suites` in the coverage inventory selects the suites given there. Use it for files that suites depend on without naming them, such as the test helpers and paths a suite builds at run time.
 - A source in a `contract_only` map selects its Bats contracts.
-- A Python or JavaScript source also selects the suites whose `measured_suites` patterns match its repository-relative path in [the coverage inventory](../config/coverage-production-sources.json), unless `contract_only` or `excluded` lists it or it is an `__init__.py` file. These case-sensitive patterns use Python's `fnmatchcase`, so `*` includes subdirectories. Add a mapping when the skill and filename rules miss a measured source. Each suite runs once even if multiple rules match.
+- A source selects the Python and Node suites that load it, directly or through a test helper module. A test helper selects the suites that load it.
+- A file in `trackbed/scripts/lib/` also selects the suites of every script that loads it, directly or through other scripts. [`source_loads.py`](../scripts/lint_skill_contracts/source_loads.py) reads the loads from Python imports, Node `require` and `import` paths, and the library files that scripts name, so a new user of a library needs no entry. The scan includes maintenance skills, and a deleted or renamed file keeps its users. When the user is a skill script, only the unit suites that name that script count, or all of the skill's when none does. Only the shared library is followed this way. A widely used file selects many suites: `json_values.py` had 44 on 2026-12-22, ten of them Bats, while most library files had ten or fewer.
+- A Python or JavaScript source also selects the suites whose `measured_suites` patterns match its repository-relative path in [the coverage inventory](../config/coverage-production-sources.json), unless `contract_only` or `excluded` lists it or it is an `__init__.py` file. These case-sensitive patterns use Python's `fnmatchcase`, so `*` includes subdirectories. Add a mapping only when the other rules miss a suite, such as a Bats suite that runs a module through a hook or a command. Each suite runs once even if multiple rules match.
 - A JavaScript or Python source in the plugin or a maintenance skill also selects the unit test that shares its name: `tests/node/<name>.test.js` for JavaScript, `tests/python/test_<name>.py` for Python with hyphens read as underscores, and for a maintenance-skill script, `test_<name>.py` beside it.
 
-The target prints each selected suite with the files that selected it, then lists changed files with no mapped suite so you can pick one from [code-map.md](code-map.md#source-to-test-map). With no changes, or none that map, it reports that no tests ran and exits 0. CI and `pr-verify` still run the full suite.
+The target prints each selected suite with the files that selected it, then lists changed files with no mapped suite so you can check whether the area needs [another check](code-map.md#where-to-start) or the lookup misses a suite. With no changes, or none that map, it reports that no tests ran and exits 0. CI and `pr-verify` still run the full suite.
 
 To find the tests of one file before you change it, ask for its suites. Test files are often named after a feature instead of the source, so a search by file name misses about half of them:
 
@@ -120,7 +122,7 @@ make -C trackbed suites-for FILE=scripts/lib/pr_checks.py
 
 `trackbed/scripts/changed-tests.py` also lists paths for `make format` and `make format-check`. Each formatter receives existing paths that match its Git pathspecs. These come from Git's added, copied, modified, and renamed entries and from non-ignored untracked files. Test selection also considers deleted paths and rename sources when looking for existing suites.
 
-For Node changes, `test-node-watch` uses the [built-in test runner's dependency watching](https://nodejs.org/docs/latest-v20.x/api/test.html#watch-mode). For a focused change-to-test loop, use `test-node-file` with the closest mapping in [code-map.md](code-map.md); the equivalent npm command is `npm run test:node:file -- trackbed/tests/node/<file>.test.js` from the repository root.
+For Node changes, `test-node-watch` uses the [built-in test runner's dependency watching](https://nodejs.org/docs/latest-v20.x/api/test.html#watch-mode). For a focused change-to-test loop, use `test-node-file` with a suite that `suites-for` lists; the equivalent npm command is `npm run test:node:file -- trackbed/tests/node/<file>.test.js` from the repository root.
 
 The `NODE_TEST_FILE`, `PYTHON_TEST_FILE`, and `BATS_TEST_FILE` values are paths relative to `trackbed/`, because `make -C trackbed` enters that directory before running the target. Each single-file target exits with a usage error when its variable is omitted.
 
