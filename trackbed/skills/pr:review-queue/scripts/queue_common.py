@@ -20,14 +20,14 @@ from json_values import (  # noqa: E402
     object_list_value,
     object_value,
 )
+from pr_checks import CheckState as CheckState  # noqa: E402
 from pr_checks import (  # noqa: E402
-    CheckResult,
+    CiCheckResult,
     conclusion_state,
     pr_rollup,
     rollup_check_state,
     summarize_states,
 )
-from pr_checks import CheckState as CheckState  # noqa: E402
 
 Json = dict[str, Any]
 
@@ -242,7 +242,7 @@ def read_ci(
         if total > warning_limit:
             warnings.append(f"only the first {warning_limit} of {total} checks read for {slug}#{node['number']}")
     state = rollup.get("state")
-    checks: dict[CheckResult, list[JsonObject]] = {"failing": [], "pending": [], "cancelled": [], "passing": []}
+    checks: dict[CiCheckResult, list[JsonObject]] = {"failing": [], "pending": [], "cancelled": [], "passing": []}
     for check in every:
         if replaced:
             try:

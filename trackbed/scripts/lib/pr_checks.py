@@ -13,8 +13,8 @@ from json_values import JsonObject, list_value, object_value
 PR_URL_RE = re.compile(r"https://(?P<host>[^/\s]+)/(?P<owner>[^/\s]+)/(?P<name>[^/\s]+)/pull/(?P<number>\d+)")
 
 CheckBucket = Literal["pass", "skipping", "fail", "cancel", "pending"]
-CheckResult = Literal["passing", "failing", "pending", "cancelled"]
-CheckState = Literal[CheckResult, "none"]
+CiCheckResult = Literal["passing", "failing", "pending", "cancelled"]
+CheckState = Literal[CiCheckResult, "none"]
 
 _CONCLUSION_BUCKETS: dict[str, CheckBucket] = {
     "SUCCESS": "pass",
@@ -28,7 +28,7 @@ _CONCLUSION_BUCKETS: dict[str, CheckBucket] = {
     "STALE": "fail",
     "CANCELLED": "cancel",
 }
-_BUCKET_STATES: dict[CheckBucket, CheckResult] = {
+_BUCKET_STATES: dict[CheckBucket, CiCheckResult] = {
     "pass": "passing",
     "skipping": "passing",
     "fail": "failing",
@@ -41,17 +41,17 @@ def conclusion_bucket(result: object) -> CheckBucket:
     return _CONCLUSION_BUCKETS.get(result, "pending") if isinstance(result, str) else "pending"
 
 
-def bucket_state(bucket: CheckBucket, *, cancelled_is_failure: bool = True) -> CheckResult:
+def bucket_state(bucket: CheckBucket, *, cancelled_is_failure: bool = True) -> CiCheckResult:
     """Merge and author modes count cancellation as failure. Reviewer mode shows it separately."""
     state = _BUCKET_STATES[bucket]
     return "failing" if state == "cancelled" and cancelled_is_failure else state
 
 
-def conclusion_state(result: object, *, cancelled_is_failure: bool = True) -> CheckResult:
+def conclusion_state(result: object, *, cancelled_is_failure: bool = True) -> CiCheckResult:
     return bucket_state(conclusion_bucket(result), cancelled_is_failure=cancelled_is_failure)
 
 
-def rollup_check_state(row: Mapping[str, object], *, cancelled_is_failure: bool = True) -> CheckResult:
+def rollup_check_state(row: Mapping[str, object], *, cancelled_is_failure: bool = True) -> CiCheckResult:
     if row.get("status") not in (None, "COMPLETED"):
         return "pending"
     return conclusion_state(row.get("conclusion") or row.get("state"), cancelled_is_failure=cancelled_is_failure)
@@ -68,9 +68,9 @@ def pr_rollup(pr: JsonObject) -> JsonObject:
     return {} if rollup is None else object_value(rollup, "statusCheckRollup")
 
 
-def summarize_states(states: Iterable[CheckResult]) -> CheckState:
+def summarize_states(states: Iterable[CiCheckResult]) -> CheckState:
     seen = set(states)
-    precedence: tuple[CheckResult, ...] = ("failing", "pending", "cancelled", "passing")
+    precedence: tuple[CiCheckResult, ...] = ("failing", "pending", "cancelled", "passing")
     return next((state for state in precedence if state in seen), "none")
 
 

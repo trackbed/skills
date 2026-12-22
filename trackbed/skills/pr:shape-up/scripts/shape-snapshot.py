@@ -36,7 +36,7 @@ import review_process  # noqa: E402
 from json_values import JsonObject, as_object, as_str  # noqa: E402
 from pr_checks import (  # noqa: E402
     PR_URL_RE,
-    CheckResult,
+    CiCheckResult,
     bucket_state,
     conclusion_bucket,
     read_checks,
@@ -155,7 +155,7 @@ def base_state(base: str) -> BaseState:
 def checks_state() -> JsonObject:
     rows = read_checks(timeout=LOCAL_TIMEOUT, error=ShapeError)
     counts = {"pass": 0, "skipping": 0, "fail": 0, "cancel": 0, "pending": 0}
-    states: set[CheckResult] = set()
+    states: set[CiCheckResult] = set()
     failing: list[JsonObject] = []
     pending: list[JsonObject] = []
     for row in rows:

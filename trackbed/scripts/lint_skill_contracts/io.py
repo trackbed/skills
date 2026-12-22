@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path, PurePath
 from typing import cast
 
 from .registry_types import Registry
 
-JsonObject = dict[str, object]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from json_values import JsonObject as JsonObject  # noqa: E402
 
 
 def rel(path: Path, root: Path) -> str:
