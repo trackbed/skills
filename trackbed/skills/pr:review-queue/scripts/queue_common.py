@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from functools import partial
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import NamedTuple, TypedDict, cast
 
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
@@ -29,8 +29,6 @@ from pr_checks import (  # noqa: E402
     summarize_states,
 )
 
-Json = dict[str, Any]
-
 NETWORK_TIMEOUT = 120
 SLUG_PATTERN = r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"
 SLUG_RE = re.compile(SLUG_PATTERN)
@@ -45,10 +43,24 @@ class UsageError(Exception):
     """The invocation cannot run; exit 2."""
 
 
+class CheckNode(TypedDict, total=False):
+    """A head check: a CheckRun has a `name` and a `conclusion`, and a StatusContext a `context` and a `state`."""
+
+    name: str | None
+    context: str | None
+    status: str
+    conclusion: str | None
+    state: str
+    startedAt: str | None
+    createdAt: str | None
+    checkSuite: object
+
+
 gh_json = partial(review_process.gh_json, error=QueueError, timeout=NETWORK_TIMEOUT)
 
 
 def graphql(query: str, what: str, **fields: str | int) -> JsonObject:
+    """The response's `data` object; raise QueueError naming `what` when GitHub returns none."""
     argv = ["api", "graphql", "-f", f"query={query}"]
     for key, value in fields.items():
         argv += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
@@ -138,6 +150,7 @@ def current_repository() -> tuple[str | None, str]:
 
 
 def github_login() -> str:
+    """The signed-in user's login, or QueueError when gh cannot read it."""
     user = gh_json("api", "user", what="the GitHub login")
     if not isinstance(user, dict) or not isinstance(user.get("login"), str) or not user["login"]:
         raise QueueError("could not parse the GitHub login")
@@ -145,12 +158,13 @@ def github_login() -> str:
     return login
 
 
-def check_name(check: Json) -> str | None:
-    name: str | None = check.get("name")
+def check_name(check: CheckNode) -> str | None:
+    name = check.get("name")
     return name if name is not None else check.get("context")
 
 
-def workflow_run_id(check: JsonObject) -> int | None:
+def workflow_run_id(check: CheckNode) -> int | None:
+    """The check's Actions run ID, or None outside Actions; raise JsonShapeError for a malformed one."""
     suite = object_value(check.get("checkSuite") or {}, "checkSuite")
     run = object_value(suite.get("workflowRun") or {}, "workflowRun")
     run_id = run.get("databaseId")
@@ -159,14 +173,17 @@ def workflow_run_id(check: JsonObject) -> int | None:
     return run_id
 
 
-def read_rollup(pr: JsonObject, slug: str) -> JsonObject:
+def read_rollup(pr: Mapping[str, object], slug: str) -> JsonObject:
+    """The head commit's check rollup, or an empty object without checks."""
     try:
-        return pr_rollup(pr)
+        return pr_rollup(dict(pr))
     except JsonShapeError as error:
         raise QueueError(f"could not parse the check rollup of {slug}#{pr['number']}: {error}") from error
 
 
-def superseded_runs(pr: JsonObject, slug: str, warnings: list[str], *, reviewer: bool = False) -> set[int] | None:
+def superseded_runs(
+    pr: Mapping[str, object], slug: str, warnings: list[str], *, reviewer: bool = False
+) -> set[int] | None:
     """Return the older run IDs to discard, or None when no lookup succeeded."""
     if read_rollup(pr, slug).get("state") in (None, "SUCCESS"):
         return None
@@ -203,17 +220,23 @@ def superseded_runs(pr: JsonObject, slug: str, warnings: list[str], *, reviewer:
 
 
 class CiRollup(NamedTuple):
+    """The checks that count, by result.
+
+    `reported_failure` is GitHub's own aggregate, which can fail on a check beyond the first page. `superseded` counts
+    the discarded checks of replaced runs, and `unread` the checks beyond that page.
+    """
+
     state: CheckState
     reported_failure: bool
-    failing: list[JsonObject]
-    running: list[JsonObject]
-    cancelled: list[JsonObject]
+    failing: list[CheckNode]
+    running: list[CheckNode]
+    cancelled: list[CheckNode]
     superseded: int
     unread: int
 
 
 def read_ci(
-    node: JsonObject, slug: str, replaced: Collection[int], warnings: list[str], *, reviewer: bool = False
+    node: Mapping[str, object], slug: str, replaced: Collection[int], warnings: list[str], *, reviewer: bool = False
 ) -> CiRollup:
     """Classify the head checks after filtering superseded runs, then account for unread checks."""
     rollup = read_rollup(node, slug)
@@ -229,7 +252,7 @@ def read_ci(
             rows = list_value(raw_nodes, "contexts.nodes")
     except JsonShapeError as error:
         raise QueueError(f"could not parse the check rollup of {slug}#{node['number']}: {error}") from error
-    every = [check for check in rows if isinstance(check, dict)]
+    every = [cast(CheckNode, check) for check in rows if isinstance(check, dict)]
     # Reviewer snapshots count null page entries as read even though they have no check details.
     rows_read = len(rows) if reviewer else len(every)
     total = contexts.get("totalCount")
@@ -242,7 +265,7 @@ def read_ci(
         if total > warning_limit:
             warnings.append(f"only the first {warning_limit} of {total} checks read for {slug}#{node['number']}")
     state = rollup.get("state")
-    checks: dict[CiCheckResult, list[JsonObject]] = {"failing": [], "pending": [], "cancelled": [], "passing": []}
+    checks: dict[CiCheckResult, list[CheckNode]] = {"failing": [], "pending": [], "cancelled": [], "passing": []}
     for check in every:
         if replaced:
             try:

@@ -265,6 +265,9 @@
       "trackbed/skills/pr:review-queue/scripts/review-queue.py": [
         "trackbed/tests/pr-review-queue.bats"
       ],
+      "trackbed/skills/pr:review-queue/scripts/review_queries.py": [
+        "trackbed/tests/pr-review-queue.bats"
+      ],
       "trackbed/skills/pr:code-review/scripts/review-ledger.py": [
         "trackbed/tests/review-execution-guidance.bats"
       ],
