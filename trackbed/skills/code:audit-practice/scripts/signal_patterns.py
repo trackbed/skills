@@ -10,12 +10,13 @@ from __future__ import annotations
 import os
 import re
 
+from codex_events import COMMAND_TOOLS
 from transcripts import shell_segments
 
 EDIT_TOOLS = frozenset({"Edit", "MultiEdit", "NotebookEdit", "Write", "apply_patch"})
 EXPLORE_TOOLS = frozenset({"Glob", "Grep", "LS", "Read"})
 EXPLORE_PROGRAMS = frozenset("cat fd find grep head ls rg sed tail tree wc".split())
-SHELL_TOOLS = frozenset({"Bash", "exec_command", "local_shell", "shell"})
+SHELL_TOOLS = COMMAND_TOOLS | {"Bash"}
 SUBAGENT_TOOLS = frozenset({"Agent", "Task", "spawn_agent"})
 REVIEW_NAME = re.compile(r"(?<!resolve-)review(?!-reply)", re.IGNORECASE)
 ALIGNMENT_SKILL = re.compile(r"interview|grill|spec|issue-define|discovery|wayfinder|plan", re.IGNORECASE)
@@ -23,7 +24,6 @@ VERIFY_SKILL = re.compile(r"verify[:-]run|verification-before-completion|(?:^|[:
 
 COMMAND_NAME = re.compile(r"<command-name>\s*/?([^<\s]+)\s*</command-name>")
 INTERRUPT_PREFIX = "[Request interrupted by user"
-CODEX_INJECTED_PREFIXES = ("# AGENTS.md instructions for", "<environment_context>", "<user_instructions>")
 
 NUDGE_WORDS = frozenset(
     "ahead approve approved carry continue do for go going good great it k keep lgtm looks next nice ok okay on "
