@@ -1,9 +1,6 @@
 # Hook Helper Library
 
-This directory contains shared helpers used by hook scripts in
-`trackbed/hooks/`. Keep hook-specific policy in the hook script, or in the
-hook's module for hooks on the Python runtime; keep cross-hook parsing and
-toggle behavior here.
+This directory contains shared helpers used by hook scripts in `trackbed/hooks/`. Keep hook-specific policy in the hook script, or in the hook's module for hooks on the Python runtime; keep cross-hook parsing and toggle behavior here.
 
 ## Files
 
@@ -18,16 +15,15 @@ toggle behavior here.
 
 ### `command_safety/` module map
 
-Within this package, a module may import only modules listed earlier in the
-table. Keep `rm_rf.py` and `commit.py` independent of each other so that each
-mode can load and run on its own.
+Within this package, a module may import only modules listed earlier in the table. Keep `rm_rf.py` and `commit.py` independent of each other so that each mode can load and run on its own.
 
 | Module | Responsibility |
 | --- | --- |
 | `__init__.py` | Import-free package marker that lets each hook load its parser mode independently. |
 | `structs.py` | `_StructValue`, the `__slots__` value-object base the result types share instead of `dataclasses`. |
-| `syntax.py` | Shell syntax primitives: quoting and ANSI-C decoding, command-substitution readers, token normalization (splitting shlex-joined operators such as `);` and rejoining redirections such as `2>&1`), redirection and heredoc-prefix helpers, basename and assignment helpers, and the shared shell keyword/executable/option sets. Imports nothing else in the package. |
-| `heredoc.py` | `HeredocScanner`: finds the `<<` operators that open a heredoc body. It carries quote, `$(...)`, backtick, `$'...'`, and arithmetic context across command lines, ignores `<<` in comments, and reports where the owning command's text starts on the operator's line and whether that command began on an earlier line. Imports nothing else in the package. |
+| `quoting.py` | The one place that decides what a quote, escape, `$'...'`, parenthesis, or `case` pattern covers. Every function that walks raw shell text advances with `read_shell_unit()`, and `CommandStructure` finds the `)` that closes a `$(...)`. Imports nothing else in the package. |
+| `syntax.py` | Shell syntax primitives: ANSI-C decoding, command-substitution readers, token normalization (splitting shlex-joined operators such as `);` and rejoining redirections such as `2>&1`), redirection and heredoc-prefix helpers, basename and assignment helpers, and the shared shell keyword/executable/option sets. Imports only `quoting.py`. |
+| `heredoc.py` | `HeredocScanner`: finds the `<<` operators that open a heredoc body. It carries quote, `$(...)`, backtick, `$'...'`, and arithmetic context across command lines, ignores `<<` in comments, and reports where the owning command's text starts on the operator's line and whether that command began on an earlier line. Imports only `quoting.py` and `syntax.py`. |
 | `vocabulary.py` | Shared command-substitution placeholders and the options consumed by `xargs` (for `rm-rf`) and `git` (for `commit-contexts`). |
 | `prefix.py` | `normalize_command_prefix()` and one handler per execution wrapper (`env`, `sudo`, `nice`, `timeout`, `time`, `nohup`, `exec`, `command`/`builtin`). Reports what actually runs; applies no policy. |
 | `lexer.py` | Heredoc stripping, newline folding, tokenization, segment splitting, and command-substitution placeholders. Uses `prefix.py` to decide whether a heredoc body is executable. |
@@ -36,17 +32,9 @@ mode can load and run on its own.
 
 ## Python hook runtime
 
-The hook launchers start `run_hook.py` with their toggle name. The runtime checks the
-toggle before importing the handler and drains ignored inputs in chunks. An
-enabled safety hook allows silently or blocks with a diagnostic and exit 2.
-Informational hooks print a JSON response and return `{}` with exit 0 on error.
-Hook registrations in `hooks.json` name the `.sh` launchers.
+The hook launchers start `run_hook.py` with their toggle name. The runtime checks the toggle before importing the handler and drains ignored inputs in chunks. An enabled safety hook allows silently or blocks with a diagnostic and exit 2. Informational hooks print a JSON response and return `{}` with exit 0 on error. Hook registrations in `hooks.json` name the `.sh` launchers.
 
-The runtime must run on Python 3.8: `make -C trackbed
-test-python38-compatibility` runs its tests there, and Ruff's formatter, which
-targets a newer Python, can emit syntax such as parenthesized `with` blocks that
-3.8 cannot parse. Startup imports only `os` and `sys`; import heavier modules
-where a hook first needs them, because two of these hooks run on every prompt.
+The runtime must run on Python 3.8: `make -C trackbed test-python38-compatibility` runs its tests there, and Ruff's formatter, which targets a newer Python, can emit syntax such as parenthesized `with` blocks that 3.8 cannot parse. Startup imports only `os` and `sys`; import heavier modules where a hook first needs them, because two of these hooks run on every prompt.
 
 | Module | Responsibility |
 | --- | --- |
@@ -63,30 +51,22 @@ where a hook first needs them, because two of these hooks run on every prompt.
 | `skill_usage_stats.py` | The `skill-usage-stats` hook: passes the payload to [`scripts/skill-usage.js`](../../scripts/skill-usage.js) `record` and keeps a bounded diagnostic log when the recorder cannot run. |
 | `conductor_slash_command.py` | The `conductor-slash-command` hook: skips Node unless `/trackbed:` follows a `</system_instruction>` marker, then passes the payload to `conductor-slash-command.js`. |
 
-To move another hook onto the runtime, add its module and an entry in
-`cli.HOOK_MODULES` for informational hooks or `cli.SAFETY_HOOKS` for command safety. Use the matching launcher and response contract. A safety entry that sets its third field receives the payload's `cwd` as a third `check` argument.
+To move another hook onto the runtime, add its module and an entry in `cli.HOOK_MODULES` for informational hooks or `cli.SAFETY_HOOKS` for command safety. Use the matching launcher and response contract. A safety entry that sets its third field receives the payload's `cwd` as a third `check` argument.
 
 ## Git command parser mode contracts
 
-The runtime extracts `.tool_input.command` and passes it to the hook handler.
-Each handler calls its parser function directly and applies its result.
+The runtime extracts `.tool_input.command` and passes it to the hook handler. Each handler calls its parser function directly and applies its result.
 
 | Parser function and caller | Accepted command shapes | Return value | Nested parsing | Failure posture |
 | --- | --- | --- | --- | --- |
 | `commit_contexts()` — [`confirm-review-responses.sh`](../confirm-review-responses.sh) | Command lists containing `git commit`, including normalized wrappers, repository-selection options and environment, inline shell commands, command substitutions, and index/worktree/pathspec selection forms. | An ordered list of commit contexts. An empty list indicates that the parser found no commits. See the field contract below. | Follows inline shell commands and command substitutions through depth 4 while carrying replayable repository state. | Parse ambiguity returns `[{"parse_error": "<reason>"}]`. Unsupported commit selection or dynamic repository selection adds `selection_error` to the context. The hook blocks on either error, malformed fields, a string carrying a NUL byte, or replay failure. |
 | `deletion_reason()` — [`block-rm-rf.sh`](../block-rm-rf.sh) | Command lists containing recursive-and-forced `rm`, `find -delete`, `find -exec`/`-execdir`, `xargs`, `shred`, or `unlink`, including normalized wrappers, inline shell commands, `eval`, shell functions, executable heredocs, and command/process substitutions. | `None` to allow, or a nonempty blocking reason. | Inspects supported destructive shapes through depth 5. If another nested command would require analysis beyond that bound, the parser blocks instead of classifying its contents. | Tokenization, prefix-normalization, or Python recursion failure returns an explicit parse-ambiguity block reason. Analysis-depth exhaustion retains the generic `rm -rf` block reason. Commands with no recognized destructive shape pass only when analysis completes within the bound. |
 
-All modes bound recursive `env -S`/`--split-string` expansion to 64 expansions
-and 100,000 characters of expanded payload. Exceeding either bound is a parse
-failure and therefore blocks in every mode. The hooks also block on malformed
-metadata, missing Python, parser exceptions, or invalid parser results.
-An absent or empty command is allowed before parser invocation.
+All modes bound recursive `env -S`/`--split-string` expansion to 64 expansions and 100,000 characters of expanded payload. Exceeding either bound is a parse failure and therefore blocks in every mode. The hooks also block on malformed metadata, missing Python, parser exceptions, or invalid parser results. An absent or empty command is allowed before parser invocation.
 
 ### Commit-context fields
 
-[`CommitContext`](command_safety/commit.py) and `parse_commit_selection()` own
-the parser schema. The review-response handler validates every field before
-replaying the selection:
+[`CommitContext`](command_safety/commit.py) and `parse_commit_selection()` own the parser schema. The review-response handler validates every field before replaying the selection:
 
 | Field | Contract |
 | --- | --- |
@@ -102,29 +82,14 @@ replaying the selection:
 
 ## Boundary Rules
 
-- Every hook must check the toggle state before doing real work: Bash hook
-  scripts source `check-enabled.sh` and call `exit_if_hook_disabled`, and
-  hooks on the Python runtime get the check from `hook_runtime/cli.py`. Keep
-  `core.py` and the Bash helpers resolving the same paths. This is the "every
-  hook supports toggling" decision; see
-  [docs/decisions/README.md](../../docs/decisions/README.md).
-- Helpers must fail open only where the hook policy already treats missing or
-  malformed local state as non-blocking.
-- Parser changes need regression tests for the hook that consumes the parser,
-  not just direct helper tests.
-- Do not add repository-specific workflow policy here. For example, deciding
-  which review artifacts must be excluded belongs in
-  `hook_runtime/confirm_review_responses.py` and `confirm-review-artifacts.txt`.
+- Every hook must check the toggle state before doing real work: Bash hook scripts source `check-enabled.sh` and call `exit_if_hook_disabled`, and hooks on the Python runtime get the check from `hook_runtime/cli.py`. Keep `core.py` and the Bash helpers resolving the same paths. This is the "every hook supports toggling" decision; see [docs/decisions/README.md](../../docs/decisions/README.md).
+- Helpers must fail open only where the hook policy already treats missing or malformed local state as non-blocking.
+- Parser changes need regression tests for the hook that consumes the parser, not just direct helper tests.
+- Do not add repository-specific workflow policy here. For example, deciding which review artifacts must be excluded belongs in `hook_runtime/confirm_review_responses.py` and `confirm-review-artifacts.txt`.
 
 ## Verification
 
-Representative wrapper cases for the `commit-contexts` consumer live in
-[`git-command-parser-cases.json`](../../tests/fixtures/git-command-parser-cases.json).
-The direct parser cases live in
-[`test_git_command_parser.py`](../../tests/python/test_git_command_parser.py):
-`GitCommitContextsTest` covers `commit_contexts()`, while
-`DeletionReasonTest` covers `deletion_reason()`. The consuming-hook suites add policy
-fixtures for each mode:
+Representative wrapper cases for the `commit-contexts` consumer live in [`git-command-parser-cases.json`](../../tests/fixtures/git-command-parser-cases.json). The direct parser cases live in [`test_git_command_parser.py`](../../tests/python/test_git_command_parser.py): `GitCommitContextsTest` covers `commit_contexts()`, while `DeletionReasonTest` covers `deletion_reason()`. The consuming-hook suites add policy fixtures for each mode:
 
 | Mode | Representative consuming fixtures |
 | --- | --- |
@@ -137,25 +102,21 @@ Run the helper toggle tests after changing `check-enabled.sh`:
 bats trackbed/tests/check-enabled.bats
 ```
 
-After changing the Python hook runtime, run its tests, which also compare its
-path lookup and enabled check with the Bash helpers, and the suites of the
-hooks it runs:
+After changing the Python hook runtime, run its tests, which also compare its path lookup and enabled check with the Bash helpers, and the suites of the hooks it runs:
 
 ```bash
 make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_hook_runtime.py
 bats trackbed/tests/auto-format.bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
 ```
 
-For parser or safety-hook contract changes, run the parser
-suite and both consumers:
+For parser or safety-hook contract changes, run the parser suite and both consumers:
 
 ```bash
 make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_git_command_parser.py
 bats trackbed/tests/confirm-review-responses.bats trackbed/tests/block-rm-rf.bats
 ```
 
-For the `rm-rf` analysis-bound contract specifically, run its direct and
-consuming-hook suites:
+For the `rm-rf` analysis-bound contract specifically, run its direct and consuming-hook suites:
 
 ```bash
 make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_git_command_parser.py

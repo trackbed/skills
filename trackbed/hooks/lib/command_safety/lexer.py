@@ -17,6 +17,7 @@ from typing import Optional, cast
 
 from .heredoc import HeredocScanner, PendingHeredoc
 from .prefix import normalize_command_prefix
+from .quoting import expands, read_shell_unit
 from .syntax import (
     CONTROL_TOKENS,
     NON_KEYWORD_TIME_SENTINEL,
@@ -32,9 +33,13 @@ from .syntax import (
     read_backtick_substitution,
     read_dollar_substitution,
     strip_shell_comments,
+    unescape_backtick_body,
 )
 from .vocabulary import command_substitution_placeholder
 from .vocabulary import extract_placeholder_indexes as extract_placeholder_indexes
+
+# Characters that end a word once redirections stay attached to it.
+_WORD_BOUNDARIES = frozenset(" \t\r\n()|&;")
 
 
 def _heredoc_feeds_shell_stdin(command_prefix: str) -> bool:
@@ -59,7 +64,13 @@ def strip_heredoc_bodies(command: str) -> tuple[str, list[str]]:
     stripped_lines: list[str] = []
     pending_heredocs: list[PendingHeredoc] = []
     extracted: list[str] = []
+    # Bodies that the shell still expands, joined per heredoc because a `$(...)` can span body lines.
+    body: list[str] = []
     scanner = HeredocScanner()
+
+    def finish_body() -> None:
+        extracted.extend(_extract_body_substitutions("".join(body)))
+        body.clear()
 
     for line in lines:
         if pending_heredocs:
@@ -72,11 +83,13 @@ def strip_heredoc_bodies(command: str) -> tuple[str, list[str]]:
             if compare == current["delimiter"]:
                 stripped_lines.append(line)
                 pending_heredocs.pop(0)
+                finish_body()
                 continue
             if current["in_substitution"] and compare.startswith(current["delimiter"] + ")"):
                 # bash also ends a heredoc inside `$(...)` at `<delimiter>)` and parses the rest of that line as
                 # command text; no pending heredoc can receive a body after its substitution closed.
                 pending_heredocs.clear()
+                finish_body()
                 stripped_lines.append(line)
                 _queue_heredocs(scanner, line, pending_heredocs)
                 continue
@@ -87,22 +100,25 @@ def strip_heredoc_bodies(command: str) -> tuple[str, list[str]]:
             else:
                 stripped_lines.append("")
             if not current["quoted"] and not current["keep_body"]:
-                # Unquoted heredoc bodies still expand $(...) and `...`.
-                body_line = line[:-1] if line.endswith("\n") else line
-                extracted.extend(_extract_body_substitutions(body_line))
+                body.append(line)
             continue
 
         stripped_lines.append(line)
         _queue_heredocs(scanner, line, pending_heredocs)
 
+    finish_body()
+    if scanner.ambiguous and "<<" in command:
+        raise ValueError("Cannot place heredocs around an escaped multi-line backtick substitution.")
     return "".join(stripped_lines), extracted
 
 
 def _queue_heredocs(scanner: HeredocScanner, line: str, pending_heredocs: list[PendingHeredoc]) -> None:
     for heredoc in scanner.scan(line):
         # A command that began on an earlier line has its executable out of view; analyze the body as commands.
-        keep_body = heredoc["owner_started_earlier"] or _heredoc_feeds_shell_stdin(
-            line[heredoc["command_start"] : heredoc["start"]]
+        keep_body = (
+            heredoc["in_backtick"]
+            or heredoc["owner_started_earlier"]
+            or _heredoc_feeds_shell_stdin(line[heredoc["command_start"] : heredoc["start"]])
         )
         pending_heredocs.append(cast(PendingHeredoc, {**heredoc, "keep_body": keep_body}))
 
@@ -112,53 +128,17 @@ def normalize_newlines(command: str) -> str:
     command, _ = strip_heredoc_bodies(command)
     command = strip_shell_comments(command)
     normalized: list[str] = []
-    in_single = False
-    in_double = False
-    escaped = False
+    quote: Optional[str] = None
     idx = 0
 
     while idx < len(command):
-        char = command[idx]
-        if char in ("\n", "\r") and not in_single and not in_double:
-            if escaped:
-                if normalized and normalized[-1] == "\\":
-                    normalized.pop()
-                escaped = False
-                idx += 1
-                continue
+        end, next_quote = read_shell_unit(command, idx, quote)
+        unit = command[idx:end]
+        if quote is None and unit in {"\n", "\r"}:
             normalized.append(";")
-            escaped = False
-            idx += 1
-            continue
-
-        if char in ("\n", "\r") and escaped:
-            if normalized and normalized[-1] == "\\":
-                normalized.pop()
-            escaped = False
-            idx += 1
-            continue
-
-        normalized.append(char)
-
-        if escaped:
-            escaped = False
-            idx += 1
-            continue
-
-        if char == "\\" and not in_single:
-            escaped = True
-            idx += 1
-            continue
-
-        if char == "'" and not in_double:
-            in_single = not in_single
-            idx += 1
-            continue
-
-        if char == '"' and not in_single:
-            in_double = not in_double
-
-        idx += 1
+        elif unit not in {"\\\n", "\\\r"}:
+            normalized.append(unit)
+        idx, quote = end, next_quote
 
     return "".join(normalized)
 
@@ -178,64 +158,18 @@ def _replace_nonkeyword_time_word(raw_word: str) -> str:
 def _mark_nonkeyword_time_words(command: str) -> str:
     """Mark shell words that evaluate to `time` but cannot be the keyword."""
     marked: list[str] = []
-    chunk_start = 0
-    word_start: Optional[int] = None
+    word_start = 0
     quote: Optional[str] = None
-    escaped = False
     idx = 0
 
     while idx < len(command):
-        char = command[idx]
-        is_boundary = char in " \t\r\n()|&;"
+        end, next_quote = read_shell_unit(command, idx, quote)
+        if quote is None and command[idx] in _WORD_BOUNDARIES:
+            marked.extend((_replace_nonkeyword_time_word(command[word_start:idx]), command[idx]))
+            word_start = end
+        idx, quote = end, next_quote
 
-        if word_start is None:
-            if is_boundary:
-                idx += 1
-                continue
-            word_start = idx
-
-        if escaped:
-            escaped = False
-            idx += 1
-            continue
-
-        if quote is not None:
-            if char == quote:
-                quote = None
-            elif quote == '"' and char == "\\":
-                escaped = True
-            idx += 1
-            continue
-
-        if char == "\\":
-            escaped = True
-            idx += 1
-            continue
-
-        if char in {"'", '"'}:
-            quote = char
-            idx += 1
-            continue
-
-        if is_boundary:
-            raw_word = command[word_start:idx]
-            replacement = _replace_nonkeyword_time_word(raw_word)
-            if replacement != raw_word:
-                marked.extend((command[chunk_start:word_start], replacement))
-                chunk_start = idx
-            word_start = None
-            continue
-
-        idx += 1
-
-    if word_start is not None:
-        raw_word = command[word_start:]
-        replacement = _replace_nonkeyword_time_word(raw_word)
-        if replacement != raw_word:
-            marked.extend((command[chunk_start:word_start], replacement))
-            chunk_start = len(command)
-
-    marked.append(command[chunk_start:])
+    marked.append(_replace_nonkeyword_time_word(command[word_start:]))
     return "".join(marked)
 
 
@@ -277,51 +211,21 @@ def replace_command_substitutions(command: str) -> tuple[str, list[str]]:
     # bodies - they're still executed by the shell and need inspection.
     substitutions = list(heredoc_body_substitutions)
     result: list[str] = []
+    quote: Optional[str] = None
     idx = 0
-    in_single = False
-    in_double = False
-    escaped = False
 
     while idx < len(command):
-        char = command[idx]
-
-        if escaped:
-            result.append(char)
-            escaped = False
-            idx += 1
-            continue
-
-        if char == "\\" and not in_single:
-            result.append(char)
-            escaped = True
-            idx += 1
-            continue
-
-        if char == "'" and not in_double:
-            in_single = not in_single
-            result.append(char)
-            idx += 1
-            continue
-
-        if char == '"' and not in_single:
-            in_double = not in_double
-            result.append(char)
-            idx += 1
-            continue
-
-        if not in_single and command.startswith("$" + "(", idx):
+        if expands(quote) and command.startswith("$(", idx):
             inner, idx = read_dollar_substitution(command, idx)
-            substitutions.append(inner)
-            result.append(command_substitution_placeholder(len(substitutions) - 1))
-            continue
-
-        if not in_single and char == chr(96):
+        elif expands(quote) and command[idx] == "`":
             inner, idx = read_backtick_substitution(command, idx)
-            substitutions.append(inner)
-            result.append(command_substitution_placeholder(len(substitutions) - 1))
+            inner = unescape_backtick_body(inner, quote)
+        else:
+            end, quote = read_shell_unit(command, idx, quote)
+            result.append(command[idx:end])
+            idx = end
             continue
-
-        result.append(char)
-        idx += 1
+        substitutions.append(inner)
+        result.append(command_substitution_placeholder(len(substitutions) - 1))
 
     return "".join(result), substitutions
