@@ -55,12 +55,28 @@ export function createRunQueue(task, settleMs = SETTLE_MS) {
 }
 
 /**
+ * Wrap `task` so a call waits for every earlier call to finish.
+ * @template T
+ * @param {() => Promise<T>} task
+ * @returns {() => Promise<T>}
+ */
+export function serialize(task) {
+  /** @type {Promise<unknown>} */
+  let last = Promise.resolve();
+  return () => {
+    const next = last.then(task, task);
+    last = next;
+    return next;
+  };
+}
+
+/**
  * Run the sync in its own process, so it uses the current `config.mjs` and an
  * error in a half-finished edit cannot stop the dev server. The sync prints
  * its own errors.
  * @returns {Promise<boolean>} whether the sync succeeded
  */
-function runSync() {
+function startSync() {
   return new Promise((resolve) => {
     spawn(
       process.execPath,
@@ -75,6 +91,13 @@ function runSync() {
       .on("close", (code) => resolve(code === 0));
   });
 }
+
+/**
+ * A server restart creates a new run queue while the old one may still have a
+ * sync running or due. Node keeps this module loaded across restarts, so all
+ * queues share this function and two syncs never write at the same time.
+ */
+const runSync = serialize(startSync);
 
 /**
  * Sync again whenever a source changes while `astro dev` runs. Astro reloads

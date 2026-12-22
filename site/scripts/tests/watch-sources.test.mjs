@@ -4,7 +4,11 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { WATCHED_SOURCES } from "../lib/config.mjs";
-import { createRunQueue, isWatchedSource } from "../lib/watch-sources.mjs";
+import {
+  createRunQueue,
+  isWatchedSource,
+  serialize,
+} from "../lib/watch-sources.mjs";
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -51,4 +55,50 @@ test("runs once per burst, and again for a request during a run", async () => {
   firstRun.resolve();
   await started[1].promise;
   assert.equal(runs, 2);
+});
+
+test("queues from before and after a restart never sync at the same time", async () => {
+  let runs = 0;
+  let active = 0;
+  /** @type {PromiseWithResolvers<void>[]} */
+  const started = [Promise.withResolvers(), Promise.withResolvers()];
+  /** @type {PromiseWithResolvers<void>} */
+  const firstRun = Promise.withResolvers();
+  const sync = serialize(async () => {
+    runs += 1;
+    active += 1;
+    assert.equal(active, 1);
+    started[runs - 1].resolve();
+    if (runs === 1) await firstRun.promise;
+    active -= 1;
+  });
+  /** @type {PromiseWithResolvers<void>} */
+  const secondRequested = Promise.withResolvers();
+  const beforeRestart = createRunQueue(sync, 1);
+  const afterRestart = createRunQueue(() => {
+    const run = sync();
+    secondRequested.resolve();
+    return run;
+  }, 1);
+
+  beforeRestart();
+  await started[0].promise;
+  afterRestart();
+  await secondRequested.promise;
+  assert.equal(runs, 1);
+  firstRun.resolve();
+  await started[1].promise;
+  assert.equal(runs, 2);
+});
+
+test("a failed run does not block the next one", async () => {
+  let runs = 0;
+  const run = serialize(async () => {
+    runs += 1;
+    if (runs === 1) throw new Error("failed");
+    return runs;
+  });
+
+  await assert.rejects(run(), /failed/);
+  assert.equal(await run(), 2);
 });
