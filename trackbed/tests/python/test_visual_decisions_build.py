@@ -798,6 +798,10 @@ window.addEventListener("load", () => {
   const page = frame.contentDocument;
   const seen = [];
   frame.contentWindow.addEventListener("error", () => seen.push("error raised"));
+  // A real download would save a file to the tester's own download folder.
+  frame.contentWindow.HTMLAnchorElement.prototype.click = function () {
+    seen.push(`offered ${this.download}`);
+  };
   page.querySelector("[data-choice]").click();
   // Without this element the page can no longer show the record.
   page.querySelector("[data-review-count]").remove();
@@ -811,10 +815,14 @@ window.addEventListener("load", () => {
 </script>
 """
         rendered = render(self, f'<iframe srcdoc="{escape(self.built(content()))}"></iframe>{checks}')
-        *raised, status, message = re.findall(r"<li>(.*?)</li>", rendered)
+        *events, status, message = re.findall(r"<li>(.*?)</li>", rendered)
         self.assertRegex(status, r"^Saved in this browser at ")
-        self.assertEqual(raised, ["error raised"])
-        self.assertRegex(message, r"^Downloading your choices and notes", "the reader can still take the choices along")
+        self.assertEqual(
+            events,
+            ["error raised", "offered test-doc-choices.json"],
+            "the reader can still take the choices along",
+        )
+        self.assertRegex(message, r"^Downloading your choices and notes")
 
 
 class CommandTests(BuilderCase):
