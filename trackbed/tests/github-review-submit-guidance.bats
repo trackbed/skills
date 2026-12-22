@@ -452,10 +452,10 @@ PY
   local skill="$PLUGIN_ROOT/skills/pr:github-review/SKILL.md"
   assert_required_text "$skill" 'SAVE_PREPARED="${CLAUDE_PLUGIN_ROOT}/skills/pr:github-review/scripts/save-prepared-review.py"'
   assert_text_order "$skill" '**Ordering gate:**' '**Save it for the review queue.**'
-  assert_required_text "$skill" 'after every Step 12 refresh of it, follow Section 5 of `references/draft-review.md`'
+  assert_concepts "$skill" "Step 11" "after every Step 12 refresh" "Section 5" "references/draft-review.md"
   assert_required_text "$DRAFT_REFERENCE" '| python3 "$SAVE_PREPARED" --root "$ORIG_ROOT" --report "$REPORT_PATH"'
-  assert_required_text "$DRAFT_REFERENCE" 'never run it after a submission attempt'
-  assert_required_text "$DRAFT_REFERENCE" 'DRAFT_REVIEW_STATUS="not created — this review was already posted"'
+  assert_concepts "$DRAFT_REFERENCE" "Save the review" "never run it after" "submission attempt"
+  assert_concepts "$DRAFT_REFERENCE" "Fail closed" "DRAFT_REVIEW_STATUS=" "not created" "already posted"
 }
 
 @test "github review writes to GitHub from one script, and only through the disclosing route" {

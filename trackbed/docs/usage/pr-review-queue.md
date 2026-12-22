@@ -65,11 +65,9 @@ Find Pull Requests waiting for your review. The default view lists personal requ
 - Finished items in a separate "No longer waiting on you" table.
 - Notes where the table needs them, such as a failing check that looks like a flake, and a suggested order for working through the queue.
 - In Conductor, an offer to start reviews for the Pull Requests that have no workspace, look ready, and have no pending review of yours. After you answer yes and name which, each one gets its own new workspace that runs `trackbed:pr:github-review` on it. Those reviews only report: they post nothing to GitHub until you confirm, in their own workspace or in the queue chat.
-- An offer to post the reviews that have finished. See [Post finished reviews](#post-finished-reviews).
+- An offer to post the reviews that have finished. See "Post finished reviews" below.
 
-### Post finished reviews
-
-Run the queue again once reviews have finished. It shows each one's verdict, number of comments, and review text, with a link to its report. Then reply with the ones to post:
+**Post finished reviews.** Run the queue again once reviews have finished. It shows each one's verdict, number of comments, and review text, with a link to its report. Then reply with the ones to post:
 
 ```text
 post all as comments
