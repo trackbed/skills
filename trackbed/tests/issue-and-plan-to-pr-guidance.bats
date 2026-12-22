@@ -3,23 +3,23 @@
 load 'test_helper/common'
 
 @test "Linear work requires a recommendation or a validated issue parent, not plan delegation" {
-    cd "$BATS_TEST_DIRNAME/../skills"
-    assert_required_text code:work-from-plan/SKILL.md 'Stop without invoking the child, switching branches, or making writes'
-    assert_required_text code:work-from-plan/SKILL.md 'any route other than `direct` ends this run'
-    assert_required_text code:work-from-plan/references/routing.md 'Ignore citations that only describe dependencies'
-    assert_required_text linear:issue-implement/SKILL.md 'Invoke automatically only as the exact child of `trackbed:linear:issue-to-pr`'
-    for flags in '--set-in-progress' '--resume-current-branch'; do
-        assert_required_text linear:issue-to-pr/SKILL.md "{issue-id} --auto $flags"
-        assert_required_text linear:issue-implement/SKILL.md "{issue-id} --auto $flags"
-    done
+  cd "$BATS_TEST_DIRNAME/../skills"
+  assert_required_text code:work-from-plan/SKILL.md 'Stop without invoking the child, switching branches, or making writes'
+  assert_required_text code:work-from-plan/SKILL.md 'any route other than `direct` ends this run'
+  assert_required_text code:work-from-plan/references/routing.md 'Ignore citations that only describe dependencies'
+  assert_required_text linear:issue-implement/SKILL.md 'Invoke automatically only as the exact child of `trackbed:linear:issue-to-pr`'
+  for flags in '--set-in-progress' '--resume-current-branch'; do
+    assert_required_text linear:issue-to-pr/SKILL.md "{issue-id} --auto $flags"
+    assert_required_text linear:issue-implement/SKILL.md "{issue-id} --auto $flags"
+  done
 }
 
 @test "generated plan-to-PR enforces dependency drift scope and artifact isolation" {
-	local skill="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/SKILL.md"
-	assert_required_text "$skill" 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py"'
-	assert_required_text "$skill" 'Rerun `${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py` against `{active-plan}` with the same flags.'
+  local skill="$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/SKILL.md"
+  assert_required_text "$skill" 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py"'
+  assert_required_text "$skill" 'Rerun `${CLAUDE_PLUGIN_ROOT}/scripts/plan_archive.py` against `{active-plan}` with the same flags.'
 
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
 	    skill="skills/code:plan-to-pr/SKILL.md"
@@ -306,7 +306,10 @@ load 'test_helper/common'
     [ "$implement_line" -lt "$complete_line" ]
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "plan-to-PR orders archive writes for claim rollback and completion" {
@@ -336,7 +339,7 @@ load 'test_helper/common'
 }
 
 @test "breakdown findings loads intake and generation detail at the owning phases" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		skill="skills/code:breakdown-findings/SKILL.md"
@@ -416,11 +419,14 @@ load 'test_helper/common'
 		! grep -qF "Before writing each final plan" "$generation" || false
 	'
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "plan-to-PR completion workflow preserves ordered bounded review and shipping proof" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/code:plan-to-pr/SKILL.md"
@@ -491,27 +497,34 @@ load 'test_helper/common'
     [ "$scope_validation_line" -lt "$early_recovery_line" ]
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 
-	run python3 \
-		"$BATS_TEST_DIRNAME/test_helper/guidance_contracts.py" \
-		review-gate-order \
-		"$BATS_TEST_DIRNAME/../skills/pr:review-convergence/references/review-convergence.md"
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  run python3 \
+    "$BATS_TEST_DIRNAME/test_helper/guidance_contracts.py" \
+    review-gate-order \
+    "$BATS_TEST_DIRNAME/../skills/pr:review-convergence/references/review-convergence.md"
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
-
 
 @test "standalone plan refresh guidance preserves approval and provenance" {
-	run python3 \
-		"$BATS_TEST_DIRNAME/test_helper/guidance_contracts.py" \
-		standalone-refresh-guidance \
-		"$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/references/attachment-input.md"
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  run python3 \
+    "$BATS_TEST_DIRNAME/test_helper/guidance_contracts.py" \
+    standalone-refresh-guidance \
+    "$BATS_TEST_DIRNAME/../skills/code:plan-to-pr/references/attachment-input.md"
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
-
 @test "plan shipping binds every shared contract hook" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     parent="skills/code:plan-to-pr/SKILL.md"
@@ -533,11 +546,14 @@ load 'test_helper/common'
     grep -qF -- "- \`{validation-extra-args}\`: the same \`--scope-plan {validated-scope-plan}\`" "$shipping"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "current and legacy review archives are registered without deleting plan handoff state" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     cleanup_paths=$(jq -er ".artifacts[] | select(.cleanup != null) | .path" shared/workflow-artifacts/references/workflow-artifacts.json)
@@ -555,11 +571,11 @@ load 'test_helper/common'
     ! grep -qxF ".context/code-plan-to-pr/" <<<"$cleanup_paths" || false
   '
 
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "active routing retires local SIW implementation in favor of Linear transfer" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/code:work-from-plan/SKILL.md"
@@ -581,11 +597,14 @@ load 'test_helper/common'
 	    ! grep -qF "kramme:siw:issue-implement" "$triage" || false
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "bug triage owns its RED-GREEN plan without a standalone TDD skill" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     triage="skills/debug:triage-to-issue/SKILL.md"
@@ -599,11 +618,14 @@ load 'test_helper/common'
     ! grep -qF "kramme:test:tdd" "$triage" || false
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "siw init keeps every authoritative linked source in the transfer gate" {
-	run bash -c '
+  run bash -c '
 	    set -e
 	    cd "'"$BATS_TEST_DIRNAME"'/.."
 	    skill="skills/siw:init/SKILL.md"
@@ -617,11 +639,14 @@ load 'test_helper/common'
 	    grep -qF "only after transfer verifies the disposition of each of these sources" "$report"
 	  '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "resolve-audit auto-detects current reports but accepts legacy implementation reports explicitly" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/siw:resolve-audit/SKILL.md"
@@ -636,11 +661,14 @@ load 'test_helper/common'
     ! grep -qF "Implementation audit (Recommended when available)" "$skill" || false
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "reconcile infers DONE only from a proven merged plan branch" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     reconcile="skills/code:breakdown-findings/references/reconcile-workflow.md"
@@ -671,17 +699,20 @@ load 'test_helper/common'
     grep -qF "Generation and reconcile never infer or assign it from source changes alone" "$index_template"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "reconcile reads the review reply plan from .context in a Conductor workspace" {
-	load 'test_helper/common'
-	assert_required_text "$BATS_TEST_DIRNAME/../skills/code:breakdown-findings/references/reconcile-workflow.md" \
-		'`GITHUB_REVIEW_REPLY_PLAN.md` (at the root or under `.context/`)'
+  load 'test_helper/common'
+  assert_required_text "$BATS_TEST_DIRNAME/../skills/code:breakdown-findings/references/reconcile-workflow.md" \
+    '`GITHUB_REVIEW_REPLY_PLAN.md` (at the root or under `.context/`)'
 }
 
 @test "reconcile proposes retiring a plan that other work already fixed, only with confirmation" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/code:breakdown-findings/SKILL.md"
@@ -716,7 +747,10 @@ load 'test_helper/common'
     grep -qF "id: shadcn-improve-closing-the-loop" "$sources"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "reconcile requires an explicit reopen for terminal plans in auto mode" {
@@ -727,7 +761,7 @@ load 'test_helper/common'
   assert_required_text "$breakdown/assets/index-template.md" "$reopen_rule"
   assert_required_text "$breakdown/references/reconcile-workflow.md" "$reopen_rule"
   assert_required_text "$breakdown/references/reconcile-workflow.md" 'Apply the terminal reopening rule in **Apply the status lifecycle** even with `--auto`.'
-	assert_required_text "$breakdown/references/reconcile-workflow.md" 'repeat the final starting-hash and status checks under it before replacing any file.'
+  assert_required_text "$breakdown/references/reconcile-workflow.md" 'repeat the final starting-hash and status checks under it before replacing any file.'
 }
 
 @test "archive write guidance rechecks siblings and makes an interrupted reopen distinct from completion" {
@@ -749,7 +783,7 @@ load 'test_helper/common'
 }
 
 @test "breakdown plans pin current behavior before restructuring untested code" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     requirements="skills/code:breakdown-findings/references/plan-content-requirements.md"
@@ -761,11 +795,14 @@ load 'test_helper/common'
     grep -qF "A plan that restructures code without changing its behavior, where no existing test exercises that code, starts with a step that adds tests pinning the current behavior" "$rubric"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "plan-to-PR invokes its guarded work-from-plan child with only the archived plan" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     parent="skills/code:plan-to-pr/SKILL.md"
@@ -785,11 +822,14 @@ load 'test_helper/common'
     grep -qF "is model-invocable only as the implementation delegate of \`trackbed:code:plan-to-pr\`" "$adr"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "work-from-plan follows the generated plan contract without prompting under delegation" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/code:work-from-plan/SKILL.md"
@@ -846,11 +886,14 @@ load 'test_helper/common'
     grep -qF "Assumptions: {defaulted open questions from the implementation closeout | none | not recorded (completion resume)}" "$parent"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "breakdown findings delegates drafting in bounded batches" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		skill="skills/code:breakdown-findings/SKILL.md"
@@ -897,11 +940,14 @@ load 'test_helper/common'
 		grep -qxF ".context/breakdown-findings/" <<<"$cleanup_paths"
 	'
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "breakdown findings discovers sibling worktree reports and prints a launch sheet" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		dir="skills/code:breakdown-findings"
@@ -946,11 +992,14 @@ load 'test_helper/common'
 		grep -qF "The summary'"'"'s \`LAUNCH SHEET:\` lists every generated plan exactly once" "$checks"
 	'
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "breakdown skills share one findings intake reference" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		shared="shared/findings/references/findings-intake.md"
@@ -993,11 +1042,14 @@ load 'test_helper/common'
 		done
 	'
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "breakdown findings plans branch splits with --split" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		dir="skills/code:breakdown-findings"
@@ -1038,11 +1090,14 @@ load 'test_helper/common'
 		! grep -rqF "kramme:pr:plan-split" skills || false
 	'
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "breakdown findings keeps multi-PR plan sets merge-safe" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		dir="skills/code:breakdown-findings"
@@ -1089,5 +1144,8 @@ load 'test_helper/common'
 		grep -qF "upstream_path: \"skills/ce-plan/references/structure.md\"" "$sources"
 	'
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }

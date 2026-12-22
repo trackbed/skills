@@ -3,7 +3,7 @@
 load 'test_helper/common'
 
 write_metadata_gh_stub() {
-	write_file "$1" <<'PY'
+  write_file "$1" << 'PY'
 #!/usr/bin/env python3
 import json
 import os
@@ -35,11 +35,11 @@ elif args[:1] == ["api"]:
 else:
     sys.exit("unexpected gh invocation: " + repr(args))
 PY
-	chmod +x "$1"
+  chmod +x "$1"
 }
 
 assert_metadata_patch() {
-	python3 - "$1" "$2" "$3" "${4-example.test}" <<'PY'
+  python3 - "$1" "$2" "$3" "${4-example.test}" << 'PY'
 import json
 from pathlib import Path
 import sys
@@ -56,214 +56,214 @@ PY
 }
 
 @test "generate-description prose guidance is covered by contracts" {
-    cd "$BATS_TEST_DIRNAME/.."
-    skill="skills/pr:generate-description"
-    direct="$skill/references/direct-update.md"
-    checklist="$skill/references/verification-checklist.md"
+  cd "$BATS_TEST_DIRNAME/.."
+  skill="skills/pr:generate-description"
+  direct="$skill/references/direct-update.md"
+  checklist="$skill/references/verification-checklist.md"
 
-    test -f "$skill/SKILL.md"
-    test -f "$skill/references/context-gathering.md"
-    test -f "$skill/references/best-practices.md"
-    test -f "$skill/assets/section-templates.md"
-    test -f "$skill/references/verification-checklist.md"
-    test -f "$skill/references/anti-patterns.md"
-    test ! -e "$skill/references/red-flags.md"
-    test -f "$skill/references/direct-update.md"
+  test -f "$skill/SKILL.md"
+  test -f "$skill/references/context-gathering.md"
+  test -f "$skill/references/best-practices.md"
+  test -f "$skill/assets/section-templates.md"
+  test -f "$skill/references/verification-checklist.md"
+  test -f "$skill/references/anti-patterns.md"
+  test ! -e "$skill/references/red-flags.md"
+  test -f "$skill/references/direct-update.md"
 
-    assert_absent_text "$skill/references/context-gathering.md" "find . .github docs -maxdepth 2"
-    assert_required_text "$skill/references/sources.yaml" "github-pr-template-docs"
-    assert_required_text "$skill/SKILL.md" "The \"no Linear ID\" condition is the only non-blocking \`MISSING REQUIREMENT:\` marker."
-    assert_required_text "$skill/SKILL.md" "Treat every other \`MISSING REQUIREMENT:\` marker"
-    assert_required_text "$skill/SKILL.md" "including future marker types not yet listed here"
-    assert_required_text "$skill/SKILL.md" "almost ELI10"
-    assert_required_text "$skill/assets/section-templates.md" "intelligent ten-year-old who does not know the codebase"
-    assert_required_text "$skill/references/context-gathering.md" "env GH_PROMPT_DISABLED=1 gh repo view"
-    assert_required_text "$skill/references/context-gathering.md" "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never"
-    assert_required_text "$skill/references/context-gathering.md" "NONINTERACTIVE_GIT_SSH_COMMAND=\"\$(noninteractive_git_ssh_command)\" || exit 1"
-    assert_required_text "$skill/references/context-gathering.md" "GIT_SSH_COMMAND=\"\$NONINTERACTIVE_GIT_SSH_COMMAND\""
-    assert_required_text "$skill/references/context-gathering.md" "credential or timeout failures must return control without asking for terminal input"
-    assert_required_text "$skill/SKILL.md" "[--base-commit <oid>]"
-    assert_required_text "$skill/SKILL.md" "BASE_COMMIT_OVERRIDE=<oid>"
-    assert_required_text "$skill/references/base-branch-resolution.md" 'resolve_base "${BASE_BRANCH_OVERRIDE:-}" "${BASE_COMMIT_OVERRIDE:-}"'
-    assert_absent_text "$skill/references/context-gathering.md" "DEFAULT_TEMPLATE_REF=\"\$BASE_REF\""
-    assert_absent_text "$skill/assets/section-templates.md" "### Automated verification"
-    assert_absent_text "$skill/assets/section-templates.md" "add PR-specific signal beyond CI"
-    while IFS= read -r -d '' file; do
-      assert_absent_text "$file" "red-flags.md"
-    done < <(find "$skill" -type f -print0)
-    assert_absent_text "$skill/SKILL.md" "Regeneration Triggers"
-    assert_required_text "$skill/SKILL.md" "regenerate when an item labeled **Regenerate** fails"
-    assert_text_count "$checklist" "- [ ] **Regenerate:**" 5
-    assert_absent_text "$skill/SKILL.md" "use proper heading hierarchy"
-    assert_absent_text "$skill/SKILL.md" "using tables for structured data"
-    assert_required_text "$direct" "gh pr view \"\$PR_NUMBER\" --json number,url,title,body > \"\$PR_BACKUP\""
-    assert_required_text "$direct" "Generated PR payload files are missing or indirect"
-    assert_required_text "$checklist" "mandatory title/body JSON backup"
-    assert_required_text "$checklist" "same shell invocation as validation and cleanup"
-    assert_required_text "$checklist" "self-contained local-exclude and symlink-rejection procedure"
-    assert_absent_text "$checklist" "repo-root anchored backup, local git exclude update"
-    assert_required_text "$skill/SKILL.md" "SAVE_NAMESPACE=\"\$REPO_ROOT/.trackbed\""
-    assert_required_text "$skill/SKILL.md" "Could not update Git's local exclude file; the description was not saved."
-    assert_absent_text "$skill/SKILL.md" "same idempotent check as step 1"
-    assert_absent_text "$direct" "\$REPO_ROOT/.trackbed/pr-description"
+  assert_absent_text "$skill/references/context-gathering.md" "find . .github docs -maxdepth 2"
+  assert_required_text "$skill/references/sources.yaml" "github-pr-template-docs"
+  assert_required_text "$skill/SKILL.md" "The \"no Linear ID\" condition is the only non-blocking \`MISSING REQUIREMENT:\` marker."
+  assert_required_text "$skill/SKILL.md" "Treat every other \`MISSING REQUIREMENT:\` marker"
+  assert_required_text "$skill/SKILL.md" "including future marker types not yet listed here"
+  assert_required_text "$skill/SKILL.md" "almost ELI10"
+  assert_required_text "$skill/assets/section-templates.md" "intelligent ten-year-old who does not know the codebase"
+  assert_required_text "$skill/references/context-gathering.md" "env GH_PROMPT_DISABLED=1 gh repo view"
+  assert_required_text "$skill/references/context-gathering.md" "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never"
+  assert_required_text "$skill/references/context-gathering.md" "NONINTERACTIVE_GIT_SSH_COMMAND=\"\$(noninteractive_git_ssh_command)\" || exit 1"
+  assert_required_text "$skill/references/context-gathering.md" "GIT_SSH_COMMAND=\"\$NONINTERACTIVE_GIT_SSH_COMMAND\""
+  assert_required_text "$skill/references/context-gathering.md" "credential or timeout failures must return control without asking for terminal input"
+  assert_required_text "$skill/SKILL.md" "[--base-commit <oid>]"
+  assert_required_text "$skill/SKILL.md" "BASE_COMMIT_OVERRIDE=<oid>"
+  assert_required_text "$skill/references/base-branch-resolution.md" 'resolve_base "${BASE_BRANCH_OVERRIDE:-}" "${BASE_COMMIT_OVERRIDE:-}"'
+  assert_absent_text "$skill/references/context-gathering.md" "DEFAULT_TEMPLATE_REF=\"\$BASE_REF\""
+  assert_absent_text "$skill/assets/section-templates.md" "### Automated verification"
+  assert_absent_text "$skill/assets/section-templates.md" "add PR-specific signal beyond CI"
+  while IFS= read -r -d '' file; do
+    assert_absent_text "$file" "red-flags.md"
+  done < <(find "$skill" -type f -print0)
+  assert_absent_text "$skill/SKILL.md" "Regeneration Triggers"
+  assert_required_text "$skill/SKILL.md" "regenerate when an item labeled **Regenerate** fails"
+  assert_text_count "$checklist" "- [ ] **Regenerate:**" 5
+  assert_absent_text "$skill/SKILL.md" "use proper heading hierarchy"
+  assert_absent_text "$skill/SKILL.md" "using tables for structured data"
+  assert_required_text "$direct" "gh pr view \"\$PR_NUMBER\" --json number,url,title,body > \"\$PR_BACKUP\""
+  assert_required_text "$direct" "Generated PR payload files are missing or indirect"
+  assert_required_text "$checklist" "mandatory title/body JSON backup"
+  assert_required_text "$checklist" "same shell invocation as validation and cleanup"
+  assert_required_text "$checklist" "self-contained local-exclude and symlink-rejection procedure"
+  assert_absent_text "$checklist" "repo-root anchored backup, local git exclude update"
+  assert_required_text "$skill/SKILL.md" "SAVE_NAMESPACE=\"\$REPO_ROOT/.trackbed\""
+  assert_required_text "$skill/SKILL.md" "Could not update Git's local exclude file; the description was not saved."
+  assert_absent_text "$skill/SKILL.md" "same idempotent check as step 1"
+  assert_absent_text "$direct" "\$REPO_ROOT/.trackbed/pr-description"
 
-	assert_required_contracts_registered \
-		pr-generate-description-main-guidance \
-		pr-generate-description-template-discovery \
-		pr-generate-description-template-and-test-plan-rules \
-		pr-generate-description-section-template-rules \
-		pr-generate-description-output-cleanliness \
-		pr-generate-description-antipattern-examples \
-		pr-generate-description-cold-read-gate \
-		pr-generate-description-direct-update-safety \
-		pr-generate-description-save-and-checklist-contract \
-		pr-generate-description-direct-update-checklist
+  assert_required_contracts_registered \
+    pr-generate-description-main-guidance \
+    pr-generate-description-template-discovery \
+    pr-generate-description-template-and-test-plan-rules \
+    pr-generate-description-section-template-rules \
+    pr-generate-description-output-cleanliness \
+    pr-generate-description-antipattern-examples \
+    pr-generate-description-cold-read-gate \
+    pr-generate-description-direct-update-safety \
+    pr-generate-description-save-and-checklist-contract \
+    pr-generate-description-direct-update-checklist
 
 }
 
 @test "check mode is read-only for model callers and gates updates behind direct confirmation" {
-    cd "$BATS_TEST_DIRNAME/.."
-    skill="skills/pr:generate-description/SKILL.md"
-    check="skills/pr:generate-description/references/check-mode.md"
-    update="skills/pr:generate-description/references/direct-update.md"
+  cd "$BATS_TEST_DIRNAME/.."
+  skill="skills/pr:generate-description/SKILL.md"
+  check="skills/pr:generate-description/references/check-mode.md"
+  update="skills/pr:generate-description/references/direct-update.md"
 
-    test -f "$check"
-    test ! -e "skills/kramme:pr:verify-description"
-    assert_required_text "$skill" "disable-model-invocation: false"
-    assert_required_text "$skill" "argument-hint: \"[--manual] [--no-update] [--check [--strict]] [--no-capture] [--base <ref>] [--base-commit <oid>] [--linear-issue <ISSUE-ID>] [--evidence-manifest <path>] [--independent-review-line <line>]\""
-    assert_required_text "$skill" "Check mode accepts only \`--base <ref>\`, \`--strict\`, and \`--no-update\`."
-    assert_required_text "$skill" "reject \`--check\` combined with \`--manual\` (check mode owns its own confirmation), \`--base-commit\`, \`--linear-issue\`, \`--no-capture\`, or \`--evidence-manifest\`, and reject \`--strict\` without \`--check\`"
-    assert_required_text "$skill" "Every model-initiated invocation must include \`--no-update\`"
-    assert_required_text "$skill" "A model caller that needs a drift report passes \`--check --no-update\`"
-    assert_required_text "$skill" "Only a direct user invocation of \`--check\` may reach the confirmation prompt"
-    assert_required_text "$skill" "read \`references/check-mode.md\` and follow it instead of Phases 1 through 4"
-    for file in "$skill" "$check" "$update"; do
-      assert_absent_text "$file" '--fix'
-      assert_absent_text "$file" 'FIX_MODE'
-    done
+  test -f "$check"
+  test ! -e "skills/kramme:pr:verify-description"
+  assert_required_text "$skill" "disable-model-invocation: false"
+  assert_required_text "$skill" "argument-hint: \"[--manual] [--no-update] [--check [--strict]] [--no-capture] [--base <ref>] [--base-commit <oid>] [--linear-issue <ISSUE-ID>] [--evidence-manifest <path>] [--independent-review-line <line>]\""
+  assert_required_text "$skill" "Check mode accepts only \`--base <ref>\`, \`--strict\`, and \`--no-update\`."
+  assert_required_text "$skill" "reject \`--check\` combined with \`--manual\` (check mode owns its own confirmation), \`--base-commit\`, \`--linear-issue\`, \`--no-capture\`, or \`--evidence-manifest\`, and reject \`--strict\` without \`--check\`"
+  assert_required_text "$skill" "Every model-initiated invocation must include \`--no-update\`"
+  assert_required_text "$skill" "A model caller that needs a drift report passes \`--check --no-update\`"
+  assert_required_text "$skill" "Only a direct user invocation of \`--check\` may reach the confirmation prompt"
+  assert_required_text "$skill" "read \`references/check-mode.md\` and follow it instead of Phases 1 through 4"
+  for file in "$skill" "$check" "$update"; do
+    assert_absent_text "$file" '--fix'
+    assert_absent_text "$file" 'FIX_MODE'
+  done
 
-    assert_required_text "$check" "A model caller always passes \`--check --no-update\`, so for model callers check mode stops after the report."
-    assert_required_text "$check" "never prompt, generate, or update"
-    assert_required_text "$check" "Run \`/trackbed:pr:generate-description --check\` yourself"
-    assert_required_text "$check" "Reuse only the accuracy-adjacent items of the generator"
-    assert_required_text "$check" "the first sentence of item 1 (from the first paragraph alone, a newcomer can say what changes and for whom) and item 7"
-    assert_required_text "$check" "Do not apply the style items (item 1"
-    assert_required_text "$check" "do not run the Part 2 cold read in check mode"
-    assert_required_text "$check" "(accuracy-adjacent clarity check, see Phase C3) | Suggestion | Strict only |"
-    assert_required_text "$check" "| Not flagged | Never; the accuracy-adjacent clarity check above is the only clarity finding check mode reports |"
-    assert_absent_text "$check" "items 1 through 8"
-    assert_required_text "$check" "The diff is the source of truth; the description is the suspect."
-    assert_required_text "$check" "**CONFUSION** — diff evidence that contradicts the existing PR body or the commit log."
-    assert_required_text "$check" "**UNVERIFIED** — a claim in the existing PR body that the diff can neither confirm nor refute."
-    assert_required_text "$skill" "A reviewer said the PR description is unclear or wrong"
-    assert_required_text "$check" "Update unavailable: the confirmed update requires the generated base to match the Pull Request target"
-    assert_required_text "$check" "Update unavailable: the confirmed update is unavailable for a <PR_STATE> Pull Request"
-    assert_absent_text "$check" "MISSING REQUIREMENT: the confirmed update"
-    assert_absent_text "$check" "or \\\`/trackbed:pr:generate-description\\\` first"
-    assert_required_text "$check" "Run \\\`/trackbed:pr:create\\\` first."
-    assert_required_text "$check" "**VERDICT_TAG:** ACCURATE | MINOR_DRIFT | MATERIAL_DRIFT | INACCURATE"
-    assert_required_text "$check" "\`## Review notes\`"
-    assert_required_text "$check" "legacy \`Potential concerns\`"
-    assert_required_text "$check" "if [ \"\$PR_MATCH_COUNT\" = 0 ]; then"
-    assert_required_text "$check" "[[ ! \"\$CURRENT_BRANCH\" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*\$ ]]"
-    assert_required_text "$check" "[[ ! \"\$BASE_REF\" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*\$ ]]"
-    assert_required_text "$check" "PR_SNAPSHOT_FINGERPRINT="
-    assert_required_text "$check" "git hash-object --stdin"
-    assert_required_text "$check" "Step 3 for a check-mode confirmed update"
+  assert_required_text "$check" "A model caller always passes \`--check --no-update\`, so for model callers check mode stops after the report."
+  assert_required_text "$check" "never prompt, generate, or update"
+  assert_required_text "$check" "Run \`/trackbed:pr:generate-description --check\` yourself"
+  assert_required_text "$check" "Reuse only the accuracy-adjacent items of the generator"
+  assert_required_text "$check" "the first sentence of item 1 (from the first paragraph alone, a newcomer can say what changes and for whom) and item 7"
+  assert_required_text "$check" "Do not apply the style items (item 1"
+  assert_required_text "$check" "do not run the Part 2 cold read in check mode"
+  assert_required_text "$check" "(accuracy-adjacent clarity check, see Phase C3) | Suggestion | Strict only |"
+  assert_required_text "$check" "| Not flagged | Never; the accuracy-adjacent clarity check above is the only clarity finding check mode reports |"
+  assert_absent_text "$check" "items 1 through 8"
+  assert_required_text "$check" "The diff is the source of truth; the description is the suspect."
+  assert_required_text "$check" "**CONFUSION** — diff evidence that contradicts the existing PR body or the commit log."
+  assert_required_text "$check" "**UNVERIFIED** — a claim in the existing PR body that the diff can neither confirm nor refute."
+  assert_required_text "$skill" "A reviewer said the PR description is unclear or wrong"
+  assert_required_text "$check" "Update unavailable: the confirmed update requires the generated base to match the Pull Request target"
+  assert_required_text "$check" "Update unavailable: the confirmed update is unavailable for a <PR_STATE> Pull Request"
+  assert_absent_text "$check" "MISSING REQUIREMENT: the confirmed update"
+  assert_absent_text "$check" "or \\\`/trackbed:pr:generate-description\\\` first"
+  assert_required_text "$check" "Run \\\`/trackbed:pr:create\\\` first."
+  assert_required_text "$check" "**VERDICT_TAG:** ACCURATE | MINOR_DRIFT | MATERIAL_DRIFT | INACCURATE"
+  assert_required_text "$check" "\`## Review notes\`"
+  assert_required_text "$check" "legacy \`Potential concerns\`"
+  assert_required_text "$check" "if [ \"\$PR_MATCH_COUNT\" = 0 ]; then"
+  assert_required_text "$check" "[[ ! \"\$CURRENT_BRANCH\" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*\$ ]]"
+  assert_required_text "$check" "[[ ! \"\$BASE_REF\" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*\$ ]]"
+  assert_required_text "$check" "PR_SNAPSHOT_FINGERPRINT="
+  assert_required_text "$check" "git hash-object --stdin"
+  assert_required_text "$check" "Step 3 for a check-mode confirmed update"
 
-    assert_absent_text "$update" "\$REPO_ROOT/.trackbed/pr-description"
+  assert_absent_text "$update" "\$REPO_ROOT/.trackbed/pr-description"
 
-    assert_text_count "$check" "**Skip this phase if \`OUTPUT_ONLY=true\`.**" 1
-    assert_text_count "$check" "the confirmed update requires the generated base to match the Pull Request target" 1
-    assert_text_count "$check" "the confirmed update is unavailable for a <PR_STATE> Pull Request" 1
-    assert_text_count "$check" "Found <N> finding(s). Generate a replacement title and body" 1
-    assert_text_count "$check" "On \`n\` or no response, stop after the report." 1
-    assert_text_count "$check" "**Stop without editing the PR** if generation emits any blocking" 1
-    assert_text_count "$check" "exactly as \`--no-update --base {base-branch} --base-commit {base-commit}\` would" 1
-    assert_text_count "$check" "run its \`Step 3 for a check-mode confirmed update\` block" 1
-    assert_text_count "$check" "Could not inspect a Pull Request for the current branch" 1
-    assert_text_count "$update" "### Step 3 for a check-mode confirmed update" 1
-    assert_text_count "$update" "UPDATE_DIR=\$(mktemp -d" 1
-    assert_text_count "$update" "Generated PR payload storage is missing or indirect" 1
-    assert_text_count "$update" "LATEST_PR_SNAPSHOT_FINGERPRINT\" != \"\$PR_SNAPSHOT_FINGERPRINT" 1
-    assert_text_order "$check" '**Skip this phase if `OUTPUT_ONLY=true`.**' 'the confirmed update requires the generated base to match the Pull Request target'
-    assert_text_order "$check" 'the confirmed update requires the generated base to match the Pull Request target' 'Found <N> finding(s). Generate a replacement title and body'
-    assert_text_order "$check" 'the confirmed update is unavailable for a <PR_STATE> Pull Request' 'Found <N> finding(s). Generate a replacement title and body'
-    assert_text_order "$check" 'Found <N> finding(s). Generate a replacement title and body' 'exactly as `--no-update --base {base-branch} --base-commit {base-commit}` would'
-    assert_text_order "$check" 'Found <N> finding(s). Generate a replacement title and body' 'On `n` or no response, stop after the report.'
-    assert_text_order "$check" 'On `n` or no response, stop after the report.' 'exactly as `--no-update --base {base-branch} --base-commit {base-commit}` would'
-    assert_text_order "$check" 'exactly as `--no-update --base {base-branch} --base-commit {base-commit}` would' '**Stop without editing the PR** if generation emits any blocking'
-    assert_text_order "$check" '**Stop without editing the PR** if generation emits any blocking' 'run its `Step 3 for a check-mode confirmed update` block'
-    assert_text_order "$check" 'exactly as `--no-update --base {base-branch} --base-commit {base-commit}` would' 'run its `Step 3 for a check-mode confirmed update` block'
-    assert_text_order "$check" 'MISSING REQUIREMENT: no PR found for the current branch.' 'Could not inspect a Pull Request for the current branch'
-    assert_text_order "$update" 'UPDATE_DIR=$(mktemp -d' '### Step 3 for a check-mode confirmed update'
-    assert_text_order "$update" '### Step 3 for a check-mode confirmed update' 'Generated PR payload storage is missing or indirect'
-    assert_text_order "$update" 'Generated PR payload storage is missing or indirect' 'trap cleanup_pr_payload EXIT' 1 1 '### Step 3 for a check-mode confirmed update'
-    assert_text_order "$update" 'trap cleanup_pr_payload EXIT' 'if ! env GH_PROMPT_DISABLED=1 gh pr view' 1 1 '### Step 3 for a check-mode confirmed update'
-    assert_text_order "$update" 'if ! env GH_PROMPT_DISABLED=1 gh pr view' 'LATEST_PR_SNAPSHOT_FINGERPRINT" != "$PR_SNAPSHOT_FINGERPRINT' 1 1 '### Step 3 for a check-mode confirmed update'
-    assert_text_order "$update" 'LATEST_PR_SNAPSHOT_FINGERPRINT" != "$PR_SNAPSHOT_FINGERPRINT' 'gh api --method PATCH' 1 1 '### Step 3 for a check-mode confirmed update'
+  assert_text_count "$check" "**Skip this phase if \`OUTPUT_ONLY=true\`.**" 1
+  assert_text_count "$check" "the confirmed update requires the generated base to match the Pull Request target" 1
+  assert_text_count "$check" "the confirmed update is unavailable for a <PR_STATE> Pull Request" 1
+  assert_text_count "$check" "Found <N> finding(s). Generate a replacement title and body" 1
+  assert_text_count "$check" "On \`n\` or no response, stop after the report." 1
+  assert_text_count "$check" "**Stop without editing the PR** if generation emits any blocking" 1
+  assert_text_count "$check" "exactly as \`--no-update --base {base-branch} --base-commit {base-commit}\` would" 1
+  assert_text_count "$check" "run its \`Step 3 for a check-mode confirmed update\` block" 1
+  assert_text_count "$check" "Could not inspect a Pull Request for the current branch" 1
+  assert_text_count "$update" "### Step 3 for a check-mode confirmed update" 1
+  assert_text_count "$update" "UPDATE_DIR=\$(mktemp -d" 1
+  assert_text_count "$update" "Generated PR payload storage is missing or indirect" 1
+  assert_text_count "$update" "LATEST_PR_SNAPSHOT_FINGERPRINT\" != \"\$PR_SNAPSHOT_FINGERPRINT" 1
+  assert_text_order "$check" '**Skip this phase if `OUTPUT_ONLY=true`.**' 'the confirmed update requires the generated base to match the Pull Request target'
+  assert_text_order "$check" 'the confirmed update requires the generated base to match the Pull Request target' 'Found <N> finding(s). Generate a replacement title and body'
+  assert_text_order "$check" 'the confirmed update is unavailable for a <PR_STATE> Pull Request' 'Found <N> finding(s). Generate a replacement title and body'
+  assert_text_order "$check" 'Found <N> finding(s). Generate a replacement title and body' 'exactly as `--no-update --base {base-branch} --base-commit {base-commit}` would'
+  assert_text_order "$check" 'Found <N> finding(s). Generate a replacement title and body' 'On `n` or no response, stop after the report.'
+  assert_text_order "$check" 'On `n` or no response, stop after the report.' 'exactly as `--no-update --base {base-branch} --base-commit {base-commit}` would'
+  assert_text_order "$check" 'exactly as `--no-update --base {base-branch} --base-commit {base-commit}` would' '**Stop without editing the PR** if generation emits any blocking'
+  assert_text_order "$check" '**Stop without editing the PR** if generation emits any blocking' 'run its `Step 3 for a check-mode confirmed update` block'
+  assert_text_order "$check" 'exactly as `--no-update --base {base-branch} --base-commit {base-commit}` would' 'run its `Step 3 for a check-mode confirmed update` block'
+  assert_text_order "$check" 'MISSING REQUIREMENT: no PR found for the current branch.' 'Could not inspect a Pull Request for the current branch'
+  assert_text_order "$update" 'UPDATE_DIR=$(mktemp -d' '### Step 3 for a check-mode confirmed update'
+  assert_text_order "$update" '### Step 3 for a check-mode confirmed update' 'Generated PR payload storage is missing or indirect'
+  assert_text_order "$update" 'Generated PR payload storage is missing or indirect' 'trap cleanup_pr_payload EXIT' 1 1 '### Step 3 for a check-mode confirmed update'
+  assert_text_order "$update" 'trap cleanup_pr_payload EXIT' 'if ! env GH_PROMPT_DISABLED=1 gh pr view' 1 1 '### Step 3 for a check-mode confirmed update'
+  assert_text_order "$update" 'if ! env GH_PROMPT_DISABLED=1 gh pr view' 'LATEST_PR_SNAPSHOT_FINGERPRINT" != "$PR_SNAPSHOT_FINGERPRINT' 1 1 '### Step 3 for a check-mode confirmed update'
+  assert_text_order "$update" 'LATEST_PR_SNAPSHOT_FINGERPRINT" != "$PR_SNAPSHOT_FINGERPRINT' 'gh api --method PATCH' 1 1 '### Step 3 for a check-mode confirmed update'
 
-	assert_required_contracts_registered \
-		pr-generate-description-subskill-contract \
-		pr-generate-description-check-mode-update \
-		pr-generate-description-check-mode-snapshot
+  assert_required_contracts_registered \
+    pr-generate-description-subskill-contract \
+    pr-generate-description-check-mode-update \
+    pr-generate-description-check-mode-snapshot
 
 }
 
 @test "metadata update guidance uses REST across generation and stack workflows" {
-	local skills="${BATS_TEST_DIRNAME}/../skills"
-	local relative
-	for relative in \
-		pr:generate-description/references/direct-update.md \
-		pr:generate-description/SKILL.md \
-		pr:generate-description/references/verification-checklist.md \
-		pr:stack/SKILL.md \
-		pr:stack/references/cli-agent-rules.md \
-		code:breakdown-findings/references/split-strategies.md; do
-		if grep -nF 'gh pr edit' "$skills/$relative"; then
-			false
-		fi
-	done
-	for relative in \
-		pr:generate-description/references/direct-update.md \
-		pr:stack/SKILL.md \
-		pr:stack/references/cli-agent-rules.md \
-		code:breakdown-findings/references/split-strategies.md; do
-		grep -qF 'gh api --method PATCH' "$skills/$relative"
-		grep -qF -- '--hostname' "$skills/$relative"
-	done
-	grep -qF 'capture its number as `{pr-number}`' "$skills/pr:generate-description/SKILL.md"
-	grep -qF "write the title and body to temporary files with the runtime's file writer" "$skills/pr:stack/SKILL.md"
-	grep -qF -- '-F body=@<body-file> --silent' "$skills/pr:stack/SKILL.md"
+  local skills="${BATS_TEST_DIRNAME}/../skills"
+  local relative
+  for relative in \
+    pr:generate-description/references/direct-update.md \
+    pr:generate-description/SKILL.md \
+    pr:generate-description/references/verification-checklist.md \
+    pr:stack/SKILL.md \
+    pr:stack/references/cli-agent-rules.md \
+    code:breakdown-findings/references/split-strategies.md; do
+    if grep -nF 'gh pr edit' "$skills/$relative"; then
+      false
+    fi
+  done
+  for relative in \
+    pr:generate-description/references/direct-update.md \
+    pr:stack/SKILL.md \
+    pr:stack/references/cli-agent-rules.md \
+    code:breakdown-findings/references/split-strategies.md; do
+    grep -qF 'gh api --method PATCH' "$skills/$relative"
+    grep -qF -- '--hostname' "$skills/$relative"
+  done
+  grep -qF 'capture its number as `{pr-number}`' "$skills/pr:generate-description/SKILL.md"
+  grep -qF "write the title and body to temporary files with the runtime's file writer" "$skills/pr:stack/SKILL.md"
+  grep -qF -- '-F body=@<body-file> --silent' "$skills/pr:stack/SKILL.md"
 }
 
 @test "generation-mode update uses a pinned REST target and fails closed before publication" {
-	local update="${BATS_TEST_DIRNAME}/../skills/pr:generate-description/references/direct-update.md"
-	local block="$BATS_TEST_TMPDIR/generated-update.sh"
-	local fake_bin="$BATS_TEST_TMPDIR/bin"
-	local update_dir="$BATS_TEST_TMPDIR/update"
-	local title_file="$update_dir/new-title.txt"
-	local body_file="$update_dir/new-body.md"
-	local backup_file="$update_dir/pr-metadata.backup.json"
-	local edit_log="$BATS_TEST_TMPDIR/edits.log"
-	local gh_call_log="$BATS_TEST_TMPDIR/gh-calls.log"
-	local expected_body="$BATS_TEST_TMPDIR/expected-body.md"
-	local pr_json='{"number":42,"url":"https://example.test/pr/42","title":"old","body":""}'
+  local update="${BATS_TEST_DIRNAME}/../skills/pr:generate-description/references/direct-update.md"
+  local block="$BATS_TEST_TMPDIR/generated-update.sh"
+  local fake_bin="$BATS_TEST_TMPDIR/bin"
+  local update_dir="$BATS_TEST_TMPDIR/update"
+  local title_file="$update_dir/new-title.txt"
+  local body_file="$update_dir/new-body.md"
+  local backup_file="$update_dir/pr-metadata.backup.json"
+  local edit_log="$BATS_TEST_TMPDIR/edits.log"
+  local gh_call_log="$BATS_TEST_TMPDIR/gh-calls.log"
+  local expected_body="$BATS_TEST_TMPDIR/expected-body.md"
+  local pr_json='{"number":42,"url":"https://example.test/pr/42","title":"old","body":""}'
 
-	awk '
+  awk '
 		/^3\. \*\*Back up every field/ { in_step = 1; next }
 		in_step && $0 == "   ```bash" { capture = 1; next }
 		capture && $0 == "   ```" { exit }
 		capture { sub(/^   /, ""); print }
-	' "$update" >"$block"
-	[ -s "$block" ]
+	' "$update" > "$block"
+  [ -s "$block" ]
 
-	mkdir -p "$update_dir"
-	write_metadata_gh_stub "$fake_bin/gh"
-	export PR_JSON_BASE="$pr_json"
-	export EDIT_LOG="$edit_log"
-	export GH_CALL_LOG="$gh_call_log"
-	python3 - "$block" "$update_dir" "$title_file" "$body_file" "$backup_file" <<'PY'
+  mkdir -p "$update_dir"
+  write_metadata_gh_stub "$fake_bin/gh"
+  export PR_JSON_BASE="$pr_json"
+  export EDIT_LOG="$edit_log"
+  export GH_CALL_LOG="$gh_call_log"
+  python3 - "$block" "$update_dir" "$title_file" "$body_file" "$backup_file" << 'PY'
 from pathlib import Path
 import sys
 
@@ -281,131 +281,146 @@ for placeholder, value in values.items():
 block.write_text(text)
 PY
 
-	run_publication() {
-		local failure="$1"
-		printf '%s' 'fix: update description' >"$title_file"
-		cp "$expected_body" "$body_file"
-		rm -f "$backup_file"
-		: >"$edit_log"
-		: >"$gh_call_log"
-		case "$failure" in
-			missing-title) rm -f "$title_file" ;;
-			missing-body) rm -f "$body_file" ;;
-		esac
-		run env PATH="$fake_bin:$PATH" GH_HOST=wrong-host.test TEST_FAILURE="$failure" TEST_PR_NUMBER="${2-42}" bash "$block"
-	}
+  run_publication() {
+    local failure="$1"
+    printf '%s' 'fix: update description' > "$title_file"
+    cp "$expected_body" "$body_file"
+    rm -f "$backup_file"
+    : > "$edit_log"
+    : > "$gh_call_log"
+    case "$failure" in
+      missing-title) rm -f "$title_file" ;;
+      missing-body) rm -f "$body_file" ;;
+    esac
+    run env PATH="$fake_bin:$PATH" GH_HOST=wrong-host.test TEST_FAILURE="$failure" TEST_PR_NUMBER="${2-42}" bash "$block"
+  }
 
-	write_file "$expected_body" <<'EOF'
+  write_file "$expected_body" << 'EOF'
 # Updated body
 
 Keep `code`, $(printf BODY_MUST_STAY_LITERAL), "quotes", and café.
 
 EOF
-	run_publication ""
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
-	[ -z "$output" ]
-	assert_metadata_patch "$edit_log" "$body_file" "$expected_body"
-	[ "$(wc -l <"$gh_call_log")" -eq 2 ]
-	[ "$(cat "$backup_file")" = "$pr_json" ]
-	[ ! -e "$title_file" ]
-	[ ! -e "$body_file" ]
+  run_publication ""
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
+  [ -z "$output" ]
+  assert_metadata_patch "$edit_log" "$body_file" "$expected_body"
+  [ "$(wc -l < "$gh_call_log")" -eq 2 ]
+  [ "$(cat "$backup_file")" = "$pr_json" ]
+  [ ! -e "$title_file" ]
+  [ ! -e "$body_file" ]
 
-	local failure
-	for failure in backup missing-title missing-body; do
-		run_publication "$failure"
-		[ "$status" -ne 0 ] || { echo "unexpected success for $failure"; false; }
-		[[ "$output" == *"no update was made"* ]] || false
-		[ ! -s "$edit_log" ]
-		[ ! -e "$backup_file" ]
-		if [ "$failure" = backup ]; then
-			[ ! -e "$title_file" ]
-			[ ! -e "$body_file" ]
-		else
-			[ ! -s "$gh_call_log" ]
-		fi
-	done
+  local failure
+  for failure in backup missing-title missing-body; do
+    run_publication "$failure"
+    [ "$status" -ne 0 ] || {
+      echo "unexpected success for $failure"
+      false
+    }
+    [[ "$output" == *"no update was made"* ]] || false
+    [ ! -s "$edit_log" ]
+    [ ! -e "$backup_file" ]
+    if [ "$failure" = backup ]; then
+      [ ! -e "$title_file" ]
+      [ ! -e "$body_file" ]
+    else
+      [ ! -s "$gh_call_log" ]
+    fi
+  done
 
-	local number
-	for number in '' invalid -1 0 01 042; do
-		run_publication "" "$number"
-		[ "$status" -ne 0 ] || { echo "unexpected success for PR number '$number'"; false; }
-		[[ "$output" == *"no update was made"* ]] || false
-		[ ! -s "$gh_call_log" ]
-		[ ! -e "$title_file" ]
-		[ ! -e "$body_file" ]
-	done
+  local number
+  for number in '' invalid -1 0 01 042; do
+    run_publication "" "$number"
+    [ "$status" -ne 0 ] || {
+      echo "unexpected success for PR number '$number'"
+      false
+    }
+    [[ "$output" == *"no update was made"* ]] || false
+    [ ! -s "$gh_call_log" ]
+    [ ! -e "$title_file" ]
+    [ ! -e "$body_file" ]
+  done
 
-	run_publication update
-	[ "$status" -ne 0 ]
-	assert_metadata_patch "$edit_log" "$body_file" "$expected_body"
-	[ "$(cat "$backup_file")" = "$pr_json" ]
-	[ ! -e "$title_file" ]
-	[ ! -e "$body_file" ]
+  run_publication update
+  [ "$status" -ne 0 ]
+  assert_metadata_patch "$edit_log" "$body_file" "$expected_body"
+  [ "$(cat "$backup_file")" = "$pr_json" ]
+  [ ! -e "$title_file" ]
+  [ ! -e "$body_file" ]
 
-	local host
-	for host in github.com github.enterprise.test; do
-		export PR_JSON_BASE="${pr_json/example.test/$host}"
-		run_publication ""
-		[ "$status" -eq 0 ] || { echo "$output"; false; }
-		assert_metadata_patch "$edit_log" "$body_file" "$expected_body" "$host"
-	done
+  local host
+  for host in github.com github.enterprise.test; do
+    export PR_JSON_BASE="${pr_json/example.test/$host}"
+    run_publication ""
+    [ "$status" -eq 0 ] || {
+      echo "$output"
+      false
+    }
+    assert_metadata_patch "$edit_log" "$body_file" "$expected_body" "$host"
+  done
 
-	local url
-	for url in '' 'http://github.enterprise.test/pr/42' 'https:///pr/42'; do
-		export PR_JSON_BASE
-		PR_JSON_BASE=$(printf '%s' "$pr_json" | jq --arg url "$url" '.url = $url')
-		run_publication ""
-		[ "$status" -ne 0 ] || { echo "unexpected success for URL '$url'"; false; }
-		[[ "$output" == *"Could not determine the backed-up PR hostname"* ]] || false
-		[ ! -s "$edit_log" ]
-		[ -s "$backup_file" ]
-		[ ! -e "$title_file" ]
-		[ ! -e "$body_file" ]
-	done
+  local url
+  for url in '' 'http://github.enterprise.test/pr/42' 'https:///pr/42'; do
+    export PR_JSON_BASE
+    PR_JSON_BASE=$(printf '%s' "$pr_json" | jq --arg url "$url" '.url = $url')
+    run_publication ""
+    [ "$status" -ne 0 ] || {
+      echo "unexpected success for URL '$url'"
+      false
+    }
+    [[ "$output" == *"Could not determine the backed-up PR hostname"* ]] || false
+    [ ! -s "$edit_log" ]
+    [ -s "$backup_file" ]
+    [ ! -e "$title_file" ]
+    [ ! -e "$body_file" ]
+  done
 }
 
 @test "check-mode confirmed update publication fails closed for every captured drift" {
-	local update="${BATS_TEST_DIRNAME}/../skills/pr:generate-description/references/direct-update.md"
-	local block="$BATS_TEST_TMPDIR/confirmed-update.sh"
-	local fake_bin="$BATS_TEST_TMPDIR/bin"
-	local plugin_root="$BATS_TEST_TMPDIR/plugin"
-	local update_dir="$BATS_TEST_TMPDIR/update"
-	local title_file="$update_dir/new-title.txt"
-	local body_file="$update_dir/new-body.md"
-	local backup_file="$update_dir/pr-metadata.backup.json"
-	local edit_log="$BATS_TEST_TMPDIR/edits.log"
-	local gh_call_log="$BATS_TEST_TMPDIR/gh-calls.log"
-	local expected_body="$BATS_TEST_TMPDIR/expected-body.md"
-	local current_head="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	local base_commit="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	local base_ref="refs/remotes/origin/main"
-	local pr_json snapshot_fingerprint worktree_fingerprint
+  local update="${BATS_TEST_DIRNAME}/../skills/pr:generate-description/references/direct-update.md"
+  local block="$BATS_TEST_TMPDIR/confirmed-update.sh"
+  local fake_bin="$BATS_TEST_TMPDIR/bin"
+  local plugin_root="$BATS_TEST_TMPDIR/plugin"
+  local update_dir="$BATS_TEST_TMPDIR/update"
+  local title_file="$update_dir/new-title.txt"
+  local body_file="$update_dir/new-body.md"
+  local backup_file="$update_dir/pr-metadata.backup.json"
+  local edit_log="$BATS_TEST_TMPDIR/edits.log"
+  local gh_call_log="$BATS_TEST_TMPDIR/gh-calls.log"
+  local expected_body="$BATS_TEST_TMPDIR/expected-body.md"
+  local current_head="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  local base_commit="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  local base_ref="refs/remotes/origin/main"
+  local pr_json snapshot_fingerprint worktree_fingerprint
 
-	awk '
+  awk '
 		$0 == "### Step 3 for a check-mode confirmed update" { in_step = 1; next }
 		in_step && $0 == "```bash" { capture = 1; next }
 		capture && $0 == "```" { exit }
 		capture { print }
-	' "$update" >"$block"
-	[ -s "$block" ]
+	' "$update" > "$block"
+  [ -s "$block" ]
 
-	mkdir -p "$fake_bin" "$plugin_root/scripts" "$update_dir"
-	export REAL_GIT
-	REAL_GIT=$(command -v git)
-	export TEST_HEAD="$current_head"
-	export TEST_BASE_COMMIT="$base_commit"
-	export TEST_BASE_REF="$base_ref"
-	export TEST_BRANCH="feature"
-	export EDIT_LOG="$edit_log"
-	export GH_CALL_LOG="$gh_call_log"
-	export WORKTREE_MANIFEST="tree-stable"
-	pr_json='{"number":42,"url":"https://example.test/pr/42","title":"old","body":"old body","baseRefName":"main","headRefName":"feature","baseRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","state":"OPEN"}'
-	export PR_JSON_BASE="$pr_json"
-	export PR_JSON_DRIFT='{"number":42,"url":"https://example.test/pr/42","title":"changed","body":"old body","baseRefName":"main","headRefName":"feature","baseRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","state":"OPEN"}'
-	snapshot_fingerprint=$(printf '%s' "$pr_json" | "$REAL_GIT" hash-object --stdin)
-	worktree_fingerprint=$(printf '%s' "$WORKTREE_MANIFEST" | "$REAL_GIT" hash-object --stdin)
+  mkdir -p "$fake_bin" "$plugin_root/scripts" "$update_dir"
+  export REAL_GIT
+  REAL_GIT=$(command -v git)
+  export TEST_HEAD="$current_head"
+  export TEST_BASE_COMMIT="$base_commit"
+  export TEST_BASE_REF="$base_ref"
+  export TEST_BRANCH="feature"
+  export EDIT_LOG="$edit_log"
+  export GH_CALL_LOG="$gh_call_log"
+  export WORKTREE_MANIFEST="tree-stable"
+  pr_json='{"number":42,"url":"https://example.test/pr/42","title":"old","body":"old body","baseRefName":"main","headRefName":"feature","baseRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","state":"OPEN"}'
+  export PR_JSON_BASE="$pr_json"
+  export PR_JSON_DRIFT='{"number":42,"url":"https://example.test/pr/42","title":"changed","body":"old body","baseRefName":"main","headRefName":"feature","baseRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","state":"OPEN"}'
+  snapshot_fingerprint=$(printf '%s' "$pr_json" | "$REAL_GIT" hash-object --stdin)
+  worktree_fingerprint=$(printf '%s' "$WORKTREE_MANIFEST" | "$REAL_GIT" hash-object --stdin)
 
-	write_file "$fake_bin/git" <<'EOF'
+  write_file "$fake_bin/git" << 'EOF'
 #!/usr/bin/env bash
 set -eu
 case "$1" in
@@ -441,9 +456,9 @@ branch)
 esac
 EOF
 
-	write_metadata_gh_stub "$fake_bin/gh"
+  write_metadata_gh_stub "$fake_bin/gh"
 
-	write_file "$plugin_root/scripts/review-tree-fingerprint.sh" <<'EOF'
+  write_file "$plugin_root/scripts/review-tree-fingerprint.sh" << 'EOF'
 #!/usr/bin/env bash
 set -eu
 if [ "${TEST_FAILURE:-}" = "worktree" ]; then
@@ -452,12 +467,12 @@ else
   printf '%s\n' "$WORKTREE_MANIFEST"
 fi
 EOF
-	chmod +x "$fake_bin/git" "$fake_bin/gh" "$plugin_root/scripts/review-tree-fingerprint.sh"
+  chmod +x "$fake_bin/git" "$fake_bin/gh" "$plugin_root/scripts/review-tree-fingerprint.sh"
 
-	python3 - "$block" \
-		"$update_dir" "$title_file" "$body_file" "$backup_file" \
-		"$current_head" "$base_ref" "$base_commit" \
-		"$snapshot_fingerprint" "$worktree_fingerprint" <<'PY'
+  python3 - "$block" \
+    "$update_dir" "$title_file" "$body_file" "$backup_file" \
+    "$current_head" "$base_ref" "$base_commit" \
+    "$snapshot_fingerprint" "$worktree_fingerprint" << 'PY'
 from pathlib import Path
 import sys
 
@@ -482,95 +497,110 @@ for placeholder, value in values.items():
 block.write_text(text)
 PY
 
-	run_publication() {
-		local failure="$1"
-		printf '%s' 'fix: update description' >"$title_file"
-		cp "$expected_body" "$body_file"
-		rm -f "$backup_file"
-		: >"$edit_log"
-		: >"$gh_call_log"
-		case "$failure" in
-			missing-title) rm -f "$title_file" ;;
-			missing-body) rm -f "$body_file" ;;
-		esac
-		run env \
-			PATH="$fake_bin:$PATH" \
-			GH_HOST=wrong-host.test \
-			CLAUDE_PLUGIN_ROOT="$plugin_root" \
-			TEST_FAILURE="$failure" \
-			TEST_PR_NUMBER="${2-42}" \
-			TEST_PR_SNAPSHOT_FINGERPRINT="$(printf '%s' "$PR_JSON_BASE" | "$REAL_GIT" hash-object --stdin)" \
-			bash "$block"
-	}
+  run_publication() {
+    local failure="$1"
+    printf '%s' 'fix: update description' > "$title_file"
+    cp "$expected_body" "$body_file"
+    rm -f "$backup_file"
+    : > "$edit_log"
+    : > "$gh_call_log"
+    case "$failure" in
+      missing-title) rm -f "$title_file" ;;
+      missing-body) rm -f "$body_file" ;;
+    esac
+    run env \
+      PATH="$fake_bin:$PATH" \
+      GH_HOST=wrong-host.test \
+      CLAUDE_PLUGIN_ROOT="$plugin_root" \
+      TEST_FAILURE="$failure" \
+      TEST_PR_NUMBER="${2-42}" \
+      TEST_PR_SNAPSHOT_FINGERPRINT="$(printf '%s' "$PR_JSON_BASE" | "$REAL_GIT" hash-object --stdin)" \
+      bash "$block"
+  }
 
-	write_file "$expected_body" <<'EOF'
+  write_file "$expected_body" << 'EOF'
 # Updated body
 
 Keep `code`, $(printf BODY_MUST_STAY_LITERAL), "quotes", and café.
 
 EOF
-	run_publication ""
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
-	[ -z "$output" ]
-	assert_metadata_patch "$edit_log" "$body_file" "$expected_body"
-	[ "$(wc -l <"$gh_call_log")" -eq 2 ]
-	[ "$(cat "$backup_file")" = "$pr_json" ]
-	[ ! -e "$title_file" ]
-	[ ! -e "$body_file" ]
+  run_publication ""
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
+  [ -z "$output" ]
+  assert_metadata_patch "$edit_log" "$body_file" "$expected_body"
+  [ "$(wc -l < "$gh_call_log")" -eq 2 ]
+  [ "$(cat "$backup_file")" = "$pr_json" ]
+  [ ! -e "$title_file" ]
+  [ ! -e "$body_file" ]
 
-	local failure
-	for failure in backup snapshot head base worktree missing-title missing-body; do
-		run_publication "$failure"
-		[ "$status" -ne 0 ] || { echo "unexpected success for $failure"; false; }
-		[ ! -s "$edit_log" ]
-		if [ "$failure" = backup ]; then
-			[ ! -e "$backup_file" ]
-			[ ! -e "$title_file" ]
-			[ ! -e "$body_file" ]
-		fi
-	done
+  local failure
+  for failure in backup snapshot head base worktree missing-title missing-body; do
+    run_publication "$failure"
+    [ "$status" -ne 0 ] || {
+      echo "unexpected success for $failure"
+      false
+    }
+    [ ! -s "$edit_log" ]
+    if [ "$failure" = backup ]; then
+      [ ! -e "$backup_file" ]
+      [ ! -e "$title_file" ]
+      [ ! -e "$body_file" ]
+    fi
+  done
 
-	local number
-	for number in '' invalid -1 0 01 042; do
-		run_publication "" "$number"
-		[ "$status" -ne 0 ] || { echo "unexpected success for PR number '$number'"; false; }
-		[[ "$output" == *"no update was made"* ]] || false
-		[ ! -s "$gh_call_log" ]
-		[ ! -e "$title_file" ]
-		[ ! -e "$body_file" ]
-	done
+  local number
+  for number in '' invalid -1 0 01 042; do
+    run_publication "" "$number"
+    [ "$status" -ne 0 ] || {
+      echo "unexpected success for PR number '$number'"
+      false
+    }
+    [[ "$output" == *"no update was made"* ]] || false
+    [ ! -s "$gh_call_log" ]
+    [ ! -e "$title_file" ]
+    [ ! -e "$body_file" ]
+  done
 
-	run_publication update
-	[ "$status" -ne 0 ]
-	assert_metadata_patch "$edit_log" "$body_file" "$expected_body"
-	[ "$(cat "$backup_file")" = "$pr_json" ]
-	[ ! -e "$title_file" ]
-	[ ! -e "$body_file" ]
+  run_publication update
+  [ "$status" -ne 0 ]
+  assert_metadata_patch "$edit_log" "$body_file" "$expected_body"
+  [ "$(cat "$backup_file")" = "$pr_json" ]
+  [ ! -e "$title_file" ]
+  [ ! -e "$body_file" ]
 
-	local host
-	for host in github.com github.enterprise.test; do
-		export PR_JSON_BASE="${pr_json/example.test/$host}"
-		run_publication ""
-		[ "$status" -eq 0 ] || { echo "$output"; false; }
-		assert_metadata_patch "$edit_log" "$body_file" "$expected_body" "$host"
-	done
+  local host
+  for host in github.com github.enterprise.test; do
+    export PR_JSON_BASE="${pr_json/example.test/$host}"
+    run_publication ""
+    [ "$status" -eq 0 ] || {
+      echo "$output"
+      false
+    }
+    assert_metadata_patch "$edit_log" "$body_file" "$expected_body" "$host"
+  done
 
-	local url
-	for url in '' 'http://github.enterprise.test/pr/42' 'https:///pr/42'; do
-		export PR_JSON_BASE
-		PR_JSON_BASE=$(printf '%s' "$pr_json" | jq --arg url "$url" '.url = $url')
-		run_publication ""
-		[ "$status" -ne 0 ] || { echo "unexpected success for URL '$url'"; false; }
-		[[ "$output" == *"Could not determine the backed-up PR hostname"* ]] || false
-		[ ! -s "$edit_log" ]
-		[ -s "$backup_file" ]
-		[ ! -e "$title_file" ]
-		[ ! -e "$body_file" ]
-	done
+  local url
+  for url in '' 'http://github.enterprise.test/pr/42' 'https:///pr/42'; do
+    export PR_JSON_BASE
+    PR_JSON_BASE=$(printf '%s' "$pr_json" | jq --arg url "$url" '.url = $url')
+    run_publication ""
+    [ "$status" -ne 0 ] || {
+      echo "unexpected success for URL '$url'"
+      false
+    }
+    [[ "$output" == *"Could not determine the backed-up PR hostname"* ]] || false
+    [ ! -s "$edit_log" ]
+    [ -s "$backup_file" ]
+    [ ! -e "$title_file" ]
+    [ ! -e "$body_file" ]
+  done
 }
 
 @test "generate-description sizes sections to the change and runs a readability pass" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:generate-description"
@@ -641,11 +671,14 @@ EOF
     if grep -nF "comprehensive description" "skills/pr:create/SKILL.md"; then exit 1; fi
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "generate-description gates the cold read and merges its checks into one checklist" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:generate-description"
@@ -710,11 +743,14 @@ EOF
     grep -qF "Readability item 2 of \`references/verification-checklist.md\`" "$pass"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "generate-description covers runtime dependencies, revert leftovers, and deprecation periods" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:generate-description"
@@ -760,17 +796,20 @@ EOF
     grep -qF "elephant-goldfish-model/4ac6b173c15704339bcd654f22a16b4c30120385/docs/codex.md" "$sources"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "generate-description cold read relies on the cold-reader agent to ignore loaded instruction files" {
-	skill="$BATS_TEST_DIRNAME/../skills/pr:generate-description"
-	grep -qF 'Codex may still load project and user-level instruction files such as `AGENTS.md`; the prompt tells the reader not to use the tools, and the cold-reader agent'"'"'s own rules tell it to ignore those files.' "$skill/references/readability-pass.md"
-	grep -qF 'If your host loaded instruction files for you anyway, such as `AGENTS.md` or `CLAUDE.md` files from a project or from user settings, ignore them.' "$BATS_TEST_DIRNAME/../agents/cold-reader.md"
+  skill="$BATS_TEST_DIRNAME/../skills/pr:generate-description"
+  grep -qF 'Codex may still load project and user-level instruction files such as `AGENTS.md`; the prompt tells the reader not to use the tools, and the cold-reader agent'"'"'s own rules tell it to ignore those files.' "$skill/references/readability-pass.md"
+  grep -qF 'If your host loaded instruction files for you anyway, such as `AGENTS.md` or `CLAUDE.md` files from a project or from user settings, ignore them.' "$BATS_TEST_DIRNAME/../agents/cold-reader.md"
 }
 
 @test "generate-description base guidance uses canonical resolver contract" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     base_ref="skills/pr:generate-description/references/base-branch-resolution.md"
@@ -784,22 +823,22 @@ EOF
     if grep -qF "gh pr view --json baseRefName" "$base_ref"; then exit 1; fi
   '
 
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "generate-description PR template discovery reads default branch tree case-insensitively" {
-	guide="$BATS_TEST_DIRNAME/../skills/pr:generate-description/references/context-gathering.md"
-	tmp="$BATS_TEST_TMPDIR"
-	awk '/^### 2\.1\.5 /{ section = 1 } section && /^   ```bash$/{ inside = 1; next } inside && /^   ```$/{ exit } inside { sub(/^   /, ""); print }' "$guide" > "$tmp/lookup.sh"
-	grep -qF 'git ls-tree --full-tree "$DEFAULT_TEMPLATE_REF" docs/ .github/' "$tmp/lookup.sh"
-	grep -qF '} | LC_ALL=C sort -u' "$tmp/lookup.sh"
-	grep -qF '`pull_request_template.txt` files, in any letter case, in the repository root' "$guide"
-	grep -qF 'files directly inside a `PULL_REQUEST_TEMPLATE/` directory, in any letter case' "$guide"
-	if grep -nE "for (path|cdpath|fpath|manpath) in" "$guide"; then false; fi
+  guide="$BATS_TEST_DIRNAME/../skills/pr:generate-description/references/context-gathering.md"
+  tmp="$BATS_TEST_TMPDIR"
+  awk '/^### 2\.1\.5 /{ section = 1 } section && /^   ```bash$/{ inside = 1; next } inside && /^   ```$/{ exit } inside { sub(/^   /, ""); print }' "$guide" > "$tmp/lookup.sh"
+  grep -qF 'git ls-tree --full-tree "$DEFAULT_TEMPLATE_REF" docs/ .github/' "$tmp/lookup.sh"
+  grep -qF '} | LC_ALL=C sort -u' "$tmp/lookup.sh"
+  grep -qF '`pull_request_template.txt` files, in any letter case, in the repository root' "$guide"
+  grep -qF 'files directly inside a `PULL_REQUEST_TEMPLATE/` directory, in any letter case' "$guide"
+  if grep -nE "for (path|cdpath|fpath|manpath) in" "$guide"; then false; fi
 
-	mkdir -p "$tmp/bin"
-	printf '#!/bin/sh\nprintf "%%s\\n" "$TEST_DEFAULT_BRANCH"\n' > "$tmp/bin/gh"
-	cat > "$tmp/bin/git" <<'EOF'
+  mkdir -p "$tmp/bin"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$TEST_DEFAULT_BRANCH"\n' > "$tmp/bin/gh"
+  cat > "$tmp/bin/git" << 'EOF'
 #!/bin/sh
 if [ "$1" = fetch ]; then
   printf '%s\n' "$GIT_SSH_COMMAND" > "$TEST_SSH_LOG"
@@ -808,70 +847,76 @@ else
   exec "$TEST_REAL_GIT" "$@"
 fi
 EOF
-	chmod +x "$tmp/bin/gh" "$tmp/bin/git"
-	export TEST_REAL_GIT TEST_SSH_LOG="$tmp/ssh-command"
-	TEST_REAL_GIT=$(command -v git)
-	unset GIT_SSH_COMMAND
-	discover_templates() {
-		PATH="$tmp/bin:$PATH" TEST_DEFAULT_BRANCH="$1" bash "$tmp/lookup.sh"
-	}
+  chmod +x "$tmp/bin/gh" "$tmp/bin/git"
+  export TEST_REAL_GIT TEST_SSH_LOG="$tmp/ssh-command"
+  TEST_REAL_GIT=$(command -v git)
+  unset GIT_SSH_COMMAND
+  discover_templates() {
+    PATH="$tmp/bin:$PATH" TEST_DEFAULT_BRANCH="$1" bash "$tmp/lookup.sh"
+  }
 
-	init_empty_test_git_repo "$tmp/repo" -b main
-	cd "$tmp/repo"
-	git config user.name Test
-	git config --local core.sshCommand 'ssh -i "repo key"'
-	git commit --allow-empty -q -m init
-	git branch release
-	git update-ref refs/remotes/origin/main main
-	git update-ref refs/remotes/origin/release release
-	[ -z "$(discover_templates main)" ]
-	[ "$(cat "$TEST_SSH_LOG")" = 'ssh -i "repo key" -oBatchMode=yes' ]
+  init_empty_test_git_repo "$tmp/repo" -b main
+  cd "$tmp/repo"
+  git config user.name Test
+  git config --local core.sshCommand 'ssh -i "repo key"'
+  git commit --allow-empty -q -m init
+  git branch release
+  git update-ref refs/remotes/origin/main main
+  git update-ref refs/remotes/origin/release release
+  [ -z "$(discover_templates main)" ]
+  [ "$(cat "$TEST_SSH_LOG")" = 'ssh -i "repo key" -oBatchMode=yes' ]
 
-	mkdir -p .github
-	printf 'Default\n' > .github/PULL_REQUEST_TEMPLATE.md
-	git add .
-	git commit -q -m "uppercase default template"
-	git update-ref refs/remotes/origin/main main
-	[ "$(discover_templates main)" = ".github/PULL_REQUEST_TEMPLATE.md" ]
+  mkdir -p .github
+  printf 'Default\n' > .github/PULL_REQUEST_TEMPLATE.md
+  git add .
+  git commit -q -m "uppercase default template"
+  git update-ref refs/remotes/origin/main main
+  [ "$(discover_templates main)" = ".github/PULL_REQUEST_TEMPLATE.md" ]
 
-	mkdir -p .github/PULL_REQUEST_TEMPLATE docs/Pull_Request_Template/nested src PULL_REQUEST_TEMPLATE
-	printf 'Root\n' > Pull_Request_Template.TXT
-	printf 'Root dir\n' > PULL_REQUEST_TEMPLATE/Bug.md
-	printf 'Docs default\n' > docs/Pull_Request_Template.txt
-	printf 'Release\n' > .github/PULL_REQUEST_TEMPLATE/release.md
-	printf 'Docs\n' > docs/Pull_Request_Template/Feature.MD
-	printf 'Nested\n' > docs/Pull_Request_Template/nested/deep.md
-	printf 'Html\n' > docs/Pull_Request_Template/notes.html
-	printf 'Elsewhere\n' > src/pull_request_template.md
-	printf 'Near miss\n' > docs/old_pull_request_template.md
-	printf 'Backup\n' > .github/PULL_REQUEST_TEMPLATE/feature.md.bak
-	git add .
-	git commit -q -m templates
-	git update-ref refs/remotes/origin/main main
-	git switch -q -c feature
-	printf 'Unmerged\n' > docs/pull_request_template.md
-	git add docs/pull_request_template.md
-	git commit -q -m "unmerged template"
-	mkdir -p src/deeper
+  mkdir -p .github/PULL_REQUEST_TEMPLATE docs/Pull_Request_Template/nested src PULL_REQUEST_TEMPLATE
+  printf 'Root\n' > Pull_Request_Template.TXT
+  printf 'Root dir\n' > PULL_REQUEST_TEMPLATE/Bug.md
+  printf 'Docs default\n' > docs/Pull_Request_Template.txt
+  printf 'Release\n' > .github/PULL_REQUEST_TEMPLATE/release.md
+  printf 'Docs\n' > docs/Pull_Request_Template/Feature.MD
+  printf 'Nested\n' > docs/Pull_Request_Template/nested/deep.md
+  printf 'Html\n' > docs/Pull_Request_Template/notes.html
+  printf 'Elsewhere\n' > src/pull_request_template.md
+  printf 'Near miss\n' > docs/old_pull_request_template.md
+  printf 'Backup\n' > .github/PULL_REQUEST_TEMPLATE/feature.md.bak
+  git add .
+  git commit -q -m templates
+  git update-ref refs/remotes/origin/main main
+  git switch -q -c feature
+  printf 'Unmerged\n' > docs/pull_request_template.md
+  git add docs/pull_request_template.md
+  git commit -q -m "unmerged template"
+  mkdir -p src/deeper
 
-	[ -z "$(discover_templates release)" ]
-	expected=".github/PULL_REQUEST_TEMPLATE.md
+  [ -z "$(discover_templates release)" ]
+  expected=".github/PULL_REQUEST_TEMPLATE.md
 .github/PULL_REQUEST_TEMPLATE/release.md
 PULL_REQUEST_TEMPLATE/Bug.md
 Pull_Request_Template.TXT
 docs/Pull_Request_Template.txt
 docs/Pull_Request_Template/Feature.MD"
-	run discover_templates main
-	[ "$status" -eq 0 ]
-	[ "$output" = "$expected" ] || { echo "$output"; false; }
-	cd src/deeper
-	run discover_templates main
-	[ "$status" -eq 0 ]
-	[ "$output" = "$expected" ] || { echo "$output"; false; }
+  run discover_templates main
+  [ "$status" -eq 0 ]
+  [ "$output" = "$expected" ] || {
+    echo "$output"
+    false
+  }
+  cd src/deeper
+  run discover_templates main
+  [ "$status" -eq 0 ]
+  [ "$output" = "$expected" ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "PR creation attaches supplied and captured screenshot evidence" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     create="skills/pr:create"
@@ -920,25 +965,28 @@ docs/Pull_Request_Template/Feature.MD"
     grep -qF "PR_EVIDENCE_MANIFEST: <absolute manifest path>" "$capture"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "PR creation reuses workspace evidence and reports why attachments are unavailable" {
-	local capture="$BATS_TEST_DIRNAME/../skills/pr:generate-description/references/visual-evidence.md"
-	local creation="$BATS_TEST_DIRNAME/../skills/pr:create/references/confirmation-and-creation.md"
-	local browse="$BATS_TEST_DIRNAME/../skills/browse/SKILL.md"
-	assert_required_text "$capture" "discover --repo-root"
-	assert_required_text "$capture" "--source reuse"
-	assert_required_text "$capture" 'if an after image is staged and its matching before image is missing, go directly to **Before**'
-	assert_required_text "$capture" "independently of local app availability"
-	assert_required_text "$browse" 'write an `evidence.json` file in the same run directory'
-	assert_required_text "$capture" 'read the sibling `evidence.json`'
-	assert_required_text "$capture" 'entry whose `file` matches the screenshot basename'
-	assert_required_text "$creation" 'with zero attachments: keep `{evidence-status}`'
+  local capture="$BATS_TEST_DIRNAME/../skills/pr:generate-description/references/visual-evidence.md"
+  local creation="$BATS_TEST_DIRNAME/../skills/pr:create/references/confirmation-and-creation.md"
+  local browse="$BATS_TEST_DIRNAME/../skills/browse/SKILL.md"
+  assert_required_text "$capture" "discover --repo-root"
+  assert_required_text "$capture" "--source reuse"
+  assert_required_text "$capture" 'if an after image is staged and its matching before image is missing, go directly to **Before**'
+  assert_required_text "$capture" "independently of local app availability"
+  assert_required_text "$browse" 'write an `evidence.json` file in the same run directory'
+  assert_required_text "$capture" 'read the sibling `evidence.json`'
+  assert_required_text "$capture" 'entry whose `file` matches the screenshot basename'
+  assert_required_text "$creation" 'with zero attachments: keep `{evidence-status}`'
 }
 
 @test "generate-description narrows tested-behavior claims to the Test plan or marks them UNVERIFIED" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:generate-description"
@@ -953,74 +1001,77 @@ docs/Pull_Request_Template/Feature.MD"
     grep -qF "elephant-goldfish-model/6efc127defc561e3a672b3d155b8216255a10e25/agents/style.md" "$skill/references/sources.yaml"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "description risk line uses the committed layer and the default branch policy" {
-    skill="$BATS_TEST_DIRNAME/../skills/pr:generate-description"
-    script="$skill/scripts/risk-line.py"
-    assert_required_text "$skill/assets/section-templates.md" "place it first as a standalone line under this heading, even when it is the only review note"
-    assert_required_text "$skill/SKILL.md" 'the body contains exactly one plain line starting `Risk:`'
-    assert_required_text "$skill/references/verification-checklist.md" 'only when it contains the deterministic `Risk:` line'
-    init_empty_test_git_repo "$BATS_TEST_TMPDIR/repo" -b main
-    cd "$BATS_TEST_TMPDIR/repo"
-    mkdir -p .github
-    printf '%s\n' '{"version":1,"medium_risk_paths":["notes.md"]}' > .github/pr-risk.json
-    git add .github/pr-risk.json
-    git commit -qm "Define default risk policy"
-    git update-ref refs/remotes/origin/main HEAD
-    git switch -qc parent
-    printf '%s\n' '{"version":1}' > .github/pr-risk.json
-    git commit -qam "Change policy on parent"
-    layer_base="$(git rev-parse HEAD)"
-    git switch -qc layer
-    printf 'Review this change\n' > notes.md
-    git add notes.md
-    git commit -qm "Add layer notes"
-    layer_head="$(git rev-parse HEAD)"
+  skill="$BATS_TEST_DIRNAME/../skills/pr:generate-description"
+  script="$skill/scripts/risk-line.py"
+  assert_required_text "$skill/assets/section-templates.md" "place it first as a standalone line under this heading, even when it is the only review note"
+  assert_required_text "$skill/SKILL.md" 'the body contains exactly one plain line starting `Risk:`'
+  assert_required_text "$skill/references/verification-checklist.md" 'only when it contains the deterministic `Risk:` line'
+  init_empty_test_git_repo "$BATS_TEST_TMPDIR/repo" -b main
+  cd "$BATS_TEST_TMPDIR/repo"
+  mkdir -p .github
+  printf '%s\n' '{"version":1,"medium_risk_paths":["notes.md"]}' > .github/pr-risk.json
+  git add .github/pr-risk.json
+  git commit -qm "Define default risk policy"
+  git update-ref refs/remotes/origin/main HEAD
+  git switch -qc parent
+  printf '%s\n' '{"version":1}' > .github/pr-risk.json
+  git commit -qam "Change policy on parent"
+  layer_base="$(git rev-parse HEAD)"
+  git switch -qc layer
+  printf 'Review this change\n' > notes.md
+  git add notes.md
+  git commit -qm "Add layer notes"
+  layer_head="$(git rev-parse HEAD)"
 
-    run python3 "$script" --merge-base "$layer_base" --head "$layer_head"
-    [ "$status" -eq 0 ]
-    [ "$output" = "Risk: medium (signals: policy:medium-path)" ]
+  run python3 "$script" --merge-base "$layer_base" --head "$layer_head"
+  [ "$status" -eq 0 ]
+  [ "$output" = "Risk: medium (signals: policy:medium-path)" ]
 
-    run python3 "$script" --merge-base "$layer_base" --head "$layer_base"
-    [ "$status" -eq 0 ]
-    [ "$output" = "Risk: low (no signals)" ]
+  run python3 "$script" --merge-base "$layer_base" --head "$layer_base"
+  [ "$status" -eq 0 ]
+  [ "$output" = "Risk: low (no signals)" ]
 
-    body="$BATS_TEST_TMPDIR/body.md"
-    for line in 'Risk: low (no signals)' 'Risk: medium (signals: path:dependencies)'; do
-        printf '## Review notes\n\n%s\n' "$line" > "$body"
-        run python3 "$script" --merge-base "$layer_base" --head "$layer_head" --check-body "$body"
-        [ "$status" -eq 0 ]
-        [ "$output" = "Risk: medium (signals: policy:medium-path)" ]
-    done
-
-    for line in 'Risk: medium (signals: policy:medium-path)' 'Legacy review notes'; do
-        printf '%s\n' "$line" > "$body"
-        run python3 "$script" --merge-base "$layer_base" --head "$layer_head" --check-body "$body"
-        [ "$status" -eq 0 ]
-        [ -z "$output" ]
-    done
-
-    printf '%s\n' 'Risk: medium (signals: policy:medium-path)' 'Risk: medium (signals: policy:medium-path)' > "$body"
+  body="$BATS_TEST_TMPDIR/body.md"
+  for line in 'Risk: low (no signals)' 'Risk: medium (signals: path:dependencies)'; do
+    printf '## Review notes\n\n%s\n' "$line" > "$body"
     run python3 "$script" --merge-base "$layer_base" --head "$layer_head" --check-body "$body"
     [ "$status" -eq 0 ]
     [ "$output" = "Risk: medium (signals: policy:medium-path)" ]
+  done
 
-    git update-ref refs/remotes/origin/stable "$layer_base"
-    git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/stable
-    run python3 "$script" --merge-base "$layer_base" --head "$layer_head"
+  for line in 'Risk: medium (signals: policy:medium-path)' 'Legacy review notes'; do
+    printf '%s\n' "$line" > "$body"
+    run python3 "$script" --merge-base "$layer_base" --head "$layer_head" --check-body "$body"
     [ "$status" -eq 0 ]
-    [ "$output" = "Risk: low (no signals)" ]
+    [ -z "$output" ]
+  done
 
-    git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/unfetched
-    run python3 "$script" --merge-base "$layer_base" --head "$layer_head"
-    [ "$status" -eq 1 ]
-    [[ "$output" == "Risk assessment unavailable:"* ]] || false
+  printf '%s\n' 'Risk: medium (signals: policy:medium-path)' 'Risk: medium (signals: policy:medium-path)' > "$body"
+  run python3 "$script" --merge-base "$layer_base" --head "$layer_head" --check-body "$body"
+  [ "$status" -eq 0 ]
+  [ "$output" = "Risk: medium (signals: policy:medium-path)" ]
 
-    git symbolic-ref --delete refs/remotes/origin/HEAD
-    git update-ref -d refs/remotes/origin/main
-    run python3 "$script" --merge-base "$layer_base" --head "$layer_head"
-    [ "$status" -eq 1 ]
-    [[ "$output" == "Risk assessment unavailable: no origin/HEAD, origin/main, or origin/master"* ]] || false
+  git update-ref refs/remotes/origin/stable "$layer_base"
+  git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/stable
+  run python3 "$script" --merge-base "$layer_base" --head "$layer_head"
+  [ "$status" -eq 0 ]
+  [ "$output" = "Risk: low (no signals)" ]
+
+  git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/unfetched
+  run python3 "$script" --merge-base "$layer_base" --head "$layer_head"
+  [ "$status" -eq 1 ]
+  [[ "$output" == "Risk assessment unavailable:"* ]] || false
+
+  git symbolic-ref --delete refs/remotes/origin/HEAD
+  git update-ref -d refs/remotes/origin/main
+  run python3 "$script" --merge-base "$layer_base" --head "$layer_head"
+  [ "$status" -eq 1 ]
+  [[ "$output" == "Risk assessment unavailable: no origin/HEAD, origin/main, or origin/master"* ]] || false
 }

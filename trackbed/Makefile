@@ -46,7 +46,7 @@ COVERAGE_PRODUCTION_INVENTORY = config/coverage-production-sources.json
 COVERAGE_GATE = python3 scripts/coverage-gate.py --root "$(ROOT_DIR)" --plugin "$(PLUGIN_REL)" --inventory "$(COVERAGE_PRODUCTION_INVENTORY)" --file-minimum "$(PYTHON_FILE_COVERAGE_MIN)" --stale-margin "$(PYTHON_FILE_COVERAGE_STALE_MARGIN)"
 
 FORMAT_BASE ?= $(if $(GITHUB_BASE_REF),origin/$(GITHUB_BASE_REF),origin/main)
-FORMAT_FILE_PATTERNS = '*.js' '*.mjs' '*.json' '*.md' '*.sh' '*.yaml' '*.yml'
+FORMAT_FILE_PATTERNS = '*.bats' '*.js' '*.mjs' '*.json' '*.md' '*.sh' '*.yaml' '*.yml'
 PYTHON_FORMAT_FILE_PATTERNS = '*.py'
 
 SHELLCHECK_FILES = \

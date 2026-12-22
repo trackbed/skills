@@ -3,7 +3,7 @@
 load test_helper/common
 
 @test "Linear backlog refine is read-only unless --apply is approved per batch" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:backlog-refine/SKILL.md"
@@ -25,11 +25,14 @@ load test_helper/common
     grep -qF "trackbed:linear:next" "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear backlog refine --all exhausts matching backlog pages" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:backlog-refine/SKILL.md"
@@ -43,11 +46,14 @@ load test_helper/common
     grep -qF "read \`references/full-backlog-report.md\` before fetching" "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear backlog refine --all verifies saved report coverage across batches" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     report="skills/linear:backlog-refine/references/full-backlog-report.md"
@@ -61,11 +67,14 @@ load test_helper/common
     grep -qF "Keep the detailed rows, drafts, evidence, and conflict identifiers in the files." "$report"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear backlog refine rubric guards cancel and split decisions" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:backlog-refine/SKILL.md"
@@ -79,11 +88,14 @@ load test_helper/common
     grep -qF "persist every approved prerequisite as a \`blockedBy\` relation on the dependent child" "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear backlog refine distinguishes completed work from canceled work" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:backlog-refine/SKILL.md"
@@ -108,11 +120,14 @@ load test_helper/common
     grep -qF "After a merge changes the canonical issue, re-fetch and re-grade it, replace its grading snapshot, and present its recomputed action in a new batch for fresh confirmation." "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear backlog refine targets agent-ready issues without inventing decisions" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:backlog-refine/SKILL.md"
@@ -133,11 +148,14 @@ load test_helper/common
     grep -qF "Never invent decisions, criteria, or product intent" "$rubric"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear backlog refine explicitly searches for conflicting issues and reports them" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:backlog-refine/SKILL.md"
@@ -162,11 +180,14 @@ load test_helper/common
     grep -qF "say not to pick them until the decision is recorded in Linear" "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear backlog refine rubric grades conflicts without settling them" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     rubric="skills/linear:backlog-refine/references/refinement-rubric.md"
@@ -189,59 +210,62 @@ load test_helper/common
     grep -qF "Keep an outcome contested by an unresolved \`contradiction\` as an open decision that names the other issue" "$rubric"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear backlog refine closes readiness gaps from evidence before asking a person" {
-	local skill="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/SKILL.md"
-	local rubric="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/references/refinement-rubric.md"
-	local report="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/references/full-backlog-report.md"
+  local skill="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/SKILL.md"
+  local rubric="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/references/refinement-rubric.md"
+  local report="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/references/full-backlog-report.md"
 
-	assert_text_order "$skill" '**Search for conflicts.**' '**Close readiness gaps.**'
-	assert_text_order "$skill" '**Close readiness gaps.**' 'Repeat Step 8 for any issue whose new evidence adds or changes a surface, outcome, requirement, or decision.'
-	assert_text_order "$skill" 'Repeat Step 8 for any issue whose new evidence adds or changes a surface, outcome, requirement, or decision.' '**Propose one action per issue.**'
-	assert_required_text "$skill" 'Compare it against the entire collected set, including other batches, and update the conflict register and affected grades before choosing actions.'
-	assert_required_text "$skill" 'try to close it from evidence before concluding that a person must'
-	assert_required_text "$skill" 'An item needs a person only after its sources were checked.'
-	assert_required_text "$skill" 'Evidence closes an item; a plausible guess does not.'
-	assert_required_text "$skill" 'Reconsider each `human-only` grade first.'
-	assert_required_text "$rubric" '## Closing Gaps'
-	assert_required_text "$rubric" 'A pattern that is only common in the code is context, not a decision.'
-	assert_required_text "$rubric" 'Never turn unknown evidence into a question for a person.'
-	assert_required_text "$rubric" 'Offer the options; never pick one.'
-	assert_required_text "$rubric" 'A question decides the problem or outcome when its options lead to different problem statements or outcomes'
-	assert_required_text "$report" 'Close readiness gaps one batch at a time after conflict review.'
-	assert_required_text "$report" 'repeat conflict comparisons across batches for issues whose new evidence changes the inputs to the search'
+  assert_text_order "$skill" '**Search for conflicts.**' '**Close readiness gaps.**'
+  assert_text_order "$skill" '**Close readiness gaps.**' 'Repeat Step 8 for any issue whose new evidence adds or changes a surface, outcome, requirement, or decision.'
+  assert_text_order "$skill" 'Repeat Step 8 for any issue whose new evidence adds or changes a surface, outcome, requirement, or decision.' '**Propose one action per issue.**'
+  assert_required_text "$skill" 'Compare it against the entire collected set, including other batches, and update the conflict register and affected grades before choosing actions.'
+  assert_required_text "$skill" 'try to close it from evidence before concluding that a person must'
+  assert_required_text "$skill" 'An item needs a person only after its sources were checked.'
+  assert_required_text "$skill" 'Evidence closes an item; a plausible guess does not.'
+  assert_required_text "$skill" 'Reconsider each `human-only` grade first.'
+  assert_required_text "$rubric" '## Closing Gaps'
+  assert_required_text "$rubric" 'A pattern that is only common in the code is context, not a decision.'
+  assert_required_text "$rubric" 'Never turn unknown evidence into a question for a person.'
+  assert_required_text "$rubric" 'Offer the options; never pick one.'
+  assert_required_text "$rubric" 'A question decides the problem or outcome when its options lead to different problem statements or outcomes'
+  assert_required_text "$report" 'Close readiness gaps one batch at a time after conflict review.'
+  assert_required_text "$report" 'repeat conflict comparisons across batches for issues whose new evidence changes the inputs to the search'
 }
 
 @test "Linear backlog refine rewrites around an open question and accounts for what stays unready" {
-	local skill="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/SKILL.md"
-	local rubric="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/references/refinement-rubric.md"
+  local skill="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/SKILL.md"
+  local rubric="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/references/refinement-rubric.md"
 
-	assert_required_text "$skill" 'Propose it whenever evidence closes at least one item, unless an open question decides the problem or outcome itself'
-	assert_required_text "$skill" 'carry it in the draft as an open decision'
-	assert_required_text "$skill" 'either Step 9 closed nothing or the answer decides the problem or outcome itself'
-	assert_required_text "$skill" 'only when no item could be closed and every open item is still unknown'
-	assert_required_text "$skill" 'Needs refinement after the drafts: {s} | waiting on a conflict decision {k} | on an answer {q} | on evidence this run could not reach {e}'
-	assert_required_text "$rubric" 'with at least one item closed from evidence | `rewrite`'
-	assert_required_text "$rubric" 'with no item closed and every open item still unknown | `keep`'
-	assert_required_text "$rubric" 'An open decision keeps the issue `needs-refinement`.'
-	assert_text_order "$rubric" 'An answer from a person decides the problem or outcome, at any clarity or scope | `ask`' '`scope = oversized` | `split`'
-	assert_text_order "$rubric" '`freshness = stale` with no value signal | `ask` about relevance' 'with no item closed and every open item still unknown | `keep`'
+  assert_required_text "$skill" 'Propose it whenever evidence closes at least one item, unless an open question decides the problem or outcome itself'
+  assert_required_text "$skill" 'carry it in the draft as an open decision'
+  assert_required_text "$skill" 'either Step 9 closed nothing or the answer decides the problem or outcome itself'
+  assert_required_text "$skill" 'only when no item could be closed and every open item is still unknown'
+  assert_required_text "$skill" 'Needs refinement after the drafts: {s} | waiting on a conflict decision {k} | on an answer {q} | on evidence this run could not reach {e}'
+  assert_required_text "$rubric" 'with at least one item closed from evidence | `rewrite`'
+  assert_required_text "$rubric" 'with no item closed and every open item still unknown | `keep`'
+  assert_required_text "$rubric" 'An open decision keeps the issue `needs-refinement`.'
+  assert_text_order "$rubric" 'An answer from a person decides the problem or outcome, at any clarity or scope | `ask`' '`scope = oversized` | `split`'
+  assert_text_order "$rubric" '`freshness = stale` with no value signal | `ask` about relevance' 'with no item closed and every open item still unknown | `keep`'
 }
 
 @test "Linear backlog refine folds answers given in the session into drafts, not into Linear" {
-	local skill="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/SKILL.md"
-	local report="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/references/full-backlog-report.md"
+  local skill="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/SKILL.md"
+  local report="$BATS_TEST_DIRNAME/../skills/linear:backlog-refine/references/full-backlog-report.md"
 
-	assert_required_text "$skill" 'as a decision already made, with who answered and the date'
-	assert_required_text "$skill" 'for each ask, rewrite, or split child that carries a question'
-	assert_required_text "$skill" "Fold an answer for a child draft key into the parent's split proposal"
-	assert_required_text "$skill" 'The answer lifts the conflict-wide `ask` for draft generation.'
-	assert_required_text "$skill" 'Keep the conflict and affected issues flagged in the current Linear grades and implementation handoff until read-back verifies'
-	assert_required_text "$skill" 'An answer reaches Linear only through a batch approved under `--apply`'
-	assert_required_text "$skill" '`keep` and `ask` never write.'
-	assert_required_text "$report" 'When an answer revises a proposal, replace the affected rows, drafts, evidence, and questions in the batch files.'
-	assert_required_text "$report" 'Read back the revised records and reconcile them before reporting updated totals or building an affected approval batch.'
-	assert_required_text "$report" 'get fresh confirmation for any changed proposal.'
+  assert_required_text "$skill" 'as a decision already made, with who answered and the date'
+  assert_required_text "$skill" 'for each ask, rewrite, or split child that carries a question'
+  assert_required_text "$skill" "Fold an answer for a child draft key into the parent's split proposal"
+  assert_required_text "$skill" 'The answer lifts the conflict-wide `ask` for draft generation.'
+  assert_required_text "$skill" 'Keep the conflict and affected issues flagged in the current Linear grades and implementation handoff until read-back verifies'
+  assert_required_text "$skill" 'An answer reaches Linear only through a batch approved under `--apply`'
+  assert_required_text "$skill" '`keep` and `ask` never write.'
+  assert_required_text "$report" 'When an answer revises a proposal, replace the affected rows, drafts, evidence, and questions in the batch files.'
+  assert_required_text "$report" 'Read back the revised records and reconcile them before reporting updated totals or building an affected approval batch.'
+  assert_required_text "$report" 'get fresh confirmation for any changed proposal.'
 }

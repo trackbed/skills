@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 @test "Linear breakdown delegates every new ticket to issue-define" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		skill="skills/linear:breakdown-findings/SKILL.md"
@@ -184,11 +184,14 @@
 		grep -qF "deterministic partial-report resume" "$skill"
 	'
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear breakdown resources remain self-contained and one level deep" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		dir="skills/linear:breakdown-findings"
@@ -196,5 +199,8 @@
 		test "$(find "$dir" -mindepth 3 -type f | wc -l | tr -d " ")" -eq 0
 	'
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }

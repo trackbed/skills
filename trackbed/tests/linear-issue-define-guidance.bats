@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 @test "issue-define uses save_issue for every Linear write and wires relations" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		dir="skills/linear:issue-define"
@@ -38,21 +38,21 @@
 		grep -qF "structured question tool" "$flow"
 		grep -qF "approve as drafted, refine first, or cancel without writing" "$flow"
 	'
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "sibling Linear skills no longer name removed create/update tools" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		if grep -rlF "mcp__linear__create_issue" skills agents; then exit 1; fi
 		if grep -rlF "mcp__linear__update_issue" skills agents; then exit 1; fi
 	'
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "issue-define holds every issue to one PR and splits larger work into sub-issues" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		dir="skills/linear:issue-define"
@@ -80,11 +80,11 @@
 		grep -qF "run the one-PR size check in \`references/one-pr-rule.md\`" "$auto"
 		grep -qF "\`list_issues\` using \`parentId\` set to the issue" "$flow"
 	'
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "issue-define improve mode reads comments and reopens assumptions before carrying content forward" {
-	run bash -c '
+  run bash -c '
 		set -e
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		dir="skills/linear:issue-define"
@@ -121,5 +121,5 @@
 		if grep -qF -e "architecture details" -e "Implementation choices left to engineering" "$template"; then exit 1; fi
 		grep -qF "Each entry is unconfirmed" "$template"
 	'
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }

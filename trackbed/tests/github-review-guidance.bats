@@ -3,29 +3,29 @@
 load 'test_helper/common'
 
 setup() {
-	PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
-	SKILL="$PLUGIN_ROOT/skills/pr:github-review/SKILL.md"
-	CONVERSATION_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/conversation-fetch.md"
-	THREAD_LOCATION_REFERENCE="$PLUGIN_ROOT/shared/pr-review/references/review-thread-location.md"
-	REPLY_SKILL="$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md"
-	COMMENT_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/comment-drafting.md"
-	DRAFT_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/draft-review.md"
-	REPORT_TEMPLATE="$PLUGIN_ROOT/skills/pr:github-review/references/report-template.md"
-	CLARITY_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/clarity-check.md"
-	RESUME_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/resume.md"
-	CLARITY_PROMPTS="$PLUGIN_ROOT/skills/pr:github-review/references/clarity-check-prompts.md"
-	ANCHOR_SCRIPT="$PLUGIN_ROOT/skills/pr:github-review/scripts/check-comment-anchors.sh"
-	SUBMIT_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/submit-review.md"
-	SUBMIT_CHECK="$PLUGIN_ROOT/skills/pr:github-review/scripts/check-submit-confirmation.py"
-	UI_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/ui-relevance.md"
-	LINEAR_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/linear-review.md"
-	LINEAR_AUDIT_REPORT_TEMPLATE="$PLUGIN_ROOT/skills/linear:review-pr/references/report-template.md"
-	README="$PLUGIN_ROOT/../README.md"
-	REVIEW_GUIDE="$PLUGIN_ROOT/docs/review.md"
+  PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
+  SKILL="$PLUGIN_ROOT/skills/pr:github-review/SKILL.md"
+  CONVERSATION_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/conversation-fetch.md"
+  THREAD_LOCATION_REFERENCE="$PLUGIN_ROOT/shared/pr-review/references/review-thread-location.md"
+  REPLY_SKILL="$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md"
+  COMMENT_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/comment-drafting.md"
+  DRAFT_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/draft-review.md"
+  REPORT_TEMPLATE="$PLUGIN_ROOT/skills/pr:github-review/references/report-template.md"
+  CLARITY_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/clarity-check.md"
+  RESUME_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/resume.md"
+  CLARITY_PROMPTS="$PLUGIN_ROOT/skills/pr:github-review/references/clarity-check-prompts.md"
+  ANCHOR_SCRIPT="$PLUGIN_ROOT/skills/pr:github-review/scripts/check-comment-anchors.sh"
+  SUBMIT_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/submit-review.md"
+  SUBMIT_CHECK="$PLUGIN_ROOT/skills/pr:github-review/scripts/check-submit-confirmation.py"
+  UI_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/ui-relevance.md"
+  LINEAR_REFERENCE="$PLUGIN_ROOT/skills/pr:github-review/references/linear-review.md"
+  LINEAR_AUDIT_REPORT_TEMPLATE="$PLUGIN_ROOT/skills/linear:review-pr/references/report-template.md"
+  README="$PLUGIN_ROOT/../README.md"
+  REVIEW_GUIDE="$PLUGIN_ROOT/docs/review.md"
 }
 
 @test "github review discovers linked issues from both PR lookup paths before inspection" {
-	run python3 - "$SKILL" "$LINEAR_REFERENCE" <<'PY'
+  run python3 - "$SKILL" "$LINEAR_REFERENCE" << 'PY'
 import pathlib
 import sys
 
@@ -43,11 +43,14 @@ for term in ["PR_TITLE", "PR_BODY", "HEAD_REF", "case-insensitively", "deduplica
 assert "independently of `--fresh`, `--include-bots`, and `--code-only`" in skill
 assert "without requiring Linear MCP" in reference
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear link discovery preserves paginated bot comments and reports lookup failure" {
-	run python3 - "$LINEAR_REFERENCE" <<'PY'
+  run python3 - "$LINEAR_REFERENCE" << 'PY'
 import json
 import os
 import pathlib
@@ -80,11 +83,14 @@ for result in [0, 1]:
         assert status.startswith("partial"), "failed discovery cannot mean no linked issues"
         assert json.loads(comments) == []
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review audits each linked issue on the same snapshot and reconciles shared scope" {
-	run python3 - "$SKILL" "$LINEAR_REFERENCE" "$LINEAR_AUDIT_REPORT_TEMPLATE" <<'PY'
+  run python3 - "$SKILL" "$LINEAR_REFERENCE" "$LINEAR_AUDIT_REPORT_TEMPLATE" << 'PY'
 import pathlib
 import sys
 
@@ -101,11 +107,14 @@ for term in ["record the coverage gap rather than inventing a replacement audit"
 assert "read the sibling skill" not in skill and "read the sibling skill" not in reference
 assert "**Reviewed head:**" in audit_report and "**Reviewed base:**" in audit_report, "child output must expose both snapshot OIDs for aggregation"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review delegates only to read-only children that name it as a parent" {
-	run python3 - "$SKILL" "$PLUGIN_ROOT/skills/pr:product-review/SKILL.md" "$PLUGIN_ROOT/skills/linear:review-pr/SKILL.md" <<'PY'
+  run python3 - "$SKILL" "$PLUGIN_ROOT/skills/pr:product-review/SKILL.md" "$PLUGIN_ROOT/skills/linear:review-pr/SKILL.md" << 'PY'
 import pathlib
 import re
 import sys
@@ -129,11 +138,14 @@ assert '--base "$REVIEW_BASE" --inline --no-diff-comments' in product_section
 assert "never adds `--team`, an app URL, or `auto`" in product_section
 assert "exactly two arguments" in contract.search(linear).group(1)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review continues past delegated skill output instead of ending the turn" {
-	run python3 - "$SKILL" <<'PY'
+  run python3 - "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -153,11 +165,14 @@ humanize = skill[skill.index("## Step 10: Humanize the Draft Comments"):skill.in
 assert "The clarify output is this step's input, not the end of the review." in humanize
 assert "In the same response, map it back, save the result as below, and continue to Step 10a without ending the turn." in humanize
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review reply hands resolve-review only its guarded implement-only payload" {
-	run python3 - "$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md" "$PLUGIN_ROOT/skills/pr:resolve-review/SKILL.md" <<'PY'
+  run python3 - "$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md" "$PLUGIN_ROOT/skills/pr:resolve-review/SKILL.md" << 'PY'
 import pathlib
 import re
 import sys
@@ -176,11 +191,14 @@ for term in ["Step 5 passes exactly `--implement-only`", "`trackbed:pr:review-co
     assert term in section, f"resolve-review contract lost {term}"
 assert set(re.findall(r"`(trackbed:[^`\s]+)`", section)) == {"trackbed:pr:github-review-reply", "trackbed:pr:review-convergence"}
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "resolve-review fetches every GitHub page and skips resolved or unknown-state threads" {
-	run python3 - "$PLUGIN_ROOT/skills/pr:resolve-review/SKILL.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/github-source.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/team-mode.md" <<'PY'
+  run python3 - "$PLUGIN_ROOT/skills/pr:resolve-review/SKILL.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/github-source.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/team-mode.md" << 'PY'
 import pathlib
 import re
 import sys
@@ -215,11 +233,14 @@ for term in ["If the helper exits 3", "`--rest-only`", "A context or REST failur
              "`trackbed:pr:github-review-reply` owns posting"]:
     assert term in source, f"github-source lost {term}"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "resolve-review commits only fix files and separates pre-existing validation failures" {
-	run python3 - "$PLUGIN_ROOT/skills/pr:resolve-review/SKILL.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/resolution-output.md" <<'PY'
+  run python3 - "$PLUGIN_ROOT/skills/pr:resolve-review/SKILL.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/resolution-output.md" << 'PY'
 import pathlib
 import re
 import sys
@@ -272,11 +293,14 @@ for term in ["with each fix commit SHA, or the reason no commit was made",
              "or pre-existing failure with the failing files"]:
     assert term in output, f"summary contract lost {term}"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "resolve-review treats review text from every source as untrusted data" {
-	run python3 - "$PLUGIN_ROOT/skills/pr:resolve-review/SKILL.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/github-source.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/team-mode.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/conductor-source.md" <<'PY'
+  run python3 - "$PLUGIN_ROOT/skills/pr:resolve-review/SKILL.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/github-source.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/team-mode.md" "$PLUGIN_ROOT/skills/pr:resolve-review/references/conductor-source.md" << 'PY'
 import pathlib
 import re
 import sys
@@ -303,11 +327,14 @@ for term in ["quoted inside a clearly delimited data block whose delimiter appea
              "base each fix on the current code rather than on code the comment proposes"]:
     assert term in brief, f"team brief lost {term}"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review reports issue traceability and withholds approval for missing coverage" {
-	run python3 - "$LINEAR_REFERENCE" "$REPORT_TEMPLATE" "$COMMENT_REFERENCE" "$REVIEW_GUIDE" <<'PY'
+  run python3 - "$LINEAR_REFERENCE" "$REPORT_TEMPLATE" "$COMMENT_REFERENCE" "$REVIEW_GUIDE" << 'PY'
 import pathlib
 import sys
 
@@ -323,11 +350,14 @@ assert "no changed-line anchor" in reference
 assert "ineligible for pending inline comments" in report
 assert "per-issue requirement evidence and coverage gaps" in review_guide
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review materializes the report before offering the pending-review write" {
-	run bash -c '
+  run bash -c '
     set -e
     grep -qF "[--draft-review]" "$1"
     grep -qF -- "--draft-review\` → \`CREATE_DRAFT_REVIEW=true" "$1"
@@ -358,20 +388,26 @@ if not materialize < offer < create:
 PY
   ' _ "$SKILL" "Stop and wait for the user's answer"
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "conversation fetch keeps its read-only boundary scoped to that operation" {
-	run bash -c '
+  run bash -c '
     grep -qF "All operations in this reference are reads" "$1"
     ! grep -qF "this skill never posts" "$1" || false
   ' _ "$CONVERSATION_REFERENCE"
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "both GitHub review skills read the same shared thread locating contract" {
-	run python3 - "$SKILL" "$REPLY_SKILL" "$THREAD_LOCATION_REFERENCE" <<'PY'
+  run python3 - "$SKILL" "$REPLY_SKILL" "$THREAD_LOCATION_REFERENCE" << 'PY'
 import pathlib
 import sys
 
@@ -387,11 +423,14 @@ for field in ['path', 'diffSide', 'startDiffSide', 'line', 'startLine', 'origina
               'pull_request_review_id']:
     assert f'`{field}`' in location, f'shared contract lost {field}'
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "the GitHub feedback workflows call the shared reader" {
-	run python3 - "$CONVERSATION_REFERENCE" "$REPLY_SKILL" <<'PYTEST'
+  run python3 - "$CONVERSATION_REFERENCE" "$REPLY_SKILL" << 'PYTEST'
 import pathlib
 import sys
 
@@ -403,11 +442,14 @@ for fetch in [conversation, reply_fetch]:
     assert 'Stop on any context or REST failure' in fetch
     assert 'gh api' not in fetch
 PYTEST
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "thread locating distinguishes deleted ranges file subjects and outdated history" {
-	run python3 - "$THREAD_LOCATION_REFERENCE" "$SKILL" "$CONVERSATION_REFERENCE" "$REPLY_SKILL" <<'PY'
+  run python3 - "$THREAD_LOCATION_REFERENCE" "$SKILL" "$CONVERSATION_REFERENCE" "$REPLY_SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -437,11 +479,14 @@ for term in ['headRefOid', 'refs/pull/$PR_NUMBER/head', '"$FETCHED_PR_HEAD" != "
     assert term in identify, term
 assert 'git fetch "https://github.com/' not in identify
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "pending feedback is filtered before grouping and dismissed summaries need all" {
-	run python3 - "$THREAD_LOCATION_REFERENCE" "$CONVERSATION_REFERENCE" "$REPLY_SKILL" "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" <<'PY'
+  run python3 - "$THREAD_LOCATION_REFERENCE" "$CONVERSATION_REFERENCE" "$REPLY_SKILL" "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" << 'PY'
 import pathlib
 import sys
 
@@ -458,11 +503,14 @@ assert mapping.index('exclude `PENDING`') < mapping.index('1. Join')
 assert 'Exclude `DISMISSED` review summaries unless `--all` is set' in mapping
 assert 'Never select a `PENDING` review' in delta
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "review reports preserve historical anchors and separate current verification" {
-	run python3 - "$REPORT_TEMPLATE" "$REPLY_SKILL" <<'PY'
+  run python3 - "$REPORT_TEMPLATE" "$REPLY_SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -475,11 +523,14 @@ for term in ['| Review state |', '| Original anchor |', '| Current verification 
              'DISMISSED with --all', 'LINE/FILE', 'cant-tell']:
     assert term in plan, term
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "conversation map drops hidden general comments and keeps your threads resolved by others" {
-	run python3 - "$CONVERSATION_REFERENCE" "$SKILL" <<'PY'
+  run python3 - "$CONVERSATION_REFERENCE" "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -503,11 +554,14 @@ assert '1. `resolved` — the thread is resolved, and either you resolved it (`r
 flag = next(line for line in skill.splitlines() if line.startswith('- `--all-threads`'))
 assert 'hidden general comments' in flag and 'threads you started that someone else resolved' in flag
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "report reply command names the REST root comment ID and general comments get a new comment" {
-	run python3 - "$CONVERSATION_REFERENCE" "$REPORT_TEMPLATE" <<'PY'
+  run python3 - "$CONVERSATION_REFERENCE" "$REPORT_TEMPLATE" << 'PY'
 import pathlib
 import sys
 
@@ -525,11 +579,14 @@ assert 'repos/<owner>/<repo>/issues/<number>/comments' in manual
 assert manual.count('-F body=@<') == 2 and "body='" not in manual
 assert 'a pending review that was no longer pending or could not be re-read' in manual
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "empty review-request list says team requests are not listed" {
-	run python3 - "$SKILL" <<'PY'
+  run python3 - "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -537,11 +594,14 @@ skill = pathlib.Path(sys.argv[1]).read_text()
 assert 'say that no open PRs directly request your review and that requests to your teams are not listed' in skill
 assert 'no PRs are currently requesting your review' not in skill
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "draft review limits its never-submit rule to Step 12" {
-	run python3 - "$DRAFT_REFERENCE" "$PLUGIN_ROOT/skills/pr:github-review/references/sources.yaml" <<'PY'
+  run python3 - "$DRAFT_REFERENCE" "$PLUGIN_ROOT/skills/pr:github-review/references/sources.yaml" << 'PY'
 import pathlib
 import sys
 
@@ -552,11 +612,14 @@ assert 'only Step 14 may call it' in draft
 assert 'keeping final review submission outside the automated workflow' not in sources
 assert 'submitting a review only after a separate confirmed user action in Step 14' in sources
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "conversation states have deterministic non-overlapping precedence" {
-	run python3 - "$CONVERSATION_REFERENCE" <<'PY'
+  run python3 - "$CONVERSATION_REFERENCE" << 'PY'
 import pathlib
 import sys
 
@@ -575,11 +638,14 @@ if positions != sorted(positions):
     raise SystemExit("conversation-state precedence is not deterministic")
 PY
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review progressively loads UI classification and cleans temporary parents" {
-	run bash -c '
+  run bash -c '
     set -e
     grep -qF "references/ui-relevance.md" "$1"
     grep -qF "references/comment-drafting.md" "$1"
@@ -590,19 +656,25 @@ PY
     grep -qF "rmdir \"\$TMP_PARENT\"" "$1"
     grep -qF "Temporary parent retained for inspection" "$1"
   ' _ "$SKILL" "$UI_REFERENCE"
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 
-	run bash -c '
+  run bash -c '
     grep -qF "Sound like a person, not a report" "$1"
     grep -qF "give each anchored question its own \`Draft comment\` body" "$1"
     grep -qF "Send only the prose bodies" "$1"
   ' _ "$COMMENT_REFERENCE"
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review draft comments name code outside their anchor" {
-	run bash -c '
+  run bash -c '
     set -e
     grep -qF "Make the comment stand on its own" "$1"
     grep -qF "name that code explicitly by file and symbol" "$1"
@@ -618,11 +690,14 @@ PY
     grep -qF "standalone-context rules" "$3"
   ' _ "$COMMENT_REFERENCE" "$REPORT_TEMPLATE" "$SKILL"
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review draft comments state the problem before the ask" {
-	run bash -c '
+  run bash -c '
     set -e
     grep -qF "**Use the code'\''s and ticket'\''s words, not your own labels.**" "$1"
     grep -qF "**Problem first, ask last.**" "$1"
@@ -646,11 +721,14 @@ PY
     if grep -qF "Context first, ask last" "$1"; then exit 1; fi
   ' _ "$COMMENT_REFERENCE"
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review example comments open with one problem sentence, vary lead-ins, and end with the ask" {
-	run python3 - "$COMMENT_REFERENCE" "$REPORT_TEMPLATE" <<'PY'
+  run python3 - "$COMMENT_REFERENCE" "$REPORT_TEMPLATE" << 'PY'
 import pathlib
 import re
 import sys
@@ -734,11 +812,14 @@ for lead in LEAD_INS:
     count = sum(body.startswith(lead) for body in bodies)
     assert count <= 2, f"the examples open {count} comments with {lead}; they must model varied lead-ins"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "clarity check targets buried problems and caps density instead of length" {
-	run python3 - "$CLARITY_REFERENCE" "$CLARITY_PROMPTS" <<'PY'
+  run python3 - "$CLARITY_REFERENCE" "$CLARITY_PROMPTS" << 'PY'
 import pathlib
 import sys
 
@@ -765,11 +846,14 @@ for name in ["Author reader", "Teammate reader"]:
     assert "You may reword, split, or reorder sentences, for example to say the problem first, but add no new facts." in prompt, name
     assert "no longer than the original" not in prompt, f"{name} still blocks restructuring fixes"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review draft comments claim only test results that ran" {
-	run bash -c '
+  run bash -c '
     set -e
     grep -qF "**Claim only what ran.**" "$1"
     grep -qF "make that change in a disposable checkout of \`HEAD_OID\`, run the affected specs, revert it, and word the claim to exactly what ran" "$1"
@@ -778,11 +862,14 @@ PY
     grep -qF "If neither can run the specs, do not claim the result" "$1"
   ' _ "$COMMENT_REFERENCE"
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review description stays below the burndown threshold" {
-	run python3 - "$SKILL" <<'PY'
+  run python3 - "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -799,11 +886,14 @@ if missing:
     raise SystemExit("description lost trigger terms: " + ", ".join(missing))
 PY
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "draft review includes all eligible comments and reports every omission" {
-	run bash -c '
+  run bash -c '
     set -e
     grep -qF "include Blocking, Important, Suggestions / Nits, and Questions for the Author" "$1"
     grep -qF "Use Section 1 after the draft comments are humanized" "$1"
@@ -817,11 +907,14 @@ PY
     grep -qF "give each anchored question its own \`Draft comment\` body" "$2"
   ' _ "$DRAFT_REFERENCE" "$COMMENT_REFERENCE"
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "draft review fails closed on head drift and existing pending state" {
-	run bash -c '
+  run bash -c '
 	    set -e
 	    grep -qF "if ! CURRENT_HEAD_OID=" "$1"
 	    grep -qF "if [ \"\$CURRENT_HEAD_OID\" != \"\$HEAD_OID\" ]" "$1"
@@ -834,11 +927,14 @@ PY
 	    grep -qF "Do not delete, replace, submit, or mutate an existing pending review" "$1"
 	  ' _ "$DRAFT_REFERENCE"
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "review worktree is created only at the verified PR head" {
-	run python3 - "$SKILL" <<'PY'
+  run python3 - "$SKILL" << 'PY'
 import sys
 
 text = open(sys.argv[1], encoding="utf-8").read()
@@ -852,11 +948,14 @@ if 'git worktree add --quiet --detach "$WORKTREE_DIR" FETCH_HEAD' in text:
     sys.exit("worktree must be created at the verified HEAD_OID, not FETCH_HEAD")
 PY
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "draft payload omits event and verifies GitHub returned pending" {
-	run python3 - "$DRAFT_REFERENCE" <<'PY'
+  run python3 - "$DRAFT_REFERENCE" << 'PY'
 import json
 import pathlib
 import re
@@ -924,11 +1023,14 @@ if missing:
     raise SystemExit("missing pending-review safeguards: " + ", ".join(missing))
 PY
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "report and public docs make the draft handoff explicit" {
-	run python3 - "$REPORT_TEMPLATE" "$REVIEW_GUIDE" "$SKILL" <<'PY'
+  run python3 - "$REPORT_TEMPLATE" "$REVIEW_GUIDE" "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -964,11 +1066,14 @@ if "with those comments and the summary" in skill:
     raise SystemExit("skill must not offer to post a GitHub review summary")
 PY
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review reply never replies to comments hidden as spam or abuse" {
-	run bash -c '
+  run bash -c '
     set -e
     grep -qF "Never draft or post a reply to a comment hidden as \`spam\` or \`abuse\`" "$1"
     grep -qF "even with \`--all\`" "$1"
@@ -976,11 +1081,11 @@ PY
     grep -qF "minimizedReason" "$1"
     grep -qF "| Hidden |" "$1"
   ' _ "$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md"
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "github review runs delegated reviewers in parallel unless --sequential" {
-	run bash -c '
+  run bash -c '
     set -e
     grep -qF "[--code-only] [--sequential] [--fresh]" "$1"
     grep -qF -- "- \`--sequential\` → \`PARALLEL_REVIEWERS=false\`" "$1"
@@ -993,11 +1098,14 @@ PY
     grep -qF "[--code-only] [--sequential] [--fresh]" "$2"
     grep -qF "pass \`--sequential\` to run them one at a time" "$3"
   ' _ "$SKILL" "$README" "$REVIEW_GUIDE"
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review reads the model policy only when an override or level is set" {
-	run python3 - "$SKILL" <<'PY'
+  run python3 - "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -1011,11 +1119,14 @@ for phrase in [
     assert phrase in step0, phrase
 PY
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review runs the clarity check after humanizing and before the eligibility count" {
-	run python3 - "$SKILL" "$README" "$REVIEW_GUIDE" <<'PY'
+  run python3 - "$SKILL" "$README" "$REVIEW_GUIDE" << 'PY'
 import pathlib
 import sys
 
@@ -1058,11 +1169,14 @@ assert "[--draft-review] [--no-clarity-check]" in readme
 assert "When `pr:github-review` drafts any inline comments, it also runs a clarity check" in guide
 assert "Pass `--no-clarity-check` to skip it." in guide
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "clarity check readers are isolated, verified, and bounded" {
-	run python3 - "$CLARITY_REFERENCE" "$CLARITY_PROMPTS" <<'PY'
+  run python3 - "$CLARITY_REFERENCE" "$CLARITY_PROMPTS" << 'PY'
 import pathlib
 import re
 import subprocess
@@ -1118,11 +1232,14 @@ for term in [
 ]:
     assert term in prompts, f"reader prompts lost {term}"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "clarity check freshness gate reports every outcome" {
-	run python3 - "$CLARITY_REFERENCE" <<'PY'
+  run python3 - "$CLARITY_REFERENCE" << 'PY'
 import os
 import pathlib
 import re
@@ -1159,141 +1276,159 @@ for fixture, stopped in cases:
         assert probe.stdout == "", f"a stopped gate must not also report success: {probe.stdout}"
         assert probe.stderr.startswith("Clarity check stopped:") and stopped in probe.stderr, probe.stderr
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "comment anchor check accepts only diff lines at the reviewed head" {
-	[ -x "$ANCHOR_SCRIPT" ]
-	repo="$BATS_TEST_TMPDIR/anchors"
-	cafe=$(printf 'caf\303\251.ts')
-	init_empty_test_git_repo "$repo"
-	mkdir -p "$repo/src" "$repo/old" "$repo/new"
-	seq -f 'line %g' 1 30 >"$repo/src/a.ts"
-	seq -f 'name %g' 1 20 >"$repo/old/name.ts"
-	seq -f 'space %g' 1 5 >"$repo/with space.ts"
-	seq -f 'cafe %g' 1 5 >"$repo/$cafe"
-	printf 'a();\n}\n\nc();\n{\nc();\nc();\nreturn x;\na();\n' >"$repo/algo.c"
-	printf 'gone\n' >"$repo/gone.ts"
-	git -C "$repo" add -A
-	git -C "$repo" commit -qm base
-	base=$(git -C "$repo" rev-parse HEAD)
-	base_branch=$(git -C "$repo" symbolic-ref --short HEAD)
+  [ -x "$ANCHOR_SCRIPT" ]
+  repo="$BATS_TEST_TMPDIR/anchors"
+  cafe=$(printf 'caf\303\251.ts')
+  init_empty_test_git_repo "$repo"
+  mkdir -p "$repo/src" "$repo/old" "$repo/new"
+  seq -f 'line %g' 1 30 > "$repo/src/a.ts"
+  seq -f 'name %g' 1 20 > "$repo/old/name.ts"
+  seq -f 'space %g' 1 5 > "$repo/with space.ts"
+  seq -f 'cafe %g' 1 5 > "$repo/$cafe"
+  printf 'a();\n}\n\nc();\n{\nc();\nc();\nreturn x;\na();\n' > "$repo/algo.c"
+  printf 'gone\n' > "$repo/gone.ts"
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm base
+  base=$(git -C "$repo" rev-parse HEAD)
+  base_branch=$(git -C "$repo" symbolic-ref --short HEAD)
 
-	git -C "$repo" checkout -q -b pr
-	# An added line that starts with "++ " must not read as a file header.
-	seq -f 'line %g' 1 30 | awk 'NR == 15 { $0 = "++ changed 15" } NR == 28 { $0 = "changed 28" } 1' >"$repo/src/a.ts"
-	git -C "$repo" mv old/name.ts new/name.ts
-	seq -f 'name %g' 1 20 | awk 'NR == 10 { $0 = "renamed 10" } 1' >"$repo/new/name.ts"
-	seq -f 'space %g' 1 5 | awk 'NR == 3 { $0 = "space changed" } 1' >"$repo/with space.ts"
-	seq -f 'cafe %g' 1 5 | awk 'NR == 3 { $0 = "cafe changed" } 1' >"$repo/$cafe"
-	# Myers leaves head line 1 outside the hunk; histogram puts it inside.
-	printf 'a();\n}\n\nc();\nc();\nc();\n{\na();\n' >"$repo/algo.c"
-	git -C "$repo" rm -q gone.ts
-	printf 'added 1\nadded 2\n' >"$repo/added.ts"
-	git -C "$repo" add -A
-	git -C "$repo" commit -qm head
-	head=$(git -C "$repo" rev-parse HEAD)
+  git -C "$repo" checkout -q -b pr
+  # An added line that starts with "++ " must not read as a file header.
+  seq -f 'line %g' 1 30 | awk 'NR == 15 { $0 = "++ changed 15" } NR == 28 { $0 = "changed 28" } 1' > "$repo/src/a.ts"
+  git -C "$repo" mv old/name.ts new/name.ts
+  seq -f 'name %g' 1 20 | awk 'NR == 10 { $0 = "renamed 10" } 1' > "$repo/new/name.ts"
+  seq -f 'space %g' 1 5 | awk 'NR == 3 { $0 = "space changed" } 1' > "$repo/with space.ts"
+  seq -f 'cafe %g' 1 5 | awk 'NR == 3 { $0 = "cafe changed" } 1' > "$repo/$cafe"
+  # Myers leaves head line 1 outside the hunk; histogram puts it inside.
+  printf 'a();\n}\n\nc();\nc();\nc();\n{\na();\n' > "$repo/algo.c"
+  git -C "$repo" rm -q gone.ts
+  printf 'added 1\nadded 2\n' > "$repo/added.ts"
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm head
+  head=$(git -C "$repo" rev-parse HEAD)
 
-	# The base branch moves on after the PR branched.
-	git -C "$repo" checkout -q "$base_branch"
-	seq -f 'line %g' 1 30 | awk 'NR == 5 { $0 = "base moved 5" } 1' >"$repo/src/a.ts"
-	git -C "$repo" commit -qam "base moves on"
-	base_tip=$(git -C "$repo" rev-parse HEAD)
+  # The base branch moves on after the PR branched.
+  git -C "$repo" checkout -q "$base_branch"
+  seq -f 'line %g' 1 30 | awk 'NR == 5 { $0 = "base moved 5" } 1' > "$repo/src/a.ts"
+  git -C "$repo" commit -qam "base moves on"
+  base_tip=$(git -C "$repo" rev-parse HEAD)
 
-	# Local diff settings must not change which lines count as diff lines.
-	printf '#!/bin/sh\nprintf "shift\\nshift\\n"\ncat "$1"\n' >"$BATS_TEST_TMPDIR/shift-textconv"
-	chmod +x "$BATS_TEST_TMPDIR/shift-textconv"
-	printf '*.ts diff=shift\n' >"$repo/.git/info/attributes"
-	git -C "$repo" config diff.shift.textconv "$BATS_TEST_TMPDIR/shift-textconv"
-	git -C "$repo" config diff.algorithm histogram
-	git -C "$repo" config diff.interHunkContext 20
-	git -C "$repo" config diff.noprefix true
-	git -C "$repo" config color.ui always
-	export GIT_DIFF_OPTS=--unified=10
+  # Local diff settings must not change which lines count as diff lines.
+  printf '#!/bin/sh\nprintf "shift\\nshift\\n"\ncat "$1"\n' > "$BATS_TEST_TMPDIR/shift-textconv"
+  chmod +x "$BATS_TEST_TMPDIR/shift-textconv"
+  printf '*.ts diff=shift\n' > "$repo/.git/info/attributes"
+  git -C "$repo" config diff.shift.textconv "$BATS_TEST_TMPDIR/shift-textconv"
+  git -C "$repo" config diff.algorithm histogram
+  git -C "$repo" config diff.interHunkContext 20
+  git -C "$repo" config diff.noprefix true
+  git -C "$repo" config color.ui always
+  export GIT_DIFF_OPTS=--unified=10
 
-	run "$ANCHOR_SCRIPT" "$repo" "$base" "$head" src/a.ts:15 src/a.ts:12 src/a.ts:18 src/a.ts:28 \
-		new/name.ts:10 added.ts:2 "with space.ts:3" "$cafe:3" algo.c:2
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
-	[ "${lines[0]}" = "ok src/a.ts:15 ++ changed 15" ]
-	[ "${lines[1]}" = "ok src/a.ts:12 line 12" ]
-	[ "${lines[2]}" = "ok src/a.ts:18 line 18" ]
-	[ "${lines[3]}" = "ok src/a.ts:28 changed 28" ]
-	[ "${lines[4]}" = "ok new/name.ts:10 renamed 10" ]
-	[ "${lines[5]}" = "ok added.ts:2 added 2" ]
-	[ "${lines[6]}" = "ok with space.ts:3 space changed" ]
-	[ "${lines[7]}" = "ok $cafe:3 cafe changed" ]
-	[ "${lines[8]}" = "ok algo.c:2 }" ]
+  run "$ANCHOR_SCRIPT" "$repo" "$base" "$head" src/a.ts:15 src/a.ts:12 src/a.ts:18 src/a.ts:28 \
+    new/name.ts:10 added.ts:2 "with space.ts:3" "$cafe:3" algo.c:2
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
+  [ "${lines[0]}" = "ok src/a.ts:15 ++ changed 15" ]
+  [ "${lines[1]}" = "ok src/a.ts:12 line 12" ]
+  [ "${lines[2]}" = "ok src/a.ts:18 line 18" ]
+  [ "${lines[3]}" = "ok src/a.ts:28 changed 28" ]
+  [ "${lines[4]}" = "ok new/name.ts:10 renamed 10" ]
+  [ "${lines[5]}" = "ok added.ts:2 added 2" ]
+  [ "${lines[6]}" = "ok with space.ts:3 space changed" ]
+  [ "${lines[7]}" = "ok $cafe:3 cafe changed" ]
+  [ "${lines[8]}" = "ok algo.c:2 }" ]
 
-	run "$ANCHOR_SCRIPT" "$repo" "$base" "$head" src/a.ts:11 src/a.ts:19 new/name.ts:1 algo.c:1 gone.ts:1 src/a.ts:31
-	[ "$status" -eq 1 ] || { echo "$output"; false; }
-	[ "${lines[0]}" = "NOT-IN-DIFF src/a.ts:11 line 11" ]
-	[ "${lines[1]}" = "NOT-IN-DIFF src/a.ts:19 line 19" ]
-	[ "${lines[2]}" = "NOT-IN-DIFF new/name.ts:1 name 1" ]
-	[ "${lines[3]}" = "NOT-IN-DIFF algo.c:1 a();" ]
-	[ "${lines[4]}" = "NO-LINE gone.ts:1" ]
-	[ "${lines[5]}" = "NO-LINE src/a.ts:31" ]
+  run "$ANCHOR_SCRIPT" "$repo" "$base" "$head" src/a.ts:11 src/a.ts:19 new/name.ts:1 algo.c:1 gone.ts:1 src/a.ts:31
+  [ "$status" -eq 1 ] || {
+    echo "$output"
+    false
+  }
+  [ "${lines[0]}" = "NOT-IN-DIFF src/a.ts:11 line 11" ]
+  [ "${lines[1]}" = "NOT-IN-DIFF src/a.ts:19 line 19" ]
+  [ "${lines[2]}" = "NOT-IN-DIFF new/name.ts:1 name 1" ]
+  [ "${lines[3]}" = "NOT-IN-DIFF algo.c:1 a();" ]
+  [ "${lines[4]}" = "NO-LINE gone.ts:1" ]
+  [ "${lines[5]}" = "NO-LINE src/a.ts:31" ]
 
-	# A base commit that moved on still yields the PR's own diff.
-	run "$ANCHOR_SCRIPT" "$repo" "$base_tip" "$head" src/a.ts:5 src/a.ts:15
-	[ "$status" -eq 1 ] || { echo "$output"; false; }
-	[ "${lines[0]}" = "NOT-IN-DIFF src/a.ts:5 line 5" ]
-	[ "${lines[1]}" = "ok src/a.ts:15 ++ changed 15" ]
+  # A base commit that moved on still yields the PR's own diff.
+  run "$ANCHOR_SCRIPT" "$repo" "$base_tip" "$head" src/a.ts:5 src/a.ts:15
+  [ "$status" -eq 1 ] || {
+    echo "$output"
+    false
+  }
+  [ "${lines[0]}" = "NOT-IN-DIFF src/a.ts:5 line 5" ]
+  [ "${lines[1]}" = "ok src/a.ts:15 ++ changed 15" ]
 
-	run "$ANCHOR_SCRIPT" "$repo" "$base" HEAD src/a.ts:15
-	[ "$status" -eq 2 ]
-	[[ "$output" == *"Expected a full commit object ID, got 'HEAD'."* ]] || false
+  run "$ANCHOR_SCRIPT" "$repo" "$base" HEAD src/a.ts:15
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Expected a full commit object ID, got 'HEAD'."* ]] || false
 
-	run "$ANCHOR_SCRIPT" "$repo" "$base" 0123456789abcdef0123456789abcdef01234567 src/a.ts:15
-	[ "$status" -eq 2 ]
-	[[ "$output" == *"Commit 0123456789abcdef0123456789abcdef01234567 is not available"* ]] || false
+  run "$ANCHOR_SCRIPT" "$repo" "$base" 0123456789abcdef0123456789abcdef01234567 src/a.ts:15
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Commit 0123456789abcdef0123456789abcdef01234567 is not available"* ]] || false
 
-	run "$ANCHOR_SCRIPT" "$repo" "$base" "$head" src/a.ts
-	[ "$status" -eq 2 ]
-	[[ "$output" == *"Expected <path:line>"* ]] || false
+  run "$ANCHOR_SCRIPT" "$repo" "$base" "$head" src/a.ts
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"Expected <path:line>"* ]] || false
 }
 
 @test "comment anchor check decodes Git-quoted filenames" {
-	repo="$BATS_TEST_TMPDIR/quoted-anchors"
-	init_empty_test_git_repo "$repo"
-	paths=(
-		'with"quote.ts'
-		'with\slash.ts'
-		'with\ttab.ts'
-		$'with\ttab.ts'
-		$'with\nnewline.ts'
-		$'with\rcarriage.ts'
-		$'with\001octal.ts'
-		$'with\a\b\v\fcontrols.ts'
-		$'caf\303\251"quote.ts'
-	)
-	for path in "${paths[@]}"; do
-		seq -f 'line %g' 1 12 >"$repo/$path"
-	done
-	git -C "$repo" add -A
-	git -C "$repo" commit -qm base
-	base=$(git -C "$repo" rev-parse HEAD)
-	for path in "${paths[@]}"; do
-		seq -f 'line %g' 1 12 | awk 'NR == 7 { $0 = "changed 7" } 1' >"$repo/$path"
-	done
-	git -C "$repo" add -A
-	git -C "$repo" commit -qm head
-	head=$(git -C "$repo" rev-parse HEAD)
+  repo="$BATS_TEST_TMPDIR/quoted-anchors"
+  init_empty_test_git_repo "$repo"
+  paths=(
+    'with"quote.ts'
+    'with\slash.ts'
+    'with\ttab.ts'
+    $'with\ttab.ts'
+    $'with\nnewline.ts'
+    $'with\rcarriage.ts'
+    $'with\001octal.ts'
+    $'with\a\b\v\fcontrols.ts'
+    $'caf\303\251"quote.ts'
+  )
+  for path in "${paths[@]}"; do
+    seq -f 'line %g' 1 12 > "$repo/$path"
+  done
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm base
+  base=$(git -C "$repo" rev-parse HEAD)
+  for path in "${paths[@]}"; do
+    seq -f 'line %g' 1 12 | awk 'NR == 7 { $0 = "changed 7" } 1' > "$repo/$path"
+  done
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm head
+  head=$(git -C "$repo" rev-parse HEAD)
 
-	for path in "${paths[@]}"; do
-		run "$ANCHOR_SCRIPT" "$repo" "$base" "$head" "$path:7" "$path:4" "$path:10"
-		[ "$status" -eq 0 ] || { echo "$output"; false; }
-		expected=$(printf 'ok %s:7 changed 7\nok %s:4 line 4\nok %s:10 line 10' "$path" "$path" "$path")
-		[ "$output" = "$expected" ]
+  for path in "${paths[@]}"; do
+    run "$ANCHOR_SCRIPT" "$repo" "$base" "$head" "$path:7" "$path:4" "$path:10"
+    [ "$status" -eq 0 ] || {
+      echo "$output"
+      false
+    }
+    expected=$(printf 'ok %s:7 changed 7\nok %s:4 line 4\nok %s:10 line 10' "$path" "$path" "$path")
+    [ "$output" = "$expected" ]
 
-		run "$ANCHOR_SCRIPT" "$repo" "$base" "$head" "$path:1" "$path:13"
-		[ "$status" -eq 1 ] || { echo "$output"; false; }
-		expected=$(printf 'NOT-IN-DIFF %s:1 line 1\nNO-LINE %s:13' "$path" "$path")
-		[ "$output" = "$expected" ]
-	done
+    run "$ANCHOR_SCRIPT" "$repo" "$base" "$head" "$path:1" "$path:13"
+    [ "$status" -eq 1 ] || {
+      echo "$output"
+      false
+    }
+    expected=$(printf 'NOT-IN-DIFF %s:1 line 1\nNO-LINE %s:13' "$path" "$path")
+    [ "$output" = "$expected" ]
+  done
 }
 
 @test "github review reports the clarity check and keeps drafting rules for second-language readers" {
-	run python3 - "$REPORT_TEMPLATE" "$COMMENT_REFERENCE" "$DRAFT_REFERENCE" <<'PY'
+  run python3 - "$REPORT_TEMPLATE" "$COMMENT_REFERENCE" "$DRAFT_REFERENCE" << 'PY'
 import pathlib
 import sys
 
@@ -1319,11 +1454,14 @@ for term in [
 ]:
     assert term in draft, f"draft review selection lost {term}"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "submit confirmation checker accepts only a post action naming the PR and one event" {
-	run python3 - "$SUBMIT_CHECK" <<'PY'
+  run python3 - "$SUBMIT_CHECK" << 'PY'
 import subprocess
 import sys
 
@@ -1375,11 +1513,14 @@ for message in refused:
 usage = subprocess.run(["python3", checker, "--pr", "main", "--repo", "acme/repo"], input="x", text=True, capture_output=True)
 assert usage.returncode == 2
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "a review command makes no GitHub mutation until the user confirms the exact submission" {
-	run python3 - "$SUBMIT_REFERENCE" "$SUBMIT_CHECK" <<'PY'
+  run python3 - "$SUBMIT_REFERENCE" "$SUBMIT_CHECK" << 'PY'
 import json
 import os
 import pathlib
@@ -1518,11 +1659,14 @@ status, calls = run("Post the prepared review to PR 8683 as request changes", su
 assert status == "write outcome unknown — GitHub API request failed; inspect GitHub", status
 assert writes(calls) == [], calls
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review gates every GitHub mutation behind its named authorization" {
-	run python3 - "$PLUGIN_ROOT/skills/pr:github-review" "$REVIEW_GUIDE" <<'PY'
+  run python3 - "$PLUGIN_ROOT/skills/pr:github-review" "$REVIEW_GUIDE" << 'PY'
 import pathlib
 import re
 import sys
@@ -1570,11 +1714,14 @@ assert "Post the prepared review to PR <number> as request changes" in report
 assert "Report-only by default" in skill.split("---", 2)[1]
 assert "`pr:github-review` is report-only by default" in review_guide
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review resumes an interrupted run from saved step results" {
-	run python3 - "$SKILL" "$RESUME_REFERENCE" "$CLARITY_REFERENCE" <<'PY'
+  run python3 - "$SKILL" "$RESUME_REFERENCE" "$CLARITY_REFERENCE" << 'PY'
 import pathlib
 import re
 import sys
@@ -1617,11 +1764,14 @@ for phrase in ["run the stage 1 gate first, then start at the first stage withou
                "Readers never receive the run directory or any saved result"]:
     assert phrase in clarity, f"clarity check must state: {phrase}"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review narrows a re-review to what changed since the reviewer's last review" {
-	run python3 - "$SKILL" "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" "$RESUME_REFERENCE" "$REPORT_TEMPLATE" "$COMMENT_REFERENCE" <<'PY'
+  run python3 - "$SKILL" "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" "$RESUME_REFERENCE" "$REPORT_TEMPLATE" "$COMMENT_REFERENCE" << 'PY'
 import pathlib
 import sys
 
@@ -1662,11 +1812,14 @@ assert "or `REVIEW_SCOPE` or `REVIEW_BASE` differs from the recorded `scope`, th
 assert "- Review scope:" in report and "## Since Your Last Review" in report
 assert "With `REVIEW_SCOPE=unchanged` there are no fresh code findings" in comments
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review re-reviews the latest changes on request after the handoff" {
-	run python3 - "$SKILL" "$PLUGIN_ROOT/skills/pr:github-review/references/follow-up-review.md" "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" "$RESUME_REFERENCE" "$REPORT_TEMPLATE" <<'PY'
+  run python3 - "$SKILL" "$PLUGIN_ROOT/skills/pr:github-review/references/follow-up-review.md" "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" "$RESUME_REFERENCE" "$REPORT_TEMPLATE" << 'PY'
 import pathlib
 import sys
 
@@ -1730,32 +1883,35 @@ assert "taking `EARLIER_REPORT_HEAD` and `EARLIER_REPORT_TIME` from the recorded
 assert "## Earlier Findings (omit when Step 4a found no earlier report for this PR)" in report
 assert "- Reviewed head: <head-oid (full)>" in report and "- Reviewed at: <REVIEWED_AT" in report
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review trusts only this reviewer's unchanged untracked report" {
-	local root="$BATS_TEST_TMPDIR/repo" helper="$PLUGIN_ROOT/skills/pr:github-review/scripts/local-report.sh"
-	git init -q "$root"
-	root="$(cd "$root" && pwd -P)"
-	local report="$root/GITHUB_PR_REVIEW_OVERVIEW.md"
-	"$helper" writable "$root" "$report" alice
-	echo original > "$report"
-	! "$helper" check "$root" "$report" alice || return 1
-	"$helper" record "$root" "$report" alice
-	"$helper" check "$root" "$report" alice
-	! "$helper" check "$root" "$report" bob || return 1
-	echo edited > "$report"
-	! "$helper" check "$root" "$report" alice || return 1
-	echo original > "$report"
-	git -C "$root" add -f "$report"
-	for mode in writable check record; do
-		run "$helper" "$mode" "$root" "$report" alice
-		[ "$status" -ne 0 ]
-	done
+  local root="$BATS_TEST_TMPDIR/repo" helper="$PLUGIN_ROOT/skills/pr:github-review/scripts/local-report.sh"
+  git init -q "$root"
+  root="$(cd "$root" && pwd -P)"
+  local report="$root/GITHUB_PR_REVIEW_OVERVIEW.md"
+  "$helper" writable "$root" "$report" alice
+  echo original > "$report"
+  ! "$helper" check "$root" "$report" alice || return 1
+  "$helper" record "$root" "$report" alice
+  "$helper" check "$root" "$report" alice
+  ! "$helper" check "$root" "$report" bob || return 1
+  echo edited > "$report"
+  ! "$helper" check "$root" "$report" alice || return 1
+  echo original > "$report"
+  git -C "$root" add -f "$report"
+  for mode in writable check record; do
+    run "$helper" "$mode" "$root" "$report" alice
+    [ "$status" -ne 0 ]
+  done
 }
 
 @test "github review passes the earlier report or --since commit to the re-review helper" {
-	run python3 - "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" <<'PY'
+  run python3 - "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" << 'PY'
 import json
 import os
 import pathlib
@@ -1782,11 +1938,14 @@ with tempfile.TemporaryDirectory() as directory:
     with_since = argv(SINCE_COMMIT="d" * 40, EARLIER_REPORT_HEAD="d" * 40, EARLIER_REPORT_TIME="")
     assert with_since[-2:] == ["--since", "d" * 40] and "--report-head" not in with_since, with_since
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review stack mode maps the whole stack without writing to GitHub" {
-	run python3 - "$SKILL" "$PLUGIN_ROOT/skills/pr:github-review/references/stack-mode.md" "$PLUGIN_ROOT/skills/pr:github-review/references/stack-report-template.md" "$PLUGIN_ROOT/hooks/confirm-review-artifacts.txt" "$PLUGIN_ROOT/shared/workflow-artifacts/references/workflow-artifacts.json" <<'PY'
+  run python3 - "$SKILL" "$PLUGIN_ROOT/skills/pr:github-review/references/stack-mode.md" "$PLUGIN_ROOT/skills/pr:github-review/references/stack-report-template.md" "$PLUGIN_ROOT/hooks/confirm-review-artifacts.txt" "$PLUGIN_ROOT/shared/workflow-artifacts/references/workflow-artifacts.json" << 'PY'
 import json
 import pathlib
 import sys
@@ -1827,11 +1986,14 @@ assert any(
 )
 assert "GITHUB_STACK_REVIEW_OVERVIEW.md" in skill[skill.index("## Artifact Lifecycle"):]
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review resolves the stack trunk without changing the PR base and falls back on failure" {
-	run python3 - "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" "$PLUGIN_ROOT/scripts/lib" <<'PY'
+  run python3 - "$PLUGIN_ROOT/skills/pr:github-review/references/delta-review.md" "$PLUGIN_ROOT/scripts/lib" << 'PY'
 import json
 import os
 import pathlib
@@ -1876,179 +2038,233 @@ with tempfile.TemporaryDirectory() as directory:
     assert base_ref == "origin/parent"
     assert merge_base == "b" * 40
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review reply fix check passes only paths committed on the PR head" {
-	script="$PLUGIN_ROOT/skills/pr:github-review-reply/scripts/check-fix-on-head.sh"
-	[ -x "$script" ]
-	repo="$BATS_TEST_TMPDIR/fix-on-head"
-	init_empty_test_git_repo "$repo"
-	mkdir -p "$repo/src"
-	printf 'one\n' >"$repo/src/a.ts"
-	printf 'two\n' >"$repo/src/b.ts"
-	printf 'glob\n' >"$repo/src/[x].ts"
-	git -C "$repo" add -A
-	git -C "$repo" commit -qm head
-	pr_head=$(git -C "$repo" rev-parse HEAD)
+  script="$PLUGIN_ROOT/skills/pr:github-review-reply/scripts/check-fix-on-head.sh"
+  [ -x "$script" ]
+  repo="$BATS_TEST_TMPDIR/fix-on-head"
+  init_empty_test_git_repo "$repo"
+  mkdir -p "$repo/src"
+  printf 'one\n' > "$repo/src/a.ts"
+  printf 'two\n' > "$repo/src/b.ts"
+  printf 'glob\n' > "$repo/src/[x].ts"
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm head
+  pr_head=$(git -C "$repo" rev-parse HEAD)
 
-	run "$script" "$repo" "$pr_head" src/a.ts src/b.ts
-	[ "$status" -eq 0 ] && [ -z "$output" ] || { echo "$output"; false; }
+  run "$script" "$repo" "$pr_head" src/a.ts src/b.ts
+  [ "$status" -eq 0 ] && [ -z "$output" ] || {
+    echo "$output"
+    false
+  }
 
-	# An uncommitted edit and an untracked new file both hold the reply.
-	printf 'fixed\n' >"$repo/src/a.ts"
-	printf 'new\n' >"$repo/src/new.ts"
-	run "$script" "$repo" "$pr_head" src/a.ts src/new.ts src/b.ts
-	[ "$status" -eq 1 ] || { echo "$output"; false; }
-	[[ "$output" == *"uncommitted src/a.ts"* ]] || false
-	[[ "$output" == *"uncommitted src/new.ts"* ]] || false
-	[[ "$output" != *"src/b.ts"* ]] || false
+  # An uncommitted edit and an untracked new file both hold the reply.
+  printf 'fixed\n' > "$repo/src/a.ts"
+  printf 'new\n' > "$repo/src/new.ts"
+  run "$script" "$repo" "$pr_head" src/a.ts src/new.ts src/b.ts
+  [ "$status" -eq 1 ] || {
+    echo "$output"
+    false
+  }
+  [[ "$output" == *"uncommitted src/a.ts"* ]] || false
+  [[ "$output" == *"uncommitted src/new.ts"* ]] || false
+  [[ "$output" != *"src/b.ts"* ]] || false
 
-	# A committed but unpushed fix still differs from the PR head.
-	git -C "$repo" add src/a.ts src/new.ts
-	git -C "$repo" commit -qm fix
-	run "$script" "$repo" "$pr_head" src/a.ts src/new.ts src/b.ts
-	[ "$status" -eq 1 ] || { echo "$output"; false; }
-	[[ "$output" == *"not-on-head src/a.ts"* ]] || false
-	[[ "$output" == *"not-on-head src/new.ts"* ]] || false
-	[[ "$output" != *"uncommitted"* ]] || false
+  # A committed but unpushed fix still differs from the PR head.
+  git -C "$repo" add src/a.ts src/new.ts
+  git -C "$repo" commit -qm fix
+  run "$script" "$repo" "$pr_head" src/a.ts src/new.ts src/b.ts
+  [ "$status" -eq 1 ] || {
+    echo "$output"
+    false
+  }
+  [[ "$output" == *"not-on-head src/a.ts"* ]] || false
+  [[ "$output" == *"not-on-head src/new.ts"* ]] || false
+  [[ "$output" != *"uncommitted"* ]] || false
 
-	# A path the unpushed commit did not touch still passes against the PR head.
-	run "$script" "$repo" "$pr_head" src/b.ts
-	[ "$status" -eq 0 ] && [ -z "$output" ] || { echo "$output"; false; }
+  # A path the unpushed commit did not touch still passes against the PR head.
+  run "$script" "$repo" "$pr_head" src/b.ts
+  [ "$status" -eq 0 ] && [ -z "$output" ] || {
+    echo "$output"
+    false
+  }
 
-	# Once the PR head contains the fix, the check passes.
-	run "$script" "$repo" "$(git -C "$repo" rev-parse HEAD)" src/a.ts src/new.ts
-	[ "$status" -eq 0 ] && [ -z "$output" ] || { echo "$output"; false; }
+  # Once the PR head contains the fix, the check passes.
+  run "$script" "$repo" "$(git -C "$repo" rev-parse HEAD)" src/a.ts src/new.ts
+  [ "$status" -eq 0 ] && [ -z "$output" ] || {
+    echo "$output"
+    false
+  }
 
-	# Paths are literal: a glob-like name matches only itself.
-	printf 'edit\n' >"$repo/src/x.ts"
-	run "$script" "$repo" "$(git -C "$repo" rev-parse HEAD)" "src/[x].ts"
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  # Paths are literal: a glob-like name matches only itself.
+  printf 'edit\n' > "$repo/src/x.ts"
+  run "$script" "$repo" "$(git -C "$repo" rev-parse HEAD)" "src/[x].ts"
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 
-	# Branch names and unknown commits are errors, never a pass.
-	run "$script" "$repo" HEAD src/a.ts
-	[ "$status" -eq 2 ]
-	run "$script" "$repo" "$(printf '0%.0s' {1..40})" src/a.ts
-	[ "$status" -eq 2 ]
-	run "$script" "$repo" "$pr_head"
-	[ "$status" -eq 2 ]
+  # Branch names and unknown commits are errors, never a pass.
+  run "$script" "$repo" HEAD src/a.ts
+  [ "$status" -eq 2 ]
+  run "$script" "$repo" "$(printf '0%.0s' {1..40})" src/a.ts
+  [ "$status" -eq 2 ]
+  run "$script" "$repo" "$pr_head"
+  [ "$status" -eq 2 ]
 
-	# A path Git does not know is an error, never a silent pass: a typo, a
-	# subdirectory-relative name, or an ignored file.
-	printf 'scratch.log\n' >"$repo/.gitignore"
-	printf 'log\n' >"$repo/scratch.log"
-	for unknown in src/typo.ts a.ts scratch.log; do
-		run "$script" "$repo" "$(git -C "$repo" rev-parse HEAD)" "$unknown"
-		[ "$status" -eq 2 ] || { echo "$unknown: $output"; false; }
-		[[ "$output" == *"Path '$unknown' is not known"* ]] || false
-	done
+  # A path Git does not know is an error, never a silent pass: a typo, a
+  # subdirectory-relative name, or an ignored file.
+  printf 'scratch.log\n' > "$repo/.gitignore"
+  printf 'log\n' > "$repo/scratch.log"
+  for unknown in src/typo.ts a.ts scratch.log; do
+    run "$script" "$repo" "$(git -C "$repo" rev-parse HEAD)" "$unknown"
+    [ "$status" -eq 2 ] || {
+      echo "$unknown: $output"
+      false
+    }
+    [[ "$output" == *"Path '$unknown' is not known"* ]] || false
+  done
 
-	# A deletion the PR head already has still passes.
-	git -C "$repo" add .gitignore
-	git -C "$repo" rm -q src/b.ts
-	git -C "$repo" commit -qm delete
-	run "$script" "$repo" "$(git -C "$repo" rev-parse HEAD)" src/b.ts
-	[ "$status" -eq 0 ] && [ -z "$output" ] || { echo "$output"; false; }
+  # A deletion the PR head already has still passes.
+  git -C "$repo" add .gitignore
+  git -C "$repo" rm -q src/b.ts
+  git -C "$repo" commit -qm delete
+  run "$script" "$repo" "$(git -C "$repo" rev-parse HEAD)" src/b.ts
+  [ "$status" -eq 0 ] && [ -z "$output" ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review reply --auto publishes only the fixes, as one fast-forward commit" {
-	script="$PLUGIN_ROOT/skills/pr:github-review-reply/scripts/commit-and-push-fixes.sh"
-	reference="$PLUGIN_ROOT/skills/pr:github-review-reply/references/publish-fixes.md"
-	[ -x "$script" ]
-	for phrase in '`PUBLISH_FIXES=true`' '`PR_CROSS_REPO=false`' 'Step 5 ended without stopping' \
-		'or when a new file outside them appeared that is not one of this skill'"'"'s own artifacts' \
-		'"$PUBLISH_SCRIPT" "$(git rev-parse --show-toplevel)" "$PR_HEAD" "$PR_FETCH_REMOTE" "$PR_HEAD_BRANCH"' \
-		'It never force-pushes, rewrites history, or commits a file outside the fixes.' \
-		'Record it as `PUSHED_COMMIT`, then wait until GitHub reports it as the PR head' \
-		'**Exit 1**: the commit exists locally but was not pushed.' '**Exit 2**: nothing was committed.'; do
-		grep -qF -- "$phrase" "$reference" || { echo "publish-fixes.md lost: $phrase"; false; }
-	done
+  script="$PLUGIN_ROOT/skills/pr:github-review-reply/scripts/commit-and-push-fixes.sh"
+  reference="$PLUGIN_ROOT/skills/pr:github-review-reply/references/publish-fixes.md"
+  [ -x "$script" ]
+  for phrase in '`PUBLISH_FIXES=true`' '`PR_CROSS_REPO=false`' 'Step 5 ended without stopping' \
+    'or when a new file outside them appeared that is not one of this skill'"'"'s own artifacts' \
+    '"$PUBLISH_SCRIPT" "$(git rev-parse --show-toplevel)" "$PR_HEAD" "$PR_FETCH_REMOTE" "$PR_HEAD_BRANCH"' \
+    'It never force-pushes, rewrites history, or commits a file outside the fixes.' \
+    'Record it as `PUSHED_COMMIT`, then wait until GitHub reports it as the PR head' \
+    '**Exit 1**: the commit exists locally but was not pushed.' '**Exit 2**: nothing was committed.'; do
+    grep -qF -- "$phrase" "$reference" || {
+      echo "publish-fixes.md lost: $phrase"
+      false
+    }
+  done
 
-	remote="$BATS_TEST_TMPDIR/remote.git"
-	repo="$BATS_TEST_TMPDIR/publish"
-	init_empty_test_git_repo "$remote" --bare
-	init_empty_test_git_repo "$repo" -b feature
-	mkdir -p "$repo/src"
-	printf 'one\n' >"$repo/src/a.ts"
-	printf 'two\n' >"$repo/src/b.ts"
-	printf 'gone\n' >"$repo/src/old.ts"
-	git -C "$repo" add -A
-	git -C "$repo" commit -qm head
-	git -C "$repo" remote add origin "$remote"
-	git -C "$repo" push -q origin feature
-	pr_head=$(git -C "$repo" rev-parse HEAD)
-	message="$BATS_TEST_TMPDIR/message.txt"
-	printf 'Address review feedback\n' >"$message"
-	publish() { run "$script" "$repo" "$pr_head" origin feature "$message" src/a.ts src/new.ts src/old.ts; }
+  remote="$BATS_TEST_TMPDIR/remote.git"
+  repo="$BATS_TEST_TMPDIR/publish"
+  init_empty_test_git_repo "$remote" --bare
+  init_empty_test_git_repo "$repo" -b feature
+  mkdir -p "$repo/src"
+  printf 'one\n' > "$repo/src/a.ts"
+  printf 'two\n' > "$repo/src/b.ts"
+  printf 'gone\n' > "$repo/src/old.ts"
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm head
+  git -C "$repo" remote add origin "$remote"
+  git -C "$repo" push -q origin feature
+  pr_head=$(git -C "$repo" rev-parse HEAD)
+  message="$BATS_TEST_TMPDIR/message.txt"
+  printf 'Address review feedback\n' > "$message"
+  publish() { run "$script" "$repo" "$pr_head" origin feature "$message" src/a.ts src/new.ts src/old.ts; }
 
-	# The fix: an edit, a new file, and a deletion, beside an untracked artifact.
-	printf 'fixed\n' >"$repo/src/a.ts"
-	printf 'new\n' >"$repo/src/new.ts"
-	rm "$repo/src/old.ts"
-	printf 'plan\n' >"$repo/GITHUB_REVIEW_REPLY_PLAN.md"
+  # The fix: an edit, a new file, and a deletion, beside an untracked artifact.
+  printf 'fixed\n' > "$repo/src/a.ts"
+  printf 'new\n' > "$repo/src/new.ts"
+  rm "$repo/src/old.ts"
+  printf 'plan\n' > "$repo/GITHUB_REVIEW_REPLY_PLAN.md"
 
-	# A tracked change outside the fix paths refuses before committing.
-	printf 'stray\n' >"$repo/src/b.ts"
-	publish
-	[ "$status" -eq 2 ] || { echo "$output"; false; }
-	[[ "$output" == *"outside src/b.ts"* ]] || false
-	[ "$(git -C "$repo" rev-parse HEAD)" = "$pr_head" ]
-	git -C "$repo" diff --cached --quiet
-	[ "$(cat "$repo/src/a.ts")" = "fixed" ]
-	git -C "$repo" checkout -q -- src/b.ts
+  # A tracked change outside the fix paths refuses before committing.
+  printf 'stray\n' > "$repo/src/b.ts"
+  publish
+  [ "$status" -eq 2 ] || {
+    echo "$output"
+    false
+  }
+  [[ "$output" == *"outside src/b.ts"* ]] || false
+  [ "$(git -C "$repo" rev-parse HEAD)" = "$pr_head" ]
+  git -C "$repo" diff --cached --quiet
+  [ "$(cat "$repo/src/a.ts")" = "fixed" ]
+  git -C "$repo" checkout -q -- src/b.ts
 
-	# A new file outside the fix paths came from the fixes, so leaving it out refuses too.
-	printf 'helper\n' >"$repo/src/helper.ts"
-	publish
-	[ "$status" -eq 2 ] || { echo "$output"; false; }
-	[[ "$output" == *"untracked src/helper.ts"* ]] || false
-	[ "$(git -C "$repo" rev-parse HEAD)" = "$pr_head" ]
-	git -C "$repo" diff --cached --quiet
-	rm "$repo/src/helper.ts"
+  # A new file outside the fix paths came from the fixes, so leaving it out refuses too.
+  printf 'helper\n' > "$repo/src/helper.ts"
+  publish
+  [ "$status" -eq 2 ] || {
+    echo "$output"
+    false
+  }
+  [[ "$output" == *"untracked src/helper.ts"* ]] || false
+  [ "$(git -C "$repo" rev-parse HEAD)" = "$pr_head" ]
+  git -C "$repo" diff --cached --quiet
+  rm "$repo/src/helper.ts"
 
-	# Changes already staged would be swept into the commit, so they refuse too.
-	git -C "$repo" add src/a.ts
-	publish
-	[ "$status" -eq 2 ] || { echo "$output"; false; }
-	[[ "$output" == *"already has staged changes"* ]] || false
-	git -C "$repo" reset -q
+  # Changes already staged would be swept into the commit, so they refuse too.
+  git -C "$repo" add src/a.ts
+  publish
+  [ "$status" -eq 2 ] || {
+    echo "$output"
+    false
+  }
+  [[ "$output" == *"already has staged changes"* ]] || false
+  git -C "$repo" reset -q
 
-	# The wrong branch or a stale PR head refuses.
-	run "$script" "$repo" "$pr_head" origin other "$message" src/a.ts
-	[ "$status" -eq 2 ] && [[ "$output" == *"not the PR branch 'other'"* ]] || { echo "$output"; false; }
-	run "$script" "$repo" "$(printf '0%.0s' {1..40})" origin feature "$message" src/a.ts
-	[ "$status" -eq 2 ] && [[ "$output" == *"is not the PR head"* ]] || { echo "$output"; false; }
+  # The wrong branch or a stale PR head refuses.
+  run "$script" "$repo" "$pr_head" origin other "$message" src/a.ts
+  [ "$status" -eq 2 ] && [[ "$output" == *"not the PR branch 'other'"* ]] || {
+    echo "$output"
+    false
+  }
+  run "$script" "$repo" "$(printf '0%.0s' {1..40})" origin feature "$message" src/a.ts
+  [ "$status" -eq 2 ] && [[ "$output" == *"is not the PR head"* ]] || {
+    echo "$output"
+    false
+  }
 
-	# The happy path commits exactly the fix paths and fast-forwards the remote.
-	publish
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
-	commit=$output
-	[ "$(git -C "$remote" rev-parse refs/heads/feature)" = "$commit" ]
-	[ "$(git -C "$repo" rev-parse "$commit^")" = "$pr_head" ]
-	[ "$(git -C "$repo" diff --name-only "$pr_head" "$commit" | sort | tr '\n' ' ')" = "src/a.ts src/new.ts src/old.ts " ]
-	[ "$(git -C "$repo" status --porcelain)" = "?? GITHUB_REVIEW_REPLY_PLAN.md" ]
+  # The happy path commits exactly the fix paths and fast-forwards the remote.
+  publish
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
+  commit=$output
+  [ "$(git -C "$remote" rev-parse refs/heads/feature)" = "$commit" ]
+  [ "$(git -C "$repo" rev-parse "$commit^")" = "$pr_head" ]
+  [ "$(git -C "$repo" diff --name-only "$pr_head" "$commit" | sort | tr '\n' ' ')" = "src/a.ts src/new.ts src/old.ts " ]
+  [ "$(git -C "$repo" status --porcelain)" = "?? GITHUB_REVIEW_REPLY_PLAN.md" ]
 
-	# Nothing left to commit refuses rather than pushing an empty commit.
-	run "$script" "$repo" "$commit" origin feature "$message" src/a.ts
-	[ "$status" -eq 2 ] && [[ "$output" == *"no changes to commit"* ]] || { echo "$output"; false; }
+  # Nothing left to commit refuses rather than pushing an empty commit.
+  run "$script" "$repo" "$commit" origin feature "$message" src/a.ts
+  [ "$status" -eq 2 ] && [[ "$output" == *"no changes to commit"* ]] || {
+    echo "$output"
+    false
+  }
 
-	# Someone else pushed since the run started: the commit stays local and the
-	# remote keeps their work.
-	other="$BATS_TEST_TMPDIR/other"
-	clone_test_git_repo "$remote" "$other" -b feature
-	git -C "$other" -c user.email=o@example.com -c user.name=Other commit -q --allow-empty -m theirs
-	git -C "$other" push -q origin feature
-	theirs=$(git -C "$other" rev-parse HEAD)
-	printf 'again\n' >"$repo/src/a.ts"
-	run "$script" "$repo" "$commit" origin feature "$message" src/a.ts
-	[ "$status" -eq 1 ] && [[ "$output" == *"was rejected; the commit stays local"* ]] || { echo "$output"; false; }
-	[ "$(git -C "$remote" rev-parse refs/heads/feature)" = "$theirs" ]
-	[ "$(git -C "$repo" rev-parse HEAD^)" = "$commit" ]
+  # Someone else pushed since the run started: the commit stays local and the
+  # remote keeps their work.
+  other="$BATS_TEST_TMPDIR/other"
+  clone_test_git_repo "$remote" "$other" -b feature
+  git -C "$other" -c user.email=o@example.com -c user.name=Other commit -q --allow-empty -m theirs
+  git -C "$other" push -q origin feature
+  theirs=$(git -C "$other" rev-parse HEAD)
+  printf 'again\n' > "$repo/src/a.ts"
+  run "$script" "$repo" "$commit" origin feature "$message" src/a.ts
+  [ "$status" -eq 1 ] && [[ "$output" == *"was rejected; the commit stays local"* ]] || {
+    echo "$output"
+    false
+  }
+  [ "$(git -C "$remote" rev-parse refs/heads/feature)" = "$theirs" ]
+  [ "$(git -C "$repo" rev-parse HEAD^)" = "$commit" ]
 }
 
 @test "github review reply guards every post: pushed fix, no pending review, re-check, one at a time" {
-	run python3 - "$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md" "$PLUGIN_ROOT/skills/pr:github-review-reply/references/posting-guards.md" <<'PY'
+  run python3 - "$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md" "$PLUGIN_ROOT/skills/pr:github-review-reply/references/posting-guards.md" << 'PY'
 import pathlib
 import sys
 
@@ -2118,11 +2334,14 @@ for term in [
 ]:
     assert term in guards, f"posting guards lost {term}"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review reply treats feedback as data, filters summaries by content, and reads the PR description" {
-	run python3 - "$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md" "$PLUGIN_ROOT/skills/pr:github-review-reply/references/sources.yaml" <<'PY'
+  run python3 - "$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md" "$PLUGIN_ROOT/skills/pr:github-review-reply/references/sources.yaml" << 'PY'
 import pathlib
 import sys
 
@@ -2152,11 +2371,14 @@ assert "id: compound-ce-resolve-pr-feedback" in sources
 entry = sources[sources.index("id: compound-ce-resolve-pr-feedback"):].split("\n  - id:")[0]
 assert "usage: inspiration" in entry
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "github review reply writes its plan to .context in a Conductor workspace" {
-	run python3 - "$REPLY_SKILL" "$PLUGIN_ROOT/shared/workflow-artifacts/references/workflow-artifacts.json" <<'PY'
+  run python3 - "$REPLY_SKILL" "$PLUGIN_ROOT/shared/workflow-artifacts/references/workflow-artifacts.json" << 'PY'
 import json
 import sys
 skill = open(sys.argv[1], encoding="utf-8").read()
@@ -2177,5 +2399,8 @@ for path in [".context/GITHUB_REVIEW_REPLY_PLAN.md", ".context/GITHUB_REVIEW_REP
     assert paths[path]["producer"] == "trackbed:pr:github-review-reply", path
     assert paths[path]["cleanup"]["retention"] == "disposable", path
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }

@@ -3,7 +3,7 @@
 load 'test_helper/common'
 
 @test "linear issue implement maps referenced Linear context into research and plan" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:issue-implement"
@@ -23,17 +23,17 @@ load 'test_helper/common'
     [ "$branch_line" -lt "$reference_line" ]
   '
 
-	assert_required_contracts_registered \
-		linear-issue-implement-reference-mapping \
-		linear-issue-implement-display-template \
-		linear-issue-implement-plan-template \
-		linear-issue-implement-public-note
+  assert_required_contracts_registered \
+    linear-issue-implement-reference-mapping \
+    linear-issue-implement-display-template \
+    linear-issue-implement-plan-template \
+    linear-issue-implement-public-note
 
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "linear issue implement transitions Linear only under --set-in-progress" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:issue-implement/SKILL.md"
@@ -73,16 +73,19 @@ load 'test_helper/common'
 
   '
 
-	local implementation="$BATS_TEST_DIRNAME/../skills/linear:issue-implement/SKILL.md"
-	assert_required_text "$implementation" 'once no blocking ambiguity remains'
-	assert_required_text "$implementation" 'For a delegated run this is the parent handoff'
-	assert_required_contracts_registered linear-issue-implement-status-transition
+  local implementation="$BATS_TEST_DIRNAME/../skills/linear:issue-implement/SKILL.md"
+  assert_required_text "$implementation" 'once no blocking ambiguity remains'
+  assert_required_text "$implementation" 'For a delegated run this is the parent handoff'
+  assert_required_contracts_registered linear-issue-implement-status-transition
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "linear issue implement loads tools, shows the issue, bounds fixes, and verifies outside criteria" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     dir="skills/linear:issue-implement"
@@ -132,5 +135,8 @@ load 'test_helper/common'
     if grep -qF "Add tests for {task 1}" "$workflows"; then false; fi
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }

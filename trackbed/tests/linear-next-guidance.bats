@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 @test "Linear next accepts a natural-language state and agent-readiness query" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -20,11 +20,14 @@
     grep -qF "Allow repeated \`--state\`; reject other repeated singleton flags." "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear next defaults to unstarted work and resolves explicit states without broadening them" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -48,11 +51,14 @@
     grep -qF "never guess that the requested state exists" "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear next treats autonomous agent-readiness as a hard eligibility gate" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -76,11 +82,14 @@
     grep -qF "these classes are a hard eligibility gate rather than a score adjustment" "$rubric"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear next keeps its own workspace read-only" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -94,11 +103,14 @@
     grep -qF "trackbed:linear:issue-implement" "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear next actively searches for good parallel candidates" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -112,11 +124,14 @@
     grep -qF "Never present uncertain or dependent issues as good parallel candidates." "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear next tries to find ten ready issues by default" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -133,11 +148,14 @@
     grep -qF "Ranked shortlist ({found} of {count} ready issues):" "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear next estimates UI/UX work for every shortlisted issue" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -154,11 +172,14 @@
     grep -qF "The estimate describes the work; it does not change value, readiness or rank." "$rubric"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear next offers new Conductor workspaces only when it can start them and only on an explicit yes" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -201,20 +222,23 @@
     grep -qF "Run it in the foreground with the longest command timeout the host allows, at least 10 minutes" "$launch"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear next checks local refs and reports the actual startup state" {
-	local launch="$BATS_TEST_DIRNAME/../skills/linear:next/references/cloud-launch.md"
-	grep -qF "git show-ref --verify --quiet 'refs/heads/{branchName}'" "$launch"
-	grep -qF 'Offer the issue only on exit 1' "$launch"
-	grep -qF 'Repeat the local branch check for the confirmed issues' "$launch"
-	grep -qF 'startup failed and Conductor cleaned up the workspace for an ID in `missingIds`' "$launch"
-	grep -qF 'Count `created` on the cloud route and `ready` on the local route' "$launch"
+  local launch="$BATS_TEST_DIRNAME/../skills/linear:next/references/cloud-launch.md"
+  grep -qF "git show-ref --verify --quiet 'refs/heads/{branchName}'" "$launch"
+  grep -qF 'Offer the issue only on exit 1' "$launch"
+  grep -qF 'Repeat the local branch check for the confirmed issues' "$launch"
+  grep -qF 'startup failed and Conductor cleaned up the workspace for an ID in `missingIds`' "$launch"
+  grep -qF 'Count `created` on the cloud route and `ready` on the local route' "$launch"
 }
 
 @test "Linear next summarizes every reported issue in plain language" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -227,11 +251,14 @@
     grep -qF "internal jargon, unexplained acronyms, implementation details, or a restatement of its title" "$skill"
   '
 
-  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear next parses a leading team deterministically and reports agent-readiness only on request" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -243,11 +270,14 @@
     grep -qF "Omit the Agent-readiness field and columns when autonomous readiness was not requested." "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear workflows share one autonomous readiness contract" {
-	run python3 - "$BATS_TEST_DIRNAME/../scripts/synced-contracts.yaml" "$BATS_TEST_DIRNAME/../.." <<'PY'
+  run python3 - "$BATS_TEST_DIRNAME/../scripts/synced-contracts.yaml" "$BATS_TEST_DIRNAME/../.." << 'PY'
 import json
 import pathlib
 import re
@@ -269,11 +299,14 @@ for relative_path in contract["paths"]:
 assert blocks[0] == blocks[1]
 PY
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "Linear next checks the full backlog with --all" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
@@ -291,5 +324,8 @@ PY
     grep -qF "\`full backlog ({assessed} of {collected} candidates assessed)\`" "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }

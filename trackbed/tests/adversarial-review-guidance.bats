@@ -1,14 +1,14 @@
 #!/usr/bin/env bats
 
 setup() {
-	PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
-	SKILL="$PLUGIN_ROOT/skills/pr:adversarial-review/SKILL.md"
-	CONVERGENCE="$PLUGIN_ROOT/skills/pr:review-convergence/SKILL.md"
-	POLICY="$PLUGIN_ROOT/skills/pr:review-convergence/references/review-convergence.md"
+  PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
+  SKILL="$PLUGIN_ROOT/skills/pr:adversarial-review/SKILL.md"
+  CONVERGENCE="$PLUGIN_ROOT/skills/pr:review-convergence/SKILL.md"
+  POLICY="$PLUGIN_ROOT/skills/pr:review-convergence/references/review-convergence.md"
 }
 
 @test "adversarial review is explicit, different-provider, and fail-closed" {
-	run python3 - "$SKILL" <<'PY'
+  run python3 - "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -29,11 +29,14 @@ required = {
 missing = [name for name, phrase in required.items() if phrase not in text]
 raise SystemExit("missing adversarial review contracts: " + ", ".join(missing) if missing else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "adversarial review declares shell and file read access and uses scanner-safe cleanup" {
-	run python3 - "$SKILL" <<'PY'
+  run python3 - "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -41,11 +44,14 @@ skill = pathlib.Path(sys.argv[1]).read_text()
 assert "permissions:\n  - shell\n  - file_read\n" in skill
 assert 'rmdir -- "$REQUIREMENTS_TEMP_DIR"' not in skill
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "adversarial review uses hardened local profiles and Conductor cloud sessions" {
-	run python3 - "$SKILL" <<'PY'
+  run python3 - "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -75,11 +81,14 @@ required = {
 missing = [name for name, phrase in required.items() if phrase not in text]
 raise SystemExit("missing execution contracts: " + ", ".join(missing) if missing else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "adversarial review survives host command time limits" {
-	run python3 - "$SKILL" <<'PY'
+  run python3 - "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -97,11 +106,14 @@ if "ADVERSARIAL_RESULT=$(" in text:
     missing.append("no variable capture")
 raise SystemExit("missing host time-limit contracts: " + ", ".join(missing) if missing else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "adversarial review cleans caller-owned files on success and failure" {
-	run python3 - "$SKILL" <<'PY'
+  run python3 - "$SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -122,11 +134,14 @@ for artifact in ("requirements file", "`{result-file}`", "`{status-file}`", "`{r
     assert artifact in cleanup, artifact
 assert "Never recursively delete any of these paths" in cleanup
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "convergence exposes an opt-in final adversarial gate" {
-	run python3 - "$CONVERGENCE" "$POLICY" <<'PY'
+  run python3 - "$CONVERGENCE" "$POLICY" << 'PY'
 import pathlib
 import sys
 
@@ -158,11 +173,14 @@ missing = [phrase for phrase in required_skill if phrase not in skill]
 missing += [phrase for phrase in required_policy if phrase not in policy]
 raise SystemExit("missing convergence contracts: " + ", ".join(missing) if missing else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "only issue-to-pr forwards the user's adversarial opt-in" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     for caller in skills/code:plan-to-pr/SKILL.md skills/code:plan-to-pr/references/shipping-contract.md; do
@@ -178,18 +196,21 @@ PY
     grep -qF "\`trackbed:code:plan-to-pr\` never forwards the flag" docs/decisions/2026-08-29-model-invocable-orchestration-children.md
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "adversarial review source provenance is declared" {
-	grep -qF 'conductor-parallel-agents' "$PLUGIN_ROOT/skills/pr:adversarial-review/references/sources.yaml"
-	grep -qF 'conductor-api' "$PLUGIN_ROOT/skills/pr:adversarial-review/references/sources.yaml"
-	grep -qF 'compound-cross-model-adversarial-review' "$PLUGIN_ROOT/skills/pr:adversarial-review/references/sources.yaml"
-	grep -qF 'openclaw-autoreview-script' "$PLUGIN_ROOT/skills/pr:adversarial-review/references/sources.yaml"
+  grep -qF 'conductor-parallel-agents' "$PLUGIN_ROOT/skills/pr:adversarial-review/references/sources.yaml"
+  grep -qF 'conductor-api' "$PLUGIN_ROOT/skills/pr:adversarial-review/references/sources.yaml"
+  grep -qF 'compound-cross-model-adversarial-review' "$PLUGIN_ROOT/skills/pr:adversarial-review/references/sources.yaml"
+  grep -qF 'openclaw-autoreview-script' "$PLUGIN_ROOT/skills/pr:adversarial-review/references/sources.yaml"
 }
 
 @test "forwarded disagreements retain original provider severity through child triage" {
-    run python3 - "$BATS_TEST_DIRNAME/.." <<'PYTEST'
+  run python3 - "$BATS_TEST_DIRNAME/.." << 'PYTEST'
 import pathlib
 import sys
 root = pathlib.Path(sys.argv[1])
@@ -204,5 +225,8 @@ assert "including any delegated wrapper's compact output" in policy
 assert "Missing original-severity evidence blocks the gate" in policy
 assert "A child-side rejection or downgrade" in policy
 PYTEST
-    [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }

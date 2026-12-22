@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 @test "feature spec template preserves raw marker prefixes" {
-	run bash -c '
+  run bash -c '
     cd "'"$BATS_TEST_DIRNAME"'/.."
     template="skills/docs:feature-spec/assets/feature-spec-template.md"
 
@@ -14,24 +14,24 @@
     fi
   '
 
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "agent-instruction rules route to the instruction file or encode-constraint" {
-	cd "$BATS_TEST_DIRNAME/.."
-	local route_text="add them to the project's agent instruction file, such as \`AGENTS.md\`, or use \`/trackbed:code:encode-constraint\` when a check can enforce the rule."
+  cd "$BATS_TEST_DIRNAME/.."
+  local route_text="add them to the project's agent instruction file, such as \`AGENTS.md\`, or use \`/trackbed:code:encode-constraint\` when a check can enforce the rule."
 
-	grep -qF "$route_text" "skills/docs:feature-spec/SKILL.md"
-	grep -qF "$route_text" "skills/docs:adr/SKILL.md"
+  grep -qF "$route_text" "skills/docs:feature-spec/SKILL.md"
+  grep -qF "$route_text" "skills/docs:adr/SKILL.md"
 }
 
 @test "removed docs commands leave no routes behind" {
-	cd "$BATS_TEST_DIRNAME/.."
-	local removed
-	for removed in docs:sync-release docs:to-markdown docs:update-agents-md; do
-		[ ! -e "skills/$removed" ]
-		! grep -rqF "trackbed:$removed" skills shared agents hooks docs/usage || false
-	done
+  cd "$BATS_TEST_DIRNAME/.."
+  local removed
+  for removed in docs:sync-release docs:to-markdown docs:update-agents-md; do
+    [ ! -e "skills/$removed" ]
+    ! grep -rqF "trackbed:$removed" skills shared agents hooks docs/usage || false
+  done
 }
 
 @test "feature spec keeps rejected approaches inside its six areas" {
@@ -54,11 +54,14 @@
     grep -qF "Rejected approaches: <count>" "$skill"
   '
 
-  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "feature spec ends the turn after the draft and takes approval only from a later reply" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/docs:feature-spec/SKILL.md"
@@ -69,11 +72,14 @@
     grep -qF "A request that asked for the spec and the build together" "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "feature spec reads a named plan as its origin and never writes into it or STRATEGY.md" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/docs:feature-spec/SKILL.md"
@@ -92,11 +98,14 @@
     grep -q "^Origin: <" "$template"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "feature spec credits rejections to the user and tests each flagged interface" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/docs:feature-spec/SKILL.md"
@@ -109,5 +118,8 @@
     grep -qF "name the behavior that tests verify through that module'"'"'s interface" "$template"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }

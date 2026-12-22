@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 @test "discovery interview folds SIW discovery in as a mode without a delegation contract" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
 
@@ -74,17 +74,23 @@
     ! grep -qF "decisions from Step 4" "$apply_protocol" || false
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 
-	run python3 \
-		"$BATS_TEST_DIRNAME/test_helper/guidance_contracts.py" \
-		discovery-result-schema \
-		"$BATS_TEST_DIRNAME/../skills/discovery:interview/references/siw-mode.md"
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  run python3 \
+    "$BATS_TEST_DIRNAME/test_helper/guidance_contracts.py" \
+    discovery-result-schema \
+    "$BATS_TEST_DIRNAME/../skills/discovery:interview/references/siw-mode.md"
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "discovery interview keeps SIW --apply user-only and confirmed in-session" {
-	run bash -c '
+  run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
 
@@ -108,5 +114,8 @@
     ! grep -qF "kramme:siw:discovery" "$handoff" || false
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
