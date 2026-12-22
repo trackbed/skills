@@ -19,10 +19,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import cast
+from typing import TypedDict, cast
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
@@ -44,15 +45,94 @@ BLOCK_SCALAR_INDICATORS = {">", ">-", ">+", "|", "|-", "|+"}
 
 
 class InventoryError(Exception):
-    pass
+    """The plugin or the working directory cannot be inventoried; the message says why."""
 
 
-def emit(payload: JsonObject, code: int) -> int:
+class SkillRow(TypedDict):
+    """A skill the user can start; `argument_hint` and `description` hold the frontmatter value as parsed."""
+
+    name: str
+    command: str
+    invocation: str
+    argument_hint: object
+    description: object
+
+
+class SkippedName(TypedDict, total=False):
+    folder: str
+    name: str
+
+
+class SkippedSkill(SkippedName):
+    """A folder without a usable name is listed by `folder`, any other skipped skill by `name`."""
+
+    reason: str
+
+
+class StageRanking(TypedDict, total=False):
+    rank_after: object
+
+
+class StageEntry(StageRanking):
+    """One entry of the shipped stage table, whose fields are checked where they are read."""
+
+    id: object
+    artifact_ids: object
+    stage: object
+    next: object
+
+
+class WorkflowStage(StageEntry):
+    """A stage joined with its catalog artifacts; `context_paths` repeats the protected ones under .context/."""
+
+    produced_by: object
+    paths: list[str]
+    context_paths: list[str]
+
+
+class NextStep(TypedDict):
+    skill: str
+    command: str
+    when: object
+    installed: bool
+
+
+class ArtifactPath(TypedDict):
+    path: str
+    modified: str
+
+
+class FoundArtifact(TypedDict):
+    """`paths` holds the newest matches, and `more_paths` counts the ones left out."""
+
+    id: str
+    stage: object
+    produced_by: str
+    paths: list[ArtifactPath]
+    more_paths: int
+    next: list[NextStep]
+
+
+class Inventory(TypedDict):
+    schema_version: int
+    status: str
+    plugin: str
+    host: str
+    command_prefix: str
+    workdir: str
+    skills: list[SkillRow]
+    skipped: list[SkippedSkill]
+    artifacts: list[FoundArtifact]
+
+
+def emit(payload: Mapping[str, object], code: int) -> int:
+    """Print the payload as one line of JSON and return the exit code."""
     sys.stdout.write(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n")
     return code
 
 
 def parse_scalar(raw: str) -> object:
+    """Read a quoted string, a boolean, or plain text; other YAML types stay text."""
     value = raw.strip()
     if value.startswith('"') and value.endswith('"') and len(value) >= 2:
         try:
@@ -118,13 +198,14 @@ def qualified(name: str, plugin: str) -> str:
     return name if name.startswith(f"{plugin}:") else f"{plugin}:{name}"
 
 
-def load_skills(root: Path, plugin: str, prefix: str) -> tuple[list[JsonObject], list[JsonObject]]:
+def load_skills(root: Path, plugin: str, prefix: str) -> tuple[list[SkillRow], list[SkippedSkill]]:
+    """The skills the user can start, and every other skill folder with the reason it was skipped."""
     skills_dir = root / "skills"
     if not skills_dir.is_dir():
         raise InventoryError(f"no skills directory at {skills_dir}")
 
-    skills: list[JsonObject] = []
-    skipped: list[JsonObject] = []
+    skills: list[SkillRow] = []
+    skipped: list[SkippedSkill] = []
     for path in sorted(skills_dir.glob("*/SKILL.md")):
         folder = path.parent.name
         try:
@@ -171,7 +252,8 @@ def read_artifact_entries(path: Path) -> list[JsonObject]:
     return [object_value(entry, f"{path}: artifacts[]") for entry in entries]
 
 
-def load_stage_table(plugin_root: Path) -> list[JsonObject]:
+def load_stage_table(plugin_root: Path) -> list[WorkflowStage]:
+    """Join each stage with its catalog artifacts, which must exist and share one producer."""
     catalog = read_artifact_entries(plugin_root / CATALOG)
     by_id = {artifact["id"]: artifact for artifact in catalog}
     protected = [
@@ -179,7 +261,7 @@ def load_stage_table(plugin_root: Path) -> list[JsonObject]:
         for artifact in catalog
         if artifact.get("protect_basename")
     ]
-    stages = []
+    stages: list[WorkflowStage] = []
     for entry in read_artifact_entries(STAGE_TABLE):
         try:
             artifacts = [by_id[artifact_id] for artifact_id in string_list_field(entry, "artifact_ids")]
@@ -194,7 +276,8 @@ def load_stage_table(plugin_root: Path) -> list[JsonObject]:
             for path in paths
             if "/" not in path and any(path == pattern or fnmatchcase(path, pattern) for pattern in protected)
         ]
-        stages.append({**entry, "produced_by": producers.pop(), "paths": paths, "context_paths": context_paths})
+        stage = cast(StageEntry, entry)
+        stages.append({**stage, "produced_by": producers.pop(), "paths": paths, "context_paths": context_paths})
     return stages
 
 
@@ -204,41 +287,43 @@ def modified(path: Path) -> str:
 
 
 def match_pattern(workdir: Path, pattern: str) -> list[Path]:
+    """Existing paths for a catalog pattern; a trailing slash matches directories only, anything else files only."""
     want_dir = pattern.endswith("/")
     clean = pattern.rstrip("/")
     candidates = sorted(workdir.glob(clean)) if any(char in clean for char in "*?[") else [workdir / clean]
     return [candidate for candidate in candidates if (candidate.is_dir() if want_dir else candidate.is_file())]
 
 
-def rank_after_anchors(found: list[JsonObject], rank_after: dict[str, list[str]]) -> list[JsonObject]:
+def rank_after_anchors(found: list[FoundArtifact], rank_after: dict[str, list[str]]) -> list[FoundArtifact]:
     """Move each artifact whose `rank_after` entry also matched to just after the last of those entries."""
     present = {artifact["id"] for artifact in found}
-    deferred = [artifact for artifact in found if present.intersection(rank_after.get(cast(str, artifact["id"]), []))]
+    deferred = [artifact for artifact in found if present.intersection(rank_after.get(artifact["id"], []))]
     ordered = [artifact for artifact in found if artifact not in deferred]
     for artifact in deferred:
-        anchors = rank_after[cast(str, artifact["id"])]
+        anchors = rank_after[artifact["id"]]
         position = max(index for index, other in enumerate(ordered) if other["id"] in anchors)
         ordered.insert(position + 1, artifact)
     return ordered
 
 
 def find_artifacts(
-    workdir: Path, plugin: str, prefix: str, installed: set[str], stages: list[JsonObject]
-) -> list[JsonObject]:
-    found: list[tuple[str, JsonObject]] = []
+    workdir: Path, plugin: str, prefix: str, installed: set[str], stages: list[WorkflowStage]
+) -> list[FoundArtifact]:
+    """The stages with a matching path, newest first, except where a stage's `rank_after` places it later."""
+    found: list[tuple[str, FoundArtifact]] = []
     rank_after: dict[str, list[str]] = {}
     for entry in stages:
         artifact_id = string_value(entry["id"], "id")
-        rank_after[artifact_id] = string_list_field(entry, "rank_after")
+        rank_after[artifact_id] = string_list_field(dict(entry), "rank_after")
         matches: list[Path] = []
-        for pattern in cast(list[str], entry["paths"]) + cast(list[str], entry["context_paths"]):
+        for pattern in entry["paths"] + entry["context_paths"]:
             for match in match_pattern(workdir, pattern):
                 if match not in matches:
                     matches.append(match)
         if not matches:
             continue
         matches.sort(key=lambda match: match.stat().st_mtime, reverse=True)
-        next_steps = []
+        next_steps: list[NextStep] = []
         for step in object_list_value(entry["next"], "next"):
             name = qualified(string_value(step["skill"], "skill"), plugin)
             next_steps.append(
@@ -249,11 +334,11 @@ def find_artifacts(
                     "installed": name in installed,
                 }
             )
-        paths = [
+        paths: list[ArtifactPath] = [
             {"path": match.relative_to(workdir).as_posix(), "modified": modified(match)}
             for match in matches[:MAX_PATHS_PER_ARTIFACT]
         ]
-        artifact = {
+        artifact: FoundArtifact = {
             "id": artifact_id,
             "stage": entry["stage"],
             "produced_by": qualified(string_value(entry["produced_by"], "produced_by"), plugin),
@@ -266,12 +351,12 @@ def find_artifacts(
     return rank_after_anchors([artifact for _, artifact in found], rank_after)
 
 
-def build(plugin_root: Path, workdir: Path) -> JsonObject:
+def build(plugin_root: Path, workdir: Path) -> Inventory:
     if not workdir.is_dir():
         raise InventoryError(f"working directory {workdir} does not exist")
     plugin, host, prefix = read_manifest(plugin_root)
     skills, skipped = load_skills(plugin_root, plugin, prefix)
-    installed = {cast(str, skill["name"]) for skill in skills}
+    installed = {skill["name"] for skill in skills}
     return {
         "schema_version": SCHEMA_VERSION,
         "status": "ok",
