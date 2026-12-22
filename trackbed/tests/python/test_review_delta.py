@@ -10,9 +10,6 @@ from __future__ import annotations
 import io
 import json
 import os
-import subprocess
-import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -20,8 +17,10 @@ from typing import Any
 from unittest import mock
 
 if __package__:
+    from .git_fixtures import git, isolate, make_origin, make_repository
     from .script_loader import load_script
 else:
+    from git_fixtures import git, isolate, make_origin, make_repository
     from script_loader import load_script
 
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "skills" / "pr:github-review" / "scripts" / "review-delta.py"
@@ -43,42 +42,13 @@ sys.exit(97)
 """
 
 
-def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
-
-
 class DeltaCase(unittest.TestCase):
     def setUp(self) -> None:
-        workspace = tempfile.TemporaryDirectory()
-        self.addCleanup(workspace.cleanup)
-        self.tmp = Path(workspace.name).resolve()
-        bin_dir = self.tmp / "bin"
-        bin_dir.mkdir()
-        fake_gh = bin_dir / "gh"
-        fake_gh.write_text(FAKE_GH.format(python=sys.executable), encoding="utf-8")
-        fake_gh.chmod(0o755)
+        self.tmp = isolate(self, FAKE_GH)
         self.responses = self.tmp / "responses.json"
-        global_config = self.tmp / "gitconfig"
-        global_config.write_text(
-            "[user]\n\temail = test@example.com\n\tname = Test\n[commit]\n\tgpgsign = false\n"
-            # Background maintenance could still write to a repository while its folder is being removed.
-            "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n",
-            encoding="utf-8",
-        )
-        environment = {
-            "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
-            "FAKE_GH_RESPONSES": str(self.responses),
-            "GIT_CONFIG_GLOBAL": str(global_config),
-            "GIT_CONFIG_NOSYSTEM": "1",
-        }
-        patcher = mock.patch.dict(os.environ, environment)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        self.addCleanup(os.chdir, os.getcwd())
-        git(self.tmp, "init", "-q", "--bare", "origin.git")
-        self.repo = self.tmp / "work"
-        git(self.tmp, "init", "-q", "-b", "main", "work")
-        git(self.repo, "remote", "add", "origin", str(self.tmp / "origin.git"))
+        os.environ["FAKE_GH_RESPONSES"] = str(self.responses)
+        self.repo = make_repository(self.tmp)
+        git(self.repo, "remote", "add", "origin", str(make_origin(self.tmp)))
         self.commit("base.txt")
         os.chdir(self.repo)
 

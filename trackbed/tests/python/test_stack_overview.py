@@ -10,18 +10,16 @@ from __future__ import annotations
 import io
 import json
 import os
-import subprocess
-import sys
-import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 if __package__:
+    from .git_fixtures import git, isolate, make_origin, make_repository
     from .script_loader import load_script
 else:
+    from git_fixtures import git, isolate, make_origin, make_repository
     from script_loader import load_script
 
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "skills" / "pr:github-review" / "scripts" / "stack-overview.py"
@@ -45,10 +43,6 @@ sys.exit(97)
 SERVICE = "".join(f"line {number}\n" for number in range(1, 11))
 
 
-def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
-
-
 def checks_page(rows: list[dict[str, Any]] | None) -> dict[str, Any]:
     """One page of the GraphQL check read; a commit without checks has no rollup."""
     rollup = None if rows is None else {"contexts": {"nodes": rows}}
@@ -58,36 +52,11 @@ def checks_page(rows: list[dict[str, Any]] | None) -> dict[str, Any]:
 
 class OverviewCase(unittest.TestCase):
     def setUp(self) -> None:
-        workspace = tempfile.TemporaryDirectory()
-        self.addCleanup(workspace.cleanup)
-        self.tmp = Path(workspace.name).resolve()
-        bin_dir = self.tmp / "bin"
-        bin_dir.mkdir()
-        fake_gh = bin_dir / "gh"
-        fake_gh.write_text(FAKE_GH.format(python=sys.executable), encoding="utf-8")
-        fake_gh.chmod(0o755)
+        self.tmp = isolate(self, FAKE_GH)
         self.responses = self.tmp / "responses.json"
-        global_config = self.tmp / "gitconfig"
-        global_config.write_text(
-            "[user]\n\temail = test@example.com\n\tname = Test\n[commit]\n\tgpgsign = false\n"
-            # Background maintenance could still write to a repository while its folder is being removed.
-            "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n",
-            encoding="utf-8",
-        )
-        environment = {
-            "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
-            "FAKE_GH_RESPONSES": str(self.responses),
-            "GIT_CONFIG_GLOBAL": str(global_config),
-            "GIT_CONFIG_NOSYSTEM": "1",
-        }
-        patcher = mock.patch.dict(os.environ, environment)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        self.addCleanup(os.chdir, os.getcwd())
-        git(self.tmp, "init", "-q", "--bare", "origin.git")
-        self.repo = self.tmp / "work"
-        git(self.tmp, "init", "-q", "-b", "main", "work")
-        git(self.repo, "remote", "add", "origin", str(self.tmp / "origin.git"))
+        os.environ["FAKE_GH_RESPONSES"] = str(self.responses)
+        self.repo = make_repository(self.tmp)
+        git(self.repo, "remote", "add", "origin", str(make_origin(self.tmp)))
         policy = json.dumps({"version": 1, "generated_paths": ["gen/"]})
         self.commit({".github/pr-risk.json": policy, "db/migrations/0001_init.sql": "create table a;\n"})
         os.chdir(self.repo)
@@ -139,10 +108,10 @@ class OverviewCase(unittest.TestCase):
     def publish(self, tips: dict[str, str], **overrides: dict[str, Any]) -> None:
         """Push the stack to origin and answer the reads of #11, #12, and #13. `checks` is a list of pages."""
         git(self.repo, "push", "-q", "origin", "main")
-        pages: dict[int, list[list[dict[str, Any]]]] = {}
+        pages: dict[int, list[list[dict[str, Any]] | None]] = {}
         for number, (branch, base) in {11: ("a", "main"), 12: ("b", "layer-a"), 13: ("c", "layer-b")}.items():
             git(self.repo, "push", "-q", "-f", "origin", f"{tips[branch]}:refs/pull/{number}/head")
-            view = {
+            view: dict[str, Any] = {
                 "number": number,
                 "title": f"Layer {branch}",
                 "url": f"https://github.com/acme/demo/pull/{number}",
