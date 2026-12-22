@@ -181,6 +181,7 @@
       "trackbed/scripts/lint_skill_contracts/checks/component_catalog.py",
       "trackbed/scripts/lint_skill_contracts/checks/decision_reviews.py",
       "trackbed/scripts/lint_skill_contracts/checks/epilogue.py",
+      "trackbed/scripts/lint_skill_contracts/checks/file_sizes.py",
       "trackbed/scripts/lint_skill_contracts/checks/hooks_json.py",
       "trackbed/scripts/lint_skill_contracts/checks/import_boundaries.py",
       "trackbed/scripts/lint_skill_contracts/checks/invocation_graph.py",
@@ -657,6 +658,9 @@
     ],
     "trackbed/tests/python/test_lint_decision_reviews.py": [
       "trackbed/scripts/lint_skill_contracts/checks/decision_reviews.py"
+    ],
+    "trackbed/tests/python/test_lint_file_sizes.py": [
+      "trackbed/scripts/lint_skill_contracts/checks/file_sizes.py"
     ],
     "trackbed/tests/python/test_lint_import_boundaries.py": [
       "trackbed/scripts/lint_skill_contracts/checks/import_boundaries.py"

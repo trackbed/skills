@@ -95,7 +95,7 @@ make -C trackbed verify
 
 Focused targets are listed in [trackbed/docs/development.md](trackbed/docs/development.md#running-the-tests). Use [trackbed/docs/code-map.md](trackbed/docs/code-map.md) to map files to likely tests.
 
-When addressing size warnings from `python3 trackbed/scripts/lint-skill-contracts.py`, start with the first entry in the relevant README prose, skill length, or description queue. Split long README passages or move detail to a guide. Move skill reference material out of the body and preserve behavior, routing terms, safety constraints, and context readers cannot infer. The [contract registry](trackbed/scripts/synced-contracts.yaml) defines the warning thresholds and hard limits.
+A normal run of `python3 trackbed/scripts/lint-skill-contracts.py` lists only warnings that are new or worse than the reviewed snapshot. When addressing existing size warnings, add `--all-warnings` and start with the first entry in the relevant README prose, skill length, or description queue. Split long README passages or move detail to a guide. Move skill reference material out of the body and preserve behavior, routing terms, safety constraints, and context readers cannot infer. The [contract registry](trackbed/scripts/synced-contracts.yaml) defines the warning thresholds and hard limits. Source and test files also have a growth limit: a file that passes its recorded length by more than the budget's `growth_allowance` fails the lint.
 
 ### Documentation site
 

@@ -30,10 +30,10 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from lint_skill_contracts.skill_suites import SuiteInventory
@@ -43,7 +43,13 @@ REPO_ROOT = PLUGIN_ROOT.parent
 INVENTORY = Path("config") / "coverage-production-sources.json"
 RUNNERS = ("node", "python", "bats")
 
-Run = Callable[..., "subprocess.CompletedProcess[str] | subprocess.CompletedProcess[bytes]"]
+
+class Run(Protocol):
+    """The part of `subprocess.run` that `main` uses to start a suite."""
+
+    def __call__(
+        self, args: Sequence[str], /, *, cwd: Path
+    ) -> subprocess.CompletedProcess[str] | subprocess.CompletedProcess[bytes]: ...
 
 
 def git_paths(repo_root: Path, *args: str) -> list[str]:

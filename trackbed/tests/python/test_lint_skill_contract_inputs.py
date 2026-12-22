@@ -35,7 +35,10 @@ from lint_skill_contracts.readme import check_component_syncs, render_readme_com
 
 
 class WarningComparisonTest(unittest.TestCase):
-    def report(self, baseline: str | None, warnings: list[str], *, failed: bool = False) -> str:
+    def report(
+        self, baseline: str | None, warnings: list[str], *, failed: bool = False, options: tuple[str, ...] = ()
+    ) -> str:
+        """Run the linter with these warnings, and with the reviewed snapshot unless `baseline` is None."""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             if baseline is not None:
@@ -44,17 +47,29 @@ class WarningComparisonTest(unittest.TestCase):
                 path.write_text(baseline, encoding="utf-8")
             failures = ["broken contract"] if failed else []
             with (
-                patch.object(sys, "argv", ["lint", "--repo-root", directory]),
+                patch.object(sys, "argv", ["lint", "--repo-root", directory, *options]),
                 patch.object(cli, "run", return_value=CheckResult(failures, warnings)),
                 patch("sys.stdout", new_callable=io.StringIO) as output,
             ):
                 self.assertEqual(cli.main(), int(failed))
-            lines = output.getvalue().splitlines()
-            self.assertEqual(
-                [line for line in lines if line.startswith("::warning::")],
-                [f"::warning::{warning}" for warning in warnings],
-            )
             return output.getvalue()
+
+    def annotations(self, output: str) -> list[str]:
+        return [line.removeprefix("::warning::") for line in output.splitlines() if line.startswith("::warning::")]
+
+    def test_lists_only_regressions_unless_asked_for_every_warning(self) -> None:
+        output = self.report('["same"]', ["same", "added"])
+        self.assertEqual(self.annotations(output), ["New: added"])
+        self.assertIn("Run with --all-warnings to list all 2.", output)
+
+        output = self.report('["same"]', ["same", "added"], options=("--all-warnings",))
+        self.assertEqual(self.annotations(output), ["same", "added"])
+        self.assertNotIn("Run with --all-warnings", output)
+
+        output = self.report('["same"]', ["same"])
+        self.assertEqual(self.annotations(output), [])
+        self.assertNotIn("skill contract lint warnings:", output)
+        self.assertNotIn("Run with --all-warnings", self.report("[]", ["added"]))
 
     def test_unchanged_and_resolved_occurrences(self) -> None:
         self.assertIn("2 unchanged", self.report('["same", "same"]', ["same", "same"]))
@@ -105,8 +120,7 @@ class WarningComparisonTest(unittest.TestCase):
                 path.write_text(json.dumps(result.warnings), encoding="utf-8")
                 with patch("sys.stdout", new_callable=io.StringIO) as stdout:
                     cli.main()
-                self.assertIn(f"New warning: {result.overflow[0]}", stdout.getvalue())
-                self.assertEqual(stdout.getvalue().count("::warning::"), 1)
+                self.assertEqual(self.annotations(stdout.getvalue()), [f"New: {result.overflow[0]}"])
 
                 path.write_text(json.dumps(result.warnings + result.overflow), encoding="utf-8")
                 for resolved in (0, 1):
@@ -115,7 +129,7 @@ class WarningComparisonTest(unittest.TestCase):
                     with patch("sys.stdout", new_callable=io.StringIO) as stdout:
                         cli.main()
                     output = stdout.getvalue()
-                    self.assertEqual(output.count("::warning::"), 1)
+                    self.assertEqual(self.annotations(output), [])
                     self.assertIn(
                         f"0 new, 0 worsened, {2 - resolved} unchanged, 0 improved, {resolved} resolved", output
                     )
@@ -139,7 +153,7 @@ class WarningComparisonTest(unittest.TestCase):
                 self.assertEqual(cli.main(), 1)
             output = stdout.getvalue()
             self.assertIn("::error::mechanical: file line budget", output)
-            self.assertIn("Warning comparison unavailable", output)
+            self.assertIn("Warning comparison: 2 new, 0 worsened, 0 unchanged, 0 improved\n", output)
             self.assertNotIn("resolved", output)
             self.assertEqual(output.count("::warning::"), 2)
 
@@ -155,16 +169,17 @@ class WarningComparisonTest(unittest.TestCase):
             "mechanical: test code size budget: unbaselined c.py has 1001 lines (warn at 1000)",
         ]
         output = self.report(json.dumps(previous), current)
-        self.assertIn(f"Worsened warning (501 -> 502): {current[0]}", output)
-        self.assertIn(f"New warning: {current[2]}", output)
+        self.assertEqual(self.annotations(output), [f"New: {current[2]}", f"Worsened (501 -> 502): {current[0]}"])
         self.assertIn("1 new, 1 worsened, 0 unchanged, 1 improved, 1 resolved", output)
         failed = self.report(json.dumps(previous), current, failed=True)
         self.assertIn("::error::broken contract", failed)
+        self.assertEqual(self.annotations(failed), self.annotations(output))
 
     def test_unavailable_baseline_keeps_annotations_without_claiming_success(self) -> None:
         for baseline in (None, "{", "{}", "[42]"):
             with self.subTest(baseline=baseline):
                 output = self.report(baseline, ["current"])
+                self.assertEqual(self.annotations(output), ["current"])
                 self.assertIn("Warning comparison unavailable", output)
                 self.assertNotIn("0 new", output)
 
