@@ -482,6 +482,7 @@
     ],
     "trackbed/tests/python/test_author_queue.py": [
       "trackbed/scripts/lib/git_operations.py",
+      "trackbed/scripts/lib/hidden_edits.py",
       "trackbed/scripts/lib/pr_checks.py",
       "trackbed/scripts/lib/review_threads.py"
     ],

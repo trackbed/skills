@@ -34,6 +34,7 @@ SCRIPT_PATH = Path(__file__).resolve().parents[2] / "skills" / "pr:review-queue"
 with mock.patch.object(sys, "path", [str(SCRIPT_PATH.parent), *sys.path]):
     author_queue = load_script("author_queue", SCRIPT_PATH)
     git_operations = import_module("git_operations")
+    hidden_edits = import_module("hidden_edits")
     review_process = import_module("review_process")
 
 ME = "ana-author"
@@ -206,6 +207,8 @@ class FakeHost:
                 return (
                     (1, "", "gh stack failed") if membership == "error" else (0, f"STACK_MEMBERSHIP={membership}\n", "")
                 )
+            case ["git", "-C", path, "rev-parse", "--show-toplevel"]:
+                return 0, f"{path}\n", ""
             case ["git", "-C", path, "ls-files", "-v", "-z"]:
                 return 0, "".join(f"{tag} {name}\0" for name, (tag, _) in self.hidden.items()), ""
             case ["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-path", "index"]:
@@ -315,7 +318,7 @@ class QueueCase(unittest.TestCase):
         self.host = host = FakeHost(Path(directory.name))
         # Every command the helper ran must be one the host knows, so an unexpected write cannot pass as a warning.
         self.addCleanup(lambda: self.assertEqual(host.refused, []))
-        for module in (author_queue, review_process):
+        for module in (author_queue, hidden_edits, review_process):
             patcher = mock.patch.object(module, "run", self.host)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -852,6 +855,7 @@ class WorktreeTests(QueueCase):
             "ls-files",
             "--git-path index",
             "update-index",
+            "diff-files",
             "missing directory",
         ]
         for number, failing in enumerate(cases, start=1):

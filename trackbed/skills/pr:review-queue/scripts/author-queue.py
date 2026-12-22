@@ -18,11 +18,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
-import shutil
 import sys
-import tempfile
 import time
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
@@ -55,6 +52,7 @@ from queue_common import (  # noqa: E402
 
 # isort: split
 from git_operations import git_operations  # noqa: E402
+from hidden_edits import has_hidden_edits  # noqa: E402
 from json_values import (  # noqa: E402
     JsonObject,
     JsonShapeError,
@@ -386,39 +384,11 @@ def worktree_reason(path: str, head: str) -> str | None:
 
 
 def hidden_edits(path: str) -> bool | None:
-    """Whether a path marked assume-unchanged or skip-worktree, which git status hides, has changes.
-
-    As the batch rebase does, compare those paths through a copy of the index with the hiding flags cleared. The copy
-    lives in a temporary directory outside the repository. None when the paths cannot be inspected.
-    """
-    listing = run(["git", "-C", path, "ls-files", "-v", "-z"], LOCAL_TIMEOUT)
-    if listing.returncode != 0:
+    """Whether the worktree has edits that git status hides, or None when that cannot be checked."""
+    try:
+        return has_hidden_edits(Path(path))
+    except ValueError:
         return None
-    hidden = [
-        entry[2:]
-        for entry in listing.stdout.decode("utf-8", "surrogateescape").split("\0")
-        if entry[:1] == "h" or (entry[:1] in ("S", "s") and os.path.lexists(os.path.join(path, entry[2:])))
-    ]
-    if not hidden:
-        return False
-    index = run(["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-path", "index"], LOCAL_TIMEOUT)
-    if index.returncode != 0:
-        return None
-    names = b"".join(name.encode("utf-8", "surrogateescape") + b"\0" for name in hidden)
-    with tempfile.TemporaryDirectory() as scratch:
-        copy = Path(scratch, "index")
-        try:
-            shutil.copyfile(index.stdout.decode("utf-8", "surrogateescape").strip(), copy)
-        except OSError:
-            return None
-        git = ["env", f"GIT_INDEX_FILE={copy}", "git", "-C", path]
-        for flag in ("--no-assume-unchanged", "--no-skip-worktree"):
-            if run([*git, "update-index", flag, "-z", "--stdin"], LOCAL_TIMEOUT, input=names).returncode != 0:
-                return None
-        diff = run(
-            [*git, "diff-files", "--quiet", "--no-ext-diff", "--ignore-submodules=none", "--", *hidden], LOCAL_TIMEOUT
-        )
-    return {0: False, 1: True}.get(diff.returncode)
 
 
 def stack_reason(path: str) -> str | None:
