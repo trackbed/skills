@@ -13,6 +13,9 @@ from risk_classification import TriageError
 SCHEMA = "trackbed-pr-triage-risk-signals/v1"
 RiskLevel = Literal["low", "medium", "high"]
 LEVELS: tuple[RiskLevel, ...] = ("low", "medium", "high")
+# How much review each risk floor gets, lightest first. Review convergence and code review share this mapping.
+PROFILES = ("light", "balanced", "full")
+FLOOR_PROFILES: dict[RiskLevel, str] = {"low": "light", "medium": "balanced", "high": "full"}
 
 
 class RiskRange(TypedDict):
