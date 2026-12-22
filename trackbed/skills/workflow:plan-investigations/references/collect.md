@@ -31,14 +31,16 @@ For an investigation with no file, whose report is in chat only, look for `.cont
 Save your complete final report, unchanged, to .context/INVESTIGATION_REPORT.md in this workspace, then reply with its absolute path. Change nothing else. If .context/ is not ignored by Git, do not write the file; say so instead. Keep every redaction.
 ```
 
-Wait for it with `WaitForSessions`, for at most five minutes in total. Send it only to an `idle` investigation from step 1, never to one that waits for the user. Without `SendSessionMessage`, read the report with `ListSessionMessages`. That tool cuts long text, so leave out a report whose text is cut and say so; never merge part of one.
+A name and a first message do not prove that this skill started a workspace. Before sending to one this chat did not create, name those workspaces and ask once; without a yes, treat the report as unavailable.
+
+Wait for the reply with `WaitForSessions`, for at most five minutes in total. Send the message only to an `idle` investigation from step 1, never to one that waits for the user. Without `SendSessionMessage`, read the report with `ListSessionMessages`. That tool cuts long text, so leave out a report whose text is cut and say so; never merge part of one.
 
 ## 3. Settle on One Commit
 
 The breakdown skills reject sources from different states, so the merged list describes one commit.
 
-1. Take each report's commit from its provenance, or `Assessed commit`. For a report that names none, use its workspace's `git rev-parse HEAD`. For a user-supplied file that names none, ask.
-2. Leave out a report whose working tree was `dirty`.
+1. Take each report's commit from its provenance, or `Assessed commit`. For a report that names none, use its workspace's `git rev-parse HEAD`, but only when `git status --porcelain` prints nothing there and `git reflog -1 --date=iso` shows that `HEAD` last moved before the chat's first message. For a user-supplied file that names none, ask for the commit and whether the tree was clean.
+2. Leave out a report whose working tree was `dirty`, or whose commit or tree state is still unknown after step 1. Say that a new run would fix that.
 3. The merged commit is the newest one among the reports. Keep a finding from an older commit only when `git diff --quiet <older> <newest> -- <its files>` reports no change. Otherwise list it under **Not Merged** as "changed since the scan". When neither commit contains the other, keep the commit most reports share and leave out the rest.
 
 ## 4. Convert the Findings
@@ -51,7 +53,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/shared/findings/references/breakdown-ready-findings.
 | `code:audit-security` | Finding details, `VERIFIED` and `SUSPECTED` | Its own | Suspected credential exposure |
 | `deps:audit` | One finding per upgrade group, located at its manifest line | Vulnerability severity, otherwise `low` | Staleness with no upgrade |
 | `code:audit-agent-config` | IMPROVE and REMOVE items | `low`, or `medium` for an always-on conflict | KEEP items |
-| `code:copy-review` | Active severity sections | Critical `high`, Important `medium`, Suggestion `suggestion` | Reverted and filtered findings |
+| `code:copy-review` | Active severity sections | Critical `high`, Important `medium`, Suggestion `suggestion` | Findings with a `Resolution status` of `addressed`, `acknowledged`, or `skipped`; reverted and filtered findings |
 
 Keep the original label as `(native: …)`. Prefix a value you inferred, such as effort, with `UNVERIFIED:`. Never raise a severity or a confidence.
 
@@ -86,7 +88,7 @@ Resolve the directory with `"${CLAUDE_PLUGIN_ROOT}/scripts/report-dir.sh" --file
 ## Sources
 
 | Report | Commit | Findings read | Kept | Merged into another |
-| --- | --- | --- | --- | --- |
+| ------ | ------ | ------------- | ---- | ------------------- |
 
 ## Breakdown-Ready Finding Data
 

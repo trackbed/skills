@@ -43,7 +43,7 @@ Suggest three to five entries whose `applies` is true, fewer when fewer fit.
 
 When Conductor's `ListWorkspaces` tool is in the tool set, call it once and leave out an investigation that already has an open `Investigation …` workspace; link that workspace instead. Conductor's tools carry the prefix `mcp__conductor_app__` or the older `mcp__conductor__`. Detect them by presence, load one the host lists by name, and never call one to probe.
 
-Then build the exact messages for the shortlist, before offering it, with the same helper: `investigations.py messages --item '<id>' '<path or empty>' [--item ...]`. Single-quote every value. The helper accepts only its own ids and paths that exist on `ref`; when it refuses a path, use the parent folder it names or leave the path empty.
+Then build the exact messages for the shortlist, before offering it, with the same helper: `investigations.py messages --agent <claude or codex> --item '<id>' '<path or empty>' [--item ...]`. `--agent` is the agent this chat runs on, because Codex needs another command form. Single-quote every value. The helper accepts only its own ids and paths that exist on `ref`; when it refuses a path, use the parent folder it names or leave the path empty.
 
 Reply with the survey's basis in one sentence, then this table and the offer:
 

@@ -63,6 +63,12 @@ CODE_SUFFIXES = UI_SUFFIXES | {
     ".ts", ".js", ".mjs", ".cjs", ".py", ".rb", ".go", ".rs", ".java", ".kt", ".scala", ".cs", ".php", ".c", ".h",
     ".cc", ".cpp", ".hpp", ".m", ".mm", ".ex", ".exs", ".erl", ".clj", ".lua", ".sh", ".bash", ".zsh", ".sql",
 }  # fmt: skip
+# What code:copy-review reads, except its `app/` and `routes/` folders, which often hold only server code.
+UI_RE = re.compile(
+    r"\.(?:html|hbs|ejs|pug)$|\.component\.ts$|(?:^|/)(?:pages|views|screens)/"
+    r"|(?:^|/)(?:locales|i18n|translations)/.*\.json$",
+    re.IGNORECASE,
+)
 
 
 def load_investigations() -> list[JsonObject]:
@@ -152,6 +158,11 @@ def is_code(path: str) -> bool:
     return PurePosixPath(path).suffix.lower() in CODE_SUFFIXES
 
 
+def is_ui(path: str) -> bool:
+    shown = PurePosixPath(path).suffix.lower() in UI_SUFFIXES or UI_RE.search(path)
+    return bool(shown) and not TEST_RE.search(path)
+
+
 def earlier_reports(root: Path, table: Iterable[JsonObject]) -> list[JsonObject]:
     """Reports from earlier runs, by name and age only."""
     now = datetime.now(timezone.utc)
@@ -193,7 +204,7 @@ def survey() -> JsonObject:
         "files": len(files),
         "code_files": sum(1 for path in files if is_code(path)) - len(tests),
         "test_files": len(tests),
-        "ui_files": sum(1 for path in files if PurePosixPath(path).suffix.lower() in UI_SUFFIXES),
+        "ui_files": sum(1 for path in files if is_ui(path)),
         "dependency_manifests": sum(1 for path in files if PurePosixPath(path).name in MANIFESTS),
         "agent_config_files": sum(1 for path in files if AGENT_CONFIG_RE.search(path)),
         "security_surface_files": sum(1 for path in files if SURFACE_RE.search(path) and not TEST_RE.search(path)),

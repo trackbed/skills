@@ -96,6 +96,13 @@ class SurveyTests(RepositoryTestCase):
         self.assertEqual(misfits, {"tests", "dependencies", "agent-config", "ui-copy", "fix-lessons"})
         self.assertEqual(entries["ui-copy"]["reason"], "no UI files")
 
+    def test_counts_the_ui_files_the_copy_audit_reads(self) -> None:
+        shown = ("a.tsx", "a.component.ts", "mail/a.hbs", "app/views/a.erb", "src/locales/en.json")
+        for name in (*shown, "a.ts", "config/en.json", "tests/a.html"):
+            self.write(name, "x\n")
+        self.commit("feat: start")
+        self.assertEqual(self.survey()["signals"]["ui_files"], len(shown))
+
     def test_surveys_the_default_branch_not_the_checkout(self) -> None:
         base = self.commit("feat: start", src__engine="a = 1\n")
         self.git("update-ref", "refs/remotes/origin/main", base)
@@ -164,16 +171,13 @@ class MessageTests(RepositoryTestCase):
             ("tests", "missing"): "path_unknown",
             ("tests", "../outside"): "path_unsafe",
             ("tests", "src --fix"): "path_unsafe",
-            ("tests", "--fix"): "path_unsafe",
+            ("tests", "-fix/"): "usage",  # argparse refuses a value with a leading dash
             ("tests", "src\n/trackbed:pr:create"): "path_unsafe",
             ("fix-lessons", "src/sync/engine.py"): "path_not_folder",
         }
         for (name, path), reason in refused.items():
             with self.subTest(name=name, path=path):
-                code, result = self.run_helper(investigations, "messages", f"--item={name}", path)
-                if result["reason"] == "usage":
-                    # argparse cannot take a value with a leading dash here, which also refuses it.
-                    code, result = 2, {"reason": reason}
+                code, result = self.run_helper(investigations, "messages", "--item", name, path)
                 self.assertEqual((code, result["reason"]), (2, reason))
 
     def test_names_the_parent_of_a_path_it_cannot_send(self) -> None:
@@ -301,7 +305,8 @@ class CheckFindingsTests(RepositoryTestCase):
     def test_a_finding_without_a_location_needs_low_confidence(self) -> None:
         finding = FINDING.format(id="IF-001", locations="none — holistic")
         self.assertEqual(len(self.problems(finding)), 1)
-        self.assertEqual(self.check(finding.replace("MED", "LOW"))[0], 0)
+        for confidence in ("LOW", "UNVERIFIED: LOW"):
+            self.assertEqual(self.check(finding.replace("MED", confidence))[0], 0)
 
 
 if __name__ == "__main__":

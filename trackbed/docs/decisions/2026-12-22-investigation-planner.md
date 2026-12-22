@@ -18,7 +18,7 @@ The README lists 11 audit skills. Six of them are user-only, and none hunts for 
 3. **The helper builds each message.** It fills a shipped table with one validated repository path. The model copies the message and never edits it.
 4. **Bug hunts use the skill's own brief.** The brief is sent in full, covers one area, changes no code, and reports in the breakdown-ready format.
 5. **Merging is a separate run.** `--collect` reads the finished reports, keeps findings that hold at one commit, removes duplicates, and writes `INVESTIGATION_FINDINGS.md`. A script checks the file's fields and locations.
-6. **One follow-up message.** Several audits reply only in chat, and Conductor's chat reader cuts long text. When collecting, the skill may send one fixed message to an idle investigation it started, asking it to save its report under the ignored `.context/`. The offer says so before the user picks. It sends nothing else, and it never cancels or archives.
+6. **One follow-up message.** Several audits reply only in chat, and Conductor's chat reader cuts long text. When collecting, the skill may send one fixed message to an idle investigation it started, asking it to save its report under the ignored `.context/`. The offer says so before the user picks, and a chat that did not create the workspace asks again before sending. It sends nothing else, and it never cancels or archives.
 
 `trackbed:code:audit-practice` is left out, because it reviews how the user works, not the repository. `trackbed:discovery:strategic-inquiry` is left out, because it produces questions, not findings.
 

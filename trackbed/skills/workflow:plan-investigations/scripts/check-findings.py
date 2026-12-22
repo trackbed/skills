@@ -157,7 +157,7 @@ def check(report: Path) -> dict[str, object]:
                 found.append(f"{name} has an invalid value: {fields[name]!r}")
         locations = fields.get("Locations", "")
         if locations == HOLISTIC:
-            if fields.get("Confidence") != "LOW":
+            if fields.get("Confidence") not in ("LOW", "UNVERIFIED: LOW"):
                 found.append("a finding without a location needs LOW confidence")
         elif locations:
             spans[expected] = check_locations(locations, commit, found)
