@@ -31,11 +31,13 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TypedDict, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from pr_staging import (  # noqa: E402
+    StagedRun,
     StagingError,
     fail_if_symlink_chain,
     load_manifest,
@@ -74,6 +76,45 @@ REFERENCE_PATTERN = re.compile(
     r"(?P<image>!?)\[(?P<alt>[^\]\n]*)\]\((?P<md>\./\.trackbed/pr-evidence/[^)\s]+)\)"
     r"|<img\b[^>]*?\bsrc=\"(?P<html>\./\.trackbed/pr-evidence/[^\"]+)\"[^>]*>"
 )
+
+
+class MediaCandidate(TypedDict):
+    file: str
+    kind: str
+
+
+class EvidenceEntry(MediaCandidate):
+    """One staged image or video. `ref` is the image target `gh pr create --attach` rewrites."""
+
+    alt: str
+    ref: str
+    role: str
+    sha256: str
+    source: str
+
+
+class StagedEvidence(TypedDict):
+    dir: str
+    entries: list[EvidenceEntry]
+    manifest: str
+
+
+class PreparedEvidence(TypedDict):
+    attachments: int
+    body_file: str
+    fallback_body_file: str
+    attach_file: str
+    referenced_in_body: list[str]
+    appended_by_gh: list[str]
+    stripped_references: list[str]
+    dropped_lines: int
+    roles: dict[str, int]
+
+
+class StrippedBody(TypedDict):
+    body_file: str
+    dropped_lines: int
+    stripped_references: int
 
 
 def clean_alt(value: str) -> str:
@@ -142,11 +183,11 @@ def reference_for(run_id: str, file_name: str) -> str:
     return f"./{EVIDENCE_DIR.as_posix()}/{run_id}/{file_name}"
 
 
-def command_init(args: argparse.Namespace) -> dict[str, Any]:
+def command_init(args: argparse.Namespace) -> StagedRun:
     return open_run(resolve_repo_root(args.repo_root), EVIDENCE_DIR, SCHEMA_VERSION)
 
 
-def command_discover(args: argparse.Namespace) -> dict[str, Any]:
+def command_discover(args: argparse.Namespace) -> dict[str, list[MediaCandidate]]:
     repo_root = resolve_repo_root(args.repo_root)
     result = subprocess.run(
         [
@@ -186,11 +227,11 @@ def command_discover(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def command_add(args: argparse.Namespace) -> dict[str, Any]:
+def command_add(args: argparse.Namespace) -> EvidenceEntry:
     repo_root = resolve_repo_root(args.repo_root)
     manifest = manifest_location(repo_root, EVIDENCE_DIR, args.manifest)
     payload = load_manifest(manifest, SCHEMA_VERSION)
-    entries: list[dict[str, Any]] = payload["entries"]
+    entries = cast("list[EvidenceEntry]", payload["entries"])
     if len(entries) >= MAX_ATTACHMENTS:
         raise StagingError(f"gh attaches at most {MAX_ATTACHMENTS} files per Pull Request")
 
@@ -228,7 +269,7 @@ def command_add(args: argparse.Namespace) -> dict[str, Any]:
         destination.unlink()
         raise StagingError(f"{source.name} changed while it was copied")
 
-    entry = {
+    entry: EvidenceEntry = {
         "alt": alt,
         "file": file_name,
         "kind": kind,
@@ -242,11 +283,12 @@ def command_add(args: argparse.Namespace) -> dict[str, Any]:
     return entry
 
 
-def validated_entries(repo_root: Path, manifest: Path) -> list[dict[str, Any]]:
+def validated_entries(repo_root: Path, manifest: Path) -> list[EvidenceEntry]:
+    """Recheck every staged file and manifest field, and return the entries with normalized alt text."""
     payload = load_manifest(manifest, SCHEMA_VERSION)
     run_id = manifest.parent.name
-    entries: list[dict[str, Any]] = []
-    for index, raw in enumerate(payload["entries"]):
+    entries: list[EvidenceEntry] = []
+    for index, raw in enumerate(cast("list[EvidenceEntry]", payload["entries"])):
         path = staged_file(repo_root, manifest, raw, index, FILE_NAME_PATTERN)
         kind, _size = check_media_file(path)
         if raw.get("kind") != kind or raw.get("role") not in ROLES or raw.get("source") not in SOURCES:
@@ -261,7 +303,7 @@ def validated_entries(repo_root: Path, manifest: Path) -> list[dict[str, Any]]:
     return entries
 
 
-def command_show(args: argparse.Namespace) -> dict[str, Any]:
+def command_show(args: argparse.Namespace) -> StagedEvidence:
     repo_root = resolve_repo_root(args.repo_root)
     manifest = manifest_location(repo_root, EVIDENCE_DIR, args.manifest)
     entries = validated_entries(repo_root, manifest)
@@ -290,7 +332,7 @@ def strip_reference(match: re.Match[str]) -> str:
     return f"_{alt}_" if alt.strip() else ""
 
 
-def command_prepare(args: argparse.Namespace) -> dict[str, Any]:
+def command_prepare(args: argparse.Namespace) -> PreparedEvidence:
     repo_root = resolve_repo_root(args.repo_root)
     manifest = manifest_location(repo_root, EVIDENCE_DIR, args.manifest)
     entries = validated_entries(repo_root, manifest)
@@ -342,7 +384,7 @@ def command_prepare(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def command_strip(args: argparse.Namespace) -> dict[str, Any]:
+def command_strip(args: argparse.Namespace) -> StrippedBody:
     body = Path(args.body_file).read_text(encoding="utf-8")
     stripped = REFERENCE_PATTERN.findall(body)
     out_file = Path(args.out_file)
@@ -388,7 +430,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-COMMANDS = {
+COMMANDS: dict[str, Callable[[argparse.Namespace], Mapping[str, object]]] = {
     "init": command_init,
     "discover": command_discover,
     "add": command_add,
