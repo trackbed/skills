@@ -47,6 +47,7 @@ sys.dont_write_bytecode = True
 SCRIPT_PATH = Path(__file__).resolve()
 sys.path[:0] = [str(SCRIPT_PATH.parent), str(SCRIPT_PATH.parents[3] / "scripts" / "lib")]
 import showtime_reads as reads  # noqa: E402
+import showtime_records as shapes  # noqa: E402
 import showtime_requests as replies  # noqa: E402
 import showtime_rules as rules  # noqa: E402
 from atomic_write import AtomicWriteError, atomic_write  # noqa: E402
@@ -79,8 +80,8 @@ class Board(TypedDict):
     idle_minutes: object
     repository: reads.GatedRepository
     base_oid: str
-    workspaces: list[rules.WorkspaceRow]
-    orphans: list[rules.OrphanRow]
+    workspaces: list[shapes.WorkspaceRow]
+    orphans: list[shapes.OrphanRow]
     train: list[JsonObject]
     held: list[JsonObject]
     sections: JsonObject | None
@@ -101,15 +102,15 @@ def state_dir(given: str | None) -> Path:
     return Path(root) / ".context" / "showtime"
 
 
-def pr_summary(pr: rules.OpenPullRequest | rules.PastPullRequest) -> rules.PullRequestSummary:
+def pr_summary(pr: shapes.OpenPullRequest | shapes.PastPullRequest) -> shapes.PullRequestSummary:
     return {"number": pr["number"], "url": pr["url"], "title": pr.get("title"), "head_oid": pr["head_oid"]}
 
 
-def hold_texts(result: rules.StageResult) -> list[str]:
+def hold_texts(result: shapes.StageResult) -> list[str]:
     return [hold["text"] for hold in result.get("holds", [])]
 
 
-def diff_boards(previous: object, rows: list[rules.WorkspaceRow], orphans: list[rules.OrphanRow]) -> list[str]:
+def diff_boards(previous: object, rows: list[shapes.WorkspaceRow], orphans: list[shapes.OrphanRow]) -> list[str]:
     """What changed since the saved board, one line per workspace or Pull Request that moved."""
     if not isinstance(previous, dict):
         return ["First pass: there is no earlier board to compare with."]
@@ -158,7 +159,7 @@ def build_board(args: argparse.Namespace, target: int | None = None) -> Board:
     open_prs = reads.open_pull_requests(selector)
     if target is not None:
         open_prs = [pr for pr in open_prs if pr["number"] == target]
-    by_branch: dict[str, list[rules.OpenPullRequest]] = {}
+    by_branch: dict[str, list[shapes.OpenPullRequest]] = {}
     for opened in open_prs:
         by_branch.setdefault(opened["head_branch"], []).append(opened)
     past = reads.past_pull_requests(selector) if target is None else {}
@@ -167,14 +168,14 @@ def build_board(args: argparse.Namespace, target: int | None = None) -> Board:
     repository_key = repo["name_with_owner"].casefold()
     chats = reads.chats_by_workspace(conductor["sessions"], now)
     notes: list[str] = []
-    facts_by_number: dict[int, rules.PullRequestFacts] = {}
+    facts_by_number: dict[int, shapes.PullRequestFacts] = {}
     # Every open Pull Request that was read, with its result and the workspace that owns it.
-    placed: list[tuple[rules.PullRequestFacts, rules.StageResult, str | None]] = []
+    placed: list[tuple[shapes.PullRequestFacts, shapes.StageResult, str | None]] = []
     claimed: set[int] = set()
     kept_nudges: JsonObject = {}
-    rows: list[rules.WorkspaceRow] = []
+    rows: list[shapes.WorkspaceRow] = []
 
-    def facts_for(pr: rules.OpenPullRequest) -> rules.PullRequestFacts:
+    def facts_for(pr: shapes.OpenPullRequest) -> shapes.PullRequestFacts:
         number = pr["number"]
         if number not in facts_by_number:
             facts_by_number[number] = reads.pr_facts(pr, repo, base_ref)
@@ -196,14 +197,14 @@ def build_board(args: argparse.Namespace, target: int | None = None) -> Board:
             if extra is not matched:
                 notes.append(f"Pull Request #{extra['number']} shares branch {branch!r} and is left out.")
         workspace_chats = chats.get(workspace_id, [])
-        facts: rules.WorkspaceFacts = {
+        facts: shapes.WorkspaceFacts = {
             "state": ws["state"],
             "failure_reason": ws["failure_reason"],
             "chats": workspace_chats,
         }
-        pr: rules.PullRequestFacts | None = None
-        result: rules.StageResult | None = None
-        checkout: rules.CheckoutFacts | None = None
+        pr: shapes.PullRequestFacts | None = None
+        result: shapes.StageResult | None = None
+        checkout: shapes.CheckoutFacts | None = None
         if ws["state"] == "ready":
             try:
                 local_git = reads.workspace_git(ws["path"], base_ref)
@@ -240,7 +241,7 @@ def build_board(args: argparse.Namespace, target: int | None = None) -> Board:
                     (past for past in history if not reads.contains(str(ws["path"]), past["head_oid"])), None
                 )
         if result is None:
-            pace: rules.Pace = {
+            pace: shapes.Pace = {
                 "idle_minutes": args.idle_minutes,
                 "now": int(now.timestamp()),
                 "nudge": nudges.get(workspace_id),
@@ -280,7 +281,7 @@ def build_board(args: argparse.Namespace, target: int | None = None) -> Board:
             if failing:
                 notes.append(f"#{pr['number']}: checks that are not required are failing: {rules.listed(failing)}.")
 
-    orphans: list[rules.OrphanRow] = []
+    orphans: list[shapes.OrphanRow] = []
     for opened in open_prs:
         if opened["number"] in claimed:
             continue
@@ -456,7 +457,7 @@ def merge(args: argparse.Namespace) -> tuple[JsonObject, int]:
         return refused("the repository, default branch, or merge method changed")
     current = cleared_entry(fresh, args.pr, args.head, args.allow_held)
     if current is None:
-        rows: list[rules.WorkspaceRow | rules.OrphanRow] = [*fresh["workspaces"], *fresh["orphans"]]
+        rows: list[shapes.WorkspaceRow | shapes.OrphanRow] = [*fresh["workspaces"], *fresh["orphans"]]
         reasons = next(
             (
                 row["reasons"]

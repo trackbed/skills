@@ -23,6 +23,7 @@ sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import review_process  # noqa: E402
 import risk_classification  # noqa: E402
+import showtime_records as shapes  # noqa: E402
 import showtime_rules as rules  # noqa: E402
 from json_values import (  # noqa: E402
     JsonObject,
@@ -129,9 +130,9 @@ class GatedRepository(Repository):
 class ConductorRecords(TypedDict):
     """The records the caller copied from Conductor's tools; `sections` is None when the caller sent none."""
 
-    workspaces: list[rules.ConductorWorkspace]
-    sessions: list[rules.ConductorSession]
-    sections: list[rules.ConductorSection] | None
+    workspaces: list[shapes.ConductorWorkspace]
+    sessions: list[shapes.ConductorSession]
+    sections: list[shapes.ConductorSection] | None
     self_workspace: object
 
 
@@ -140,7 +141,7 @@ def load_conductor(path: Path) -> ConductorRecords:
     document = read_json(path)
     if not isinstance(document, dict):
         raise ShowtimeError(f"could not read the Conductor file `{path}` as a JSON object")
-    sections: list[rules.ConductorSection] | None = None
+    sections: list[shapes.ConductorSection] | None = None
     if document.get("sections") is not None:
         sections = [
             {"id": as_str(row["id"]), "name": as_str(row["name"]), "kind": as_str(row["kind"])}
@@ -189,12 +190,12 @@ def minutes_since(stamp: object, now: datetime) -> int:
     return max(0, int((now - then).total_seconds() // 60))
 
 
-def chats_by_workspace(sessions: list[rules.ConductorSession], now: datetime) -> dict[str, list[rules.ChatFacts]]:
-    grouped: dict[str, list[rules.ChatFacts]] = {}
+def chats_by_workspace(sessions: list[shapes.ConductorSession], now: datetime) -> dict[str, list[shapes.ChatFacts]]:
+    grouped: dict[str, list[shapes.ChatFacts]] = {}
     for session in sessions:
         if session["archived"]:
             continue
-        chat: rules.ChatFacts = {
+        chat: shapes.ChatFacts = {
             "id": session["id"],
             "agent": session["agent"],
             "state": session["state"],
@@ -293,14 +294,14 @@ def fetch_base(default_branch: str) -> str:
     return ref
 
 
-def open_pull_requests(name: str) -> list[rules.OpenPullRequest]:
+def open_pull_requests(name: str) -> list[shapes.OpenPullRequest]:
     """The caller's open Pull Requests in the named repository."""
     rows = gh(
         *("pr", "list", "--repo", name, "--author", "@me", "--state", "open"),
         *("--limit", str(MAX_PULL_REQUESTS), "--json", OPEN_FIELDS),
         what="your open Pull Requests",
     )
-    found: list[rules.OpenPullRequest] = []
+    found: list[shapes.OpenPullRequest] = []
     for value in as_list(rows):
         row = as_object(value)
         number, head_oid = row.get("number"), str(row.get("headRefOid"))
@@ -331,9 +332,9 @@ def head_repository(row: JsonObject) -> str | None:
     return name.casefold() if isinstance(name, str) else None
 
 
-def past_pull_requests(name: str) -> dict[tuple[str, str, str], rules.PastPullRequest]:
+def past_pull_requests(name: str) -> dict[tuple[str, str, str], shapes.PastPullRequest]:
     """The caller's newest merged and closed Pull Requests, keyed by their full head identity."""
-    found: dict[tuple[str, str, str], rules.PastPullRequest] = {}
+    found: dict[tuple[str, str, str], shapes.PastPullRequest] = {}
     for state in ("merged", "closed"):
         rows = gh(
             *("pr", "list", "--repo", name, "--author", "@me", "--state", state),
@@ -349,11 +350,11 @@ def past_pull_requests(name: str) -> dict[tuple[str, str, str], rules.PastPullRe
     return found
 
 
-def past_pull_request(row: JsonObject, head: str) -> rules.PastPullRequest:
+def past_pull_request(row: JsonObject, head: str) -> shapes.PastPullRequest:
     return {"number": row.get("number"), "url": row.get("url"), "state": row.get("state"), "head_oid": head}
 
 
-def branch_pull_requests(name: str, branch: str, repository: str) -> list[rules.PastPullRequest]:
+def branch_pull_requests(name: str, branch: str, repository: str) -> list[shapes.PastPullRequest]:
     """The caller's merged and closed Pull Requests from one branch of the repository, merged ones first.
 
     The newest-first lists in `past_pull_requests` stop at a limit, so a workspace about to be sent the
@@ -365,7 +366,7 @@ def branch_pull_requests(name: str, branch: str, repository: str) -> list[rules.
         *("--limit", str(MAX_BRANCH_PULL_REQUESTS), "--json", PAST_FIELDS),
         what=f"your Pull Requests from `{branch}`",
     )
-    found: list[rules.PastPullRequest] = []
+    found: list[shapes.PastPullRequest] = []
     for row in as_list(rows):
         if not isinstance(row, dict) or row.get("state") not in ("MERGED", "CLOSED"):
             continue
@@ -383,7 +384,7 @@ def contains(path: str, commit: str) -> bool:
     return run(probe, LOCAL_TIMEOUT).returncode == 0
 
 
-def workspace_git(path: object, base_ref: str) -> rules.CheckoutFacts:
+def workspace_git(path: object, base_ref: str) -> shapes.CheckoutFacts:
     """The workspace checkout's head, whether it has uncommitted changes, and its commits beyond the default branch."""
     if not isinstance(path, str) or not Path(path).is_dir():
         raise ShowtimeError("the folder is missing")
@@ -395,7 +396,7 @@ def workspace_git(path: object, base_ref: str) -> rules.CheckoutFacts:
     }
 
 
-def ensure_commit(pr: rules.OpenPullRequest) -> None:
+def ensure_commit(pr: shapes.OpenPullRequest) -> None:
     """Make the Pull Request's head commit readable here, fetching it when no worktree holds it."""
     probe = ["git", "cat-file", "-e", f"{pr['head_oid']}^{{commit}}"]
     if run(probe, LOCAL_TIMEOUT).returncode == 0:
@@ -407,7 +408,7 @@ def ensure_commit(pr: rules.OpenPullRequest) -> None:
         raise ShowtimeError(f"the head commit of Pull Request #{pr['number']} could not be fetched: {reason}")
 
 
-def checks_facts(number: int, name: str, required_names: Sequence[str] = ()) -> rules.CheckFacts:
+def checks_facts(number: int, name: str, required_names: Sequence[str] = ()) -> shapes.CheckFacts:
     """The state of the checks that gate a merge: the required ones, or all of them when none is required.
 
     A required check name with no reported run counts as pending.
@@ -439,7 +440,7 @@ def checks_facts(number: int, name: str, required_names: Sequence[str] = ()) -> 
     }
 
 
-def review_facts(pr: rules.OpenPullRequest, repo: Repository) -> rules.ReviewFacts:
+def review_facts(pr: shapes.OpenPullRequest, repo: Repository) -> shapes.ReviewFacts:
     """The Pull Request's open review threads and the feedback people left outside them."""
     slug = repo["name_with_owner"]
     owner, name = slug.split("/", 1)
@@ -495,7 +496,7 @@ def is_shared(path: str) -> bool:
     return shared
 
 
-def stale_facts(pr: rules.OpenPullRequest, base_ref: str) -> tuple[list[str], rules.StaleFacts]:
+def stale_facts(pr: shapes.OpenPullRequest, base_ref: str) -> tuple[list[str], shapes.StaleFacts]:
     """The Pull Request's files, and whether a later merge to the base makes its checks stale.
 
     Checks run on a commit, so every commit that reached the base after the Pull Request's head commit was
@@ -523,7 +524,7 @@ def stale_facts(pr: rules.OpenPullRequest, base_ref: str) -> tuple[list[str], ru
     return files, {"stale": bool(overlap or shared), "overlap": overlap, "shared": shared, "moved": len(moved)}
 
 
-def risk_facts(pr: rules.OpenPullRequest, base_ref: str) -> rules.RiskFacts:
+def risk_facts(pr: shapes.OpenPullRequest, base_ref: str) -> shapes.RiskFacts:
     """The deterministic risk floor of the Pull Request's diff, or the reason it could not be computed."""
     try:
         merge_base = git("merge-base", base_ref, pr["head_oid"]).strip()
@@ -557,11 +558,11 @@ def risk_facts(pr: rules.OpenPullRequest, base_ref: str) -> rules.RiskFacts:
     return {"floor": floor, "signals": [str(signal.get("id")) for signal in signals if signal.get("level") == "high"]}
 
 
-def pr_facts(pr: rules.OpenPullRequest, repo: GatedRepository, base_ref: str) -> rules.PullRequestFacts:
+def pr_facts(pr: shapes.OpenPullRequest, repo: GatedRepository, base_ref: str) -> shapes.PullRequestFacts:
     """Everything the rules need about one open Pull Request. The risk floor is read only once it has no blocker."""
     ensure_commit(pr)
     files, stale = stale_facts(pr, base_ref)
-    facts: rules.PullRequestFacts = {
+    facts: shapes.PullRequestFacts = {
         **pr,
         "checks": checks_facts(pr["number"], repo["selector"], repo["required_checks"]),
         "stale": stale,
