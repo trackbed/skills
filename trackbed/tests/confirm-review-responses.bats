@@ -23,7 +23,7 @@ teardown() {
 # Helper: Create a mock git command that returns specific staged files
 mock_git_staged() {
   local staged_files="$1"
-  cat >"$MOCK_DIR/git" <<EOF
+  cat > "$MOCK_DIR/git" << EOF
 #!/bin/bash
 has_arg() {
     local wanted="\$1"
@@ -50,7 +50,7 @@ mock_git_staged_for_repo() {
   local repo="$1"
   local staged_files="$2"
   local default_files="${3:-}"
-  cat >"$MOCK_DIR/git" <<EOF
+  cat > "$MOCK_DIR/git" << EOF
 #!/bin/bash
 has_arg() {
     local wanted="\$1"
@@ -115,8 +115,8 @@ setup_real_commit_repo() {
   REAL_COMMIT_REPO="$(mktemp -d)"
   init_empty_test_git_repo "$REAL_COMMIT_REPO"
   git -C "$REAL_COMMIT_REPO" config user.name "Hook Test"
-  printf 'base\n' >"$REAL_COMMIT_REPO/notes.txt"
-  printf 'base\n' >"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'base\n' > "$REAL_COMMIT_REPO/notes.txt"
+  printf 'base\n' > "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   git -C "$REAL_COMMIT_REPO" add notes.txt REVIEW_OVERVIEW.md
   git -C "$REAL_COMMIT_REPO" commit -qm "base"
 }
@@ -175,19 +175,19 @@ assert_review_parser_fixture_decision() {
 # ============================================================================
 
 @test "allows empty input" {
-  run bash "$HOOK" <<<'{}'
+  run bash "$HOOK" <<< '{}'
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
 
 @test "allows missing tool_input" {
-  run bash "$HOOK" <<<'{"other":"data"}'
+  run bash "$HOOK" <<< '{"other":"data"}'
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
 
 @test "blocks malformed hook input" {
-  run bash "$HOOK" <<<'{"tool_input":'
+  run bash "$HOOK" <<< '{"tool_input":'
   is_blocked
   [[ "$output" == *"Unable to safely parse command"* ]] || false
 }
@@ -253,13 +253,13 @@ assert_review_parser_fixture_decision() {
   local parser_output
 
   setup_real_commit_repo
-  printf 'base\n' >"$REAL_COMMIT_REPO/$spaced_artifact"
-  printf 'base\n' >"$REAL_COMMIT_REPO/$newline_path"
+  printf 'base\n' > "$REAL_COMMIT_REPO/$spaced_artifact"
+  printf 'base\n' > "$REAL_COMMIT_REPO/$newline_path"
   git -C "$REAL_COMMIT_REPO" add "$spaced_artifact" "$newline_path"
   git -C "$REAL_COMMIT_REPO" commit -qm "add special-character paths"
-  printf 'change\n' >>"$REAL_COMMIT_REPO/$spaced_artifact"
-  printf 'change\n' >>"$REAL_COMMIT_REPO/$newline_path"
-  printf '%s\n' "$spaced_artifact" >"$artifact_list"
+  printf 'change\n' >> "$REAL_COMMIT_REPO/$spaced_artifact"
+  printf 'change\n' >> "$REAL_COMMIT_REPO/$newline_path"
+  printf '%s\n' "$spaced_artifact" > "$artifact_list"
   export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$artifact_list"
 
   parser_output="$(
@@ -292,7 +292,7 @@ assert_review_parser_fixture_decision() {
 
 @test "blocks when the private inspection workspace cannot be created" {
   run env TMPDIR="$BATS_TEST_TMPDIR/absent-tmpdir" bash "$HOOK" \
-    <<<"$(make_bash_input "git commit -m 'test'")"
+    <<< "$(make_bash_input "git commit -m 'test'")"
 
   is_blocked
   [[ "$output" == *"private workspace for commit inspection"* ]] || false
@@ -327,7 +327,7 @@ assert_review_parser_fixture_decision() {
 
 @test "blocks commits of review reports without jq" {
   setup_real_commit_repo
-  printf 'change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
   run run_safety_hook_without_jq "$HOOK" "git -C '$REAL_COMMIT_REPO' commit -m test"
@@ -370,7 +370,7 @@ assert_review_parser_fixture_decision() {
   rm "$plugin_root/scripts/lib/review-artifacts.sh"
   mock_git_staged "notes.txt"
 
-  run env CLAUDE_PLUGIN_ROOT="$plugin_root" bash "$HOOK" <<<"$(make_bash_input "git commit -m test")"
+  run env CLAUDE_PLUGIN_ROOT="$plugin_root" bash "$HOOK" <<< "$(make_bash_input "git commit -m test")"
 
   is_blocked
   [[ "$output" == *"Unable to inspect protected review artifact patterns"* ]] || false
@@ -485,12 +485,12 @@ assert_review_parser_fixture_decision() {
 @test "fails closed when --attr-source changes worktree pathspec selection" {
   local attr_source
   setup_real_commit_repo
-  printf 'REVIEW_OVERVIEW.md review\n' >"$REAL_COMMIT_REPO/.gitattributes"
+  printf 'REVIEW_OVERVIEW.md review\n' > "$REAL_COMMIT_REPO/.gitattributes"
   git -C "$REAL_COMMIT_REPO" add .gitattributes
   git -C "$REAL_COMMIT_REPO" commit -qm "add attributes"
-  printf 'REVIEW_OVERVIEW.md -review\nnotes.txt review\n' >"$REAL_COMMIT_REPO/.gitattributes"
-  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
-  printf 'ordinary change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'REVIEW_OVERVIEW.md -review\nnotes.txt review\n' > "$REAL_COMMIT_REPO/.gitattributes"
+  printf 'guarded change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'ordinary change\n' >> "$REAL_COMMIT_REPO/notes.txt"
 
   for attr_source in "--attr-source HEAD" "--attr-source=HEAD"; do
     run run_hook "git -C $REAL_COMMIT_REPO $attr_source commit --only -m test ':(attr:review)'"
@@ -509,13 +509,13 @@ assert_review_parser_fixture_decision() {
 @test "preserves shallow and no-literal-pathspec globals for commit inspection" {
   local artifact_list="$MOCK_DIR/artifacts.txt"
   setup_real_commit_repo
-  printf 'literal base\n' >"$REAL_COMMIT_REPO/guard*.txt"
-  printf 'guarded base\n' >"$REAL_COMMIT_REPO/guarded.txt"
+  printf 'literal base\n' > "$REAL_COMMIT_REPO/guard*.txt"
+  printf 'guarded base\n' > "$REAL_COMMIT_REPO/guarded.txt"
   git -C "$REAL_COMMIT_REPO" add 'guard*.txt' guarded.txt
   git -C "$REAL_COMMIT_REPO" commit -qm "add pathspec fixtures"
-  printf 'literal change\n' >>"$REAL_COMMIT_REPO/guard*.txt"
-  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/guarded.txt"
-  printf 'guarded.txt\n' >"$artifact_list"
+  printf 'literal change\n' >> "$REAL_COMMIT_REPO/guard*.txt"
+  printf 'guarded change\n' >> "$REAL_COMMIT_REPO/guarded.txt"
+  printf 'guarded.txt\n' > "$artifact_list"
   export CONFIRM_REVIEW_ARTIFACT_LIST_FILE="$artifact_list"
 
   run run_hook "GIT_LITERAL_PATHSPECS=1 git -C $REAL_COMMIT_REPO --shallow-file $REAL_COMMIT_REPO/.git/shallow --no-literal-pathspecs commit --only -m test 'guard*.txt'"
@@ -634,7 +634,7 @@ src/component.tsx"
 
 @test "allows git commit -a under the system bash with no git prefixes" {
   setup_real_commit_repo
-  printf 'ordinary change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'ordinary change\n' >> "$REAL_COMMIT_REPO/notes.txt"
 
   run run_hook_with_system_bash "git commit -a -m 'test commit'" "$REAL_COMMIT_REPO"
 
@@ -936,7 +936,7 @@ REVIEW_SUMMARY.md"
 
 @test "blocks git commit with -a flag" {
   setup_real_commit_repo
-  printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'guarded staged change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
   run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
@@ -946,7 +946,7 @@ REVIEW_SUMMARY.md"
 
 @test "blocks -a when a protected tracked file is only modified in the worktree" {
   setup_real_commit_repo
-  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'guarded change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
 
   run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
 
@@ -957,9 +957,9 @@ REVIEW_SUMMARY.md"
 @test "selection inspection leaves the real index and object store unchanged" {
   local index_before index_after objects_before objects_after
   setup_real_commit_repo
-  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'ordinary staged change\n' >> "$REAL_COMMIT_REPO/notes.txt"
   git -C "$REAL_COMMIT_REPO" add notes.txt
-  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'guarded change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   index_before="$(git hash-object "$REAL_COMMIT_REPO/.git/index")"
   objects_before="$(git -C "$REAL_COMMIT_REPO" count-objects -v | sed -n 's/^count: //p')"
 
@@ -978,8 +978,8 @@ REVIEW_SUMMARY.md"
   setup_real_commit_repo
   git -C "$REAL_COMMIT_REPO" config filter.review.clean "touch $clean_marker; cat"
   git -C "$REAL_COMMIT_REPO" config filter.review.process "touch $process_marker; exit 1"
-  printf 'REVIEW_OVERVIEW.md filter=review\n' >"$REAL_COMMIT_REPO/.gitattributes"
-  printf 'ordinary selected change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'REVIEW_OVERVIEW.md filter=review\n' > "$REAL_COMMIT_REPO/.gitattributes"
+  printf 'ordinary selected change\n' >> "$REAL_COMMIT_REPO/notes.txt"
 
   run run_hook "git -C $REAL_COMMIT_REPO commit --only -m 'only notes' notes.txt"
 
@@ -993,8 +993,8 @@ REVIEW_SUMMARY.md"
   local marker="$MOCK_DIR/clean-filter-ran"
   setup_real_commit_repo
   git -C "$REAL_COMMIT_REPO" config filter.review.clean "touch $marker; cat"
-  printf '*.md filter=review\n' >"$REAL_COMMIT_REPO/.gitattributes"
-  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf '*.md filter=review\n' > "$REAL_COMMIT_REPO/.gitattributes"
+  printf 'guarded change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
 
   run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
 
@@ -1009,8 +1009,8 @@ REVIEW_SUMMARY.md"
   local marker="$MOCK_DIR/process-filter-ran"
   setup_real_commit_repo
   git -C "$REAL_COMMIT_REPO" config filter.review.process "touch $marker; exit 1"
-  printf '*.md filter=review\n' >"$REAL_COMMIT_REPO/.gitattributes"
-  printf 'guarded change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf '*.md filter=review\n' > "$REAL_COMMIT_REPO/.gitattributes"
+  printf 'guarded change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
 
   run run_hook "git -C $REAL_COMMIT_REPO commit -a -m 'auto stage'"
 
@@ -1022,8 +1022,8 @@ REVIEW_SUMMARY.md"
 
 @test "blocks --include when it adds an unstaged protected file to staged content" {
   setup_real_commit_repo
-  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-  printf 'guarded included change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'ordinary staged change\n' >> "$REAL_COMMIT_REPO/notes.txt"
+  printf 'guarded included change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   git -C "$REAL_COMMIT_REPO" add notes.txt
 
   run run_hook "git -C $REAL_COMMIT_REPO commit --include -m 'include' REVIEW_OVERVIEW.md"
@@ -1037,13 +1037,13 @@ REVIEW_SUMMARY.md"
   setup_real_commit_repo
   base_branch="$(git -C "$REAL_COMMIT_REPO" branch --show-current)"
   git -C "$REAL_COMMIT_REPO" checkout -qb conflict-side
-  printf 'side\n' >"$REAL_COMMIT_REPO/notes.txt"
+  printf 'side\n' > "$REAL_COMMIT_REPO/notes.txt"
   git -C "$REAL_COMMIT_REPO" commit -qam "side"
   git -C "$REAL_COMMIT_REPO" checkout -q "$base_branch"
-  printf 'main\n' >"$REAL_COMMIT_REPO/notes.txt"
+  printf 'main\n' > "$REAL_COMMIT_REPO/notes.txt"
   git -C "$REAL_COMMIT_REPO" commit -qam "main"
-  git -C "$REAL_COMMIT_REPO" merge conflict-side >/dev/null 2>&1 || true
-  printf 'resolved\n' >"$REAL_COMMIT_REPO/notes.txt"
+  git -C "$REAL_COMMIT_REPO" merge conflict-side > /dev/null 2>&1 || true
+  printf 'resolved\n' > "$REAL_COMMIT_REPO/notes.txt"
 
   run run_hook "git -C $REAL_COMMIT_REPO commit --include -m 'resolve' notes.txt"
 
@@ -1056,8 +1056,8 @@ REVIEW_SUMMARY.md"
 
   for only_flag in --only -o; do
     setup_real_commit_repo
-    printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-    printf 'guarded selected change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+    printf 'ordinary staged change\n' >> "$REAL_COMMIT_REPO/notes.txt"
+    printf 'guarded selected change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
     git -C "$REAL_COMMIT_REPO" add notes.txt
 
     run run_hook "git -C $REAL_COMMIT_REPO commit $only_flag -m 'only' REVIEW_OVERVIEW.md"
@@ -1074,8 +1074,8 @@ REVIEW_SUMMARY.md"
 
 @test "allows --only when a staged protected file is outside the selected commit set" {
   setup_real_commit_repo
-  printf 'ordinary selected change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-  printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'ordinary selected change\n' >> "$REAL_COMMIT_REPO/notes.txt"
+  printf 'guarded staged change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
   run run_hook "git -C $REAL_COMMIT_REPO commit --only -m 'only notes' -- notes.txt"
@@ -1086,8 +1086,8 @@ REVIEW_SUMMARY.md"
 
 @test "honors pathspecs after the commit option separator" {
   setup_real_commit_repo
-  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-  printf 'guarded selected change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'ordinary staged change\n' >> "$REAL_COMMIT_REPO/notes.txt"
+  printf 'guarded selected change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   git -C "$REAL_COMMIT_REPO" add notes.txt
 
   run run_hook "git -C $REAL_COMMIT_REPO commit -m 'selected' -- REVIEW_OVERVIEW.md"
@@ -1098,7 +1098,7 @@ REVIEW_SUMMARY.md"
 
 @test "allows a heredoc commit message with quotes when no artifact is staged" {
   setup_real_commit_repo
-  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'ordinary staged change\n' >> "$REAL_COMMIT_REPO/notes.txt"
   git -C "$REAL_COMMIT_REPO" add notes.txt
 
   run run_hook "git -C $REAL_COMMIT_REPO commit -m \"\$(cat <<'EOF'
@@ -1112,7 +1112,7 @@ EOF
 
 @test "blocks a heredoc commit message when a protected artifact is staged" {
   setup_real_commit_repo
-  printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'guarded staged change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
   run run_hook "git -C $REAL_COMMIT_REPO commit -m \"\$(cat <<'EOF'
@@ -1128,7 +1128,7 @@ EOF
   local command
   local -a commands
   setup_real_commit_repo
-  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'ordinary staged change\n' >> "$REAL_COMMIT_REPO/notes.txt"
   git -C "$REAL_COMMIT_REPO" add notes.txt
   commands=(
     "git -C $REAL_COMMIT_REPO commit -m 'msg' 2>&1"
@@ -1150,7 +1150,7 @@ EOF"
 
 @test "blocks a redirected commit when a protected artifact is staged" {
   setup_real_commit_repo
-  printf 'guarded staged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'guarded staged change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   git -C "$REAL_COMMIT_REPO" add REVIEW_OVERVIEW.md
 
   run run_hook "git -C $REAL_COMMIT_REPO commit -m 'msg' 2>&1"
@@ -1172,8 +1172,8 @@ EOF"
   )
   for command in "${commands[@]}"; do
     setup_real_commit_repo
-    printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-    printf 'guarded unstaged change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+    printf 'ordinary staged change\n' >> "$REAL_COMMIT_REPO/notes.txt"
+    printf 'guarded unstaged change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
     git -C "$REAL_COMMIT_REPO" add notes.txt
     # shellcheck disable=SC2059
     printf -v command "$command" "$REAL_COMMIT_REPO"
@@ -1191,7 +1191,7 @@ EOF"
 
 @test "allows a heredoc commit message whose delimiter line closes the substitution" {
   setup_real_commit_repo
-  printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'ordinary staged change\n' >> "$REAL_COMMIT_REPO/notes.txt"
   git -C "$REAL_COMMIT_REPO" add notes.txt
 
   run run_hook "git -C $REAL_COMMIT_REPO commit -m \"\$(cat <<'EOF'
@@ -1209,11 +1209,11 @@ EOF)\""
     "--pathspec-from-file=$MOCK_DIR/pathspecs.txt" \
     "--pathspec-from-file=$MOCK_DIR/pathspecs.bin --pathspec-file-nul"; do
     setup_real_commit_repo
-    printf 'ordinary staged change\n' >>"$REAL_COMMIT_REPO/notes.txt"
-    printf 'guarded selected change\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+    printf 'ordinary staged change\n' >> "$REAL_COMMIT_REPO/notes.txt"
+    printf 'guarded selected change\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
     git -C "$REAL_COMMIT_REPO" add notes.txt
-    printf 'REVIEW_OVERVIEW.md\n' >"$MOCK_DIR/pathspecs.txt"
-    printf 'REVIEW_OVERVIEW.md\0' >"$MOCK_DIR/pathspecs.bin"
+    printf 'REVIEW_OVERVIEW.md\n' > "$MOCK_DIR/pathspecs.txt"
+    printf 'REVIEW_OVERVIEW.md\0' > "$MOCK_DIR/pathspecs.bin"
 
     run run_hook "git -C $REAL_COMMIT_REPO commit -m 'pathspec file' $pathspec_args"
 
@@ -1229,7 +1229,7 @@ EOF)\""
 
 @test "blocks unsupported interactive commit selection explicitly" {
   setup_real_commit_repo
-  printf 'changed\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'changed\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   run run_hook_with_system_bash "git commit --patch -m 'partial'" "$REAL_COMMIT_REPO"
 
   is_blocked
@@ -1245,7 +1245,7 @@ EOF)\""
 
 @test "blocks abbreviated long commit options that could consume pathspecs" {
   setup_real_commit_repo
-  printf 'changed\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+  printf 'changed\n' >> "$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
   run run_hook_with_system_bash "git commit --mes notes.txt" "$REAL_COMMIT_REPO"
 
   is_blocked
@@ -1575,7 +1575,7 @@ EOF"
   init_empty_test_git_repo "$repo"
   touch "$repo/REVIEW_OVERVIEW.md"
   git -C "$repo" add REVIEW_OVERVIEW.md
-  : >"$repo/alt.index"
+  : > "$repo/alt.index"
 
   run run_hook "GIT_INDEX_FILE=$repo/alt.index env -u GIT_INDEX_FILE git -C $repo commit -m 'test'"
   rm -rf "$repo"
@@ -1589,7 +1589,7 @@ EOF"
 
 @test "uses custom artifact list from CONFIRM_REVIEW_ARTIFACT_LIST_FILE" {
   custom_list="$MOCK_DIR/custom-artifacts.txt"
-  cat >"$custom_list" <<'EOF'
+  cat > "$custom_list" << 'EOF'
 # Custom artifact list for this test
 CUSTOM_REVIEW.md
 siw/CUSTOM_LOG.md
@@ -1616,7 +1616,7 @@ EOF
 @test "compound add commands inspect untracked reports without changing the real index" {
   local add_args before after
   setup_real_commit_repo
-  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'report\n' > "$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
   before="$(git -C "$REAL_COMMIT_REPO" status --porcelain)"
   for add_args in '-A' '--all' '.' 'AUDIT_SPEC_REPORT.md' '-- AUDIT_SPEC_REPORT.md'; do
     run run_hook_with_system_bash "git add $add_args && git commit -m test" "$REAL_COMMIT_REPO"
@@ -1632,8 +1632,8 @@ EOF
 @test "compound adds preserve commit selections that exclude the report" {
   local commit_args
   setup_real_commit_repo
-  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-  printf 'change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'report\n' > "$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'change\n' >> "$REAL_COMMIT_REPO/notes.txt"
   for commit_args in '--only notes.txt' '-- notes.txt'; do
     run run_hook_with_system_bash "git add -A && git commit -m test $commit_args" "$REAL_COMMIT_REPO"
     [ "$status" -eq 0 ]
@@ -1643,8 +1643,8 @@ EOF
 
 @test "compound explicit add of ordinary content permits commit" {
   setup_real_commit_repo
-  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
-  printf 'change\n' >>"$REAL_COMMIT_REPO/notes.txt"
+  printf 'report\n' > "$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'change\n' >> "$REAL_COMMIT_REPO/notes.txt"
   run run_hook_with_system_bash "git add notes.txt && git commit -m test" "$REAL_COMMIT_REPO"
   [ "$status" -eq 0 ]
   [ -z "$output" ]
@@ -1652,7 +1652,7 @@ EOF
 
 @test "multiple prior adds are inspected before commit" {
   setup_real_commit_repo
-  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'report\n' > "$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
   run run_hook_with_system_bash "git add notes.txt; git add AUDIT_SPEC_REPORT.md; git commit -m test" "$REAL_COMMIT_REPO"
   is_blocked
   [[ "$output" == *"AUDIT_SPEC_REPORT.md"* ]] || false
@@ -1663,8 +1663,8 @@ EOF
   setup_real_commit_repo
   marker="$MOCK_DIR/clean-marker"
   git -C "$REAL_COMMIT_REPO" config filter.trap.clean "touch $marker; cat"
-  printf 'AUDIT_SPEC_REPORT.md filter=trap\n' >"$REAL_COMMIT_REPO/.gitattributes"
-  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'AUDIT_SPEC_REPORT.md filter=trap\n' > "$REAL_COMMIT_REPO/.gitattributes"
+  printf 'report\n' > "$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
   run run_hook_with_system_bash "git add -A && git commit -m test" "$REAL_COMMIT_REPO"
   is_blocked
   [[ "$output" == *"clean filters"* ]] || false
@@ -1673,7 +1673,7 @@ EOF
 
 @test "compound add with different repository context blocks with an accurate reason" {
   setup_real_commit_repo
-  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'report\n' > "$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
   run run_hook "git -C $REAL_COMMIT_REPO add -A && git commit -m test"
   is_blocked
   [[ "$output" == *"different repository or index context"* ]] || false
@@ -1689,7 +1689,7 @@ EOF
 @test "compound staging survives command substitutions and nested shells" {
   local command
   setup_real_commit_repo
-  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'report\n' > "$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
   for command in \
     'git add -A && echo "$(git commit -m test)"' \
     'bash -c "git add -A" && git commit -m test' \
@@ -1713,9 +1713,9 @@ EOF
   setup_real_commit_repo
   marker="$MOCK_DIR/ignored-clean-marker"
   git -C "$REAL_COMMIT_REPO" config filter.trap.clean "touch $marker; cat"
-  printf 'AUDIT_SPEC_REPORT.md filter=trap\n' >"$REAL_COMMIT_REPO/.gitattributes"
-  printf 'AUDIT_SPEC_REPORT.md\n' >"$REAL_COMMIT_REPO/.gitignore"
-  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'AUDIT_SPEC_REPORT.md filter=trap\n' > "$REAL_COMMIT_REPO/.gitattributes"
+  printf 'AUDIT_SPEC_REPORT.md\n' > "$REAL_COMMIT_REPO/.gitignore"
+  printf 'report\n' > "$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
   run run_hook_with_system_bash "git add -f AUDIT_SPEC_REPORT.md && git commit -m test" "$REAL_COMMIT_REPO"
   is_blocked
   [[ "$output" == *"clean filters"* ]] || false
@@ -1737,7 +1737,7 @@ EOF
 
 @test "staging from an unplaced heredoc expansion blocks with its ordering reason" {
   setup_real_commit_repo
-  printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+  printf 'report\n' > "$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
   run run_hook_with_system_bash $'cat <<EOF\n$(git add -A)\nEOF\ngit commit -m test' "$REAL_COMMIT_REPO"
   is_blocked
   [[ "$output" == *"heredoc expansion cannot be replayed safely"* ]] || false
