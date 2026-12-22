@@ -29,6 +29,7 @@ Enable or disable hooks in the trackbed plugin.
 | `skill-usage-stats` | UserPromptSubmit, PreToolUse | Records local skill usage statistics for slash invocations and Skill tool calls |
 | `auto-format` | PostToolUse | Auto-formats code after Write/Edit operations |
 | `conductor-slash-command` | UserPromptSubmit | Runs a `/trackbed:*` command typed at the start of a Conductor chat's first message, which Claude Code does not expand there |
+| `tool-check` | SessionStart | Warns when a required tool is missing, too old, or broken (checks at most once a day) |
 | `update-check` | SessionStart | Shows a notice when a newer plugin version is available (checks GitHub at most once a day) and names the new version once after an update |
 
 The canonical hook list is the set of names each script passes to `run_hook.py` or to `run-safety-hook.sh` (grep `hooks/*.sh` for both). Treat that set as the source of truth: if a hook script registers a name not in this table, the table is stale — update it (and surface the discrepancy to the user) rather than rejecting the name.

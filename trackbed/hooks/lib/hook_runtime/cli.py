@@ -20,8 +20,12 @@ HOOK_MODULES = {
     "auto-format": "auto_format",
     "conductor-slash-command": "conductor_slash_command",
     "skill-usage-stats": "skill_usage_stats",
+    "tool-check": "tool_check",
     "update-check": "update_check",
 }
+
+# Informational hooks whose handler ignores the payload.
+PAYLOAD_FREE_HOOKS = ("tool-check", "update-check")
 
 
 # Toggle name mapped to the handler module, the reason given when the input
@@ -86,7 +90,7 @@ def main(argv: list[str]) -> int:
         emit(EMPTY_RESPONSE)
         return 0
 
-    payload = read_input(discard=hook_name == "update-check")
+    payload = read_input(discard=hook_name in PAYLOAD_FREE_HOOKS)
     try:
         response = importlib.import_module(f"{__package__}.{module_name}").run(payload)
     except Exception:  # noqa: BLE001 - fail open: a hook error must not break the event

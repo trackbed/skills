@@ -77,6 +77,15 @@
             "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/update-check.sh"
           }
         ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/tool-check.sh"
+          }
+        ]
       }
     ]
   }
