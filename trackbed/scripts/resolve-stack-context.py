@@ -473,8 +473,6 @@ def resolve(head_arg: str | None) -> JsonObject:
                 return gh_stack_context(view, head, head_oid, notes)
         if own_pr is None:
             pulls = open_pull_requests(head=head, unique_head=True)
-            if len(pulls) > 1:
-                raise Unknown(f"`{head}` heads {len(pulls)} open Pull Requests; pass the base explicitly")
             own_pr = pulls[0] if pulls else None
         return pull_request_context(head, own_pr, notes)
     except Unknown as error:

@@ -474,6 +474,15 @@ class PullRequestChain(StackContextCase):
             context["summary"].startswith("Stack status unknown: could not query open Pull Requests from `layer-b`")
         )
 
+    def test_multiple_pull_requests_for_the_branch_are_unknown(self) -> None:
+        self.layers()
+        self.respond(NO_STACK_EXTENSION, (heads("layer-b"), pulls((12, "layer-b", "main"), (13, "layer-b", "layer-a"))))
+
+        context = self.invoke()
+
+        self.assertEqual((context["state"], context["source"]), ("unknown", None))
+        self.assertIn("`layer-b` matches 2 open Pull Requests; pass the base explicitly", context["reason"])
+
     def test_unresolved_protected_branches_report_an_unknown_stack(self) -> None:
         self.layers()
         git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/heads/main")

@@ -889,17 +889,22 @@ class ContinueBranchTests(RepoCase):
         self.assert_status(self.capture(state), "ok")
         self.assert_status(self.check(state), "blocked", "merge_base_unresolved")
 
-    def test_continuation_requires_the_merge_base_to_be_an_ancestor(self) -> None:
+    def test_continuation_describes_the_captured_commit_when_head_moves(self) -> None:
         state = self.continuation(self.repo)
+        entry_head = git(self.repo, "rev-parse", "HEAD")
         real_git = preflight.git
 
-        def not_an_ancestor(root: Path | None, *args: str, **options: Any) -> Any:
-            if args[:2] == ("merge-base", "--is-ancestor"):
-                return subprocess.CompletedProcess(["git", *args], 1, b"", b"")
-            return real_git(root, *args, **options)
+        def move_head_after_the_merge_base(root: Path | None, *args: str, **options: Any) -> Any:
+            result = real_git(root, *args, **options)
+            if args[0] == "merge-base":
+                git(self.repo, "commit", "-q", "-m", "commit the staged file")
+            return result
 
-        with mock.patch.object(preflight, "git", side_effect=not_an_ancestor):
-            self.assert_status(self.check(state), "blocked", "merge_base_not_ancestor")
+        with mock.patch.object(preflight, "git", side_effect=move_head_after_the_merge_base):
+            payload = self.check(state)
+
+        self.assert_status(payload, "ok")
+        self.assertEqual((payload["entry_head"], payload["committed_paths"]), (entry_head, ["src/feature.txt"]))
 
 
 class SkillContractTests(unittest.TestCase):

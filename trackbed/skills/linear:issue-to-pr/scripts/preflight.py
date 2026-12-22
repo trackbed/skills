@@ -86,7 +86,6 @@ COMMITTED_DIFF_ARGS = ("diff", "--name-only", "-z", "--no-renames")
 ORIGIN_PREFIX = "refs/remotes/origin/"
 PR_FIELDS = ("number", "url", "state", "headRefName", "headRefOid")
 PR_STATES = frozenset({"OPEN", "CLOSED", "MERGED"})
-LOCAL_TIMEOUT = 60
 NETWORK_TIMEOUT = 300
 COMMANDS = GatedCommands(report_argv=True)
 run, git, failure = COMMANDS.run, COMMANDS.git, COMMANDS.failure
@@ -380,14 +379,14 @@ def command_capture(options: argparse.Namespace) -> JsonObject:
 def validate_branch_name(root: Path, branch: str) -> None:
     if not BRANCH_RE.fullmatch(branch):
         raise Stop("branch_name_invalid", "branchName is outside [A-Za-z0-9][A-Za-z0-9._/-]*.", {"branch": branch})
-    git(root, "check-ref-format", "--branch", branch, error=partial(failure, "branch_ref_format_invalid"))
+    git(root, "check-ref-format", "--branch", branch, reason="branch_ref_format_invalid")
 
 
 def require_no_pull_request(root: Path, branch: str) -> None:
     argv = ["gh", "pr", "list", "--head", branch, "--state", "all", "--limit", "100", "--json", ",".join(PR_FIELDS)]
-    result = run(argv, NETWORK_TIMEOUT, cwd=root)
+    result = run(argv, root, "gh_failed", NETWORK_TIMEOUT)
     if result.returncode != 0:
-        raise failure("gh_failed", result, "gh pr list failed; a CLI error is not evidence of absence.")
+        raise failure("gh_failed", argv, result, "gh pr list failed; a CLI error is not evidence of absence.")
     try:
         decoded: object = json.loads(result.stdout.decode("utf-8"))
     except ValueError as error:
@@ -410,8 +409,7 @@ def require_no_pull_request(root: Path, branch: str) -> None:
 
 def require_absent_remote_branch(root: Path, branch: str, object_id: re.Pattern[str]) -> None:
     ref = f"refs/heads/{branch}"
-    failed = partial(failure, "ls_remote_failed")
-    output = git(root, "ls-remote", "--heads", "origin", ref, error=failed, timeout=NETWORK_TIMEOUT).stdout
+    output = git(root, "ls-remote", "--heads", "origin", ref, reason="ls_remote_failed", timeout=NETWORK_TIMEOUT).stdout
     try:
         existing = parse_ls_remote_ref(output, ref, object_id)
     except ValueError as error:
@@ -426,10 +424,10 @@ def require_absent_remote_branch(root: Path, branch: str, object_id: re.Pattern[
 
 def resolve_base(root: Path) -> str:
     argv = [str(RESOLVE_BASE), "--strict", "--base-only", "--workbench", "--format", "json"]
-    result = run(argv, NETWORK_TIMEOUT, cwd=root)
+    result = run(argv, root, "base_unresolved", NETWORK_TIMEOUT)
     if result.returncode != 0:
         reason = "base_fetch_failed" if result.returncode == 3 else "base_unresolved"
-        raise failure(reason, result, "Base resolution failed.")
+        raise failure(reason, argv, result, "Base resolution failed.")
     try:
         resolved = object_value(json.loads(decode(result.stdout, "base_unresolved")), "base resolution")
         base, ref = resolved["base_branch"], resolved["base_ref"]
@@ -448,14 +446,13 @@ def prove_continuation(root: Path, captured: JsonObject, object_id: re.Pattern[s
     changed = [key for key in SNAPSHOT_KEYS if fields[key] != captured[key]]
     if changed:
         raise Stop("worktree_changed", "The entry state changed after capture.", {"changed": changed})
-    failed = partial(failure, "merge_base_unresolved")
-    output = decode(git(root, "merge-base", "HEAD", remote_ref, error=failed).stdout)
+    # Use the captured commit, not HEAD, so that both commands and the reported entry head describe the same history.
+    head = current["head"]
+    output = decode(git(root, "merge-base", head, remote_ref, reason="merge_base_unresolved").stdout)
     if not (output.endswith("\n") and object_id.fullmatch(output[:-1])):
         raise Stop("merge_base_unresolved", "git merge-base did not return exactly one full object ID.")
     base_commit = output[:-1]
-    if git(root, "merge-base", "--is-ancestor", base_commit, "HEAD", ok=(0, 1)).returncode != 0:
-        raise Stop("merge_base_not_ancestor", "The merge base is not an ancestor of HEAD.", {"commit": base_commit})
-    diff = git(root, *COMMITTED_DIFF_ARGS, "--no-ext-diff", base_commit, "HEAD").stdout
+    diff = git(root, *COMMITTED_DIFF_ARGS, "--no-ext-diff", base_commit, head).stdout
     committed = sorted({decode(path) for path in diff.split(b"\0") if path})
     dirty = status_paths(current["status_entries"])
     if not committed and not dirty:
@@ -463,7 +460,7 @@ def prove_continuation(root: Path, captured: JsonObject, object_id: re.Pattern[s
     return {
         "base_branch": base,
         "continue_base_commit": base_commit,
-        "entry_head": captured["head"],
+        "entry_head": head,
         "committed_paths": committed,
         "dirty_paths": dirty,
     }
