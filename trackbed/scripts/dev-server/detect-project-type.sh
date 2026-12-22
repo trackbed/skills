@@ -74,6 +74,18 @@ if ! has_root_match "rails"; then
   fi
 fi
 
+# SvelteKit and Astro run on Vite, so a Vite config beside theirs is not a
+# second app.
+if has_root_match "sveltekit" || has_root_match "astro"; then
+  KEPT_MATCHES=()
+  for match in "${MATCHES[@]}"; do
+    if [ "$match" != "vite" ]; then
+      KEPT_MATCHES+=("$match")
+    fi
+  done
+  MATCHES=("${KEPT_MATCHES[@]}")
+fi
+
 case ${#MATCHES[@]} in
   1)
     echo "${MATCHES[0]}"

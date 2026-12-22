@@ -74,7 +74,8 @@ emit_if_port() {
   if is_port "$value"; then
     # A named port equal to the framework default, such as Rails'
     # ENV.fetch("PORT", 3000), is still the default port --no-default skips.
-    if [ "$NO_DEFAULT" = true ] && [ "$value" = "$(framework_default_port "$PROJ_TYPE" || true)" ]; then
+    # Without a type, the default is 3000.
+    if [ "$NO_DEFAULT" = true ] && [ "$value" = "$(framework_default_port "$PROJ_TYPE" || echo 3000)" ]; then
       exit 0
     fi
     echo "$value"
@@ -146,11 +147,23 @@ parse_compose_port() {
   preferred_line=$(awk '
     {
       line = $0
+      sub(/(^|[[:space:]]+)#.*$/, "", line)
       stripped = line
       sub(/^[[:space:]]*/, "", stripped)
+      if (stripped == "") next
       indent = length(line) - length(stripped)
 
-      if (indent == 2 && stripped ~ /^[A-Za-z0-9_.-]+:[[:space:]]*$/) {
+      if (indent == 0) {
+        in_services = (stripped ~ /^services:[[:space:]]*$/)
+        service_indent = 0
+        preferred = 0
+        next
+      }
+      if (!in_services) next
+      # The first key under "services:" sets the indentation of service names.
+      if (!service_indent) service_indent = indent
+
+      if (indent == service_indent) {
         service = stripped
         sub(/:.*/, "", service)
         preferred = (service ~ /^(web|app|frontend|front-end|client|server|ui)$/)
@@ -166,6 +179,9 @@ parse_compose_port() {
   preferred_port=$(extract_compose_host_port "$preferred_line")
   if is_port "$preferred_port"; then
     printf '%s' "$preferred_port"
+    return 0
+  fi
+  if ! framework_compose_allows_any_service "$PROJ_TYPE"; then
     return 0
   fi
 
@@ -211,6 +227,12 @@ if framework_probe_is_allowed "$PROJ_TYPE" "framework-config"; then
   while IFS='|' read -r framework signature; do
     case "$framework" in
       remix | sveltekit) continue ;;
+      vite)
+        # Astro takes its port from its own config, not from a Vite config.
+        if [ "$PROJ_TYPE" = astro ]; then
+          continue
+        fi
+        ;;
     esac
 
     cfg="$PROJECT_ROOT/$signature"

@@ -13,7 +13,7 @@ setup() {
 }
 
 framework_signature_matrix() {
-  cat <<'MATRIX'
+  cat << 'MATRIX'
 astro|astro.config.cjs|4321
 next|next.config.js|3000
 next|next.config.ts|3000
@@ -61,7 +61,7 @@ MATRIX
   while IFS='|' read -r framework probe expected_status; do
     run framework_probe_is_allowed "$framework" "$probe"
     [ "$status" -eq "$expected_status" ]
-  done <<'MATRIX'
+  done << 'MATRIX'
 rails|puma|0
 rails|framework-config|1
 procfile|package-json|1
@@ -118,8 +118,8 @@ MATRIX
 }
 
 @test "resolve-port reads framework config before env default" {
-  printf 'export default { server: { port: 5174 } }\n' >"$WORK_DIR/vite.config.ts"
-  printf 'PORT=3001\n' >"$WORK_DIR/.env"
+  printf 'export default { server: { port: 5174 } }\n' > "$WORK_DIR/vite.config.ts"
+  printf 'PORT=3001\n' > "$WORK_DIR/.env"
 
   run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type vite
 
@@ -128,14 +128,14 @@ MATRIX
 }
 
 @test "resolve-port ignores Classic Remix internal compiler port" {
-  cat >"$WORK_DIR/remix.config.js" <<'JS'
+  cat > "$WORK_DIR/remix.config.js" << 'JS'
 module.exports = {
   dev: {
     port: 8002
   }
 };
 JS
-  cat >"$WORK_DIR/package.json" <<'JSON'
+  cat > "$WORK_DIR/package.json" << 'JSON'
 {
   "scripts": {
     "dev": "remix dev -c \"remix-serve --port 3000 ./build/index.js\""
@@ -150,7 +150,7 @@ JSON
 }
 
 @test "resolve-port ignores SvelteKit HMR websocket port" {
-  cat >"$WORK_DIR/svelte.config.js" <<'JS'
+  cat > "$WORK_DIR/svelte.config.js" << 'JS'
 export default {
   kit: {
     vite: {
@@ -163,7 +163,7 @@ export default {
   }
 };
 JS
-  cat >"$WORK_DIR/package.json" <<'JSON'
+  cat > "$WORK_DIR/package.json" << 'JSON'
 {
   "scripts": {
     "dev": "vite --port 5173"
@@ -178,7 +178,7 @@ JSON
 }
 
 @test "resolve-port reads root Procfile web port" {
-  printf 'web: vite --host 0.0.0.0 --port 4173\n' >"$WORK_DIR/Procfile"
+  printf 'web: vite --host 0.0.0.0 --port 4173\n' > "$WORK_DIR/Procfile"
 
   run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type procfile
 
@@ -187,7 +187,7 @@ JSON
 }
 
 @test "resolve-port reads unquoted docker-compose port mapping" {
-  cat >"$WORK_DIR/docker-compose.yml" <<'YAML'
+  cat > "$WORK_DIR/docker-compose.yml" << 'YAML'
 services:
   web:
     ports:
@@ -201,7 +201,7 @@ YAML
 }
 
 @test "resolve-port prefers browser-facing docker-compose service" {
-  cat >"$WORK_DIR/docker-compose.yml" <<'YAML'
+  cat > "$WORK_DIR/docker-compose.yml" << 'YAML'
 services:
   db:
     ports:
@@ -218,7 +218,7 @@ YAML
 }
 
 @test "resolve-port reads docker-compose host IP port mapping" {
-  cat >"$WORK_DIR/docker-compose.yml" <<'YAML'
+  cat > "$WORK_DIR/docker-compose.yml" << 'YAML'
 services:
   web:
     ports:
@@ -232,8 +232,8 @@ YAML
 }
 
 @test "resolve-port checks docker-compose for JS projects before defaults" {
-  printf 'export default {}\n' >"$WORK_DIR/vite.config.ts"
-  cat >"$WORK_DIR/docker-compose.yml" <<'YAML'
+  printf 'export default {}\n' > "$WORK_DIR/vite.config.ts"
+  cat > "$WORK_DIR/docker-compose.yml" << 'YAML'
 services:
   web:
     ports:
@@ -247,7 +247,7 @@ YAML
 }
 
 @test "resolve-port strips env quotes and comments" {
-  printf 'PORT="4201" # local dev\n' >"$WORK_DIR/.env.local"
+  printf 'PORT="4201" # local dev\n' > "$WORK_DIR/.env.local"
 
   run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type next
 
@@ -257,7 +257,7 @@ YAML
 
 @test "resolve-port reads Puma ENV.fetch fallback port" {
   mkdir -p "$WORK_DIR/config"
-  printf 'port ENV.fetch("PORT", 4000)\n' >"$WORK_DIR/config/puma.rb"
+  printf 'port ENV.fetch("PORT", 4000)\n' > "$WORK_DIR/config/puma.rb"
 
   run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type rails
 
@@ -281,7 +281,7 @@ YAML
 
 @test "read-launch-json selects named configuration" {
   mkdir -p "$WORK_DIR/.claude"
-  cat >"$WORK_DIR/.claude/launch.json" <<'JSON'
+  cat > "$WORK_DIR/.claude/launch.json" << 'JSON'
 {
   "configurations": [
     { "name": "web", "port": 3000 },
@@ -299,7 +299,7 @@ JSON
 
 @test "read-launch-json does not auto-select sole config when requested name is missing" {
   mkdir -p "$WORK_DIR/.claude"
-  cat >"$WORK_DIR/.claude/launch.json" <<'JSON'
+  cat > "$WORK_DIR/.claude/launch.json" << 'JSON'
 {
   "configurations": [
     { "name": "web", "port": 3000 }
@@ -336,7 +336,7 @@ JSON
 
 @test "detect-url does not fall through when explicit port is unreachable" {
   mkdir -p "$MOCK_BIN"
-  cat >"$MOCK_BIN/curl" <<'SH'
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 url="${@: -1}"
 case "$url" in
@@ -354,7 +354,7 @@ SH
 
 @test "detect-url emits no-server sentinel when no fallback port is reachable" {
   mkdir -p "$MOCK_BIN"
-  cat >"$MOCK_BIN/curl" <<'SH'
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 printf '000'
 SH
@@ -378,7 +378,7 @@ SH
 
 @test "detect-url uses selected launch configuration port" {
   mkdir -p "$WORK_DIR/.claude" "$MOCK_BIN"
-  cat >"$WORK_DIR/.claude/launch.json" <<'JSON'
+  cat > "$WORK_DIR/.claude/launch.json" << 'JSON'
 {
   "configurations": [
     { "name": "web", "port": 3000 },
@@ -386,7 +386,7 @@ SH
   ]
 }
 JSON
-  cat >"$MOCK_BIN/curl" <<'SH'
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 url="${@: -1}"
 case "$url" in
@@ -404,7 +404,7 @@ SH
 
 @test "detect-url prefers the Conductor workspace range to common ports" {
   mkdir -p "$MOCK_BIN"
-  cat >"$MOCK_BIN/curl" <<'SH'
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 url="${@: -1}"
 case "$url" in
@@ -422,7 +422,7 @@ SH
 
 @test "detect-url falls through when the Conductor workspace range is unreachable" {
   mkdir -p "$MOCK_BIN"
-  cat >"$MOCK_BIN/curl" <<'SH'
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 url="${@: -1}"
 case "$url" in
@@ -440,7 +440,7 @@ SH
 
 @test "detect-url ignores an invalid Conductor workspace port" {
   mkdir -p "$MOCK_BIN"
-  cat >"$MOCK_BIN/curl" <<'SH'
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 url="${@: -1}"
 case "$url" in
@@ -458,7 +458,7 @@ SH
 
 @test "detect-url keeps common-port behavior when Conductor is unset" {
   mkdir -p "$MOCK_BIN"
-  cat >"$MOCK_BIN/curl" <<'SH'
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 url="${@: -1}"
 case "$url" in
@@ -476,9 +476,9 @@ SH
 
 @test "detect-url resolves detailed monorepo candidates before common-port fallback" {
   mkdir -p "$WORK_DIR/apps/web" "$WORK_DIR/apps/admin" "$MOCK_BIN"
-  printf 'export default { server: { port: 4001 } }\n' >"$WORK_DIR/apps/web/vite.config.ts"
-  printf 'export default { server: { port: 4002 } }\n' >"$WORK_DIR/apps/admin/vite.config.ts"
-  cat >"$MOCK_BIN/curl" <<'SH'
+  printf 'export default { server: { port: 4001 } }\n' > "$WORK_DIR/apps/web/vite.config.ts"
+  printf 'export default { server: { port: 4002 } }\n' > "$WORK_DIR/apps/admin/vite.config.ts"
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 url="${@: -1}"
 case "$url" in
@@ -496,7 +496,7 @@ SH
 
 @test "detect-url does not fall through from ambiguous launch configs to common ports" {
   mkdir -p "$WORK_DIR/.claude" "$MOCK_BIN"
-  cat >"$WORK_DIR/.claude/launch.json" <<'JSON'
+  cat > "$WORK_DIR/.claude/launch.json" << 'JSON'
 {
   "configurations": [
     { "name": "web", "port": 3000 },
@@ -504,7 +504,7 @@ SH
   ]
 }
 JSON
-  cat >"$MOCK_BIN/curl" <<'SH'
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 url="${@: -1}"
 case "$url" in
@@ -522,14 +522,14 @@ SH
 
 @test "detect-url does not fall through when requested launch configuration is missing" {
   mkdir -p "$WORK_DIR/.claude" "$MOCK_BIN"
-  cat >"$WORK_DIR/.claude/launch.json" <<'JSON'
+  cat > "$WORK_DIR/.claude/launch.json" << 'JSON'
 {
   "configurations": [
     { "name": "web", "port": 3000 }
   ]
 }
 JSON
-  cat >"$MOCK_BIN/curl" <<'SH'
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 url="${@: -1}"
 case "$url" in
@@ -547,7 +547,7 @@ SH
 }
 
 @test "resolve-port ignores non-dev package scripts" {
-  cat >"$WORK_DIR/package.json" <<'JSON'
+  cat > "$WORK_DIR/package.json" << 'JSON'
 {
   "scripts": {
     "test": "playwright test --port 3999",
@@ -566,7 +566,7 @@ JSON
 # LSOF_LISTENERS entry ("<port>=<cwd>") to a listener, and ss finds nothing.
 write_owner_mocks() {
   mkdir -p "$MOCK_BIN"
-  cat >"$MOCK_BIN/curl" <<'SH'
+  cat > "$MOCK_BIN/curl" << 'SH'
 #!/usr/bin/env bash
 url="${@: -1}"
 for port in ${ANSWERING_PORTS:-}; do
@@ -577,7 +577,7 @@ for port in ${ANSWERING_PORTS:-}; do
 done
 printf '000'
 SH
-  cat >"$MOCK_BIN/lsof" <<'SH'
+  cat > "$MOCK_BIN/lsof" << 'SH'
 #!/usr/bin/env bash
 args=" $* "
 for entry in ${LSOF_LISTENERS:-}; do
@@ -596,13 +596,13 @@ for entry in ${LSOF_LISTENERS:-}; do
 done
 exit 1
 SH
-  printf '#!/usr/bin/env bash\nexit 0\n' >"$MOCK_BIN/ss"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$MOCK_BIN/ss"
   chmod +x "$MOCK_BIN/curl" "$MOCK_BIN/lsof" "$MOCK_BIN/ss"
 }
 
 @test "detect-url stops when the selected launch configuration's port does not answer" {
   mkdir -p "$WORK_DIR/.claude"
-  cat >"$WORK_DIR/.claude/launch.json" <<'JSON'
+  cat > "$WORK_DIR/.claude/launch.json" << 'JSON'
 {
   "configurations": [
     { "name": "web", "port": 3000 },
@@ -621,7 +621,7 @@ JSON
 
 @test "detect-url stops when the only launch configuration's port does not answer" {
   mkdir -p "$WORK_DIR/.claude"
-  cat >"$WORK_DIR/.claude/launch.json" <<'JSON'
+  cat > "$WORK_DIR/.claude/launch.json" << 'JSON'
 {
   "configurations": [
     { "name": "web", "port": 4200 }
@@ -700,13 +700,13 @@ JSON
 }
 
 @test "resolve-port --no-default prints only a port that project metadata names" {
-  printf 'export default {}\n' >"$WORK_DIR/vite.config.ts"
+  printf 'export default {}\n' > "$WORK_DIR/vite.config.ts"
 
   run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type vite --no-default
   [ "$status" -eq 0 ]
   [ "$output" = "" ]
 
-  printf 'PORT=4100\n' >"$WORK_DIR/.env"
+  printf 'PORT=4100\n' > "$WORK_DIR/.env"
   run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type vite --no-default
   [ "$status" -eq 0 ]
   [ "$output" = "4100" ]
@@ -717,7 +717,7 @@ JSON
   mkdir -p "$sibling_dir"
   init_empty_test_git_repo "$WORK_DIR"
   init_empty_test_git_repo "$sibling_dir"
-  printf 'export default {}\n' >"$WORK_DIR/vite.config.ts"
+  printf 'export default {}\n' > "$WORK_DIR/vite.config.ts"
   write_owner_mocks
 
   ANSWERING_PORTS="5173 55061" LSOF_LISTENERS="5173=$sibling_dir 55061=$WORK_DIR" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR" --check-owner
@@ -734,7 +734,7 @@ JSON
 
 @test "resolve-port --no-default skips a named port that equals the framework default" {
   mkdir -p "$WORK_DIR/config"
-  printf 'port ENV.fetch("PORT", 3000)\n' >"$WORK_DIR/config/puma.rb"
+  printf 'port ENV.fetch("PORT", 3000)\n' > "$WORK_DIR/config/puma.rb"
 
   run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type rails --no-default
   [ "$status" -eq 0 ]
@@ -750,7 +750,7 @@ JSON
   mkdir -p "$sibling_dir"
   init_empty_test_git_repo "$WORK_DIR"
   init_empty_test_git_repo "$sibling_dir"
-  printf 'export default { server: { port: 5173 } }\n' >"$WORK_DIR/vite.config.ts"
+  printf 'export default { server: { port: 5173 } }\n' > "$WORK_DIR/vite.config.ts"
   write_owner_mocks
 
   ANSWERING_PORTS="5173 55061" LSOF_LISTENERS="5173=$sibling_dir 55061=$WORK_DIR" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR" --check-owner
@@ -760,7 +760,7 @@ JSON
 }
 
 @test "detect-url falls back to the framework default port outside the Conductor range" {
-  printf 'export default {}\n' >"$WORK_DIR/vite.config.ts"
+  printf 'export default {}\n' > "$WORK_DIR/vite.config.ts"
   write_owner_mocks
 
   ANSWERING_PORTS="3000 5173" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
@@ -773,7 +773,7 @@ JSON
 }
 
 @test "detect-url keeps a metadata port ahead of the Conductor range" {
-  printf 'export default { server: { port: 4001 } }\n' >"$WORK_DIR/vite.config.ts"
+  printf 'export default { server: { port: 4001 } }\n' > "$WORK_DIR/vite.config.ts"
   write_owner_mocks
 
   ANSWERING_PORTS="4001 55060" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
@@ -784,8 +784,8 @@ JSON
 
 @test "detect-url tries the Conductor range before monorepo framework defaults" {
   mkdir -p "$WORK_DIR/apps/web" "$WORK_DIR/apps/admin"
-  printf 'export default {}\n' >"$WORK_DIR/apps/web/vite.config.ts"
-  printf 'module.exports = {}\n' >"$WORK_DIR/apps/admin/next.config.js"
+  printf 'export default {}\n' > "$WORK_DIR/apps/web/vite.config.ts"
+  printf 'module.exports = {}\n' > "$WORK_DIR/apps/admin/next.config.js"
   write_owner_mocks
 
   ANSWERING_PORTS="3000 5173 55062" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
@@ -802,8 +802,8 @@ JSON
   mkdir -p "$WORK_DIR/apps/web" "$WORK_DIR/apps/admin" "$sibling_dir"
   init_empty_test_git_repo "$WORK_DIR"
   init_empty_test_git_repo "$sibling_dir"
-  printf 'export default { server: { port: 4001 } }\n' >"$WORK_DIR/apps/web/vite.config.ts"
-  printf 'module.exports = {}\n' >"$WORK_DIR/apps/admin/next.config.js"
+  printf 'export default { server: { port: 4001 } }\n' > "$WORK_DIR/apps/web/vite.config.ts"
+  printf 'module.exports = {}\n' > "$WORK_DIR/apps/admin/next.config.js"
   write_owner_mocks
 
   ANSWERING_PORTS="3000 4001" PATH="$MOCK_BIN:$PATH" run --separate-stderr env -u CONDUCTOR_PORT "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
@@ -820,11 +820,156 @@ JSON
 
 @test "detect-url stops a monorepo at its apps' ports instead of scanning common ports" {
   mkdir -p "$WORK_DIR/apps/web" "$WORK_DIR/apps/admin"
-  printf 'export default {}\n' >"$WORK_DIR/apps/web/vite.config.ts"
-  printf 'module.exports = {}\n' >"$WORK_DIR/apps/admin/next.config.js"
+  printf 'export default {}\n' > "$WORK_DIR/apps/web/vite.config.ts"
+  printf 'module.exports = {}\n' > "$WORK_DIR/apps/admin/next.config.js"
   write_owner_mocks
 
   ANSWERING_PORTS="8080" PATH="$MOCK_BIN:$PATH" run --separate-stderr env -u CONDUCTOR_PORT "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
   [ "$status" -eq 0 ]
   [ "$output" = "__NO_RUNNING_SERVER__" ]
+}
+
+@test "detect-url tries a named port when no single framework is detected" {
+  printf '{ "scripts": { "dev": "node server.js --port 43127" } }\n' > "$WORK_DIR/package.json"
+  write_owner_mocks
+
+  ANSWERING_PORTS="43127" PATH="$MOCK_BIN:$PATH" run --separate-stderr env -u CONDUCTOR_PORT "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "http://localhost:43127" ]
+
+  # A named 3000 is the fallback default, so it still yields to the Conductor range.
+  printf '{ "scripts": { "dev": "node server.js --port 3000" } }\n' > "$WORK_DIR/package.json"
+  ANSWERING_PORTS="3000 55061" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "http://localhost:55061" ]
+}
+
+@test "detect-url skips macOS AirPlay Receiver but keeps an app on port 5000" {
+  mkdir -p "$MOCK_BIN"
+  # Like curl, print the response headers only when -D asks for them.
+  cat > "$MOCK_BIN/curl" << 'SH'
+#!/usr/bin/env bash
+if [ "${@: -1}" != "http://localhost:5000" ]; then
+  printf '000'
+  exit 7
+fi
+case " $* " in
+  *" -D - "*) printf 'HTTP/1.1 403 Forbidden\r\nServer: %s\r\n\r\n' "$SERVER_HEADER" ;;
+esac
+printf '403'
+SH
+  chmod +x "$MOCK_BIN/curl"
+
+  SERVER_HEADER="AirTunes/1015.8.1" PATH="$MOCK_BIN:$PATH" run --separate-stderr env -u CONDUCTOR_PORT "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "__NO_RUNNING_SERVER__" ]
+
+  SERVER_HEADER="Werkzeug/3.1.3" PATH="$MOCK_BIN:$PATH" run --separate-stderr env -u CONDUCTOR_PORT "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "http://localhost:5000" ]
+}
+
+@test "detect-project-type ignores a Vite config beside a SvelteKit or Astro config" {
+  touch "$WORK_DIR/vite.config.ts" "$WORK_DIR/svelte.config.js"
+  run "$SCRIPT_DIR/detect-project-type.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "sveltekit" ]
+
+  rm "$WORK_DIR/svelte.config.js"
+  touch "$WORK_DIR/astro.config.mjs"
+  run "$SCRIPT_DIR/detect-project-type.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "astro" ]
+}
+
+@test "resolve-port accepts a database-only docker-compose port only for Rails and Procfile apps" {
+  local type expected
+  cat > "$WORK_DIR/docker-compose.yml" << 'YAML'
+services:
+  db:
+    ports:
+      - "5432:5432"
+YAML
+
+  while IFS='|' read -r type expected; do
+    run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type "$type"
+    [ "$status" -eq 0 ]
+    [ "$output" = "$expected" ]
+  done << 'MATRIX'
+next|3000
+sveltekit|5173
+unknown|3000
+procfile|5432
+MATRIX
+}
+
+@test "resolve-port finds a browser-facing docker-compose service despite indentation and comments" {
+  cat > "$WORK_DIR/docker-compose.yml" << 'YAML'
+services:
+    db: # database
+        ports:
+            - "5432:5432"
+    web: # app
+        ports:
+            - "4173:3000"
+YAML
+  run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type next
+  [ "$status" -eq 0 ]
+  [ "$output" = "4173" ]
+
+  cat > "$WORK_DIR/docker-compose.yml" << 'YAML'
+services:
+  web:
+    build: .
+  db: # database
+    ports:
+      - "5432:5432"
+YAML
+  run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type next
+  [ "$status" -eq 0 ]
+  [ "$output" = "3000" ]
+}
+
+@test "resolve-port reads an Astro port only from the Astro config" {
+  printf 'export default { server: { port: 5199 } }\n' > "$WORK_DIR/vite.config.ts"
+  printf 'export default { server: { port: 4399 } }\n' > "$WORK_DIR/astro.config.mjs"
+
+  run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type astro
+  [ "$status" -eq 0 ]
+  [ "$output" = "4399" ]
+
+  run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type sveltekit
+  [ "$status" -eq 0 ]
+  [ "$output" = "5199" ]
+}
+
+@test "detect-url probes a silent named port once when no framework is detected" {
+  printf '{ "scripts": { "dev": "node server.js --port 43127" } }\n' > "$WORK_DIR/package.json"
+  mkdir -p "$MOCK_BIN"
+  printf '#!/usr/bin/env bash\necho "$*" >> "$CURL_LOG"\nprintf 000\n' > "$MOCK_BIN/curl"
+  chmod +x "$MOCK_BIN/curl"
+
+  CURL_LOG="$BATS_TEST_TMPDIR/curl.log" PATH="$MOCK_BIN:$PATH" run --separate-stderr env -u CONDUCTOR_PORT "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "__NO_RUNNING_SERVER__" ]
+  [ "$(grep -c 'localhost:43127' "$BATS_TEST_TMPDIR/curl.log")" -eq 1 ]
+}
+
+@test "detect-url --check-owner looks past another checkout's server on a named port" {
+  local sibling_dir="$BATS_TEST_TMPDIR/sibling-workspace"
+  mkdir -p "$sibling_dir"
+  init_empty_test_git_repo "$WORK_DIR"
+  init_empty_test_git_repo "$sibling_dir"
+  printf '{ "scripts": { "dev": "node server.js --port 43127" } }\n' > "$WORK_DIR/package.json"
+  write_owner_mocks
+
+  ANSWERING_PORTS="43127 55061" LSOF_LISTENERS="43127=$sibling_dir 55061=$WORK_DIR" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR" --check-owner
+  [ "$status" -eq 0 ]
+  [ "$output" = "http://localhost:55061" ]
+
+  # With no server of its own running, the sibling's is still reported.
+  ANSWERING_PORTS="43127" LSOF_LISTENERS="43127=$sibling_dir" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR" --check-owner
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "__FOREIGN_SERVER__" ]
+  [ "${lines[1]}" = "http://localhost:43127"$'\t'"$(cd "$sibling_dir" && pwd -P)" ]
 }

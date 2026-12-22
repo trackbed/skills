@@ -28,14 +28,18 @@ Use explicit caller values first. If no explicit URL or port is provided, the de
 2. Framework config files such as `next.config.*`, `vite.config.*`, `nuxt.config.*`, and `astro.config.*`.
 3. Rails `config/puma.rb`.
 4. `Procfile.dev` web command.
-5. `docker-compose.yml` port mappings.
+5. `docker-compose.yml` port mappings. For Rails and Procfile apps, any service counts; for other types, only a browser-facing service such as `web`, `app`, or `frontend`.
 6. `package.json` `dev` or `start` script flags.
 7. `.env.local`, `.env.development`, then `.env` `PORT=`.
 8. The Conductor workspace range, `CONDUCTOR_PORT` through `CONDUCTOR_PORT+9`, when the base port is valid. It comes before framework defaults because another workspace's server often holds a default port.
-9. Framework defaults. A monorepo with several apps stops here.
+9. Framework defaults, when a framework was detected. A monorepo with several apps stops here.
 10. Common-port listener scan as the final running-server fallback.
 
+macOS AirPlay Receiver, which answers on port 5000, never counts as a running server.
+
 A monorepo with several apps tries the Conductor range first, then every app's port from steps 2-7 and 9 together, so one app's named port cannot hide another app's server.
+
+With `--check-owner`, a named port that another checkout serves does not end the search. The detector tries the later steps, and reports that server only if they find none of this checkout's own.
 
 Do not scan prose files such as `AGENTS.md`, `CLAUDE.md`, READMEs, or issue text for ports. Those files often contain examples and stale troubleshooting notes.
 

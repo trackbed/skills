@@ -87,9 +87,14 @@ is_port() {
 
 verify_url() {
   local url="$1"
-  local status
-  status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$url" 2> /dev/null || true)
-  case "$status" in
+  local response
+  # Response headers, then the status code on the last line.
+  response=$(curl -s -o /dev/null -D - -w "%{http_code}" --max-time 5 "$url" 2> /dev/null || true)
+  # macOS AirPlay Receiver answers 403 on port 5000. It is never the app.
+  if grep -qi '^server:[[:space:]]*AirTunes' <<< "$response"; then
+    return 1
+  fi
+  case "${response##*$'\n'}" in
     2?? | 3?? | 4??) return 0 ;;
     *) return 1 ;;
   esac
@@ -337,7 +342,10 @@ fi
 app_port_urls() {
   local urls="" candidate port url
   if [ -z "$APP_CANDIDATES" ]; then
-    port=$("$SCRIPT_DIR/resolve-port.sh" "$APP_ROOT" --type "$PROJECT_TYPE" "$@" 2> /dev/null || true)
+    if [ -n "$PROJECT_TYPE" ]; then
+      set -- --type "$PROJECT_TYPE" "$@"
+    fi
+    port=$("$SCRIPT_DIR/resolve-port.sh" "$APP_ROOT" "$@" 2> /dev/null || true)
     try_port "$port" || true
     return 0
   fi
@@ -359,11 +367,23 @@ app_port_urls() {
 # A single app tries a port its project files name before the Conductor range.
 # A monorepo skips this step so that one app's named port cannot hide the
 # others; its apps' ports are all tried together after the Conductor range.
+FOUND_URLS=""
 if [ -z "$APP_CANDIDATES" ]; then
-  metadata_urls=$(app_port_urls --no-default)
-  if [ -n "$metadata_urls" ]; then
-    emit_candidates "$metadata_urls"
-    exit 0
+  metadata_url=$(app_port_urls --no-default)
+  if [ -n "$metadata_url" ]; then
+    metadata_owner=""
+    if [ "$CHECK_OWNER" = true ]; then
+      metadata_owner=$(server_owner "$metadata_url" || true)
+    fi
+    case "$metadata_owner" in
+      # Another checkout's server must not hide this checkout's own. Keep it
+      # for the final report in case nothing else answers.
+      foreign:*) FOUND_URLS="$metadata_url" ;;
+      *)
+        emit_resolved "$metadata_url"
+        exit 0
+        ;;
+    esac
   fi
 fi
 
@@ -380,16 +400,17 @@ if is_port "${CONDUCTOR_PORT:-}"; then
 fi
 
 # Each app's port with its framework default allowed; a single app retries
-# a port its project files name. Monorepo apps stop here rather than scan
-# common ports.
-default_urls=$(app_port_urls)
-if [ -n "$default_urls" ] || [ -n "$APP_CANDIDATES" ]; then
-  emit_candidates "$default_urls"
-  exit 0
+# a port its project files name. Without a type there is no default to try.
+# Monorepo apps stop here rather than scan common ports.
+if [ -n "$PROJECT_TYPE" ] || [ -n "$APP_CANDIDATES" ]; then
+  default_urls=$(app_port_urls)
+  if [ -n "$default_urls" ] || [ -n "$APP_CANDIDATES" ]; then
+    emit_candidates "$default_urls"
+    exit 0
+  fi
 fi
 
 COMMON_PORTS="3000 3001 4200 4201 4321 5000 5173 5174 8000 8080 8888 9000"
-FOUND_URLS=""
 
 for port in $COMMON_PORTS; do
   url=$(try_port "$port" || true)
