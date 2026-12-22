@@ -35,17 +35,17 @@ def string_list(value: object) -> bool:
     return isinstance(value, list) and bool(value) and all(map(nonempty_string, value))
 
 
-def load_inventory(path: Path, stale_threshold: float) -> dict[str, Sources]:
+def load_inventory(path: Path, root: Path, plugin: str, stale_threshold: float) -> dict[str, Sources]:
+    """Read the inventory and count every discovered source it does not list as measured."""
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError("expected an inventory object")
 
     inventory = {}
-    for name in ("javascript", "python", "shell"):
+    for name, extension in (("javascript", "js"), ("python", "py"), ("shell", None)):
         language = data.get(name)
         if not isinstance(language, dict):
             raise ValueError(f"expected a {name} inventory object")
-        measured = language.get("measured") if name != "shell" else []
         contracts = language.get("contract_only")
         excluded = language.get("excluded", {}) if name == "javascript" else {}
         floors = language.get("measured_floors", {}) if name == "python" else {}
@@ -53,8 +53,6 @@ def load_inventory(path: Path, stale_threshold: float) -> dict[str, Sources]:
             # The previous inventory check treated null and false as absent.
             excluded = {}
 
-        if not isinstance(measured, list) or (name != "shell" and not string_list(measured)):
-            raise ValueError(f"invalid {name} measured sources")
         if not isinstance(contracts, dict) or not all(
             nonempty_string(source) and string_list(suites) for source, suites in contracts.items()
         ):
@@ -63,16 +61,22 @@ def load_inventory(path: Path, stale_threshold: float) -> dict[str, Sources]:
             nonempty_string(source) and nonempty_string(reason) for source, reason in excluded.items()
         ):
             raise ValueError(f"invalid {name} exclusions")
+        if contracts.keys() & excluded.keys():
+            raise ValueError(f"duplicate {name} production sources")
+
+        measured = []
+        # Shell has no native coverage report, so each shell source needs a contract entry instead.
+        if extension is not None:
+            measured = sorted(discover_sources(root, plugin, extension) - contracts.keys() - excluded.keys())
+            if not measured:
+                raise ValueError(f"found no measured {name} sources")
         if not isinstance(floors, dict) or not all(
             source in measured and type(floor) in (float, int) and 0 <= floor < stale_threshold
             for source, floor in floors.items()
         ):
             raise ValueError(f"invalid {name} measured floors")
 
-        sources = Sources(measured, contracts, excluded, floors)
-        if len(sources.registered) != len(measured) + len(contracts) + len(excluded):
-            raise ValueError(f"duplicate {name} production sources")
-        inventory[name] = sources
+        inventory[name] = Sources(measured, contracts, excluded, floors)
 
     return inventory
 
@@ -269,7 +273,10 @@ def check_node_lcov(
                 else:
                     counters[key] = int(value)
 
-    missing = report_paths("Node coverage missing inventory files", (p for p in sources.measured if p not in seen))
+    missing = report_paths(
+        "Node coverage missing measured files; add a unit test or map them in javascript.contract_only",
+        (p for p in sources.measured if p not in seen),
+    )
     unexpected = report_paths(
         "Node coverage report has unregistered production files", (p for p in seen if p not in registered)
     )
@@ -337,7 +344,10 @@ def check_python_trace(
             lines += int(count)
             weighted += int(count) * float(percentage)
 
-    missing = report_paths("Python coverage missing inventory files", (p for p in sources.measured if p not in seen))
+    missing = report_paths(
+        "Python coverage missing measured files; add a unit test or map them in python.contract_only",
+        (p for p in sources.measured if p not in seen),
+    )
     unexpected = report_paths(
         "Python coverage report has unregistered production files", (p for p in seen if p not in registered)
     )
@@ -428,7 +438,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        inventory = load_inventory(args.inventory, args.file_minimum + args.stale_margin)
+        inventory = load_inventory(args.inventory, args.root, args.plugin, args.file_minimum + args.stale_margin)
     except (OSError, ValueError) as error:
         print(f"Production coverage inventory is malformed: {args.inventory}: {error}", file=sys.stderr)
         return 1

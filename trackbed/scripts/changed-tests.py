@@ -154,7 +154,7 @@ def select_suites(
         for source, suites in sources["contract_only"].items():
             source_suites.setdefault(source, []).extend(suites)
 
-    measured = set(inventory["python"]["measured"]) | set(inventory["javascript"]["measured"])
+    unmeasured = source_suites.keys() | inventory["javascript"].get("excluded", {}).keys()
     selected: dict[str, list[str]] = {}
     unmapped: list[str] = []
     for path in paths:
@@ -166,7 +166,8 @@ def select_suites(
             candidates = [(suite, "skill contract") for suite in covering.get(skill or "", [])]
             candidates += [(suite, "path entry") for suite in inventory.get("path_suites", {}).get(path, [])]
             candidates += [(suite, "contract_only") for suite in source_suites.get(path, [])]
-            if path in measured:
+            # Coverage discovery skips package markers, so they are not measured sources.
+            if path not in unmeasured and PurePosixPath(path).name != "__init__.py":
                 for suite, patterns in inventory.get("measured_suites", {}).items():
                     if any(fnmatchcase(path, pattern) for pattern in patterns):
                         candidates.append((suite, "measured source"))

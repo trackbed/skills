@@ -76,15 +76,9 @@ setup_makefile_contract_repo() {
   cat > "$MAKEFILE_CONTRACT_REPO/plugin/config/coverage-production-sources.json" << 'JSON'
 {
   "javascript": {
-    "measured": [
-      "plugin/scripts/example.js"
-    ],
     "contract_only": {}
   },
   "python": {
-    "measured": [
-      "plugin/hooks/example.py"
-    ],
     "contract_only": {
       "plugin/scripts/coverage-gate.py": ["plugin/tests/example.bats"],
       "plugin/scripts/contract.py": [
@@ -722,12 +716,12 @@ SH
 @test "typecheck-python validates the production inventory before mypy" {
   setup_makefile_contract_repo
   create_fake_tool "$MAKEFILE_CONTRACT_BIN/mypy"
-  printf 'VALUE = 3\n' > "$MAKEFILE_CONTRACT_REPO/plugin/hooks/unlisted.py"
+  rm "$MAKEFILE_CONTRACT_REPO/plugin/scripts/contract.py"
 
   run env PATH="$MAKEFILE_CONTRACT_BIN:/usr/bin:/bin" make -C "$MAKEFILE_CONTRACT_REPO/plugin" --no-print-directory typecheck-python MYPY=mypy
 
   [ "$status" -ne 0 ]
-  [[ "$output" == *"Python production files missing static inventory entries (1): plugin/hooks/unlisted.py"* ]] || false
+  [[ "$output" == *"Python static inventory entries missing production files (1): plugin/scripts/contract.py"* ]] || false
 }
 
 @test "test-smoke covers representative Node Python and Bats contracts" {

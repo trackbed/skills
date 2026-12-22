@@ -19,11 +19,12 @@ else:
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "changed-tests.py"
 sys.path.insert(0, str(SCRIPT_PATH.parent))
 changed_tests = load_script("changed_tests", SCRIPT_PATH)
+coverage_gate = load_script("coverage_gate", SCRIPT_PATH.with_name("coverage-gate.py"))
 
 SKILL = "plugin/skills/pr:create/SKILL.md"
 INVENTORY: dict[str, Any] = {
-    "javascript": {"measured": [], "contract_only": {"plugin/scripts/check.js": ["plugin/tests/check.bats"]}},
-    "python": {"measured": [], "contract_only": {"plugin/scripts/risk-signals.py": ["plugin/tests/risk.bats"]}},
+    "javascript": {"contract_only": {"plugin/scripts/check.js": ["plugin/tests/check.bats"]}},
+    "python": {"contract_only": {"plugin/scripts/risk-signals.py": ["plugin/tests/risk.bats"]}},
     "shell": {"contract_only": {"plugin/scripts/resolve-base.sh": ["plugin/tests/resolve-base.bats"]}},
 }
 # Skill coverage is derived from the files each suite reads.
@@ -159,18 +160,29 @@ class SelectSuitesTests(Fixture):
         )
         self.assertEqual(unmapped, [])
 
-    def test_measured_patterns_ignore_unknown_files_and_group_multiple_matches(self) -> None:
+    def test_measured_patterns_ignore_unmeasured_files_and_group_multiple_matches(self) -> None:
         paths = ["plugin/scripts/a.js", "plugin/scripts/b.js"]
         suite = "plugin/tests/node/check.test.js"
+        contract, excluded, marker = "plugin/scripts/c.js", "plugin/scripts/d.js", "plugin/scripts/__init__.py"
         inventory = {
             **INVENTORY,
-            "javascript": {"measured": paths, "contract_only": {}},
-            "measured_suites": {suite: ["plugin/scripts/*.js", paths[0]]},
+            "javascript": {
+                "contract_only": {contract: ["plugin/tests/check.bats"]},
+                "excluded": {excluded: "vendored"},
+            },
+            "measured_suites": {suite: ["plugin/scripts/*.js", "plugin/scripts/*.py", paths[0]]},
         }
-        unknown = "plugin/scripts/new.js"
-        suites, unmapped = changed_tests.select_suites([*paths, unknown], inventory, self.repo, "plugin")
-        self.assertEqual(suites, {suite: [f"{path} (measured source)" for path in paths]})
-        self.assertEqual(unmapped, [unknown])
+        suites, unmapped = changed_tests.select_suites(
+            [*paths, contract, excluded, marker], inventory, self.repo, "plugin"
+        )
+        self.assertEqual(
+            suites,
+            {
+                "plugin/tests/check.bats": [f"{contract} (contract_only)"],
+                suite: [f"{path} (measured source)" for path in paths],
+            },
+        )
+        self.assertEqual(unmapped, [excluded, marker])
 
     def test_a_changed_test_file_selects_itself(self) -> None:
         suites, unmapped = self.select(
@@ -456,7 +468,9 @@ class RepositoryInventoryTests(unittest.TestCase):
     def test_every_measured_source_selects_a_suite_and_each_pattern_matches(self) -> None:
         root = SCRIPT_PATH.parents[1]
         inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
-        sources = inventory["python"]["measured"] + inventory["javascript"]["measured"]
+        # The threshold only bounds measured_floors, which this test does not read.
+        coverage = coverage_gate.load_inventory(root / changed_tests.INVENTORY, root.parent, root.name, 100)
+        sources = coverage["python"].measured + coverage["javascript"].measured
         _, unmapped = changed_tests.select_suites(sources, inventory, root.parent, root.name)
         self.assertEqual(unmapped, [])
         for suite, patterns in inventory["measured_suites"].items():

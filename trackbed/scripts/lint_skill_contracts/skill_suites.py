@@ -42,14 +42,13 @@ PATH_TOKEN = re.compile(r"[\w.:@-]+(?:/[\w.:@-]+)+")
 
 
 class LanguageSources(TypedDict):
-    """One language section of config/coverage-production-sources.json."""
+    """One language section of config/coverage-production-sources.json; every other source there is measured."""
 
-    measured: list[str]
     contract_only: dict[str, list[str]]
 
 
-class ShellSources(TypedDict):
-    contract_only: dict[str, list[str]]
+class JavaScriptSources(LanguageSources, total=False):
+    excluded: dict[str, str]
 
 
 class SuiteInventory(TypedDict, total=False):
@@ -58,9 +57,9 @@ class SuiteInventory(TypedDict, total=False):
     `skill_contract_exceptions` stays undecoded because parse_exceptions reports malformed entries.
     """
 
-    javascript: LanguageSources
+    javascript: JavaScriptSources
     python: LanguageSources
-    shell: ShellSources
+    shell: LanguageSources
     measured_suites: dict[str, list[str]]
     path_suites: dict[str, list[str]]
     skill_contract_exceptions: object
