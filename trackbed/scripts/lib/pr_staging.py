@@ -6,6 +6,7 @@ Callers own what a staged file may be and what happens to it afterwards.
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -13,13 +14,15 @@ import re
 import secrets
 import subprocess
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal, TypedDict, cast
 
 from atomic_write import atomic_write
 
 EXCLUDE_ENTRY = "/.trackbed/"
+GIT_TIMEOUT = 30
 RUN_ID_PATTERN = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$")
 
 
@@ -91,13 +94,25 @@ def staging_root(repo_root: Path, directory: Path) -> Path:
 
 
 def run_git(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(repo_root), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
+    try:
+        return subprocess.run(
+            ["git", "-C", str(repo_root), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=GIT_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired as exc:
+        subcommand = next(arg for arg in args if not arg.startswith("-"))
+        raise StagingError(f"git {subcommand} timed out after {GIT_TIMEOUT} seconds") from exc
+
+
+def run_include_check(repo_root: Path, relative: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run Git for an include-set check, where no answer counts as a file Git could include."""
+    try:
+        return run_git(repo_root, *args)
+    except StagingError as exc:
+        raise UnignoredSourceError(f"could not verify that {relative} is outside Git's include set: {exc}") from exc
 
 
 def ensure_excluded(repo_root: Path) -> None:
@@ -156,6 +171,20 @@ def manifest_location(repo_root: Path, directory: Path, manifest_arg: str) -> Pa
     return manifest
 
 
+@contextmanager
+def locked_run(manifest: Path, kind: str) -> Iterator[None]:
+    """Hold the run directory's lock while a command reads or rewrites its manifest."""
+    run_fd = os.open(manifest.parent, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(run_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise StagingError(f"another command is using this {kind} run") from exc
+        yield
+    finally:
+        os.close(run_fd)
+
+
 def load_manifest(manifest: Path, schema_version: int) -> StagingManifest:
     try:
         payload = json.loads(manifest.read_text(encoding="utf-8"))
@@ -205,7 +234,7 @@ def relative_to_directory(path: Path, directory: Path) -> Path | None:
 def tracked_path(repo_root: Path, relative: Path) -> Path | None:
     """Return the index's spelling of `relative`, which can differ in case, or None when Git does not track it."""
     # Git spells index entries literally, even when the filesystem accepts a case alias.
-    result = run_git(repo_root, "ls-files", "-z", "--", f":(icase,literal){relative}")
+    result = run_include_check(repo_root, relative, "ls-files", "-z", "--", f":(icase,literal){relative}")
     if result.returncode != 0:
         raise UnignoredSourceError(f"could not verify that {relative} is outside Git's include set")
     candidates = [Path(name) for name in result.stdout.split("\0") if name]
@@ -243,8 +272,9 @@ def reject_uncommitted_repo_file(
     if tracked is not None:
         if tracked_policy == "allow":
             return
-        status = run_git(
+        status = run_include_check(
             repo_root,
+            tracked,
             "--no-optional-locks",
             "--literal-pathspecs",
             "status",
@@ -261,7 +291,7 @@ def reject_uncommitted_repo_file(
             raise StagingError(f"{tracked} is tracked by Git, so reviewers already have it in the repository")
         return
     # A leading colon in a filename would otherwise start a Git pathspec.
-    ignored = run_git(repo_root, "check-ignore", "-q", "--", f"./{relative}")
+    ignored = run_include_check(repo_root, relative, "check-ignore", "-q", "--", f"./{relative}")
     if ignored.returncode == 0:
         return
     if ignored.returncode != 1:

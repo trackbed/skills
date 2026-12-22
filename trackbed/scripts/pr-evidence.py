@@ -41,6 +41,7 @@ from pr_staging import (  # noqa: E402
     StagingError,
     fail_if_symlink_chain,
     load_manifest,
+    locked_run,
     manifest_location,
     open_run,
     reject_uncommitted_repo_file,
@@ -227,9 +228,7 @@ def command_discover(args: argparse.Namespace) -> dict[str, list[MediaCandidate]
     }
 
 
-def command_add(args: argparse.Namespace) -> EvidenceEntry:
-    repo_root = resolve_repo_root(args.repo_root)
-    manifest = manifest_location(repo_root, EVIDENCE_DIR, args.manifest)
+def command_add(args: argparse.Namespace, repo_root: Path, manifest: Path) -> EvidenceEntry:
     payload = load_manifest(manifest, SCHEMA_VERSION)
     entries = cast("list[EvidenceEntry]", payload["entries"])
     if len(entries) >= MAX_ATTACHMENTS:
@@ -264,10 +263,6 @@ def command_add(args: argparse.Namespace) -> EvidenceEntry:
     digest = sha256(source)
     if any(entry.get("sha256") == digest for entry in entries):
         raise StagingError(f"{source.name} is already staged")
-    shutil.copyfile(source, destination)
-    if sha256(destination) != digest:
-        destination.unlink()
-        raise StagingError(f"{source.name} changed while it was copied")
 
     entry: EvidenceEntry = {
         "alt": alt,
@@ -279,7 +274,14 @@ def command_add(args: argparse.Namespace) -> EvidenceEntry:
         "source": args.source,
     }
     entries.append(entry)
-    write_manifest(manifest, payload)
+    try:
+        shutil.copyfile(source, destination)
+        if sha256(destination) != digest:
+            raise StagingError(f"{source.name} changed while it was copied")
+        write_manifest(manifest, payload)
+    except (StagingError, OSError):
+        destination.unlink(missing_ok=True)
+        raise
     return entry
 
 
@@ -303,9 +305,7 @@ def validated_entries(repo_root: Path, manifest: Path) -> list[EvidenceEntry]:
     return entries
 
 
-def command_show(args: argparse.Namespace) -> StagedEvidence:
-    repo_root = resolve_repo_root(args.repo_root)
-    manifest = manifest_location(repo_root, EVIDENCE_DIR, args.manifest)
+def command_show(_args: argparse.Namespace, repo_root: Path, manifest: Path) -> StagedEvidence:
     entries = validated_entries(repo_root, manifest)
     return {"dir": str(manifest.parent), "entries": entries, "manifest": str(manifest)}
 
@@ -332,9 +332,7 @@ def strip_reference(match: re.Match[str]) -> str:
     return f"_{alt}_" if alt.strip() else ""
 
 
-def command_prepare(args: argparse.Namespace) -> PreparedEvidence:
-    repo_root = resolve_repo_root(args.repo_root)
-    manifest = manifest_location(repo_root, EVIDENCE_DIR, args.manifest)
+def command_prepare(args: argparse.Namespace, repo_root: Path, manifest: Path) -> PreparedEvidence:
     entries = validated_entries(repo_root, manifest)
     body_path = Path(args.body_file)
     out_dir = Path(args.out_dir)
@@ -433,17 +431,26 @@ def build_parser() -> argparse.ArgumentParser:
 COMMANDS: dict[str, Callable[[argparse.Namespace], Mapping[str, object]]] = {
     "init": command_init,
     "discover": command_discover,
+    "strip": command_strip,
+}
+MANIFEST_COMMANDS: dict[str, Callable[[argparse.Namespace, Path, Path], Mapping[str, object]]] = {
     "add": command_add,
     "show": command_show,
     "prepare": command_prepare,
-    "strip": command_strip,
 }
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    result: Mapping[str, object]
     try:
-        result = COMMANDS[args.command](args)
+        if args.command in COMMANDS:
+            result = COMMANDS[args.command](args)
+        else:
+            repo_root = resolve_repo_root(args.repo_root)
+            manifest = manifest_location(repo_root, EVIDENCE_DIR, args.manifest)
+            with locked_run(manifest, "evidence"):
+                result = MANIFEST_COMMANDS[args.command](args, repo_root, manifest)
     except (StagingError, OSError, UnicodeError, subprocess.SubprocessError) as exc:
         print(f"pr-evidence {args.command} failed: {exc}", file=sys.stderr)
         return 1

@@ -97,7 +97,7 @@ python3 "{evidence-helper}" add --repo-root "{repo-root}" --manifest "{manifest}
   --file '<captured-file>' --alt 'After: settings page with the new toggle' --role after --source capture
 ```
 
-Use `--role before`, `after`, or `other`. A non-zero exit drops that file with the diagnostic. Remove the temporary capture directory afterwards.
+Use `--role before`, `after`, or `other`. Run one helper command on the manifest at a time, and rerun one that fails with `another command is using this evidence run`. Any other non-zero exit drops that file with the diagnostic. Remove the temporary capture directory afterwards.
 
 ## 6. Write the Screenshots / Videos Section
 

@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 if __package__:
@@ -195,6 +196,31 @@ class PrArtifactsTest(unittest.TestCase):
         result = run(*inspect)
         self.assertEqual(result.returncode, 3, result.stderr)
         self.assertIn("QA_REPORT.md has local changes", result.stderr)
+
+    def test_a_git_timeout_reads_as_a_staging_failure(self) -> None:
+        (self.repo / ".gitignore").write_text("QA_REPORT.md\n", encoding="utf-8")
+        ignored = self.document("QA_REPORT.md", directory=self.repo)
+        tracked = self.document("DESIGN.md", directory=self.repo)
+        subprocess.run(["git", "-C", str(self.repo), "add", tracked.name], check=True)
+        # Exit 3 reports a source the workflow might commit, which an unanswered check cannot rule out.
+        cases = (
+            ("rev-parse", ("init",), 1),
+            ("ls-files", ("inspect", "--file", str(ignored)), 3),
+            ("check-ignore", ("inspect", "--file", str(ignored)), 3),
+            ("status", ("inspect", "--file", str(tracked)), 3),
+        )
+        run_process = subprocess.run
+        for timed_out, (command, *args), expected in cases:
+
+            def time_out(argv: list[str], *, _command: str = timed_out, **options: Any) -> object:
+                if _command in argv:
+                    raise subprocess.TimeoutExpired(argv, 30)
+                return run_process(argv, **options)
+
+            with self.subTest(git=timed_out), mock.patch("subprocess.run", side_effect=time_out):
+                result = run(command, "--repo-root", str(self.repo), *args)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertIn(f"git {timed_out} timed out after 30 seconds", result.stderr)
 
     def test_workflow_blocks_staged_and_unstaged_report_changes(self) -> None:
         source = self.document("QA_REPORT.md", "# Local report\n", self.repo)
