@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from branch_roles import RESOLVE_BRANCH_ROLES, read_protected_branches  # noqa: E402
 from command_gates import (  # noqa: E402
     GATE_EXIT_CODES,
     GatedCommands,
@@ -39,14 +40,13 @@ from command_gates import (  # noqa: E402
     usage_error,
 )
 from git_operations import git_operations  # noqa: E402
-from json_values import JsonObject, object_list_value, object_value, string_list_field  # noqa: E402
+from json_values import JsonObject, object_list_value, object_value  # noqa: E402
 from review_process import object_id_pattern, parse_ls_remote_ref  # noqa: E402
 
 SCHEMA_VERSION = 1
 SKILL_SCRIPTS = Path(__file__).resolve().parent
 PLUGIN_SCRIPTS = SKILL_SCRIPTS.parents[2] / "scripts"
 RESOLVE_BASE = PLUGIN_SCRIPTS / "resolve-base.sh"
-RESOLVE_BRANCH_ROLES = PLUGIN_SCRIPTS / "resolve-branch-roles.sh"
 RESOLVE_STACK = PLUGIN_SCRIPTS / "resolve-stack-membership.sh"
 VALIDATE_BRANCH = SKILL_SCRIPTS / "validate-branch-name.sh"
 VERIFY_CLEAN = SKILL_SCRIPTS / "verify-clean-worktree.sh"
@@ -202,16 +202,11 @@ def step_4_local(root: Path, facts: Facts) -> None:
 
 
 def protected_branches(root: Path) -> list[str]:
-    result = run([str(RESOLVE_BRANCH_ROLES)], root, "branch_roles_unresolved", NETWORK_TIMEOUT)
-    if result.returncode != 0:
-        raise Stop("branch_roles_unresolved", "Branch roles could not be resolved.", {"stderr": stderr_tail(result)})
     try:
-        names = string_list_field(object_value(json.loads(decode(result.stdout)), "branch roles"), "protected_branches")
+        return sorted(read_protected_branches(cwd=root, timeout=NETWORK_TIMEOUT))
     except ValueError as error:
-        raise Stop("branch_roles_unresolved", "resolve-branch-roles.sh returned malformed branch roles.") from error
-    if not names or not all(names):
-        raise Stop("branch_roles_unresolved", "resolve-branch-roles.sh returned malformed protected branches.")
-    return sorted(names)
+        message = "Branch roles could not be resolved."
+        raise Stop("branch_roles_unresolved", message, {"stderr": str(error)}) from error
 
 
 def changed_paths(root: Path, base_ref: str) -> list[str]:

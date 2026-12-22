@@ -42,8 +42,6 @@ from queue_common import (  # noqa: E402
     current_repository,
     github_login,
     graphql,
-    pr_number,
-    pr_slug,
     read_ci,
     search,
     stack_parent,
@@ -51,14 +49,15 @@ from queue_common import (  # noqa: E402
 )
 
 # isort: split
+from branch_roles import read_protected_branches  # noqa: E402
 from git_operations import git_operations  # noqa: E402
 from hidden_edits import has_hidden_edits  # noqa: E402
 from json_values import (  # noqa: E402
     JsonObject,
     JsonShapeError,
     as_object,
+    int_value,
     object_value,
-    string_list_field,
     string_value,
 )
 from review_process import run, tail  # noqa: E402
@@ -282,20 +281,10 @@ class Worktrees:
             warnings.append(f"cannot list the local worktrees: {tail(listing.stderr)}")
             return
         self.listed = True
-        roles = run([str(PLUGIN_SCRIPTS / "resolve-branch-roles.sh"), "--protect-develop"], LOCAL_TIMEOUT)
         try:
-            role_data = object_value(json.loads(roles.stdout), "branch roles") if roles.returncode == 0 else {}
-            names = string_list_field(role_data, "protected_branches")
-        except ValueError:
-            names = []
-        if names:
-            self.protected = frozenset(names)
-        else:
-            why = (
-                tail(roles.stderr)
-                or f"resolve-branch-roles.sh exited {roles.returncode} without a protected-branch list"
-            )
-            warnings.append(f"cannot resolve the protected branches: {why}")
+            self.protected = read_protected_branches("--protect-develop", timeout=LOCAL_TIMEOUT)
+        except ValueError as error:
+            warnings.append(f"cannot resolve the protected branches: {error}")
         path, branch, unavailable = "", "", False
         for field in listing.stdout.decode("utf-8", "replace").split("\0") + [""]:
             if field.startswith("worktree "):

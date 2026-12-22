@@ -155,14 +155,16 @@ def run_bounded(
             signal.signal(previous_signum, handler)
 
 
-def run(argv: Sequence[str], timeout: float, input: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
+def run(
+    argv: Sequence[str], timeout: float, input: bytes | None = None, cwd: str | os.PathLike[str] | None = None
+) -> subprocess.CompletedProcess[bytes]:
     """Run without a shell, prompts, or color; a timeout or launch failure becomes exit 124 or 127.
 
     The failure reason goes to stderr, so callers handle every outcome through the exit status.
     """
     try:
         return run_bounded(
-            list(argv), env=dict(noninteractive_environment(), NO_COLOR="1"), input=input, timeout=timeout
+            list(argv), cwd=cwd, env=dict(noninteractive_environment(cwd), NO_COLOR="1"), input=input, timeout=timeout
         )
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(list(argv), 124, b"", f"timed out after {timeout}s".encode())

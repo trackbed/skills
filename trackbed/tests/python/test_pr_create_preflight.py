@@ -414,6 +414,16 @@ class BranchTests(PreflightCase):
         self.assert_status(payload, "blocked", "protected_branch_conflict")
         self.assertIn("workbench", payload["facts"]["protected_branches"])
 
+    def test_unresolved_protected_branches_block(self) -> None:
+        git(self.repo, "checkout", "-q", "-b", "feature/work")
+        self.commit("Work on a feature")
+        git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/heads/main")
+
+        payload = self.invoke("--base", "main")
+
+        self.assert_status(payload, "blocked", "branch_roles_unresolved")
+        self.assertIn("does not point to a valid origin branch", payload["details"]["stderr"])
+
     def test_hostile_names_are_rejected_without_execution(self) -> None:
         self.commit("Work on main")
         canary = self.tmp / "pwned"

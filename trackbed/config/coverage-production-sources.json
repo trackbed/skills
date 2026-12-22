@@ -481,6 +481,7 @@
       "trackbed/scripts/lib/skill-usage-scan.js"
     ],
     "trackbed/tests/python/test_author_queue.py": [
+      "trackbed/scripts/lib/branch_roles.py",
       "trackbed/scripts/lib/git_operations.py",
       "trackbed/scripts/lib/hidden_edits.py",
       "trackbed/scripts/lib/pr_checks.py",
@@ -564,6 +565,7 @@
       "trackbed/scripts/lib/pr_checks.py"
     ],
     "trackbed/tests/python/test_resolve_stack_context.py": [
+      "trackbed/scripts/lib/branch_roles.py",
       "trackbed/scripts/lib/json_values.py"
     ],
     "trackbed/tests/python/test_rewrite.py": [

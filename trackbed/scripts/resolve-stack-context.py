@@ -47,17 +47,10 @@ from typing import TypedDict, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import review_process  # noqa: E402
-from json_values import (
-    JsonObject,
-    JsonShapeError,
-    as_object,
-    as_str,
-    object_value,
-    string_list_field,
-)  # noqa: E402
+from branch_roles import read_protected_branches  # noqa: E402
+from json_values import JsonObject, JsonShapeError, as_object, as_str, object_value  # noqa: E402
 from review_process import run, tail  # noqa: E402
 
-RESOLVE_BRANCH_ROLES = Path(__file__).resolve().with_name("resolve-branch-roles.sh")
 SCHEMA_VERSION = 1
 LOCAL_TIMEOUT = 30
 NETWORK_TIMEOUT = 20
@@ -323,21 +316,11 @@ def gh_stack_context(view: JsonObject, head: str, head_oid: str, notes: list[str
     )
 
 
-def trunk_like() -> set[str]:
-    result = run([str(RESOLVE_BRANCH_ROLES)], LOCAL_TIMEOUT)
-    if result.returncode != 0:
-        raise Unknown(f"branch roles could not be resolved: {tail(result.stderr)}")
+def trunk_like() -> frozenset[str]:
     try:
-        roles = object_value(json.loads(result.stdout), "branch roles")
+        return read_protected_branches(timeout=LOCAL_TIMEOUT)
     except ValueError as error:
-        raise Unknown("resolve-branch-roles.sh returned malformed branch roles") from error
-    try:
-        names = string_list_field(roles, "protected_branches")
-    except ValueError as error:
-        raise Unknown("resolve-branch-roles.sh returned malformed protected branches") from error
-    if not names or not all(names):
-        raise Unknown("resolve-branch-roles.sh returned malformed protected branches")
-    return set(names)
+        raise Unknown(f"branch roles could not be resolved: {error}") from error
 
 
 def walk_up(head: str, notes: list[str]) -> list[Layer]:

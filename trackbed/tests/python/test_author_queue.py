@@ -33,6 +33,7 @@ else:
 SCRIPT_PATH = Path(__file__).resolve().parents[2] / "skills" / "pr:review-queue" / "scripts" / "author-queue.py"
 with mock.patch.object(sys, "path", [str(SCRIPT_PATH.parent), *sys.path]):
     author_queue = load_script("author_queue", SCRIPT_PATH)
+    branch_roles = import_module("branch_roles")
     git_operations = import_module("git_operations")
     hidden_edits = import_module("hidden_edits")
     review_process = import_module("review_process")
@@ -146,7 +147,7 @@ class FakeHost:
         return str(path)
 
     def __call__(
-        self, argv: Sequence[str], timeout: float, input: bytes | None = None
+        self, argv: Sequence[str], timeout: float, input: bytes | None = None, cwd: str | None = None
     ) -> subprocess.CompletedProcess[bytes]:
         command = list(argv)
         self.calls.append(command)
@@ -318,7 +319,7 @@ class QueueCase(unittest.TestCase):
         self.host = host = FakeHost(Path(directory.name))
         # Every command the helper ran must be one the host knows, so an unexpected write cannot pass as a warning.
         self.addCleanup(lambda: self.assertEqual(host.refused, []))
-        for module in (author_queue, hidden_edits, review_process):
+        for module in (author_queue, branch_roles, hidden_edits, review_process):
             patcher = mock.patch.object(module, "run", self.host)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -596,6 +597,24 @@ class StateTests(QueueCase):
 
         self.assertEqual(document["prs"][0]["state"], "ci-failing")
         self.assertEqual(document["warnings"], [f"could not read 1 of 2 checks for {REPO}#1"])
+
+    def test_a_superseded_failure_does_not_explain_an_unreadable_check_row(self) -> None:
+        for state, expected in (("FAILURE", "ci-failing"), ("PENDING", "ci-running")):
+            with self.subTest(state=state):
+                self.setUp()
+                self.host.runs[HEAD] = [
+                    {"id": 7001, "workflow_id": 1, "event": "pull_request", "conclusion": "failure"},
+                    {"id": 7002, "workflow_id": 1, "event": "pull_request", "conclusion": "success"},
+                ]
+                node = pr_node(1)
+                set_checks(node, [check("test", "FAILURE", 7001), check("test", "SUCCESS", 7002)])
+                rollup = node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
+                rollup["contexts"] = {"totalCount": 3, "nodes": [*rollup["contexts"]["nodes"], None]}
+                rollup["state"] = state
+
+                row = self.only(node)
+
+                self.assertEqual((row["state"], row["ci"]["superseded"]), (expected, 1))
 
     def test_an_answered_bot_thread_does_not_count(self) -> None:
         reply = comment(ME, "2026-04-01T11:00:00Z")

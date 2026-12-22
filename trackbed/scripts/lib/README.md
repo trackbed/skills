@@ -8,6 +8,7 @@ scripts and hooks. Calling scripts own command behavior.
 | File | Responsibility |
 | --- | --- |
 | `atomic_write.py` | Atomically replaces files from UTF-8 text, raw bytes, or a text stream. It uses a unique temporary file in the destination directory and applies the requested file mode before publication. |
+| `branch_roles.py` | Runs `resolve-branch-roles.sh` and returns its protected branches for the Python helpers. Raises `ValueError` when the script fails or its list is missing, empty, or malformed. |
 | `branch-roles.sh` | Selects the workbench branch and decides which branches are protected, from `trackbed.baseBranch`, Conductor’s default branch, and the remote default branch; used by `resolve-base.sh` and `pr:rebase` batch mode. |
 | `command_gates.py` | Provides the `Stop` exception, the argument parser, the `run`, `git`, and `failure` command helpers, and the JSON output for the `linear:issue-to-pr` and `pr:create` preflights. `linear:next` uses the exception and the parser. Each caller chooses whether a stop may show the full command. |
 | `git_operations.py` | Detects unfinished Git operations in a worktree. The CLI exits 0 when clear, 3 when an operation is found, and 2 when the check fails. |

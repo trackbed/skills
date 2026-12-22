@@ -474,6 +474,20 @@ class PullRequestChain(StackContextCase):
             context["summary"].startswith("Stack status unknown: could not query open Pull Requests from `layer-b`")
         )
 
+    def test_unresolved_protected_branches_report_an_unknown_stack(self) -> None:
+        self.layers()
+        git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/heads/main")
+        self.respond(
+            NO_STACK_EXTENSION,
+            (heads("layer-b"), pulls((12, "layer-b", "main"))),
+            (bases("layer-b"), {"stdout": "[]"}),
+        )
+
+        context = self.invoke()
+
+        self.assertEqual(context["state"], "unknown")
+        self.assertIn("branch roles could not be resolved: refs/remotes/origin/HEAD does not point", context["reason"])
+
     def test_malformed_pull_request_entry_reports_an_unknown_stack(self) -> None:
         self.layers()
         broken = {"number": "12", "headRefName": "layer-b", "baseRefName": "main", "isCrossRepository": False}
