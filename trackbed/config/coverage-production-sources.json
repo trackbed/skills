@@ -434,59 +434,106 @@
     }
   },
   "measured_suites": {
+    "trackbed/tests/block-rm-rf.bats": [
+      "trackbed/hooks/lib/command_safety/heredoc.py",
+      "trackbed/hooks/lib/command_safety/lexer.py",
+      "trackbed/hooks/lib/command_safety/prefix.py",
+      "trackbed/hooks/lib/command_safety/quoting.py",
+      "trackbed/hooks/lib/command_safety/rm_rf.py",
+      "trackbed/hooks/lib/command_safety/structs.py",
+      "trackbed/hooks/lib/command_safety/syntax.py",
+      "trackbed/hooks/lib/command_safety/vocabulary.py",
+      "trackbed/hooks/lib/hook_runtime/block_rm_rf.py",
+      "trackbed/hooks/lib/hook_runtime/safety.py"
+    ],
+    "trackbed/tests/conductor-slash-command.bats": [
+      "trackbed/hooks/lib/hook_runtime/conductor_slash_command.py"
+    ],
+    "trackbed/tests/confirm-review-responses.bats": [
+      "trackbed/hooks/lib/command_safety/commit.py",
+      "trackbed/hooks/lib/command_safety/heredoc.py",
+      "trackbed/hooks/lib/command_safety/lexer.py",
+      "trackbed/hooks/lib/command_safety/prefix.py",
+      "trackbed/hooks/lib/command_safety/quoting.py",
+      "trackbed/hooks/lib/command_safety/structs.py",
+      "trackbed/hooks/lib/command_safety/syntax.py",
+      "trackbed/hooks/lib/command_safety/vocabulary.py",
+      "trackbed/hooks/lib/hook_runtime/commit_selection.py",
+      "trackbed/hooks/lib/hook_runtime/confirm_review_responses.py",
+      "trackbed/hooks/lib/hook_runtime/safety.py"
+    ],
+    "trackbed/tests/guard-pr-create.bats": [
+      "trackbed/hooks/lib/hook_runtime/guard_pr_create.py",
+      "trackbed/hooks/lib/hook_runtime/safety.py"
+    ],
+    "trackbed/tests/lint-skill-contracts-mechanical.bats": [
+      "trackbed/scripts/lint-skill-contracts.py",
+      "trackbed/scripts/lint_skill_contracts/checks/file_sizes.py",
+      "trackbed/scripts/lint_skill_contracts/checks/mechanical.py",
+      "trackbed/scripts/lint_skill_contracts/checks/registry.py",
+      "trackbed/scripts/lint_skill_contracts/checks/suite_references.py",
+      "trackbed/scripts/lint_skill_contracts/cli.py",
+      "trackbed/scripts/lint_skill_contracts/frontmatter.py",
+      "trackbed/scripts/lint_skill_contracts/schema.py",
+      "trackbed/scripts/lint_skill_contracts/skill_suites.py"
+    ],
+    "trackbed/tests/lint-skill-contracts-readme.bats": [
+      "trackbed/scripts/lint-skill-contracts.py",
+      "trackbed/scripts/lint_skill_contracts/catalog.py",
+      "trackbed/scripts/lint_skill_contracts/checks/component_catalog.py",
+      "trackbed/scripts/lint_skill_contracts/checks/readme_sync.py",
+      "trackbed/scripts/lint_skill_contracts/checks/registry.py",
+      "trackbed/scripts/lint_skill_contracts/cli.py",
+      "trackbed/scripts/lint_skill_contracts/markdown.py",
+      "trackbed/scripts/lint_skill_contracts/readme.py",
+      "trackbed/scripts/lint_skill_contracts/schema.py"
+    ],
+    "trackbed/tests/lint-skill-contracts-registry.bats": [
+      "trackbed/scripts/lint-skill-contracts.py",
+      "trackbed/scripts/lint_skill_contracts/checks/base_diff_scope.py",
+      "trackbed/scripts/lint_skill_contracts/checks/basic.py",
+      "trackbed/scripts/lint_skill_contracts/checks/registry.py",
+      "trackbed/scripts/lint_skill_contracts/cli.py"
+    ],
     "trackbed/tests/lint-skill-contracts-repository.bats": [
+      "trackbed/scripts/lint-skill-contracts.py",
+      "trackbed/scripts/lint_skill_contracts/checks/base_diff_scope.py",
       "trackbed/scripts/lint_skill_contracts/checks/epilogue.py",
       "trackbed/scripts/lint_skill_contracts/checks/hooks_json.py",
-      "trackbed/scripts/lint_skill_contracts/checks/marker_manifest.py"
+      "trackbed/scripts/lint_skill_contracts/checks/marker_manifest.py",
+      "trackbed/scripts/lint_skill_contracts/checks/registry.py",
+      "trackbed/scripts/lint_skill_contracts/checks/source_provenance.py",
+      "trackbed/scripts/lint_skill_contracts/cli.py",
+      "trackbed/scripts/lint_skill_contracts/schema.py"
+    ],
+    "trackbed/tests/lint-skill-contracts-routing.bats": [
+      "trackbed/scripts/lint-skill-contracts.py",
+      "trackbed/scripts/lint_skill_contracts/checks/invocation_graph.py",
+      "trackbed/scripts/lint_skill_contracts/checks/registry.py",
+      "trackbed/scripts/lint_skill_contracts/checks/routing_distinctness.py",
+      "trackbed/scripts/lint_skill_contracts/cli.py"
+    ],
+    "trackbed/tests/lint-skill-contracts-text.bats": [
+      "trackbed/scripts/lint-skill-contracts.py",
+      "trackbed/scripts/lint_skill_contracts/checks/basic.py",
+      "trackbed/scripts/lint_skill_contracts/checks/registry.py",
+      "trackbed/scripts/lint_skill_contracts/cli.py",
+      "trackbed/scripts/lint_skill_contracts/strings.py"
     ],
     "trackbed/tests/node/claude-predict.test.js": [
-      "trackbed/evals/skill-review/live-predict.js",
-      "trackbed/evals/skill-review/review-profile.js"
+      "trackbed/evals/skill-review/live-predict.js"
     ],
     "trackbed/tests/node/codex-cli.test.js": [
       "trackbed/scripts/convert-plugin/capture-command.js"
     ],
     "trackbed/tests/node/converter-build.test.js": [
-      "trackbed/scripts/convert-plugin/codex-markdown-resources.js",
-      "trackbed/scripts/convert-plugin/codex-plugin-builder.js",
-      "trackbed/scripts/convert-plugin/codex-shared-scripts.js"
+      "trackbed/scripts/convert-plugin/codex-markdown-resources.js"
     ],
     "trackbed/tests/node/converter-core.test.js": [
-      "trackbed/scripts/convert-plugin/ask-user-question-parser.js",
-      "trackbed/scripts/convert-plugin/capture-command.js",
-      "trackbed/scripts/convert-plugin/codex-transformer.js",
-      "trackbed/scripts/convert-plugin/filesystem.js",
-      "trackbed/scripts/convert-plugin/frontmatter-manifest.js",
-      "trackbed/scripts/convert-plugin/loader.js",
-      "trackbed/scripts/schemas/skill-contracts.js"
-    ],
-    "trackbed/tests/node/credit-pool.test.js": [
-      "trackbed/evals/skill-review/providers.js"
+      "trackbed/scripts/convert-plugin/capture-command.js"
     ],
     "trackbed/tests/node/openai-predict.test.js": [
-      "trackbed/evals/skill-review/live-predict.js",
-      "trackbed/evals/skill-review/review-profile.js"
-    ],
-    "trackbed/tests/node/skill-eval-compare.test.js": [
-      "trackbed/scripts/lib/skill-eval-scoring.js"
-    ],
-    "trackbed/tests/node/skill-usage-cost.test.js": [
-      "trackbed/scripts/lib/skill-usage-input.js"
-    ],
-    "trackbed/tests/node/skill-usage-decision-requests.test.js": [
-      "trackbed/scripts/lib/skill-usage-input.js"
-    ],
-    "trackbed/tests/node/skill-usage.test.js": [
-      "trackbed/scripts/lib/skill-usage-input.js",
-      "trackbed/scripts/lib/skill-usage-report.js",
-      "trackbed/scripts/lib/skill-usage-scan.js"
-    ],
-    "trackbed/tests/python/test_author_queue.py": [
-      "trackbed/scripts/lib/branch_roles.py",
-      "trackbed/scripts/lib/git_operations.py",
-      "trackbed/scripts/lib/hidden_edits.py",
-      "trackbed/scripts/lib/pr_checks.py",
-      "trackbed/scripts/lib/review_threads.py"
+      "trackbed/evals/skill-review/live-predict.js"
     ],
     "trackbed/tests/python/test_component_metadata.py": [
       "trackbed/scripts/generate-frontmatter-manifest.py"
@@ -504,86 +551,16 @@
       "trackbed/hooks/lib/hook_runtime/*.py",
       "trackbed/hooks/lib/run_hook.py"
     ],
-    "trackbed/tests/python/test_interview_ui.py": [
-      "trackbed/scripts/lib/inline_page.py",
-      "trackbed/scripts/lib/visual_evidence_images.py"
-    ],
-    "trackbed/tests/python/test_issue_to_pr_preflight.py": [
-      "trackbed/scripts/lib/command_gates.py"
-    ],
-    "trackbed/tests/python/test_lint_decision_reviews.py": [
-      "trackbed/scripts/lint_skill_contracts/checks/decision_reviews.py"
-    ],
-    "trackbed/tests/python/test_lint_file_sizes.py": [
-      "trackbed/scripts/lint_skill_contracts/checks/file_sizes.py"
-    ],
-    "trackbed/tests/python/test_lint_function_docs.py": [
-      "trackbed/scripts/lint_skill_contracts/checks/function_docs.py"
-    ],
-    "trackbed/tests/python/test_lint_import_boundaries.py": [
-      "trackbed/scripts/lint_skill_contracts/checks/import_boundaries.py"
-    ],
-    "trackbed/tests/python/test_lint_invocation_graph.py": [
-      "trackbed/scripts/lint_skill_contracts/checks/invocation_graph.py"
-    ],
-    "trackbed/tests/python/test_lint_routing_distinctness.py": [
-      "trackbed/scripts/lint_skill_contracts/checks/routing_distinctness.py"
-    ],
-    "trackbed/tests/python/test_lint_shell_blocks.py": [
-      "trackbed/scripts/lint_skill_contracts/checks/shell_blocks.py"
-    ],
     "trackbed/tests/python/test_lint_skill_contract_inputs.py": [
-      "trackbed/scripts/lint_skill_contracts/catalog.py",
-      "trackbed/scripts/lint_skill_contracts/checks/basic.py",
       "trackbed/scripts/lint_skill_contracts/checks/hooks_json.py",
-      "trackbed/scripts/lint_skill_contracts/cli.py",
-      "trackbed/scripts/lint_skill_contracts/readme.py",
-      "trackbed/scripts/lint_skill_contracts/schema.py",
       "trackbed/scripts/lint_skill_contracts/warning_comparison.py"
     ],
     "trackbed/tests/python/test_lint_skill_contracts.py": [
-      "trackbed/scripts/lib/skill_frontmatter.py",
       "trackbed/scripts/lint_skill_contracts/*.py"
     ],
-    "trackbed/tests/python/test_pr_artifacts.py": [
-      "trackbed/scripts/lib/pr_staging.py"
-    ],
-    "trackbed/tests/python/test_pr_checks.py": [
-      "trackbed/scripts/pr-watch.py",
-      "trackbed/skills/pr:github-review/scripts/stack-overview.py",
-      "trackbed/skills/pr:review-queue/scripts/queue_common.py"
-    ],
-    "trackbed/tests/python/test_pr_create_preflight.py": [
-      "trackbed/scripts/lib/command_gates.py"
-    ],
-    "trackbed/tests/python/test_pr_evidence.py": [
-      "trackbed/scripts/lib/pr_staging.py"
-    ],
-    "trackbed/tests/python/test_pr_review_feedback.py": [
-      "trackbed/scripts/lib/review_threads.py"
-    ],
-    "trackbed/tests/python/test_pr_watch.py": [
-      "trackbed/scripts/lib/pr_checks.py"
-    ],
-    "trackbed/tests/python/test_resolve_stack_context.py": [
-      "trackbed/scripts/lib/branch_roles.py",
-      "trackbed/scripts/lib/json_values.py"
-    ],
-    "trackbed/tests/python/test_rewrite.py": [
-      "trackbed/scripts/lib/push_endpoint.py"
-    ],
-    "trackbed/tests/python/test_risk_signals.py": [
-      "trackbed/scripts/lib/risk_*.py"
-    ],
-    "trackbed/tests/python/test_shape_snapshot.py": [
-      "trackbed/scripts/lib/pr_checks.py",
-      "trackbed/scripts/lib/review_threads.py"
-    ],
+    "trackbed/tests/python/test_pr_checks.py": ["trackbed/scripts/pr-watch.py"],
     "trackbed/tests/python/test_skill_runs.py": [
       "trackbed/evals/skill-runs/measure.py"
-    ],
-    "trackbed/tests/python/test_stack_publication.py": [
-      "trackbed/scripts/lib/push_endpoint.py"
     ],
     "trackbed/tests/python/test_suggest_next_inventory.py": [
       "trackbed/scripts/lib/skill_frontmatter.py"
@@ -592,17 +569,93 @@
       "trackbed/scripts/lib/inline_page.py",
       "trackbed/scripts/lib/visual_evidence_images.py"
     ],
-    "trackbed/tests/python/test_visual_report.py": [
-      "trackbed/scripts/lib/inline_page.py"
+    "trackbed/tests/release.bats": ["trackbed/scripts/changelog.py"],
+    "trackbed/tests/skill-usage-stats.bats": [
+      "trackbed/hooks/lib/hook_runtime/cli.py",
+      "trackbed/hooks/lib/hook_runtime/core.py",
+      "trackbed/hooks/lib/hook_runtime/skill_usage_stats.py",
+      "trackbed/hooks/lib/run_hook.py"
+    ],
+    "trackbed/tests/tool-check.bats": [
+      "trackbed/hooks/lib/hook_runtime/tool_check.py"
+    ],
+    "trackbed/tests/update-check.bats": [
+      "trackbed/hooks/lib/hook_runtime/cli.py",
+      "trackbed/hooks/lib/hook_runtime/core.py",
+      "trackbed/hooks/lib/hook_runtime/update_check.py",
+      "trackbed/hooks/lib/run_hook.py"
     ]
   },
   "path_suites": {
+    ".github/workflows/skill-security-semantic.yml": [
+      "trackbed/tests/skillspector-runner.bats"
+    ],
+    ".github/workflows/tests.yml": ["trackbed/tests/node/required-ci.test.js"],
     "AGENTS.md": ["trackbed/tests/repository-instructions.bats"],
     "trackbed/Makefile": ["trackbed/tests/makefile.bats"],
     "trackbed/config/shell-block-baseline.json": [
       "trackbed/tests/python/test_lint_shell_blocks.py"
     ],
+    "trackbed/config/skillspector-model-registry.yaml": [
+      "trackbed/tests/skillspector-runner.bats"
+    ],
+    "trackbed/evals/skill-runs/cases.json": [
+      "trackbed/tests/python/test_skill_runs.py"
+    ],
+    "trackbed/hooks/confirm-review-artifacts.txt": [
+      "trackbed/tests/confirm-review-responses.bats"
+    ],
+    "trackbed/hooks/lib/hook_runtime/auto_format.py": [
+      "trackbed/tests/python/test_hook_runtime.py"
+    ],
+    "trackbed/scripts/changed-tests.py": ["trackbed/tests/makefile.bats"],
+    "trackbed/scripts/lint_skill_contracts/source_loads.py": [
+      "trackbed/tests/python/test_changed_tests.py"
+    ],
+    "trackbed/scripts/schemas/skill-contracts.json": [
+      "trackbed/tests/lint-skill-contracts-mechanical.bats",
+      "trackbed/tests/lint-skill-contracts-readme.bats",
+      "trackbed/tests/lint-skill-contracts-repository.bats",
+      "trackbed/tests/node/converter-core.test.js"
+    ],
+    "trackbed/shared/visual/assets/architecture.html": [
+      "trackbed/tests/python/test_shared_visual_accessibility.py"
+    ],
+    "trackbed/shared/visual/assets/data-table.html": [
+      "trackbed/tests/python/test_shared_visual_accessibility.py"
+    ],
+    "trackbed/shared/visual/assets/mermaid-flowchart.html": [
+      "trackbed/tests/python/test_shared_visual_accessibility.py"
+    ],
+    "trackbed/shared/visual/assets/report-assessment.html": [
+      "trackbed/tests/python/test_visual_report.py"
+    ],
+    "trackbed/shared/visual/assets/report-changes.html": [
+      "trackbed/tests/python/test_visual_report.py"
+    ],
+    "trackbed/shared/visual/assets/report-findings.html": [
+      "trackbed/tests/python/test_visual_report.py"
+    ],
+    "trackbed/shared/visual/assets/report-fixes.html": [
+      "trackbed/tests/python/test_visual_report.py"
+    ],
+    "trackbed/shared/visual/assets/report-inquiry.html": [
+      "trackbed/tests/python/test_visual_report.py"
+    ],
+    "trackbed/shared/visual/assets/report-plan.html": [
+      "trackbed/tests/python/test_visual_report.py"
+    ],
+    "trackbed/shared/visual/assets/report-qa.html": [
+      "trackbed/tests/python/test_visual_report.py"
+    ],
+    "trackbed/shared/visual/assets/report-tokens.css": [
+      "trackbed/tests/python/test_shared_visual_accessibility.py"
+    ],
+    "trackbed/shared/visual/references/css-patterns.md": [
+      "trackbed/tests/python/test_shared_visual_accessibility.py"
+    ],
     "trackbed/tests/test_helper/check_bats_assertions.py": [
+      "trackbed/tests/portable-assertions.bats",
       "trackbed/tests/python/test_bats_assertions.py"
     ],
     "trackbed/tests/test_helper/common.bash": [

@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -136,44 +137,117 @@ def existing(candidates: Sequence[tuple[str, str]], repo_root: Path, plugin: str
     return [(suite, rule) for suite, rule in candidates if runner_for(suite, plugin) and (repo_root / suite).is_file()]
 
 
+def is_source(path: str, plugin: str) -> bool:
+    """Whether the file is code outside the shared resources, whose suites the inventory and the loads give."""
+    return path.endswith((".py", ".js", ".mjs", ".sh")) and not path.startswith(f"{plugin}/shared/")
+
+
+class SuiteRules:
+    """The rules that map one file to candidate suites, with the lookups they share across files."""
+
+    def __init__(self, paths: Sequence[str], inventory: SuiteInventory, repo_root: Path, plugin: str) -> None:
+        from lint_skill_contracts.skill_suites import skill_of, skill_suites, tests_of_skill_code
+        from lint_skill_contracts.source_loads import source_loaders
+
+        self.inventory = inventory
+        self.repo_root = repo_root
+        self.plugin = plugin
+        self.library = f"{plugin}/scripts/lib/"
+        self.skill_of = skill_of
+        skills = {skill for path in paths if (skill := skill_of(path, plugin)) is not None}
+        self.covering = skill_suites(repo_root, inventory, plugin, skills)
+        self.contracts: dict[str, list[str]] = {}
+        for sources in (inventory["javascript"], inventory["python"], inventory["shell"]):
+            for source, suites in sources["contract_only"].items():
+                self.contracts.setdefault(source, []).extend(suites)
+        self.unmeasured = self.contracts.keys() | inventory["javascript"].get("excluded", {}).keys()
+        self.loaders = source_loaders(repo_root, plugin, paths)
+        self.skill_code_tests = tests_of_skill_code(repo_root, inventory, plugin)
+
+    def loading_tests(self, path: str) -> list[str]:
+        """The test files that load the file, directly or through a test helper. `existing` drops the helpers."""
+        from lint_skill_contracts.source_loads import reached
+
+        return reached(self.loaders, path, only_under=f"{self.plugin}/tests")
+
+    def skill_code_suites(self, path: str, *, script_only: bool = False) -> list[str]:
+        """The test files that run the code of the skill that holds the file.
+
+        `script_only` keeps those that name the script, themselves or in a helper they load. When none does,
+        the skill's other tests may still run it, so all of them stay.
+        """
+        tests = self.skill_code_tests.get(self.skill_of(path, self.plugin) or "", set())
+        name, stem = re.escape(PurePosixPath(path).name), re.escape(PurePosixPath(path).stem)
+        named = re.compile(rf"""(?<![\w-]){name}\b|\b(?:import|from)[ \t]+{stem}\b|["']{stem}["']""")
+        every: set[str] = set()
+        naming: set[str] = set()
+        for test in tests:
+            loading = self.loading_tests(test)
+            every.update((test, *loading))
+            if script_only:
+                direct = [file for file in (test, *loading) if named.search((self.repo_root / file).read_text("utf-8"))]
+                naming.update((test, *loading) if test in direct else direct)
+        return sorted(naming or every)
+
+    def mapped(self, path: str) -> list[tuple[str, str]]:
+        """The suites that the inventory or the file's name gives."""
+        candidates = [(suite, "path entry") for suite in self.inventory.get("path_suites", {}).get(path, [])]
+        candidates += [(suite, "contract_only") for suite in self.contracts.get(path, [])]
+        # Coverage discovery skips package markers, so they are not measured sources.
+        if path not in self.unmeasured and PurePosixPath(path).name != "__init__.py":
+            for suite, patterns in self.inventory.get("measured_suites", {}).items():
+                if any(fnmatchcase(path, pattern) for pattern in patterns):
+                    candidates.append((suite, "measured source"))
+        candidates += [(suite, "name match") for suite in name_matches(path, self.plugin)]
+        return candidates
+
+    def loading(self, path: str) -> list[tuple[str, str]]:
+        """The suites that load the file, and for a shared library also those of each script that uses it."""
+        from lint_skill_contracts.source_loads import reached
+
+        candidates = [(suite, "loads the file") for suite in self.loading_tests(path)]
+        if path.startswith(self.library):
+            for user in reached(self.loaders, path):
+                rule = f"used by {user.removeprefix(f'{self.plugin}/')}"
+                suites = [suite for suite, _ in self.mapped(user)]
+                suites += self.skill_code_suites(user, script_only=True)
+                suites += self.loading_tests(user)
+                candidates += [(suite, rule) for suite in suites]
+        return candidates
+
+    def candidates(self, path: str) -> list[tuple[str, str]]:
+        """Every candidate for the file. The loading rules add only suites the others did not give."""
+        skill = self.skill_of(path, self.plugin) or ""
+        found = [(suite, "skill contract") for suite in self.covering.get(skill, [])]
+        found += self.mapped(path)
+        chosen = {suite for suite, _ in found}
+        code_suites = [(suite, "skill code") for suite in self.skill_code_suites(path)]
+        for suite, rule in code_suites + self.loading(path):
+            if suite not in chosen:
+                chosen.add(suite)
+                found.append((suite, rule))
+        return found
+
+
 def select_suites(
     paths: Sequence[str], inventory: SuiteInventory, repo_root: Path, plugin: str
 ) -> tuple[dict[str, list[str]], list[str]]:
     """Map changed paths to existing suites with their reasons, plus the paths nothing maps.
 
-    Suites that name a file's path cover shared resources and agents. For any other file that rule is
-    the last resort, because the inventory maps production sources more precisely.
+    Suites that name a file's path cover it. For a source that rule is the last resort, because the other
+    rules map sources more precisely and guidance suites name a script to check how a skill calls it.
     """
-    from lint_skill_contracts.skill_suites import skill_of, skill_suites, suites_naming
+    from lint_skill_contracts.skill_suites import skill_of, suites_naming
 
-    changed_skills = {skill for path in paths if (skill := skill_of(path, plugin)) is not None}
-    covering = skill_suites(repo_root, inventory, plugin, changed_skills)
+    rules = SuiteRules(paths, inventory, repo_root, plugin)
     naming = suites_naming(repo_root, plugin, [path for path in paths if skill_of(path, plugin) is None])
-    source_suites: dict[str, list[str]] = {}
-    for sources in (inventory["javascript"], inventory["python"], inventory["shell"]):
-        for source, suites in sources["contract_only"].items():
-            source_suites.setdefault(source, []).extend(suites)
-
-    unmeasured = source_suites.keys() | inventory["javascript"].get("excluded", {}).keys()
     selected: dict[str, list[str]] = {}
     unmapped: list[str] = []
     for path in paths:
         is_test = runner_for(path, plugin) is not None
-        if is_test:
-            candidates = [(path, "changed test")]
-        else:
-            skill = skill_of(path, plugin)
-            candidates = [(suite, "skill contract") for suite in covering.get(skill or "", [])]
-            candidates += [(suite, "path entry") for suite in inventory.get("path_suites", {}).get(path, [])]
-            candidates += [(suite, "contract_only") for suite in source_suites.get(path, [])]
-            # Coverage discovery skips package markers, so they are not measured sources.
-            if path not in unmeasured and PurePosixPath(path).name != "__init__.py":
-                for suite, patterns in inventory.get("measured_suites", {}).items():
-                    if any(fnmatchcase(path, pattern) for pattern in patterns):
-                        candidates.append((suite, "measured source"))
-            candidates += [(suite, "name match") for suite in name_matches(path, plugin)]
+        candidates = [(path, "changed test")] if is_test else rules.candidates(path)
         found = existing(candidates, repo_root, plugin)
-        if not is_test and (not found or path.startswith((f"{plugin}/shared/", f"{plugin}/agents/"))):
+        if not is_test and not (found and is_source(path, plugin)):
             chosen = {suite for suite, _ in found}
             found += [(suite, "names the path") for suite in naming.get(path, []) if suite not in chosen]
         # A deleted test file selects nothing, but it is not an unmapped change.
@@ -217,7 +291,8 @@ def print_suites(suites: dict[str, list[str]], unmapped: Sequence[str], repo_roo
             for reason in reasons:
                 print(f"    <- {reason}")
     if unmapped:
-        print(f"Files with no mapped suite: {len(unmapped)}; choose a suite from docs/code-map.md and run make lint")
+        advice = "run make lint and the checks docs/code-map.md lists for the area"
+        print(f"Files with no mapped suite: {len(unmapped)}; {advice}")
         for path in unmapped:
             print(f"  {path}")
 
