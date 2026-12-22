@@ -49,6 +49,7 @@ The live eval entry point `trackbed/evals/skill-review/run-live-eval.js` delegat
 
 - Hook toggle state defaults to `${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/hook-state.json`.
 - Skill usage events default to `${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/skill-usage.jsonl`.
+- Tool-check state defaults to `${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/tool-check.json`; see [hooks.md](hooks.md#tool-check).
 - Update-check state defaults to `${XDG_STATE_HOME:-$HOME/.local/state}/trackbed/update-check.json`; see [hooks.md](hooks.md#update-check).
 - Codex conversion writes a generated marketplace under `<codex-home>/.trackbed-plugin-marketplaces/`; Codex copies the plugin into `<codex-home>/plugins/cache/`. The Codex home defaults to `$CODEX_HOME` or `~/.codex`.
 - SkillOpt and other local run artifacts belong under `.context/` and must not be committed.

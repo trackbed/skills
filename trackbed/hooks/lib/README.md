@@ -60,6 +60,7 @@ where a hook first needs them, because two of these hooks run on every prompt.
 | `confirm_review_responses.py` | Validates commit contexts and matches the selected paths against the shared protected report patterns. |
 | `guard_pr_create.py` | During a `--ship` run's publish guard, blocks a Pull Request creation command unless the description receipt from [`scripts/pr-publish-guard.py`](../../scripts/pr-publish-guard.py) matches `HEAD`. Matches command text and resolves the worktree from the payload's `cwd` and any leading literal `cd`. |
 | `commit_selection.py` | Replays commit selections in a private index and object store with Git hooks and external filters guarded. |
+| `tool_check.py` | The `tool-check` hook: runs the setup skill's `check-environment.sh --required --json` at most once a day and reports unusable tools. Uses the lock and state writer in `update_check.py`. |
 | `update_check.py` | The `update-check` hook: daily manifest fetch through `curl`, the installed-version notice, and the `fcntl` lock around the state read, check, and write. |
 | `skill_usage_stats.py` | The `skill-usage-stats` hook: passes the payload to [`scripts/skill-usage.js`](../../scripts/skill-usage.js) `record` and keeps a bounded diagnostic log when the recorder cannot run. |
 | `conductor_slash_command.py` | The `conductor-slash-command` hook: skips Node unless `/trackbed:` follows a `</system_instruction>` marker, then passes the payload to `conductor-slash-command.js`. |
@@ -145,7 +146,7 @@ hooks it runs:
 
 ```bash
 make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_hook_runtime.py
-bats trackbed/tests/auto-format.bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
+bats trackbed/tests/auto-format.bats trackbed/tests/tool-check.bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
 ```
 
 For parser or safety-hook contract changes, run the parser

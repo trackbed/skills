@@ -244,6 +244,7 @@
       "trackbed/hooks/skill-usage-stats.sh": [
         "trackbed/tests/skill-usage-stats.bats"
       ],
+      "trackbed/hooks/tool-check.sh": ["trackbed/tests/tool-check.bats"],
       "trackbed/hooks/update-check.sh": ["trackbed/tests/update-check.bats"],
       "trackbed/scripts/benchmark-hook-overhead.sh": [
         "trackbed/tests/benchmark-hook-overhead.bats"
@@ -574,6 +575,9 @@
       "trackbed/hooks/lib/hook_runtime/core.py",
       "trackbed/hooks/lib/hook_runtime/skill_usage_stats.py",
       "trackbed/hooks/lib/run_hook.py"
+    ],
+    "trackbed/tests/tool-check.bats": [
+      "trackbed/hooks/lib/hook_runtime/tool_check.py"
     ],
     "trackbed/tests/update-check.bats": [
       "trackbed/hooks/lib/hook_runtime/cli.py",
