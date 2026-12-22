@@ -80,7 +80,9 @@
   git config user.name Test
   git config user.email test@example.com
   git config commit.gpgsign false
-  for file in fix deleted old-name user; do echo "$file" >"$file.txt"; done
+  for file in fix deleted old-name user; do
+    echo "$file" >"$file.txt"
+  done
   git add .
   git commit -qm base
 
