@@ -34,6 +34,7 @@ class Registry(TypedDict, total=False):
     base_diff_scope: object
     decision_reviews: object
     epilogue_forbidden: object  # checks/epilogue.py
+    function_docs: object
     hooks_json: object
     import_boundaries: object
     invocation_graph: object

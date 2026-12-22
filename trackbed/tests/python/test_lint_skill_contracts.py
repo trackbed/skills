@@ -1253,6 +1253,7 @@ class CheckRegistryTest(unittest.TestCase):
                 "shell_block_baseline",
                 "decision_reviews",
                 "import_boundaries",
+                "function_docs",
                 "mechanical",
             ],
         )

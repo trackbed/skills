@@ -14,6 +14,7 @@ from .basic import (
 from .component_catalog import check_component_catalog
 from .decision_reviews import check_decision_reviews
 from .epilogue import check_epilogue_forbidden
+from .function_docs import check_function_docs
 from .hooks_json import check_hooks_json
 from .import_boundaries import check_import_boundaries
 from .invocation_graph import check_invocation_graph
@@ -45,6 +46,7 @@ CHECKS: tuple[tuple[str, CheckFunc], ...] = (
     ("shell_block_baseline", check_shell_blocks),
     ("decision_reviews", check_decision_reviews),
     ("import_boundaries", check_import_boundaries),
+    ("function_docs", check_function_docs),
     ("mechanical", check_mechanical),
 )
 

@@ -2166,6 +2166,16 @@
     "skill_glob": "trackbed/skills/*/SKILL.md",
     "shared_library": "trackbed/scripts/lib"
   },
+  "function_docs": {
+    "globs": [
+      ".agents/skills/*/scripts/**/*.py",
+      "trackbed/evals/**/*.py",
+      "trackbed/hooks/**/*.py",
+      "trackbed/scripts/**/*.py",
+      "trackbed/skills/*/scripts/**/*.py"
+    ],
+    "min_lines": 60
+  },
   "mechanical": {
     "require_skill_contract_coverage": true,
     "skill_glob": "trackbed/skills/*/SKILL.md",

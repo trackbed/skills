@@ -128,6 +128,11 @@ def check_single_skill(context: LintContext, path: Path) -> CheckResult:
 
 
 def check_mechanical(context: LintContext) -> CheckResult:
+    """Check the size, frontmatter, and test coverage of every skill and agent, and the size of source files.
+
+    A broken `mechanical` section stops the check with its problems, because no limit in it can be trusted.
+    Long skills and descriptions below the hard limits only warn, longest first.
+    """
     result = CheckResult()
     config = mechanical_config(context, result)
     if config is None:
@@ -204,6 +209,12 @@ def check_mechanical(context: LintContext) -> CheckResult:
 
 
 def check_skill_contract_coverage(context: LintContext, *, required: bool = False) -> CheckResult:
+    """Fail for every skill that no test suite reads and that is not listed as covered by mechanical checks only.
+
+    Coverage comes from the files each suite reads, so the inventory holds exceptions, not a list of covered
+    skills. An entry for a skill that is covered or gone also fails, so the list can only shrink. A missing
+    section fails only when `required` is set.
+    """
     result = CheckResult()
     config = context.registry.get("skill_contract_coverage")
     if config is None:

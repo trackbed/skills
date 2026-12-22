@@ -30,6 +30,7 @@ in [`../lib/skill_frontmatter.py`](../lib/skill_frontmatter.py).
 | Shell block baseline | `checks/shell_blocks.py`, `../../config/shell-block-baseline.json` | A skill or shared Markdown file gains a fence tagged `bash`, `sh`, `shell`, or `zsh`, the per-file count is wrong, or the baseline needs lowering after blocks move into helper scripts. |
 | Decision reviews | `checks/decision_reviews.py` | A proposed decision record is past its `Decision review` date, or the date cannot be read. |
 | Import boundaries | `checks/import_boundaries.py` | A skill's Python, Bash, or Node script loads code from another skill or from outside the shared library. |
+| Function docs | `checks/function_docs.py` | A production Python function of 60 lines or more has no docstring. |
 | File sizes | `checks/file_sizes.py`, called from `checks/mechanical.py` | A source or test file passes its size limit, or a `file_line_budgets` entry in the registry is malformed or stale. |
 | README synchronization | `readme.py`, `readme_summaries.py`, `checks/readme_sync.py` | Skill, agent, or hook reference rows drift from their source metadata or registry summaries, or generated component-reference output is wrong. |
 | README prose | `checks/readme_prose.py` | The long-paragraph burndown misses or misreports a README paragraph or list item. |
@@ -142,6 +143,7 @@ Test sources:
 - [`../../tests/python/test_lint_shell_blocks.py`](../../tests/python/test_lint_shell_blocks.py)
 - [`../../tests/python/test_lint_decision_reviews.py`](../../tests/python/test_lint_decision_reviews.py)
 - [`../../tests/python/test_lint_import_boundaries.py`](../../tests/python/test_lint_import_boundaries.py)
+- [`../../tests/python/test_lint_function_docs.py`](../../tests/python/test_lint_function_docs.py)
 - [`../../tests/lint-skill-contracts-mechanical.bats`](../../tests/lint-skill-contracts-mechanical.bats)
 - [`../../tests/lint-skill-contracts-readme.bats`](../../tests/lint-skill-contracts-readme.bats)
 - [`../../tests/lint-skill-contracts-registry.bats`](../../tests/lint-skill-contracts-registry.bats)

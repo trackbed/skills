@@ -225,6 +225,12 @@ LCOV_KEYS = {key for _, total, hit in LCOV_COUNTERS for key in (total, hit)}
 def check_node_lcov(
     report: str, root: Path, plugin: str, sources: Sources, minimums: tuple[float, float, float]
 ) -> bool:
+    """Print Node's production coverage and return whether the LCOV report passes.
+
+    `minimums` are the line, branch, and function percentages over all measured files. The report also fails
+    when a measured file is missing, a production file is not in the inventory, or a record is malformed.
+    Records under the tests directory are ignored.
+    """
     measured = set(sources.measured)
     registered = measured | sources.contracts.keys()
     totals = dict.fromkeys(LCOV_KEYS, 0)
@@ -304,6 +310,13 @@ def check_python_trace(
     file_minimum: float,
     stale_margin: float,
 ) -> bool:
+    """Print Python's production coverage and return whether the trace summary passes.
+
+    `minimum` applies to the average weighted by executable lines, and `file_minimum` to each measured file
+    without a floor of its own in `sources.floors`. A floor fails as obsolete once its file reaches
+    `file_minimum` plus `stale_margin`. A missing measured file or a production file outside the inventory
+    also fails.
+    """
     registered = sources.registered
     measured = set(sources.measured)
     seen: dict[str, None] = {}
