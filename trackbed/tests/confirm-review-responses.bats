@@ -301,7 +301,7 @@ assert_review_parser_fixture_decision() {
 @test "names the failing step when staged commit content cannot be read" {
 	run run_safety_hook_with_parser_output \
 		"$HOOK" \
-		"git commit -m 'test'" \
+		"git -C /nonexistent-hook-repo commit -m 'test'" \
 		'[{"git_args":["-C","/nonexistent-hook-repo"],"git_env":[]}]'
 
 	is_blocked
@@ -319,7 +319,7 @@ assert_review_parser_fixture_decision() {
 			'[{git_args: ["-C", $repo], git_env: [], selection_mode: "all", pathspecs: []}]'
 	)"
 
-	run run_safety_hook_with_parser_output "$HOOK" "git commit -m 'test'" "$parser_output"
+	run run_safety_hook_with_parser_output "$HOOK" "git -C $REAL_COMMIT_REPO commit -a -m 'test'" "$parser_output"
 
 	is_blocked
 	[[ "$output" == *"Repository index is not a regular file"* ]] || false
@@ -1229,7 +1229,9 @@ EOF)\""
 }
 
 @test "blocks unsupported interactive commit selection explicitly" {
-	run run_hook "git commit --patch -m 'partial'"
+	setup_real_commit_repo
+	printf 'changed\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+	run run_hook_with_system_bash "git commit --patch -m 'partial'" "$REAL_COMMIT_REPO"
 
 	is_blocked
 	[[ "$output" == *"Unable to safely inspect git commit content selection"* ]] || false
@@ -1243,7 +1245,9 @@ EOF)\""
 }
 
 @test "blocks abbreviated long commit options that could consume pathspecs" {
-	run run_hook "git commit --mes notes.txt"
+	setup_real_commit_repo
+	printf 'changed\n' >>"$REAL_COMMIT_REPO/REVIEW_OVERVIEW.md"
+	run run_hook_with_system_bash "git commit --mes notes.txt" "$REAL_COMMIT_REPO"
 
 	is_blocked
 	[[ "$output" == *"unrecognized commit option --mes"* ]] || false
@@ -1671,6 +1675,7 @@ EOF
 
 @test "compound add with different repository context blocks with an accurate reason" {
 	setup_real_commit_repo
+	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
 	run run_hook "git -C $REAL_COMMIT_REPO add -A && git commit -m test"
 	is_blocked
 	[[ "$output" == *"different repository or index context"* ]] || false
@@ -1734,7 +1739,9 @@ EOF
 
 
 @test "staging from an unplaced heredoc expansion blocks with its ordering reason" {
-	run run_hook $'cat <<EOF\n$(git add -A)\nEOF\ngit commit -m test'
+	setup_real_commit_repo
+	printf 'report\n' >"$REAL_COMMIT_REPO/AUDIT_SPEC_REPORT.md"
+	run run_hook_with_system_bash $'cat <<EOF\n$(git add -A)\nEOF\ngit commit -m test' "$REAL_COMMIT_REPO"
 	is_blocked
 	[[ "$output" == *"heredoc expansion cannot be replayed safely"* ]] || false
 }

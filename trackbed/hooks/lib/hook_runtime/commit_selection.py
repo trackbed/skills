@@ -39,8 +39,12 @@ REPLAY_FLAGS = {
 OMIT_EXTERNAL_COMMANDS = ("--no-ext-diff", "--no-textconv", "--no-renames")
 
 
+class UninspectableCommit(BlockCommand):
+    """The hook cannot tell what the commit selects, so it has not established whether a report is included."""
+
+
 def selection_error(detail: str) -> BlockCommand:
-    return BlockCommand(f"{CONTENT_SELECTION_REASON} {detail}")
+    return UninspectableCommit(f"{CONTENT_SELECTION_REASON} {detail}")
 
 
 def safe_git_prefix(args: list[str]) -> list[str]:
@@ -75,7 +79,7 @@ class CommitInspection:
     def __init__(self, context: CommitContext) -> None:
         for reason in (context.get("parse_error"), context.get("selection_error")):
             if reason:
-                raise BlockCommand(reason)
+                raise UninspectableCommit(reason)
         self.git_args = context.get("git_args", [])
         self.command = [
             "git",
@@ -115,7 +119,10 @@ class CommitInspection:
         stdin: BinaryIO | int = subprocess.DEVNULL,
         stdout: BinaryIO | int = subprocess.PIPE,
     ) -> subprocess.CompletedProcess[bytes]:
-        return subprocess.run([*self.command, *args], env=self.env, stdin=stdin, stdout=stdout, check=False)
+        # Git's messages belong in a refusal. An allowed command must stay silent.
+        return subprocess.run(
+            [*self.command, *args], env=self.env, stdin=stdin, stdout=stdout, stderr=subprocess.PIPE, check=False
+        )
 
     def read_git(
         self,
@@ -129,7 +136,10 @@ class CommitInspection:
         except (OSError, ValueError) as error:
             raise selection_error(detail) from error
         if result.returncode:
-            raise selection_error(detail)
+            # Git can print advice after the error and unrelated warnings before it.
+            lines = os.fsdecode(result.stderr or b"").splitlines()
+            message = " ".join(line.strip() for line in lines if not line.startswith(("hint:", "warning:"))).strip()
+            raise selection_error(f"{detail} Git reported: {message[:200]}" if message else detail)
         return result.stdout or b""
 
     def git_path(self, name: str, detail: str) -> str:
@@ -137,15 +147,11 @@ class CommitInspection:
             self.read_git(detail, "rev-parse", "--path-format=absolute", "--git-path", name).rstrip(b"\n")
         )
 
-    def guard_content_filters(self, workspace: Path) -> None:
-        """Block when a selected path uses a clean or process filter: Git would run it as a repository-defined command.
-
-        Also overrides the configured filters for every later Git call of this inspection.
-        """
-        error = "Unable to inspect the content filters configured for the selected paths."
+    def override_content_filters(self, error: str) -> set[bytes]:
+        """Keep every later Git call of this inspection from running a configured filter. Return the filter names."""
         config = self.git("config", "-z", "--name-only", "--get-regexp", r"^filter\..*\.(clean|process)$")
         if config.returncode == 1:
-            return
+            return set()
         if config.returncode:
             raise selection_error(error)
         drivers = {
@@ -153,13 +159,22 @@ class CommitInspection:
             for key in config.stdout.split(b"\0")
             if key.startswith(b"filter.") and key.rsplit(b".", 1)[1] in (b"clean", b"process")
         } - {b""}
-        if not drivers:
-            return
-        # Even if the worktree changes after the attribute check, Git must
-        # never run the configured filter commands during inspection.
         for driver in sorted(drivers):
             name = os.fsdecode(driver)
             self.command.extend(("-c", f"filter.{name}.process=", "-c", f"filter.{name}.clean=/bin/cat"))
+        return drivers
+
+    def guard_content_filters(self, workspace: Path) -> None:
+        """Block when a selected path uses a clean or process filter: Git would run it as a repository-defined command.
+
+        Also overrides the configured filters for every later Git call of this inspection.
+        """
+        error = "Unable to inspect the content filters configured for the selected paths."
+        # Even if the worktree changes after the attribute check, Git must
+        # never run the configured filter commands during inspection.
+        drivers = self.override_content_filters(error)
+        if not drivers:
+            return
 
         if self.steps:
             args = ["--cached", "--others"]
@@ -187,7 +202,7 @@ class CommitInspection:
                 if attribute != b"filter" or value is None:
                     raise selection_error(error)
                 if value in drivers:
-                    raise BlockCommand(FILTER_SELECTION_REASON)
+                    raise UninspectableCommit(FILTER_SELECTION_REASON)
 
     def write_effective_paths(self, workspace: Path, output: BinaryIO) -> None:
         """Write the NUL-delimited paths this commit would change to `output`, leaving the repository unchanged.

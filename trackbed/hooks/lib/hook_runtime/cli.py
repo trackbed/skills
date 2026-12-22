@@ -35,7 +35,7 @@ SAFETY_HOOKS = {
     "confirm-review-responses": (
         "confirm_review_responses",
         "Unable to safely parse command. Refusing possible git commit that may stage a review artifact.",
-        False,
+        True,
     ),
     "guard-pr-create": (
         "guard_pr_create",
