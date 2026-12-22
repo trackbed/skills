@@ -52,7 +52,9 @@ PR_FIELDS = "number,url,state,isDraft,baseRefName,headRefName,headRefOid,author"
 OID_RE = review_process.object_id_pattern()
 
 
-class PullRequest(TypedDict):
+class ShapePullRequest(TypedDict):
+    """The open Pull Request of the current branch; `host`, `owner`, and `name` are left out of the output."""
+
     number: int
     url: str
     state: str
@@ -80,7 +82,7 @@ is_ancestor = partial(review_process.is_ancestor, timeout=LOCAL_TIMEOUT)
 valid_branch = partial(review_process.valid_branch, timeout=LOCAL_TIMEOUT)
 
 
-def pull_request() -> PullRequest:
+def pull_request() -> ShapePullRequest:
     """The open Pull Request for the current branch, with the repository parsed from its URL."""
     result = run(["gh", "pr", "view", "--json", PR_FIELDS], LOCAL_TIMEOUT)
     if result.returncode != 0:
