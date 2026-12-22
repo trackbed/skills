@@ -499,6 +499,7 @@ PROMPT
 - If you find what looks like a real credential, report it as a finding that names its location and kind but never repeats its value.
 - Prefer concrete failure paths, violated requirements, broken invariants, security issues, and missing meaningful tests.
 - Do not invent requirements or report subjective alternatives as blocking defects.
+- Match `action_class` to `severity`: `critical` or `important` takes `gated_auto` or `manual`; `suggestion` or `fyi` takes `advisory`.
 - Return only JSON matching the supplied schema. Use repository-relative file:line locations when possible.
 
 PROMPT

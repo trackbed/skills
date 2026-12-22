@@ -985,3 +985,14 @@ SH
 	run jq empty "$PLUGIN_ROOT/skills/pr:adversarial-review/assets/review-result.schema.json"
 	[ "$status" -eq 0 ]
 }
+
+@test "result schema uses only keywords that both provider CLIs accept" {
+	# Claude Code rejects a draft 2020-12 $schema, and OpenAI strict structured
+	# outputs do not support conditionals.
+	run jq -e '
+		[.. | objects] as $nodes |
+		all($nodes[]; . as $node | all("$schema", "allOf", "if", "then"; . as $key | $node | has($key) | not)) and
+		all($nodes[] | select(has("enum")); has("type"))
+	' "$PLUGIN_ROOT/skills/pr:adversarial-review/assets/review-result.schema.json"
+	[ "$status" -eq 0 ]
+}
