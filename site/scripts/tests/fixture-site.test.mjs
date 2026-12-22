@@ -19,6 +19,8 @@ import {
   USAGE_DIR,
 } from "../lib/config.mjs";
 
+/** @typedef {import("../lib/build-site.mjs").SiteContent} SiteContent */
+
 const CREATE = "trackbed/skills/pr:create/SKILL.md";
 const COMMIT = "trackbed/skills/git:commit-message/SKILL.md";
 const REVIEWER = "trackbed/agents/code-reviewer.md";
@@ -77,6 +79,7 @@ const SKILL_ROWS = [
   "| `trackbed:git:commit-message` | Background | — | Write commit messages. |",
 ].join("\n");
 
+/** @param {(typeof README_PAGES)[number]} page */
 function sectionBody({ heading, slug }) {
   if (slug === AGENTS_PAGE) return "`trackbed:code-reviewer` reviews code.";
   if (heading === firstPage.heading) {
@@ -87,7 +90,7 @@ function sectionBody({ heading, slug }) {
 
 function readmeText({
   intro = "A plugin for testing:",
-  notices = [],
+  notices = /** @type {string[]} */ ([]),
   skillRows = SKILL_ROWS,
 } = {}) {
   return [
@@ -115,6 +118,10 @@ function readmeText({
  * A small repository with the shape the site reads: every README section and
  * guide that config.mjs places, two skills, and one agent. Its content is
  * fixed here, so these tests do not move when the real documentation does.
+ *
+ * @param {import("node:test").TestContext} t
+ * @param {Record<string, string | undefined>} [overrides] Files to replace, or to leave out when undefined.
+ * @param {{ disallowedTools?: string | string[] }} [agent]
  */
 function fixtureRepo(
   t,
@@ -214,15 +221,19 @@ function fixtureRepo(
   return root;
 }
 
-function pageBodies(site) {
-  return new Map(site.pages.map((page) => [page.slug, page.body]));
+/**
+ * @param {SiteContent} site
+ * @param {string} slug
+ */
+function pageAt(site, slug) {
+  const page = site.pages.find((candidate) => candidate.slug === slug);
+  assert.ok(page, `the site has no page ${slug}`);
+  return page;
 }
 
 test("renders a skill page from the manifest, summary, usage guide, and mentions", (t) => {
   const site = buildSite(fixtureRepo(t));
-  const page = site.pages.find(
-    (candidate) => candidate.slug === "skills/pr-create",
-  );
+  const page = pageAt(site, "skills/pr-create");
 
   assert.deepEqual(page.frontmatter, {
     title: "trackbed:pr:create",
@@ -298,7 +309,8 @@ test("renders a skill page from the manifest, summary, usage guide, and mentions
 });
 
 test("leaves out what a background, single-host skill does not have", (t) => {
-  const body = pageBodies(buildSite(fixtureRepo(t))).get(
+  const { body } = pageAt(
+    buildSite(fixtureRepo(t)),
     "skills/git-commit-message",
   );
 
@@ -329,9 +341,7 @@ test("leaves out what a background, single-host skill does not have", (t) => {
 });
 
 test("renders an agent page with the skills and guides that use it", (t) => {
-  const body = pageBodies(buildSite(fixtureRepo(t))).get(
-    "agents/code-reviewer",
-  );
+  const { body } = pageAt(buildSite(fixtureRepo(t)), "agents/code-reviewer");
 
   assert.equal(
     body,
@@ -362,24 +372,24 @@ test("renders an agent page with the skills and guides that use it", (t) => {
 });
 
 test("routes links and code spans in README sections and guides", (t) => {
-  const bodies = pageBodies(buildSite(fixtureRepo(t)));
+  const site = buildSite(fixtureRepo(t));
 
   assert.equal(
-    bodies.get(firstPage.slug),
+    pageAt(site, firstPage.slug).body,
     `Run [\`/trackbed:pr:create --draft\`](/skills/pr-create/). See [gates](/${firstGuide.slug}/#gates) and [contributing](https://github.com/trackbed/skills/blob/main/CONTRIBUTING.md).`,
   );
   assert.equal(
-    bodies.get(firstGuide.slug),
+    pageAt(site, firstGuide.slug).body,
     "Start from the [README](/skills/#pull-requests), then run [`/trackbed:pr:create`](/skills/pr-create/) with [`trackbed:code-reviewer`](/agents/code-reviewer/).\n\n## Gates",
   );
   assert.match(
-    bodies.get(SKILLS_PAGE),
+    pageAt(site, SKILLS_PAGE).body,
     /^Who can start a skill\.\n\n## Pull Requests\n/,
   );
 });
 
 test("leaves the Arguments column off the skills overview", (t) => {
-  const overview = pageBodies(buildSite(fixtureRepo(t))).get(SKILLS_PAGE);
+  const { body: overview } = pageAt(buildSite(fixtureRepo(t)), SKILLS_PAGE);
 
   assert.ok(
     overview.includes(
@@ -396,12 +406,14 @@ test("leaves the Arguments column off the skills overview", (t) => {
 
 test("builds the landing page and sidebar from the README and the catalog", (t) => {
   const site = buildSite(fixtureRepo(t));
-  const home = site.pages.find((page) => page.slug === "index");
+  const home = pageAt(site, "index");
   const slugs = new Set(site.pages.map((page) => page.slug));
   const skills = site.sidebar.find((group) => group.label === "Skills");
 
   assert.equal(site.version, "1.2.3");
-  assert.equal(home.frontmatter.hero.tagline, "A plugin for testing");
+  const { hero } = home.frontmatter;
+  assert.ok(hero);
+  assert.equal(hero.tagline, "A plugin for testing");
   // Starlight would otherwise title the tab "trackbed | trackbed".
   assert.deepEqual(home.frontmatter.head, [
     { tag: "title", content: HOME_TAB_TITLE },
@@ -418,14 +430,14 @@ test("builds the landing page and sidebar from the README and the catalog", (t) 
       "This site documents trackbed v1.2.3. See the [changelog](https://github.com/trackbed/skills/blob/main/trackbed/CHANGELOG.md) for what changed, or the [component catalog](https://github.com/trackbed/skills/blob/main/trackbed/docs/component-catalog.json) for a machine-readable index.",
     ].join("\n"),
   );
-  for (const action of home.frontmatter.hero.actions) {
+  for (const action of hero.actions) {
     const slug = action.link.replace(/^\/|\/$/g, "");
     assert.ok(
       action.link.startsWith("https://") || slugs.has(slug),
       `the home page links to ${action.link}`,
     );
   }
-  assert.deepEqual(skills.items, [
+  assert.deepEqual(skills?.items, [
     { label: "Overview", slug: "skills" },
     {
       label: "Pull Requests",
@@ -453,7 +465,7 @@ test("shows how to install before the README introduction's notices", (t) => {
   const site = buildSite(
     fixtureRepo(t, { "README.md": readmeText({ notices }) }),
   );
-  const { body } = site.pages.find((page) => page.slug === "index");
+  const { body } = pageAt(site, "index");
 
   assert.match(
     body,
@@ -465,10 +477,7 @@ test("shows how to install before the README introduction's notices", (t) => {
 
 test("links to the sources at the commit being documented", (t) => {
   const site = buildSite(fixtureRepo(t), { sourceRef: "abc123" });
-  const page = site.pages.find(
-    (candidate) => candidate.slug === "skills/pr-create",
-  );
-  const bodies = pageBodies(site);
+  const page = pageAt(site, "skills/pr-create");
 
   assert.match(
     page.body,
@@ -477,10 +486,13 @@ test("links to the sources at the commit being documented", (t) => {
     ),
   );
   assert.match(
-    bodies.get(firstPage.slug),
+    pageAt(site, firstPage.slug).body,
     /\(https:\/\/github\.com\/trackbed\/skills\/blob\/abc123\/CONTRIBUTING\.md\)/,
   );
-  assert.match(bodies.get("index"), /\/blob\/abc123\/trackbed\/CHANGELOG\.md/);
+  assert.match(
+    pageAt(site, "index").body,
+    /\/blob\/abc123\/trackbed\/CHANGELOG\.md/,
+  );
   // Editing happens on the default branch, whatever commit the site shows.
   assert.equal(
     page.frontmatter.editUrl,
@@ -494,20 +506,22 @@ test("keeps README text as text in the hero, which Starlight renders as HTML", (
       "README.md": readmeText({ intro: "Run `trackbed:<name>` & go:" }),
     }),
   );
-  const home = site.pages.find((page) => page.slug === "index");
+  const home = pageAt(site, "index");
 
   assert.equal(
-    home.frontmatter.hero.tagline,
+    home.frontmatter.hero?.tagline,
     "Run trackbed:&lt;name&gt; &amp; go",
   );
   assert.equal(home.frontmatter.description, "Run trackbed:<name> & go");
 });
 
 test("reads an agent as read-only only when both write tools are disallowed", (t) => {
+  /** @param {string | string[]} disallowedTools */
   const agent = (disallowedTools) =>
-    pageBodies(buildSite(fixtureRepo(t, {}, { disallowedTools }))).get(
+    pageAt(
+      buildSite(fixtureRepo(t, {}, { disallowedTools })),
       "agents/code-reviewer",
-    );
+    ).body;
 
   assert.match(agent(["Write", "Edit"]), /\*\*Changes code:\*\* No/);
   // "NotebookEdit" contains "Edit" but does not disallow it.
@@ -515,6 +529,10 @@ test("reads an agent as read-only only when both write tools are disallowed", (t
 });
 
 test("fails the sync when a source stops fitting the site", (t) => {
+  /**
+   * @param {string} repoPath
+   * @param {string | undefined} content
+   */
   const withFile = (repoPath, content) => () =>
     buildSite(fixtureRepo(t, { [repoPath]: content }));
 

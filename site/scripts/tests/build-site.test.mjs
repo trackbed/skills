@@ -20,6 +20,7 @@ const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../..",
 );
+/** @param {string} repoPath */
 const readJson = (repoPath) =>
   JSON.parse(readFileSync(path.join(repoRoot, repoPath), "utf8"));
 
@@ -28,9 +29,15 @@ const readJson = (repoPath) =>
 const site = buildSite(repoRoot);
 const pagesBySlug = new Map(site.pages.map((page) => [page.slug, page]));
 
+/** @typedef {import("../lib/build-site.mjs").SidebarGroup} SidebarGroup */
+
+/**
+ * @param {SidebarGroup["items"]} items
+ * @returns {string[]}
+ */
 function sidebarSlugs(items) {
   return items.flatMap((item) =>
-    item.items ? sidebarSlugs(item.items) : [item.slug],
+    "items" in item ? sidebarSlugs(item.items) : [item.slug],
   );
 }
 
@@ -85,7 +92,9 @@ test("workflow examples use available skills and flags on the named host", () =>
 
 test("the task finder offers both the unpublished and shipping routes for an issue", () => {
   const routes = new Set();
-  walk(parseMarkdown(pagesBySlug.get(TASKS_PAGE).body), (node) => {
+  const page = pagesBySlug.get(TASKS_PAGE);
+  assert.ok(page);
+  walk(parseMarkdown(page.body), (node) => {
     if (node.type !== "inlineCode") return;
     if (!/^[/$]trackbed:linear:issue-to-pr\s+[^-\s]/.test(node.value)) return;
     routes.add(flagsIn(node.value).has("--ship"));
@@ -96,7 +105,7 @@ test("the task finder offers both the unpublished and shipping routes for an iss
 test("leaves no repository-relative link in any page", () => {
   for (const page of site.pages) {
     walk(parseMarkdown(page.body), (node) => {
-      if (!["link", "image", "definition"].includes(node.type)) return;
+      if (!("url" in node)) return;
       const onSite = node.url.startsWith("/") || node.url.startsWith("#");
       assert.ok(
         onSite || isAbsoluteUrl(node.url),
