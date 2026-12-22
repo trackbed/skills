@@ -1,5 +1,4 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
   "required": ["summary", "findings", "positive_observations", "coverage"],
@@ -21,47 +20,13 @@
           "evidence",
           "recommendation"
         ],
-        "allOf": [
-          {
-            "if": {
-              "properties": {
-                "severity": {
-                  "enum": ["critical", "important"]
-                }
-              },
-              "required": ["severity"]
-            },
-            "then": {
-              "properties": {
-                "action_class": {
-                  "enum": ["gated_auto", "manual"]
-                }
-              }
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "severity": {
-                  "enum": ["suggestion", "fyi"]
-                }
-              },
-              "required": ["severity"]
-            },
-            "then": {
-              "properties": {
-                "action_class": {
-                  "enum": ["advisory"]
-                }
-              }
-            }
-          }
-        ],
         "properties": {
           "severity": {
+            "type": "string",
             "enum": ["critical", "important", "suggestion", "fyi"]
           },
           "action_class": {
+            "type": "string",
             "enum": ["gated_auto", "manual", "advisory"]
           },
           "location": {
