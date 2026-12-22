@@ -359,22 +359,22 @@ PY
 @test "github review materializes the report before offering the pending-review write" {
   run bash -c '
     set -e
-    grep -qF "[--draft-review]" "$1"
-    grep -qF -- "--draft-review\` → \`CREATE_DRAFT_REVIEW=true" "$1"
-    grep -qF "without asking again" "$1"
-    grep -qF "Defaults: \`CREATE_DRAFT_REVIEW=false\`" "$1"
-    grep -qF "## Step 11: Materialize the Markdown Report" "$1"
-    grep -qF "## Step 12: Offer or Create a Pending Draft Review" "$1"
-    grep -qF "the report must have been successfully written, or fully presented inline, before showing the pending-review offer or running any GitHub mutation" "$1"
-    grep -qF "not created — awaiting authorization" "$1"
-    grep -qF "not created — authorized; creation not attempted yet" "$1"
-    grep -qF "clear the temporary pre-write sentinel with \`DRAFT_REVIEW_STATUS=\"\"\`" "$1"
-    grep -qF "Draft comments are ready:" "$1"
-    grep -qF "$2" "$1"
-    grep -qF "Silence or an ambiguous answer is not authorization" "$1"
-    grep -qF "If the user declines" "$1"
-    grep -qF "never authorizes submitting the review" "$1"
-    grep -qF "Never call the submit-review endpoint" "$1"
+    pin "[--draft-review]" "$1"
+    pin -- "--draft-review\` → \`CREATE_DRAFT_REVIEW=true" "$1"
+    pin "without asking again" "$1"
+    pin "Defaults: \`CREATE_DRAFT_REVIEW=false\`" "$1"
+    pin "## Step 11: Materialize the Markdown Report" "$1"
+    pin "## Step 12: Offer or Create a Pending Draft Review" "$1"
+    pin "the report must have been successfully written, or fully presented inline, before showing the pending-review offer or running any GitHub mutation" "$1"
+    pin "not created — awaiting authorization" "$1"
+    pin "not created — authorized; creation not attempted yet" "$1"
+    pin "clear the temporary pre-write sentinel with \`DRAFT_REVIEW_STATUS=\"\"\`" "$1"
+    pin "Draft comments are ready:" "$1"
+    pin "$2" "$1"
+    pin "Silence or an ambiguous answer is not authorization" "$1"
+    pin "If the user declines" "$1"
+    pin "never authorizes submitting the review" "$1"
+    pin "Never call the submit-review endpoint" "$1"
     python3 - "$1" <<'PY'
 import pathlib
 import sys
@@ -396,8 +396,8 @@ PY
 
 @test "conversation fetch keeps its read-only boundary scoped to that operation" {
   run bash -c '
-    grep -qF "All operations in this reference are reads" "$1"
-    ! grep -qF "this skill never posts" "$1" || false
+    pin "All operations in this reference are reads" "$1"
+    pin_absent "this skill never posts" "$1"
   ' _ "$CONVERSATION_REFERENCE"
 
   [ "$status" -eq 0 ] || {
@@ -647,14 +647,14 @@ PY
 @test "github review progressively loads UI classification and cleans temporary parents" {
   run bash -c '
     set -e
-    grep -qF "references/ui-relevance.md" "$1"
-    grep -qF "references/comment-drafting.md" "$1"
-    ! grep -qF "is_ui_relevant_path() {" "$1" || false
-    ! grep -qF "Sound like a person, not a report" "$1" || false
-    grep -qF "UI relevance path contract: \`ui-relevance-path-contract-v1\`" "$2"
-    grep -qF "is_ui_relevant_path() {" "$2"
-    grep -qF "rmdir \"\$TMP_PARENT\"" "$1"
-    grep -qF "Temporary parent retained for inspection" "$1"
+    pin "references/ui-relevance.md" "$1"
+    pin "references/comment-drafting.md" "$1"
+    pin_absent "is_ui_relevant_path() {" "$1"
+    pin_absent "Sound like a person, not a report" "$1"
+    pin "UI relevance path contract: \`ui-relevance-path-contract-v1\`" "$2"
+    pin "is_ui_relevant_path() {" "$2"
+    pin "rmdir \"\$TMP_PARENT\"" "$1"
+    pin "Temporary parent retained for inspection" "$1"
   ' _ "$SKILL" "$UI_REFERENCE"
   [ "$status" -eq 0 ] || {
     echo "$output"
@@ -662,9 +662,9 @@ PY
   }
 
   run bash -c '
-    grep -qF "Sound like a person, not a report" "$1"
-    grep -qF "give each anchored question its own \`Draft comment\` body" "$1"
-    grep -qF "Send only the prose bodies" "$1"
+    pin "Sound like a person, not a report" "$1"
+    pin "give each anchored question its own \`Draft comment\` body" "$1"
+    pin "Send only the prose bodies" "$1"
   ' _ "$COMMENT_REFERENCE"
 
   [ "$status" -eq 0 ] || {
@@ -676,18 +676,18 @@ PY
 @test "github review draft comments name code outside their anchor" {
   run bash -c '
     set -e
-    grep -qF "Make the comment stand on its own" "$1"
-    grep -qF "name that code explicitly by file and symbol" "$1"
-    grep -qF "Anchor where the fix belongs" "$1"
-    grep -qF "run a cold-read check on each draft" "$1"
-    grep -qF "explicit references to code outside the anchor" "$1"
-    grep -qF "Identifiers and code references inside a body stay in that body" "$1"
-    grep -qF "Do not send report metadata such as" "$1"
-    ! grep -qF "Do not send file paths" "$1" || exit 1
-    grep -qF "Name the code you actually read" "$1"
-    grep -qF "  - Refers to: " "$2"
-    grep -qF -- "- **Refers to** — " "$2"
-    grep -qF "standalone-context rules" "$3"
+    pin "Make the comment stand on its own" "$1"
+    pin "name that code explicitly by file and symbol" "$1"
+    pin "Anchor where the fix belongs" "$1"
+    pin "run a cold-read check on each draft" "$1"
+    pin "explicit references to code outside the anchor" "$1"
+    pin "Identifiers and code references inside a body stay in that body" "$1"
+    pin "Do not send report metadata such as" "$1"
+    pin_absent "Do not send file paths" "$1" || exit 1
+    pin "Name the code you actually read" "$1"
+    pin "  - Refers to: " "$2"
+    pin -- "- **Refers to** — " "$2"
+    pin "standalone-context rules" "$3"
   ' _ "$COMMENT_REFERENCE" "$REPORT_TEMPLATE" "$SKILL"
 
   [ "$status" -eq 0 ] || {
@@ -699,26 +699,26 @@ PY
 @test "github review draft comments state the problem before the ask" {
   run bash -c '
     set -e
-    grep -qF "**Use the code'\''s and ticket'\''s words, not your own labels.**" "$1"
-    grep -qF "**Problem first, ask last.**" "$1"
-    grep -qF "State the conclusion, not the evidence that leads to it, and use at most one code identifier" "$1"
-    grep -qF "A reader who stops after that sentence should know what'\''s wrong." "$1"
-    grep -qF "End with the ask as a question in its own paragraph." "$1"
-    grep -qF "**Make the ask concrete.**" "$1"
-    grep -qF "**Short sentences, one concern.**" "$1"
-    grep -qF "**First-line test:** read only the first sentence." "$1"
-    grep -qF "**Fact cut:** for each fact, ask whether the author would miss it: do they need it to see the problem or act on it? If not, move it to \`Evidence\`." "$1"
-    grep -qF "Facts the concern does not depend on belong in \`Evidence\` too" "$1"
-    grep -qF "### Worked examples" "$1"
-    grep -qF "the problem sentence as its own first paragraph with its lead-in, if it has one" "$1"
-    grep -qF "**Opener spread:** read the opening words of every draft in the review together." "$1"
-    grep -qF "no lead-in may be added to a body that has none" "$1"
-    grep -qF "Judge density, not length: reject text that adds a fact or claim" "$1"
-    if grep -qF "Lead with a question" "$1"; then exit 1; fi
-    if grep -qF "one to three sentences" "$1"; then exit 1; fi
-    if grep -qF "no added length" "$1"; then exit 1; fi
-    if grep -qF "Reject added length" "$1"; then exit 1; fi
-    if grep -qF "Context first, ask last" "$1"; then exit 1; fi
+    pin "**Use the code'\''s and ticket'\''s words, not your own labels.**" "$1"
+    pin "**Problem first, ask last.**" "$1"
+    pin "State the conclusion, not the evidence that leads to it, and use at most one code identifier" "$1"
+    pin "A reader who stops after that sentence should know what'\''s wrong." "$1"
+    pin "End with the ask as a question in its own paragraph." "$1"
+    pin "**Make the ask concrete.**" "$1"
+    pin "**Short sentences, one concern.**" "$1"
+    pin "**First-line test:** read only the first sentence." "$1"
+    pin "**Fact cut:** for each fact, ask whether the author would miss it: do they need it to see the problem or act on it? If not, move it to \`Evidence\`." "$1"
+    pin "Facts the concern does not depend on belong in \`Evidence\` too" "$1"
+    pin "### Worked examples" "$1"
+    pin "the problem sentence as its own first paragraph with its lead-in, if it has one" "$1"
+    pin "**Opener spread:** read the opening words of every draft in the review together." "$1"
+    pin "no lead-in may be added to a body that has none" "$1"
+    pin "Judge density, not length: reject text that adds a fact or claim" "$1"
+    pin_absent "Lead with a question" "$1" || exit 1
+    pin_absent "one to three sentences" "$1" || exit 1
+    pin_absent "no added length" "$1" || exit 1
+    pin_absent "Reject added length" "$1" || exit 1
+    pin_absent "Context first, ask last" "$1" || exit 1
   ' _ "$COMMENT_REFERENCE"
 
   [ "$status" -eq 0 ] || {
@@ -855,11 +855,11 @@ PY
 @test "github review draft comments claim only test results that ran" {
   run bash -c '
     set -e
-    grep -qF "**Claim only what ran.**" "$1"
-    grep -qF "make that change in a disposable checkout of \`HEAD_OID\`, run the affected specs, revert it, and word the claim to exactly what ran" "$1"
-    grep -qF "only when it has no tracked changes and its \`HEAD\` is \`HEAD_OID\`" "$1"
-    grep -qF "confirm \`git status\` shows no tracked changes" "$1"
-    grep -qF "If neither can run the specs, do not claim the result" "$1"
+    pin "**Claim only what ran.**" "$1"
+    pin "make that change in a disposable checkout of \`HEAD_OID\`, run the affected specs, revert it, and word the claim to exactly what ran" "$1"
+    pin "only when it has no tracked changes and its \`HEAD\` is \`HEAD_OID\`" "$1"
+    pin "confirm \`git status\` shows no tracked changes" "$1"
+    pin "If neither can run the specs, do not claim the result" "$1"
   ' _ "$COMMENT_REFERENCE"
 
   [ "$status" -eq 0 ] || {
@@ -895,16 +895,16 @@ PY
 @test "draft review includes all eligible comments and reports every omission" {
   run bash -c '
     set -e
-    grep -qF "include Blocking, Important, Suggestions / Nits, and Questions for the Author" "$1"
-    grep -qF "Use Section 1 after the draft comments are humanized" "$1"
-    grep -qF "Follow Sections 2–4 only after the user authorizes the write" "$1"
-    grep -qF "exclude replies to existing threads" "$1"
-    grep -qF "must name every proposed item omitted" "$1"
-    grep -qF "compare the validated snapshot'\''s comment count with the selected eligible count" "$1"
-    grep -qF "They must match exactly" "$1"
-    grep -qF "Do not add a top-level review \`body\` to the pending review" "$1"
-    grep -qF "is empty, do not offer or create a pending review" "$1"
-    grep -qF "give each anchored question its own \`Draft comment\` body" "$2"
+    pin "include Blocking, Important, Suggestions / Nits, and Questions for the Author" "$1"
+    pin "Use Section 1 after the draft comments are humanized" "$1"
+    pin "Follow Sections 2–4 only after the user authorizes the write" "$1"
+    pin "exclude replies to existing threads" "$1"
+    pin "must name every proposed item omitted" "$1"
+    pin "compare the validated snapshot'\''s comment count with the selected eligible count" "$1"
+    pin "They must match exactly" "$1"
+    pin "Do not add a top-level review \`body\` to the pending review" "$1"
+    pin "is empty, do not offer or create a pending review" "$1"
+    pin "give each anchored question its own \`Draft comment\` body" "$2"
   ' _ "$DRAFT_REFERENCE" "$COMMENT_REFERENCE"
 
   [ "$status" -eq 0 ] || {
@@ -916,15 +916,15 @@ PY
 @test "draft review fails closed on head drift and existing pending state" {
   run bash -c '
 	    set -e
-	    grep -qF "if ! CURRENT_HEAD_OID=" "$1"
-	    grep -qF "if [ \"\$CURRENT_HEAD_OID\" != \"\$HEAD_OID\" ]" "$1"
-	    grep -qF "if ! PENDING_REVIEWS_JSON=" "$1"
-	    grep -qF "pending-review lookup failed" "$1"
-	    grep -qF ".state == \"PENDING\"" "$1"
-	    grep -qF "No second review was created" "$1"
-	    grep -qF "if ! PREWRITE_HEAD_OID=" "$1"
-	    grep -qF "skip the remaining creation steps and continue to the report" "$1"
-	    grep -qF "Do not delete, replace, submit, or mutate an existing pending review" "$1"
+	    pin "if ! CURRENT_HEAD_OID=" "$1"
+	    pin "if [ \"\$CURRENT_HEAD_OID\" != \"\$HEAD_OID\" ]" "$1"
+	    pin "if ! PENDING_REVIEWS_JSON=" "$1"
+	    pin "pending-review lookup failed" "$1"
+	    pin ".state == \"PENDING\"" "$1"
+	    pin "No second review was created" "$1"
+	    pin "if ! PREWRITE_HEAD_OID=" "$1"
+	    pin "skip the remaining creation steps and continue to the report" "$1"
+	    pin "Do not delete, replace, submit, or mutate an existing pending review" "$1"
 	  ' _ "$DRAFT_REFERENCE"
 
   [ "$status" -eq 0 ] || {
@@ -1075,11 +1075,11 @@ PY
 @test "github review reply never replies to comments hidden as spam or abuse" {
   run bash -c '
     set -e
-    grep -qF "Never draft or post a reply to a comment hidden as \`spam\` or \`abuse\`" "$1"
-    grep -qF "even with \`--all\`" "$1"
-    grep -qF "isMinimized" "$1"
-    grep -qF "minimizedReason" "$1"
-    grep -qF "| Hidden |" "$1"
+    pin "Never draft or post a reply to a comment hidden as \`spam\` or \`abuse\`" "$1"
+    pin "even with \`--all\`" "$1"
+    pin "isMinimized" "$1"
+    pin "minimizedReason" "$1"
+    pin "| Hidden |" "$1"
   ' _ "$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md"
   [ "$status" -eq 0 ]
 }
@@ -1087,16 +1087,16 @@ PY
 @test "github review runs delegated reviewers in parallel unless --sequential" {
   run bash -c '
     set -e
-    grep -qF "[--code-only] [--sequential] [--fresh]" "$1"
-    grep -qF -- "- \`--sequential\` → \`PARALLEL_REVIEWERS=false\`" "$1"
-    grep -qF -- "- \`--parallel\` → \`PARALLEL_REVIEWERS=true\`, the default." "$1"
-    grep -qF "If both \`--sequential\` and \`--parallel\` are given, ask the user to pick one and stop." "$1"
-    grep -qF "\`CODE_ONLY=false\`, \`PARALLEL_REVIEWERS=true\`," "$1"
-    grep -qF "When \`PARALLEL_REVIEWERS=true\` (the default), append \`--parallel\` to both invocations" "$1"
-    grep -qF "With \`--sequential\`, omit it" "$1"
-    if grep -qF "[--parallel]" "$1"; then exit 1; fi
-    grep -qF "[--code-only] [--sequential] [--fresh]" "$2"
-    grep -qF "pass \`--sequential\` to run them one at a time" "$3"
+    pin "[--code-only] [--sequential] [--fresh]" "$1"
+    pin -- "- \`--sequential\` → \`PARALLEL_REVIEWERS=false\`" "$1"
+    pin -- "- \`--parallel\` → \`PARALLEL_REVIEWERS=true\`, the default." "$1"
+    pin "If both \`--sequential\` and \`--parallel\` are given, ask the user to pick one and stop." "$1"
+    pin "\`CODE_ONLY=false\`, \`PARALLEL_REVIEWERS=true\`," "$1"
+    pin "When \`PARALLEL_REVIEWERS=true\` (the default), append \`--parallel\` to both invocations" "$1"
+    pin "With \`--sequential\`, omit it" "$1"
+    pin_absent "[--parallel]" "$1" || exit 1
+    pin "[--code-only] [--sequential] [--fresh]" "$2"
+    pin "pass \`--sequential\` to run them one at a time" "$3"
   ' _ "$SKILL" "$README" "$REVIEW_GUIDE"
   [ "$status" -eq 0 ] || {
     echo "$output"

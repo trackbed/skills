@@ -121,38 +121,38 @@ file_mode() {
     recreate="skills/git:recreate-commits/SKILL.md"
     helper="skills/git:recreate-commits/scripts/recreate.sh"
 
-    grep -qF "If \`IN_STACK=true\` and neither \`--manual\` nor \`--authorize-history-rewrite\` was passed, stop before the reset" "$recreate"
-    grep -qF "When \`REQUIRE_UNSTACKED=true\` and \`--no-push\` was passed (the \`trackbed:pr:create\` delegation), skip this initial resolution and set \`IN_STACK=false\`" "$recreate"
-    grep -qF "Under \`REQUIRE_UNSTACKED=true\`, any local or server-side membership is state drift" "$recreate"
-    grep -qF "stop before the reset, even in auto mode or when \`--authorize-history-rewrite\` was passed" "$recreate"
-    grep -qF "Do not reinterpret an unstacked-only parent authorization as approval to rewrite or restack multiple branches" "$recreate"
-    grep -qF "The branch joined a local or server-side stack after initial validation; stop before rewriting history." "$helper"
-    grep -qF "Insert \`--require-unstacked\` immediately after \`verify-rewrite\` only when the parsed agent state has \`REQUIRE_UNSTACKED=true\`" "$recreate"
-    ! grep -qF "\${REQUIRE_UNSTACKED:-false}" "$recreate" || false
+    pin "If \`IN_STACK=true\` and neither \`--manual\` nor \`--authorize-history-rewrite\` was passed, stop before the reset" "$recreate"
+    pin "When \`REQUIRE_UNSTACKED=true\` and \`--no-push\` was passed (the \`trackbed:pr:create\` delegation), skip this initial resolution and set \`IN_STACK=false\`" "$recreate"
+    pin "Under \`REQUIRE_UNSTACKED=true\`, any local or server-side membership is state drift" "$recreate"
+    pin "stop before the reset, even in auto mode or when \`--authorize-history-rewrite\` was passed" "$recreate"
+    pin "Do not reinterpret an unstacked-only parent authorization as approval to rewrite or restack multiple branches" "$recreate"
+    pin "The branch joined a local or server-side stack after initial validation; stop before rewriting history." "$helper"
+    pin "Insert \`--require-unstacked\` immediately after \`verify-rewrite\` only when the parsed agent state has \`REQUIRE_UNSTACKED=true\`" "$recreate"
+    pin_absent "\${REQUIRE_UNSTACKED:-false}" "$recreate"
     latest_stack_line=$(grep -nF "recreate.sh\" verify-rewrite " "$recreate" | head -1 | cut -d: -f1)
     reset_line=$(grep -nF "git reset --hard \"\$RESET_POINT\"" "$recreate" | head -1 | cut -d: -f1)
     [ "$latest_stack_line" -lt "$reset_line" ]
-    grep -qF "stack-branch-names.sh" "$helper"
-    grep -qF "require the same number, order, and exact spelling of branches as in \`STACK_BRANCHES\`" "$recreate"
-    grep -qF "enumerate every branch in \`STACK_BRANCHES\`" "$recreate"
-    grep -qF "explicit confirmation authorizing both the reset and that restack" "$recreate"
-    grep -qF "explicit confirmation authorizing that whole-stack push" "$recreate"
-    grep -qF "A reset/restack confirmation does not also authorize publication" "$recreate"
-    grep -qF -- "--base-branch \"\$2\"" "$helper"
-    grep -qF "The current branch changed after base resolution; stop before rewriting history." "$helper"
-    grep -qF "verify-rewrite-state.sh" "$helper"
+    pin "stack-branch-names.sh" "$helper"
+    pin "require the same number, order, and exact spelling of branches as in \`STACK_BRANCHES\`" "$recreate"
+    pin "enumerate every branch in \`STACK_BRANCHES\`" "$recreate"
+    pin "explicit confirmation authorizing both the reset and that restack" "$recreate"
+    pin "explicit confirmation authorizing that whole-stack push" "$recreate"
+    pin "A reset/restack confirmation does not also authorize publication" "$recreate"
+    pin -- "--base-branch \"\$2\"" "$helper"
+    pin "The current branch changed after base resolution; stop before rewriting history." "$helper"
+    pin "verify-rewrite-state.sh" "$helper"
     publication="skills/pr:create/references/confirmation-and-creation.md"
-    grep -qF "Do not publish or create a default-base Pull Request from stale unstacked authorization." "$publication"
+    pin "Do not publish or create a default-base Pull Request from stale unstacked authorization." "$publication"
     authorization_line=$(grep -nF "Do not publish or create a default-base Pull Request from stale unstacked authorization." "$publication" | cut -d: -f1)
     first_guard_line=$(grep -nF "FINAL_STACK_RESOLVED=" "$publication" | head -1 | cut -d: -f1)
     [ "$authorization_line" -lt "$first_guard_line" ]
-    grep -qF "The current branch changed after push-target resolution; stop before pushing." "$helper"
-    grep -qF "without the captured ref-specific \`--force-with-lease\`" "$recreate"
-    grep -qF -- "--no-follow-tags" "$helper"
-    grep -qF -- "--force-with-lease=\"\$remote_ref:\$lease_oid\"" "$helper"
-    grep -qF -- "-- \"\$remote_url\" \"HEAD:\$remote_ref\"" "$helper"
-    ! grep -qF "push with \`git push --force-with-lease\`" "$recreate" || false
-    ! grep -qF "\`--auto\` alone is not authorization" "$recreate" || false
+    pin "The current branch changed after push-target resolution; stop before pushing." "$helper"
+    pin "without the captured ref-specific \`--force-with-lease\`" "$recreate"
+    pin -- "--no-follow-tags" "$helper"
+    pin -- "--force-with-lease=\"\$remote_ref:\$lease_oid\"" "$helper"
+    pin -- "-- \"\$remote_url\" \"HEAD:\$remote_ref\"" "$helper"
+    pin_absent "push with \`git push --force-with-lease\`" "$recreate"
+    pin_absent "\`--auto\` alone is not authorization" "$recreate"
 	'
 
   [ "$status" -eq 0 ]
@@ -164,17 +164,17 @@ file_mode() {
     cd "'"$BATS_TEST_DIRNAME"'/.."
     recreate="skills/git:recreate-commits/SKILL.md"
 
-    grep -qF "[--manual] [--coarse|--granular]" "$recreate"
-    grep -qF -- "\`--coarse\` — Force coarse decomposition: one commit per major grouping" "$recreate"
-    grep -qF "auto mode keeps authorizing them, and \`--manual\` keeps their confirmations" "$recreate"
-    grep -qF "does not authorize the history rewrite or publication by itself" "$recreate"
-    grep -qF "a positional token, or \`--coarse\` combined with \`--granular\`" "$recreate"
-    grep -qF "\`--coarse\` selects **Coarse** granularity unconditionally and skips the granularity question" "$recreate"
-    grep -qF "In auto mode, either fixed-granularity flag replaces automatic granularity selection and every other auto-mode behavior remains in effect" "$recreate"
-    grep -qF "For **coarse** granularity, stop here — each grouping becomes one commit" "$recreate"
-    grep -qF "Before resetting, unless \`--authorize-history-rewrite\` was passed or (auto mode is active and \`IN_STACK=false\`), obtain the applicable confirmation" "$recreate"
-    grep -qF "Before pushing, unless \`--authorize-history-rewrite\` was passed or (auto mode is active and \`IN_STACK=false\`), obtain the applicable publication confirmation" "$recreate"
-    grep -qF "[--manual] [--coarse\\|--granular]" ../README.md
+    pin "[--manual] [--coarse|--granular]" "$recreate"
+    pin -- "\`--coarse\` — Force coarse decomposition: one commit per major grouping" "$recreate"
+    pin "auto mode keeps authorizing them, and \`--manual\` keeps their confirmations" "$recreate"
+    pin "does not authorize the history rewrite or publication by itself" "$recreate"
+    pin "a positional token, or \`--coarse\` combined with \`--granular\`" "$recreate"
+    pin "\`--coarse\` selects **Coarse** granularity unconditionally and skips the granularity question" "$recreate"
+    pin "In auto mode, either fixed-granularity flag replaces automatic granularity selection and every other auto-mode behavior remains in effect" "$recreate"
+    pin "For **coarse** granularity, stop here — each grouping becomes one commit" "$recreate"
+    pin "Before resetting, unless \`--authorize-history-rewrite\` was passed or (auto mode is active and \`IN_STACK=false\`), obtain the applicable confirmation" "$recreate"
+    pin "Before pushing, unless \`--authorize-history-rewrite\` was passed or (auto mode is active and \`IN_STACK=false\`), obtain the applicable publication confirmation" "$recreate"
+    pin "[--manual] [--coarse\\|--granular]" ../README.md
 	  '
 
   [ "$status" -eq 0 ]
@@ -188,7 +188,7 @@ file_mode() {
     helper="skills/git:recreate-commits/scripts/recreate.sh"
 
     [ "$(grep -c "^## Single-Commit Fast Path$" "$recreate")" -eq 1 ]
-    grep -qF "If the Step 4 storyline is exactly one commit and no \`{branch_name}-clean\` branch is in use, follow \`## Single-Commit Fast Path\` instead of the reset and rebuild bullets below, then continue with Step 6." "$recreate"
+    pin "If the Step 4 storyline is exactly one commit and no \`{branch_name}-clean\` branch is in use, follow \`## Single-Commit Fast Path\` instead of the reset and rebuild bullets below, then continue with Step 6." "$recreate"
     heading_line=$(grep -n "^## Single-Commit Fast Path$" "$recreate" | cut -d: -f1)
     routing_line=$(grep -nF "follow \`## Single-Commit Fast Path\`" "$recreate" | cut -d: -f1)
     latest_stack_line=$(grep -nF "recreate.sh\" verify-rewrite " "$recreate" | head -1 | cut -d: -f1)
@@ -198,17 +198,17 @@ file_mode() {
     [ "$latest_stack_line" -lt "$heading_line" ]
 
     section=$(awk "/^## Single-Commit Fast Path\$/{found=1; next} found && /^## /{exit} found" "$recreate")
-    grep -qF "recreate.sh\" single-commit " <<<"$section"
-    grep -qF "git reset --soft \"\$reset_point\"" "$helper"
-    grep -qF "git rev-list --no-merges --count" "$helper"
-    grep -qF "HEAD moved after revalidation; stop before rewording." "$helper"
-    grep -qF "git diff \"\$ORIGINAL_TIP\" HEAD" <<<"$section"
-    grep -qF "git reset --hard \"\$BACKUP_REF\"" <<<"$section"
-    grep -qF "Never move or delete \`BACKUP_REF\`" <<<"$section"
-    grep -qF "never with a \`{branch_name}-clean\` branch" <<<"$section"
-    grep -qF "has already run before this point" <<<"$section"
-    ! grep -qF "git push" <<<"$section" || false
-    ! grep -qF "git reset --hard \"\$RESET_POINT\"" <<<"$section" || false
+    pin "recreate.sh\" single-commit " <<<"$section"
+    pin "git reset --soft \"\$reset_point\"" "$helper"
+    pin "git rev-list --no-merges --count" "$helper"
+    pin "HEAD moved after revalidation; stop before rewording." "$helper"
+    pin "git diff \"\$ORIGINAL_TIP\" HEAD" <<<"$section"
+    pin "git reset --hard \"\$BACKUP_REF\"" <<<"$section"
+    pin "Never move or delete \`BACKUP_REF\`" <<<"$section"
+    pin "never with a \`{branch_name}-clean\` branch" <<<"$section"
+    pin "has already run before this point" <<<"$section"
+    pin_absent "git push" <<<"$section"
+    pin_absent "git reset --hard \"\$RESET_POINT\"" <<<"$section"
 	'
 
   [ "$status" -eq 0 ]
@@ -836,25 +836,25 @@ file_mode() {
     test -x "skills/pr:create/scripts/validate-branch-name.sh"
     test -x "skills/pr:create/scripts/verify-clean-worktree.sh"
 
-    grep -qF "references/pre-validation-checks.md" "$create"
-    grep -qF "references/branch-and-platform-handling.md" "$create"
-    grep -qF "references/state-and-rollback.md" "$create"
-    grep -qF "references/abort-and-rollback.md" "$create"
-    grep -qF "references/confirmation-and-creation.md" "$create"
-    grep -qF "## Step 3.5: Reject an Existing Pull Request" "$create"
-    grep -qF "Step 3.5 in \`references/branch-and-platform-handling.md\`" "$create"
-    grep -qF "Steps 4.1–4.3 of \`references/pre-validation-checks.md\`" "$create"
-    grep -qF "Require the whole string to match \`[A-Za-z0-9][A-Za-z0-9._/-]*\`" "$branch"
-    grep -qF "errors are blockers, as are malformed responses" "$branch"
-    grep -qF "scripts/validate-branch-name.sh" "$branch"
-    grep -qF "capture it as pinned \`{base-ref}\`" "$branch"
-    grep -qF "pass \`{base-source-ref}\`, \`{base-ref}\`, and \`{base-branch}\` unchanged to both downstream skills" "$branch"
-    grep -qF "git status --porcelain --untracked-files=all" "$preflight"
-    grep -qF "git rev-list --count \"{base-ref}..HEAD\"" "$preflight"
-    grep -qF "scripts/verify-clean-worktree.sh" "$create"
-    grep -qF "scripts/verify-clean-worktree.sh" "$confirmation"
-    grep -qF "headRefOid" "$confirmation"
-    grep -qF "equal \`{publication-head}\` exactly" "$confirmation"
+    pin "references/pre-validation-checks.md" "$create"
+    pin "references/branch-and-platform-handling.md" "$create"
+    pin "references/state-and-rollback.md" "$create"
+    pin "references/abort-and-rollback.md" "$create"
+    pin "references/confirmation-and-creation.md" "$create"
+    pin "## Step 3.5: Reject an Existing Pull Request" "$create"
+    pin "Step 3.5 in \`references/branch-and-platform-handling.md\`" "$create"
+    pin "Steps 4.1–4.3 of \`references/pre-validation-checks.md\`" "$create"
+    pin "Require the whole string to match \`[A-Za-z0-9][A-Za-z0-9._/-]*\`" "$branch"
+    pin "errors are blockers, as are malformed responses" "$branch"
+    pin "scripts/validate-branch-name.sh" "$branch"
+    pin "capture it as pinned \`{base-ref}\`" "$branch"
+    pin "pass \`{base-source-ref}\`, \`{base-ref}\`, and \`{base-branch}\` unchanged to both downstream skills" "$branch"
+    pin "git status --porcelain --untracked-files=all" "$preflight"
+    pin "git rev-list --count \"{base-ref}..HEAD\"" "$preflight"
+    pin "scripts/verify-clean-worktree.sh" "$create"
+    pin "scripts/verify-clean-worktree.sh" "$confirmation"
+    pin "headRefOid" "$confirmation"
+    pin "equal \`{publication-head}\` exactly" "$confirmation"
 
     branch_validation_line=$(grep -nF "Apply the ref trust boundary above to \`{feature-branch}\`" "$branch" | cut -d: -f1)
     git_validation_line=$(grep -nF "git check-ref-format --branch \"{feature-branch}\"" "$branch" | cut -d: -f1)
@@ -862,9 +862,9 @@ file_mode() {
     [ "$branch_validation_line" -lt "$git_validation_line" ]
     [ "$git_validation_line" -lt "$existing_pr_query_line" ]
 
-    ! grep -qF "pr-title.XXXXXX.txt" "$confirmation" || false
-    ! grep -qF "pr-body.XXXXXX.md" "$confirmation" || false
-    ! grep -q -- "--body \"\$(cat <<" "$confirmation" || false
+    pin_absent "pr-title.XXXXXX.txt" "$confirmation"
+    pin_absent "pr-body.XXXXXX.md" "$confirmation"
+    pin_absent -G -- "--body \"\$(cat <<" "$confirmation"
   '
 
   assert_required_contracts_registered \
@@ -966,21 +966,21 @@ file_mode() {
 
     test -f "$state"
     test -f "$abort"
-    grep -q "^## Step 5: State Preservation" "$state"
-    grep -q "^## Step 9.0: Restore Excluded Uncommitted Changes" "$state"
-    ! grep -q "^## Step 10" "$state" || false
-    grep -qF "Step 10 (abort path) lives in \`abort-and-rollback.md\`; read it only when Step 10 runs" "$state"
-    grep -q "^## Step 10: Abort and Rollback" "$abort"
-    grep -qF "{rollback-origin-ref}" "$state"
-    grep -qF "{rollback-origin-oid}" "$state"
-    grep -qF "git ls-remote --heads origin \"{rollback-origin-ref}\"" "$state"
-    grep -qF "git ls-remote --heads origin \"{rollback-origin-ref}\"" "$abort"
-    grep -qF "continue only when it returns no matching ref" "$state"
-    grep -qF "Neither auto mode nor \`--authorize-history-rewrite\` may bypass this fresh-mode remote-absence requirement" "$state"
-    grep -qF "never force-push, delete, or recreate the remote ref during automatic rollback" "$abort"
-    grep -qF "Remote state: {unchanged at captured OID/absence | diverged" "$abort"
-    grep -qF "Remote restoration is claimed only when the read-only comparison reports \`unchanged\`" "$abort"
-    ! grep -qF "Your work has been restored to the pre-skill branch state." "$abort" || false
+    pin -G "^## Step 5: State Preservation" "$state"
+    pin -G "^## Step 9.0: Restore Excluded Uncommitted Changes" "$state"
+    pin_absent -G "^## Step 10" "$state"
+    pin "Step 10 (abort path) lives in \`abort-and-rollback.md\`; read it only when Step 10 runs" "$state"
+    pin -G "^## Step 10: Abort and Rollback" "$abort"
+    pin "{rollback-origin-ref}" "$state"
+    pin "{rollback-origin-oid}" "$state"
+    pin "git ls-remote --heads origin \"{rollback-origin-ref}\"" "$state"
+    pin "git ls-remote --heads origin \"{rollback-origin-ref}\"" "$abort"
+    pin "continue only when it returns no matching ref" "$state"
+    pin "Neither auto mode nor \`--authorize-history-rewrite\` may bypass this fresh-mode remote-absence requirement" "$state"
+    pin "never force-push, delete, or recreate the remote ref during automatic rollback" "$abort"
+    pin "Remote state: {unchanged at captured OID/absence | diverged" "$abort"
+    pin "Remote restoration is claimed only when the read-only comparison reports \`unchanged\`" "$abort"
+    pin_absent "Your work has been restored to the pre-skill branch state." "$abort"
   '
 
   assert_required_contracts_registered \
@@ -1144,12 +1144,12 @@ EOF
     create="skills/pr:create/SKILL.md"
     branch="skills/pr:create/references/branch-and-platform-handling.md"
 
-    grep -qE "^argument-hint: .*\[--rebase\]" "$create"
-    grep -qF -- "- \`--rebase\` (alias: \`--rebase-first\`) -> set \`REBASE_FIRST=true\`" "$create"
-    grep -qF "When \`REBASE_FIRST=true\`" "$create"
-    grep -qF "apply the protected/workbench/production branch guard" "$create"
-    grep -qF "Before classifying \`{entry-branch}\` as a feature" "$branch"
-    grep -qF "Do not publish a Pull Request from a production branch" "$branch"
+    pin -E "^argument-hint: .*\[--rebase\]" "$create"
+    pin -- "- \`--rebase\` (alias: \`--rebase-first\`) -> set \`REBASE_FIRST=true\`" "$create"
+    pin "When \`REBASE_FIRST=true\`" "$create"
+    pin "apply the protected/workbench/production branch guard" "$create"
+    pin "Before classifying \`{entry-branch}\` as a feature" "$branch"
+    pin "Do not publish a Pull Request from a production branch" "$branch"
   '
   [ "$status" -eq 0 ]
 }
@@ -1167,18 +1167,18 @@ EOF
     helper_line=$(grep -n "^## Preflight Helper$" "$create" | cut -d: -f1)
     step_one_line=$(grep -n "^## Step 1: Pre-Validation$" "$create" | cut -d: -f1)
     [ "$helper_line" -lt "$step_one_line" ]
-    grep -qF "python3 \"\${CLAUDE_PLUGIN_ROOT}/skills/pr:create/scripts/pr-create-preflight.py\"" "$create"
-    grep -qF "parse it as JSON and never \`eval\` or source it" "$create"
-    grep -qF "rerun the helper with the same flags plus \`--feature-branch \"{validated-candidate}\"\`" "$create"
-    grep -qF "starting at \"If they differ, freeze the one effective push endpoint\"" "$create"
-    grep -qF "If they differ, freeze the one effective push endpoint" "$branch"
-    grep -qF "Use the matching step reference for error and recovery guidance." "$create"
-    grep -qF "rerun the helper to capture the rebased entry state" "$create"
-    grep -qF "apply any protected, workbench, or production branch named in repository instructions" "$create"
-    grep -qF "scripts/pr-create-preflight.py\` performs the repository and change detection checks" "$prevalidation"
-    grep -qF "scripts/pr-create-preflight.py\` performs entry capture" "$branch"
-    ! grep -qF ".git/rebase-merge" "$prevalidation" || exit 1
-    ! grep -qF ".git/MERGE_HEAD" "$prevalidation" || exit 1
+    pin "python3 \"\${CLAUDE_PLUGIN_ROOT}/skills/pr:create/scripts/pr-create-preflight.py\"" "$create"
+    pin "parse it as JSON and never \`eval\` or source it" "$create"
+    pin "rerun the helper with the same flags plus \`--feature-branch \"{validated-candidate}\"\`" "$create"
+    pin "starting at \"If they differ, freeze the one effective push endpoint\"" "$create"
+    pin "If they differ, freeze the one effective push endpoint" "$branch"
+    pin "Use the matching step reference for error and recovery guidance." "$create"
+    pin "rerun the helper to capture the rebased entry state" "$create"
+    pin "apply any protected, workbench, or production branch named in repository instructions" "$create"
+    pin "scripts/pr-create-preflight.py\` performs the repository and change detection checks" "$prevalidation"
+    pin "scripts/pr-create-preflight.py\` performs entry capture" "$branch"
+    pin_absent ".git/rebase-merge" "$prevalidation" || exit 1
+    pin_absent ".git/MERGE_HEAD" "$prevalidation" || exit 1
   '
 
   assert_required_contracts_registered pr-create-preflight-helper
@@ -1194,8 +1194,8 @@ EOF
     recreate="skills/git:recreate-commits/SKILL.md"
     publication="skills/pr:create/references/confirmation-and-creation.md"
 
-    ! grep -qF "STACK_RESOLVED=\$(" "$create" || exit 1
-    grep -qF "The helper resolves stack membership for the current feature branch" "$create"
+    pin_absent "STACK_RESOLVED=\$(" "$create" || exit 1
+    pin "The helper resolves stack membership for the current feature branch" "$create"
 
     skip_line=$(grep -nF "skip this initial resolution" "$recreate" | cut -d: -f1)
     initial_line=$(grep -nF "recreate.sh\" stack" "$recreate" | head -1 | cut -d: -f1)
@@ -1205,10 +1205,10 @@ EOF
     [ "$skip_line" -lt "$initial_line" ]
     [ "$latest_line" -lt "$drift_line" ]
     [ "$drift_line" -lt "$reset_line" ]
-    grep -qF "stop before the reset, even in auto mode or when \`--authorize-history-rewrite\` was passed" "$recreate"
+    pin "stop before the reset, even in auto mode or when \`--authorize-history-rewrite\` was passed" "$recreate"
 
-    ! grep -qF "LATEST_STACK_RESOLVED" "$publication" || exit 1
-    ! grep -qF "STACK_REVALIDATION_FAILED" "$publication" || exit 1
+    pin_absent "LATEST_STACK_RESOLVED" "$publication" || exit 1
+    pin_absent "STACK_REVALIDATION_FAILED" "$publication" || exit 1
     [ "$(grep -cF "FINAL_STACK_RESOLVED=" "$publication")" -eq 3 ]
   '
 
@@ -1221,12 +1221,12 @@ EOF
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill_dir="skills/pr:create"
 
-    ! grep -rqF "Step 10 from \`state-and-rollback.md\`" "$skill_dir" || exit 1
-    ! grep -rqF "Step 10 in \`references/state-and-rollback.md\`" "$skill_dir" || exit 1
-    ! grep -rqF "Step 10 from \`references/state-and-rollback.md\`" "$skill_dir" || exit 1
+    pin_absent -r "Step 10 from \`state-and-rollback.md\`" "$skill_dir" || exit 1
+    pin_absent -r "Step 10 in \`references/state-and-rollback.md\`" "$skill_dir" || exit 1
+    pin_absent -r "Step 10 from \`references/state-and-rollback.md\`" "$skill_dir" || exit 1
     [ "$(grep -cF "abort-and-rollback.md" "$skill_dir/references/confirmation-and-creation.md")" -eq 3 ]
     section=$(awk "/^## Step 10: Abort and Rollback Handling\$/{found=1; next} found && /^## /{exit} found" "$skill_dir/SKILL.md")
-    grep -qF "Read \`references/abort-and-rollback.md\` and execute its Step 10" <<<"$section"
+    pin "Read \`references/abort-and-rollback.md\` and execute its Step 10" <<<"$section"
     [ "$(grep -c "^### 10\.[0-4] " "$skill_dir/references/abort-and-rollback.md")" -eq 5 ]
   '
 
@@ -1243,25 +1243,25 @@ EOF
     confirm_line=$(grep -n "^### 6.1 Confirm Commit Restructuring Approach$" "$create" | cut -d: -f1)
     [ "$keep_line" -lt "$confirm_line" ]
     section=$(awk "/^### 6.0 Keep Well-Formed Commits\$/{found=1; next} found && /^### /{exit} found" "$create")
-    grep -qF -- "- \`FRESH_REMOTE_MODE=true\`." <<<"$section"
-    grep -qF "\`{uncommitted-disposition}\` is \`none\` or \`excluded-and-stashed\`" <<<"$section"
-    grep -qF "did not include the literal \`--require-generated-description\` flag" <<<"$section"
-    grep -qF "none carries a flag (\`merge\`, \`autosquash\`, \`placeholder\`, or \`ai-attribution\`)" <<<"$section"
-    grep -qF "\${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md" <<<"$section"
-    grep -qF "If the rule selects \`auto\`, bind \`{branch-roles-report}\` to \`\${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh\` and pass it as the first Bash argument." <<<"$section"
-    grep -qF "\"Fix lint\", \"Address review feedback\", or \"Fix typo\"" <<<"$section"
-    grep -qF "History: kept {N} existing commits; no rewrite" <<<"$section"
-    grep -qF "**Keep existing commits (recommended)**" "$create"
-    grep -qF "When Step 6.0 qualified:" "$create"
-    grep -qF "label: \"Keep existing commits (recommended)\"" "$create"
-    grep -qF "label: \"Narrative\"" "$create"
-    grep -qF "Otherwise:" "$create"
-    grep -qF "keep unpublished fresh-branch commits that pass Step 6.0" "$create"
+    pin -- "- \`FRESH_REMOTE_MODE=true\`." <<<"$section"
+    pin "\`{uncommitted-disposition}\` is \`none\` or \`excluded-and-stashed\`" <<<"$section"
+    pin "did not include the literal \`--require-generated-description\` flag" <<<"$section"
+    pin "none carries a flag (\`merge\`, \`autosquash\`, \`placeholder\`, or \`ai-attribution\`)" <<<"$section"
+    pin "\${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md" <<<"$section"
+    pin "If the rule selects \`auto\`, bind \`{branch-roles-report}\` to \`\${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh\` and pass it as the first Bash argument." <<<"$section"
+    pin "\"Fix lint\", \"Address review feedback\", or \"Fix typo\"" <<<"$section"
+    pin "History: kept {N} existing commits; no rewrite" <<<"$section"
+    pin "**Keep existing commits (recommended)**" "$create"
+    pin "When Step 6.0 qualified:" "$create"
+    pin "label: \"Keep existing commits (recommended)\"" "$create"
+    pin "label: \"Narrative\"" "$create"
+    pin "Otherwise:" "$create"
+    pin "keep unpublished fresh-branch commits that pass Step 6.0" "$create"
     grep -qF "trackbed:pr:create --base {base-branch} --require-generated-description" \
       "skills/code:plan-to-pr/references/shipping-contract.md"
     grep -qF "trackbed:pr:create --linear-issue {issue-id} --require-generated-description" \
       "skills/linear:issue-to-pr/references/shipping-contract.md"
-    grep -qF "keeps unpublished commits that already follow the repository'\''s commit conventions" docs/shipping.md
+    pin "keeps unpublished commits that already follow the repository'\''s commit conventions" docs/shipping.md
   '
 
   [ "$status" -eq 0 ]

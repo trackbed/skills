@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 @test "skill review eval runner emits parseable aggregate JSON" {
   run bash -c '
     set -euo pipefail
@@ -181,7 +183,7 @@ SH
     cd "$test_repo"
     env -u BASE_REF -u SKILLSPECTOR_BASE make --no-print-directory -j4 skillopt-candidate-check
 
-    ! grep -q "^overlap:" "$GATE_LOG" || false
+    pin_absent -G "^overlap:" "$GATE_LOG"
     grep -F "start:python3 scripts/lint-skill-contracts.py" "$GATE_LOG"
     grep -F "start:run-skillspector.sh --changed --base origin/main --format json --fail-on high" "$GATE_LOG"
     grep -F "start:node --test tests/node/*.test.js" "$GATE_LOG"
@@ -238,7 +240,7 @@ SH
     cd "$test_repo"
     make --no-print-directory -j4 test-node test-python
 
-    grep -q "^overlap:" "$GATE_LOG"
+    pin -G "^overlap:" "$GATE_LOG"
   '
 
   [ "$status" -eq 0 ]

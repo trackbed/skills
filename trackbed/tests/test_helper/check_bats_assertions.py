@@ -1,10 +1,14 @@
-"""Check failure guards in Bats sources and cap raw pins in guidance suites.
+"""Check failure guards in Bats sources and cap raw and wording pins in guidance suites.
 
 This deliberately checks line-oriented assertions, including embedded shell
 snippets. It is not a general shell parser. Heredoc fixture bodies are excluded;
 control-flow conditions and explicit failure guards are allowed. Guards follow
 the suite convention: false, return 1, exit 1, or a block containing only echo/printf diagnostics
 before an unconditional return 1 or exit 1.
+
+A raw pin is a direct `grep -q`. A wording pin is any literal check of a phrase that is a sentence, not a
+machine-read token such as a flag, a path, or a frontmatter field. Rewording an instruction breaks it, so new
+behavior checks use `assert_concepts`. Both counts may only fall; `--lower-baselines` records a lower count.
 """
 
 from __future__ import annotations
@@ -20,7 +24,14 @@ BASH_SNIPPET = re.compile(r"^\s*(?:run\s+)?bash\s+-[a-zA-Z]*c\s+['\"]\s*$")
 ASSERTION = re.compile(r"^(?:!|\[\[)(?:\s|$)")
 FAILURE = re.compile(r"(?:false|(?:return|exit)\s+1)\s*;?\s*$")
 RAW_PIN = re.compile(r"(?:^|[;|&])[ \t]*(?:(?:if|elif|then|run|!)[ \t]+)*grep[ \t]+-qF?(?=\s|$)", re.MULTILINE)
+QUOTED = r"""(?:"(?:'"'"'|\\.|[^"\\])*"|'[^']*')"""
+LITERAL_PIN = re.compile(
+    rf"\b(?:pin(?:\s+-\S+)*|grep\s+-\w*q\w*(?:\s+--)?|assert_required_text\s+(?:{QUOTED}|\S+))\s+(?P<phrase>{QUOTED})"
+)
+MACHINE_TOKEN = re.compile(r"\\?`[^`]*`|\{[^}]*\}|<[^>]*>|\S*[/_=:.$*\[\]\\-]\S*\w\S*")
+SENTENCE_WORDS = 5
 GUIDANCE_BASELINE = Path(__file__).with_name("guidance-grep-baseline.json")
+WORDING_BASELINE = Path(__file__).with_name("guidance-wording-baseline.json")
 
 
 def unquoted_code(text: str, quote: str = "") -> tuple[str, str]:
@@ -81,6 +92,17 @@ def count_raw_pins(text: str) -> int:
     return len(RAW_PIN.findall(code.replace("\\\n", "")))
 
 
+def is_wording(phrase: str) -> bool:
+    """Tell a sentence from a machine-read token by the ordinary words left after removing tokens."""
+    return len(re.findall(r"\b[a-z]{2,}\b", MACHINE_TOKEN.sub(" ", phrase))) >= SENTENCE_WORDS
+
+
+def count_wording_pins(text: str) -> int:
+    """Count literal checks whose phrase is a sentence."""
+    lines = (line for _, line, _ in source_lines(text.replace("\\\n", " ")) if not line.lstrip().startswith("#"))
+    return sum(is_wording(match["phrase"][1:-1]) for line in lines for match in LITERAL_PIN.finditer(line))
+
+
 def unsafe_assertions(text: str) -> list[tuple[int, int]]:
     """Return one-based start/end lines needing an explicit failure guard."""
     findings = []
@@ -127,9 +149,31 @@ def unsafe_assertions(text: str) -> list[tuple[int, int]]:
     return findings
 
 
+RATCHETS = (
+    (GUIDANCE_BASELINE, count_raw_pins, "raw grep pins", "Use guidance assertion helpers."),
+    (WORDING_BASELINE, count_wording_pins, "wording pins", "Check behavior with assert_concepts."),
+)
+
+
+def lower_baselines() -> int:
+    """Record each suite's current counts where they fell. A count that rose keeps its ceiling."""
+    for baseline_path, count, _, _ in RATCHETS:
+        baseline = json.loads(baseline_path.read_text())
+        lowered = {}
+        for name, limit in baseline.items():
+            suite = Path(__file__).parents[1] / name
+            ceiling = min(limit, count(suite.read_text())) if suite.is_file() else 0
+            if ceiling:
+                lowered[name] = ceiling
+        baseline_path.write_text(json.dumps(lowered, indent=2, sort_keys=True) + "\n")
+    return 0
+
+
 def main(paths: list[str]) -> int:
+    if paths == ["--lower-baselines"]:
+        return lower_baselines()
     files = [Path(path) for path in paths] if paths else sorted(Path(__file__).parents[1].glob("*.bats"))
-    baseline = json.loads(GUIDANCE_BASELINE.read_text())
+    ratchets = [(json.loads(path.read_text()), count, label, advice) for path, count, label, advice in RATCHETS]
     failed = False
     for path in files:
         text = path.read_text()
@@ -137,11 +181,12 @@ def main(paths: list[str]) -> int:
             print(f"{path}:{start}: assertion needs an explicit failure guard (|| false)")
             failed = True
         if path.name.endswith("-guidance.bats"):
-            actual = count_raw_pins(text)
-            limit = baseline.get(path.name, 0)
-            if actual > limit:
-                print(f"{path}: {actual} raw grep pins exceed baseline {limit}. Use guidance assertion helpers.")
-                failed = True
+            for baseline, count, label, advice in ratchets:
+                actual = count(text)
+                limit = baseline.get(path.name, 0)
+                if actual > limit:
+                    print(f"{path}: {actual} {label} exceed baseline {limit}. {advice}")
+                    failed = True
     return int(failed)
 
 

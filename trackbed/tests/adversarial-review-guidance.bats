@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
   PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
   SKILL="$PLUGIN_ROOT/skills/pr:adversarial-review/SKILL.md"
@@ -186,14 +188,14 @@ PY
     for caller in skills/code:plan-to-pr/SKILL.md skills/code:plan-to-pr/references/shipping-contract.md; do
       if grep -qF -- "--adversarial-review" "$caller"; then echo "$caller forwards --adversarial-review"; exit 1; fi
     done
-    grep -qF -- "[--depth {depth}] [--adversarial-review] [--isolated] --requirements {issue-requirements}" skills/linear:issue-to-pr/SKILL.md
-    grep -qF "Append \`--adversarial-review\` only when \`ADVERSARIAL_REVIEW=true\`" skills/linear:issue-to-pr/SKILL.md
-    grep -qF "Nothing stored turns it on" skills/linear:issue-to-pr/references/cross-provider-review.md
-    grep -qF "Never add the flag on your own initiative" skills/linear:issue-to-pr/references/cross-provider-review.md
-    grep -qF "also require \`trackbed:pr:adversarial-review\`" skills/linear:issue-to-pr/references/delegated-skills.md
-    grep -qF "### Hand-off repair exceptions" docs/decisions/2026-08-29-model-invocable-orchestration-children.md
-    grep -qF "is model-invocable only as Gate 5 of \`trackbed:pr:review-convergence\`" docs/decisions/2026-08-29-model-invocable-orchestration-children.md
-    grep -qF "\`trackbed:code:plan-to-pr\` never forwards the flag" docs/decisions/2026-08-29-model-invocable-orchestration-children.md
+    pin -- "[--depth {depth}] [--adversarial-review] [--isolated] --requirements {issue-requirements}" skills/linear:issue-to-pr/SKILL.md
+    pin "Append \`--adversarial-review\` only when \`ADVERSARIAL_REVIEW=true\`" skills/linear:issue-to-pr/SKILL.md
+    pin "Nothing stored turns it on" skills/linear:issue-to-pr/references/cross-provider-review.md
+    pin "Never add the flag on your own initiative" skills/linear:issue-to-pr/references/cross-provider-review.md
+    pin "also require \`trackbed:pr:adversarial-review\`" skills/linear:issue-to-pr/references/delegated-skills.md
+    pin "### Hand-off repair exceptions" docs/decisions/2026-08-29-model-invocable-orchestration-children.md
+    pin "is model-invocable only as Gate 5 of \`trackbed:pr:review-convergence\`" docs/decisions/2026-08-29-model-invocable-orchestration-children.md
+    pin "\`trackbed:code:plan-to-pr\` never forwards the flag" docs/decisions/2026-08-29-model-invocable-orchestration-children.md
   '
 
   [ "$status" -eq 0 ] || {

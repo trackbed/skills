@@ -629,31 +629,31 @@ EOF
 
     test -f "$rubric"
     test ! -e "skills/text:clarify/references/plain-language-rubric.md"
-    grep -qF "Read \`\${CLAUDE_PLUGIN_ROOT}/$rubric\` and \`references/readability-pass.md\`" "$skill/SKILL.md"
-    grep -qF "\${CLAUDE_PLUGIN_ROOT}/$rubric" "skills/text:clarify/SKILL.md"
+    pin "Read \`\${CLAUDE_PLUGIN_ROOT}/$rubric\` and \`references/readability-pass.md\`" "$skill/SKILL.md"
+    pin "\${CLAUDE_PLUGIN_ROOT}/$rubric" "skills/text:clarify/SKILL.md"
     for source_id in fofr-govuk-style-skill govuk-identify-user-needs govuk-clear-language govuk-a-to-z-style-guide; do
-      grep -qF "id: $source_id" "$skill/references/sources.yaml"
+      pin "id: $source_id" "$skill/references/sources.yaml"
     done
 
     test -f "$pass"
     test -f "$prompt"
-    grep -qF "fork_turns=\"none\"" "$pass"
-    grep -qF "Never simulate the cold read in your own context" "$pass"
-    grep -qF "Cold read: skipped" "$pass"
-    grep -qF "Keep-list audit" "$pass"
-    grep -qF "{pr-title}" "$prompt"
-    grep -qF "{pr-body}" "$prompt"
-    grep -qF "STILL NEED TO KNOW" "$prompt"
+    pin "fork_turns=\"none\"" "$pass"
+    pin "Never simulate the cold read in your own context" "$pass"
+    pin "Cold read: skipped" "$pass"
+    pin "Keep-list audit" "$pass"
+    pin "{pr-title}" "$prompt"
+    pin "{pr-body}" "$prompt"
+    pin "STILL NEED TO KNOW" "$prompt"
     if grep -nF "git diff" "$prompt"; then exit 1; fi
-    grep -qF "NEVER** delete the only statement of a keep-list item" "$practices"
-    grep -qF "WRONG: Over-Trimmed Description" "$skill/references/anti-patterns.md"
+    pin "NEVER** delete the only statement of a keep-list item" "$practices"
+    pin "WRONG: Over-Trimmed Description" "$skill/references/anti-patterns.md"
 
-    grep -qF "Keep the list to about eight bullets" "$templates"
-    grep -qF "Most test plans need two to six scenarios" "$templates"
-    grep -qF "or \`## Changes\` has more than about eight bullets, or the Test plan more than about six scenarios" "$checklist"
-    grep -qF "A body past about 900 words is rarely read in full" "$practices"
-    grep -qF "WRONG: Every Small Change Listed" "$skill/references/anti-patterns.md"
-    grep -qF "## Example 4: Batch of Small Changes" "$examples"
+    pin "Keep the list to about eight bullets" "$templates"
+    pin "Most test plans need two to six scenarios" "$templates"
+    pin "or \`## Changes\` has more than about eight bullets, or the Test plan more than about six scenarios" "$checklist"
+    pin "A body past about 900 words is rarely read in full" "$practices"
+    pin "WRONG: Every Small Change Listed" "$skill/references/anti-patterns.md"
+    pin "## Example 4: Batch of Small Changes" "$examples"
 
     pass_line=$(grep -nF "### Phase 3.5: Readability Pass" "$skill/SKILL.md" | cut -d: -f1)
     rubric_line=$(grep -nF "\${CLAUDE_PLUGIN_ROOT}/$rubric" "$skill/SKILL.md" | cut -d: -f1)
@@ -692,25 +692,25 @@ EOF
     part2_line=$(grep -nxF "## Part 2: Cold Read" "$pass" | cut -d: -f1)
     [ "$part1_line" -lt "$skip_line" ]
     [ "$skip_line" -lt "$part2_line" ]
-    grep -qF "at most 3 changed files and at most 150 changed lines (insertions plus deletions)" "$pass"
-    grep -qF "The draft has no \`## Breaking changes\` or \`## Rollout\` section." "$pass"
-    grep -qF "no database migration, no feature-flag default change, and no change to a versioned artifact surface or durable public contract" "$pass"
-    grep -qF "No blocking \`MISSING REQUIREMENT:\` marker was emitted." "$pass"
-    grep -qF "If any condition fails, run Part 2." "$pass"
-    grep -qF "Cold read: skipped (small diff: 2 files, 40 lines)" "$pass"
-    grep -qF "Also skip when the host can'"'"'t launch an agent without the conversation history" "$pass"
-    grep -qF "A non-interactive run is not a reason to skip: auto mode, \`--no-update\`, delegation from another skill, and headless sessions" "$pass"
-    grep -qF "\`NON_INTERACTIVE=true\` is not a skip reason." "$skill/SKILL.md"
-    grep -qF "Running non-interactively is not by itself a reason to skip." "$checklist"
+    pin "at most 3 changed files and at most 150 changed lines (insertions plus deletions)" "$pass"
+    pin "The draft has no \`## Breaking changes\` or \`## Rollout\` section." "$pass"
+    pin "no database migration, no feature-flag default change, and no change to a versioned artifact surface or durable public contract" "$pass"
+    pin "No blocking \`MISSING REQUIREMENT:\` marker was emitted." "$pass"
+    pin "If any condition fails, run Part 2." "$pass"
+    pin "Cold read: skipped (small diff: 2 files, 40 lines)" "$pass"
+    pin "Also skip when the host can'"'"'t launch an agent without the conversation history" "$pass"
+    pin "A non-interactive run is not a reason to skip: auto mode, \`--no-update\`, delegation from another skill, and headless sessions" "$pass"
+    pin "\`NON_INTERACTIVE=true\` is not a skip reason." "$skill/SKILL.md"
+    pin "Running non-interactively is not by itself a reason to skip." "$checklist"
 
-    grep -qF "Every run, whether the cold read ran or was skipped, puts $contract" "$pass"
-    grep -qF "Cold read: no changes" "$pass"
-    grep -qF "at most three open questions" "$pass"
-    grep -qF "record $contract for the run output" "$skill/SKILL.md"
-    grep -qF "carries $contract" "$skill/SKILL.md"
-    grep -qF "has $contract" "$checklist"
+    pin "Every run, whether the cold read ran or was skipped, puts $contract" "$pass"
+    pin "Cold read: no changes" "$pass"
+    pin "at most three open questions" "$pass"
+    pin "record $contract for the run output" "$skill/SKILL.md"
+    pin "carries $contract" "$skill/SKILL.md"
+    pin "has $contract" "$checklist"
 
-    grep -qF "check the draft against every section of \`references/verification-checklist.md\` except Output routing and Cold read" "$pass"
+    pin "check the draft against every section of \`references/verification-checklist.md\` except Output routing and Cold read" "$pass"
     if grep -nE "^[1-9]\\. \\*\\*" "$pass"; then exit 1; fi
     [ "$(grep -cE "^[1-9]\\. \\*\\*" "$checklist")" -eq 9 ]
     previous=0
@@ -728,19 +728,19 @@ EOF
       [ "$line" -gt "$previous" ]
       previous=$line
     done
-    if grep -qxF "## Readability pass" "$checklist"; then exit 1; fi
-    if grep -qF "Removed repeated phrasing or duplicated facts" "$checklist"; then exit 1; fi
+    pin_absent -x "## Readability pass" "$checklist" || exit 1
+    pin_absent "Removed repeated phrasing or duplicated facts" "$checklist" || exit 1
 
-    grep -qF "**Regenerate:** The Summary says what changes in plain words, with concrete nouns" "$checklist"
-    grep -qF "**Regenerate:** A migration, feature-flag default change, or breaking change in the diff appears" "$checklist"
-    grep -qF "**Regenerate:** The GitHub UI Duplication Guard from Phase 3.1.5 was applied" "$checklist"
-    grep -qF "\"Changes by Area\" section" "$checklist"
-    grep -qF "**Regenerate:** No references to spec files" "$checklist"
-    grep -qF "**Regenerate:** No AI-attribution badges" "$checklist"
+    pin "**Regenerate:** The Summary says what changes in plain words, with concrete nouns" "$checklist"
+    pin "**Regenerate:** A migration, feature-flag default change, or breaking change in the diff appears" "$checklist"
+    pin "**Regenerate:** The GitHub UI Duplication Guard from Phase 3.1.5 was applied" "$checklist"
+    pin "\"Changes by Area\" section" "$checklist"
+    pin "**Regenerate:** No references to spec files" "$checklist"
+    pin "**Regenerate:** No AI-attribution badges" "$checklist"
     [ "$(grep -cF "Not applicable" "$checklist")" -eq 1 ]
 
-    grep -qF "the Readability items in \`references/verification-checklist.md\`, using the fixed reader contract in Part 1 of \`references/readability-pass.md\`" "$skill/references/check-mode.md"
-    grep -qF "Readability item 2 of \`references/verification-checklist.md\`" "$pass"
+    pin "the Readability items in \`references/verification-checklist.md\`, using the fixed reader contract in Part 1 of \`references/readability-pass.md\`" "$skill/references/check-mode.md"
+    pin "Readability item 2 of \`references/verification-checklist.md\`" "$pass"
   '
 
   [ "$status" -eq 0 ] || {
@@ -761,39 +761,39 @@ EOF
     check="$skill/references/check-mode.md"
     sources="$skill/references/sources.yaml"
 
-    grep -qF "**ALWAYS** name each new runtime dependency in \`## Review notes\`" "$practices"
-    grep -qF "2. **New runtime dependencies**: each package, service, or other system the change needs at run time" "$templates"
-    grep -qF "**ALWAYS** list each new runtime dependency the diff adds" "$gathering"
-    grep -qF "Each new runtime dependency in the diff is named in \`## Review notes\`." "$checklist"
-    grep -qF "| Undisclosed new endpoint, runtime dependency, feature flag, or removed code path | Important | Yes |" "$check"
-    grep -qF "risks first, then new runtime dependencies, then scope boundaries" "$practices"
+    pin "**ALWAYS** name each new runtime dependency in \`## Review notes\`" "$practices"
+    pin "2. **New runtime dependencies**: each package, service, or other system the change needs at run time" "$templates"
+    pin "**ALWAYS** list each new runtime dependency the diff adds" "$gathering"
+    pin "Each new runtime dependency in the diff is named in \`## Review notes\`." "$checklist"
+    pin "| Undisclosed new endpoint, runtime dependency, feature flag, or removed code path | Important | Yes |" "$check"
+    pin "risks first, then new runtime dependencies, then scope boundaries" "$practices"
 
-    grep -qF "**ALWAYS** ask whether reverting the PR would fully undo it." "$gathering"
-    grep -qF "\`## Rollout\` says what a revert leaves behind" "$gathering"
-    grep -qF "; or when a revert would not fully undo the change." "$templates"
-    grep -qF "When a revert would not fully undo the change, say what it leaves behind" "$templates"
-    grep -qF "When reverting the PR would not fully undo it, \`## Rollout\` says what a revert leaves behind." "$checklist"
-    grep -qF "| The diff has a one-way effect a revert would not undo (see \`references/context-gathering.md\` §2.4 step 5)" "$check"
-    grep -qF "the template section that holds rollout or risk content | Important | Yes |" "$check"
-    grep -qF "separating runtime dependencies from ones used only to develop, build, or test" "$check"
-    grep -qF "one-way effects a revert would not undo, as listed in \`references/context-gathering.md\` §2.4 step 5" "$check"
-    grep -qF "or the change adds a runtime dependency. Order the bullets:" "$templates"
-    grep -qF "**ALWAYS** say in \`## Rollout\` what a revert leaves behind when reverting the PR would not fully undo it" "$practices"
+    pin "**ALWAYS** ask whether reverting the PR would fully undo it." "$gathering"
+    pin "\`## Rollout\` says what a revert leaves behind" "$gathering"
+    pin "; or when a revert would not fully undo the change." "$templates"
+    pin "When a revert would not fully undo the change, say what it leaves behind" "$templates"
+    pin "When reverting the PR would not fully undo it, \`## Rollout\` says what a revert leaves behind." "$checklist"
+    pin "| The diff has a one-way effect a revert would not undo (see \`references/context-gathering.md\` §2.4 step 5)" "$check"
+    pin "the template section that holds rollout or risk content | Important | Yes |" "$check"
+    pin "separating runtime dependencies from ones used only to develop, build, or test" "$check"
+    pin "one-way effects a revert would not undo, as listed in \`references/context-gathering.md\` §2.4 step 5" "$check"
+    pin "or the change adds a runtime dependency. Order the bullets:" "$templates"
+    pin "**ALWAYS** say in \`## Rollout\` what a revert leaves behind when reverting the PR would not fully undo it" "$practices"
 
-    grep -qF "3. **Deprecation period**: whether the old behavior keeps working for a while after the change ships, and until when" "$templates"
-    grep -qF "There is no deprecation period:" "$templates"
-    grep -qF "When the body has \`## Breaking changes\`, it says whether the old behavior keeps working through a deprecation period, and until when." "$checklist"
-    grep -qF "\`## Rollout\` only when deploying takes more than a merge or a revert would not fully undo the change" "$checklist"
-    grep -qF "There is no deprecation period:" "$skill/references/pr-examples.md"
+    pin "3. **Deprecation period**: whether the old behavior keeps working for a while after the change ships, and until when" "$templates"
+    pin "There is no deprecation period:" "$templates"
+    pin "When the body has \`## Breaking changes\`, it says whether the old behavior keeps working through a deprecation period, and until when." "$checklist"
+    pin "\`## Rollout\` only when deploying takes more than a merge or a revert would not fully undo the change" "$checklist"
+    pin "There is no deprecation period:" "$skill/references/pr-examples.md"
 
     if grep -nF "blank screen" "$templates"; then exit 1; fi
 
-    grep -qF "url: https://code.claude.com/docs/en/skills.md" "$sources"
+    pin "url: https://code.claude.com/docs/en/skills.md" "$sources"
     for source_id in github-about-templates-docs mattpocock-pr-skill addy-git-workflow-versioning egm-codex-integration; do
-      grep -qF "id: $source_id" "$sources"
+      pin "id: $source_id" "$sources"
     done
-    grep -qF "Release & Versioning section, added at upstream commit 1ffce563cf8a77c474f09b194ca93004a6f4a2b8" "$sources"
-    grep -qF "elephant-goldfish-model/4ac6b173c15704339bcd654f22a16b4c30120385/docs/codex.md" "$sources"
+    pin "Release & Versioning section, added at upstream commit 1ffce563cf8a77c474f09b194ca93004a6f4a2b8" "$sources"
+    pin "elephant-goldfish-model/4ac6b173c15704339bcd654f22a16b4c30120385/docs/codex.md" "$sources"
   '
 
   [ "$status" -eq 0 ] || {
@@ -814,13 +814,13 @@ EOF
     cd "'"$BATS_TEST_DIRNAME"'/.."
     base_ref="skills/pr:generate-description/references/base-branch-resolution.md"
 
-    grep -qF "Synced base/diff scope contract" "$base_ref"
-    grep -qF "shared resolve-base.sh script" "$base_ref"
-    grep -qF "BASE_REF" "$base_ref"
-    grep -qF "BASE_BRANCH" "$base_ref"
-    grep -qF "MERGE_BASE" "$base_ref"
-    if grep -qF "git symbolic-ref refs/remotes/origin/HEAD" "$base_ref"; then exit 1; fi
-    if grep -qF "gh pr view --json baseRefName" "$base_ref"; then exit 1; fi
+    pin "Synced base/diff scope contract" "$base_ref"
+    pin "shared resolve-base.sh script" "$base_ref"
+    pin "BASE_REF" "$base_ref"
+    pin "BASE_BRANCH" "$base_ref"
+    pin "MERGE_BASE" "$base_ref"
+    pin_absent "git symbolic-ref refs/remotes/origin/HEAD" "$base_ref" || exit 1
+    pin_absent "gh pr view --json baseRefName" "$base_ref" || exit 1
   '
 
   [ "$status" -eq 0 ]
@@ -926,43 +926,43 @@ docs/Pull_Request_Template/Feature.MD"
     capture="$generator/references/visual-evidence.md"
 
     test ! -e "skills/kramme:visual:demo-reel"
-    if grep -rqE -- "--visual|--for-pr-create|--start-if-easy|demo-reel" "$create" "$generator"; then exit 1; fi
+    pin_absent -r -E -- "--visual|--for-pr-create|--start-if-easy|demo-reel" "$create" "$generator" || exit 1
 
-    grep -qF -- "[--attach <file[#alt]>]... [--no-capture]" "$create/SKILL.md"
-    grep -qF -- "--attach <file[#alt]>\` -> append one image or video to \`ATTACH_SPECS\`" "$create/SKILL.md"
-    grep -qF "\${CLAUDE_PLUGIN_ROOT}/scripts/pr-evidence.py" "$create/SKILL.md"
-    grep -qF -- "pass \`--evidence-manifest {EVIDENCE_MANIFEST}\`" "$create/SKILL.md"
-    grep -qF "before Step 5 can commit anything" "$attachments"
-    grep -qF "Any rejection is a hard blocker before Step 5" "$attachments"
-    grep -qF "an untracked file inside the repository, which Step 5 would otherwise commit" "$attachments"
-    grep -qF "Never put a marker or a manifest path in \`{description}\`" "$attachments"
-    grep -qF "the host is \`github.com\`" "$attachments"
-    grep -qF "Any other failure, such as a network or authentication error, is not retried." "$creation"
-    grep -qF "check that no local evidence path survived" "$creation"
-    grep -qF "never rewrites an existing path" "$creation"
-    grep -qF -- "auto --check-owner" "$capture"
-    grep -qF "The diff touches no migration, schema, seed, or ORM configuration" "$capture"
-    grep -qF "extract one frame per second" "$capture"
+    pin -- "[--attach <file[#alt]>]... [--no-capture]" "$create/SKILL.md"
+    pin -- "--attach <file[#alt]>\` -> append one image or video to \`ATTACH_SPECS\`" "$create/SKILL.md"
+    pin "\${CLAUDE_PLUGIN_ROOT}/scripts/pr-evidence.py" "$create/SKILL.md"
+    pin -- "pass \`--evidence-manifest {EVIDENCE_MANIFEST}\`" "$create/SKILL.md"
+    pin "before Step 5 can commit anything" "$attachments"
+    pin "Any rejection is a hard blocker before Step 5" "$attachments"
+    pin "an untracked file inside the repository, which Step 5 would otherwise commit" "$attachments"
+    pin "Never put a marker or a manifest path in \`{description}\`" "$attachments"
+    pin "the host is \`github.com\`" "$attachments"
+    pin "Any other failure, such as a network or authentication error, is not retried." "$creation"
+    pin "check that no local evidence path survived" "$creation"
+    pin "never rewrites an existing path" "$creation"
+    pin -- "auto --check-owner" "$capture"
+    pin "The diff touches no migration, schema, seed, or ORM configuration" "$capture"
+    pin "extract one frame per second" "$capture"
 
-    grep -qF "ATTACH_ARGS+=(--attach \"\$ATTACHMENT_VALUE\")" "$creation"
-    grep -qF "retrying once without attachments" "$creation"
-    grep -qF "Never retry attachments after a Pull Request may exist" "$creation"
-    grep -qF "matching metadata alone does not prove this invocation created it" "$creation"
-    grep -qF "Evidence: {evidence-status}" "$creation"
-    grep -qF "Add screenshots or videos if applicable" "$creation"
+    pin "ATTACH_ARGS+=(--attach \"\$ATTACHMENT_VALUE\")" "$creation"
+    pin "retrying once without attachments" "$creation"
+    pin "Never retry attachments after a Pull Request may exist" "$creation"
+    pin "matching metadata alone does not prove this invocation created it" "$creation"
+    pin "Evidence: {evidence-status}" "$creation"
+    pin "Add screenshots or videos if applicable" "$creation"
 
-    grep -qF -- "[--no-capture]" "$generator/SKILL.md"
-    grep -qF -- "[--evidence-manifest <path>]" "$generator/SKILL.md"
-    grep -qF "\${CLAUDE_PLUGIN_ROOT}/scripts/pr-evidence.py" "$generator/SKILL.md"
-    grep -qF "\${CLAUDE_PLUGIN_ROOT}/scripts/dev-server/detect-url.sh" "$generator/SKILL.md"
-    grep -qF "Never switch branches, stash, reset, check out the base commit, or start the base version." "$capture"
-    grep -qF "never run a command the branch adds or edits" "$capture"
-    grep -qF "stop only the process this run started and its children" "$capture"
-    grep -qF "Never plan to blur or crop a secret afterwards" "$capture"
-    grep -qF "Look before you register." "$capture"
-    grep -qF "| Before | After |" "$capture"
-    grep -qF "keep local paths out of the body" "$capture"
-    grep -qF "PR_EVIDENCE_MANIFEST: <absolute manifest path>" "$capture"
+    pin -- "[--no-capture]" "$generator/SKILL.md"
+    pin -- "[--evidence-manifest <path>]" "$generator/SKILL.md"
+    pin "\${CLAUDE_PLUGIN_ROOT}/scripts/pr-evidence.py" "$generator/SKILL.md"
+    pin "\${CLAUDE_PLUGIN_ROOT}/scripts/dev-server/detect-url.sh" "$generator/SKILL.md"
+    pin "Never switch branches, stash, reset, check out the base commit, or start the base version." "$capture"
+    pin "never run a command the branch adds or edits" "$capture"
+    pin "stop only the process this run started and its children" "$capture"
+    pin "Never plan to blur or crop a secret afterwards" "$capture"
+    pin "Look before you register." "$capture"
+    pin "| Before | After |" "$capture"
+    pin "keep local paths out of the body" "$capture"
+    pin "PR_EVIDENCE_MANIFEST: <absolute manifest path>" "$capture"
   '
 
   [ "$status" -eq 0 ] || {
@@ -992,13 +992,13 @@ docs/Pull_Request_Template/Feature.MD"
     skill="skills/pr:generate-description"
     checklist="$skill/references/verification-checklist.md"
 
-    grep -qF "No claim about tested or supported behavior" "$checklist"
-    grep -qF "reaches past what the Test plan covers. Narrow the claim to what the Test plan covers." "$checklist"
-    grep -qF "keep the claim, say in the body what the Test plan doesn'"'"'t cover, and emit \`UNVERIFIED:\` for the claim in the run output" "$checklist"
-    grep -qF "or a claim about tested or supported behavior that you kept beyond what the Test plan covers" "$skill/SKILL.md"
-    grep -qF "UNVERIFIED: the body says the hook works on Codex — the Test plan covers only Claude Code" "$skill/SKILL.md"
-    grep -qF "id: egm-style-persona" "$skill/references/sources.yaml"
-    grep -qF "elephant-goldfish-model/6efc127defc561e3a672b3d155b8216255a10e25/agents/style.md" "$skill/references/sources.yaml"
+    pin "No claim about tested or supported behavior" "$checklist"
+    pin "reaches past what the Test plan covers. Narrow the claim to what the Test plan covers." "$checklist"
+    pin "keep the claim, say in the body what the Test plan doesn'"'"'t cover, and emit \`UNVERIFIED:\` for the claim in the run output" "$checklist"
+    pin "or a claim about tested or supported behavior that you kept beyond what the Test plan covers" "$skill/SKILL.md"
+    pin "UNVERIFIED: the body says the hook works on Codex — the Test plan covers only Claude Code" "$skill/SKILL.md"
+    pin "id: egm-style-persona" "$skill/references/sources.yaml"
+    pin "elephant-goldfish-model/6efc127defc561e3a672b3d155b8216255a10e25/agents/style.md" "$skill/references/sources.yaml"
   '
 
   [ "$status" -eq 0 ] || {

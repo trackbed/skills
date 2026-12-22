@@ -671,7 +671,12 @@ The aggregate Python target also discovers repository-maintenance tests under `.
 
 #### Writing guidance tests
 
-Pin behavior in the skill that owns it. Load `test_helper/common` and use a short, distinctive flag, command, heading, or filename as the anchor. The helpers report the file and anchor when a check fails. See [the gut-check suite](../tests/gut-check-guidance.bats) for examples.
+Test behavior in the skill that owns it, and load `test_helper/common`. Pick the helper by what the skill text is for:
+
+- **Machine-read tokens** such as flags, commands, paths, headings, and frontmatter fields: `assert_required_text`, or `pin` inside an embedded `run bash -c` block. These match one exact phrase.
+- **Behavior described in prose:** `assert_concepts FILE SECTION CONCEPT...`. One paragraph, list item, or table row of the section must name every concept, in any order and inflection, so rewording an instruction does not break the suite. Separate alternatives with `|`, and name a prohibition explicitly, as in `"never|do not"`.
+
+Every helper names the file and the missing phrase or concept when it fails. A bare `grep -q` inside `run bash -c` prints nothing, so use `pin` and `pin_absent` there. See [the gut-check suite](../tests/gut-check-guidance.bats) for examples.
 
 ```bash
 load test_helper/common
@@ -680,9 +685,20 @@ load test_helper/common
   local skill="$BATS_TEST_DIRNAME/../skills/pr:gut-check/SKILL.md"
   assert_required_text "$skill" 'optional sentinel `--intent <text>`'
 }
+
+@test "stacked branches go to the stack skill" {
+  local skill="$BATS_TEST_DIRNAME/../skills/pr:create/SKILL.md"
+  assert_concepts "$skill" "Reject Stacked Branches" "not publish" "stacked branches" "trackbed:pr:stack"
+}
 ```
 
-The `make -C trackbed check-bats-assertions` target scans each `*-guidance.bats` suite for direct or piped `grep -q` and `grep -qF` checks and compares the count with its ceiling in `trackbed/tests/test_helper/guidance-grep-baseline.json`. New suites start at zero. When converting existing pins, lower that suite's baseline to its new count. Keep tests that extract and execute examples from the skill where they already verify behavior.
+`make -C trackbed check-bats-assertions` keeps two counts per `*-guidance.bats` suite from rising. Raw pins are direct `grep -q` checks, capped in `trackbed/tests/test_helper/guidance-grep-baseline.json`. Wording pins are literal checks of a whole sentence, capped in `guidance-wording-baseline.json` beside it. New suites start at zero for both. After converting pins, record the lower counts:
+
+```bash
+python3 trackbed/tests/test_helper/check_bats_assertions.py --lower-baselines
+```
+
+Keep tests that extract and execute examples from the skill where they already verify behavior.
 
 ## SkillOpt Adoption
 

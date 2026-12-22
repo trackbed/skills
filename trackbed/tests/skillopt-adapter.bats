@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 workflow_root() {
   cd "$BATS_TEST_DIRNAME/.." && pwd -P
 }
@@ -28,7 +30,7 @@ export_boundary_dir() {
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     make --no-print-directory -n lint-shell > "$BATS_TEST_TMPDIR/lint-shell.txt"
-    grep -Fq "evals/skillopt/scripts/*.sh" "$BATS_TEST_TMPDIR/lint-shell.txt"
+    pin "evals/skillopt/scripts/*.sh" "$BATS_TEST_TMPDIR/lint-shell.txt"
   '
 
   [ "$status" -eq 0 ]
@@ -39,7 +41,7 @@ export_boundary_dir() {
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     bash evals/skillopt/scripts/prepare-splits.sh --check-only > "$BATS_TEST_TMPDIR/split.txt"
-    grep -q "/evals/skill-review/items$" "$BATS_TEST_TMPDIR/split.txt"
+    pin -G "/evals/skill-review/items$" "$BATS_TEST_TMPDIR/split.txt"
   '
 
   [ "$status" -eq 0 ]
@@ -63,10 +65,10 @@ export_boundary_dir() {
     env -u SKILLOPT_REPO -u SKILLOPT_CMD bash evals/skillopt/scripts/run-skillopt-skill-review.sh --dry-run --run-id bats-dry-run > "$BATS_TEST_TMPDIR/out.txt"
     after=$(shasum "skills/skill:review/SKILL.md")
     test "$before" = "$after"
-    grep -q "DRY RUN: SkillOpt command preview" "$BATS_TEST_TMPDIR/out.txt"
-    grep -q "SKILLOPT_REPO is not set" "$BATS_TEST_TMPDIR/out.txt"
-    grep -q "scripts/train.py" "$BATS_TEST_TMPDIR/out.txt"
-    grep -q ".context/skillopt-runs/skill-review/bats-dry-run/skillopt-output" "$BATS_TEST_TMPDIR/out.txt"
+    pin -G "DRY RUN: SkillOpt command preview" "$BATS_TEST_TMPDIR/out.txt"
+    pin -G "SKILLOPT_REPO is not set" "$BATS_TEST_TMPDIR/out.txt"
+    pin -G "scripts/train.py" "$BATS_TEST_TMPDIR/out.txt"
+    pin -G ".context/skillopt-runs/skill-review/bats-dry-run/skillopt-output" "$BATS_TEST_TMPDIR/out.txt"
   '
 
   [ "$status" -eq 0 ]
@@ -83,7 +85,7 @@ export_boundary_dir() {
       --out-root .context/skillopt-runs/skill-review/bats-relative-out/custom-output \
       > "$BATS_TEST_TMPDIR/out.txt"
 
-    grep -Fq "SKILLOPT_OUT_ROOT=$repo_root/.context/skillopt-runs/skill-review/bats-relative-out/custom-output" "$BATS_TEST_TMPDIR/out.txt"
+    pin "SKILLOPT_OUT_ROOT=$repo_root/.context/skillopt-runs/skill-review/bats-relative-out/custom-output" "$BATS_TEST_TMPDIR/out.txt"
   '
 
   [ "$status" -eq 0 ]
@@ -101,7 +103,7 @@ export_boundary_dir() {
       --out-root "$out_root" \
       > "$BATS_TEST_TMPDIR/out.txt"
 
-    grep -Fq "SKILLOPT_OUT_ROOT=$repo_root/.context/skillopt-runs/skill-review/bats-tilde-out/custom-output" "$BATS_TEST_TMPDIR/out.txt"
+    pin "SKILLOPT_OUT_ROOT=$repo_root/.context/skillopt-runs/skill-review/bats-tilde-out/custom-output" "$BATS_TEST_TMPDIR/out.txt"
   '
 
   [ "$status" -eq 0 ]
@@ -114,7 +116,7 @@ export_boundary_dir() {
     if env -u SKILLOPT_REPO bash evals/skillopt/scripts/run-skillopt-skill-review.sh --run-id bats-missing > "$BATS_TEST_TMPDIR/out.txt" 2> "$BATS_TEST_TMPDIR/err.txt"; then
       exit 1
     fi
-    grep -q "SKILLOPT_REPO is required" "$BATS_TEST_TMPDIR/err.txt"
+    pin -G "SKILLOPT_REPO is required" "$BATS_TEST_TMPDIR/err.txt"
   '
 
   [ "$status" -eq 0 ]
@@ -131,7 +133,7 @@ export_boundary_dir() {
     if env -u SKILLOPT_CMD SKILLOPT_REPO="$fake_repo" bash evals/skillopt/scripts/run-skillopt-skill-review.sh --run-id bats-missing-env > "$BATS_TEST_TMPDIR/out.txt" 2> "$BATS_TEST_TMPDIR/err.txt"; then
       exit 1
     fi
-    grep -q "requires SkillOpt environment '\''trackbed_skill_review'\''" "$BATS_TEST_TMPDIR/err.txt"
+    pin -G "requires SkillOpt environment '\''trackbed_skill_review'\''" "$BATS_TEST_TMPDIR/err.txt"
   '
 
   [ "$status" -eq 0 ]
@@ -157,7 +159,7 @@ export_boundary_dir() {
   run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
-    grep -Fq '\''repo_eval_command: make -C "$REPO_ROOT/trackbed" skill-eval-skill-review'\'' evals/skillopt/configs/skill-review.yaml
+    pin '\''repo_eval_command: make -C "$REPO_ROOT/trackbed" skill-eval-skill-review'\'' evals/skillopt/configs/skill-review.yaml
   '
 
   [ "$status" -eq 0 ]
@@ -223,7 +225,7 @@ export_boundary_dir() {
     if bash "$script" --run-dir "$run_dir" --dest-dir "$BATS_TEST_TMPDIR/outside" > "$BATS_TEST_TMPDIR/out.txt" 2> "$BATS_TEST_TMPDIR/err.txt"; then
       exit 1
     fi
-    grep -q "destination path must stay under" "$BATS_TEST_TMPDIR/err.txt"
+    pin -G "destination path must stay under" "$BATS_TEST_TMPDIR/err.txt"
   '
 
   [ "$status" -eq 0 ]
@@ -243,7 +245,7 @@ export_boundary_dir() {
     if bash "$script" --run-dir "$run_dir" --dest-dir "$lookalike" > "$BATS_TEST_TMPDIR/out.txt" 2> "$BATS_TEST_TMPDIR/err.txt"; then
       exit 1
     fi
-    grep -q "destination path must stay under" "$BATS_TEST_TMPDIR/err.txt"
+    pin -G "destination path must stay under" "$BATS_TEST_TMPDIR/err.txt"
     ! find "$lookalike" -mindepth 1 | grep -q . || false
   '
 
@@ -262,7 +264,7 @@ export_boundary_dir() {
     if bash "$script" --run-dir "$run_dir" --dest-dir "'"$repo_root"'/.context/skillopt-runs-evil/x" > "$BATS_TEST_TMPDIR/out.txt" 2> "$BATS_TEST_TMPDIR/err.txt"; then
       exit 1
     fi
-    grep -q "destination path must stay under" "$BATS_TEST_TMPDIR/err.txt"
+    pin -G "destination path must stay under" "$BATS_TEST_TMPDIR/err.txt"
     [ ! -e "'"$repo_root"'/.context/skillopt-runs-evil" ]
   '
 
@@ -283,7 +285,7 @@ export_boundary_dir() {
     if bash "$script" --run-dir "$run_dir" --dest-dir "'"$boundary_dir"'/../escape-via-traversal" > "$BATS_TEST_TMPDIR/out.txt" 2> "$BATS_TEST_TMPDIR/err.txt"; then
       exit 1
     fi
-    grep -q "destination path must stay under" "$BATS_TEST_TMPDIR/err.txt"
+    pin -G "destination path must stay under" "$BATS_TEST_TMPDIR/err.txt"
   '
 
   [ "$status" -eq 0 ]
@@ -309,7 +311,7 @@ export_boundary_dir() {
     if bash "$script" --run-dir "$run_dir" --dest-dir "'"$symlink_path"'/nested" > "$BATS_TEST_TMPDIR/out.txt" 2> "$BATS_TEST_TMPDIR/err.txt"; then
       exit 1
     fi
-    grep -q "destination path must stay under" "$BATS_TEST_TMPDIR/err.txt"
+    pin -G "destination path must stay under" "$BATS_TEST_TMPDIR/err.txt"
   '
 
   rm -r "$symlink_fixture"

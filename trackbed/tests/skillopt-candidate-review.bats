@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 script_path() {
   printf "%s/../evals/skillopt/scripts/review-candidate.sh" "$BATS_TEST_DIRNAME"
 }
@@ -141,8 +143,8 @@ boundary_dir() {
     test -f "$review_dir/score-report.json"
     test -f "$review_dir/review.md"
 
-    grep -Fq "Manual apply only" "$review_dir/review.md"
-    grep -Fq "trackbed/skills/skill:review/SKILL.md" "$review_dir/diff.patch"
+    pin "Manual apply only" "$review_dir/review.md"
+    pin "trackbed/skills/skill:review/SKILL.md" "$review_dir/diff.patch"
     git -C "$repo_root" apply --check "$review_dir/diff.patch"
 
     node -e "
