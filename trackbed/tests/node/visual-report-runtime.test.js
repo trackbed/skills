@@ -647,6 +647,34 @@ test("blocked storage keeps decisions and notes for this visit", () => {
   assert.deepEqual(page.state.decisions, {});
 });
 
+test("a refused save is reported until a later save succeeds", () => {
+  const storage = fakeStorage();
+  /** @type {ReturnType<typeof fakeStorage> | null} */
+  let available = storage;
+  const page = runtime.createTriage("key", () => available);
+  assert.equal(page.saved, true, "nothing has been lost before the first save");
+  page.decide("a", "accept");
+  assert.equal(page.saved, true);
+
+  available = null;
+  page.setNote("a", "blocked");
+  assert.equal(page.saved, false, "the browser blocks storage");
+
+  available = storage;
+  page.setNote("a", "kept");
+  assert.equal(page.saved, true);
+
+  available = {
+    ...storage,
+    setItem: () => {
+      throw new Error("QuotaExceededError");
+    },
+  };
+  page.clear();
+  assert.equal(page.saved, false, "the browser refuses the write");
+  assert.deepEqual(page.state.decisions, {});
+});
+
 test("triage entries saved by two report tabs both survive", () => {
   const storage = fakeStorage();
   const key = runtime.storageKey("/work/REVIEW_OVERVIEW.html", "2026-01-15");

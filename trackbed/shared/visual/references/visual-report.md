@@ -113,7 +113,7 @@ Do not write any of these yourself:
 
 - **Finding your way:** an outline beside the text that lists every section and entry and marks the one being read; Previous, Next, and Next undecided buttons with matching keyboard shortcuts; section titles that fold and unfold.
 - **Narrowing down:** a summary with a count per severity that filters when clicked, search, the remaining filters and sorting behind one button, and expand and collapse.
-- **Deciding:** accept and dismiss buttons with a note field on each entry, and a bar that copies a prompt for the follow-up command. On a `changes` page the prompt names the changes to undo, because every change is already made. If the producer records an `Apply run` identifier in the Markdown, copy it to `data-run-id` on `<main>`. The runtime includes it in the copied prompt and uses it to distinguish saved decisions from another run.
+- **Deciding:** accept and dismiss buttons with a note field on each entry, and a bar that copies a prompt for the follow-up command and says when the browser does not keep the decisions. On a `changes` page the prompt names the changes to undo, because every change is already made. If the producer records an `Apply run` identifier in the Markdown, copy it to `data-run-id` on `<main>`. The runtime includes it in the copied prompt and uses it to distinguish saved decisions from another run.
 - **Helpers:** copy and open-in-editor buttons on locations, copy buttons on code blocks, sortable columns on any `<table data-sortable>`, and light and dark themes.
 
 ## Figures and styling

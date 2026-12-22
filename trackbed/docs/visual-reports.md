@@ -44,7 +44,7 @@ Reports answer different questions, so the page takes one of seven shapes:
 ## What the page is not
 
 - **Not the record.** The Markdown file stays the report that every other skill reads, such as `/trackbed:pr:resolve-review` and the breakdown skills. The page is a snapshot of it: later changes to the Markdown file do not appear on a page you already have. Rerun the skill with `--visual` for a fresh one.
-- **Not shared state.** Triage decisions and notes are saved in your browser only. Nothing reaches the agent until you paste the copied prompt.
+- **Not shared state.** Triage decisions and notes are saved in your browser only. If the browser refuses to store them, the bar at the bottom says so: copy the prompt before you close the page. Nothing reaches the agent until you paste the copied prompt.
 - **Not something to commit.** The page is a working artifact. `/trackbed:workflow:cleanup-artifacts` removes pages that have their skill's default name, and the commit-confirmation hook asks before a commit includes one. Delete a page you sent to a custom `--output` path yourself.
 
 The page is a single file with no network access: it loads no remote scripts, fonts, or images, and a Content-Security-Policy in the page blocks every request.

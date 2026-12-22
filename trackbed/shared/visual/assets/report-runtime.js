@@ -59,6 +59,8 @@
   };
   const BLOCKED_SCHEMES = ["javascript", "data", "vbscript", "blob"];
   const SETTINGS_KEY = "trackbed-report:settings";
+  const UNSAVED_NOTICE =
+    "Not saved: this browser is not storing decisions. Copy the prompt before you close this page.";
 
   // ---------- Pure helpers (exported for tests) ----------
 
@@ -371,6 +373,7 @@
    */
   function createTriage(key, getStorage) {
     let lastStamp = 0;
+    let saved = true;
     let state = sanitizeTriage(readStore(getStorage(), key));
     /** @param {TriageState} next */
     function adopt(next) {
@@ -390,12 +393,22 @@
 
     function save() {
       const storage = getStorage();
-      if (storage) adopt(syncTriage(storage, key, state));
+      saved = storage !== null;
+      if (storage)
+        adopt(
+          syncTriage(storage, key, state, () => {
+            saved = false;
+          }),
+        );
     }
 
     return {
       get state() {
         return state;
+      },
+      // False while the browser has not kept the latest edit.
+      get saved() {
+        return saved;
       },
       /** @param {string} id @param {Decision["decision"]} decision */
       decide(id, decision) {
@@ -463,13 +476,14 @@
    * The one way triage reaches this browser's storage. Another tab may have
    * written since this page last looked, so read what is stored, merge both
    * ways, write the result, and hand it back for the page to show. Storage that
-   * refuses leaves the page working for this visit.
+   * refuses leaves the page working for this visit and calls `onRefused`.
    * @param {Pick<Storage, "getItem" | "setItem">} storage
    * @param {string} key
    * @param {TriageState} state
+   * @param {() => void} [onRefused]
    * @returns {TriageState}
    */
-  function syncTriage(storage, key, state) {
+  function syncTriage(storage, key, state, onRefused) {
     const stored = readStore(storage, key);
     const merged = mergeTriage(state, sanitizeTriage(stored));
     /** @type {Record<string, unknown>} */
@@ -480,7 +494,8 @@
     try {
       storage.setItem(key, JSON.stringify(out));
     } catch {
-      // Private browsing or a full quota: the page still works for this visit.
+      // Private browsing or a full quota.
+      onRefused?.();
     }
     return merged;
   }
@@ -1719,6 +1734,7 @@
     const position = el("span", { class: "tr-position", role: "status" });
     const triageCounts = el("span", { class: "tr-triage-counts" });
     const status = el("span", { class: "tr-status", role: "status" });
+    const unsaved = el("span", { class: "tr-unsaved", role: "status" });
     const copyPrompt = el("button", {
       type: "button",
       class: "tr-btn tr-primary",
@@ -1736,6 +1752,7 @@
       position,
       triageCounts,
       status,
+      unsaved,
       copyPrompt,
       clearTriage,
     };
@@ -1751,6 +1768,7 @@
       position,
       triageCounts,
       status,
+      unsaved,
       copyPrompt,
       clearTriage,
     } = bottomBar;
@@ -1783,7 +1801,7 @@
           hand.append(el("label", {}, ["Prompt for ", followupSelect]));
         else if (meta.followups.length === 1)
           hand.append(el("code", { text: meta.followups[0] }));
-        hand.append(copyPrompt, clearTriage, status);
+        hand.append(copyPrompt, clearTriage, status, unsaved);
         bar.append(hand);
       }
       bar.append(
@@ -2164,7 +2182,8 @@
     } = page;
     const { decisions } = page.triage.state;
     const { resultText, clearFilters, result, moreButton, chips } = filters;
-    const { triageCounts, copyPrompt, clearTriage, nextWaiting } = bottomBar;
+    const { triageCounts, unsaved, copyPrompt, clearTriage, nextWaiting } =
+      bottomBar;
     let visibleCount = 0;
     for (const item of items) {
       const visible = matches(
@@ -2226,6 +2245,9 @@
     copyPrompt.disabled = accepted + dismissed === 0;
     clearTriage.disabled = accepted + dismissed === 0;
     nextWaiting.disabled = undecided === 0;
+    const notice = page.triage.saved ? "" : UNSAVED_NOTICE;
+    // Writing the same text again would make a screen reader repeat it.
+    if (unsaved.textContent !== notice) unsaved.textContent = notice;
 
     for (const section of sections) {
       const inside = items.filter((item) => item.section === section);

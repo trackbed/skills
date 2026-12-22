@@ -435,7 +435,7 @@ class FinalizeTests(unittest.TestCase):
         self.assertEqual(scan.problems, [])
         return str(visual_report.finalize(source, scan, self.css, self.script))
 
-    def test_shipped_shapes_wire_browser_controls(self) -> None:
+    def require_chrome(self) -> str:
         chrome = (
             os.environ.get("TRACKBED_BROWSER_SMOKE_CHROME")
             or shutil.which("google-chrome")
@@ -445,7 +445,34 @@ class FinalizeTests(unittest.TestCase):
         )
         if not chrome:
             self.skipTest("Chrome or Chromium is required for the visual report browser test")
+        return chrome
 
+    def render(self, chrome: str, body: str) -> str:
+        """Open a page in Chrome and return its DOM after its scripts have run."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            directory = Path(tmp_dir)
+            fixture = directory / "fixture.html"
+            fixture.write_text("<!doctype html><meta charset=utf-8>" + body, encoding="utf-8")
+            browser = subprocess.run(
+                [
+                    chrome,
+                    "--headless=new",
+                    "--virtual-time-budget=3000",
+                    "--disable-background-networking",
+                    "--disable-dev-shm-usage",
+                    f"--user-data-dir={directory / 'chrome'}",
+                    "--dump-dom",
+                    fixture.as_uri(),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=45,
+            )
+        self.assertEqual(browser.returncode, 0, browser.stderr)
+        return browser.stdout
+
+    def test_shipped_shapes_wire_browser_controls(self) -> None:
+        chrome = self.require_chrome()
         frames = []
         for shape in SHAPES:
             template = (ASSETS / f"report-{shape}.html").read_text(encoding="utf-8")
@@ -501,28 +528,45 @@ window.addEventListener("load", () => {
 });
 </script>
 """
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            directory = Path(tmp_dir)
-            fixture = directory / "report-shapes.html"
-            fixture.write_text("<!doctype html><meta charset=utf-8>" + "".join(frames) + checks, encoding="utf-8")
-            browser = subprocess.run(
-                [
-                    chrome,
-                    "--headless=new",
-                    "--virtual-time-budget=3000",
-                    "--disable-background-networking",
-                    "--disable-dev-shm-usage",
-                    f"--user-data-dir={directory / 'chrome'}",
-                    "--dump-dom",
-                    fixture.as_uri(),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=45,
-            )
-        self.assertEqual(browser.returncode, 0, browser.stderr)
-        failed_shapes = [shape for shape in SHAPES if f'data-passed="{shape}"' not in browser.stdout]
+        rendered = self.render(chrome, "".join(frames) + checks)
+        failed_shapes = [shape for shape in SHAPES if f'data-passed="{shape}"' not in rendered]
         self.assertEqual(failed_shapes, [])
+
+    def test_a_page_says_when_the_browser_does_not_keep_decisions(self) -> None:
+        chrome = self.require_chrome()
+        checks = """
+<script>
+window.addEventListener("load", () => {
+  const frame = document.querySelector("iframe");
+  const page = frame.contentDocument;
+  const storage = frame.contentWindow.Storage.prototype;
+  const setItem = storage.setItem;
+  const [accept, dismiss] = page.querySelectorAll(".tr-triage button");
+  const notice = page.querySelector(".tr-unsaved");
+  const seen = [];
+  const look = () => seen.push(notice.textContent);
+  look();
+  storage.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };
+  accept.click();
+  look();
+  storage.setItem = setItem;
+  dismiss.click();
+  look();
+  const list = document.createElement("ol");
+  for (const text of seen) list.append(Object.assign(document.createElement("li"), { textContent: text }));
+  document.body.append(list);
+});
+</script>
+"""
+        rendered = self.render(chrome, f'<iframe srcdoc="{escape(self.finalize(page()))}"></iframe>{checks}')
+        self.assertEqual(
+            re.findall(r"<li>(.*?)</li>", rendered),
+            [
+                "",
+                "Not saved: this browser is not storing decisions. Copy the prompt before you close this page.",
+                "",
+            ],
+        )
 
     def test_the_runtime_and_a_matching_policy_are_written_into_the_page(self) -> None:
         done = self.finalize(page())
