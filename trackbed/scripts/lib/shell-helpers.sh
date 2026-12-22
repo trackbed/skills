@@ -206,11 +206,10 @@ json_action_emit_stack() {
 }
 
 # read_json_string_fields <missing-python-message> <malformed-json-message> \
-#   <subject-label> <output-mode> <field>[:list]...
+#   <subject-label> <output-mode> <field>...
 #
 # Reads one JSON object from stdin, requires each named field to be present
-# as a string (or, with a ":list" suffix, a list of strings joined with
-# "\n"), and writes each resulting value to stdout in the given order.
+# as a string, and writes each value to stdout in the given order.
 # <output-mode> is "nul" to NUL-terminate each value (safe for values that
 # contain newlines) or "newline" to newline-terminate each value (callers
 # must guarantee their fields never contain NUL or newline bytes). Every
@@ -232,7 +231,7 @@ read_json_string_fields() {
   python3 -I -c 'import json
 import sys
 
-malformed_message, subject, output_mode, *specs = sys.argv[1:]
+malformed_message, subject, output_mode, *fields = sys.argv[1:]
 if output_mode not in ("nul", "newline"):
     sys.exit(f"read_json_string_fields: unknown output mode {output_mode!r}")
 
@@ -247,18 +246,11 @@ if not isinstance(data, dict):
     sys.exit(1)
 
 results = []
-for spec in specs:
-    field, _, kind = spec.partition(":")
+for field in fields:
     value = data.get(field)
-    if kind == "list":
-        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-            print(f"{subject} field {field!r} must be a string list", file=sys.stderr)
-            sys.exit(1)
-        value = "\n".join(value)
-    else:
-        if not isinstance(value, str):
-            print(f"{subject} field {field!r} must be a string", file=sys.stderr)
-            sys.exit(1)
+    if not isinstance(value, str):
+        print(f"{subject} field {field!r} must be a string", file=sys.stderr)
+        sys.exit(1)
     if "\0" in value:
         print(f"{subject} field {field!r} must not contain NUL", file=sys.stderr)
         sys.exit(1)

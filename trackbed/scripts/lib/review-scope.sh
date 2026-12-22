@@ -21,7 +21,7 @@ collect_review_scope() {
     echo "Could not create temporary review-diff file; stop." >&2
     return 1
   }
-  "$scope_collector" "$@" --format nul > "$scope_fields" || {
+  "$scope_collector" "$@" > "$scope_fields" || {
     rm -f "$scope_fields"
     echo "Base/diff collection failed; see the message above and stop." >&2
     return 1

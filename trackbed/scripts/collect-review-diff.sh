@@ -13,9 +13,6 @@ source "$SCRIPT_DIR/lib/shell-helpers.sh"
 source "$SCRIPT_DIR/lib/review-artifacts.sh"
 
 RESOLVE_ARGS=(--strict)
-OUTPUT_FORMAT="shell"
-DECODE_JSON=false
-COLLECT_OPTION_SEEN=false
 EXCLUDE_REVIEW_ARTIFACTS=false
 LOCAL_ARTIFACT=""
 BASE_SELECTED=false
@@ -26,27 +23,20 @@ REVIEW_ARTIFACT_LIST_FILE="$SCRIPT_DIR/../hooks/confirm-review-artifacts.txt"
 
 usage() {
   cat >&2 << 'USAGE'
-Usage: collect-review-diff.sh [--base <branch-or-ref-or-40-hex-oid>] [--base-commit <40-hex-oid>] [--strict|--tolerate-fetch-failure] [--format shell|json|nul] [--exclude-review-artifacts] [--require-local-artifact <path>] [--stack-context] [--committed-only]
-       collect-review-diff.sh --decode-json
+Usage: collect-review-diff.sh [--base <branch-or-ref-or-full-oid>] [--base-commit <full-oid>] [--strict|--tolerate-fetch-failure] [--exclude-review-artifacts] [--require-local-artifact <path>] [--stack-context] [--committed-only]
 
-Default output is shell-quoted assignments:
-  BASE_REF BASE_BRANCH MERGE_BASE CHANGED_FILES [STACK_CONTEXT]
-
-JSON output fields:
-  base_ref base_branch merge_base changed_files [stack_context]
-
-NUL output emits the collected fields directly in this order:
+Emits the collected fields in this order, each with a trailing NUL byte:
   BASE_REF BASE_BRANCH MERGE_BASE CHANGED_FILES STACK_CONTEXT
-Each field has a trailing NUL byte; changed_files remains newline-delimited.
-Paths in scope are repository-relative and unquoted. A path remaining after
-exclusions is refused if it contains a newline byte.
-STACK_CONTEXT is empty unless --stack-context was given.
-This supports one-invocation, non-evaluating reads with shell read -d ''.
+CHANGED_FILES is newline-delimited. Its paths are repository-relative and
+unquoted. A path remaining after exclusions is refused if it contains a newline
+byte. STACK_CONTEXT is empty unless --stack-context was given.
+Source lib/review-scope.sh and call collect_review_scope to read the fields into
+shell variables without evaluating them.
 
-Review-preparation options are opt-in; without them the collected scope and
-legacy output formats are unchanged. One exclusion always applies: an untracked
-visual report page (an .html entry of hooks/confirm-review-artifacts.txt at the
-repository root or directly under siw/) never enters the scope.
+Review-preparation options are opt-in; without them the collected scope is
+unchanged. One exclusion always applies: an untracked visual report page (an
+.html entry of hooks/confirm-review-artifacts.txt at the repository root or
+directly under siw/) never enters the scope.
   --exclude-review-artifacts     Drop root and nested paths matching
                                  hooks/confirm-review-artifacts.txt from the
                                  collected scope.
@@ -63,52 +53,7 @@ repository root or directly under siw/) never enters the scope.
                                  the base its stack context names. An unknown
                                  stack uses normal base resolution. Invalid
                                  JSON from the helper stops collection.
-
-Decoder mode validates JSON from stdin and emits these four fields once as
-NUL-delimited values, with changed_files joined by newlines.
 USAGE
-}
-
-emit_json() {
-  local fields=(
-    "str:base_ref" "$BASE_REF"
-    "str:base_branch" "$BASE_BRANCH"
-    "str:merge_base" "$MERGE_BASE"
-    "lines:changed_files" "$CHANGED_FILES"
-  )
-  [ "$STACK_CONTEXT_MODE" = false ] || fields+=("json:stack_context" "$STACK_CONTEXT")
-  emit_json_object "python3 is required for --format json" "${fields[@]}"
-}
-
-emit_nul() {
-  printf '%s\0' "$BASE_REF" "$BASE_BRANCH" "$MERGE_BASE" "$CHANGED_FILES" "$STACK_CONTEXT"
-}
-
-emit_output() {
-  case "$OUTPUT_FORMAT" in
-    shell)
-      quote_assignment BASE_REF "$BASE_REF"
-      quote_assignment BASE_BRANCH "$BASE_BRANCH"
-      quote_assignment MERGE_BASE "$MERGE_BASE"
-      quote_assignment CHANGED_FILES "$CHANGED_FILES"
-      [ "$STACK_CONTEXT_MODE" = false ] || quote_assignment STACK_CONTEXT "$STACK_CONTEXT"
-      ;;
-    json)
-      emit_json
-      ;;
-    nul)
-      emit_nul
-      ;;
-  esac
-}
-
-decode_json() {
-  read_json_string_fields \
-    "python3 is required to decode collect-review-diff JSON output" \
-    "Invalid collect-review-diff JSON output" \
-    "collect-review-diff JSON" \
-    nul \
-    base_ref base_branch merge_base changed_files:list
 }
 
 parse_resolved_json() {
@@ -213,68 +158,42 @@ paths_as_lines() {
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --decode-json)
-      DECODE_JSON=true
-      shift
-      ;;
     --base)
-      COLLECT_OPTION_SEEN=true
       BASE_SELECTED=true
       require_value "$1" "${2-}"
       RESOLVE_ARGS+=(--base "$2")
       shift 2
       ;;
     --base-commit)
-      COLLECT_OPTION_SEEN=true
       BASE_SELECTED=true
       require_value "$1" "${2-}"
       RESOLVE_ARGS+=(--base-commit "$2")
       shift 2
       ;;
     --strict)
-      COLLECT_OPTION_SEEN=true
       RESOLVE_ARGS+=(--strict)
       shift
       ;;
     --tolerate-fetch-failure)
-      COLLECT_OPTION_SEEN=true
       RESOLVE_ARGS+=(--tolerate-fetch-failure)
       shift
       ;;
     --exclude-review-artifacts)
-      COLLECT_OPTION_SEEN=true
       EXCLUDE_REVIEW_ARTIFACTS=true
       shift
       ;;
     --require-local-artifact)
-      COLLECT_OPTION_SEEN=true
       require_value "$1" "${2-}"
       LOCAL_ARTIFACT="$2"
       shift 2
       ;;
     --committed-only)
-      COLLECT_OPTION_SEEN=true
       COMMITTED_ONLY=true
       shift
       ;;
     --stack-context)
-      COLLECT_OPTION_SEEN=true
       STACK_CONTEXT_MODE=true
       shift
-      ;;
-    --format)
-      COLLECT_OPTION_SEEN=true
-      require_value "$1" "${2-}"
-      case "$2" in
-        shell | json | nul)
-          OUTPUT_FORMAT="$2"
-          ;;
-        *)
-          echo "--format must be 'shell', 'json', or 'nul'" >&2
-          exit 1
-          ;;
-      esac
-      shift 2
       ;;
     -h | --help)
       usage
@@ -287,15 +206,6 @@ while [ $# -gt 0 ]; do
       ;;
   esac
 done
-
-if [ "$DECODE_JSON" = true ]; then
-  if [ "$COLLECT_OPTION_SEEN" = true ]; then
-    echo "--decode-json cannot be combined with collection options" >&2
-    exit 1
-  fi
-  decode_json
-  exit 0
-fi
 
 # All scope paths and local-artifact arguments are relative to the repository
 # root, independent of the directory from which the caller starts a review.
@@ -354,4 +264,4 @@ CHANGED_FILES=$(
   exit 1
 }
 
-emit_output
+printf '%s\0' "$BASE_REF" "$BASE_BRANCH" "$MERGE_BASE" "$CHANGED_FILES" "$STACK_CONTEXT"

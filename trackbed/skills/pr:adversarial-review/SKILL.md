@@ -49,7 +49,7 @@ Parse `$ARGUMENTS` before repository work.
 ## Step 2: Validate the Prepared Branch
 
 1. Require `git status --porcelain=v1 --untracked-files=all --ignore-submodules=none` to be empty and `HEAD` to resolve. Supply these flags explicitly so user or repository status configuration cannot hide untracked files or submodule mutations.
-2. Use the shared `collect-review-diff.sh` helper with `--strict --format json`, passing the validated base override when supplied. Decode its output with the helper's `--decode-json` mode; never use `eval` on returned data.
+2. In one Bash call, source `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh` and run `collect_review_scope --strict || exit 1`, passing the validated base override as one quoted `--base` argument when supplied. The function moves the calling shell to the repository root and sets `BASE_REF`, `MERGE_BASE`, and `CHANGED_FILES`; never use `eval` on collected data. Print `MERGE_BASE` in the same call and carry its value into the later steps.
 3. Require at least one committed change in `{MERGE_BASE}..HEAD`. A clean prepared branch is mandatory because the isolated local snapshot contains tracked `HEAD`, and a Conductor cloud reviewer shares the committed workspace tree.
 4. Capture the current branch, `HEAD`, and `HEAD^{tree}`. Require the branch to remain unchanged throughout the run.
 
