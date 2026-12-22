@@ -102,6 +102,26 @@ class ReviewLevelTests(unittest.TestCase):
         self.assertEqual(self.level(), "light")
         self.assertEqual(state(), before)
 
+    def test_a_moved_submodule_counts_when_its_config_hides_it(self) -> None:
+        submodule = self.repo / "vendor/lib"
+        submodule.mkdir(parents=True)
+        run_git(submodule, "init", "-q")
+        identity = ("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false")
+        run_git(submodule, *identity, "commit", "-q", "--allow-empty", "-m", "one")
+        self.write(
+            ".gitmodules", '[submodule "lib"]\n\tpath = vendor/lib\n\turl = https://example.com/lib\n\tignore = all\n'
+        )
+        run_git(self.repo, "add", ".")
+        run_git(self.repo, "commit", "-q", "-m", "add submodule")
+        run_git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self.assertEqual(self.level(), "light")
+        run_git(submodule, *identity, "commit", "-q", "--allow-empty", "-m", "two")
+        payload = self.invoke()[1]
+        self.assertNotEqual(payload["level"], "light")
+        # Another local change must not hide it either.
+        self.write("app/greet.py", SMALL_CHANGE)
+        self.assertEqual(self.invoke()[1], payload)
+
     def test_earlier_review_reports_do_not_raise_the_level(self) -> None:
         self.commit("app/greet.py", SMALL_CHANGE)
         self.write("REVIEW_OVERVIEW.md", "api_key = 'AKIA" + "IOSFODNN7EXAMPLE'\n")

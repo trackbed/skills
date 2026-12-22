@@ -24,7 +24,7 @@ At `init`, the helper measures the deterministic risk floor of the whole scope, 
 
 - `code`, `errors`, and applicable `tests`, `comments`, `removal`, `performance`, and `security` reviewers run at every level. A dimension the user named or emphasized is never left out.
 - Read `level`, `coverage`, and `levelDisclosure` from the `init` or matching `status` result, and launch only what `coverage` marks active.
-- When `levelDisclosure` is not empty, copy it unchanged as its own line directly under `# PR Review Summary`. It names each skipped reviewer and why. The seal rejects a report without it.
+- When `levelDisclosure` is not empty, copy it unchanged as its own line directly under `# PR Review Summary`. It names each skipped reviewer and why. The seal rejects a report that does not open with that title and line.
 - When `level.reason` says risk signals were unavailable, state that reason in Coverage Status.
 - A review below `full` is complete for its level but is not a full review. Never describe it as one.
 

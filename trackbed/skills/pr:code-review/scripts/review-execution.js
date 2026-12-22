@@ -647,9 +647,9 @@ function defaultReport(root) {
   return path.join(directory, OWN_REPORT);
 }
 
-/** @param {string} report @param {string} disclosure @param {RegExp} section */
-function hasDisclosure(report, disclosure, section) {
-  let inSection = false;
+/** @param {string} report */
+function hasCloudDisclosure(report) {
+  let inCoverage = false;
   let inComment = false;
   let fence = "";
   for (const line of report.split(/\r?\n/)) {
@@ -662,13 +662,23 @@ function hasDisclosure(report, disclosure, section) {
     if (!inComment) {
       fence = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1] ?? "";
       if (fence) continue;
-      if (/^ {0,3}#{1,2}(?:\s|$)/.test(line)) inSection = section.test(line);
-      if (inSection && line.trimEnd() === disclosure) return true;
+      if (/^ {0,3}#{1,2}(?:\s|$)/.test(line))
+        inCoverage = /^## Coverage Status(?:$| \()/.test(line);
+      if (inCoverage && line.trimEnd() === CLOUD_COVERAGE) return true;
     }
     for (const token of line.matchAll(/<!--|-->/g))
       inComment = token[0] === "<!--";
   }
   return false;
+}
+
+/** @param {string} report @param {string} disclosure */
+function opensWithDisclosure(report, disclosure) {
+  const [title, first] = report
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter(Boolean);
+  return title === "# PR Review Summary" && first === disclosure;
 }
 
 /** @param {Transaction} transaction */
@@ -721,13 +731,13 @@ function reportHash({ requestedDirectory, root, ledger, options, outputs }) {
   );
   if (ledger.jobs[CLOUD_REVIEWER])
     requireValue(
-      hasDisclosure(reportText, CLOUD_COVERAGE, /^## Coverage Status(?:$| \()/),
+      hasCloudDisclosure(reportText),
       `Report must state under ## Coverage Status as plain text: ${CLOUD_COVERAGE}`,
     );
   const reduced = levelDisclosure(ledger.coverage, ledger.level);
   requireValue(
-    !reduced || hasDisclosure(reportText, reduced, /^# PR Review Summary\s*$/),
-    `Report must state directly under # PR Review Summary as plain text: ${reduced}`,
+    !reduced || opensWithDisclosure(reportText, reduced),
+    `Report must open with # PR Review Summary and state directly under it as plain text: ${reduced}`,
   );
   for (const [id, line] of Object.entries(SKIPPABLE))
     if (ledger.jobs[id]?.status === "skipped")

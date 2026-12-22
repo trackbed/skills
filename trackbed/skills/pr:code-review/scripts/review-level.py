@@ -58,7 +58,7 @@ def review_outputs(root: Path) -> list[str]:
 def scope_commits(root: Path) -> list[str]:
     """Return HEAD plus one unreferenced commit for each different tree in the index and the working tree."""
     head = text(root, "git", "rev-parse", "HEAD")
-    if not run(root, "git", "status", "--porcelain", "--untracked-files=all"):
+    if not run(root, "git", "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"):
         return [head]
     with tempfile.TemporaryDirectory() as scratch:
         index = Path(scratch) / "index"

@@ -185,5 +185,5 @@ load 'test_helper/common'
   local skill="$BATS_TEST_DIRNAME/../skills/pr:resolve-review/SKILL.md"
   run grep -E '^description: .*(whoever wrote them|whatever produced them).*Review button.*earlier in this chat' "$skill"
   [ "$status" -eq 0 ]
-  assert_concepts "$skill" "Model Invocation Contract" "need no trackbed report" "as the review payload" "\`--source conductor\`" "could resolve an older report"
+  assert_concepts "$skill" "Model Invocation Contract" "need no trackbed report" "as the review payload" "\`--source conductor\`" "that source skips them" "local report of the skill the marker names" "could resolve an older report"
 }

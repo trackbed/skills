@@ -70,6 +70,22 @@ teardown() {
   [ "$(git status --porcelain)" = "$(printf ' M tracked.txt\n?? untracked.txt')" ]
 }
 
+@test "tree id covers a moved submodule that its config hides" {
+  local before_id
+  init_test_git_repo "$WORK/lib"
+  git config -f .gitmodules submodule.lib.path lib
+  git config -f .gitmodules submodule.lib.url https://example.com/lib
+  git config -f .gitmodules submodule.lib.ignore all
+  git add .gitmodules lib
+  before_id="$("$TREE_ID")"
+
+  git -C lib commit --allow-empty -m "move submodule" > /dev/null
+
+  [ "$("$TREE_ID")" != "$before_id" ]
+  git update-index lib
+  [ "$("$TREE_ID")" = "$(git write-tree)" ]
+}
+
 @test "tree id ignores gitignored files" {
   local clean_id
   printf 'build/\n' > .gitignore

@@ -201,11 +201,11 @@ test("a light report must disclose its level and cannot stand in for a full revi
   assert.equal(status.levelDisclosure, state.levelDisclosure);
 
   const report = path.join(temp, "report.md");
-  /** @param {string} top @param {string} [bottom] */
-  const draft = (top, bottom = "") =>
+  /** @param {string} top @param {string} [bottom] @param {string} [before] */
+  const draft = (top, bottom = "", before = "") =>
     fs.writeFileSync(
       report,
-      `# PR Review Summary\n${top}\nReview status: COMPLETE\nReview execution: ${run}\nReview run: ${state.runId}\n${[
+      `${before}# PR Review Summary\n${top}\nReview status: COMPLETE\nReview execution: ${run}\nReview run: ${state.runId}\n${[
         "Relevance Filter",
         "Previous Review Context",
         "Auto-resolution Readiness",
@@ -223,18 +223,23 @@ test("a light report must disclose its level and cannot stand in for a full revi
         .map((title) => `## ${title}\n(0 found)`)
         .join("\n")}\n${bottom}\n`,
     );
-  for (const [top, bottom] of [
+  const line = state.levelDisclosure;
+  for (const [top, bottom, before] of [
     ["", ""],
-    ["", state.levelDisclosure],
-    [`<!--\n${state.levelDisclosure}\n-->`, ""],
+    ["", line],
+    ["", `# PR Review Summary\n${line}`],
+    [`<!--\n${line}\n-->`, ""],
+    [`<details>\n\n${line}\n\n</details>`, ""],
+    [`Everything looks fine.\n${line}`, ""],
+    [line, "", "Everything looks fine.\n\n"],
   ]) {
-    draft(top, bottom);
+    draft(top, bottom, before);
     assert.match(
       command("seal", "--report", report).stderr,
-      /must state directly under # PR Review Summary/,
+      /must open with # PR Review Summary and state directly under it/,
     );
   }
-  draft(state.levelDisclosure);
+  draft(`\n${line}\n`);
   assert.equal(command("seal", "--report", report).status, 0);
   /** @param {...string} args */
   const check = (...args) => command("check", "--report", report, ...args);
