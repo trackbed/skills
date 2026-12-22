@@ -74,7 +74,8 @@ emit_if_port() {
   if is_port "$value"; then
     # A named port equal to the framework default, such as Rails'
     # ENV.fetch("PORT", 3000), is still the default port --no-default skips.
-    if [ "$NO_DEFAULT" = true ] && [ "$value" = "$(framework_default_port "$PROJ_TYPE" || true)" ]; then
+    # Without a type, the default is 3000.
+    if [ "$NO_DEFAULT" = true ] && [ "$value" = "$(framework_default_port "$PROJ_TYPE" || echo 3000)" ]; then
       exit 0
     fi
     echo "$value"
@@ -166,6 +167,9 @@ parse_compose_port() {
   preferred_port=$(extract_compose_host_port "$preferred_line")
   if is_port "$preferred_port"; then
     printf '%s' "$preferred_port"
+    return 0
+  fi
+  if ! framework_compose_allows_any_service "$PROJ_TYPE"; then
     return 0
   fi
 

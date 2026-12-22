@@ -92,9 +92,14 @@ is_port() {
 
 verify_url() {
   local url="$1"
-  local status
-  status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$url" 2> /dev/null || true)
-  case "$status" in
+  local response
+  # Response headers, then the status code on the last line.
+  response=$(curl -s -o /dev/null -D - -w "%{http_code}" --max-time 5 "$url" 2> /dev/null || true)
+  # macOS AirPlay Receiver answers 403 on port 5000. It is never the app.
+  if grep -qi '^server:[[:space:]]*AirTunes' <<< "$response"; then
+    return 1
+  fi
+  case "${response##*$'\n'}" in
     2?? | 3?? | 4??) return 0 ;;
     *) return 1 ;;
   esac
@@ -350,7 +355,13 @@ fi
 app_port_urls() {
   local urls="" candidate port url
   if [ -z "$APP_CANDIDATES" ]; then
-    port=$("$SCRIPT_DIR/resolve-port.sh" "$APP_ROOT" --type "$PROJECT_TYPE" "$@" 2> /dev/null || true)
+    if [ -n "$PROJECT_TYPE" ]; then
+      set -- --type "$PROJECT_TYPE" "$@"
+    else
+      # Without a type there is no framework default to try, only named ports.
+      set -- --no-default "$@"
+    fi
+    port=$("$SCRIPT_DIR/resolve-port.sh" "$APP_ROOT" "$@" 2> /dev/null || true)
     try_port "$port" || true
     return 0
   fi

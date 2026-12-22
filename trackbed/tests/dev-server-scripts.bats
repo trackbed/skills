@@ -828,3 +828,77 @@ JSON
   [ "$status" -eq 0 ]
   [ "$output" = "__NO_RUNNING_SERVER__" ]
 }
+
+@test "detect-url tries a named port when no single framework is detected" {
+  printf '{ "scripts": { "dev": "node server.js --port 43127" } }\n' >"$WORK_DIR/package.json"
+  write_owner_mocks
+
+  ANSWERING_PORTS="43127" PATH="$MOCK_BIN:$PATH" run --separate-stderr env -u CONDUCTOR_PORT "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "http://localhost:43127" ]
+
+  # A named 3000 is the fallback default, so it still yields to the Conductor range.
+  printf '{ "scripts": { "dev": "node server.js --port 3000" } }\n' >"$WORK_DIR/package.json"
+  ANSWERING_PORTS="3000 55061" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "http://localhost:55061" ]
+}
+
+@test "detect-url skips macOS AirPlay Receiver but keeps an app on port 5000" {
+  mkdir -p "$MOCK_BIN"
+  # Like curl, print the response headers only when -D asks for them.
+  cat >"$MOCK_BIN/curl" <<'SH'
+#!/usr/bin/env bash
+if [ "${@: -1}" != "http://localhost:5000" ]; then
+  printf '000'
+  exit 7
+fi
+case " $* " in
+  *" -D - "*) printf 'HTTP/1.1 403 Forbidden\r\nServer: %s\r\n\r\n' "$SERVER_HEADER" ;;
+esac
+printf '403'
+SH
+  chmod +x "$MOCK_BIN/curl"
+
+  SERVER_HEADER="AirTunes/1015.8.1" PATH="$MOCK_BIN:$PATH" run --separate-stderr env -u CONDUCTOR_PORT "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "__NO_RUNNING_SERVER__" ]
+
+  SERVER_HEADER="Werkzeug/3.1.3" PATH="$MOCK_BIN:$PATH" run --separate-stderr env -u CONDUCTOR_PORT "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "http://localhost:5000" ]
+}
+
+@test "detect-project-type ignores a Vite config beside a SvelteKit or Astro config" {
+  touch "$WORK_DIR/vite.config.ts" "$WORK_DIR/svelte.config.js"
+  run "$SCRIPT_DIR/detect-project-type.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "sveltekit" ]
+
+  rm "$WORK_DIR/svelte.config.js"
+  touch "$WORK_DIR/astro.config.mjs"
+  run "$SCRIPT_DIR/detect-project-type.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "astro" ]
+}
+
+@test "resolve-port accepts a database-only docker-compose port only for Rails and Procfile apps" {
+  local type expected
+  cat >"$WORK_DIR/docker-compose.yml" <<'YAML'
+services:
+  db:
+    ports:
+      - "5432:5432"
+YAML
+
+  while IFS='|' read -r type expected; do
+    run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type "$type"
+    [ "$status" -eq 0 ]
+    [ "$output" = "$expected" ]
+  done <<'MATRIX'
+next|3000
+sveltekit|5173
+unknown|3000
+procfile|5432
+MATRIX
+}

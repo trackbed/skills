@@ -71,6 +71,16 @@ framework_probe_is_allowed() {
   esac
 }
 
+# Rails and Procfile apps may publish their port from a Compose service with any
+# name. For other types, only a browser-facing service name counts, because
+# Compose often runs just their database.
+framework_compose_allows_any_service() {
+  case "$1" in
+    rails | procfile) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 framework_default_port() {
   case "$1" in
     vite | sveltekit)

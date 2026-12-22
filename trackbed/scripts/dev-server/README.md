@@ -5,7 +5,7 @@ These scripts provide one detection contract for browser-facing workflows. They 
 ## Scripts
 
 - `detect-url.sh` resolves a reachable URL or emits a sentinel.
-- `detect-project-type.sh` detects `rails`, `next`, `vite`, `nuxt`, `astro`, `remix`, `sveltekit`, `procfile`, `multiple`, or `unknown`.
+- `detect-project-type.sh` detects `rails`, `next`, `vite`, `nuxt`, `astro`, `remix`, `sveltekit`, `procfile`, `multiple`, or `unknown`. A root Vite config beside a SvelteKit or Astro config does not count as a second framework.
 - `read-launch-json.sh` reads `.claude/launch.json` and emits a selected config as JSON.
 - `framework-registry.sh` is the canonical registry of config-file-backed framework signatures and of dev-server port probes and defaults; `detect-project-type.sh` and `resolve-port.sh` source it.
 - `resolve-port.sh` resolves the intended dev-server port. With `--no-default`, it prints nothing when only a framework default applies, including a port that project files name but that equals the default.
@@ -46,12 +46,14 @@ Port resolution uses this order:
 3. Framework config files such as `next.config.*`, `vite.config.*`, `nuxt.config.*`, and `astro.config.*`.
 4. Rails `config/puma.rb`.
 5. `Procfile.dev` web command.
-6. `docker-compose.yml` port mappings.
+6. `docker-compose.yml` port mappings. For Rails and Procfile apps, any service counts; for other types, only a browser-facing service such as `web`, `app`, or `frontend`.
 7. `package.json` `dev` or `start` script flags.
 8. `.env.local`, `.env.development`, then `.env` `PORT=`.
 9. The Conductor workspace range, `CONDUCTOR_PORT` through `CONDUCTOR_PORT+9`, when the base port is valid. It comes before framework defaults because another workspace's server often holds a default port.
-10. Framework defaults. A monorepo with several apps stops here.
+10. Framework defaults, when a framework was detected. A monorepo with several apps stops here.
 11. Common-port listener scan as a final running-server fallback.
+
+macOS AirPlay Receiver, which answers on port 5000, never counts as a running server.
 
 A monorepo with several apps tries the Conductor range first, then every app's port from steps 3-8 and 10 together, so one app's named port cannot hide another app's server.
 
