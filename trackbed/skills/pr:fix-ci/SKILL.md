@@ -200,13 +200,13 @@ When `PLAN_SCOPE_ACTIVE=true`, run the scoped-plan pre-staging proof first. It r
 Stage only the files the fix loop actually edited in Step 7 — never `git add -A`, which would sweep pre-existing uncommitted work (including untracked `.env`-style files) into pushed commits:
 
 ```bash
-git add <file1> <file2> ...
+git add <new-file> ...
 git commit -F - -- <file1> <file2> ... <<'EOF'
 [FIX PIPELINE] <descriptive message of what was fixed>
 EOF
 ```
 
-The paths after `--` keep files the user had already staged out of the commit. List every path the fix changed there, including deleted files and both names of a rename. Omit from `git add` any path that `git rm` or `git mv` already removed.
+The paths after `--` keep files the user had already staged out of the commit. List every path the fix changed there, including deleted files and both names of a rename. Run `git add` only for files the fix created, including a rename's new name; the commit reads other edits and deletions from the working tree. Delete and rename with `rm` and `mv`, because the plugin's commit hook blocks a listed path whose removal is already staged. Unstage such a removal with `git restore --staged -- <path>`.
 
 Compare `git status --porcelain` against the pre-existing dirty state snapshot from Step 2: files that were already modified or untracked before the loop started stay uncommitted. If such pre-existing state exists, warn the user (once) that it is being left untouched.
 
