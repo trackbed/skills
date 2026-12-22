@@ -39,7 +39,7 @@
   "linear-breakdown-findings-guidance.bats": 64,
   "linear-issue-define-guidance.bats": 38,
   "linear-issue-implement-guidance.bats": 39,
-  "linear-issue-to-pr-guidance.bats": 169,
+  "linear-issue-to-pr-guidance.bats": 6,
   "linear-next-guidance.bats": 96,
   "linear-review-pr-guidance.bats": 20,
   "linear-stalled-work-guidance.bats": 46,

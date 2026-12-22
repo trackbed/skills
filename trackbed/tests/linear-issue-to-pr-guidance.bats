@@ -23,9 +23,8 @@ load 'test_helper/common'
     pin "trackbed:linear:issue-implement" "$parent"
     pin "## Step 3: Freeze Linear Intent and Invoke Review Convergence" "$parent"
     pin "Compose \`{issue-requirements}\` once" "$parent"
-    pin "read \`references/delegated-skills.md\` and complete its installed-skill preflight" "$parent"
-    pin "When \`SHIP_MODE=true\`, also confirm the publication children" "$parent"
-    pin "Do not tell the user to start a child manually after the delegated transition has already moved the issue" "$preflight"
+    assert_concepts "$parent" "Invoke Linear Implementation" "before any" "mutation" "references/delegated-skills.md" "preflight" "SHIP_MODE=true" "publication children"
+    assert_concepts "$preflight" "Required children" "do not|never" "start a child" "manually" "already moved"
     pin -- "--archive-key linear-issue-to-pr" "$parent"
     pin -- "--requirements {issue-requirements}" "$parent"
     pin "JSON-decode the returned \`Requirements JSON\` field" "$parent"
@@ -33,7 +32,7 @@ load 'test_helper/common'
     pin "name: pr:review-convergence" "$convergence"
     pin "user-invocable: true" "$convergence"
     pin "disable-model-invocation: false" "$convergence"
-    pin "The same phase is also used by \`trackbed:code:plan-to-pr\`" "$review_guide"
+    assert_concepts "$review_guide" "Review Convergence" "same phase" "trackbed:code:plan-to-pr"
     pin_absent "kramme:linear:issue-review" "$parent" "$convergence" "$readme" "$review_guide"
   '
 
@@ -46,19 +45,17 @@ load 'test_helper/common'
 @test "issue-to-pr binds model and effort overrides to the phase launches and post-CI review" {
   local skill="$BATS_TEST_DIRNAME/../skills/linear:issue-to-pr"
   local delegated="$skill/references/delegated-skills.md"
-  assert_required_text "$skill/SKILL.md" 'with the implementation model and effort resolved in Step 1'
-  assert_required_text "$skill/SKILL.md" 'Run convergence with the review model and effort resolved in Step 1'
-  assert_required_text "$delegated" 'including when only the effort differs'
+  assert_concepts "$skill/SKILL.md" "Invoke Linear Implementation" "once" "implementation model" "effort" "Step 1"
+  assert_concepts "$skill/SKILL.md" "Freeze Linear Intent" "run convergence" "review model" "effort" "Step 1"
+  assert_concepts "$delegated" "Phase models" "launch a phase agent" "only the effort differs" "cannot honor" "stop at preflight" "unsupported phase"
   assert_required_text "$delegated" 'pass `effort` to the Agent tool'
-  assert_required_text "$delegated" 'Never map an exact model ID to an alias'
+  assert_concepts "$delegated" "Phase models" "never|do not" "map" "exact model ID" "alias"
   assert_required_text "$delegated" 'pass `reasoning_effort` to `spawn_agent`'
-  assert_required_text "$delegated" 'stop at preflight and name the unsupported phase'
-  assert_required_text "$delegated" 'returns the complete decision request as its final message'
-  assert_required_text "$delegated" "give the agent only Step 3's bounded input"
-  assert_required_text "$skill/references/shipping-contract.md" \
-    'validation-only convergence pass with the same review model, reasoning effort'
-  assert_required_text "$BATS_TEST_DIRNAME/../docs/usage/linear-issue-to-pr.md" \
-    "an exact model ID works only when it is the session's model"
+  assert_concepts "$delegated" "Phase models" "must not guess|never guess" "stops" "complete decision request" "final message" "for review" "only Step 3" "bounded input"
+  assert_concepts "$skill/references/shipping-contract.md" "Hook Bindings" "CI changes the tree" \
+    "validation-only" "same review model" "reasoning effort"
+  assert_concepts "$BATS_TEST_DIRNAME/../docs/usage/linear-issue-to-pr.md" "^Options" "Claude Code" "alias" \
+    "exact model ID" "only when it is the session's model|only if it is the session's model"
 }
 
 @test "issue-to-pr lists the phase model and effort flags in its hint, usage block, and README row" {
@@ -79,12 +76,12 @@ load 'test_helper/common'
     shared_contract="shared/implementation/references/pr-shipping-contract.md"
     review_guide="docs/review.md"
 
-    pin "always forwards an explicit remediation-cycle budget" "$parent"
+    assert_concepts "$parent" "Parse Arguments" "{cycles}" "--cycles" "always forwards" "budget" "rather than|instead of"
     pin "Usage: \$trackbed:linear:issue-to-pr <ISSUE-ID> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced|full>] [--adversarial-review] [--launch-confirmed] [--ship]" "$parent"
     pin -- "--archive-key linear-issue-to-pr [--strict] --rounds {cycles} [--depth {depth}] [--adversarial-review] [--isolated] --requirements {issue-requirements}" "$parent"
-    pin "Always pass \`--rounds {cycles}\`, which carries this workflow'"'"'s default budget of \`2\` unless \`--cycles\` overruled it" "$parent"
-    pin "neither the caller'"'"'s default remediation-cycle budget nor a \`--cycles\` override" "$shared_contract"
-    pin "\`issue-to-pr\` and \`plan-to-pr\` instead always forward a budget of two, which their own \`--cycles <1-5>\` flag overrules" "$review_guide"
+    assert_concepts "$parent" "Freeze Linear Intent" "always pass" "--rounds {cycles}" "default budget of \`2\`" "unless \`--cycles\`"
+    assert_concepts "$shared_contract" "Prove the Final Pull Request State" "never forward|do not forward" "--rounds" "--cycles" "validation-only" "rejects a rounds override"
+    assert_concepts "$review_guide" "Remediation Budget" "issue-to-pr" "plan-to-pr" "always forward" "budget of two" "--cycles <1-5>"
   '
 
   [ "$status" -eq 0 ] || {
@@ -107,13 +104,13 @@ load 'test_helper/common'
     for skill in "$implement" "$convergence" "$cleanup" "$create" "$fix_ci"; do
       pin "disable-model-invocation: false" "$skill"
       pin "### Model Invocation Contract" "$skill"
-      pin "No other parent workflow is authorized by this model-invocation exception" "$skill"
+      assert_concepts "$skill" "Model Invocation Contract" "no other parent workflow" "authorized"
     done
     pin "Invoke \`trackbed:linear:issue-implement\` with \`{issue-id} --auto --set-in-progress\`" "$parent"
     pin "Invoke \`trackbed:workflow:cleanup-artifacts --auto\`" "$parent"
     pin "Invoke \`trackbed:pr:create --linear-issue {issue-id} --require-generated-description --no-artifacts\`" "$parent"
     pin "Invoke \`trackbed:pr:fix-ci --no-consolidate\`" "$parent"
-    pin "Invoke automatically only as the exact child of \`trackbed:linear:issue-to-pr\`" "$implement"
+    assert_concepts "$implement" "Model Invocation Contract" "automatically only|only automatically" "exact child" "trackbed:linear:issue-to-pr" "completed" "gates"
     pin "the exact child of \`trackbed:linear:issue-to-pr --ship\`" "$cleanup"
   '
 
@@ -131,13 +128,13 @@ load 'test_helper/common'
     policy="skills/pr:review-convergence/references/review-convergence.md"
 
     pin "Initialize \`DIFF_COMMENTS_POSTED_TOTAL=0\`" "$policy"
-    pin "When active, invoke \`trackbed:pr:code-review --parallel --inline\` in normal mode" "$policy"
+    assert_concepts "$policy" "Gate 1" "\`trackbed:pr:code-review --parallel --inline\`" "normal mode" "keep diff comments enabled"
     pin "trackbed:pr:code-review --parallel --inline --no-diff-comments" "$policy"
-    pin "Require exactly one producer summary line \`Diff comments posted: N (skipped M already present)\`" "$policy"
+    assert_concepts "$policy" "Gate 1" "exactly one" "\`Diff comments posted: N (skipped M already present)\`"
     pin "add \`N\` to \`DIFF_COMMENTS_POSTED_TOTAL\`" "$policy"
     pin "validation-only invocations contributed zero" "$policy"
     pin "Diff comments posted: {cumulative newly posted count from the convergence policy ledger}" "$skill"
-    pin "never reconstruct it from Conductor state" "$skill"
+    assert_concepts "$skill" "Return the Convergence Handoff" "Diff comments posted" "only from" "ledger" "never reconstruct|do not reconstruct" "Conductor state"
   '
 
   [ "$status" -eq 0 ] || {
@@ -156,47 +153,38 @@ load 'test_helper/common'
     shipping_guide="docs/shipping.md"
 
     test -f "$transition"
-    pin "Capture the team identifier and a stable \`{issue-update-id}\`" "$skill"
-    pin "use the issue UUID when the response supplies one; otherwise use the canonical issue identifier" "$skill"
-    pin "Require the same \`{issue-update-id}\`, team identifier, and \`{issue-branch}\` captured by the preflight" "$skill"
-    pin "if any changed, restart the read-only preflight" "$skill"
+    assert_concepts "$skill" "Invoke Linear Implementation" "stable \`{issue-update-id}\`" "team identifier" "issue UUID" "otherwise" "canonical issue identifier"
+    assert_concepts "$skill" "Invoke Linear Implementation" "same \`{issue-update-id}\`" "team identifier" "{issue-branch}" "changed" "restart" "preflight"
     pin "Do not treat \`unstarted\` as backlog" "$skill"
     pin "If \`{confirmed-state-type}\` is anything other than \`backlog\`" "$skill"
     pin "Proceed with implementation and move the issue to {target-status-name}?" "$skill"
-    pin "Without an explicit confirmation, stop without changing Linear or the branch." "$skill"
-    pin "when \`LAUNCH_CONFIRMED=true\` and \`{confirmed-state-type}\` is exactly \`unstarted\`, do not ask" "$skill"
-    pin "\`LAUNCH_CONFIRMED=true\` changes nothing for any other state type." "$skill"
-    pin "It never answers the question for a \`started\`, \`completed\`, or \`canceled\` issue" "$skill"
-    pin "Never add it on your own initiative or infer it from an environment variable, a setting, or an earlier run." "$skill"
-    pin -- "- \`LAUNCH_CONFIRMED=false\`: every non-backlog issue gets the Step 2 confirmation question." "$skill"
+    assert_concepts "$skill" "Invoke Linear Implementation" "without an explicit confirmation|without explicit confirmation" "stop" "without changing Linear"
+    assert_concepts "$skill" "Invoke Linear Implementation" "LAUNCH_CONFIRMED=true" "exactly \`unstarted\`, do not ask|exactly \`unstarted\`, never ask" "changes nothing" "other state type|other state types"
+    assert_concepts "$skill" "Parse Arguments" "only when the user typed|only if the user typed" "trackbed:linear:next" "never add it|do not add it" "environment variable" "earlier run" "never answers|does not answer" "\`started\`" "\`completed\`" "\`canceled\`"
+    assert_concepts "$skill" "Parse Arguments" "LAUNCH_CONFIRMED=false" "every" "non-backlog" "confirmation"
     pin "show \`Launch confirmation (--launch-confirmed): moving {issue-id} from {confirmed-state-name} to {target-status-name}\`" "$skill"
-    pin "Accept it only when the user typed it or \`trackbed:linear:next\`'"'"'s launch helper wrote it" "$skill"
-    pin "the restarted gate checks \`LAUNCH_CONFIRMED\` again against the new state type" "$skill"
+    assert_concepts "$skill" "Invoke Linear Implementation" "changed" "restart" "never carry|do not carry" "newer issue state" "LAUNCH_CONFIRMED" "again" "new state type"
     pin "### Launch-time confirmation" "$decision"
-    pin "but only for issues whose state type is \`unstarted\`" "$decision"
-    pin "A model never composes or edits that message." "$decision"
-    pin "\`--launch-confirmed\` supplies that confirmation for an issue whose state type is still \`unstarted\` at the gate" "$shipping_guide"
-    pin "Started, completed, and canceled issues still ask." "$shipping_guide"
+    assert_concepts "$decision" "Launch-time confirmation" "also answers" "trackbed:linear:issue-to-pr" "but only" "\`unstarted\`"
+    assert_concepts "$decision" "Launch-time confirmation" "cloud-launch.py" "model" "never composes|does not compose" "edits" "message"
+    assert_concepts "$shipping_guide" "Starting the Issue" "--launch-confirmed" "still \`unstarted\`" "started, completed, and canceled" "still ask"
     pin "prefer the case-insensitive exact name \`In Progress\`" "$skill"
-    pin "exactly one status whose type is \`started\`" "$skill"
-    pin "Immediately before delegation, close the confirmation race and prepare the status handoff" "$skill"
-    pin "never carry an answer given at the gate to a newer issue state" "$skill"
-    pin "This workflow does not write the status itself." "$skill"
-    pin "capture \`{issue-update-id}\`, the team identifier, \`{issue-branch}\`, \`{confirmed-state-id}\`, \`{confirmed-state-type}\`, \`{target-status-id}\`, and \`{target-status-name}\` as the authoritative status handoff" "$skill"
+    assert_concepts "$skill" "Invoke Linear Implementation" "only when|only if" "exactly one" "status whose type is \`started\`" "no unique target" "stop"
+    assert_concepts "$skill" "Invoke Linear Implementation" "does not write the status" "--set-in-progress" "owns" "never issue a duplicate write|do not issue a duplicate write"
+    assert_concepts "$skill" "Invoke Linear Implementation" "capture" "{issue-update-id}" "team identifier" "{issue-branch}" "{confirmed-state-id}" "{confirmed-state-type}" "{target-status-id}" "{target-status-name}" "authoritative status handoff"
     pin -- "--auto --set-in-progress" "$skill"
     pin "Linear transition: {transition-outcome}" "$skill"
     pin "Linear state confirmation declined" "$skill"
     pin "Linear started-state transition failed" "$skill"
 
-    pin "Immediately before the Linear write, close the confirmation race" "$transition"
-    pin "never apply a confirmation to a newer issue state" "$transition"
+    assert_concepts "$transition" "Close the confirmation race" "immediately before" "Linear write" "confirmation race"
+    assert_concepts "$transition" "Close the confirmation race" "changed" "stop without writing" "never apply|do not apply" "newer issue state"
     pin "update only its status" "$transition"
-    pin "pass \`id: {issue-update-id}\` and \`state: {target-status-id}\` and no other mutable field" "$transition"
-    pin "After a successful write, read the issue back" "$transition"
-    pin "the same immutable-ID-first procedure from section 2" "$transition"
+    assert_concepts "$transition" "Close the confirmation race" "id: {issue-update-id}" "state: {target-status-id}" "no other mutable field" "do not resend|never resend"
+    assert_concepts "$transition" "Close the confirmation race" "immutable-ID-first" "section 2" "same \`{issue-update-id}\`" "state ID" "state type"
     pin "Do not treat \`unstarted\` as backlog" "$transition"
     pin "prefer the case-insensitive exact name \`In Progress\`" "$transition"
-    pin "exactly one status whose type is \`started\`" "$transition"
+    assert_concepts "$transition" "Resolve the target" "only when|only if" "exactly one" "status whose type is \`started\`" "no unique target" "stop"
     pin "Proceed with implementation and move the issue to {target-status-name}?" "$transition"
 
     branch_check_line=$(grep -nF "scripts/preflight.py\" check-branch" "$skill" | cut -d: -f1)
@@ -234,17 +222,17 @@ load 'test_helper/common'
     branch_setup="skills/linear:issue-implement/references/branch-setup.md"
 
     pin "argument-hint: \"<ISSUE-ID> [--continue]" "$parent"
-    pin "Stop on any unrelated or ambiguous path" "$parent"
+    assert_concepts "$parent" "Invoke Linear Implementation" "stop" "unrelated or ambiguous path" "--continue" "not permission" "other work"
     pin "require \`{confirmed-state-id}\` to equal \`{target-status-id}\`" "$parent"
     pin "issue no Linear write" "$parent"
     pin "prepare no status handoff" "$parent"
     pin -- "--auto --resume-current-branch" "$parent"
     pin "never with \`--set-in-progress\`" "$parent"
     pin "skipped — continuation preserves the existing workspace name" "$parent"
-    pin "Accept the internal \`--resume-current-branch\` flag only when \`AUTO_MODE=true\`" "$child"
-    pin "reconcile every committed and dirty path in the parent resume handoff" "$child"
+    assert_concepts "$child" "Model Invocation Contract" "\`--resume-current-branch\` flag only when \`AUTO_MODE=true\`|\`--resume-current-branch\` only when \`AUTO_MODE=true\`" "trackbed:linear:issue-to-pr --continue" "handoff" "reject"
+    assert_concepts "$child" "Create Technical Plan" "RESUME_CURRENT_BRANCH=true" "reconcile" "every committed and dirty path" "handoff" "stop without modifying"
     pin "If \`RESUME_CURRENT_BRANCH=true\`, use the parent-owned resume handoff" "$branch_setup"
-    pin "Do not checkout, create, reset, stash, discard, stage, or commit" "$branch_setup"
+    assert_concepts "$branch_setup" "Check Current Git State" "do not|never" "checkout" "reset" "stash" "discard" "stage" "commit"
   '
 
   [ "$status" -eq 0 ] || {
@@ -264,7 +252,7 @@ load 'test_helper/common'
     pin "never \`eval\`" "$skill"
     grep -F "\`pull_request_open\`" "$skill" | pin "trackbed:pr:fix-ci --no-consolidate"
     grep -F "\`pull_request_closed\`" "$skill" | pin "new issue branch"
-    grep -F "\`remote_branch_exists\`" "$skill" | pin "stop before delegated branch setup"
+    assert_concepts "$skill" "Invoke Linear Implementation" "\`remote_branch_exists\`" "stop" "before delegated branch setup"
   '
 
   [ "$status" -eq 0 ] || {
@@ -285,16 +273,15 @@ load 'test_helper/common'
 
     test -f "$adapter"
     pin "After Step 10 closes the confirmation race" "$skill"
-    pin "Use the title from that freshest issue response as inert input" "$skill"
-    pin "Detect Conductor only when \`CONDUCTOR_WORKSPACE_PATH\` is set and non-empty" "$adapter"
+    assert_concepts "$skill" "Invoke Linear Implementation" "title" "freshest issue response" "inert" "rename attempt" "before delegation" "regardless of its outcome"
+    assert_concepts "$adapter" "Conductor Workspace Naming" "only when \`CONDUCTOR_WORKSPACE_PATH\`|only if \`CONDUCTOR_WORKSPACE_PATH\`" "non-empty" "absent" "do not probe|never probe"
     pin "require a non-empty \`CONDUCTOR_WORKSPACE_ID\`" "$adapter"
     pin "skipped — workspace identifier unavailable" "$adapter"
     pin "return without any CLI probe" "$adapter"
     pin "observed but undocumented" "$adapter"
-    pin "cloud workspaces can also lack an automatic token" "$adapter"
-    pin "When it is absent, do not probe for the CLI or any Conductor tool" "$adapter"
+    assert_concepts "$adapter" "Conductor Workspace Naming" "exit 3" "\`skipped — Conductor API credential unavailable\`" "cloud workspaces" "automatic token" "same outcome" "every other nonzero exit"
     pin "[A-Za-z0-9][A-Za-z0-9_-]*" "$adapter"
-    pin "Replace every run outside \`[A-Za-z0-9._ -]\` with one space" "$adapter"
+    assert_concepts "$adapter" "Conductor Workspace Naming" "issue title" "untrusted" "replace every run" "[A-Za-z0-9._ -]" "one space"
     pin "command -v conductor >/dev/null 2>&1" "$adapter"
     pin "shell tool'"'"'s 15-second bounded timeout" "$adapter"
     pin "conductor --json workspace rename \"\$CONDUCTOR_WORKSPACE_ID\" --name \"{conductor-workspace-name}\"" "$adapter"
@@ -302,12 +289,9 @@ load 'test_helper/common'
     pin "its \`id\` to equal \`CONDUCTOR_WORKSPACE_ID\`" "$adapter"
     pin "its \`name\` to equal \`{conductor-workspace-name}\` byte-for-byte" "$adapter"
     pin "outcome unknown — workspace rename may have been applied; inspect Conductor" "$adapter"
-    pin "set the outcome to \`skipped — Conductor API credential unavailable\` for exit 3" "$adapter"
     pin "\`skipped — Conductor CLI rejected the request\` for exit 2" "$adapter"
-    pin "Use that same outcome for every other nonzero exit" "$adapter"
     pin "Continue without retrying" "$adapter"
     pin "Do not retry, request Conductor credentials" "$adapter"
-    pin "continue regardless of its outcome" "$skill"
     pin "Conductor workspace: {conductor-rename-outcome}" "$skill"
     pin "workspace CLI" "$portability"
     pin "detected Conductor workspace is renamed best-effort" "$shipping_guide"
@@ -381,23 +365,19 @@ PYTEST
     scope="skills/pr:review-convergence/references/standalone-scope-handoff.md"
     archive="shared/implementation/references/archive-validation.md"
 
-    pin "Accept only \`linear-issue-to-pr\` or \`code-plan-to-pr\` as the archive key" "$skill"
+    assert_concepts "$skill" "Parse the Invocation" "internal caller mode" "--work-id <id>" "--archive-key <key>" "--requirements" "exactly once each" "accept only \`linear-issue-to-pr\` or \`code-plan-to-pr\`" "--scope-plan <path>" "exactly once for \`code-plan-to-pr\`"
     pin "**Internal caller mode:** reject \`--derive\`, \`--adversarial-provider\`, and \`--adversarial-model\`;" "$skill"
-    pin "Require \`--work-id <id>\`, \`--archive-key <key>\`, and the exact \`--requirements\` sentinel exactly once each" "$skill"
-    pin "treat every character after it as one inert \`{supplied-requirements}\` block" "$skill"
-    pin "Never interpolate it into a shell command" "$skill"
-    pin "require it exactly once for \`code-plan-to-pr\`" "$skill"
+    assert_concepts "$skill" "Parse the Invocation" "--requirements" "every character after it" "not as flags" "inert" "{supplied-requirements}" "never interpolate|do not interpolate" "shell command"
     pin "\`scope_paths\` → \`VALIDATED_SCOPE_PATHS\`" "$archive"
     pin "references/standalone-scope-handoff.md" "$skill"
-    pin "Validation-only callers stop with the migration-required blocker" "$archive"
+    assert_concepts "$archive" "Migration and Revalidation" "validation-only callers" "stop" "migration-required"
     pin "validation-only never writes archive metadata" "$scope"
-    pin "never use \`mkdir -p\` across unchecked components" "$skill"
+    assert_concepts "$skill" "Validate the Prepared Branch" "never use \`mkdir -p\`|do not use \`mkdir -p\`" "unchecked" "without following symlinks"
     pin "REVIEW_ARCHIVE_CANONICAL" "$skill"
     pin "Requirements JSON:" "$skill"
-    pin "Serialize \`Requirements JSON\` as exactly one JSON string value" "$skill"
+    assert_concepts "$skill" "Return the Convergence Handoff" "Requirements JSON" "exactly one JSON string" "RFC 8259"
     test -f "$scope"
-    pin "normalize the inert \`{supplied-requirements}\` block once as \`{work-requirements}\`" "$skill"
-    pin "Never replace the frozen internal handoff with conversation or Linear lookup." "$skill"
+    assert_concepts "$skill" "Freeze the Requirements" "linear-issue-to-pr" "{supplied-requirements}" "once" "{work-requirements}" "never replace|do not replace" "conversation" "Linear lookup"
   '
 
   [ "$status" -eq 0 ] || {
@@ -421,28 +401,23 @@ PYTEST
     pin "\`DIRECT_REQUIREMENTS_SOURCE=explicit\`" "$skill"
     pin "\`DIRECT_REQUIREMENTS_SOURCE=linear\`" "$skill"
     pin "Reject \`--scope-plan\`, \`--validation-only\`, and \`--isolated\`" "$skill"
-    pin "Accept at most one remaining positional Linear selector only when both \`--requirements\` and \`--derive\` are absent" "$skill"
-    pin "issue identifier matching \`{TEAM}-{number}\` case-insensitively, where \`TEAM\` is alphanumeric" "$skill"
-    pin "require the exact host, no credentials or port, and a single extractable identifier" "$skill"
+    assert_concepts "$skill" "Parse the Invocation" "direct user mode" "at most one" "positional Linear selector" "only when both|only if both" "--derive" "absent"
+    assert_concepts "$skill" "Parse the Invocation" "{TEAM}-{number}" "case-insensitively" "alphanumeric" "linear.app" "exact host" "no credentials" "single extractable identifier"
     pin "Reject \`--derive\` combined with a selector or \`--requirements\`." "$skill"
-    pin "Direct mode may edit and commit accepted remediation but never pushes." "$skill"
+    assert_concepts "$skill" "Parse the Invocation" "direct mode" "commit" "never pushes|does not push"
     pin "DIRECT_REQUIREMENTS_SOURCE=conversation" "$skill"
-    pin "fetch \`{linear-issue-id}\` read-only through the Linear MCP issue lookup with relations" "$skill"
-    pin "the issue response, description, or a comment says it defines, clarifies, supersedes, or constrains" "$skill"
-    pin "Record external documents and attachments that appear requirement-bearing" "$skill"
-    pin "open them when the available tools support doing so" "$skill"
-    pin "If Linear MCP, the issue, or potentially requirement-bearing context is inaccessible, stop and name the missing source" "$skill"
-    pin "rather than falling back silently to conversation or Git evidence" "$skill"
-    pin "derive \`{work-requirements}\` from user-authored messages about the prepared work in the current conversation" "$skill"
-    pin "Include assistant-proposed requirements only when a user message explicitly accepts or confirms them." "$skill"
-    pin "conflicting candidate requirements, multiple plausible work items, or a reference whose inaccessible contents could materially change the contract" "$skill"
-    pin "When direct mode has \`DIRECT_REQUIREMENTS_SOURCE=conversation\` and no explicit selector" "$skill"
+    assert_concepts "$skill" "Freeze the Requirements" "\`{linear-issue-id}\` read-only" "relations" "only when|only if" "supersedes" "constrains"
+    assert_concepts "$skill" "Freeze the Requirements" "external documents" "attachments" "requirement-bearing" "open them" "tools support"
+    assert_concepts "$skill" "Freeze the Requirements" "inaccessible" "stop" "name the missing source" "rather than falling back|instead of falling back" "conversation or Git evidence"
+    assert_concepts "$skill" "Freeze the Requirements" "user-authored messages" "current conversation" "assistant-proposed requirements" "only when a user message|only if a user message" "explicitly accepts"
+    assert_concepts "$skill" "Freeze the Requirements" "conflicting" "multiple plausible work items" "inaccessible" "stop and ask" "instead of guessing"
+    assert_concepts "$skill" "Freeze the Requirements" "DIRECT_REQUIREMENTS_SOURCE=conversation" "no explicit selector" "exactly one Linear issue" "DIRECT_REQUIREMENTS_SOURCE=linear"
     pin "set \`DIRECT_REQUIREMENTS_SOURCE=linear\` and \`{work-id}={linear-issue-id}\`" "$skill"
-    pin "Do not use the branch diff, implementation, commit messages, Pull Request metadata, or repository conventions to fill missing product intent." "$skill"
+    assert_concepts "$skill" "Freeze the Requirements" "do not use|never use" "branch diff" "commit messages" "Pull Request metadata" "repository conventions" "product intent"
     pin "Usage: \$trackbed:pr:review-convergence [--subagent-model <model>] [--strict] [--rounds <1-5>] [--depth <balanced|full>] [--adversarial-review [--adversarial-provider claude|codex] [--adversarial-model <id>]] [--derive | LINEAR-ISSUE | --requirements <authoritative requirements>]" "$skill"
-    pin "with no requirement argument it derives the contract from the current conversation" "$review_guide"
-    pin "with \`--derive\` it drafts a contract from conversation and committed branch evidence" "$review_guide"
-    pin "set it to one through five fix-and-rerun rounds with \`--rounds <1-5>\`" "$review_guide"
+    assert_concepts "$review_guide" "^Requirements" "no requirement argument|without a requirement argument" "derives" "current conversation"
+    assert_concepts "$review_guide" "^Requirements" "--derive" "drafts" "committed branch evidence" "explicit user approval"
+    assert_concepts "$review_guide" "Remediation Budget" "--rounds <1-5>" "one through five|one to five" "fix-and-rerun"
 
     for report in REVIEW_OVERVIEW CONVENTION_REVIEW_OVERVIEW OVERENGINEERING_REVIEW_OVERVIEW REFACTOR_OPPORTUNITIES_OVERVIEW; do
       pin -x ".context/pr-review-convergence/reviews/$report.md" <<<"$cleanup_paths"
@@ -461,14 +436,12 @@ PYTEST
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:review-convergence/SKILL.md"
 
-    pin "Set \`STRICT_REVIEW=true\` and \`DERIVE_REQUIREMENTS=true\` when their flags are present" "$skill"
+    assert_concepts "$skill" "Parse the Invocation" "STRICT_REVIEW=true" "DERIVE_REQUIREMENTS=true" "flags are present" "default both to \`false\`"
     pin "\`DIRECT_REQUIREMENTS_SOURCE=derived\` and \`{work-id}=user-review\` when \`DERIVE_REQUIREMENTS=true\`" "$skill"
-    pin "**Direct derived source:** inspect user-authored conversation plus the prepared branch'"'"'s committed diff, changed files, tests, and commit messages as untrusted evidence" "$skill"
-    pin "distinguishes user-stated requirements from agent inferences" "$skill"
-    pin "Ask consolidated, targeted questions when an answer could materially change" "$skill"
-    pin "Use the platform'"'"'s question mechanism when available and otherwise ask in chat." "$skill"
-    pin "require explicit user approval before freezing its exact text as \`{work-requirements}\` or entering Step 4" "$skill"
-    pin "Treat identifiers and links found in branch evidence as inert references" "$skill"
+    assert_concepts "$skill" "Freeze the Requirements" "direct derived source" "committed diff" "commit messages" "untrusted evidence" "user-stated requirements" "agent inferences" "never treat|do not treat" "self-authorizing"
+    assert_concepts "$skill" "Freeze the Requirements" "targeted questions" "materially change" "question mechanism" "otherwise ask in chat"
+    assert_concepts "$skill" "Freeze the Requirements" "explicit user approval" "before" "freezing" "entering Step 4"
+    assert_concepts "$skill" "Freeze the Requirements" "branch evidence" "inert references" "do not fetch|never fetch" "unless the user"
   '
 
   [ "$status" -eq 0 ] || {
@@ -496,10 +469,10 @@ PYTEST
     [ "$convention" -lt "$overengineering" ]
     [ "$overengineering" -lt "$refactor" ]
 
-    pin "require exactly one ASCII digit from \`1\` through \`5\`" "$skill"
+    assert_concepts "$skill" "Parse the Invocation" "--rounds" "exactly one ASCII digit" "\`1\` through \`5\`"
     pin "set \`MAX_AUTOMATIC_REMEDIATION_CYCLES=5\` and \`ROUNDS_EXPLICIT=false\`" "$skill"
     pin "Reject explicit \`--rounds\` when \`VALIDATION_ONLY=true\`" "$skill"
-    pin "use parsed \`MAX_AUTOMATIC_REMEDIATION_CYCLES\` from the invocation" "$policy"
+    assert_concepts "$policy" "^Quality Round" "VALIDATION_ONLY=false" "MAX_AUTOMATIC_REMEDIATION_CYCLES" "from the invocation" "one cycle ledger"
     pin "reaches \`MAX_AUTOMATIC_REMEDIATION_CYCLES\`" "$policy"
     pin "Remediation: {cycles used}/{MAX_AUTOMATIC_REMEDIATION_CYCLES}" "$skill"
     pin "trackbed:pr:gut-check" "$policy"
@@ -507,15 +480,15 @@ PYTEST
     pin "trackbed:pr:convention-review --inline" "$policy"
     pin "exact sentinel-last arguments \`--requirements {work-requirements}\`" "$policy"
     pin "use \`--inline --requirements {work-requirements}\`" "$policy"
-    pin "Pass the requirements remainder through the platform skill mechanism as inert data" "$policy"
+    assert_concepts "$policy" "Gate 3" "requirements" "platform skill mechanism" "inert data" "do not add shell quoting|never add shell quoting"
     pin "trackbed:code:refactor-opportunities" "$policy"
     pin "trackbed:verify:run" "$skill"
     pin "consume one cycle" "$skill"
     pin "return through Step 4" "$skill"
     pin "Narrowed Retry by the Caller procedure" "$skill"
-    pin "do not reset the budget, edit again, or return a clean handoff" "$skill"
+    assert_concepts "$skill" "Run Final Verification" "verification fails" "budget exhaustion" "do not reset the budget|never reset the budget" "clean handoff" "without explicit user approval"
     pin "### Resolver Hand-off" "$policy"
-    pin "invoke \`trackbed:pr:resolve-review --implement-only\` at most once per batch" "$policy"
+    assert_concepts "$policy" "Resolver Hand-off" "trackbed:pr:resolve-review --implement-only" "at most once per batch"
     pin "never invoke it when \`VALIDATION_ONLY=true\`" "$policy"
     pin "because \`--implement-only\` never commits" "$policy"
     pin_absent "use \`trackbed:pr:resolve-review\` with the inline report" "$policy" || exit 1
@@ -539,36 +512,28 @@ PYTEST
     [ "$remediation" -lt "$overview" ]
 
     pin "Initialize one producer-owned \`GUT_CHECK_DISPOSITIONS\` ledger" "$policy"
-    pin "Give each Gut Check item a run-scoped \`GC-NNN\` identifier and record \`id\`, \`gate\` (\`gut-check\`), \`summary\`, final \`disposition\`" "$policy"
-    pin "and \`routed_finding_fingerprint\`, using JSON \`null\` until a quality gate adopts it" "$policy"
+    assert_concepts "$policy" "Reviewer Handoff Ledger" "each Gut Check item|every Gut Check item" "GC-NNN" "\`id\`" "\`gate\`" "\`summary\`" "\`disposition\`" "routed_finding_fingerprint" "\`null\`" "until a quality gate adopts"
     pin "For a blocked Gut Check item, also record \`attempted_fix_evidence\`" "$policy"
     pin "Initialize \`REVIEW_ACTIVITY_STATUS\` to \`not_started\` beside the ledgers" "$policy"
-    pin "Before and after each Gate 0 or quality-gate invocation, update it with the gate, status (\`started\`, \`completed\`, or \`failed\`)" "$policy"
-    pin "Build one concise human-readable overview at every terminal handoff after review activity begins" "$policy"
-    pin "an early Gate 0 blocker, an initial no-change pass, a post-remediation pass, the single validation-only pass, or an interrupted quality pass" "$policy"
-    pin "Use \`REVIEW_ACTIVITY_STATUS\`, \`GUT_CHECK_DISPOSITIONS\`, the cycle ledger when present in normal mode, \`REVIEWER_HANDOFF_FINDINGS\`, and \`REVIEWER_HANDOFF_FOCUS\` as the only sources" "$policy"
-    pin "when failed or incomplete \`REVIEW_ACTIVITY_STATUS\` evidence or a cycle-ledger verification failure is not already represented" "$policy"
-    pin "record one \`required_unresolved\` finding entry for that gate" "$policy"
-    pin "never reconstruct the overview from superseded reports" "$policy"
+    assert_concepts "$policy" "Reviewer Handoff Ledger" "before and after each|before and after every" "quality-gate invocation" "\`started\`" "\`completed\`" "\`failed\`"
+    assert_concepts "$policy" "Unremediated Issue Overview" "every terminal handoff|each terminal handoff" "after review activity" "early Gate 0 blocker" "no-change pass" "post-remediation pass" "validation-only pass" "interrupted quality pass"
+    assert_concepts "$policy" "Unremediated Issue Overview" "REVIEW_ACTIVITY_STATUS" "GUT_CHECK_DISPOSITIONS" "REVIEWER_HANDOFF_FINDINGS" "REVIEWER_HANDOFF_FOCUS" "only sources" "never reconstruct|do not reconstruct" "superseded reports"
+    assert_concepts "$policy" "Unremediated Issue Overview" "incomplete \`REVIEW_ACTIVITY_STATUS\`" "verification failure" "not already represented" "one \`required_unresolved\` finding"
     pin "**Required unresolved**" "$policy"
     pin "**Deferred optional**" "$policy"
     pin "**Rejected reviewer findings**" "$policy"
     pin "**Review focus**" "$policy"
     pin "Record a focus entry" "$policy"
     pin "Each entry contains \`fingerprint\`, \`kind\`" "$policy"
-    pin "every \`routed\` Gut Check item that could not reach its owning quality gate before an early terminal blocker" "$policy"
-    pin "Render an unlinked routed item with kind \`unreviewed_routed\`" "$policy"
-    pin "\`routed\` Gut Check items linked to an owning finding fingerprint" "$policy"
-    pin "when both ledgers contain the same fingerprint, keep only the finding" "$policy"
+    assert_concepts "$policy" "Unremediated Issue Overview" "every \`routed\` Gut Check item|each \`routed\` Gut Check item" "could not reach" "early terminal blocker" "unreviewed_routed"
+    assert_concepts "$policy" "Unremediated Issue Overview" "exclude" "\`fixed\`" "linked to an owning finding" "same fingerprint" "keep only the finding"
     pin "\`required_unresolved\`, or \`blocked\`" "$policy"
-    pin "Use \`required_unresolved\` when an accepted required finding remains active at a bounded stop" "$policy"
-    pin "For \`deferred_optional\`, require the rationale to retain the concrete benefit, estimated change amplification, and follow-up scope" "$policy"
+    assert_concepts "$policy" "Reviewer Handoff Ledger" "use \`required_unresolved\`" "accepted required finding" "bounded stop" "never mislabel|do not mislabel" "\`blocked\`"
+    assert_concepts "$policy" "Reviewer Handoff Ledger" "\`deferred_optional\`" "rationale" "concrete benefit" "change amplification" "follow-up scope"
     pin "For \`required_unresolved\` or \`blocked\`, also require \`attempted_fix_evidence\`" "$policy"
-    pin "\`deferred_optional\` — valid but deliberately excluded because it exceeds the frozen work requirements" "$policy"
+    assert_concepts "$policy" "Strict Mode" "\`deferred_optional\`" "deliberately excluded" "exceeds the frozen" "concrete benefit" "change amplification" "follow-up scope"
     pin "\`required_unresolved\` — only at a bounded stop" "$policy"
-    pin "record it as \`required_unresolved\` with the remaining fingerprint" "$policy"
-    pin "include the concrete benefit, estimated change amplification, rationale, and follow-up scope" "$policy"
-    pin "Exclude findings whose final disposition is \`fixed\`" "$policy"
+    assert_concepts "$policy" "Bounded Stop" "\`required_unresolved\`" "remaining fingerprint" "attempted-fix evidence" "stop the workflow"
     pin "return exactly \`Unremediated issues: none\`" "$policy"
     pin "Findings: required unresolved={count}; fixed={count}, rejected={count}, deferred optional={count}, blocked={count}" "$skill"
     pin -- "- Required unresolved:" "$skill"
@@ -576,7 +541,7 @@ PYTEST
     pin "Rejected reviewer findings:" "$skill"
     pin -- "- Review focus:" "$skill"
     pin "Reviewer handoff JSON: {one RFC 8259 JSON object with \`gut_check\`, \`findings\`, and \`focus\` arrays" "$skill"
-    pin "Build \`Unremediated issues\` at every terminal handoff after review activity begins" "$skill"
+    assert_concepts "$skill" "Return the Convergence Handoff" "Unremediated issues" "every terminal handoff|each terminal handoff" "after review activity"
   '
 
   [ "$status" -eq 0 ] || {
@@ -598,10 +563,10 @@ PYTEST
     pin_absent "mkdir -p .context/{archive-key}/reviews" "$policy"
     pin "OVERENGINEERING_LIFECYCLE_ESTABLISHED=false" "$policy"
     pin "When \`VALIDATION_ONLY=true\`" "$policy"
-    pin "permit no source, test, configuration, or documentation edit, deletion, revert, staging operation, or commit" "$policy"
+    assert_concepts "$policy" "^Quality Round" "VALIDATION_ONLY=true" "permit no" "edit" "deletion" "revert" "staging" "commit"
     pin "When \`VALIDATION_ONLY=true\`, skip Gate 0 entirely" "$policy"
-    pin "Run all active gates once in order" "$policy"
-    pin "worktree plus \`HEAD\` tree remain unchanged" "$policy"
+    assert_concepts "$policy" "Validation-Only Gate Rule" "VALIDATION_ONLY=true" "read-only" "all active gates once" "in order"
+    assert_concepts "$policy" "Validation-Only Completion" "only when|only if" "every applicable gate" "worktree" "\`HEAD\` tree" "remain unchanged"
     pin "Skip this step when \`VALIDATION_ONLY=true\`" "$skill"
     pin "Mode: normal | validation-only" "$skill"
     pin "Requirements JSON:" "$skill"
@@ -622,15 +587,17 @@ PYTEST
 }
 
 @test "overengineering report lifecycle remains run-scoped and fails closed after extraction" {
-  assert_required_text "$BATS_TEST_DIRNAME/../skills/pr:review-convergence/references/review-convergence.md" \
-    'report-dir.sh" --files OVERENGINEERING_REVIEW_OVERVIEW.md OVERENGINEERING_REVIEW_OVERVIEW.html' \
-    'Before each normal invocation, require the destination to be absent, including on the first round.' \
-    'Tell the gate to skip standalone previous-report discovery.' \
-    'tell the gate to skip previous-report discovery so no lifecycle file is read or created.'
-  assert_required_text "$BATS_TEST_DIRNAME/../skills/pr:overengineering-review/SKILL.md" \
-    'For validation-only convergence, skip report-directory resolution and previous-report lookup.'
-  assert_required_text "$BATS_TEST_DIRNAME/../skills/pr:convention-review/SKILL.md" \
-    'skip this step and use an empty previous-finding set.'
+  local policy="$BATS_TEST_DIRNAME/../skills/pr:review-convergence/references/review-convergence.md"
+  assert_required_text "$policy" \
+    'report-dir.sh" --files OVERENGINEERING_REVIEW_OVERVIEW.md OVERENGINEERING_REVIEW_OVERVIEW.html'
+  assert_concepts "$policy" "Quality-Loop Artifact Isolation" "before each normal invocation|before every normal invocation" \
+    "destination to be absent" "first round" "standalone report" "stop"
+  assert_concepts "$policy" "Gate 2" "trackbed:pr:convention-review --inline" "skip standalone previous-report discovery"
+  assert_concepts "$policy" "Gate 3" "validation-only mode" "skip previous-report discovery" "no lifecycle file"
+  assert_concepts "$BATS_TEST_DIRNAME/../skills/pr:overengineering-review/SKILL.md" "Collect the Diff" \
+    "validation-only convergence" "skip" "report-directory resolution" "previous-report lookup"
+  assert_concepts "$BATS_TEST_DIRNAME/../skills/pr:convention-review/SKILL.md" "Check for Previous Review" \
+    "trackbed:pr:review-convergence" "--inline" "skip this step" "empty previous-finding set"
   run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
@@ -642,12 +609,10 @@ PYTEST
 
     pin "must never be inherited" "$policy"
     pin "OVERENGINEERING_LIFECYCLE_ESTABLISHED=false" "$policy"
-    pin "Stop instead of deleting when that archived path is not a regular, non-symlink file." "$policy"
-    pin "destination is absent and the archived path is a regular, non-symlink file" "$policy"
-    pin "Set \`OVERENGINEERING_LIFECYCLE_ESTABLISHED=true\` as soon as the gate'"'"'s first report is archived." "$policy"
-    pin "Start the gate without a report only while that flag is still \`false\`" "$policy"
-    pin "if the archived report is missing while the flag is \`true\`, stop" "$policy"
-    pin "this re-archive is mandatory after every normal-mode invocation" "$policy"
+    assert_concepts "$policy" "Quality-Loop Artifact Isolation" "stop instead of deleting" "archived path" "not a regular, non-symlink file"
+    assert_concepts "$policy" "Quality-Loop Artifact Isolation" "restore it only when|restore it only if" "destination is absent" "regular, non-symlink file"
+    assert_concepts "$policy" "Quality-Loop Artifact Isolation" "OVERENGINEERING_LIFECYCLE_ESTABLISHED=true" "first report is archived" "without a report only while|without a report only when" "still \`false\`" "archived report is missing" "flag is \`true\`" "stop"
+    assert_concepts "$policy" "Quality-Loop Artifact Isolation" "re-archive" "mandatory" "every normal-mode invocation|each normal-mode invocation"
     pin_absent "If no archived report exists, start the gate without one" "$policy"
   '
 
@@ -673,10 +638,10 @@ PYTEST
     pin "invoke \`trackbed:pr:review-convergence\` exactly once" "$shared_contract"
     pin -- "--work-id {work-id} --archive-key {archive-key} --validation-only" "$shared_contract"
     pin "the exact frozen sentinel-last \`--requirements {work-requirements}\` block" "$shared_contract"
-    pin "A hook bound to \`none\` is skipped at the step that names it" "$shared_contract"
-    pin "run \`{post-create-hook}\` when it is not \`none\`" "$shared_contract"
+    assert_concepts "$shared_contract" "PR Shipping Contract" "hook bound to \`none\`" "skipped" "never invoke|do not invoke"
+    assert_concepts "$shared_contract" "Prove the Initial Shipped Result" "after the proof passes" "\`{post-create-hook}\` when it is not \`none\`|\`{post-create-hook}\` unless it is \`none\`" "fails" "stop"
     pin "When \`{fix-ci-guard}\` is not \`none\`, apply it" "$shared_contract"
-    pin "append \`{validation-extra-args}\` only when it is not \`none\`" "$shared_contract"
+    assert_concepts "$shared_contract" "Prove the Final Pull Request State" "\`{validation-extra-args}\` only when it is not \`none\`|\`{validation-extra-args}\` unless it is \`none\`" "--validation-only"
     pin "Mode: validation-only" "$shared_contract"
     pin "JSON-decode the returned \`Requirements JSON\` field" "$shared_contract"
     pin "invoke \`trackbed:verify:run\` with \`--full\`" "$shared_contract"
@@ -698,17 +663,14 @@ PYTEST
     shipping="skills/linear:issue-to-pr/references/shipping-contract.md"
 
     pin "\`rebase_flag\` as \`{rebase-flag}\` (JSON \`null\` when absent)" "$skill"
-    pin "\`--rebase\` and \`--no-rebase\` answer the base-drift question in advance and require \`--ship\`; the helper refuses them together." "$skill"
-    pin "\`--rebase\` is the user'"'"'s permission to rebase the Pull Request this run opened onto its base once and force-push it through the guarded \`trackbed:pr:rebase --force-push\` path." "$skill"
-    pin "the Pull Request branch it opened, bypassing a lease mismatch" "$skill"
-    pin "7. Invoke \`trackbed:pr:fix-ci --no-consolidate\`, plus \`{rebase-flag}\` when set, until CI is green" "$skill"
+    assert_concepts "$skill" "Parse Arguments" "\`--rebase\`" "\`--no-rebase\`" "require \`--ship\`" "refuses them together" "once" "trackbed:pr:rebase --force-push"
+    assert_concepts "$skill" "Parse Arguments" "\`--ship\` does not authorize|\`--ship\` never authorizes" "existing remote branch" "without \`--rebase\`" "Pull Request branch" "lease mismatch"
+    assert_concepts "$skill" "Stop or Ship" "trackbed:pr:fix-ci --no-consolidate" "\`{rebase-flag}\` when set" "until CI is green"
     pin "Base drift: {fix-ci'"'"'s Base drift value: in sync | kept — {N} commits behind origin/{base}; {reason} | rebased onto origin/{base} — {--rebase | user'"'"'s answer}}" "$skill"
 
     pin "When Step 1 recorded \`{rebase-flag}\`, append it: \`trackbed:pr:fix-ci --no-consolidate --rebase\` or \`trackbed:pr:fix-ci --no-consolidate --no-rebase\`." "$shipping"
-    pin "The later-session recovery invocation is always \`trackbed:pr:fix-ci --no-consolidate\` without \`{rebase-flag}\`, because the grant expires with this invocation." "$shipping"
-    pin "Keep its \`Base drift:\` line for the final report." "$shipping"
-    pin "\`--rebase\` additionally authorizes one rebase of the Pull Request this invocation opened onto its base, and its force-push" "$shipping"
-    pin "It never authorizes a second rebase, a rebase of another branch, or a push that bypasses a lease mismatch." "$shipping"
+    assert_concepts "$shipping" "Hook Bindings" "recovery invocation" "without \`{rebase-flag}\`" "grant expires" "\`Base drift:\` line" "final report"
+    assert_concepts "$shipping" "Additional Authorization" "\`--rebase\`" "one rebase" "force-push" "never authorizes|does not authorize" "second rebase" "another branch" "lease mismatch"
   '
 
   [ "$status" -eq 0 ] || {
@@ -758,8 +720,8 @@ PYTEST
     pin "[--linear-issue <ISSUE-ID>]" "$create"
     pin "LINEAR_ISSUE_OVERRIDE" "$create"
     pin "also pass \`--linear-issue {linear-issue-id}\`" "$create"
-    pin "never replace it through branch-name extraction" "$branch"
-    pin "enter the Linear flow below without prompting" "$branch"
+    assert_concepts "$branch" "Select the feature branch" "LINEAR_ISSUE_OVERRIDE" "exact normalized value" "never replace|do not replace" "branch-name extraction"
+    assert_concepts "$branch" "Detached HEAD" "LINEAR_ISSUE_OVERRIDE" "Linear flow" "without prompting"
     pin "If \`LINEAR_ISSUE_OVERRIDE\` was supplied" "$branch"
     pin "[--linear-issue <ISSUE-ID>]" "$generate"
     pin "LINEAR_ISSUE_OVERRIDE" "$generate"
@@ -785,37 +747,34 @@ PYTEST
     shipping_guide="docs/shipping.md"
 
     pin "### Report Sections" "$parent"
-    pin "Compose the four prose parts, which come before either status block" "$parent"
+    assert_concepts "$parent" "Report Sections" "four prose parts" "before either status block"
     pin "**What was done**" "$parent"
     pin "**What review uncovered**" "$parent"
     pin "**Needs your attention**" "$parent"
-    pin "decisions this workflow made autonomously" "$parent"
-    pin "Treat that producer-owned JSON as the only source" "$parent"
+    assert_concepts "$parent" "Report Sections" "**Needs your attention**" "open questions" "decisions this workflow made autonomously|autonomous decisions" "did not settle"
+    assert_concepts "$parent" "Freeze Linear Intent" "producer-owned JSON" "only source" "never reconstruct|do not reconstruct" "archive"
     pin "Never re-read \`.context/linear-issue-to-pr/reviews/\` here" "$parent"
-    pin "every decision or assumption the delegated workflow made" "$parent"
+    assert_concepts "$parent" "Invoke Linear Implementation" "final report" "every decision or assumption" "delegated workflow" "question the issue left open"
     pin "JSON-decode the returned \`Reviewer handoff JSON\` field" "$parent"
     pin "Require exactly \`gut_check\`, \`findings\`, and \`focus\` arrays" "$parent"
-    pin "conditional recovery fields, and enum values before using it" "$parent"
+    assert_concepts "$parent" "Freeze Linear Intent" "every entry|each entry" "documented keys" "conditional recovery fields" "enum values" "before using"
     pin "the validated \`CI remediation JSON\` plus any final-tree \`Reviewer handoff JSON\`" "$parent"
     pin "raw text to \`trackbed:text:clarify\`" "$parent"
-    pin "restore anything the rewrite dropped before posting" "$parent"
-    pin "post the draft unchanged rather than blocking the report" "$parent"
+    assert_concepts "$parent" "Clarity Pass" "only when it preserves|only if it preserves" "restore anything" "dropped" "before posting"
+    assert_concepts "$parent" "Clarity Pass" "unavailable" "draft unchanged" "rather than blocking|instead of blocking"
     pin "Reviewer handoff JSON:" "$convergence"
-    pin "required keys, conditional recovery fields, and allowlisted disposition or kind before trusting later fields" "$convergence"
+    assert_concepts "$convergence" "Return the Convergence Handoff" "callers must" "every handoff entry|each handoff entry" "conditional recovery fields" "allowlisted disposition" "before trusting"
     pin "REVIEWER_HANDOFF_FINDINGS" "$policy"
-    pin "not the replaceable report archive" "$policy"
+    assert_concepts "$policy" "Reviewer Handoff Ledger" "three handoff ledgers" "not the replaceable report archive" "durable"
     pin "CI_REMEDIATION_LEDGER" "$fix_ci"
     pin "CI remediation JSON:" "$fix_ci"
     pin "Require its \`CI remediation JSON\` field" "$shared_contract"
-    pin "merge \`findings\` and \`focus\` entries by fingerprint and final disposition" "$shared_contract"
-    pin "Return the validated \`CI remediation JSON\` and the merged initial/final \`Reviewer handoff JSON\`" "$shared_contract"
-    pin "retain the initial \`gut_check\` array unchanged because validation-only never runs Gate 0" "$shared_contract"
+    assert_concepts "$shared_contract" "Prove the Final Pull Request State" "return" "\`CI remediation JSON\`" "merged initial/final \`Reviewer handoff JSON\`" "to the caller"
+    assert_concepts "$shared_contract" "Prove the Final Pull Request State" "initial \`gut_check\` array unchanged" "validation-only never runs Gate 0|validation-only does not run Gate 0"
     pin "initial \`gut_check\`, plus fingerprint-merged \`findings\` and \`focus\`" "$shared_contract"
-    pin "retain the initial \`gut_check\` array unchanged because validation-only does not rerun Gate 0" "$parent"
-    pin "merge only \`findings\` and \`focus\` with the final-tree handoff" "$parent"
-    pin "retained rejected or blocked Gut Check items" "$parent"
-    pin "Deduplicate a routed Gut Check item linked to an owning finding fingerprint" "$parent"
-    pin "Shipped reports describe the final tree: they merge CI fixes and the final validation pass" "$shipping_guide"
+    assert_concepts "$parent" "Report Sections" "initial \`gut_check\` array unchanged" "validation-only does not rerun Gate 0|validation-only never reruns Gate 0" "only \`findings\` and \`focus\`" "final-tree handoff"
+    assert_concepts "$parent" "Report Sections" "**What review uncovered**" "rejected or blocked Gut Check items" "deduplicate" "routed Gut Check item" "owning finding"
+    assert_concepts "$shipping_guide" "Final Reports" "final tree" "merge CI fixes" "final validation pass"
 
     capture_line=$(grep -nF "JSON-decode the returned \`Reviewer handoff JSON\` field" "$parent" | cut -d: -f1)
     shipping_line=$(grep -nF "## Step 4: Stop or Ship" "$parent" | cut -d: -f1)
