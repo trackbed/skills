@@ -1,18 +1,18 @@
 #!/usr/bin/env bats
 
 @test "CLAUDE.md delegates exclusively to the canonical AGENTS.md instructions" {
-	project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-	expected="$BATS_TEST_TMPDIR/CLAUDE.md"
-	printf '%s\n' '@AGENTS.md' >"$expected"
+  project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+  expected="$BATS_TEST_TMPDIR/CLAUDE.md"
+  printf '%s\n' '@AGENTS.md' > "$expected"
 
-	run cmp -s "$expected" "$project_root/CLAUDE.md"
+  run cmp -s "$expected" "$project_root/CLAUDE.md"
 
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "code map pointers resolve and leave suites to the lookup" {
-	project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-	run python3 - "$project_root" <<'PYTEST'
+  project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+  run python3 - "$project_root" << 'PYTEST'
 from pathlib import Path
 import re
 import sys
@@ -41,7 +41,7 @@ for owner in ["Setup and installation discovery", "Contract configuration and sc
               "Ranked codebase audits and implicit state machines", "Shared debugging and writing methods"]:
     assert f"| {owner} |" in code_map, owner
 PYTEST
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 # A module README under trackbed/hooks/ or trackbed/scripts/ maps the files in
@@ -50,7 +50,7 @@ PYTEST
 # names both its subdirectory (`dir/`) and its file name, as a module map
 # under a directory heading does.
 check_module_file_maps() {
-	python3 - "$1" <<'PYTEST'
+  python3 - "$1" << 'PYTEST'
 from pathlib import Path
 import re
 import subprocess
@@ -86,37 +86,37 @@ PYTEST
 }
 
 @test "module READMEs with a file map list every file in their directory" {
-	project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+  project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
-	run check_module_file_maps "$project_root"
+  run check_module_file_maps "$project_root"
 
-	printf '%s\n' "$output"
-	[ "$status" -eq 0 ]
-	for readme in trackbed/hooks/lib trackbed/scripts/convert-plugin trackbed/scripts/dev-server \
-		trackbed/scripts/lib trackbed/scripts/lint_skill_contracts; do
-		printf '%s\n' "$output" | grep -Fqx "checked: $readme/README.md"
-	done
+  printf '%s\n' "$output"
+  [ "$status" -eq 0 ]
+  for readme in trackbed/hooks/lib trackbed/scripts/convert-plugin trackbed/scripts/dev-server \
+    trackbed/scripts/lib trackbed/scripts/lint_skill_contracts; do
+    printf '%s\n' "$output" | grep -Fqx "checked: $readme/README.md"
+  done
 }
 
 @test "module file-map check names the README and the unmapped file" {
-	repo="$BATS_TEST_TMPDIR/repo"
-	mkdir -p "$repo/trackbed/hooks/lib/sub"
-	git -C "$repo" init -q
-	printf '%s\n' '| `mapped.sh` |' '### `sub/` modules' '| `inner.py` |' >"$repo/trackbed/hooks/lib/README.md"
-	touch "$repo/trackbed/hooks/lib/mapped.sh" "$repo/trackbed/hooks/lib/sub/inner.py" \
-		"$repo/trackbed/hooks/lib/unmapped.sh" "$repo/trackbed/hooks/lib/sub/unmapped.py"
+  repo="$BATS_TEST_TMPDIR/repo"
+  mkdir -p "$repo/trackbed/hooks/lib/sub"
+  git -C "$repo" init -q
+  printf '%s\n' '| `mapped.sh` |' '### `sub/` modules' '| `inner.py` |' > "$repo/trackbed/hooks/lib/README.md"
+  touch "$repo/trackbed/hooks/lib/mapped.sh" "$repo/trackbed/hooks/lib/sub/inner.py" \
+    "$repo/trackbed/hooks/lib/unmapped.sh" "$repo/trackbed/hooks/lib/sub/unmapped.py"
 
-	run check_module_file_maps "$repo"
+  run check_module_file_maps "$repo"
 
-	[ "$status" -eq 1 ]
-	[ "$output" = "checked: trackbed/hooks/lib/README.md
+  [ "$status" -eq 1 ]
+  [ "$output" = "checked: trackbed/hooks/lib/README.md
 trackbed/hooks/lib/README.md: no file-map entry for sub/unmapped.py
 trackbed/hooks/lib/README.md: no file-map entry for unmapped.sh" ]
 }
 
 @test "scripts README classifies every top-level script the way the Codex converter ships it" {
-	project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-	run python3 - "$project_root" <<'PYTEST'
+  project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+  run python3 - "$project_root" << 'PYTEST'
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -145,12 +145,12 @@ assert not set(runtime) & set(maintainer), "file listed as both kinds"
 for test_path in re.findall(r"\| `(tests/[^`]+)` \|", readme):
     assert (root / "trackbed" / test_path).is_file(), test_path
 PYTEST
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "AGENTS.md links the add-a-script checklist, which names all four requirements" {
-	project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-	run python3 - "$project_root" <<'PYTEST'
+  project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+  run python3 - "$project_root" << 'PYTEST'
 from pathlib import Path
 import sys
 
@@ -161,5 +161,5 @@ checklist = (root / "trackbed/scripts/README.md").read_text().split("\n## Adding
 for requirement in ["coverage-production-sources.json", "codex-runtime.json", "Node core modules", "jsconfig.json"]:
     assert requirement in checklist, requirement
 PYTEST
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
