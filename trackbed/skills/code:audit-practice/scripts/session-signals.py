@@ -95,11 +95,11 @@ class SessionStats:
         if not self.counts["edits"]:
             self.explore_before_first_edit = self.counts["explorations"]
         self.counts["edits"] += 1
-        self.last_edit_at = self.sequence
+        self.last_edit_at = max(self.last_edit_at, self.sequence)
 
     def mark_check(self) -> None:
         self.counts["checks"] += 1
-        self.last_check_at = self.sequence
+        self.last_check_at = max(self.last_check_at, self.sequence)
 
     def add_tool_call(self, name: str, command: str = "", detail: str = "") -> str:
         """Record one tool call and return the attribution key for its output."""
@@ -143,7 +143,8 @@ class SessionStats:
             if isinstance(record, CodexPrompt):
                 self.add_prompt(strip_host_wrappers(record.blocks))
                 continue
-            self.sequence += 1
+            # A command that outlives its first output is reported late, so use the position where it started.
+            self.sequence = record.order
             if record.kind == "command":
                 self.add_command(record.text)
             elif record.kind == "edit":

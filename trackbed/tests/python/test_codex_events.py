@@ -251,6 +251,14 @@ class CodexEventTests(unittest.TestCase):
         records = [META, *turn("t1"), user_message(INJECTED), user_message("only copy"), REPLY]
         self.assertEqual(prompts(records), ["only copy"])
 
+    def test_a_confirmed_prompt_does_not_hide_a_later_turn_without_events(self) -> None:
+        injected = [user_message(f"<{tag}>\nsynthetic\n</{tag}>") for tag in ("turn_aborted", "skill")]
+        for first in (user_item("first request"), event("user_message", message="first request")):
+            with self.subTest(first=first["payload"]["type"]):
+                records = [META, *turn("t1"), user_message("first request"), first, REPLY]
+                records += [*turn("t2"), *injected, user_message("second request"), REPLY]
+                self.assertEqual(prompts(records), ["first request", "second request"])
+
     def test_a_running_call_waits_for_its_item(self) -> None:
         call = [META, *turn("t1"), exec_call("c1", 'tools.exec_command({cmd: "make test"})')]
         running = exec_output("c1", status="Script running with cell ID 7")
@@ -258,6 +266,28 @@ class CodexEventTests(unittest.TestCase):
         self.assertEqual(
             actions([*call, running, command_item("exec-1", "make test", 2)]), [("command", "make test", "error")]
         )
+
+    def test_a_check_started_before_the_last_edit_leaves_it_unchecked(self) -> None:
+        start = [META, *turn("t1")]
+        check = [
+            shell_call("c1", "pytest -q"),
+            response("function_call_output", call_id="c1", output="Process running with session ID 7\nOutput:\n"),
+        ]
+        finished = event("exec_command_end", call_id="c1", command=["pytest", "-q"], exit_code=0)
+        edit = LEGACY[7:10]
+        cases = {
+            "held to the turn end": ([*start, *check, *edit], 1),
+            "finished after the edit": ([*start, *check, *edit, finished], 1),
+            "started after the edit": ([*start, *edit, *check], 0),
+        }
+        for name, (records, unchecked) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                log = Path(directory) / "rollout.jsonl"
+                log.write_text("".join(json.dumps(entry) + "\n" for entry in records), encoding="utf-8")
+                args = ("--cwd-prefix", REPO, "--claude-projects", f"{directory}/none", "--codex-sessions", directory)
+                verification = json.loads(self.run_script(SIGNALS, [], *args))["verification"]
+                self.assertEqual(verification["check_runs"], 1)
+                self.assertEqual(verification["sessions_ending_after_unchecked_edits"], unchecked)
 
     def test_input_typed_into_a_running_command_is_not_another_command(self) -> None:
         records = [
@@ -289,6 +319,32 @@ class CodexEventTests(unittest.TestCase):
         for source, expected in cases:
             with self.subTest(source=source):
                 self.assertEqual(actions([META, exec_call("c1", source), exec_output("c1")]), expected)
+
+    def test_exec_scripts_ignore_calls_that_do_not_run(self) -> None:
+        call = 'tools.exec_command({cmd: "pytest -q"})'
+        real = 'tools.exec_command({cmd: "ls"})'
+        for source in (f"// {call}", f"/* {call}\n*/", f"text('{call}')", f"text(`{call}`)"):
+            with self.subTest(source=source):
+                self.assertEqual(actions([META, exec_call("c1", source)]), [])
+                self.assertEqual(actions([META, exec_call("c1", f"{source}\n{real}")]), [("command", "ls", "")])
+
+    def test_exec_scripts_keep_calls_next_to_quotes_and_slashes(self) -> None:
+        call = 'tools.exec_command({/* list */ cmd: "ls // {a}", workdir: "/w"})'
+        for source in (
+            f"text(`${{(await {call}).output}} it's`)",
+            f"text(`a ${{[1].map(n => {{ return `${{n}}`; }})}} b`); {call}",
+            f"const url = 'https://example.com'; {call}",
+            f"x.split(/[`'\"/]/); {call}",
+            f"const half = 4 / 2; {call}",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(actions([META, exec_call("c1", source)]), [("command", "ls // {a}", "")])
+
+    def test_exec_scripts_with_computed_commands_stay_scripts(self) -> None:
+        for value in ('"git " + verb', "`git ${verb}`", '"git ".concat(verb)', 'fast ? "ls" : "pwd"'):
+            with self.subTest(value=value):
+                source = f"tools.exec_command({{cmd: {value}}})"
+                self.assertEqual(actions([META, exec_call("c1", source)]), [("script", source, "")])
 
     def test_differing_exit_codes_in_one_script_stay_unknown(self) -> None:
         call = exec_call("c1", 'tools.exec_command({cmd:"a"}); tools.exec_command({cmd:"b"})')

@@ -35,7 +35,18 @@ COMMAND_TOOLS = frozenset(
 )
 SCRIPT_TOOL = "exec"
 EDIT_TOOL = "apply_patch"
-INJECTED_PREFIXES = ("# AGENTS.md instructions for", "<environment_context>", "<user_instructions>")
+# Codex saves these as user messages; most are listed in codex-rs/thread-store/src/local/rollout_migration/rollback.rs.
+INJECTED_PREFIXES = (
+    "# AGENTS.md instructions for",
+    "<environment_context>",
+    "<goal_context>",
+    "<recommended_plugins>",
+    "<skill>",
+    "<subagent_notification>",
+    "<turn_aborted>",
+    "<user_instructions>",
+    "<user_shell_command>",
+)
 
 # A "script" is an `exec` call whose shell commands are computed at run time, so only its source is known.
 ActionKind = Literal["command", "script", "edit", "mcp"]
@@ -49,11 +60,20 @@ _STILL_RUNNING = re.compile(r"^(?:Process running with session ID|Script running
 _SCRIPT_FAILED = re.compile(r"^Script (?:failed|terminated)$", re.MULTILINE)
 _PATCHED_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+?)\s*$", re.MULTILINE)
 _SCRIPT_SHELL_CALL = re.compile(r"\btools\.(?:exec_command|shell_command|shell)\s*\(")
+# Both script patterns search `_js_code` output, where string contents are blank and `${` marks an interpolation. The
+# string must be the whole value, so a command joined from parts does not match.
 _SCRIPT_COMMAND = re.compile(
-    r"""\s*\{[^{}]*?\b(?:cmd|command)\b["']?\s*:\s*"""
-    r"""("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)""",
+    r"""\s*\{(?:[^{}]*?,)?\s*["']?(?:cmd|command)["']?\s*:\s*("[^"]*"|'[^']*'|`[^`$]*`)\s*[,}]"""
+)
+_JS_TOKEN = re.compile(
+    r"""//[^\n]*|/\*.*?(?:\*/|\Z)"""  # comment
+    r"""|(?<=[(,=:\[!&|?;{])\s*/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/"""  # regular expression
+    r"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
+    r"""|[`{}]""",
     re.DOTALL,
 )
+_JS_TEMPLATE_TEXT = re.compile(r"(?:\\.|\$(?!\{)|[^\\$`])*", re.DOTALL)
+_JS_COMMAND_KEYS = frozenset({'"cmd"', "'cmd'", '"command"', "'command'"})
 _JS_ESCAPE = re.compile(r"\\(?:u([0-9A-Fa-f]{4})|x([0-9A-Fa-f]{2})|(\r?\n)|(.))", re.DOTALL)
 _JS_CONTROL = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v", "0": "\0"}
 
@@ -68,7 +88,9 @@ class CodexPrompt(NamedTuple):
 class CodexAction(NamedTuple):
     """One finished or attempted action; an empty status means the log does not say how it ended.
 
-    `text` is the command line, the script source, the edited paths, or the `mcp__server__tool` name.
+    `text` is the command line, the script source, the edited paths, or the `mcp__server__tool` name. `order` places the
+    action among the session's events by its call when the log links the two, and otherwise by its completion. Actions
+    can be reported late, so compare `order` to tell which came first.
     """
 
     timestamp: str
@@ -79,6 +101,7 @@ class CodexAction(NamedTuple):
     exit_code: int | None = None
     output: str = ""
     stderr: str = ""
+    order: int = 0
 
     @property
     def failed(self) -> bool:
@@ -96,12 +119,13 @@ class CodexNormalizer:
 
     Within a turn, completed items win over the calls that started them. A call is reported from its output only when
     the turn has no completed item of its kind. One that is still running is held until the turn ends, because its item
-    can follow. User messages in `response_item` records also carry injected context, so they count only until the log
-    shows a `UserMessage` item or `user_message` event.
+    can follow. User messages in `response_item` records also carry injected context, so they count only in a turn that
+    has no `UserMessage` item or `user_message` event.
     """
 
     def __init__(self) -> None:
         self._turn_id = ""
+        self._events_fed = 0
         self._completed_kinds: set[str] = set()
         self._reported_calls: set[str] = set()
         self._open_calls: dict[str, list[CodexAction]] = {}
@@ -112,6 +136,7 @@ class CodexNormalizer:
         self._reported_prompts: Counter[str] = Counter()
 
     def feed(self, event: JsonObject) -> list[CodexRecord]:
+        self._events_fed += 1
         event_type = event.get("type")
         if event_type not in ("turn_context", "event_msg", "response_item"):
             return []
@@ -143,6 +168,7 @@ class CodexNormalizer:
         records: list[CodexRecord] = list(self._take_open_actions())
         self._turn_id = turn_id
         self._completed_kinds.clear()
+        self._prompts_confirmed = False
         self._prompt_copies.clear()
         self._reported_prompts.clear()
         return records
@@ -158,7 +184,10 @@ class CodexNormalizer:
         if kind in ("function_call_output", "custom_tool_call_output"):
             return list(self._close_call(as_str(payload.get("call_id")), _output_text(payload.get("output"))))
         for call in tool_calls(event, "codex"):
-            actions = _call_actions(call.name, call.input, payload, call.call_id, timestamp)
+            actions = [
+                action._replace(order=self._events_fed)
+                for action in _call_actions(call.name, call.input, payload, call.call_id, timestamp)
+            ]
             if actions and call.call_id:
                 self._open_calls[call.call_id] = actions
             elif actions:
@@ -205,7 +234,12 @@ class CodexNormalizer:
             if action.call_id in self._reported_calls:
                 return []
             self._reported_calls.add(action.call_id)
-        return [*self._take_unconfirmed(), action]
+        return [*self._take_unconfirmed(), action._replace(order=self._started_at(action.call_id))]
+
+    def _started_at(self, call_id: str) -> int:
+        """Place a completed action at its call when that call is still held, and otherwise at the current event."""
+        held = [*self._open_calls.get(call_id, []), *self._running] if call_id else []
+        return next((action.order for action in held if action.call_id == call_id), self._events_fed)
 
     def _confirmed_prompt(self, shape: str, prompt: CodexPrompt) -> list[CodexRecord]:
         self._prompts_confirmed = True
@@ -333,11 +367,49 @@ def _call_actions(
 
 def _script_commands(source: str) -> tuple[ActionKind, list[str]]:
     """Find the literal shell commands in an `exec` script, or return the script when it computes them all."""
-    calls = list(_SCRIPT_SHELL_CALL.finditer(source))
-    literals = [match[1] for call in calls if (match := _SCRIPT_COMMAND.match(source, call.end()))]
+    code = _js_code(source)
+    calls = list(_SCRIPT_SHELL_CALL.finditer(code))
+    literals = [source[slice(*match.span(1))] for call in calls if (match := _SCRIPT_COMMAND.match(code, call.end()))]
     if literals:
         return "command", [_decode_literal(literal) for literal in literals]
     return "script", [source.strip()] if calls else []
+
+
+def _js_code(source: str) -> str:
+    """Blank comments, regular expressions, and string contents, so that only running code can match.
+
+    Offsets stay the same. Code inside a template's `${}` is kept, because it runs, and so are quoted command keys.
+    """
+    parts: list[str] = []
+    open_braces: list[int] = []  # Nested `{` count for each `${` being read.
+    position = 0
+    while token := _JS_TOKEN.search(source, position):
+        text = token[0]
+        parts.append(source[position : token.start()])
+        position = token.end()
+        in_template = text == "`"
+        if text == "{" and open_braces:
+            open_braces[-1] += 1
+        elif text == "}" and open_braces:
+            if open_braces[-1]:
+                open_braces[-1] -= 1
+            else:
+                open_braces.pop()
+                in_template = True
+        elif len(text) > 1 and text not in _JS_COMMAND_KEYS:
+            edge = text[0] if text[0] in "\"'" else " "
+            text = edge + " " * (len(text) - 2) + edge
+        parts.append(text)
+        if in_template:
+            template = _JS_TEMPLATE_TEXT.match(source, position)
+            end = template.end() if template else position
+            parts.append(" " * (end - position))
+            interpolates = source.startswith("${", end)
+            if interpolates:
+                open_braces.append(0)
+            position = end + (2 if interpolates else 1)
+            parts.append(source[end:position])
+    return "".join([*parts, source[position:]])
 
 
 def _decode_literal(literal: str) -> str:
