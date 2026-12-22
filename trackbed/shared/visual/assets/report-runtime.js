@@ -30,6 +30,14 @@
    *   triageable: boolean,
    * }} EntryData
    * @typedef {{
+   *   acceptLabel: string,
+   *   dismissLabel: string,
+   *   acceptedLabel: string,
+   *   dismissedLabel: string,
+   *   acceptedPhrase: string,
+   *   dismissedPhrase: string,
+   * }} DecisionLabels The words on the buttons, on a decided entry, and after a count
+   * @typedef {{
    *   shape?: string,
    *   runId?: string,
    *   producer: string,
@@ -39,11 +47,9 @@
    *   root: string,
    *   facets: string[],
    *   followups: string[],
-   *   acceptLabel: string,
-   *   dismissLabel: string,
    *   nounOne?: string,
    *   nounMany?: string,
-   * }} ReportMeta
+   * } & DecisionLabels} ReportMeta
    * @typedef {{ theme: "auto" | "light" | "dark", editor: string, custom: string, keys: boolean }} Settings
    */
 
@@ -585,19 +591,31 @@
   }
 
   /**
-   * What the two decisions are called. A changes page reports edits that are
-   * already made, so its decisions are to keep or revert each one even when
-   * the page names no labels; its prompt reads a dismissal as work to undo.
+   * Every word the page uses for the two decisions. A page that names no verb
+   * reads "Accept", then "Accepted" and "2 accepted"; one that names "Run" reads
+   * "Run" on the button and the decided entry, and "2 to run". A changes page
+   * reports edits that are already made, so its verbs are Keep and Revert unless
+   * it names others; its prompt reads a dismissal as work to undo.
    * @param {string} shape
-   * @param {string | undefined} accept
-   * @param {string | undefined} dismiss
-   * @returns {{ acceptLabel: string, dismissLabel: string }}
+   * @param {string} [accept]
+   * @param {string} [dismiss]
+   * @returns {DecisionLabels}
    */
   function decisionLabels(shape, accept, dismiss) {
     const changes = shape === "changes";
+    const acceptVerb = accept || (changes ? "Keep" : "");
+    const dismissVerb = dismiss || (changes ? "Revert" : "");
     return {
-      acceptLabel: accept || (changes ? "Keep" : "Accept"),
-      dismissLabel: dismiss || (changes ? "Revert" : "Dismiss"),
+      acceptLabel: acceptVerb || "Accept",
+      dismissLabel: dismissVerb || "Dismiss",
+      acceptedLabel: acceptVerb || "Accepted",
+      dismissedLabel: dismissVerb || "Dismissed",
+      acceptedPhrase: acceptVerb
+        ? `to ${acceptVerb.toLowerCase()}`
+        : "accepted",
+      dismissedPhrase: dismissVerb
+        ? `to ${dismissVerb.toLowerCase()}`
+        : "dismissed",
     };
   }
 
@@ -611,11 +629,7 @@
    */
   function pushChangeDecisions(lines, meta, triage, decisions) {
     const { accepted, dismissed, undecided, commit } = decisions;
-    const { acceptLabel: keep, dismissLabel: undo } = decisionLabels(
-      "changes",
-      meta.acceptLabel === "Accept" ? "" : meta.acceptLabel,
-      meta.dismissLabel === "Dismiss" ? "" : meta.dismissLabel,
-    );
+    const { acceptLabel: keep, dismissLabel: undo } = meta;
     lines.push(
       `Decisions on the ${noun(meta, 2)} recorded in ${meta.source} (${meta.producer}, generated ${meta.generated}${commit}).`,
     );
@@ -974,17 +988,9 @@
 
   /** @param {PageInputs} inputs */
   function createPageContext(inputs) {
-    const { acceptLabel, dismissLabel } = inputs.meta;
-    // Triage counts use the report's verbs, such as "2 to run" on a plan page.
     const triageWords = {
-      accepted:
-        acceptLabel === "Accept"
-          ? "accepted"
-          : `to ${acceptLabel.toLowerCase()}`,
-      dismissed:
-        dismissLabel === "Dismiss"
-          ? "dismissed"
-          : `to ${dismissLabel.toLowerCase()}`,
+      accepted: inputs.meta.acceptedPhrase,
+      dismissed: inputs.meta.dismissedPhrase,
       undecided: "undecided",
     };
 
@@ -1304,10 +1310,8 @@
    */
   function wireEntryTriage(page, item, decided, mark) {
     const { data, node, navLink, setOpen } = item;
-    const { acceptLabel, dismissLabel } = page.meta;
-    const acceptedLabel = acceptLabel === "Accept" ? "Accepted" : acceptLabel;
-    const dismissedLabel =
-      dismissLabel === "Dismiss" ? "Dismissed" : dismissLabel;
+    const { acceptLabel, dismissLabel, acceptedLabel, dismissedLabel } =
+      page.meta;
     const accept = el("button", {
       type: "button",
       class: "tr-btn",
