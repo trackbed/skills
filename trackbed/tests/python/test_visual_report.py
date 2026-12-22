@@ -6,19 +6,18 @@ import base64
 import contextlib
 import hashlib
 import io
-import os
 import re
-import shutil
 import stat
-import subprocess
 import tempfile
 import unittest
 from html import escape
 from pathlib import Path
 
 if __package__:
+    from .browser_page import render
     from .script_loader import load_script
 else:
+    from browser_page import render
     from script_loader import load_script
 
 PLUGIN = Path(__file__).resolve().parents[2]
@@ -435,44 +434,7 @@ class FinalizeTests(unittest.TestCase):
         self.assertEqual(scan.problems, [])
         return str(visual_report.finalize(source, scan, self.css, self.script))
 
-    def require_chrome(self) -> str:
-        chrome = (
-            os.environ.get("TRACKBED_BROWSER_SMOKE_CHROME")
-            or shutil.which("google-chrome")
-            or shutil.which("chromium")
-            or shutil.which("chromium-browser")
-            or shutil.which("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-        )
-        if not chrome:
-            self.skipTest("Chrome or Chromium is required for the visual report browser test")
-        return chrome
-
-    def render(self, chrome: str, body: str) -> str:
-        """Open a page in Chrome and return its DOM after its scripts have run."""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            directory = Path(tmp_dir)
-            fixture = directory / "fixture.html"
-            fixture.write_text("<!doctype html><meta charset=utf-8>" + body, encoding="utf-8")
-            browser = subprocess.run(
-                [
-                    chrome,
-                    "--headless=new",
-                    "--virtual-time-budget=3000",
-                    "--disable-background-networking",
-                    "--disable-dev-shm-usage",
-                    f"--user-data-dir={directory / 'chrome'}",
-                    "--dump-dom",
-                    fixture.as_uri(),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=45,
-            )
-        self.assertEqual(browser.returncode, 0, browser.stderr)
-        return browser.stdout
-
     def test_shipped_shapes_wire_browser_controls(self) -> None:
-        chrome = self.require_chrome()
         frames = []
         for shape in SHAPES:
             template = (ASSETS / f"report-{shape}.html").read_text(encoding="utf-8")
@@ -528,12 +490,11 @@ window.addEventListener("load", () => {
 });
 </script>
 """
-        rendered = self.render(chrome, "".join(frames) + checks)
+        rendered = render(self, "".join(frames) + checks)
         failed_shapes = [shape for shape in SHAPES if f'data-passed="{shape}"' not in rendered]
         self.assertEqual(failed_shapes, [])
 
     def test_a_page_says_when_the_browser_does_not_keep_decisions(self) -> None:
-        chrome = self.require_chrome()
         checks = """
 <script>
 window.addEventListener("load", () => {
@@ -558,7 +519,7 @@ window.addEventListener("load", () => {
 });
 </script>
 """
-        rendered = self.render(chrome, f'<iframe srcdoc="{escape(self.finalize(page()))}"></iframe>{checks}')
+        rendered = render(self, f'<iframe srcdoc="{escape(self.finalize(page()))}"></iframe>{checks}')
         self.assertEqual(
             re.findall(r"<li>(.*?)</li>", rendered),
             [
