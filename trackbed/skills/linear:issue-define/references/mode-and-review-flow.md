@@ -28,10 +28,10 @@ The target issue was already fetched in Phase 1. Now present it to the user:
      - `## Problem` / `## Value` -> Round 1 (Problem & Value)
      - `## Scope` / `## Out of Scope` -> Round 2 (Scope & Boundaries)
      - `## Technical Notes` / `## Affected Areas` -> Round 3 (Technical Context)
-     - `## Acceptance Criteria` / `## Edge Cases` -> Round 4 (Acceptance Criteria)
+     - `## Acceptance Criteria` / `## Edge Cases` / `## Verification` -> Round 4 (Acceptance Criteria)
      - existing `labels` / `priority` / `project` -> Round 5 (Metadata)
    - Store the parsed sections as `prior_session_context`, keyed by round.
-   - Never store `## Assumptions Used` in `prior_session_context`: its entries are open, not settled. Record each entry in `open_assumptions` under the round that owns its topic: target user or why-now -> Round 1, non-goals -> Round 2, any other entry -> the round of the section it fills.
+   - Never store `## Assumptions Used` in `prior_session_context`: its entries are open, not settled. Record each entry in `open_assumptions` under the round that owns its topic: target user or why-now -> Round 1, non-goals -> Round 2, any other entry -> the round of the section it fills. Treat `## Open Decisions` the same way, recording each entry under the round that owns its question.
    - Compare the comments with every populated section, including sections the list above does not map, such as `## Decision Boundaries`. Record every comment that contradicts, narrows, or extends a section's content in `comment_conflicts`, keyed by the round that owns the section's topic, with the comment's author, date, and a short quote. Comments that only repeat or confirm the description need no entry.
 
    In Phase 5, the interview must:
@@ -39,11 +39,13 @@ The target issue was already fetched in Phase 1. Now present it to the user:
    - When skipping, show the user a one-line summary like `Round 2 (Scope & Boundaries): carrying forward from prior session - say "revisit" to re-open` so the user can re-open any round on demand.
    - Still ask a skipped round's `comment_conflicts` and `open_assumptions` questions. Skipping a round carries forward only the content that no comment disputes.
    - For each `comment_conflicts` entry, ask one targeted keep-or-change question that quotes the comment and the current text.
-   - For each `open_assumptions` entry, ask one confirm-or-correct question in its owning round; when a comment already answers it, quote that comment and recommend its answer. Move the confirmed or corrected answer into the section it belongs to, such as Problem or Out of Scope, and remove the entry from `## Assumptions Used`. If the user can neither confirm nor correct it, leave the entry in place. Drop the heading when no entry remains.
+   - For each `open_assumptions` entry, ask one confirm-or-correct question in its owning round; when a comment already answers it, quote that comment and recommend its answer. Move the confirmed or corrected answer into the section it belongs to, such as Problem or Out of Scope, and remove the entry from `## Assumptions Used`. If the user can neither confirm nor correct it, leave the entry in place. Drop the heading when no entry remains. For an `## Open Decisions` entry, ask its question instead, then move the answer and remove the entry in the same way.
    - Do not re-ask resolved questions. Treat ambiguity in prior content as a reason to surface that section for refinement, not as a reason to start the round from scratch.
 
 3. **Identify Improvement Areas**
-   - Ask what aspects to improve with the structured question tool, multi-select:
+   - List existing sub-issues with `list_issues` using `parentId` set to the issue. When they already cover the work, the issue is a parent: skip the grade here and in Phase 7, tell the user why, and let the one-PR size check treat it as a parent.
+   - Grade the current issue against the agent-readiness checklist, using the comments read in step 2, unless it is a parent, and tell the user which items fail. A decision recorded only in a comment fails `Decisions are made`.
+   - Ask what aspects to improve with the structured question tool, multi-select. Offer "All of the above" and up to three areas, starting with those that own failing checklist items, and say in each option what is missing. Name the remaining areas in the question so the user can type one:
      - Problem statement clarity
      - Value proposition
      - Scope definition
@@ -55,7 +57,6 @@ The target issue was already fetched in Phase 1. Now present it to the user:
    - Selected areas always take precedence over prior-session skips. If the user says "improve scope", run Round 2 even when prior content exists.
 
 4. **Search for Related Issues**
-   - List existing sub-issues with `list_issues` using `parentId` set to the issue, so the one-PR size check can treat already-split work as a parent.
    - Use `list_issues` with `query` keywords from the existing issue, scoped to its team.
    - Identify issues to link as related or blockers. Store new ones in `relations` for Phase 7; relations the issue already has are skipped, never re-sent or removed.
 
@@ -116,6 +117,8 @@ If `auto_create = true` and mode is create:
 - Show the complete issue: title, description, and metadata.
 - Format clearly for review.
 
+**Agent-readiness (both modes, except a parent issue):** show the report from `references/agent-ready-drafts.md` next to the draft, not inside it. When a gap remains that the user could close now, recommend refining and name the question to answer.
+
 **Split (either mode):** show the parent and every sub-issue in full as one set, as described in `references/one-pr-rule.md`.
 
 ### 2. Approve or Refine
@@ -160,6 +163,8 @@ Both modes use `save_issue` (Claude Code `mcp__linear__save_issue`; Codex `save_
 
 - Provide the created issue URL (or the parent and sub-issue URLs for a split).
 - Confirm successful creation.
+
+**Both modes:** repeat the final agent-readiness grade and any open gaps with the URL. For a split, do so for each sub-issue; a parent has no grade.
 
 ### 5. Workflow Complete - Stop
 

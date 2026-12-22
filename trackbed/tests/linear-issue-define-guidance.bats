@@ -125,3 +125,65 @@ load 'test_helper/common'
 	'
   [ "$status" -eq 0 ]
 }
+
+@test "issue-define says how to close every agent-readiness checklist item" {
+  cd "$BATS_TEST_DIRNAME/.."
+  python3 - "shared/linear/references/agent-readiness.md" "skills/linear:issue-define/references/agent-ready-drafts.md" << 'PY'
+import pathlib
+import sys
+
+
+def items(path, header):
+    lines = pathlib.Path(path).read_text().splitlines()
+    start = next(index for index, line in enumerate(lines) if line.startswith(header))
+    rows = []
+    for line in lines[start + 2 :]:
+        if not line.startswith("|"):
+            break
+        rows.append(line.split("|")[1].strip())
+    return rows
+
+
+contract = items(sys.argv[1], "| Item | Test |")
+closing = items(sys.argv[2], "| Item | Evidence to check first |")
+assert len(contract) == 8, contract
+assert closing == contract, (contract, closing)
+PY
+}
+
+@test "every issue-define body shape has a place for criteria, verification, boundaries, and open decisions" {
+  cd "$BATS_TEST_DIRNAME/../skills/linear:issue-define"
+  local shape
+  for shape in assets/simple-bug-template.md assets/comprehensive-template.md references/auto-create.md; do
+    assert_required_text "$shape" "## Acceptance Criteria"
+    assert_required_text "$shape" "## Verification"
+    assert_required_text "$shape" "## Open Decisions"
+  done
+  assert_required_text assets/simple-bug-template.md "**Expected:**"
+  assert_required_text assets/simple-bug-template.md "**Out of scope:**"
+  assert_required_text assets/comprehensive-template.md "### Out of Scope"
+  assert_required_text references/auto-create.md "## Out of Scope"
+}
+
+@test "issue-define grades every draft in each mode, but not parent issues" {
+  cd "$BATS_TEST_DIRNAME/../skills/linear:issue-define"
+  local drafts="references/agent-ready-drafts.md"
+  assert_concepts SKILL.md "Phase 6: Issue Composition" "grade" "composed draft" "$drafts"
+  assert_concepts references/auto-create.md "Workflow" "grade each draft" "$drafts" "Open Decisions"
+  assert_concepts references/one-pr-rule.md "Parent and Sub-issue Shape" "own agent-readiness grade" "$drafts"
+  assert_concepts references/mode-and-review-flow.md "Phase 3: Existing Issue Handling" "cover the work" "parent" "skip the grade"
+  assert_concepts "$drafts" "Grade the Draft" "split" "sub-issue" "parent" "no grade"
+}
+
+@test "issue-define agent-readiness never invents answers, hides inferences, or blocks filing" {
+  cd "$BATS_TEST_DIRNAME/../skills/linear:issue-define"
+  local drafts="references/agent-ready-drafts.md"
+  assert_concepts "$drafts" "Grade the Draft" "never invent" "criterion" "decision" "product intent"
+  assert_concepts "$drafts" "Grade the Draft" "interview" "missing from the draft" "fails"
+  assert_concepts "$drafts" "Grade the Draft" "statement" "today" "against the code" "reported" "never name a handoff"
+  assert_concepts "$drafts" "Grade the Draft" "grade" "never blocks|does not block" "filing"
+  assert_concepts "$drafts" "Close Each Item" "inference" "approve" "Inferred" "Open Decisions"
+  assert_concepts "$drafts" "Close Each Item" "infer only" "outcome" "leave out"
+  assert_concepts "$drafts" "Report the Grade" "never write" "grade" "Linear"
+  assert_concepts references/auto-create.md "Structured Breakdown Handoff" "never add the grade" "result block" "action"
+}

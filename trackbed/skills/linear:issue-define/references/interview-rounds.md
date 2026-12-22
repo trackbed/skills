@@ -56,6 +56,7 @@ Problem & Value carries the most weight in the final issue; stay in this round u
 - Are there dependencies or blocking issues?
 - What existing patterns should be followed?
 - Are there technical constraints to consider?
+- Does the work need anything the repository does not hold, such as a design, sample data, an API contract, or access? Link it, paste it in, or name who can supply it.
 - Is there any missing product decision currently being pushed into technical implementation?
 
 **Leverage exploration findings:**
@@ -69,13 +70,13 @@ Problem & Value carries the most weight in the final issue; stay in this round u
 **Questions to cover:**
 
 - What defines "done" for this issue?
-- How should this be tested/verified?
+- Which test, command, request, or manual step proves each criterion, and what result should it show? Propose the ones found in Phase 4.
 - Are there specific edge cases to handle?
 - What quality criteria must be met?
 
 **Guide toward testable criteria:**
 
-- Each criterion should be verifiable
+- Each criterion states a condition and the result it must give, so two people checking it would agree. Replace "search feels fast" with "search on the 10,000-row sample returns the first page within 1 second", and ask for the number when nobody has given one
 - Include both happy path and error scenarios
 - Consider performance/security if relevant
 - Prefer user-facing outcomes over implementation completion checklists
