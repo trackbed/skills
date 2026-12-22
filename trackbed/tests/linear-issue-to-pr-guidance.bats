@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 @test "Linear issue to PR freezes intent and delegates shared review convergence" {
 	run bash -c '
     set -e
@@ -7,7 +9,7 @@
     parent="skills/linear:issue-to-pr/SKILL.md"
     preflight="skills/linear:issue-to-pr/references/delegated-skills.md"
     convergence="skills/pr:review-convergence/SKILL.md"
-    policy="skills/pr:review-convergence/references/review-convergence.md"
+    policy="'"$(review_convergence_policy)"'"
     readme="../README.md"
     review_guide="docs/review.md"
 
@@ -119,7 +121,7 @@
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:review-convergence/SKILL.md"
-    policy="skills/pr:review-convergence/references/review-convergence.md"
+    policy="'"$(review_convergence_policy)"'"
 
     grep -qF "Initialize \`DIFF_COMMENTS_POSTED_TOTAL=0\`" "$policy"
     grep -qF "When active, invoke \`trackbed:pr:code-review --parallel --inline\` in normal mode" "$policy"
@@ -446,7 +448,7 @@ PYTEST
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:review-convergence/SKILL.md"
-    policy="skills/pr:review-convergence/references/review-convergence.md"
+    policy="'"$(review_convergence_policy)"'"
 
     gut=$(grep -nF "## Gate 0: Gut Check" "$policy" | cut -d: -f1)
     applicability=$(grep -nF "## Applicability Evaluation" "$policy" | cut -d: -f1)
@@ -478,7 +480,7 @@ PYTEST
     grep -qF "return through Step 4" "$skill"
     grep -qF "Narrowed Retry by the Caller procedure" "$skill"
     grep -qF "do not reset the budget, edit again, or return a clean handoff" "$skill"
-    grep -qF "### Resolver Hand-off" "$policy"
+    grep -qF "## Resolver Hand-off" "$policy"
     grep -qF "invoke \`trackbed:pr:resolve-review --implement-only\` at most once per batch" "$policy"
     grep -qF "never invoke it when \`VALIDATION_ONLY=true\`" "$policy"
     grep -qF "because \`--implement-only\` never commits" "$policy"
@@ -493,7 +495,7 @@ PYTEST
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:review-convergence/SKILL.md"
-    policy="skills/pr:review-convergence/references/review-convergence.md"
+    policy="'"$(review_convergence_policy)"'"
 
     remediation=$(grep -nF "Remediation: {cycles used}/{MAX_AUTOMATIC_REMEDIATION_CYCLES}" "$skill" | cut -d: -f1)
     overview=$(grep -nF "Unremediated issues:" "$skill" | head -1 | cut -d: -f1)
@@ -548,7 +550,7 @@ PYTEST
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/pr:review-convergence/SKILL.md"
-    policy="skills/pr:review-convergence/references/review-convergence.md"
+    policy="'"$(review_convergence_policy)"'"
     cleanup_paths=$(jq -er ".artifacts[] | select(.cleanup != null) | .path" shared/workflow-artifacts/references/workflow-artifacts.json)
 
     grep -qF "Step 2 already created and validated \`{review-archive}\`" "$policy"
@@ -578,7 +580,7 @@ PYTEST
 
 @test "overengineering report lifecycle remains run-scoped and fails closed after extraction" {
 	load 'test_helper/common'
-	assert_required_text "$BATS_TEST_DIRNAME/../skills/pr:review-convergence/references/review-convergence.md" \
+	assert_required_text "$(review_convergence_policy)" \
 		'report-dir.sh" --files OVERENGINEERING_REVIEW_OVERVIEW.md OVERENGINEERING_REVIEW_OVERVIEW.html' \
 		'Before each normal invocation, require the destination to be absent, including on the first round.' \
 		'Tell the gate to skip standalone previous-report discovery.' \
@@ -590,7 +592,7 @@ PYTEST
 	run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
-    policy="skills/pr:review-convergence/references/review-convergence.md"
+    policy="'"$(review_convergence_policy)"'"
 
     retire=$(grep -nF "belongs to an earlier invocation" "$policy" | cut -d: -f1)
     gate=$(grep -nF "### Gate 3: Overengineering Review" "$policy" | cut -d: -f1)
@@ -720,7 +722,7 @@ PYTEST
     cd "'"$BATS_TEST_DIRNAME"'/.."
     parent="skills/linear:issue-to-pr/SKILL.md"
     convergence="skills/pr:review-convergence/SKILL.md"
-    policy="skills/pr:review-convergence/references/review-convergence.md"
+    policy="'"$(review_convergence_policy)"'"
     shared_contract="shared/implementation/references/pr-shipping-contract.md"
     fix_ci="skills/pr:fix-ci/SKILL.md"
     shipping_guide="docs/shipping.md"
@@ -787,13 +789,13 @@ PYTEST
 }
 
 @test "shipping preserves independent review across CI changes and patch-equivalent rewrites" {
-    run python3 - "$BATS_TEST_DIRNAME/.." <<'PYTEST'
+    run python3 - "$BATS_TEST_DIRNAME/.." "$(review_convergence_policy)" <<'PYTEST'
 import pathlib
 import sys
 root = pathlib.Path(sys.argv[1])
 hooks = (root / "skills/linear:issue-to-pr/references/shipping-contract.md").read_text()
 record = (root / "shared/implementation/references/independent-review.md").read_text()
-policy = (root / "skills/pr:review-convergence/references/review-convergence.md").read_text()
+policy = pathlib.Path(sys.argv[2]).read_text()
 reference = (root / "skills/linear:issue-to-pr/references/cross-provider-review.md").read_text()
 assert "resolve immediately before shared Step 8's validation-only invocation" in hooks
 assert "Otherwise bind to `--adversarial-review`, including when the initial review was skipped for the light profile" in hooks

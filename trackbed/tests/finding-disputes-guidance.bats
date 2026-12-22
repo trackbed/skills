@@ -256,5 +256,5 @@ PY
 @test "resolve-review parents handle a deferred implement-only result" {
   grep -qF -- '- `deferred` → a decision the fix needs first, not a failed fix. Keep the item as `needs-code-change`' "skills/pr:github-review-reply/SKILL.md"
   grep -qF '| Implementation status | one of `not needed`, `implemented`, `not attempted`, `blocked`, `deferred` |' "skills/pr:github-review-reply/SKILL.md"
-  grep -qF 'including `deferred` and its `decision` fields, as evidence for this skill'"'"'s own disposition rather than as one' "skills/pr:review-convergence/references/review-convergence.md"
+  grep -qF 'including `deferred` and its `decision` fields, as evidence for this skill'"'"'s own disposition rather than as one' "$(review_convergence_policy)"
 }

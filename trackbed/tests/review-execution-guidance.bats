@@ -11,14 +11,15 @@ load 'test_helper/common'
   [[ "$(cat "$skill/references/team-mode.md")" == *'seal the exact temporary'* ]] || false
   [[ "$(cat "$skill/references/closeout-loop.md")" == *'Missing, incomplete, filtered-to-a-different-scope, or stale evidence blocks this loop'* ]] || false
   [[ "$(cat "$skill/references/output-template.md")" != *'Coverage Status (omit when complete)'* ]] || false
-  [[ "$(cat "$root/skills/pr:review-convergence/references/review-convergence.md")" == *'--report <saved-report> --aspects all'* ]] || false
+  [[ "$(cat "$(review_convergence_policy)")" == *'--report <saved-report> --aspects all'* ]] || false
 }
 
 @test "standard and team reviews use the Cloud requirements reviewer and disclose coverage through convergence" {
   local root="$BATS_TEST_DIRNAME/.."
   local skill="$root/skills/pr:code-review"
   local contract="$skill/references/execution-contract.md"
-  local gate="$root/skills/pr:review-convergence/references/review-convergence.md"
+  local gate
+  gate="$(review_convergence_policy)"
   for file in "$skill/SKILL.md" "$skill/references/team-mode.md"; do
     assert_required_text "$file" 'coverage.security.reviewers'
     assert_required_text "$file" 'requirements-reviewer'

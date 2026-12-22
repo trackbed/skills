@@ -1546,6 +1546,38 @@ class MechanicalCheckTest(unittest.TestCase):
         self.assertEqual(warning_paths, expected_paths)
         self.assertIn("(over hard budget; warn at 5, fail above 9)", result.warnings[0])
 
+    def test_instruction_char_budget_warns_by_size_and_rejects_bad_config(self) -> None:
+        from lint_skill_contracts.checks.mechanical import check_instruction_char_budget
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            for name, length in {"at": 10, "over": 11, "wide": 14, "largest": 20}.items():
+                path = root / "shared" / name / "references" / "guide.md"
+                path.parent.mkdir(parents=True)
+                # One long line, with a multibyte character that must count once.
+                path.write_text("\u2014" + "x" * (length - 1), encoding="utf-8")
+            budget: dict[str, object] = {"globs": ["shared/**/*.md"], "warn_chars": 10, "report_limit": 2}
+            context = LintContext(root=root, registry={"mechanical": {"instruction_char_budget": budget}}, schema={})
+            result = check_mechanical(context)
+
+            self.assertEqual(result.failures, [])
+            self.assertEqual(
+                [warning.split("burndown: ", 1)[1].split(" (", 1)[0] for warning in result.warnings],
+                ["shared/largest/references/guide.md has 20 chars", "shared/wide/references/guide.md has 14 chars"],
+            )
+            # The warning comparison still needs the entries past the display limit.
+            self.assertEqual(len(result.overflow), 1)
+            self.assertIn("shared/over/references/guide.md has 11 chars", result.overflow[0])
+            for field, value in (("globs", []), ("warn_chars", 0), ("warn_chars", True), ("report_limit", -1)):
+                with self.subTest(field=field, value=value):
+                    invalid = {"mechanical": {"instruction_char_budget": {**budget, field: value}}}
+                    failed = check_instruction_char_budget(LintContext(root=root, registry=invalid, schema={}))
+                    self.assertEqual(len(failed.failures), 1)
+                    self.assertEqual(failed.warnings, [])
+
+            unset = check_instruction_char_budget(LintContext(root=root, registry={"mechanical": {}}, schema={}))
+            self.assertEqual((unset.failures, unset.warnings), ([], []))
+
     def test_agent_description_uses_yaml_value_and_canonical_hard_limit(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)

@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 @test "issue-to-pr and plan-to-pr show every user stop as a shared decision request" {
 	run bash -c '
 		set -e
@@ -117,7 +119,7 @@
 		cd "'"$BATS_TEST_DIRNAME"'/.."
 		format="shared/implementation/references/decision-request.md"
 		skill="skills/pr:review-convergence/SKILL.md"
-		policy="skills/pr:review-convergence/references/review-convergence.md"
+		policy="'"$(review_convergence_policy)"'"
 		guide="docs/shipping.md"
 		review_guide="docs/review.md"
 

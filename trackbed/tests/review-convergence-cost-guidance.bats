@@ -1,9 +1,11 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
 	PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
 	CONVERGENCE="$PLUGIN_ROOT/skills/pr:review-convergence/SKILL.md"
-	POLICY="$PLUGIN_ROOT/skills/pr:review-convergence/references/review-convergence.md"
+	POLICY="$(review_convergence_policy)"
 	STATE_SCRIPT="$PLUGIN_ROOT/skills/pr:review-convergence/scripts/convergence-state.py"
 	CODE_REVIEW="$PLUGIN_ROOT/skills/pr:code-review/SKILL.md"
 	CONVENTION="$PLUGIN_ROOT/skills/pr:convention-review/SKILL.md"
@@ -251,4 +253,26 @@ PY
 	require_phrases "$CONVENTION" 'Leave `$REVIEW_SCOPE_DIR` in the temporary directory when the review ends'
 	require_phrases "$SHARED_TREE" 'Put scratch files in a fresh `mktemp -d` directory outside the repository and leave it there'
 	require_phrases "$MINING" 'put them in a fresh `mktemp -d` directory outside the repository and leave it there'
+}
+
+@test "review convergence loads each policy file only for its phase" {
+	local references="$PLUGIN_ROOT/skills/pr:review-convergence/references"
+	local file size
+	for file in gut-check gates adversarial-gate remediation completion; do
+		require_phrases "$references/review-convergence.md" "| \`$file.md\` |"
+		require_phrases "$CONVERGENCE" "\`references/$file.md\`"
+	done
+	require_phrases "$CONVERGENCE" "read each one when its phase starts, not up front"
+	require_phrases "$references/review-convergence.md" "Read each file in full when its phase starts, not before"
+	require_phrases "$references/gut-check.md" '## Gate 0'
+	require_phrases "$references/remediation.md" '## Resolver Hand-off'
+	require_phrases "$references/completion.md" '## Decision Request'
+	# One Bash call returns at most 30,000 characters.
+	for file in review-convergence gut-check gates adversarial-gate remediation completion; do
+		size="$(wc -m <"$references/$file.md")"
+		[ "$size" -le 30000 ] || {
+			printf '%s.md has %s characters\n' "$file" "$size" >&2
+			return 1
+		}
+	done
 }

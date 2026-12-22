@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
   ROOT="$BATS_TEST_DIRNAME/.."
   POLICY="$ROOT/shared/pr-review/references/model-selection.md"
@@ -124,7 +126,7 @@ PY
     team="$(cat "$ROOT/skills/pr:$skill/references/team-mode.md")"
     [[ "$team" == *'Preserve `SUBAGENT_MODEL_OVERRIDE` from startup parsing'* ]] || false
   done
-  policy="$(cat "$ROOT/skills/pr:review-convergence/references/review-convergence.md")"
+  policy="$(cat "$(review_convergence_policy)")"
   [[ "$policy" == *'forward `--subagent-model <model>` to every code-review, convention-review, and overengineering-review invocation, including reruns, validation-only mode, and bounded-stop validation'* ]] || false
   [[ "$policy" == *'keep the requirements remainder byte-for-byte unchanged'* ]] || false
   [[ "$policy" == *'`--adversarial-model` controls that gate independently'* ]] || false
@@ -164,7 +166,7 @@ PY
   local file text
   for file in \
     "$ROOT/skills/pr:github-review/SKILL.md" \
-    "$ROOT/skills/pr:review-convergence/references/review-convergence.md"; do
+    "$(review_convergence_policy)"; do
     text="$(cat "$file")"
     [[ "$text" == *"Keep delegated review orchestrators on this session's model"* ]] || false
     [[ "$text" == *'do not lower the orchestrator first and cause a second step-down'* ]] || false

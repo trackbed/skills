@@ -176,7 +176,8 @@ PY
   local issue_implement="$PLUGIN_ROOT/skills/linear:issue-implement/SKILL.md"
   local pr_create="$PLUGIN_ROOT/skills/pr:create/SKILL.md"
   local review_convergence="$PLUGIN_ROOT/skills/pr:review-convergence/SKILL.md"
-  local review_policy="$PLUGIN_ROOT/skills/pr:review-convergence/references/review-convergence.md"
+  local review_policy
+  review_policy="$(review_convergence_policy)"
 
   for skill in "$plan_to_pr" "$issue_to_pr" "$issue_implement" "$pr_create" "$review_policy"; do
     grep -qF '${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md' "$skill"

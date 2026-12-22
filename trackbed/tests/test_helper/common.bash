@@ -12,6 +12,18 @@ write_file() {
   cat >"$path"
 }
 
+# Helper: Print the path of a file that holds the whole review convergence policy.
+#
+# The skill splits the policy by phase so a run loads only the part it is using.
+# Use this when a test cares what the policy says. Read the single file when the
+# test cares which phase loads it.
+review_convergence_policy() {
+  local references="${BATS_TEST_DIRNAME}/../skills/pr:review-convergence/references"
+  local policy="${BATS_TEST_TMPDIR}/review-convergence-policy.md"
+  cat "$references"/{review-convergence,gut-check,gates,adversarial-gate,remediation,completion}.md >"$policy" || return 1
+  printf '%s\n' "$policy"
+}
+
 # Helper: Assert that every named guidance contract is registered.
 #
 # Usage: assert_required_contracts_registered <contract-name>...
