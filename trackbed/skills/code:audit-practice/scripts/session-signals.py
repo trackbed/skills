@@ -68,6 +68,7 @@ class SessionStats:
             self.last_ts = stamp
 
     def add_prompt(self, text: str) -> None:
+        """Count one typed prompt, and count it as a nudge or a correction when it reads as one."""
         body = " ".join(text.split())
         if not body:
             return
@@ -126,6 +127,7 @@ class SessionStats:
         return group
 
     def add_output(self, key: str, chars: int) -> None:
+        """Add output size to the tool, and shell program, that `add_tool_call` named in `key`."""
         group, _, program = key.partition("\0")
         self.tallies["tool_chars"][group] += chars
         self.tool_max[group] = max(self.tool_max[group], chars)
@@ -134,10 +136,12 @@ class SessionStats:
 
     @property
     def aligned(self) -> bool:
+        """Whether the agent checked the plan first: a question, a plan approval, or an alignment skill."""
         return bool(self.counts["questions"] or self.counts["plan_exits"] or self.aligned_by_skill)
 
     @property
     def ended_unchecked(self) -> bool:
+        """Whether the last edit came after the last test, lint, or build run."""
         return self.counts["edits"] > 0 and self.last_edit_at > self.last_check_at
 
 
@@ -156,6 +160,11 @@ def under_prefix(cwd: str, prefixes: Sequence[str]) -> bool:
 
 
 def parse_claude(lines: Iterable[str], diagnostics: TranscriptDiagnostics) -> SessionStats:
+    """Count one Claude Code transcript.
+
+    Subagent records are skipped. A request that spans several records counts once toward effort, models, and thinking
+    time. Tool results, compaction summaries, and host-generated turns are not prompts.
+    """
     session = SessionStats("claude")
     output_keys: dict[str, str] = {}
     seen_requests: set[str] = set()
@@ -224,6 +233,7 @@ def parse_claude(lines: Iterable[str], diagnostics: TranscriptDiagnostics) -> Se
 def parse_codex(
     lines: Iterable[str], diagnostics: TranscriptDiagnostics, stats: dict[str, int], prefixes: Sequence[str]
 ) -> SessionStats | None:
+    """Count one Codex transcript; None, counted in `stats`, for a subagent thread or one outside the prefixes."""
     session = SessionStats("codex")
     output_keys: dict[str, str] = {}
     for index, (_, record) in enumerate(iter_events(lines, diagnostics, "codex")):
@@ -268,11 +278,15 @@ def median(values: Sequence[float]) -> float | None:
     return round(statistics.median(values), 1) if values else None
 
 
-def top(counter: Counter[str], limit: int) -> JsonObject:
+def top(counter: Counter[str], limit: int) -> dict[str, int]:
     return dict(counter.most_common(limit))
 
 
 def summarize(sessions: list[SessionStats], args: argparse.Namespace, stats: dict[str, int]) -> JsonObject:
+    """Aggregate the sessions into the printed report, which must hold only what the privacy contract above allows.
+
+    The `changes` and `review` groups and the edit-based alignment and check counts cover only sessions with edits.
+    """
     changed = [s for s in sessions if s.counts["edits"]]
     asked = [s.counts["questions"] for s in sessions if s.counts["questions"]]
     tally: defaultdict[str, Counter[str]] = defaultdict(Counter)

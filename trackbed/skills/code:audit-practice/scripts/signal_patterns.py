@@ -96,6 +96,7 @@ def positional_args(args: list[str]) -> list[str]:
 
 
 def is_check(argv: list[str]) -> bool:
+    """Whether a command tests, lints, type-checks, or builds; a package manager's `ci` install does not count."""
     program = argv[0]
     targets = positional_args(argv[1:])
     if program in CHECK_PROGRAMS:
@@ -120,6 +121,7 @@ def classify_command(command: str) -> tuple[bool, str]:
 
 
 def is_nudge(body: str) -> bool:
+    """Whether a prompt only tells the agent to go on: up to five approval words, or a few symbols."""
     words = re.findall(r"[a-z']+", body.lower())
     if not words:
         return 0 < len(body) <= 4
@@ -127,6 +129,7 @@ def is_nudge(body: str) -> bool:
 
 
 def is_correction(body: str) -> bool:
+    """Whether a prompt opens by rejecting or redirecting the agent's work."""
     return CORRECTION.match(body.lower()) is not None
 
 
