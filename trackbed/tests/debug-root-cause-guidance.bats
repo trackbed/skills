@@ -39,7 +39,7 @@ setup() {
 @test "triage resolves Linear issue inputs before investigation even in unattended mode" {
   capture=$(sed -n '/^### Phase 1 — Capture$/,/^### Phase 2 — Detect sinks$/p' "$TRIAGE")
   investigation=$(sed -n '/^### Phase 3 — Investigation$/,/^### Phase 4 — TDD plan$/p' "$TRIAGE")
-  for text in 'Linear issue reference' 'TEAM-123' 'mcp__linear__get_issue' 'Codex `get_issue`' 'description, steps to reproduce, and expected vs. actual behavior' 'unavailable or the fetch fails' 'ask the user to paste the issue content and wait' 'even with `--yes` or `--auto`' 'Store the resolved description as `BUG_DESCRIPTION`'; do
+  for text in 'Linear issue reference' 'TEAM-123' '`get_issue`' 'shared/linear/references/mcp-operations.md' 'description, steps to reproduce, and expected vs. actual behavior' 'unavailable or the fetch fails' 'ask the user to paste the issue content and wait' 'even with `--yes` or `--auto`' 'Store the resolved description as `BUG_DESCRIPTION`'; do
     [[ "$capture" == *"$text"* ]] || return 1
   done
   [[ "$investigation" == *'with `BUG_DESCRIPTION` from Phase 1'* ]] || false

@@ -23,7 +23,7 @@ Create or improve a Linear issue through interactive refinement. Start from a de
 
 ## Linear Operations
 
-Every Linear call in this skill uses the MCP operations below. Names are identical on Claude Code and Codex apart from the `mcp__linear__` prefix Claude Code adds.
+Read `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md` before the first Linear call. It matches the operations below, which use the older catalog's names and fields, to the connected tools.
 
 | Need | Operation |
 | --- | --- |
@@ -37,7 +37,7 @@ Every Linear call in this skill uses the MCP operations below. Names are identic
 
 `save_issue` fields used here: `title`, `description`, `team`, `labels` (replaces the full set), `project`, `priority` (0 none, 1 urgent, 2 high, 3 medium, 4 low), `cycle`, `assignee` (`"me"` allowed), `relatedTo`, `blockedBy`, `blocks`, `duplicateOf`, `parentId`, and on update `patch` in place of `description`. Relation fields are append-only, so re-sending a relation never removes another.
 
-**Prerequisite check:** if these operations are unavailable, the Linear MCP server is not connected. Stop and tell the user to connect it before any interview or lookup.
+**Prerequisite check:** missing names alone do not mean Linear is disconnected. When no connected tool can do these jobs under that reference, stop and tell the user to connect the Linear MCP server before any interview or lookup.
 
 ## Asking Questions
 

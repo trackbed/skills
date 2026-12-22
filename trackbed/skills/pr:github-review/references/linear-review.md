@@ -28,7 +28,7 @@ If no candidates remain and discovery completed, report `none found` and skip th
 
 ## 2. Audit each in-scope issue
 
-When at least one issue is in scope, check whether the host exposes Linear MCP issue lookup (`get_issue` or its namespaced equivalent). If unavailable, record each known identifier/link as `not covered — Linear MCP unavailable` and continue the code/UI review. Do not prompt for credentials, mutate issues, or claim issue compliance from the PR description alone.
+When at least one issue is in scope, check whether the host exposes Linear MCP issue lookup (`get_issue`, or the connected tool that matches it under `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md`). If unavailable, record each known identifier/link as `not covered — Linear MCP unavailable` and continue the code/UI review. Do not prompt for credentials, mutate issues, or claim issue compliance from the PR description alone.
 
 For each distinct in-scope identifier, invoke:
 

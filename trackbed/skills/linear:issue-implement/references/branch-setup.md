@@ -4,7 +4,7 @@ Use this during Step 2. Complete every required branch action before issue parsi
 
 ## Extract Branch Name from Linear
 
-The Linear MCP `get_issue` response includes a `branchName` field - this is Linear's recommended branch name.
+The Linear issue lookup returns Linear's recommended branch name as `branchName`, or as `gitBranchName` in the newer tool catalog, where you must select it.
 
 **Priority:**
 

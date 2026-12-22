@@ -51,9 +51,9 @@ Parse `$ARGUMENTS` before Step 1. If `--auto` is present, set `AUTO_MODE=true` a
 ## Step 1: Parse Input
 
 1. If `$ARGUMENTS` matches a **Linear issue pattern** (e.g., `TEAM-123`):
-   - Fetch via Linear MCP `get_issue` (Claude Code `mcp__linear__get_issue`; Codex `get_issue`).
+   - Fetch via the Linear MCP issue lookup (`get_issue`, or the connected tool that matches it under `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md`).
    - Extract: description, steps to reproduce, expected vs. actual behavior.
-   - If Linear MCP unavailable: treat as plain text, ask user to paste issue content.
+   - If no connected tool can read the issue: treat as plain text, ask user to paste issue content.
 
 2. If `$ARGUMENTS` contains an **error message**: use as a grep search target.
 

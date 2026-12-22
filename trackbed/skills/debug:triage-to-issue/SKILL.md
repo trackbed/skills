@@ -41,7 +41,7 @@ options:
 
 3. Otherwise, proceed without asking.
 
-4. If the captured input is a **Linear issue reference** (for example `TEAM-123`), fetch it via Linear MCP `get_issue` (Claude Code `mcp__linear__get_issue`; Codex `get_issue`) and extract its description, steps to reproduce, and expected vs. actual behavior. If Linear MCP is unavailable or the fetch fails, ask the user to paste the issue content and wait before continuing, even with `--yes` or `--auto`; an issue ID alone is not a bug description. Apply this resolution to references supplied in `$ARGUMENTS` or in the answer to the empty-input question.
+4. If the captured input is a **Linear issue reference** (for example `TEAM-123`), fetch it via the Linear MCP issue lookup (`get_issue`, or the connected tool that matches it under `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md`) and extract its description, steps to reproduce, and expected vs. actual behavior. If Linear MCP is unavailable or the fetch fails, ask the user to paste the issue content and wait before continuing, even with `--yes` or `--auto`; an issue ID alone is not a bug description. Apply this resolution to references supplied in `$ARGUMENTS` or in the answer to the empty-input question.
 5. Store the resolved description as `BUG_DESCRIPTION`; for a free-text description or error message, use the captured text unchanged.
 
 Emit `PLAN: triage to issue — investigate, design TDD plan, draft, gate, file`.
@@ -50,7 +50,7 @@ Emit `PLAN: triage to issue — investigate, design TDD plan, draft, gate, file`
 
 Probe in order:
 
-1. Check for an available Linear issue creation operation: `save_issue` without `id` (Claude Code `mcp__linear__save_issue`; Codex `save_issue`).
+1. Check for an available Linear issue creation operation: `save_issue` without `id`, or the connected tool that matches it under `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md`. A missing name alone does not rule out the Linear sink.
 2. Check for `siw/OPEN_ISSUES_OVERVIEW.md` in the repo root.
 
 Decision table:
@@ -208,7 +208,7 @@ If the user passed `--yes` or `--auto` and the grep finds prose matches, halt an
 
 Branch on the sink chosen in Phase 2.
 
-**Linear:** before creating, search the team for an open issue with the same title. If one exists, surface it and ask before filing a duplicate; under `--yes` / `--auto`, skip creation and report the existing issue instead of duplicating. Otherwise call the available Linear create operation: `save_issue` without `id` (Claude Code `mcp__linear__save_issue`; Codex `save_issue`). Pass title, description (the drafted body), required `team: LINEAR_TEAM`, and any auto-detectable labels/project. Return the issue URL.
+**Linear:** before creating, search the team for an open issue with the same title. If one exists, surface it and ask before filing a duplicate; under `--yes` / `--auto`, skip creation and report the existing issue instead of duplicating. Otherwise call the Linear create operation found in Phase 2. Pass title, description (the drafted body), required `team: LINEAR_TEAM`, and any auto-detectable labels/project. Return the issue URL.
 
 **SIW:** create the issue with the serialized steps below; this skill owns its SIW write path. Synced SIW issue-state contract (keep aligned across SIW issue creators): every SIW issue creation or tracker-visible issue update keeps the issue file, siw/OPEN_ISSUES_OVERVIEW.md, and siw/LOG.md synchronized as one issue-state change; partial write failures must be surfaced instead of accepted silently.
 
@@ -275,5 +275,5 @@ Reuse from the shared root-cause procedure:
 ## Integration points
 
 - **Shared root-cause procedure** (`${CLAUDE_PLUGIN_ROOT}/shared/debug/references/root-cause-investigation.md`) — the investigation phase. `trackbed:debug:investigate` runs the same procedure and then offers fixes; triage stops at the root cause.
-- **`trackbed:linear:issue-define`** — source of issue-creation conventions (title format, template selection, metadata). This skill issues the create call directly through `save_issue` without `id` (Claude Code `mcp__linear__save_issue`; Codex `save_issue`) for predictable interception, but the body shape mirrors the `Simple Bug Template` and `Comprehensive Template` from issue-define's assets. Both skills enforce the same durability constraint: issue-define via its `**Affected area:**` field (module / behavior / contract, not paths or line numbers), this skill via the durability grep.
+- **`trackbed:linear:issue-define`** — source of issue-creation conventions (title format, template selection, metadata). This skill issues the create call directly through the Linear create operation for predictable interception, but the body shape mirrors the `Simple Bug Template` and `Comprehensive Template` from issue-define's assets. Both skills enforce the same durability constraint: issue-define via its `**Affected area:**` field (module / behavior / contract, not paths or line numbers), this skill via the durability grep.
 - **`trackbed:linear:issue-implement`** — downstream implementation consumer. A local SIW ticket reaches it through `trackbed:siw:transfer-to-linear` without re-investigation.

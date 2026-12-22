@@ -129,7 +129,7 @@ If `auto_create = true` and mode is create:
 
 ### 3. Create or Update Issue
 
-Both modes use `save_issue` (Claude Code `mcp__linear__save_issue`; Codex `save_issue`). Relation fields (`relatedTo`, `blockedBy`, `blocks`) are append-only; `labels` replaces the full set, so always send the complete intended label list.
+Both modes use `save_issue`, or the separate create and update tools that match it under `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md`, which also covers how their labels, relations, and description edits differ. In `save_issue`, relation fields (`relatedTo`, `blockedBy`, `blocks`) are append-only; `labels` replaces the full set, so always send the complete intended label list.
 
 **Create mode** — call `save_issue` without `id`:
 
