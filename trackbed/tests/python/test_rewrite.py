@@ -222,7 +222,8 @@ class RewriteTests(unittest.TestCase):
         for accepted_oid, observed in valid_leases:
             with (
                 self.subTest(observed=observed),
-                patch.object(rewrite, "command", side_effect=[endpoint, observed, "", ""]),
+                patch.object(rewrite, "push_endpoint", return_value=endpoint),
+                patch.object(rewrite, "command", side_effect=[observed, "", ""]),
             ):
                 self.assertEqual(
                     rewrite.capture_lease("feature/test"), {"endpoint": endpoint, "ref": ref, "oid": accepted_oid}
@@ -230,11 +231,23 @@ class RewriteTests(unittest.TestCase):
         for observed in (record + "\n\n", f"{record}\n{record}\n", f"{oid}\t{ref}-other\n", f"{oid[:12]}\t{ref}"):
             with (
                 self.subTest(observed=observed),
-                patch.object(rewrite, "command", side_effect=[endpoint, observed]) as command,
+                patch.object(rewrite, "push_endpoint", return_value=endpoint),
+                patch.object(rewrite, "command", side_effect=[observed]) as command,
             ):
                 with self.assertRaisesRegex(rewrite.Stop, "Ambiguous remote branch observation"):
                     rewrite.capture_lease("feature/test")
-                self.assertEqual(command.call_count, 2)
+                self.assertEqual(command.call_count, 1)
+
+    def test_prepare_refuses_a_remote_with_several_push_urls(self):
+        self.git("push", "origin", "HEAD")
+        self.git("remote", "set-url", "--push", "origin", str(self.remote))
+        self.git("remote", "set-url", "--add", "--push", "origin", "https://user:secret-token@example.invalid/mirror")
+        for mode in ("fixup", "consolidation"):
+            with self.subTest(mode=mode):
+                stop = self.prepare("bash", mode, status="stopped")
+                self.assertIn("must resolve to exactly one push URL", stop["message"])
+                self.assertNotIn("secret-token", json.dumps(stop))
+                self.assertFalse(self.state.exists())
 
     def test_missing_target_returns_same_stop_in_both_shells(self):
         self.git("push", "origin", "HEAD")

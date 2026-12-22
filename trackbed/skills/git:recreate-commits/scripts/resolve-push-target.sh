@@ -186,21 +186,11 @@ if [ "$PUSH_TRACKING_REF" != "$EXPECTED_PUSH_TRACKING_REF" ]; then
   exit 1
 fi
 
-PUSH_REMOTE_URLS=()
-PUSH_REMOTE_URLS_OUTPUT=""
-if ! PUSH_REMOTE_URLS_OUTPUT=$(git remote get-url --push --all -- "$PUSH_REMOTE" 2> /dev/null); then
-  echo "The effective push destination for '$PUSH_SOURCE_BRANCH' names unknown remote '$PUSH_REMOTE'." >&2
+# Credential URLs are accepted because the caller keeps this one in a private state file.
+PUSH_REMOTE_URL=$(python3 "$SCRIPT_DIR/../../../scripts/lib/push_endpoint.py" -- "$PUSH_REMOTE") || {
+  echo "The effective push destination for '$PUSH_SOURCE_BRANCH' is unusable; stop before an automatic history rewrite." >&2
   exit 1
-fi
-while IFS= read -r push_url; do
-  [ -n "$push_url" ] || continue
-  PUSH_REMOTE_URLS[${#PUSH_REMOTE_URLS[@]}]="$push_url"
-done <<< "$PUSH_REMOTE_URLS_OUTPUT"
-if [ "${#PUSH_REMOTE_URLS[@]}" -ne 1 ]; then
-  echo "Remote '$PUSH_REMOTE' must resolve to exactly one push URL before an automatic history rewrite." >&2
-  exit 1
-fi
-PUSH_REMOTE_URL="${PUSH_REMOTE_URLS[0]}"
+}
 
 if ! git check-ref-format "$PUSH_REMOTE_REF" > /dev/null 2>&1; then
   echo "The effective push ref for '$PUSH_SOURCE_BRANCH' is invalid: '$PUSH_REMOTE_REF'." >&2

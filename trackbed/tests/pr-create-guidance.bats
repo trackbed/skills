@@ -101,6 +101,7 @@ file_mode() {
     pr-create-deferred-upstream-contract \
     pr-create-absence-lease-contract \
     pr-create-origin-push-url-helper \
+    push-endpoint-helper \
     pr-create-push-failure-rollback \
     pr-create-remote-absence-contract \
     pr-create-preflight-helper \

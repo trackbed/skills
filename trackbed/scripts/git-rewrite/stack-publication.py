@@ -13,6 +13,7 @@ from typing import Literal, TypedDict, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from atomic_write import atomic_write  # noqa: E402
+from push_endpoint import push_endpoint  # noqa: E402
 from review_process import noninteractive_environment, object_id_pattern, run_bounded  # noqa: E402
 
 NETWORK_TIMEOUT = 120
@@ -109,10 +110,9 @@ def capture(state_file: Path, remote: str) -> None:
     names = inventory()
     if not remote or remote.startswith("-") or any(c.isspace() for c in remote):
         raise ValueError("Invalid remote name")
-    endpoints = command("git", "remote", "get-url", "--push", "--all", remote).splitlines()
-    if len(endpoints) != 1 or not endpoints[0] or endpoints[0].startswith("-"):
-        raise ValueError("Stack publication requires exactly one push endpoint")
-    endpoint = endpoints[0]
+    endpoint = push_endpoint(remote).strip()
+    if endpoint.startswith("-") or endpoint.splitlines() != [endpoint]:
+        raise ValueError("Stack publication requires a push endpoint on one line that does not start with a dash")
     if ":" not in endpoint:
         endpoint = str(Path(endpoint).resolve())
     local = {name: oid(command("git", "rev-parse", "--verify", f"refs/heads/{name}^{{commit}}")) for name in names}

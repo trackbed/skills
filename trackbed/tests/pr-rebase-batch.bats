@@ -547,6 +547,17 @@ PYTHON
 	[[ "$output" == *"exactly one push URL"* ]] || false
 }
 
+@test "plan rejects a push URL with inline credentials without echoing it" {
+	git remote set-url --push origin "https://user:secret-token@example.invalid/repo.git"
+
+	run "$SCRIPT" plan --stack-resolver "$RESOLVER"
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"must not contain inline HTTP credentials"* ]] || false
+	[[ "$output" != *"secret-token"* ]] || false
+	[ ! -s "$GH_LOG" ]
+}
+
 @test "apply rejects a changed push URL before mutating any worktree" {
 	add_pr_branch drifted
 	advance_main

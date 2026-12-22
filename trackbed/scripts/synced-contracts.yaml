@@ -943,9 +943,20 @@
       "name": "pr-create-origin-push-url-helper",
       "path": "trackbed/skills/pr:create/scripts/resolve-origin-push-url.sh",
       "contains": [
-        "git remote get-url --push --all -- origin",
-        "must resolve to exactly one push URL",
+        "push_endpoint.py\" --strict origin",
         "printf 'ORIGIN_PUSH_URL=%q\\n'"
+      ]
+    },
+    {
+      "name": "push-endpoint-helper",
+      "path": "trackbed/scripts/lib/push_endpoint.py",
+      "contains": [
+        "[\"git\", \"remote\", \"get-url\", \"--push\", \"--all\", \"--\", remote]",
+        "must resolve to exactly one push URL",
+        "uses an unsupported transport",
+        "must not contain inline HTTP credentials",
+        "contains credential-bearing data",
+        "must not use executable Git remote-helper syntax"
       ]
     },
     {
@@ -1182,7 +1193,7 @@
         "The current tip changed after backup creation",
         "present but empty",
         "effective push destination",
-        "must resolve to exactly one push URL",
+        "push_endpoint.py\" -- \"$PUSH_REMOTE\"",
         "targets the base branch",
         "does not match the current branch",
         "remaps it to",

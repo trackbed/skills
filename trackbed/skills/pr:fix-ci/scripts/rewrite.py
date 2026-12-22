@@ -17,6 +17,7 @@ from typing import TypedDict
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 from git_operations import git_operations  # noqa: E402
+from push_endpoint import push_endpoint  # noqa: E402
 from review_process import noninteractive_environment, object_id_pattern, run_bounded  # noqa: E402
 
 STACK_PUBLISHER = PLUGIN_SCRIPTS / "git-rewrite/stack-publication.py"
@@ -72,7 +73,7 @@ def branch() -> str:
 
 def capture_lease(name: str) -> Lease:
     ref = f"refs/heads/{name}"
-    endpoint = command("git", "remote", "get-url", "--push", "origin").rstrip("\n")
+    endpoint = push_endpoint("origin")
     observed = command(
         "git",
         "ls-remote",

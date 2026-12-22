@@ -565,6 +565,9 @@
     "trackbed/tests/python/test_resolve_stack_context.py": [
       "trackbed/scripts/lib/json_values.py"
     ],
+    "trackbed/tests/python/test_rewrite.py": [
+      "trackbed/scripts/lib/push_endpoint.py"
+    ],
     "trackbed/tests/python/test_risk_signals.py": [
       "trackbed/scripts/lib/risk_*.py"
     ],
@@ -574,6 +577,9 @@
     ],
     "trackbed/tests/python/test_skill_runs.py": [
       "trackbed/evals/skill-runs/measure.py"
+    ],
+    "trackbed/tests/python/test_stack_publication.py": [
+      "trackbed/scripts/lib/push_endpoint.py"
     ],
     "trackbed/tests/python/test_suggest_next_inventory.py": [
       "trackbed/scripts/lib/skill_frontmatter.py"

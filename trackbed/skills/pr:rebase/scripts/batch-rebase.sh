@@ -98,43 +98,7 @@ valid_branch() {
 }
 
 resolve_push_url() {
-  local output push_url url_after_scheme url_authority url_scheme url_userinfo
-  local -a push_urls=()
-  if ! output=$(git remote get-url --push --all -- origin 2> /dev/null); then
-    die "Remote 'origin' must have one readable push URL before batch rebasing."
-  fi
-  while IFS= read -r push_url; do
-    [ -n "$push_url" ] || continue
-    push_urls+=("$push_url")
-  done <<< "$output"
-  [ "${#push_urls[@]}" -eq 1 ] \
-    || die "Remote 'origin' must resolve to exactly one push URL before batch rebasing."
-  ORIGIN_PUSH_URL=${push_urls[0]}
-  case "$ORIGIN_PUSH_URL" in
-    *://*)
-      url_after_scheme=${ORIGIN_PUSH_URL#*://}
-      url_authority=${url_after_scheme%%/*}
-      url_scheme=${ORIGIN_PUSH_URL%%://*}
-      url_userinfo=""
-      case "$url_authority" in *@*) url_userinfo=${url_authority%@*} ;; esac
-      case "$url_scheme" in
-        [Hh][Tt][Tt][Pp] | [Hh][Tt][Tt][Pp][Ss] | [Ss][Ss][Hh] | [Gg][Ii][Tt] | [Ff][Ii][Ll][Ee] | \
-          [Ff][Tt][Pp] | [Ff][Tt][Pp][Ss] | [Gg][Ii][Tt]+[Ss][Ss][Hh] | [Ss][Ss][Hh]+[Gg][Ii][Tt]) ;;
-        *) die "Remote 'origin' push URL uses an unsupported transport before batch rebasing." ;;
-      esac
-      case "$url_scheme" in
-        [Hh][Tt][Tt][Pp] | [Hh][Tt][Tt][Pp][Ss])
-          [ -z "$url_userinfo" ] \
-            || die "Remote 'origin' push URL must not contain inline HTTP credentials before batch rebasing."
-          ;;
-      esac
-      if [[ "$url_userinfo" == *:* ]] || [[ "$url_after_scheme" == *\?* ]] || [[ "$url_after_scheme" == *\#* ]]; then
-        die "Remote 'origin' push URL contains credential-bearing data before batch rebasing."
-      fi
-      ;;
-    *::*) die "Remote 'origin' push URL must not use executable remote-helper syntax before batch rebasing." ;;
-  esac
-  [ -n "$ORIGIN_PUSH_URL" ] || die "Remote 'origin' push URL is empty before batch rebasing."
+  ORIGIN_PUSH_URL=$(python3 "$SCRIPT_LIB/push_endpoint.py" --strict origin) || die "Stop before batch rebasing."
   [[ "$ORIGIN_PUSH_URL" != *[[:cntrl:]]* ]] \
     || die "The origin push URL contains control characters and cannot be represented safely in the plan."
 }
