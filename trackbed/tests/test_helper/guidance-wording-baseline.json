@@ -48,7 +48,7 @@
   "pr-generate-description-guidance.bats": 11,
   "pr-resolve-review-guidance.bats": 1,
   "pr-shape-up-guidance.bats": 8,
-  "pr-triage-risk-guidance.bats": 40,
+  "pr-triage-risk-guidance.bats": 1,
   "product-describe-behavior-guidance.bats": 25,
   "product-guidance.bats": 5,
   "product-prd-guidance.bats": 27,

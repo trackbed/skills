@@ -36,7 +36,7 @@
   "pr-create-guidance.bats": 6,
   "pr-generate-description-guidance.bats": 6,
   "pr-shape-up-guidance.bats": 23,
-  "pr-triage-risk-guidance.bats": 61,
+  "pr-triage-risk-guidance.bats": 20,
   "product-describe-behavior-guidance.bats": 27,
   "product-prd-guidance.bats": 45,
   "product-review-visual-mode-guidance.bats": 9,
