@@ -12,7 +12,7 @@ from ..frontmatter import (
     read_frontmatter_source,
 )
 from ..io import read_text, rel, skill_paths
-from ..schema import DEFAULT_CONTRACT_SCHEMA, skill_frontmatter_required_fields
+from ..schema import schema_agent_frontmatter_fields, skill_frontmatter_required_fields
 from .suite_references import check_suite_references
 from .types import CheckResult, LintContext
 
@@ -364,8 +364,7 @@ def check_agent_frontmatter(context: LintContext) -> CheckResult:
         for field, expected_type in frontmatter_type_errors(frontmatter, context.schema, component="agent"):
             result.failures.append(f"mechanical: {relative} frontmatter field {field!r} must be {expected_type}")
 
-        fields = (context.schema or DEFAULT_CONTRACT_SCHEMA).get("agent_frontmatter", {}).get("fields", {})
-        for field, contract in fields.items():
+        for field, contract in schema_agent_frontmatter_fields(context.schema).items():
             if contract.get("required") and field not in frontmatter and field != "description":
                 result.failures.append(f"mechanical: {relative} is missing frontmatter field {field!r}")
         expected_name = path.stem

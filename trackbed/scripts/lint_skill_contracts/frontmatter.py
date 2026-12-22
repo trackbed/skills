@@ -3,9 +3,9 @@ from __future__ import annotations
 import sys
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
 
-from .schema import schema_skill_frontmatter_fields
+from .io import JsonObject
+from .schema import ContractSchema, schema_agent_frontmatter_fields, schema_skill_frontmatter_fields
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from skill_frontmatter import frontmatter_block as frontmatter_block  # noqa: E402
@@ -20,18 +20,14 @@ def frontmatter_string_value(frontmatter: Mapping[str, object], field: str) -> s
 
 def frontmatter_type_errors(
     values: Mapping[str, object],
-    schema: dict[str, Any] | None = None,
+    schema: ContractSchema | None = None,
     *,
     component: str = "skill",
 ) -> list[tuple[str, str]]:
     """Validate the decoded values written to the frontmatter manifest."""
     errors: list[tuple[str, str]] = []
-    from .schema import DEFAULT_CONTRACT_SCHEMA
-
-    fields = (
-        schema_skill_frontmatter_fields(schema)
-        if component == "skill"
-        else (schema or DEFAULT_CONTRACT_SCHEMA).get("agent_frontmatter", {}).get("fields", {})
+    fields: Mapping[str, object] = (
+        schema_skill_frontmatter_fields(schema) if component == "skill" else schema_agent_frontmatter_fields(schema)
     )
     for field, contract in fields.items():
         if field not in values or not isinstance(contract, dict):
@@ -61,7 +57,7 @@ def read_frontmatter_source(path: Path) -> str:
         return source.read()
 
 
-def lint_frontmatter(text: str, location: str, failures: list[str], *, required: bool = True) -> dict[str, Any] | None:
+def lint_frontmatter(text: str, location: str, failures: list[str], *, required: bool = True) -> JsonObject | None:
     """Decode source frontmatter and report parse failures in the lint output."""
     if frontmatter_block(text) is None:
         if required:
@@ -84,7 +80,7 @@ def _is_non_empty_string_array(value: object) -> bool:
 
 def expected_invocation(
     frontmatter: Mapping[str, object],
-    schema: dict[str, Any] | None = None,
+    schema: ContractSchema | None = None,
 ) -> str:
     from .schema import skill_frontmatter_field_by_loader_property
 

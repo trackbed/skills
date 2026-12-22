@@ -31,10 +31,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from ..frontmatter import frontmatter_boolean_value, frontmatter_string_value, lint_frontmatter, read_frontmatter_source
-from ..io import read_text, rel, skill_paths
+from ..io import JsonObject, read_text, rel, skill_paths
 from ..naming import PLUGIN_NAMESPACE, qualified_name
 from .types import CheckResult, LintContext
 
@@ -220,7 +219,7 @@ def fenced_command(lines: list[str], index: int) -> tuple[int, str] | None:
     return cursor + 2, match.group(2)
 
 
-def parse_allowlist(config: dict[str, Any], result: CheckResult) -> list[tuple[str, str]]:
+def parse_allowlist(config: JsonObject, result: CheckResult) -> list[tuple[str, str]]:
     entries = config.get("allowlist", [])
     if not isinstance(entries, list):
         result.failures.append("invocation graph: allowlist must be an array")

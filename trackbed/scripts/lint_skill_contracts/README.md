@@ -44,8 +44,9 @@ Functions that take the registry directly annotate it, and check modules get it
 typed through `LintContext`. Both commands use `io.load_registry`, which checks
 the outer JSON object. Each section is typed as `object` until its reader
 checks the shape. The README sync readers share `component_sync_config` and
-`sync_relative_path` with the catalog generator. The separate `.schema` field
-remains a raw dictionary.
+`sync_relative_path` with the catalog generator. The separate `.schema` field is
+the `ContractSchema` TypedDict from `schema.py`, whose sections stay `object`
+until the readers in that module narrow them.
 
 In `checks/basic.py`, text-contract normalization yields
 immutable `TextContract` and `TextContractInventory` records from `checks/types.py`.

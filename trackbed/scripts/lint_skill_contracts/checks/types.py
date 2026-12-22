@@ -3,16 +3,16 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 from ..registry_types import Registry
+from ..schema import ContractSchema
 
 
 @dataclass(frozen=True)
 class LintContext:
     root: Path
     registry: Registry
-    schema: dict[str, Any]
+    schema: ContractSchema
 
 
 @dataclass

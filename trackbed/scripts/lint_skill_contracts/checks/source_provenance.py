@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any
 
 from ..io import rel
 from ..strings import is_empty_value
-from .marker_manifest import parse_sources_manifest
+from .marker_manifest import SourceManifestEntry, parse_sources_manifest
 from .types import CheckResult, LintContext
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
@@ -47,22 +46,22 @@ def _check_copied_source(
     result: CheckResult,
     root: Path,
     manifest_path: Path,
-    entry: dict[str, Any],
+    entry: SourceManifestEntry,
     entry_id: str,
     notice_root: Path,
     root_label: str,
 ) -> None:
     manifest_relative = rel(manifest_path, root)
     for field in ("license", "notice", "upstream_path"):
-        if is_empty_value(entry.get(field)):
+        if is_empty_value(entry.fields.get(field)):
             result.failures.append(
                 f"source provenance: {manifest_relative} copied entry {entry_id!r} is missing non-empty {field!r}"
             )
 
     revisions = [
-        (field, str(entry.get(field)).strip())
+        (field, str(entry.fields.get(field)).strip())
         for field in COPIED_SOURCE_REVISION_FIELDS
-        if not is_empty_value(entry.get(field))
+        if not is_empty_value(entry.fields.get(field))
     ]
     if not revisions:
         fields = ", ".join(repr(field) for field in COPIED_SOURCE_REVISION_FIELDS)
@@ -82,7 +81,7 @@ def _check_copied_source(
                 f"{field!r} must be a full 40- or 64-character commit hash"
             )
 
-    notice = entry.get("notice")
+    notice = entry.fields.get("notice")
     if is_empty_value(notice):
         return
 
@@ -133,8 +132,8 @@ def check_source_provenance(context: LintContext) -> CheckResult:
     for manifest_path, notice_root, root_label in manifests:
         manifest_relative = rel(manifest_path, context.root)
         for index, entry in enumerate(parse_sources_manifest(manifest_path), start=1):
-            entry_id = str(entry.get("id", f"entry-{index}"))
-            usage = entry.get("usage")
+            entry_id = str(entry.fields.get("id", f"entry-{index}"))
+            usage = entry.fields.get("usage")
             if is_empty_value(usage):
                 result.failures.append(
                     f"source provenance: {manifest_relative} entry {entry_id!r} is missing non-empty 'usage'"

@@ -719,7 +719,7 @@ sources:
         entries = parse_sources_manifest(repo_root / "trackbed/scripts/dev-server/sources.yaml")
 
         self.assertIn("trackbed/scripts/dev-server/sources.yaml", matched)
-        self.assertIn("copied", {entry.get("usage") for entry in entries})
+        self.assertIn("copied", {entry.fields.get("usage") for entry in entries})
 
 
 COMPONENT_CATALOG_REGISTRY = {

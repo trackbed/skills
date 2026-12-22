@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
-
-from ..io import read_text, rel, resolve
+from ..io import JsonObject, read_text, rel, resolve
 from .types import CheckResult, LintContext
 
 
@@ -32,7 +30,7 @@ def has_basename_prefix(path: str, prefixes: list[str]) -> bool:
     return any(basename.startswith(prefix.lower()) for prefix in prefixes)
 
 
-def is_ui_relevant_path(path: str, matcher: dict[str, Any]) -> bool:
+def is_ui_relevant_path(path: str, matcher: JsonObject) -> bool:
     if has_suffix(path, string_list(matcher, "extensions")):
         return True
     if has_basename_prefix(path, string_list(matcher, "basename_prefixes")):
@@ -47,7 +45,7 @@ def is_ui_relevant_path(path: str, matcher: dict[str, Any]) -> bool:
     )
 
 
-def string_list(config: dict[str, Any], key: str) -> list[str]:
+def string_list(config: JsonObject, key: str) -> list[str]:
     value = config.get(key, [])
     return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
 
@@ -91,7 +89,7 @@ def normalized_text(text: str) -> str:
 
 
 def required_string_list(
-    contract: dict[str, Any],
+    contract: JsonObject,
     key: str,
     label: str,
     result: CheckResult,
@@ -128,8 +126,8 @@ def check_fixture_matrix(
     context: LintContext,
     label: str,
     canonical_path: str,
-    matcher: dict[str, Any],
-    fixtures: list[dict[str, Any]],
+    matcher: JsonObject,
+    fixtures: list[JsonObject],
     result: CheckResult,
 ) -> None:
     path = resolve(context.root, canonical_path)

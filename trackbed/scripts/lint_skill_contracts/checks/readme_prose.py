@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from typing import Any
 
 from ..io import read_text, resolve
 from ..markdown import normalize_markdown_cell
@@ -60,7 +59,7 @@ def readme_prose_blocks(text: str) -> list[tuple[int, str]]:
     return blocks
 
 
-def positive_int(value: Any) -> int | None:
+def positive_int(value: object) -> int | None:
     if isinstance(value, int) and not isinstance(value, bool) and value > 0:
         return value
     return None
