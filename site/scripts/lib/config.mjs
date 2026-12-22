@@ -8,6 +8,8 @@
  */
 
 export const REPO_URL = "https://github.com/trackbed/skills";
+/** Where the site is published. Local and CI builds use it for absolute links. */
+export const SITE_URL = "https://trackbed.dev";
 export const DEFAULT_BRANCH = "main";
 
 export const README_PATH = "README.md";

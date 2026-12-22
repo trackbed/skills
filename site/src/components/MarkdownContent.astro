@@ -1,0 +1,68 @@
+---
+import Default from "@astrojs/starlight/components/MarkdownContent.astro";
+import { needsHostSwitch } from "../../scripts/lib/host-switch.mjs";
+import { codexSkills } from "../generated/site.json";
+
+const { body } = Astro.locals.starlightRoute.entry;
+const showSwitch = needsHostSwitch(body ?? "", new Set(codexSkills));
+---
+
+{
+  showSwitch && (
+    <fieldset class="host-switch print:hidden" data-host-switch data-pagefind-ignore>
+      <legend class="sr-only">Show commands for</legend>
+      <span aria-hidden="true">Show commands for</span>
+      <label>
+        <input type="radio" name="host" value="claude-code" autocomplete="off" checked />
+        Claude Code
+      </label>
+      <label>
+        <input type="radio" name="host" value="codex" autocomplete="off" />
+        Codex
+      </label>
+    </fieldset>
+    <noscript>
+      <style is:inline>
+        .host-switch {
+          display: none !important;
+        }
+      </style>
+    </noscript>
+  )
+}
+<Default><slot /></Default>
+
+<script>
+  import { codexSkills } from "../generated/site.json";
+  import {
+    acceptCodexCommandsInSearch,
+    startHostSwitch,
+  } from "../host-switch.mjs";
+
+  startHostSwitch(new Set(codexSkills));
+  acceptCodexCommandsInSearch();
+</script>
+
+<style>
+  .host-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    margin: 0 0 1.5rem;
+    padding: 0;
+    border: 0;
+    font-size: var(--sl-text-sm);
+  }
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--sl-color-white);
+    cursor: pointer;
+  }
+  input {
+    margin: 0;
+    accent-color: var(--sl-color-accent);
+  }
+</style>

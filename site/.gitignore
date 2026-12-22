@@ -6,3 +6,4 @@ dist/
 # Written by `npm run sync` from the README, the docs guides, and component sources
 src/content/docs/
 src/generated/
+public/llms.txt
