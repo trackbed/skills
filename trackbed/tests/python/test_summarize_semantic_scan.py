@@ -183,6 +183,24 @@ class SummarizeTests(unittest.TestCase):
         self.assertIn("`broken`: the LLM report is not readable JSON.", summary)
         self.assertIn("`crashed`: the scan wrote no report.", summary)
 
+    def test_reports_without_a_list_of_issues_are_problems(self) -> None:
+        shapeless = {"error": "scan crashed", "metadata": {"llm_requested": True, "llm_available": True}}
+        self.write_static("llm_failed", [issue("EA2", "SKILL.md", 12)])
+        (self.semantic_dir / "llm_failed.json").write_text(json.dumps(shapeless))
+        (self.static_dir / "static_failed.json").write_text(json.dumps({"issues": {}}))
+        self.write_semantic("static_failed", [issue("SSD-1", "SKILL.md", 2)])
+
+        summary, trusted = self.summarize()
+
+        self.assertFalse(trusted)
+        self.assertIn("`llm_failed`: the LLM report has no list of issues.", summary)
+        self.assertNotIn("| `llm_failed` |", summary)
+        self.assertNotIn("`EA2`", summary)
+        self.assertIn(
+            "`static_failed`: the static report has no list of issues, so every finding counts as added.", summary
+        )
+        self.assertIn("| `static_failed` | 0 | 1 | 0 |", summary)
+
     def test_model_written_text_is_flattened_escaped_and_shortened(self) -> None:
         text = "first line\n<script>alert(1)</script> " + "x" * 400
         self.write_static("one", [])

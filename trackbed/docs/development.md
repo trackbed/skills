@@ -287,6 +287,8 @@ skillspector scan SOURCE --no-llm
 
 Reports are written to `.context/skillspector/` by default, or `$RUNNER_TEMP/skillspector` in CI. Semantic scans write to a sibling `skillspector-semantic` directory, because an LLM report keeps only the findings the model confirmed and must not replace the static report. Override behavior with `SKILLSPECTOR_FORMAT`, `SKILLSPECTOR_SEMANTIC_FORMAT`, `SKILLSPECTOR_FAIL_ON`, and `SKILLSPECTOR_BASE`.
 
+The runner deletes a skill's earlier report before scanning it again. A scan that writes no report, or a report whose `issues` is not a list of findings, fails the run in blocking and advisory mode alike.
+
 Triage high and critical findings before installation, release, or merge. In ordinary Pull Requests, fix enforceable high and critical findings or record a specific accepted finding before merging. Enable semantic scanning only when provider credentials are intentionally configured and the skill contents are acceptable to send to that provider. Semantic scans are never part of a Pull Request gate.
 
 #### Semantic scan after merge
@@ -295,7 +297,7 @@ The **Skill Security Semantic Scan** workflow is a report-only trial; the [decis
 
 To turn it on, add the provider key as the `SKILLSPECTOR_OPENAI_API_KEY` secret and name the model in the `SKILLSPECTOR_SEMANTIC_MODEL` repository variable. Clear the variable to turn it off. The model must have an entry in `trackbed/config/skillspector-model-registry.yaml`, because the pinned SkillSpector release only knows the token limits of older models.
 
-The job summary lists the findings the model added and the static findings it dropped, and the `skillspector-semantic-reports` artifact holds both sets of JSON reports. Findings never fail the run. It fails when the scanner fails, when a report shows the model was not used, or when a model call failed; the Problems section of the summary says which.
+The job summary lists the findings the model added and the static findings it dropped, and the `skillspector-semantic-reports` artifact holds both sets of JSON reports. Findings never fail the run. It fails when the scanner fails, when a report is missing or has no list of issues, when a report shows the model was not used, or when a model call failed; the Problems section of the summary says which.
 
 `trackbed/config/skillspector-semantic-excludes.txt` lists files the LLM scan leaves out, such as a vendored bundle. Each entry is a repository-relative path, and the static scan still covers it.
 
