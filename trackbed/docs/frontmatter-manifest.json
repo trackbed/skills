@@ -910,10 +910,10 @@
       }
     },
     "skills/pr:review-queue/SKILL.md": {
-      "frontmatter_sha256": "9d60e37cff00f53b20bc7f0e8bd8eb3a649c193f5d02c9632313200c1a96de22",
+      "frontmatter_sha256": "b73658dfb09222d90a4bb465de8a67beaf7c9c6849f156229d8f03966d499b8e",
       "frontmatter": {
         "name": "pr:review-queue",
-        "description": "Report which PRs wait on your review: wait time, readiness, your part, CI, and linked issue; on a recheck, what changed. In Conductor, shows each PR's review workspace and offers to start reviews. --mine instead gives each of your own open PRs one state and one next action. Use when asked for your review queue or where your open PRs stand. Read-only on GitHub: never reviews, comments, re-runs jobs or merges. Not for reviewing one PR (trackbed:pr:github-review).",
+        "description": "Report which PRs wait on your review: wait time, readiness, your part, CI, and linked issue; on a recheck, what changed. In Conductor, offers to start reviews. Posts the finished reviews you pick, as comments only; writes nothing else to GitHub. --mine instead gives each of your own open PRs one state and one next action. Use when asked for your review queue, to post finished reviews, or where your open PRs stand. Not for reviewing one PR (trackbed:pr:github-review).",
         "argument-hint": "[--mine] [--repo OWNER/NAME | --all-repos] [--since ISO-8601] [OWNER/NAME#N ...]",
         "disable-model-invocation": false,
         "user-invocable": true,

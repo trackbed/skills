@@ -2,7 +2,7 @@
 
 Review someone else's Pull Request and get a verdict and draft comments. For your branch use `trackbed:pr:code-review`. For feedback on it use `trackbed:pr:github-review-reply`.
 
-**What this changes:** Writes a local report by default. `--draft-review` creates a private pending review on GitHub. Submitting requires a separate request, unless you pass `--auto`, which posts the review without asking and marks it as automated.
+**What this changes:** Writes a local report by default. `--draft-review` creates a private pending review on GitHub. Submitting requires a separate request, here or in the review queue, unless you pass `--auto`, which posts the review without asking and marks it as automated.
 
 Claude can also start it when you ask in chat to review someone else's Pull Request, or to pull its latest changes and re-review it. A review Claude starts follows the same rules for GitHub writes.
 
@@ -70,7 +70,7 @@ A saved report can narrow a review only when it is untracked and matches the che
 
 - `GITHUB_PR_REVIEW_OVERVIEW.md` in the workspace’s Git-ignored `.context/` in Conductor or in the project root otherwise: a recommended verdict, findings by severity, the state of the open conversation, coverage of linked Linear issues, draft comments, and a prepared review body. With `--stack`, `GITHUB_STACK_REVIEW_OVERVIEW.md` instead, and no GitHub write at all.
 - An offer to create one private pending review with the eligible inline comments. Before accepting, you can ask for changes, such as “Drop the comment about naming and show me the revised draft.” The skill updates the local report and asks again. Only you can see the pending review until you submit it. Its payload is kept under `.context/github-review-drafts/`, which must be ignored by Git.
-- A submitted review only after you send a separate message such as `Post the prepared review to PR 482 as request changes`, or with `--auto`. It never replies to or resolves threads; it hands you the prepared text.
+- A submitted review only after you send a separate message such as `Post the prepared review to PR 482 as request changes`, when you pick the review in [`trackbed:pr:review-queue`](pr-review-queue.md#post-finished-reviews), or with `--auto`. It never replies to or resolves threads; it hands you the prepared text.
 - Your checked-out branch left as it is. The temporary worktree is removed unless you pass `--keep-worktree`.
 
 **To re-review after the author pushes**, ask `Pull the latest changes and re-review`, in the same conversation or a new one. The skill fetches the new head and reviews only the commits pushed since your earlier review. That review can be the local report, even if you never submitted it. It also checks whether the earlier findings were addressed and reads the conversation again. As before, it offers to create a pending review. The report is replaced when you review another Pull Request; after that, pass the earlier `Reviewed head` with `--since`.

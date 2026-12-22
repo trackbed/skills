@@ -1,6 +1,6 @@
 ---
 name: pr:review-queue
-description: "Report which PRs wait on your review: wait time, readiness, your part, CI, and linked issue; on a recheck, what changed. In Conductor, shows each PR's review workspace and offers to start reviews. --mine instead gives each of your own open PRs one state and one next action. Use when asked for your review queue or where your open PRs stand. Read-only on GitHub: never reviews, comments, re-runs jobs or merges. Not for reviewing one PR (trackbed:pr:github-review)."
+description: "Report which PRs wait on your review: wait time, readiness, your part, CI, and linked issue; on a recheck, what changed. In Conductor, offers to start reviews. Posts the finished reviews you pick, as comments only; writes nothing else to GitHub. --mine instead gives each of your own open PRs one state and one next action. Use when asked for your review queue, to post finished reviews, or where your open PRs stand. Not for reviewing one PR (trackbed:pr:github-review)."
 argument-hint: "[--mine] [--repo OWNER/NAME | --all-repos] [--since ISO-8601] [OWNER/NAME#N ...]"
 disable-model-invocation: false
 user-invocable: true
@@ -12,10 +12,10 @@ permissions:
 
 # Review Queue
 
-Answer "what is waiting on my review, where does each PR stand, and is it ready for me?" from live GitHub state. In Conductor, also say which PRs already have a review workspace, and offer to start one for the rest.
+Answer "what is waiting on my review, where does each PR stand, and is it ready for me?" from live GitHub state. In Conductor, also say which PRs already have a review workspace, and offer to start one for the rest. When reviews have finished, show their verdicts and offer to post them.
 
-- **Read-only on GitHub.** Never submit, approve, or dismiss a review, comment, resolve a thread, re-run a job, update a branch, or merge. Report, and let the user pick the next step.
-- **One write, outside GitHub.** In Conductor, Step 7 may start review workspaces, and only for the PRs the user confirms in this run. Never message, cancel, or archive a chat or a workspace.
+- **One write on GitHub.** Step 8 may post finished reviews as comment reviews, only through its script, and only the ones the user picks in reply to its offer. Never approve, request changes, dismiss a review, comment any other way, resolve a thread, re-run a job, update a branch, or merge. Report, and let the user pick the next step.
+- **One write outside GitHub.** In Conductor, Step 7 may start review workspaces, and only for the PRs the user confirms in this run. Never message, cancel, or archive a chat or a workspace.
 - **Fresh state only.** Every claim comes from a snapshot taken this turn; give its time in UTC. On a recheck, take a new snapshot instead of reusing earlier output.
 - **This repository only.** Without `--repo` or `--all-repos`, the queue covers only the GitHub repository of the current directory. Search every repository only when the user passes `--all-repos`.
 - **Personal requests only.** "Asked to review" means `user-review-requested:@me`. A PR that requests only a team you belong to is not listed. If the user asks about team requests, say so and list them read-only with `gh search prs --review-requested=@me --state=open`, adding `--repo <the queue's repository>` unless the user passed `--all-repos`.
@@ -25,7 +25,7 @@ Answer "what is waiting on my review, where does each PR stand, and is it ready 
 
 ## Author Mode
 
-If `$ARGUMENTS` contains `--mine`, the user wants their own open Pull Requests instead of the ones that wait on their review. Stop with a usage error when Pull Request refs accompany it. Otherwise read `references/author-mode.md` and follow it instead of Steps 1-7, passing the other arguments on, with `{author-script}` = `${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/author-queue.py`. The author script uses `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_threads.py` for inline threads and `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh` for branch roles.
+If `$ARGUMENTS` contains `--mine`, the user wants their own open Pull Requests instead of the ones that wait on their review. Stop with a usage error when Pull Request refs accompany it. Otherwise read `references/author-mode.md` and follow it instead of Steps 1-8, passing the other arguments on, with `{author-script}` = `${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/author-queue.py`. The author script uses `${CLAUDE_PLUGIN_ROOT}/scripts/lib/review_threads.py` for inline threads and `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh` for branch roles.
 
 ## Step 1: Take a Snapshot
 
@@ -167,6 +167,10 @@ Read `references/conductor.md` and follow its "Find Workspaces and Reviews" sect
 
 ## Step 7: Offer to Start Reviews in Conductor
 
-Run this step only when Step 5 ran and Conductor's `CreateWorkspace` tool, under either prefix, is also in the tool set. Follow the "Start Reviews" section of `references/conductor.md`. It ends the report with one offer to review the PRs that have no workspace yet, each in its own new workspace whose first message runs `trackbed:pr:github-review`, and it starts only the PRs the user then confirms.
+Run this step only when Step 5 ran and Conductor's `CreateWorkspace` tool, under either prefix, is also in the tool set. Before you show its offer or end the turn, do the lookup in Step 8, because both offers go in one message, with Step 8's first. Follow the "Start Reviews" section of `references/conductor.md`. It ends the report with one offer to review the PRs that have no workspace yet, each in its own new workspace whose first message runs `trackbed:pr:github-review`, and it starts only the PRs the user then confirms.
 
-When this step makes no offer, close by offering `/trackbed:pr:github-review <PR URL>` for the PR the user wants to review next.
+When neither this step nor Step 8 makes an offer, close by offering `/trackbed:pr:github-review <PR URL>` for the PR the user wants to review next.
+
+## Step 8: Offer to Post Finished Reviews
+
+Run this step when the report lists open PRs of the current directory's repository. It does not need Conductor's tools. Before the report ends, read `references/post-finished-reviews.md` and follow it, with `{finished-script}` = `${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/finished-reviews.py`. It lists the finished reviews saved in this repository's worktrees with their verdicts and comment counts, offers to post them, and posts the ones the user's reply picks as comment reviews.

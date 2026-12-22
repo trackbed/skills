@@ -85,12 +85,12 @@ When no PR qualifies, make no offer.
 
 ### 2. Ask once
 
-End the report with the offer, then end the turn and wait for the answer. Lead with the decision and keep the offer to a few lines:
+Run SKILL.md Step 8's lookup first. When it finds reviews to post, its offer goes before this one in the same message. End the report with the offer, then end the turn and wait for the answer. Lead with the decision and keep the offer to a few lines:
 
 ```text
 **Start reviews in Conductor?** {the offered PRs} have no workspace yet. Reply "all", the PR numbers to start, or "none".
 
-Each PR gets its own new workspace that runs `trackbed:pr:github-review` on it with {agent} {model}. A review only reports: it posts nothing to GitHub without asking you in its own workspace. The reviews run in parallel on this Mac, and each launches several review agents, so {count} at once use a large share of a usage limit.
+Each PR gets its own new workspace that runs `trackbed:pr:github-review` on it with {agent} {model}. A review only reports: it posts nothing to GitHub until you confirm, in its own workspace or here. The reviews run in parallel on this Mac, and each launches several review agents, so {count} at once use a large share of a usage limit.
 
 Left out: {count} not ready, {count} that already have a workspace. The table shows which.
 ```
@@ -136,4 +136,4 @@ Review workspaces: {created} of {confirmed} started
 - `rejected` or `failed`: give the error or the failure reason, and say that no review started.
 - `not_started`: name the earlier failure that stopped the run.
 
-Close by saying that each review shows its report in its own workspace, and that running this skill again shows where each one stands.
+Close by saying that each review shows its report in its own workspace, and that running this skill again shows where each one stands and offers to post the finished ones.
