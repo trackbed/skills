@@ -77,8 +77,8 @@ absent() {
 
 @test "the security reviewer does not accept SameSite alone as CSRF protection" {
   local reviewer="agents/security-reviewer.md"
-  assert_required_text "$reviewer" "(the framework's built-in CSRF protection, a server-validated token, a required custom header backed by a strict CORS policy, or a Fetch Metadata same-origin check)"
-  assert_required_text "$reviewer" '`SameSite` is only an extra layer and does not count on its own'
+  assert_concepts "$reviewer" "Lens 2" "CSRF" "framework" "server-validated token" "custom header" "strict CORS" "Fetch Metadata"
+  assert_concepts "$reviewer" "Lens 2" "SameSite" "extra layer" "does not count"
   assert_absent_text "$reviewer" "token, SameSite cookies"
 }
 
