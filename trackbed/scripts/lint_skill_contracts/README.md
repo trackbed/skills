@@ -28,6 +28,8 @@ in [`../lib/skill_frontmatter.py`](../lib/skill_frontmatter.py).
 | Routing distinctness | `checks/routing_distinctness.py` | Skill descriptions overlap too closely for auto-invocation routing, a recorded routing boundary is stale, removable, or missing its positive clause, or the nearest-pair burndown is wrong. |
 | Invocation graph | `checks/invocation_graph.py` | A skill hands off to a model-disabled skill, tells users to run a hidden skill, or an invocation-graph allowlist entry is stale or malformed. |
 | Shell block baseline | `checks/shell_blocks.py`, `../../config/shell-block-baseline.json` | A skill or shared Markdown file gains a fence tagged `bash`, `sh`, `shell`, or `zsh`, the per-file count is wrong, or the baseline needs lowering after blocks move into helper scripts. |
+| Decision reviews | `checks/decision_reviews.py` | A proposed decision record is past its `Decision review` date, or the date cannot be read. |
+| Import boundaries | `checks/import_boundaries.py` | A skill's Python, Bash, or Node script loads code from another skill or from outside the shared library. |
 | README synchronization | `readme.py`, `readme_summaries.py`, `checks/readme_sync.py` | Skill, agent, or hook reference rows drift from their source metadata or registry summaries, or generated component-reference output is wrong. |
 | README prose | `checks/readme_prose.py` | The long-paragraph burndown misses or misreports a README paragraph or list item. |
 | Compact component catalog | `catalog.py`, `checks/component_catalog.py` | The generated JSON component index drifts, omits a component, or emits a path that does not exist. |
@@ -131,4 +133,6 @@ Test sources:
 - [`../../tests/python/test_lint_routing_distinctness.py`](../../tests/python/test_lint_routing_distinctness.py)
 - [`../../tests/python/test_lint_invocation_graph.py`](../../tests/python/test_lint_invocation_graph.py)
 - [`../../tests/python/test_lint_shell_blocks.py`](../../tests/python/test_lint_shell_blocks.py)
+- [`../../tests/python/test_lint_decision_reviews.py`](../../tests/python/test_lint_decision_reviews.py)
+- [`../../tests/python/test_lint_import_boundaries.py`](../../tests/python/test_lint_import_boundaries.py)
 - [`../../tests/lint-skill-contracts.bats`](../../tests/lint-skill-contracts.bats)

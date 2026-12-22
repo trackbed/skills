@@ -2159,6 +2159,13 @@
   "shell_block_baseline": {
     "baseline": "trackbed/config/shell-block-baseline.json"
   },
+  "decision_reviews": {
+    "glob": "trackbed/docs/decisions/*.md"
+  },
+  "import_boundaries": {
+    "skill_glob": "trackbed/skills/*/SKILL.md",
+    "shared_library": "trackbed/scripts/lib"
+  },
   "mechanical": {
     "require_skill_contract_coverage": true,
     "skill_glob": "trackbed/skills/*/SKILL.md",

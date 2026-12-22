@@ -35,4 +35,6 @@ class Registry(TypedDict, total=False):
     routing_distinctness: object
     invocation_graph: object
     shell_block_baseline: object
+    decision_reviews: object
+    import_boundaries: object
     mechanical: object

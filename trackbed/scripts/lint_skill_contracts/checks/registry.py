@@ -12,8 +12,10 @@ from .basic import (
     check_text_contracts,
 )
 from .component_catalog import check_component_catalog
+from .decision_reviews import check_decision_reviews
 from .epilogue import check_epilogue_forbidden
 from .hooks_json import check_hooks_json
+from .import_boundaries import check_import_boundaries
 from .invocation_graph import check_invocation_graph
 from .marker_manifest import check_marker_manifests
 from .mechanical import check_mechanical, check_single_skill
@@ -41,6 +43,8 @@ CHECKS: tuple[tuple[str, CheckFunc], ...] = (
     ("routing_distinctness", check_routing_distinctness),
     ("invocation_graph", check_invocation_graph),
     ("shell_block_baseline", check_shell_blocks),
+    ("decision_reviews", check_decision_reviews),
+    ("import_boundaries", check_import_boundaries),
     ("mechanical", check_mechanical),
 )
 

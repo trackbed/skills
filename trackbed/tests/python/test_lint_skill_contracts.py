@@ -1251,6 +1251,8 @@ class CheckRegistryTest(unittest.TestCase):
                 "routing_distinctness",
                 "invocation_graph",
                 "shell_block_baseline",
+                "decision_reviews",
+                "import_boundaries",
                 "mechanical",
             ],
         )
