@@ -31,7 +31,7 @@ from lint_skill_contracts.checks.types import (  # noqa: E402
     TextContractInventory,
 )
 from lint_skill_contracts.io import load_json_object, load_registry  # noqa: E402
-from lint_skill_contracts.readme import check_readme_skill_sync, render_readme_component_sync  # noqa: E402
+from lint_skill_contracts.readme import check_component_syncs, render_readme_component_sync  # noqa: E402
 
 
 class WarningComparisonTest(unittest.TestCase):
@@ -243,7 +243,7 @@ class ReadmeSkillSyncInputsTest(unittest.TestCase):
             registry = load_registry(path)
 
             failures: list[str] = []
-            check_readme_skill_sync(root, registry, {}, failures)
+            check_component_syncs(root, registry, {}, failures)
             self.assertEqual(failures, [])
             self.assertEqual(render_readme_component_sync(root, registry), (readme, []))
 

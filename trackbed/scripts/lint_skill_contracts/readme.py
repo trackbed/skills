@@ -640,12 +640,13 @@ def component_syncs(
     return syncs
 
 
-def check_readme_skill_sync(
+def check_component_syncs(
     root: Path,
     registry: Registry,
     schema: dict[str, Any],
     failures: list[str],
 ) -> None:
+    """Compare the README's skill, agent, and hook rows with their sources, skipping kinds the registry omits."""
     for sync in component_syncs(root, registry, schema):
         sync.check(failures)
 
