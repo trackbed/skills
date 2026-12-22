@@ -39,11 +39,11 @@ For a change to an existing component, start at step 3 and skip the steps whose 
 
 14. **All:** Add a one-line summary to [`synced-contracts.yaml`](../scripts/synced-contracts.yaml). Skill and agent summaries hold at most 160 characters.
 
-    | Component | Where the summary goes |
-    | --- | --- |
-    | Skill | `summaries` in `readme_skill_sync` |
-    | Agent | `summaries` in `readme_agent_sync` |
-    | Hook | `descriptions` in `readme_hook_sync` |
+    | Component | Where the summary goes               |
+    | --------- | ------------------------------------ |
+    | Skill     | `summaries` in `readme_skill_sync`   |
+    | Agent     | `summaries` in `readme_agent_sync`   |
+    | Hook      | `descriptions` in `readme_hook_sync` |
 
 15. **Skills:** Add a row to the matching table under [User-Invocable Skills](../../README.md#user-invocable-skills) or [Background Skills](../../README.md#background-skills) in the README. Only the skill name has to be right, because step 18 fills in the other cells: ``| `/trackbed:<domain>:<skill-name>` | | | |``. Drop the leading `/` for a background skill. If people would look for the skill by task, also add it to [Find a Skill by Task](../../README.md#find-a-skill-by-task).
 16. **User-invocable skills:** Write a usage guide at `trackbed/docs/usage/<name>.md`, with `:` in the skill's name replaced by `-`. The Docs site job fails without it. The [site guide](../../site/README.md#usage-guides) lists the required headings.

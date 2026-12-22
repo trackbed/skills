@@ -165,8 +165,8 @@ PYTEST
 }
 
 @test "contributor entry points link the component checklist" {
-	project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-	run python3 - "$project_root" <<'PYTEST'
+  project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+  run python3 - "$project_root" << 'PYTEST'
 from pathlib import Path
 import sys
 
@@ -180,12 +180,12 @@ for name, link in {
 }.items():
     assert f"]({link})" in (root / name).read_text(), name
 PYTEST
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "the component checklist names each registration a new component needs" {
-	project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-	run python3 - "$project_root" <<'PYTEST'
+  project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+  run python3 - "$project_root" << 'PYTEST'
 from pathlib import Path
 import sys
 
@@ -200,5 +200,5 @@ for requirement in [
 manifest, reference = (checklist.index(f"generate-{name}.py --write") for name in ("frontmatter-manifest", "component-reference"))
 assert manifest < reference, "the component reference reads the manifest, so it is generated second"
 PYTEST
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
