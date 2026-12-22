@@ -1,4 +1,4 @@
-.PHONY: test-walkthrough-browser test-python38-compatibility lint lint-shell lint-python lint-js typecheck-python format format-check pre-commit pr-verify verify test test-smoke test-changed installed-resources test-bootstrap test-bats test-bats-file test-node test-node-watch test-node-file test-python test-python-file test-verbose test-convert test-block test-format test-skill-usage test-skill-contracts test-skill-review-eval test-skill-review-live-eval coverage unit-coverage coverage-node coverage-python coverage-bats-contract check-python-static-inventory skill-contracts skill-security skill-security-changed skill-security-semantic skill-security-semantic-changed skill-eval-skill-review skill-eval-compare skillopt-candidate-check bootstrap-check bootstrap-install install-test-deps check-deps check-bats-deps check-node-deps check-python-deps check-coverage-inventory-deps check-shell-deps check-ruff-deps check-mypy-deps check-js-deps check-static-deps check-test-deps check-format-deps check-security-deps check-security-changed-deps
+.PHONY: test-walkthrough-browser test-python38-compatibility lint lint-shell lint-python lint-js typecheck-python format format-check pre-commit pr-verify verify test test-smoke test-changed suites-for installed-resources test-bootstrap test-bats test-bats-file test-node test-node-watch test-node-file test-python test-python-file test-verbose test-convert test-block test-format test-skill-usage test-skill-contracts test-skill-review-eval test-skill-review-live-eval coverage unit-coverage coverage-node coverage-python coverage-bats-contract check-python-static-inventory skill-contracts skill-security skill-security-changed skill-security-semantic skill-security-semantic-changed skill-eval-skill-review skill-eval-compare skillopt-candidate-check bootstrap-check bootstrap-install install-test-deps check-deps check-bats-deps check-node-deps check-python-deps check-coverage-inventory-deps check-shell-deps check-ruff-deps check-mypy-deps check-js-deps check-static-deps check-test-deps check-format-deps check-security-deps check-security-changed-deps
 
 ROOT_DIR := $(abspath ..)
 PLUGIN_REL := $(shell basename "$(CURDIR)")
@@ -30,13 +30,17 @@ SMOKE_BATS_TEST_FILE = tests/linear-issue-implement-guidance.bats
 BOOTSTRAP_BATS_TEST_FILE = tests/bootstrap-dev.bats
 PYTHON_TEST_DIR = tests/python
 PYTHON_TEST_PATTERN = test_*.py
+# Python test files to run at a time, each in its own process.
+PYTHON_JOBS ?= 4
 PYTHON_MAINTENANCE_TEST_DIR = ../.agents/skills/trackbed:skill:audit-sources/scripts
 PYTHON_MYPY_CONFIG = mypy.ini
 PYTHON_RUFF_CONFIG = .ruff.toml
-NODE_COVERAGE_LINES ?= 80
-NODE_COVERAGE_BRANCHES ?= 70
-NODE_COVERAGE_FUNCTIONS ?= 80
-PYTHON_COVERAGE_MIN ?= 35
+# Aggregate floors sit a few points below what CI measures, because the numbers
+# differ slightly between supported Node and Python versions. Only raise them.
+NODE_COVERAGE_LINES ?= 92
+NODE_COVERAGE_BRANCHES ?= 85
+NODE_COVERAGE_FUNCTIONS ?= 92
+PYTHON_COVERAGE_MIN ?= 80
 # Per-file floor for measured Python sources. Kept conservative because `trace`
 # attributes lines differently across supported Python versions; seed
 # python.measured_floors for legacy debt instead of lowering this value.
@@ -156,6 +160,11 @@ test-changed: check-test-deps
 	@chmod +x tests/test_helper/mocks/*
 	@python3 scripts/changed-tests.py --base "$(FORMAT_BASE)"
 
+# Print the suites that cover one file, without running them.
+suites-for: check-python-deps
+	@test -n "$(FILE)" || { echo "FILE is required (for example: make suites-for FILE=scripts/lib/pr_checks.py)"; exit 2; }
+	@python3 scripts/changed-tests.py --suites-for "$(FILE)"
+
 # Focused entry point for the portable bootstrap contracts.
 test-bootstrap: check-bats-deps
 	@bats $(BOOTSTRAP_BATS_TEST_FILE)
@@ -188,10 +197,9 @@ test-node-file: check-node-deps
 	@test -n "$(NODE_TEST_FILE)" || { echo "NODE_TEST_FILE is required (for example: tests/node/frontmatter.test.js)"; exit 2; }
 	@node --test "$(NODE_TEST_FILE)"
 
-# Run Python unit tests
+# Run Python unit tests, PYTHON_JOBS files at a time.
 test-python: check-python-deps
-	@python3 -m unittest discover -s $(PYTHON_TEST_DIR) -p '$(PYTHON_TEST_PATTERN)'
-	@python3 -m unittest discover -s $(PYTHON_MAINTENANCE_TEST_DIR) -p '$(PYTHON_TEST_PATTERN)'
+	@python3 tests/run_python_tests.py --jobs "$(PYTHON_JOBS)" --pattern '$(PYTHON_TEST_PATTERN)' "$(PYTHON_TEST_DIR)" "$(PYTHON_MAINTENANCE_TEST_DIR)"
 
 # Run one Python unit test file.
 test-python-file: check-python-deps
@@ -290,7 +298,7 @@ coverage-node: check-node-deps check-coverage-inventory-deps
 	@$(COVERAGE_GATE) node-lcov --minimums $(NODE_COVERAGE_LINES) $(NODE_COVERAGE_BRANCHES) $(NODE_COVERAGE_FUNCTIONS) $(NODE_TEST_FILES)
 
 coverage-python: check-coverage-inventory-deps
-	@$(COVERAGE_GATE) python-trace --minimum "$(PYTHON_COVERAGE_MIN)" --test-dir "$(PYTHON_TEST_DIR)" --maintenance-dir "$(PYTHON_MAINTENANCE_TEST_DIR)" --test-pattern '$(PYTHON_TEST_PATTERN)'
+	@$(COVERAGE_GATE) python-trace --minimum "$(PYTHON_COVERAGE_MIN)" --test-dir "$(PYTHON_TEST_DIR)" --maintenance-dir "$(PYTHON_MAINTENANCE_TEST_DIR)" --test-pattern '$(PYTHON_TEST_PATTERN)' --jobs "$(PYTHON_JOBS)"
 
 coverage-bats-contract: check-coverage-inventory-deps
 	@$(COVERAGE_GATE) bats-contracts

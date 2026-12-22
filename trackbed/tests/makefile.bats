@@ -669,8 +669,7 @@ SH
   run make -C "$BATS_TEST_DIRNAME/.." --no-print-directory --dry-run test-python
 
   [ "$status" -eq 0 ]
-  [[ "$output" == *"unittest discover -s tests/python -p 'test_*.py'"* ]] || false
-  [[ "$output" == *"unittest discover -s ../.agents/skills/trackbed:skill:audit-sources/scripts -p 'test_*.py'"* ]] || false
+  [[ "$output" == *"python3 tests/run_python_tests.py --jobs \"4\" --pattern 'test_*.py' \"tests/python\" \"../.agents/skills/trackbed:skill:audit-sources/scripts\""* ]] || false
 }
 
 @test "Python static inventory accepts every registered production module" {
@@ -934,7 +933,7 @@ JS
   setup_makefile_contract_repo "makefile-contract" "$MAKEFILE_RUNTIME_ROOT"
   local plugin="$MAKEFILE_CONTRACT_REPO/plugin"
   mkdir -p "$plugin/maintenance" "$plugin/tests/test_helper"
-  cp "$BATS_TEST_DIRNAME/__init__.py" "$plugin/tests/"
+  cp "$BATS_TEST_DIRNAME/__init__.py" "$BATS_TEST_DIRNAME/run_python_tests.py" "$plugin/tests/"
   cp "$BATS_TEST_DIRNAME/test_helper/traced_unittest.py" "$plugin/tests/test_helper/"
   cat >"$plugin/hooks/example.py" <<'PYTHON'
 def first():
@@ -968,7 +967,7 @@ PYTHON
   run "${coverage_command[@]}"
 
   [ "$status" -eq 0 ]
-  [ "$(printf '%s\n' "$output" | awk '/^Ran 1 test / { count++ } END { print count+0 }')" -eq 2 ]
+  [ "$(printf '%s\n' "$output" | grep -c '^ok .*test_example.py (1 tests')" -eq 2 ]
   [[ "$output" == *"Python production aggregate: 100.00%"* ]] || false
 
   # An uncovered line should fail only the coverage floor.
@@ -976,7 +975,7 @@ PYTHON
   run "${coverage_command[@]}" PYTHON_COVERAGE_MIN=100
 
   [ "$status" -ne 0 ]
-  [ "$(printf '%s\n' "$output" | awk '/^OK$/ { count++ } END { print count+0 }')" -eq 2 ]
+  [[ "$output" == *"All 2 Python test files passed."* ]] || false
   [[ "$output" == *"Python coverage below baseline"* ]] || false
 
   local root

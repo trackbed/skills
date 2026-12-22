@@ -100,14 +100,42 @@ class SelectSuitesTests(Fixture):
             sorted(suites), ["plugin/tests/pr-create-guidance.bats", "plugin/tests/python/test_pr_create_preflight.py"]
         )
 
-    def test_shared_and_skill_changes_select_one_suite_with_both_reasons(self) -> None:
-        shared = "plugin/shared/git/references/commit.md"
+    def test_path_entries_and_skill_changes_select_one_suite_with_both_reasons(self) -> None:
+        shared = "plugin/config/commit-rules.json"
         unrelated = "plugin/shared/other/references/commit.md"
         suite = "plugin/tests/pr-create-guidance.bats"
-        inventory = {**INVENTORY, "shared_suites": {shared: [suite]}}
+        inventory = {**INVENTORY, "path_suites": {shared: [suite]}}
         suites, unmapped = changed_tests.select_suites([shared, SKILL, unrelated], inventory, self.repo, "plugin")
-        self.assertEqual(suites[suite], [f"{shared} (shared resource)", f"{SKILL} (skill contract)"])
+        self.assertEqual(suites[suite], [f"{shared} (path entry)", f"{SKILL} (skill contract)"])
         self.assertEqual(unmapped, [unrelated])
+
+    def test_shared_files_and_agents_select_every_suite_that_names_them(self) -> None:
+        shared = "plugin/shared/git/references/commit.md"
+        agent = "plugin/agents/reviewer.md"
+        self.write("plugin/tests/shell.bats", 'cat "$PLUGIN_ROOT/shared/git/references/commit.md"\n')
+        self.write("plugin/tests/python/test_joined.py", 'ROOT / "shared" / "git" / "references" / "commit.md"\n')
+        self.write("plugin/tests/node/joined.test.js", 'path.join(root, "agents", "reviewer.md");\n')
+        self.write("plugin/tests/longer-name.bats", 'cat "$PLUGIN_ROOT/shared/git/references/commit.md.bak"\n')
+        suites, unmapped = self.select(shared, agent, "plugin/shared/git/references/unnamed.md")
+        self.assertEqual(
+            suites,
+            {
+                "plugin/tests/node/joined.test.js": [f"{agent} (names the path)"],
+                "plugin/tests/python/test_joined.py": [f"{shared} (names the path)"],
+                "plugin/tests/shell.bats": [f"{shared} (names the path)"],
+            },
+        )
+        self.assertEqual(unmapped, ["plugin/shared/git/references/unnamed.md"])
+
+    def test_a_named_path_is_the_last_resort_for_other_files(self) -> None:
+        workflow = ".github/workflows/tests.yml"
+        self.write("plugin/tests/named.bats", f"cat ../../{workflow}\ncat scripts/check.js\n")
+        suites, unmapped = self.select(workflow, "plugin/scripts/check.js")
+        self.assertEqual(suites["plugin/tests/named.bats"], [f"{workflow} (names the path)"])
+        self.assertEqual(
+            sorted(suites), ["plugin/tests/check.bats", "plugin/tests/named.bats", "plugin/tests/node/check.test.js"]
+        )
+        self.assertEqual(unmapped, [])
 
     def test_a_mapped_source_selects_its_contract_suites_and_name_matched_unit_tests(self) -> None:
         suites, unmapped = self.select("plugin/scripts/risk-signals.py", "plugin/scripts/check.js")
@@ -310,7 +338,7 @@ class ChangedFilesTests(unittest.TestCase):
         self.assertEqual(changed_tests.changed_files("main", self.repo), ([], True))
 
 
-class MainTests(Fixture):
+class MainFixture(Fixture):
     def setUp(self) -> None:
         super().setUp()
         git(self.repo, "init", "-q", "-b", "main")
@@ -329,6 +357,8 @@ class MainTests(Fixture):
             status = changed_tests.main(["--base", "main", *argv], self.repo, self.plugin, self.run_command)
         return status, out.getvalue(), err.getvalue()
 
+
+class MainTests(MainFixture):
     def test_no_changes_reports_that_nothing_ran_and_exits_zero(self) -> None:
         status, out, _ = self.main()
         self.assertEqual(status, 0)
@@ -354,7 +384,8 @@ class MainTests(Fixture):
         self.write("notes.md")
         status, out, _ = self.main()
         self.assertEqual(status, 0)
-        self.assertIn("Changed files with no mapped suite: 1; choose a suite from docs/code-map.md\n  notes.md\n", out)
+        self.assertIn("Files with no mapped suite: 1; choose a suite from docs/code-map.md", out)
+        self.assertIn("\n  notes.md\n", out)
         self.assertIn("No tests ran.", out)
         self.assertEqual(self.commands, [])
 
@@ -373,20 +404,53 @@ class MainTests(Fixture):
         self.assertIn("origin/missing not found; only uncommitted and untracked files count.", err)
 
 
+class SuitesForTests(MainFixture):
+    def test_lookup_accepts_each_path_base_and_runs_nothing(self) -> None:
+        source = "plugin/scripts/risk-signals.py"
+        self.write(source)
+        for spelling in (source, "scripts/risk-signals.py", str(self.repo / source)):
+            with self.subTest(spelling=spelling):
+                status, out, err = self.main("--suites-for", spelling)
+                self.assertEqual((status, err), (0, ""))
+                self.assertIn(f"  tests/risk.bats\n    <- {source} (contract_only)\n", out)
+                self.assertIn("  tests/python/test_risk_signals.py\n", out)
+        self.assertEqual(self.commands, [])
+
+    def test_lookup_fails_for_a_file_without_a_suite_and_for_an_unknown_path(self) -> None:
+        self.write("notes.md")
+        status, out, _ = self.main("--suites-for", "notes.md")
+        self.assertEqual(status, 1)
+        self.assertIn("  notes.md\n", out)
+        status, out, err = self.main("--suites-for", "missing.md")
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn("not a file in this repository: missing.md", err)
+
+
 class RepositoryInventoryTests(unittest.TestCase):
-    def test_shared_references_select_their_guidance_suites_on_their_own(self) -> None:
+    def test_path_entries_name_existing_files_and_runnable_suites(self) -> None:
+        root = SCRIPT_PATH.parents[1]
+        inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
+        for path, suites in inventory["path_suites"].items():
+            with self.subTest(path=path):
+                self.assertTrue((root.parent / path).is_file())
+                for suite in suites:
+                    self.assertTrue(changed_tests.runner_for(suite, root.name), suite)
+                    self.assertTrue((root.parent / suite).is_file(), suite)
+
+    def test_shared_references_and_agents_select_their_guidance_suites(self) -> None:
         root = SCRIPT_PATH.parents[1]
         inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
         for reference, suite in (
-            ("agents/references/resumable-fanout.md", "codebase-audit-guidance.bats"),
-            ("architecture/references/architecture-language.md", "module-design-guidance.bats"),
-            ("findings/references/breakdown-ready-findings.md", "codebase-audit-guidance.bats"),
+            ("shared/agents/references/resumable-fanout.md", "codebase-audit-guidance.bats"),
+            ("shared/architecture/references/architecture-language.md", "module-design-guidance.bats"),
+            ("shared/findings/references/findings-intake.md", "finding-disputes-guidance.bats"),
+            ("agents/code-reviewer.md", "review-execution-guidance.bats"),
         ):
             with self.subTest(reference=reference):
-                path = f"{root.name}/shared/{reference}"
+                path = f"{root.name}/{reference}"
                 self.assertTrue((root.parent / path).is_file())
                 suites, unmapped = changed_tests.select_suites([path], inventory, root.parent, root.name)
-                self.assertEqual(list(suites), [f"{root.name}/tests/{suite}"])
+                self.assertIn(f"{root.name}/tests/{suite}", suites)
                 self.assertEqual(unmapped, [])
 
     def test_every_measured_source_selects_a_suite_and_each_pattern_matches(self) -> None:

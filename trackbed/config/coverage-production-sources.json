@@ -696,15 +696,40 @@
       "trackbed/scripts/lib/inline_page.py"
     ]
   },
-  "shared_suites": {
-    "trackbed/shared/agents/references/resumable-fanout.md": [
-      "trackbed/tests/codebase-audit-guidance.bats"
+  "path_suites": {
+    "AGENTS.md": ["trackbed/tests/repository-instructions.bats"],
+    "trackbed/Makefile": ["trackbed/tests/makefile.bats"],
+    "trackbed/config/shell-block-baseline.json": [
+      "trackbed/tests/python/test_lint_shell_blocks.py"
     ],
-    "trackbed/shared/architecture/references/architecture-language.md": [
-      "trackbed/tests/module-design-guidance.bats"
+    "trackbed/tests/test_helper/check_bats_assertions.py": [
+      "trackbed/tests/python/test_bats_assertions.py"
     ],
-    "trackbed/shared/findings/references/breakdown-ready-findings.md": [
-      "trackbed/tests/codebase-audit-guidance.bats"
+    "trackbed/tests/test_helper/common.bash": [
+      "trackbed/tests/guidance-contract-helper.bats",
+      "trackbed/tests/linear-issue-implement-guidance.bats"
+    ],
+    "trackbed/tests/test_helper/guidance-grep-baseline.json": [
+      "trackbed/tests/python/test_bats_assertions.py"
+    ],
+    "trackbed/tests/test_helper/guidance-wording-baseline.json": [
+      "trackbed/tests/python/test_bats_assertions.py"
+    ],
+    "trackbed/tests/test_helper/guidance_contracts.py": [
+      "trackbed/tests/guidance-contract-helper.bats"
+    ],
+    "trackbed/tests/test_helper/live-eval.js": [
+      "trackbed/tests/node/run-live-eval.test.js",
+      "trackbed/tests/skill-review-live-eval.bats"
+    ],
+    "trackbed/tests/test_helper/mocks/codex": [
+      "trackbed/tests/convert-plugin.bats"
+    ],
+    "trackbed/tests/test_helper/mocks/skillspector": [
+      "trackbed/tests/skillspector-runner.bats"
+    ],
+    "trackbed/tests/test_helper/traced_unittest.py": [
+      "trackbed/tests/makefile.bats"
     ]
   },
   "skill_contract_exceptions": [
