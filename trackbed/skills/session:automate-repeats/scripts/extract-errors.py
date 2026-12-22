@@ -70,6 +70,7 @@ def summarize_error(raw: object) -> str:
 
 
 def handle_claude(obj: JsonObject) -> None:
+    """Print each tool result that the host marked as an error."""
     if obj.get("type") == "user":
         message = object_field(obj, "message")
         content = message.get("content")
@@ -85,6 +86,7 @@ def handle_claude(obj: JsonObject) -> None:
 
 
 def handle_codex(obj: JsonObject) -> None:
+    """Print each finished command that exited nonzero or wrote to stderr."""
     if obj.get("type") == "event_msg":
         p = object_field(obj, "payload")
         if p.get("type") == "exec_command_end":

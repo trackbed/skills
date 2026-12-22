@@ -39,7 +39,7 @@ import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterable, Iterator, NoReturn, Optional, Sequence
+from typing import Iterable, Iterator, NoReturn, Optional, Sequence, TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from transcripts import (
@@ -52,7 +52,41 @@ from transcripts import (
     string_field,
 )
 
-Metadata = Dict[str, object]
+
+class SessionMetadata(TypedDict, total=False):
+    """One session's output line.
+
+    Codex sets `cli_version`, `source`, and `model`, and Claude Code sets `branch`. A Cursor file records none of its
+    own metadata, so `process_file` takes `ts` from the file time and `session` from the folder name. `file`, `size`,
+    and `last_ts` are set only in batch mode.
+    """
+
+    platform: str
+    branch: str
+    ts: str
+    session: str
+    cwd: str
+    cli_version: str
+    source: str
+    model: str
+    file: str
+    size: int
+    last_ts: str
+
+
+class BatchCounts(TypedDict, total=False):
+    read_errors: int
+    files_without_metadata: int
+    filtered_by_cwd: int
+
+
+class BatchStatus(BatchCounts):
+    """The closing `_meta` line; a count in BatchCounts appears only when it is not zero."""
+
+    _meta: bool
+    files_processed: int
+    parse_errors: int
+
 
 MAX_LINES = 200  # Resumed Claude sessions can open with long metadata preambles
 TAIL_BYTES = 16384  # Read last 16KB to find final timestamp past trailing metadata
@@ -61,11 +95,11 @@ TAIL_BYTES = 16384  # Read last 16KB to find final timestamp past trailing metad
 def try_claude(
     obj: JsonObject,
     diagnostics: TranscriptDiagnostics,
-) -> Optional[Metadata]:
+) -> Optional[SessionMetadata]:
     if obj.get("type") != "user" or "gitBranch" not in obj:
         return None
     try:
-        result: Metadata = {
+        result: SessionMetadata = {
             "platform": "claude",
             "branch": string_field(obj, "gitBranch"),
             "ts": string_field(obj, "timestamp"),
@@ -82,9 +116,10 @@ def try_claude(
 
 def update_codex(
     obj: JsonObject,
-    meta: Metadata,
+    meta: SessionMetadata,
     diagnostics: TranscriptDiagnostics,
 ) -> tuple[bool, bool]:
+    """Merge a Codex record into `meta`; return whether it was a session_meta and whether a turn_context."""
     event_type = obj.get("type")
     if event_type == "session_meta":
         try:
@@ -93,7 +128,7 @@ def update_codex(
             if not session_id:
                 raise TranscriptShapeError("session_meta payload has no session id")
             timestamp = string_field(payload, "timestamp") if "timestamp" in payload else string_field(obj, "timestamp")
-            candidate: Metadata = {
+            candidate: SessionMetadata = {
                 "platform": "codex",
                 "cwd": string_field(payload, "cwd"),
                 "session": session_id,
@@ -114,7 +149,7 @@ def update_codex(
             payload = object_field(obj, "payload")
             model = string_field(payload, "model")
             context_cwd = string_field(payload, "cwd")
-            existing_cwd = string_field(meta, "cwd")
+            existing_cwd = meta.get("cwd", "")
         except TranscriptShapeError:
             diagnostics.record_parse_error()
             return False, False
@@ -131,7 +166,7 @@ def update_codex(
 
 def try_cursor(
     obj: JsonObject,
-) -> Optional[Metadata]:
+) -> Optional[SessionMetadata]:
     if obj.get("role") in ("user", "assistant") and "type" not in obj:
         return {"platform": "cursor"}
     return None
@@ -139,14 +174,19 @@ def try_cursor(
 
 def extract_from_lines(
     lines: Iterable[str],
-) -> tuple[Optional[Metadata], TranscriptDiagnostics]:
+) -> tuple[Optional[SessionMetadata], TranscriptDiagnostics]:
+    """Read a session header and stop as soon as its metadata is complete.
+
+    A Claude Code record wins over Codex metadata, and Codex over a Cursor record. The result is None when the lines
+    hold none of them.
+    """
     diagnostics = TranscriptDiagnostics()
-    claude_result: Optional[Metadata] = None
+    claude_result: Optional[SessionMetadata] = None
     first_cwd: Optional[str] = None
-    codex_meta: Metadata = {}
+    codex_meta: SessionMetadata = {}
     found_session_metadata = False
     saw_turn_context = False
-    cursor_result: Optional[Metadata] = None
+    cursor_result: Optional[SessionMetadata] = None
 
     for obj in iter_json_objects(lines, diagnostics):
         if claude_result is None:
@@ -169,7 +209,7 @@ def extract_from_lines(
         if cursor_result is not None:
             break
 
-    result: Optional[Metadata]
+    result: Optional[SessionMetadata]
     if claude_result is not None:
         result = claude_result
         if "cwd" not in result and first_cwd:
@@ -264,7 +304,8 @@ def cwd_matches_filter(cwd: str, cwd_filters: Sequence[str]) -> bool:
     return False
 
 
-def session_in_scope(result: Metadata, cwd_filters: Sequence[str]) -> bool:
+def session_in_scope(result: SessionMetadata, cwd_filters: Sequence[str]) -> bool:
+    """Cursor sessions always pass; any other session needs a recorded working directory that matches."""
     if result.get("platform") == "cursor":
         return True
     cwd = result.get("cwd")
@@ -274,7 +315,7 @@ def session_in_scope(result: Metadata, cwd_filters: Sequence[str]) -> bool:
 def process_file(
     filepath: str,
     cwd_filters: Sequence[str] = (),
-) -> tuple[Optional[Metadata], TranscriptDiagnostics, str]:
+) -> tuple[Optional[SessionMetadata], TranscriptDiagnostics, str]:
     """Extract checked metadata and diagnostics for one file.
 
     The status is "kept", "filtered" (outside the cwd filters), "missing" (no
@@ -330,6 +371,7 @@ FILTER_OPTIONS = {"--cwd-filter"}
 
 
 def parse_metadata_args(parser: MetadataArgumentParser, argv: Sequence[str]) -> argparse.Namespace:
+    """Parse options and paths in any order; a filter value may start with a dash, and `--` ends the options."""
     # Older argparse versions can reinterpret tokens after -- when parsing intermixed arguments.
     delimiter = argv.index("--") if "--" in argv else len(argv)
     option_args: list[str] = []
@@ -399,7 +441,7 @@ if args.files:
         parse_errors += diagnostics.partial_errors
         read_errors += diagnostics.read_errors
 
-    meta: dict[str, object] = {
+    meta: BatchStatus = {
         "_meta": True,
         "files_processed": processed,
         "parse_errors": parse_errors,

@@ -185,6 +185,11 @@ def summarize_claude_tool(block: JsonObject) -> tuple[str, str]:
 
 
 def handle_claude(obj: JsonObject) -> None:
+    """Print one Claude Code message, buffering its tool calls until the next printed message.
+
+    A tool result sets the status of the buffered call with its ID, or else of the earliest call without one. Text too
+    short to matter is dropped: user text up to 15 characters and assistant text up to 20.
+    """
     msg_type = obj.get("type")
     ts = string_field(obj, "timestamp")[:19]
 
@@ -260,6 +265,7 @@ def handle_claude(obj: JsonObject) -> None:
 
 
 def handle_codex(obj: JsonObject) -> None:
+    """Print one Codex message, or buffer a finished command with its exit status."""
     msg_type = obj.get("type")
     ts = string_field(obj, "timestamp")[:19]
 
