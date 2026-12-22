@@ -48,7 +48,7 @@ Run all four lenses over the changed files. Mark a lens inapplicable only when t
 
 2. **Authentication**: the check runs before handler logic; it cannot be bypassed by omitting a header, changing a parameter, or switching the method; token validation is complete (signature, expiry, issuer, audience); credential comparisons are constant-time.
 3. **Authorization and IDOR**: any user-supplied ID that fetches a resource is followed by an ownership or permission check; user A cannot reach user B's data by changing an ID; admin routes are not reachable by guessing; permission is enforced at the data layer (query filter), not only in the handler.
-4. **CSRF and sessions**: state-changing operations carry a verified mechanism (token, SameSite cookies, custom headers for XHR-only endpoints); session ID regenerates on login, logout, and privilege change; cookies set Secure, HttpOnly, and SameSite; expiry is enforced server-side.
+4. **CSRF and sessions**: state-changing operations carry a verified mechanism (the framework's built-in CSRF protection, a server-validated token, a required custom header backed by a strict CORS policy, or a Fetch Metadata same-origin check); `SameSite` is only an extra layer and does not count on its own; session ID regenerates on login, logout, and privilege change; cookies set Secure, HttpOnly, and SameSite; expiry is enforced server-side.
 5. **Feature and entitlement gates**: a flag, plan, or entitlement check that decides whether an operation is reachable is an access control. Check that it runs server-side before the operation and fails closed when the flag service or entitlement data is unavailable.
 
 ### Lens 3: Secrets, Cryptography, Disclosure, and DoS

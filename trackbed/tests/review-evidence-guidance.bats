@@ -75,6 +75,13 @@ absent() {
   assert_required_text "$reviewer" "only if you completed all applicable checks and found none"
 }
 
+@test "the security reviewer does not accept SameSite alone as CSRF protection" {
+  local reviewer="agents/security-reviewer.md"
+  assert_required_text "$reviewer" "(the framework's built-in CSRF protection, a server-validated token, a required custom header backed by a strict CORS policy, or a Fetch Metadata same-origin check)"
+  assert_required_text "$reviewer" '`SameSite` is only an extra layer and does not count on its own'
+  assert_absent_text "$reviewer" "token, SameSite cookies"
+}
+
 @test "the test reviewer checks the coverage a change removes" {
   grep -qF "**Check What the Change Removes**" agents/pr-test-analyzer.md
   grep -qF "Deleted test files, and test cases removed from files that remain" agents/pr-test-analyzer.md
