@@ -323,7 +323,17 @@ Always record SIW dependencies as text:
 - Keep the `Related: {ids}` line in the SIW metadata block. After the post-create issue reference rewrite pass, known SIW IDs should appear as `{LINEAR-ID} ({SIW-ID})`; unknown IDs stay as the original SIW ID. Do not rewrite the canonical `SIW ID` field for the issue itself.
 - When an SIW issue states it depends on, blocks, or relates to another issue, reflect that in the issue body text using the same rewrite rule for known IDs.
 
-**Native relations** (when Phase 1 capability discovery found relation parameters such as `blockedBy` / `blocks` / `relatedTo` on the issue write tool):
+**Native relations** (when Phase 1 capability discovery found relation parameters on the issue write tool):
+
+The parameters come in one of two shapes. This section uses the names of the first:
+
+| Separate fields | Array entries (`relationships` on create, `issueRelations` on update) |
+| --- | --- |
+| `blockedBy` | `isBlockedBy` |
+| `blocks` | `isBlocking` |
+| `relatedTo` | `isRelatedTo` |
+
+Each array entry holds the other issue's UUID. Never send an `unrelatedTo` entry: it removes every relation with that issue.
 
 Plan a two-phase issue migration. Create all issues first, collecting the SIW-ID-to-Linear-ID map from the transfer ledger, then run one relation pass. Blocking edges need `blockedBy` or `blocks`; related links need `relatedTo`. Run each part only when its parameter exists, and record the other as text only.
 
@@ -340,7 +350,7 @@ Related links, driven by each issue's `Related:` metadata value:
 
 For both parts:
 
-- Relation parameters are append-only — re-running the pass cannot remove or corrupt existing relations, so it is retry-safe.
+- Relation parameters are append-only when no `unrelatedTo` entry is sent — re-running the pass cannot remove or corrupt existing relations, so it is retry-safe.
 - Report edges and links that reference SIW IDs absent from the ledger (for example, dependencies on issues excluded by `--skip-done`) instead of failing.
 
 **Text-only fallback:** when an edge type has no relation parameter, the issue text is its only record. An identifier mentioned in a description creates no Linear relation, though Linear may show the mention as a backlink on the named issue. The rewritten `{LINEAR-ID} ({SIW-ID})` text therefore links nothing natively, and the Phase 7 read-back expects no relations from text alone. Relations can be added later via raw GraphQL (`issueRelationCreate`, requiring a separate Linear API key); that enum is `blocks` / `related` / `similar` / `duplicate` — there is no `blockedBy` (invert a `blocks` relation) and no `relatedTo` (use `related`).

@@ -13,8 +13,8 @@ load 'test_helper/common'
 		rounds="$dir/references/interview-rounds.md"
 
 		pin "mcp__linear__save_issue" "$skill"
-		pin "mcp__linear__save_issue" "$auto"
-		pin "mcp__linear__save_issue" "$flow"
+		pin "\`save_issue\` without \`id\`" "$auto"
+		pin "\`save_issue\` without \`id\`" "$flow"
 		pin_absent -r "mcp__linear__create_issue" "$dir"
 		pin_absent -r "mcp__linear__update_issue" "$dir"
 

@@ -249,7 +249,7 @@ For bugs, include reproduction details when known:
 
 ## Create Tool Mapping
 
-Create with `save_issue` without `id` (Claude Code `mcp__linear__save_issue`; Codex `save_issue`):
+Create with `save_issue` without `id`, or the create tool that matches it under `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md`:
 
 - Required: `title`, `description`, `team`.
 - When confirmed: `labels` (full set), `project`, numeric `priority`, `cycle`, `assignee`.

@@ -128,7 +128,7 @@ gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&per_page=100" \
 
 `issueUrl` is the Linear link from the description when it names that key. A key without `issueUrl` is a candidate, because a title or branch can contain a lookalike such as `UTF-8`.
 
-When a tool for the repository's tracker is available, such as Linear's `get_issue`, look the key up and show it as a link with its title and, if useful, its status. Show "none found" for a key the tracker does not know. Without such a tool, link the key to `issueUrl` when it is set, and show the bare key otherwise. When `issue` is null, show "none found". When the PR clearly covers more than the issue title says ("PR 2 of 3", or extra areas), add one line saying so.
+When a tool for the repository's tracker is available, such as Linear's `get_issue` or the tool that matches it under `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md`, look the key up and show it as a link with its title and, if useful, its status. Show "none found" for a key the tracker does not know. Without such a tool, link the key to `issueUrl` when it is set, and show the bare key otherwise. When `issue` is null, show "none found". When the PR clearly covers more than the issue title says ("PR 2 of 3", or extra areas), add one line saying so.
 
 ## Step 5: Find Each PR's Conductor Workspace
 

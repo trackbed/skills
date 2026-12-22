@@ -34,9 +34,7 @@ Reject `--all` combined with `--limit` before Step 1 and ask the user to choose 
 
 ## Workflow
 
-1. **Check prerequisites.** If Linear MCP operations are unavailable, stop with `MISSING REQUIREMENT: Linear MCP is required to refine the backlog`.
-
-   Tool names vary by harness. This skill names operations by Linear MCP capability (`list_issues`, `save_issue`, etc.); in Codex, use those bare capability names, and in environments that expose namespaced tool IDs, use the matching `mcp__linear__...` tool.
+1. **Check prerequisites.** Read `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md`, which matches the operations named here to the connected tools. If Linear MCP operations are unavailable by its rule, stop with `MISSING REQUIREMENT: Linear MCP is required to refine the backlog`.
 
 2. **Resolve the team.**
    - If a team argument was provided, resolve it with Linear MCP `get_team`.

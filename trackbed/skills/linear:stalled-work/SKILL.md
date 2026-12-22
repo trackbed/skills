@@ -25,7 +25,7 @@ Reject an unknown flag, a repeated flag, or a `--days` value that is not a whole
 
 ## Step 1: Check Access and Set the Cutoff
 
-1. If Linear MCP operations are unavailable, stop with `MISSING REQUIREMENT: Linear MCP is required to find stalled work`. Tool names vary by harness. This skill names operations by Linear MCP capability (`list_issues`, `get_issue`, and so on); in Codex, use those bare names, and where tool IDs are namespaced, use the matching `mcp__linear__...` tool.
+1. Read `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md`, which matches the operations named here to the connected tools. If Linear MCP operations are unavailable by its rule, stop with `MISSING REQUIREMENT: Linear MCP is required to find stalled work`.
 2. If `gh auth status` fails, stop with `MISSING REQUIREMENT: an authenticated gh is required to check Pull Requests`. An issue's progress often shows only on its PR, so a report without GitHub would call moving work stalled.
 3. Resolve the team with `get_team` when one was given. Otherwise call `list_teams` and use the only team, or ask one short question. Stop and show the value when it does not resolve.
 4. Run `date -u +%Y-%m-%dT%H:%M:%SZ` and keep the output as `checkedAt`. The **cutoff** is `checkedAt` minus `--days` days, written in the same form. Activity at or after the cutoff means the work is moving.

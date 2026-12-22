@@ -52,7 +52,7 @@ The issue ID should be in the format TEAM-NUMBER (e.g., WAN-521, HEA-456).
 
 ### 1.2 Fetch Issue Details
 
-Use the Linear MCP tool to fetch complete issue details. `{ISSUE_ID}` is the human-readable identifier from `$ARGUMENTS` (e.g. `WAN-123`), which `get_issue` accepts directly:
+Read `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md` before the first Linear call; it matches the operations named in this skill to the connected tools. Then fetch complete issue details. `{ISSUE_ID}` is the human-readable identifier from `$ARGUMENTS` (e.g. `WAN-123`), which `get_issue` accepts directly:
 
 ```
 Claude Code: mcp__linear__get_issue with id: {ISSUE_ID}, includeRelations: true
@@ -69,7 +69,7 @@ Codex: get_issue with id: {ISSUE_ID}, includeRelations: true
 - `description` - Full issue description (markdown)
 - `state` - Current state (Backlog, In Progress, etc.)
 - `labels` - Associated labels
-- `branchName` - Linear's recommended branch name, used by Step 2
+- `branchName` (`gitBranchName` in the newer tool catalog) - Linear's recommended branch name, used by Step 2
 - `url` - Link to issue in Linear
 - `project` - Associated project
 - `priority` - Issue priority

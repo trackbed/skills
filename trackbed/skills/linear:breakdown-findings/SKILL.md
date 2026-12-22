@@ -48,7 +48,7 @@ Reject duplicate singleton flags, missing values (including a missing resume-art
 
 1. Require the installed model-invocable `trackbed:linear:issue-define` skill and a runtime capable of invoking it through the Skill tool. The parent invocation and its clustering confirmation authorize delegation and creation; under `--review-each`, each issue's approval gate inside the child remains authoritative.
 2. If the sub-skill cannot be invoked, stop with `MISSING REQUIREMENT: trackbed:linear:issue-define must be invokable to publish these issues`. Do not read and reproduce its private workflow inline.
-3. Require Linear MCP for non-dry runs. The delegated flow owns its team, label, project, issue-search/read, and create capability checks.
+3. Require Linear MCP for non-dry runs, matching its tools by purpose under `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md`. The delegated flow owns its team, label, project, issue-search/read, and create capability checks.
 4. Discover team/project metadata for authoritative batch-scope resolution, plus relation capability for the optional post-create relation pass. Missing relation support may degrade to verified tracker-native dependency text. The delegated flow owns issue list/read capability for duplicate and related-issue checks.
 
 ### Phase 2: Ingest and Normalize Findings
