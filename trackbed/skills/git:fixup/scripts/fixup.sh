@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+#
+# Run one step of a fixup-commit workflow and print the result as JSON.
+#
+# Three actions change the repository: commit stages the given paths and creates
+# a fixup commit, autosquash folds fixup commits into their targets and so
+# rewrites history, and restack rebases the stack above the branch. The other
+# actions only read.
+# Tests: trackbed/tests/pr-create-guidance.bats and resolve-stack-membership.bats
+
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)

@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+#
+# Last check before a workflow resets a branch to rewrite its commits.
+#
+# Exits nonzero unless the branch and its tip are the expected ones, the working
+# tree is clean, no edit is hidden by an assume-unchanged flag, and the reset
+# would not overwrite an ignored file. Read-only: it compares through a temporary
+# index that it removes on exit.
+# Tests: trackbed/tests/recreate-commits-{base,sha256}.bats
 
 set -euo pipefail
 

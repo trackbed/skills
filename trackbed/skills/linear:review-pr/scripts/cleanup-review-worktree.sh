@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+#
+# Remove the temporary worktree that a Pull Request review created.
+#
+# Deletes the worktree only when nothing but its .git file is left in it.
+# Otherwise it keeps the files and exits 1, so evidence is never lost.
+# Tests: trackbed/tests/linear-review-pr-guidance.bats
+
 set -euo pipefail
 
 if [ "$#" -ne 3 ]; then

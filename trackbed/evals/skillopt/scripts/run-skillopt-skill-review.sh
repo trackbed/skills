@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+#
+# Run the external SkillOpt trainer on the skill-review skill.
+#
+# --dry-run prints the command and stops. A real run needs SKILLOPT_REPO, calls
+# paid models, and writes only below .context/skillopt-runs/.
+# Tests: trackbed/tests/skillopt-adapter.bats
+
 set -euo pipefail
 
 usage() {

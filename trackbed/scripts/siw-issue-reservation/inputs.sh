@@ -1,4 +1,10 @@
 # shellcheck shell=sh
+#
+# Validate the arguments of every subcommand, and stop with an error message on
+# bad input. Defines fail(), which the other modules use.
+#
+# Sourced by ../siw-issue-reservation.sh, whose header holds the locking and
+# recovery contract. Tests: trackbed/tests/siw-issue-reservation.bats
 
 fail() {
   echo "ERROR: $*" >&2

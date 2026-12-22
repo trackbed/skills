@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+#
+# Run one step of a guarded commit rewrite and print the result as JSON.
+#
+# Read-only actions: stack, inventory, verify-rewrite. The others change state:
+# base may fast-forward the local base branch and creates a recovery branch
+# named <branch>-recreate-backup; push-target saves the approved push lease in a
+# private temporary file; push force-pushes with that saved lease and no other;
+# single-commit rewrites the branch into one commit; restack rebases the stack
+# above it.
+# Tests: trackbed/tests/recreate-commits-{base,push-target,sha256}.bats
+
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)

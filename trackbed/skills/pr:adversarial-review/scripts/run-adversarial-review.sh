@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+#
+# Ask the other model provider for one review of the committed branch and print
+# its findings as normalized JSON.
+#
+# Never edits the checkout, and requires it to be clean. The reviewer runs on a
+# temporary snapshot of the tracked files, or in a new session when Conductor
+# starts it. Review tools must come from PATH directories outside the repository,
+# so the reviewed branch cannot supply them.
+# Tests: trackbed/tests/adversarial-review-runner.bats
 
 set -euo pipefail
 
