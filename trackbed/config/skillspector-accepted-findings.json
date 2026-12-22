@@ -51,9 +51,9 @@
     {
       "path": "trackbed/skills/git:recreate-commits/SKILL.md",
       "rule_id": "TM1",
-      "reason": "Re-reviewed on 2026-10-08 after workbench guidance edits: this user-triggered history-recreation skill creates a recovery ref before reset, revalidates branch, tip, worktree, and stack membership at the rewrite boundary, and requires the final tree to match the original tip. --auto authorizes only one unstacked branch; stack-wide rewriting requires separate authorization. Publication freezes one URL, ref, and exact lease, disables tag following, and rejects remote-only commits. The flagged reset and force-with-lease instructions remain guarded workflow operations. Re-reviewed on 2026-11-09 after the trackbed rename, #1083's settings rename, default-auto shipping (cddcaca7), the single-commit fast path, and #1102's stack fixes. The skill is now model-invocable only for an explicit user request or the guarded trackbed:pr:create delegation, which passes --require-unstacked --no-push, and it never invents --authorize-history-rewrite, --force-backup, or --backup-ref. Auto mode authorizes one unstacked branch; stacks still need --authorize-history-rewrite or --manual confirmations. Every TM1 location is the backup-protected reset or recovery path, the lease-pinned single-ref push, or --no-verify guidance; the backup ref, verify-rewrite-state.sh revalidation, final-tree identity check, and resolve-push-target.sh lease are unchanged. Re-reviewed on 2026-12-22 after #1303 and #1339 moved the setup steps into scripts/recreate.sh: the flagged lines are the reset to a recorded reset point after a backup ref exists, recovery from that ref, and the rule that limits --no-verify to fine and atomic granularity. Stacks still need --authorize-history-rewrite or --manual, and publication still uses one captured ref-specific lease without tags.",
+      "reason": "Re-reviewed on 2026-12-22. Every flagged line is the reset to the validated reset point, a recovery command that resets to the backup branch, or the guidance that limits git commit --no-verify to fine and atomic granularity. recreate.sh creates the backup before anything is rewritten and refuses to move an existing one without --force-backup. The branch, original tip, reset point, and, for the pr:create delegation, unstacked state are checked again right before the reset, and the final tree must match the original tip. An unstacked publication pushes one ref to one frozen URL with the captured lease and no tags. Stacks still need --authorize-history-rewrite or --manual confirmations, and the model may not invent --authorize-history-rewrite or --force-backup. The push-target resolver now reads the URL through push_endpoint.py, which still requires exactly one.",
       "owner": "kramme",
-      "accepted_at": "2026-08-03",
+      "accepted_at": "2026-12-22",
       "review_after": "2027-01-21"
     },
     {
@@ -107,17 +107,17 @@
     {
       "path": "trackbed/skills/pr:review-convergence/scripts/convergence-state.py",
       "rule_id": "AST4",
-      "reason": "Re-reviewed on 2026-11-21. The Git wrapper and risk-profile runner pass argument lists with Python's default shell=False. The workflow supplies the installed risk-signals.py path, and the runner rejects a symlink or non-file at that path. Git staging uses normalized paths after the -- separator, and commit messages are passed as one -m argument. The profile resolves the supplied base to a commit before computing the merge base. Re-reviewed on 2026-12-22 after the script gained type annotations: git() still passes an argument list without a shell, staged paths are normalized and follow --, and the risk helper must still be a regular file named risk-signals.py.",
+      "reason": "Re-reviewed on 2026-12-22. The flagged call is the script's only direct subprocess use: a Git wrapper that passes an argument list with Python's default shell=False. Supplied revisions may not start with a dash and are resolved to a commit behind --end-of-options. Git staging uses normalized paths after the -- separator, and only paths that are already dirty. Commit messages are passed as one -m argument. The risk script now runs through the shared risk_report.py, and the script still rejects a symlink or any other file name.",
       "owner": "kramme",
-      "accepted_at": "2026-10-20",
+      "accepted_at": "2026-12-22",
       "review_after": "2027-01-21"
     },
     {
       "path": "trackbed/skills/pr:review-convergence/scripts/convergence-state.py",
       "rule_id": "OH1",
-      "reason": "Re-reviewed on 2026-11-21. The flagged call captures Git output for reading repository state and reporting diagnostics. Git results used in later calls are passed as individual arguments. Risk-profile output is parsed as JSON and its schema and profile values are checked before use. Review text is treated as data, and the workflow requires the fixed installed helper rather than running commands from a report. Re-reviewed on 2026-12-22: the flagged call is the same git() wrapper. Its output is used only as commit IDs, paths, and diagnostics passed as separate arguments, and the risk report still goes through the shared run_risk_report check.",
+      "reason": "Re-reviewed on 2026-12-22. The flagged call captures Git output to read repository state and report diagnostics. Commit and tree IDs, the repository root, and the status listing are compared, stored in the ledger, or passed on as individual arguments, never as shell text. The ledger is parsed as JSON and must match the work item before anything is staged. Review text is treated as data, and the workflow requires the fixed installed helper rather than running commands from a report.",
       "owner": "kramme",
-      "accepted_at": "2026-10-20",
+      "accepted_at": "2026-12-22",
       "review_after": "2027-01-21"
     },
     {
