@@ -27,6 +27,8 @@ from .strings import is_empty_value, shorten
 
 FrontmatterEntries = Mapping[str, object]
 
+HOOK_COMMAND_PATH_REGEX = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"'\s]+)")
+
 
 @dataclass(frozen=True)
 class SkillReference:
@@ -100,42 +102,25 @@ def generated_readme_block_bounds(
     lines = readme.splitlines()
     start_marker = config.get("start_marker")
     end_marker = config.get("end_marker")
-    if start_marker or end_marker:
-        if not isinstance(start_marker, str) or not isinstance(end_marker, str):
-            failures.append(f"{label}: start_marker and end_marker must both be strings")
-            return None
-        try:
-            start = next(index for index, line in enumerate(lines) if line.strip() == start_marker)
-        except StopIteration:
-            failures.append(f"{label}: missing start marker {start_marker!r}")
-            return None
-        try:
-            end = next(
-                index for index, line in enumerate(lines[start + 1 :], start=start + 1) if line.strip() == end_marker
-            )
-        except StopIteration:
-            failures.append(f"{label}: missing end marker {end_marker!r}")
-            return None
-        if end <= start:
-            failures.append(f"{label}: generated block end marker precedes start marker")
-            return None
-        return start + 1, end
-
-    start_heading = config.get("section_start_heading", "## Skills")
-    end_heading = config.get("section_end_heading", "## Agents")
-    in_section = False
-    start = 0
-    for index, line in enumerate(lines):
-        stripped = line.strip()
-        if isinstance(start_heading, str) and stripped == start_heading:
-            in_section = True
-            start = index + 1
-            continue
-        if in_section and isinstance(end_heading, str) and stripped == end_heading:
-            return start, index
-
-    failures.append(f"{label}: could not find section from {start_heading!r} to {end_heading!r}")
-    return None
+    if not isinstance(start_marker, str) or not isinstance(end_marker, str):
+        failures.append(f"{label}: start_marker and end_marker must both be strings")
+        return None
+    try:
+        start = next(index for index, line in enumerate(lines) if line.strip() == start_marker)
+    except StopIteration:
+        failures.append(f"{label}: missing start marker {start_marker!r}")
+        return None
+    try:
+        end = next(
+            index for index, line in enumerate(lines[start + 1 :], start=start + 1) if line.strip() == end_marker
+        )
+    except StopIteration:
+        failures.append(f"{label}: missing end marker {end_marker!r}")
+        return None
+    if end <= start:
+        failures.append(f"{label}: generated block end marker precedes start marker")
+        return None
+    return start + 1, end
 
 
 def name_from_readme_cell(cell: str, pattern: str) -> str | None:
@@ -286,15 +271,15 @@ def load_agent_references(
     return references
 
 
-def hook_command_relative_path(command: str, command_path_regex: str) -> str | None:
-    matches = re.findall(command_path_regex, command)
+def hook_command_relative_path(command: str) -> str | None:
+    matches = HOOK_COMMAND_PATH_REGEX.findall(command)
     if not matches:
         return None
     return str(matches[0])
 
 
-def hook_name_from_command(command: str, command_path_regex: str) -> str | None:
-    plugin_relative = hook_command_relative_path(command, command_path_regex)
+def hook_name_from_command(command: str) -> str | None:
+    plugin_relative = hook_command_relative_path(command)
     if plugin_relative is None:
         return None
     return Path(plugin_relative).name.removesuffix(".sh")
@@ -335,13 +320,6 @@ def load_hook_references(
         failures.append(f"readme hook sync: {hooks_relative} must contain an object field 'hooks'")
         return {}
 
-    command_path_regex = config.get(
-        "command_path_regex",
-        r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"'\s]+)",
-    )
-    if not isinstance(command_path_regex, str):
-        failures.append("readme hook sync: command_path_regex must be a string")
-        return {}
     plugin_root = config.get("plugin_root", "trackbed")
     if not isinstance(plugin_root, str):
         failures.append("readme hook sync: plugin_root must be a string")
@@ -371,7 +349,7 @@ def load_hook_references(
                 command = hook_entry.get("command")
                 if not isinstance(command, str):
                     continue
-                name = hook_name_from_command(command, command_path_regex)
+                name = hook_name_from_command(command)
                 if name is None:
                     failures.append(
                         f"readme hook sync: {hooks_relative} {event}[{entry_index}]."
@@ -380,7 +358,7 @@ def load_hook_references(
                     continue
                 if name not in events_by_name:
                     events_by_name[name] = []
-                    plugin_relative = hook_command_relative_path(command, command_path_regex)
+                    plugin_relative = hook_command_relative_path(command)
                     paths_by_name[name] = f"{plugin_root}/{plugin_relative}"
                     order.append(name)
                 if event_label not in events_by_name[name]:
@@ -523,14 +501,6 @@ class ComponentSync(Generic[ReferenceT]):
                     )
 
 
-def resolved_columns(config: Mapping[str, object], columns: dict[str, tuple[str, int]]) -> dict[str, tuple[str, int]]:
-    # int() checks and converts each value, preserving its native diagnostics.
-    return {
-        field: (attribute, int(cast("str | int | float", config.get(f"{field}_column", default))))
-        for field, (attribute, default) in columns.items()
-    }
-
-
 def sync_relative_path(value: object) -> str | PurePath:
     if not isinstance(value, (str, PurePath)):
         path_type = type(Path()).__name__
@@ -572,15 +542,12 @@ def skill_component_sync(
         kind="skill",
         loader=load,
         name_from_cell=skill_name_from_readme_cell,
-        columns=resolved_columns(
-            config,
-            {
-                "skill": ("display_name", 0),
-                "invocation": ("invocation", 1),
-                "arguments": ("arguments", 2),
-                "description": ("description", 3),
-            },
-        ),
+        columns={
+            "skill": ("display_name", 0),
+            "invocation": ("invocation", 1),
+            "arguments": ("arguments", 2),
+            "description": ("description", 3),
+        },
         row_renderer=render_skill_reference_row,
         source_label="source metadata" if readme_summaries_configured(config) else "SKILL.md frontmatter",
         source_file="SKILL.md",
@@ -607,7 +574,7 @@ def agent_component_sync(
         kind="agent",
         loader=load,
         name_from_cell=agent_name_from_readme_cell,
-        columns=resolved_columns(config, {"agent": ("name", 0), "description": ("description", 1)}),
+        columns={"agent": ("name", 0), "description": ("description", 1)},
         row_renderer=render_agent_reference_row,
         table_header=("| Agent | Description |", "| --- | --- |"),
     )
@@ -623,10 +590,7 @@ def hook_component_sync(root: Path, config: Mapping[str, object]) -> ComponentSy
         kind="hook",
         loader=lambda failures: load_hook_references(root, config, failures),
         name_from_cell=hook_name_from_readme_cell,
-        columns=resolved_columns(
-            config,
-            {"hook": ("name", 0), "event": ("event", 1), "description": ("description", 2)},
-        ),
+        columns={"hook": ("name", 0), "event": ("event", 1), "description": ("description", 2)},
         row_renderer=render_hook_reference_row,
         table_header=("| Hook | Event | Description |", "| --- | --- | --- |"),
     )

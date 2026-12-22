@@ -242,7 +242,7 @@ class HookManifestTest(unittest.TestCase):
 
 
 class ReadmeSkillSyncInputsTest(unittest.TestCase):
-    def test_skill_defaults_and_numeric_column_strings_from_loaded_registry(self) -> None:
+    def test_skill_defaults_from_loaded_registry(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             skill = root / "trackbed/skills/sample/SKILL.md"
@@ -252,11 +252,11 @@ class ReadmeSkillSyncInputsTest(unittest.TestCase):
                 "user-invocable: true\ndisable-model-invocation: true\n---\n",
                 encoding="utf-8",
             )
-            readme = "## Skills\n| `/trackbed:sample` | User | — | Sample skill |\n## Agents\n"
-            with_extra_column = readme.replace("| Sample skill |", "| Extra column | Sample skill |")
-            (root / "README.md").write_text(with_extra_column, encoding="utf-8")
+            readme = "start\n| `/trackbed:sample` | User | — | Sample skill |\nend\n"
+            (root / "README.md").write_text(readme, encoding="utf-8")
             path = root / "registry.yaml"
-            path.write_text(json.dumps({"readme_skill_sync": {"description_column": "4"}}), encoding="utf-8")
+            markers = {"start_marker": "start", "end_marker": "end"}
+            path.write_text(json.dumps({"readme_skill_sync": markers}), encoding="utf-8")
             registry = load_registry(path)
 
             failures: list[str] = []
@@ -335,17 +335,15 @@ class ReadmeSkillSyncInputsTest(unittest.TestCase):
                 with self.subTest(field=field), self.assertRaisesRegex(TypeError, "int"):
                     render_component_catalog(root, cast(Registry, {**registry, key: {field: 42}}), {})
 
-    def test_hook_sync_rejects_non_string_command_settings(self) -> None:
+    def test_hook_sync_rejects_a_non_string_plugin_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
             (root / "README.md").write_text("", encoding="utf-8")
             (root / "hooks.json").write_text('{"hooks": {}}', encoding="utf-8")
-            for field in ("command_path_regex", "plugin_root"):
-                with self.subTest(field=field):
-                    config = {"hooks_json": "hooks.json", field: []}
-                    rendered, failures = render_readme_component_sync(root, {"readme_hook_sync": config})
-                    self.assertIsNone(rendered)
-                    self.assertEqual(failures, [f"readme hook sync: {field} must be a string"])
+            config = {"hooks_json": "hooks.json", "plugin_root": []}
+            rendered, failures = render_readme_component_sync(root, {"readme_hook_sync": config})
+            self.assertIsNone(rendered)
+            self.assertEqual(failures, ["readme hook sync: plugin_root must be a string"])
 
     def test_catalog_keeps_missing_skill_config_diagnostic(self) -> None:
         path, rendered, failures = render_component_catalog(

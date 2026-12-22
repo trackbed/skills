@@ -1458,12 +1458,6 @@ class MechanicalCheckTest(unittest.TestCase):
                         "max_skill_lines": 6,
                         "warn_skill_lines": 5,
                         "skill_line_report_limit": 1,
-                        "required_frontmatter": [
-                            "name",
-                            "description",
-                            "disable-model-invocation",
-                            "user-invocable",
-                        ],
                     }
                 },
                 schema={},
@@ -1505,9 +1499,11 @@ class MechanicalCheckTest(unittest.TestCase):
                 "warn_skill_lines": 2,
                 "max_description_chars": 10,
                 "warn_description_chars": 2,
-                "required_frontmatter": ["name", "user-invocable"],
             }
-            context = LintContext(root=root, registry={"mechanical": config}, schema={})
+            schema = {
+                "skill_frontmatter": {"fields": {"name": {"required": True}, "user-invocable": {"required": True}}}
+            }
+            context = LintContext(root=root, registry={"mechanical": config}, schema=schema)
 
             result = check_single_skill(context, root / "skills" / "example" / "SKILL.md")
 

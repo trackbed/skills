@@ -96,18 +96,8 @@ def check_marker_manifests(context: LintContext) -> CheckResult:
     pattern = config.get("skill_glob", "trackbed/skills/*/SKILL.md")
     markers = config.get("markers", [])
     manifest_rel = config.get("manifest", "references/sources.yaml")
-    if "contract_schema" in context.registry:
-        for key in ("required_fields", "one_of_fields"):
-            if key in config:
-                result.failures.append(
-                    f"marker manifest: {key} must come from contract_schema, not synced-contracts.yaml"
-                )
-    required_fields = config.get("required_fields")
-    if required_fields is None:
-        required_fields = source_manifest_required_fields(context.schema)
-    one_of_fields = config.get("one_of_fields")
-    if one_of_fields is None:
-        one_of_fields = source_manifest_one_of_fields(context.schema)
+    required_fields = source_manifest_required_fields(context.schema)
+    one_of_fields = source_manifest_one_of_fields(context.schema)
     allow_empty = allow_empty_field_keys(config, result.failures)
     used_allow_empty: set[tuple[str, str, str]] = set()
 

@@ -29,7 +29,6 @@ class MechanicalConfig(TypedDict, total=False):
     max_description_chars: int
     warn_description_chars: int
     skill_description_report_limit: int
-    required_frontmatter: list[str]
     allow_line_count_over: list[str]
     require_skill_contract_coverage: object
     file_line_budgets: object
@@ -52,11 +51,9 @@ def mechanical_config(context: LintContext, result: CheckResult) -> MechanicalCo
     ):
         if field in config and (type(config[field]) is not int or config[field] < 0):
             result.failures.append(f"mechanical: {field} must be a non-negative integer")
-    for field in ("required_frontmatter", "allow_line_count_over"):
-        if field in config and (
-            not isinstance(config[field], list) or not all(isinstance(item, str) and item for item in config[field])
-        ):
-            result.failures.append(f"mechanical: {field} must be an array of non-empty strings")
+    allowlist = config.get("allow_line_count_over", [])
+    if not isinstance(allowlist, list) or not all(isinstance(item, str) and item for item in allowlist):
+        result.failures.append("mechanical: allow_line_count_over must be an array of non-empty strings")
     for field in ("skill_glob", "agent_glob"):
         if field in config and (not isinstance(config[field], str) or not config[field]):
             result.failures.append(f"mechanical: {field} must be a non-empty string")
@@ -71,16 +68,9 @@ class SkillFileLimits:
     max_description: int
 
 
-def skill_file_limits(context: LintContext, config: MechanicalConfig, result: CheckResult) -> SkillFileLimits:
-    if "contract_schema" in context.registry and "required_frontmatter" in config:
-        result.failures.append(
-            "mechanical: required_frontmatter must come from contract_schema, not synced-contracts.yaml"
-        )
-    required_fields = config.get("required_frontmatter")
-    if required_fields is None:
-        required_fields = skill_frontmatter_required_fields(context.schema)
+def skill_file_limits(context: LintContext, config: MechanicalConfig) -> SkillFileLimits:
     return SkillFileLimits(
-        required_fields=tuple(required_fields),
+        required_fields=tuple(skill_frontmatter_required_fields(context.schema)),
         line_allowlist=frozenset(config.get("allow_line_count_over", [])),
         max_lines=config.get("max_skill_lines", 500),
         max_description=config.get("max_description_chars", 1024),
@@ -124,7 +114,7 @@ def check_single_skill(context: LintContext, path: Path) -> CheckResult:
     config = mechanical_config(context, result)
     if config is None:
         return result
-    check_skill_file(context, path, skill_file_limits(context, config, result), result)
+    check_skill_file(context, path, skill_file_limits(context, config), result)
     return result
 
 
@@ -143,7 +133,7 @@ def check_mechanical(context: LintContext) -> CheckResult:
     report_limit = config.get("skill_line_report_limit", 20)
     warn_description = config.get("warn_description_chars", 0)
     description_report_limit = config.get("skill_description_report_limit", 20)
-    limits = skill_file_limits(context, config, result)
+    limits = skill_file_limits(context, config)
     max_lines = limits.max_lines
     max_description = limits.max_description
     long_skill_entries: list[tuple[int, str]] = []

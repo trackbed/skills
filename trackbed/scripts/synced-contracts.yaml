@@ -1954,7 +1954,6 @@
     "skills_dir": "trackbed/skills",
     "start_marker": "<!-- BEGIN SOURCE-SYNCED SKILL ROWS -->",
     "end_marker": "<!-- END SOURCE-SYNCED SKILL ROWS -->",
-    "documented_skill_regex": "^\\|\\s*`/(?P<name>trackbed:[A-Za-z0-9:_-]+)`\\s*\\|",
     "allow_readme_only_skills": ["trackbed:skill:audit-sources"],
     "max_summary_chars": 160,
     "summaries": {

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import json
-import re
 
 from ..io import read_text, resolve
+from ..readme import HOOK_COMMAND_PATH_REGEX
 from ..strings import is_empty_value
 from .types import CheckResult, LintContext
 
@@ -53,10 +53,6 @@ def check_hooks_json(context: LintContext) -> CheckResult:
     matcher_required_events = set(config.get("matcher_required_events", ["PreToolUse", "PostToolUse"]))
     allowed_hook_types = set(config.get("allowed_hook_types", ["command"]))
     plugin_root = config.get("plugin_root", "trackbed")
-    command_path_regex = config.get(
-        "command_path_regex",
-        r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"'\s]+)",
-    )
 
     for event, entries in hooks.items():
         if event not in allowed_events:
@@ -102,7 +98,7 @@ def check_hooks_json(context: LintContext) -> CheckResult:
                     result.failures.append(f"hooks json: {hook_label} must define a non-empty command")
                     continue
 
-                for plugin_relative in re.findall(command_path_regex, command):
+                for plugin_relative in HOOK_COMMAND_PATH_REGEX.findall(command):
                     command_path = resolve(context.root, f"{plugin_root}/{plugin_relative}")
                     if not command_path.exists():
                         result.failures.append(

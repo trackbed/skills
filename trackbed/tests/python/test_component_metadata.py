@@ -58,7 +58,6 @@ class ComponentMetadataTest(unittest.TestCase):
                     "warn_description_chars",
                     "skill_description_report_limit",
                     "allow_line_count_over",
-                    "required_frontmatter",
                     "skill_glob",
                     "agent_glob",
                 ],
