@@ -85,7 +85,8 @@ def describe_problems(report: object) -> list[str]:
         problem = PROBLEMS.get(tool["status"])
         if problem:
             found = f" ({tool['version']})" if tool["version"] else ""
-            lines.append(f"{tool['name']}{found} {problem}. Without a working copy, {tool['impact']}. {tool['install']}.")
+            effect = f"Without a working copy, {tool['impact']}."
+            lines.append(f"{tool['name']}{found} {problem}. {effect} {tool['install']}.")
     return lines
 
 

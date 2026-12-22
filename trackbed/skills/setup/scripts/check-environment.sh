@@ -708,7 +708,9 @@ else
   printf 'trackbed setup health check\n'
 fi
 
-python_version_probe="python3 -c 'import sys; print(f\"{sys.version_info.major}.{sys.version_info.minor}\")'"
+# The tool-check hook runs this probe at session start. Isolated mode keeps
+# PYTHONPATH from loading Python files out of the workspace.
+python_version_probe="python3 -I -S -B -c 'import sys; print(f\"{sys.version_info.major}.{sys.version_info.minor}\")'"
 
 # The tool-check hook reads this section through --required --json. The last
 # argument completes "Without it, ...".

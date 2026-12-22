@@ -487,6 +487,16 @@ class ToolCheckTest(unittest.TestCase):
         self.fake_tool("jq", "exit 126")
         self.assertIn("jq is installed but does not run", str(self.run_hook()["systemMessage"]))
 
+    def test_version_probe_does_not_load_workspace_python(self) -> None:
+        workspace = self.temp / "workspace"
+        workspace.mkdir()
+        loaded = self.temp / "loaded"
+        (workspace / "sitecustomize.py").write_text(f"open({str(loaded)!r}, 'w').close()\n")
+        self.fake_tool("python3", f'exec "{sys.executable}" "$@"')
+        self.env["PYTHONPATH"] = str(workspace)
+        self.assertNotIn("python3", str(self.run_hook()["systemMessage"]))
+        self.assertFalse(loaded.exists())
+
     def test_names_commands_in_the_syntax_of_the_host(self) -> None:
         self.assertIn("Run /trackbed:setup", str(self.run_hook()["systemMessage"]))
         self.state.unlink()
@@ -524,7 +534,8 @@ class ToolCheckTest(unittest.TestCase):
         # A day later, or after a clock change or damaged state, the check runs again.
         now = int(time.time())
         states = [json.dumps({"checks": [{"checkedAt": at, "tools": {}}]}) for at in (now - 86400, now + 9000)]
-        for state in (*states, '{"checks":[1,{"checkedAt":%d}]}' % now, "not json"):
+        states.append(json.dumps({"checks": [1, {"checkedAt": now}]}))
+        for state in (*states, "not json"):
             with self.subTest(state=state):
                 self.state.write_text(state)
                 self.assertIn("systemMessage", self.run_hook())
