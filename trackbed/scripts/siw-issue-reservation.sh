@@ -19,7 +19,8 @@
 # subcommand except new-owner first takes the operation lock, so subcommands on
 # one siw/ directory run one at a time; acquire drops it between its tries. The
 # subcommands after acquire require the caller to hold the publication lock,
-# except that release-publication also runs when no lock exists.
+# except that release-publication also runs when no lock exists and retire never
+# requires it.
 #
 #   new-owner            Print a new owner token. Touches no files.
 #   acquire              Take the publication lock, or re-enter it with the same
@@ -50,6 +51,12 @@
 #                        proven. Without a lock, delete this owner's receipt and
 #                        baseline, and fail if either belongs to another owner
 #                        or is malformed.
+#   retire               Delete the publication lock, receipt, baseline, and all
+#                        reservations before cleanup deletes the SIW files. Does
+#                        not need OPEN_ISSUES_OVERVIEW.md. Refuses a held lock and
+#                        prints its lock ID, the SHA-256 of the lock file. Pass
+#                        that ID only after the user confirms abandoning the
+#                        publication; it stops matching when the lock changes.
 #
 # Exit codes, the same for every subcommand:
 #   0  Success. Once their other checks pass, abandon also exits 0 when the
@@ -70,7 +77,7 @@
 #   .issue-reservation-operation.guard  Held only while deleting a stale
 #                                       operation lock.
 #   .issue-publication.lock             Publication lock, held from acquire to
-#                                       release-publication.
+#                                       release-publication or retire.
 #   .issue-publication.baseline         "version 1", "owner <token>",
 #                                       "state <hash>", then the state manifest
 #                                       that hashes to <hash>.
@@ -98,8 +105,8 @@
 #                             no second line.
 # A claim is written to a temporary file in the same directory and hard-linked
 # into place. ln fails when the path exists, so only one writer creates it.
-# Apart from stale operation-lock recovery, only the owner token that wrote a
-# claim removes it.
+# Apart from stale operation-lock recovery and retire, only the owner token that
+# wrote a claim removes it.
 #
 # Stale claims. Only the operation lock is ever reclaimed automatically. It is
 # stale when kill -0 fails for its <pid>, or when <pid> is this process's own
@@ -108,7 +115,7 @@
 # killed helper blocks recovery until someone removes it by hand, and the
 # helper's failure message names it. The publication lock and reservations are
 # never reclaimed by age, PID, or filename; the recovery contract covers resuming
-# them with the retained owner token.
+# them with the retained owner token, and retire removes them.
 #
 # Retry tuning: SIW_OPERATION_MAX_ATTEMPTS (default 300) and
 # SIW_OPERATION_RETRY_DELAY (default 0.01 seconds) govern the operation lock;
@@ -118,7 +125,8 @@
 # these globals, and the next call that sets one overwrites it:
 #   validate_issue_id               issue_prefix, issue_number
 #   normalize_issue_id              normalized_issue_id, plus the two above
-#   resolve_siw_dir                 siw_dir
+#   resolve_siw_root,               siw_dir
+#     resolve_siw_dir
 #   read_claim, read_owner,         recorded_owner, recorded_request_key
 #     require_owner
 #   require_publication_owner,      publication_baseline_hash (empty for a
@@ -204,6 +212,7 @@ Usage:
   siw-issue-reservation.sh release-batch <siw-dir> <owner-token> <issue-id>...
   siw-issue-reservation.sh abandon <siw-dir> <issue-id> <owner-token>
   siw-issue-reservation.sh release-publication <siw-dir> <owner-token>
+  siw-issue-reservation.sh retire <siw-dir> [lock-id]
 EOF
   exit 2
 }
@@ -354,6 +363,16 @@ cmd_release_publication() {
   remove_owned_publication_baseline "$siw_dir" "$owner"
 }
 
+cmd_retire() {
+  [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
+  resolve_siw_root "$1"
+  lock_id=${2:-}
+  [ -z "$lock_id" ] || validate_hash "$lock_id" "lock ID"
+  owner=$(new_owner)
+  acquire_operation_lock "$siw_dir" "$owner"
+  retire_publication "$siw_dir" "$lock_id"
+}
+
 [ "$#" -ge 1 ] || usage
 command=$1
 shift
@@ -370,5 +389,6 @@ case "$command" in
   release-batch) cmd_release_batch "$@" ;;
   abandon) cmd_abandon "$@" ;;
   release-publication) cmd_release_publication "$@" ;;
+  retire) cmd_retire "$@" ;;
   *) usage ;;
 esac

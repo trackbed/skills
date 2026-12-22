@@ -395,3 +395,38 @@ acquire_publication() {
   fi
   fail "could not create publication lock $lock_claim: $last_claim_error"
 }
+
+# Remove this helper's files before cleanup deletes the views they protect. A held lock
+# needs the lock ID that a refused call printed: it ties the user's confirmation to that
+# publication without exposing the owner token, which would let the caller take it over.
+# The lock goes last, so an interrupted retirement can still be confirmed and retried.
+retire_publication() {
+  siw_dir=$1
+  confirmed_lock_id=$2
+  lock_claim="$siw_dir/.issue-publication.lock"
+  reservation_root="$siw_dir/.issue-id-reservations"
+
+  validate_reservation_state "$siw_dir"
+  reserved_ids=
+  for reservation_claim in "$reservation_root"/ISSUE-*; do
+    [ -f "$reservation_claim" ] || continue
+    reserved_ids="$reserved_ids ${reservation_claim##*/ISSUE-}"
+  done
+  if [ -e "$lock_claim" ] || [ -L "$lock_claim" ]; then
+    read_claim "$lock_claim"
+    hash_file "$lock_claim"
+    [ "$calculated_hash" = "$confirmed_lock_id" ] \
+      || fail "publication is held by another writer (reserved issue IDs:${reserved_ids:- none}); if the user confirms abandoning it, retry with lock ID $calculated_hash"
+  fi
+
+  for reserved_id in $reserved_ids; do
+    unlink "$reservation_root/ISSUE-$reserved_id" || fail "could not remove reservation: $reserved_id"
+  done
+  # Anything else in the directory is not this helper's, so leave it and its parent.
+  [ ! -d "$reservation_root" ] || rmdir "$reservation_root" 2> /dev/null || true
+  clear_stale_publication_receipt "$siw_dir"
+  clear_stale_publication_baseline "$siw_dir"
+  if [ -f "$lock_claim" ]; then
+    unlink "$lock_claim" || fail "could not remove ownership claim: $lock_claim"
+  fi
+}

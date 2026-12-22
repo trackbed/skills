@@ -81,10 +81,14 @@ new_owner() {
   printf '%s\n' "$owner"
 }
 
-resolve_siw_dir() {
+resolve_siw_root() {
   requested_dir=$1
   [ -d "$requested_dir" ] || fail "SIW directory does not exist: $requested_dir"
   siw_dir=$(CDPATH='' cd "$requested_dir" && pwd -P)
   [ "${siw_dir##*/}" = siw ] || fail "SIW directory must be named 'siw': $requested_dir"
+}
+
+resolve_siw_dir() {
+  resolve_siw_root "$1"
   [ -f "$siw_dir/OPEN_ISSUES_OVERVIEW.md" ] || fail "SIW overview does not exist: $siw_dir/OPEN_ISSUES_OVERVIEW.md"
 }

@@ -11,13 +11,13 @@
 load 'test_helper/common'
 
 setup() {
-	PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
-	REGISTRY="$PLUGIN_ROOT/shared/workflow-artifacts/references/workflow-artifacts.json"
-	CLEANUP_SKILL="$PLUGIN_ROOT/skills/workflow:cleanup-artifacts/SKILL.md"
-	SIW_MODE_REF="$PLUGIN_ROOT/skills/workflow:cleanup-artifacts/references/siw-mode.md"
-	AUTODETECT="$PLUGIN_ROOT/shared/findings/references/findings-intake.md"
-	HELPER="$BATS_TEST_TMPDIR/cleanup_registry.py"
-	cat >"$HELPER" <<'PY'
+  PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
+  REGISTRY="$PLUGIN_ROOT/shared/workflow-artifacts/references/workflow-artifacts.json"
+  CLEANUP_SKILL="$PLUGIN_ROOT/skills/workflow:cleanup-artifacts/SKILL.md"
+  SIW_MODE_REF="$PLUGIN_ROOT/skills/workflow:cleanup-artifacts/references/siw-mode.md"
+  AUTODETECT="$PLUGIN_ROOT/shared/findings/references/findings-intake.md"
+  HELPER="$BATS_TEST_TMPDIR/cleanup_registry.py"
+  cat > "$HELPER" << 'PY'
 import glob
 import fnmatch
 import json
@@ -163,7 +163,7 @@ PY
 }
 
 @test "cleanup skill retains registry safety policies" {
-	run python3 - "$CLEANUP_SKILL" <<'PY'
+  run python3 - "$CLEANUP_SKILL" << 'PY'
 import pathlib
 import sys
 
@@ -181,11 +181,14 @@ policies = {
 missing = [name for name, phrase in policies.items() if phrase not in text]
 raise SystemExit("missing cleanup safety policies: " + ", ".join(missing) if missing else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "every registry entry declares required fields and known vocabulary" {
-	run python3 - "$REGISTRY" "$HELPER" <<'PY'
+  run python3 - "$REGISTRY" "$HELPER" << 'PY'
 import fnmatch
 import glob
 import pathlib
@@ -267,11 +270,14 @@ for entry in artifacts:
         errors.append(f"{ident}: expected_contents must be {directory_contents.get(path)!r}")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "registry registers the artifacts named by finding WA-007" {
-	run python3 - "$REGISTRY" "$HELPER" <<'PY'
+  run python3 - "$REGISTRY" "$HELPER" << 'PY'
 import runpy
 import sys
 
@@ -281,11 +287,14 @@ needed = ["REFACTOR_OPPORTUNITIES_OVERVIEW.md", "AGENT_NATIVE_AUDIT.md", ".conte
 missing = [p for p in needed if p not in paths]
 raise SystemExit("missing registry entries: " + ", ".join(missing) if missing else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "shared review convergence cleanup registers only known report files" {
-	run python3 - "$REGISTRY" "$HELPER" <<'PY'
+  run python3 - "$REGISTRY" "$HELPER" << 'PY'
 import runpy
 import sys
 
@@ -315,11 +324,14 @@ for path in (expected | legacy) & paths.keys():
         errors.append(f"archive report must be a file: {path}")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "every auto-detect findings source is a disposable registry entry" {
-	run python3 - "$REGISTRY" "$HELPER" "$AUTODETECT" <<'PY'
+  run python3 - "$REGISTRY" "$HELPER" "$AUTODETECT" << 'PY'
 import pathlib
 import re
 import runpy
@@ -342,11 +354,14 @@ raise SystemExit(
     "auto-detect sources not registered as disposable: " + ", ".join(missing) if missing else 0
 )
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "only siw cleanup selects local tracker files even when the overview exists" {
-	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" <<'PY'
+  run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" << 'PY'
 import importlib.util
 import os
 import sys
@@ -384,11 +399,14 @@ for target in sorted(tracker_targets - selected["siw"]):
     errors.append(f"--siw did not select {os.path.relpath(target, work)}")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "registry-driven cleanup removes every selected disposable and keeps specs" {
-	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" <<'PY'
+  run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" << 'PY'
 import importlib.util
 import os
 import sys
@@ -428,11 +446,14 @@ for entry in artifacts:
         errors.append(f"siw-only entry deleted by default cleanup: {entry['id']} ({entry['path']})")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "cleanup preserves a same-named file without the rebuild report marker" {
-	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" "$PLUGIN_ROOT" <<'PY'
+  run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" "$PLUGIN_ROOT" << 'PY'
 import importlib.util
 import pathlib
 import sys
@@ -460,11 +481,14 @@ report.write_text("# My assessment\n\nManual notes.\n")
 c.delete(selected[0], work, work)
 assert report.exists(), "a selected file lost its marker but was still deleted"
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "auto mode selects only working-dir disposables" {
-	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" <<'PY'
+  run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" << 'PY'
 import importlib.util
 import os
 import sys
@@ -539,11 +563,14 @@ for entry in kept:
         )
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "siw scope adds the discovery handoffs, temporary files, and full spec set" {
-	run python3 - "$REGISTRY" "$HELPER" "$SIW_MODE_REF" <<'PY'
+  run python3 - "$REGISTRY" "$HELPER" "$SIW_MODE_REF" << 'PY'
 import pathlib
 import re
 import runpy
@@ -591,11 +618,14 @@ if "```bash" in text or "find siw" in text:
     errors.append("siw-mode.md must not repeat the registry filters as an inline command")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "siw mode retires only the siw workspace and keeps specs until confirmed" {
-	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" <<'PY'
+  run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" << 'PY'
 import importlib.util
 import os
 import sys
@@ -695,11 +725,14 @@ for entry in (a for a in siw_entries if "expected_contents" in a):
         errors.append(f"--siw selected {entry['path']} with unexpected contents")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "siw flag is direct-user-only and mutually exclusive with auto" {
-	run python3 - "$CLEANUP_SKILL" "$SIW_MODE_REF" "$PLUGIN_ROOT" <<'PY'
+  run python3 - "$CLEANUP_SKILL" "$SIW_MODE_REF" "$PLUGIN_ROOT" << 'PY'
 import pathlib
 import sys
 
@@ -723,6 +756,7 @@ required = {
             "apply the pre-scan warning and the Step 1 through Step 5 overrides",
             "--siw cannot be combined with --auto; SIW cleanup always confirms.",
             "read `references/siw-mode.md` before Step 1",
+            "`${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh` as its `{reservation-helper}`",
             "Never include shared diagram files or permanent specs in the auto-selected artifact set.",
         ],
     ),
@@ -735,11 +769,18 @@ required = {
             'Permanent files are kept unless the user selects "All SIW files".',
             "`--siw` is direct-user-only and never runs with `--auto`",
             "the non-recursive `rmdir siw`",
+            "Then, before deleting anything, run `sh {reservation-helper} retire siw`",
+            "The Step 3 answer does not cover this choice.",
+            "run `sh {reservation-helper} retire siw <lock-id>` with the lock ID from the message",
         ],
     ),
 }
 for name, (text, phrases) in required.items():
     errors.extend(f"{name} missing: {phrase}" for phrase in phrases if phrase not in text)
+
+helper = (root / "scripts/siw-issue-reservation/claims.sh").read_text()
+if "publication is held by another writer" not in siw_mode or "publication is held by another writer" not in helper:
+    errors.append("siw-mode.md and the reservation helper disagree on the held-publication refusal")
 
 if "Accept only `--auto` and `--siw`" in skill:
     errors.append("default cleanup must keep ignoring free-text arguments")
@@ -768,11 +809,14 @@ if "Invoke `trackbed:workflow:cleanup-artifacts --auto`" not in (parent_dir / "S
     errors.append("issue-to-pr no longer pins its cleanup --auto handoff")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "a report_dir report kept only under .context is found and removed" {
-	run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" <<'PY'
+  run python3 - "$REGISTRY" "$BATS_TEST_TMPDIR" "$HELPER" << 'PY'
 import importlib.util
 import os
 import sys
@@ -800,5 +844,8 @@ for entry in entries:
         errors.append(f".context copy survived cleanup: {entry['id']}")
 raise SystemExit("\n".join(errors) if errors else 0)
 PY
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }

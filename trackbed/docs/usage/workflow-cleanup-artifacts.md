@@ -37,4 +37,4 @@ Only `--siw` offers the local SIW log, open-issues overview, issue directory, an
 - The chosen files and directories deleted. Only files the run found are touched.
 - A report of what was deleted and whether it went to the Trash or is gone for good, what could not be deleted, and what was skipped.
 - `No artifact files found.` when there is nothing to delete.
-- With `--siw`, the `siw/` directory itself removed once it is empty.
+- With `--siw`, leftover issue-publication locks and ID reservations cleared, and the `siw/` directory itself removed once it is empty. If another workflow still holds the publication lock, the run asks before it abandons that publication and deletes nothing if you decline.

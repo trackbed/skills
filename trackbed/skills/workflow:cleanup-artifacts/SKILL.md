@@ -20,7 +20,7 @@ Parse `$ARGUMENTS` before Step 1. Recognize `--auto` and `--siw`; for any other 
 
 If `--auto` is present, set `AUTO_MODE=true`. `--auto` deletes only current-project always-candidate artifacts from Step 1, keeps permanent SIW specs and reusable PR media, and excludes shared diagram files under `~/.trackbed/diagrams/`. It requires `trash` to be available and aborts on dirty tracked artifact files; it never falls back to permanent deletion.
 
-If `--siw` is present, set `SIW_MODE=true`, then read `references/siw-mode.md` before Step 1 and apply its warning and step overrides. SIW mode retires only the local `siw/` workspace after a verified `/trackbed:siw:transfer-to-linear` migration or an explicitly abandoned preparation run. Default and `--auto` cleanup preserve SIW tracking files such as `siw/OPEN_ISSUES_OVERVIEW.md` and `siw/issues/`, along with discovery handoffs and other SIW-only registry entries.
+If `--siw` is present, set `SIW_MODE=true`, then read `references/siw-mode.md` before Step 1 and apply its warning and step overrides, with `${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh` as its `{reservation-helper}`. SIW mode retires only the local `siw/` workspace after a verified `/trackbed:siw:transfer-to-linear` migration or an explicitly abandoned preparation run. Default and `--auto` cleanup preserve SIW tracking files such as `siw/OPEN_ISSUES_OVERVIEW.md` and `siw/issues/`, along with discovery handoffs and other SIW-only registry entries.
 
 ## Target Files
 

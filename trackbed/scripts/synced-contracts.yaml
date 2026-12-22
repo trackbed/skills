@@ -296,7 +296,7 @@
       "extract_regex": "(?s)\\A(?=.*\\$\\{CLAUDE_PLUGIN_ROOT\\}/shared/siw/references/issue-publication\\.md).*?(\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/siw-issue-reservation\\.sh)",
       "inventory": {
         "glob": "trackbed/skills/*/SKILL.md",
-        "marker": "${CLAUDE_PLUGIN_ROOT}/scripts/siw-issue-reservation.sh"
+        "marker": "${CLAUDE_PLUGIN_ROOT}/shared/siw/references/issue-publication.md"
       },
       "paths": [
         "trackbed/skills/debug:triage-to-issue/SKILL.md",
