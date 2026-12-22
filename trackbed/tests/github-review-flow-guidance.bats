@@ -258,6 +258,7 @@ PY
   }
 
   run bash -c '
+    set -e
     pin "Sound like a person, not a report" "$1"
     assert_concepts "$1" "Draft findings" "Strengths" "never post|do not post" "anchored question" "own \`Draft comment\`"
     pin "Send only the prose bodies" "$1"

@@ -48,11 +48,11 @@ file_mode() {
   assert_required_text "$description" "disable-model-invocation: false"
   assert_required_text "$recreate" "### Model Invocation Contract"
   assert_required_text "$create" "### Model Invocation Contract"
-  assert_required_text "$create" "No other parent workflow is authorized by this model-invocation exception"
-  assert_required_text "$recreate" "No other parent workflow is authorized by the model-invocation exception"
-  assert_required_text "$recreate" "Outside that exact \`trackbed:pr:create\` delegation, never invent \`--authorize-history-rewrite\`"
+  assert_concepts "$create" "Model Invocation Contract" "no other parent" "authorize" "routing only" "preserve every|keep every" "never publish outside|do not publish outside"
+  assert_concepts "$recreate" "Model Invocation Contract" "trackbed:pr:create" "--require-unstacked --no-push" "backup ref" "no other parent" "authorize"
+  assert_concepts "$recreate" "Model Invocation Contract" "outside that exact|except in that exact" "trackbed:pr:create" "never invent|do not invent" "--authorize-history-rewrite"
   assert_required_text "$recreate" "The model must never invent \`--force-backup\`"
-  assert_required_text "$recreate" "only with the exact retry-safe value supplied by \`trackbed:pr:create\`"
+  assert_concepts "$recreate" "Model Invocation Contract" "never invent \`--force-backup\`|not invent \`--force-backup\`" "--backup-ref" "only with the exact|only the exact" "trackbed:pr:create" "not authorization|never authorization"
   assert_required_text "$description" "Every model-initiated invocation must include \`--no-update\`"
   assert_required_text "$create" "args: \"--base {base-source-ref} --base-commit {base-ref} --backup-ref {recreate-backup-ref} --require-unstacked --no-push\""
   invocation='skill: "trackbed:git:recreate-commits", args:'
@@ -65,7 +65,7 @@ file_mode() {
   assert_text_count "$create" '--after {observed-origin-oid}' 1 "$invocation"
   assert_absent_text "$create" "args: \"--no-push\""
   assert_required_text "$create" "Always pass \`--no-update --base {base-source-ref} --base-commit {base-ref}\`, and never \`--manual\`"
-  assert_required_text "$branch" "Do not push or change upstream configuration"
+  assert_concepts "$branch" "Already on a feature branch" "do not push|never push" "upstream configuration"
   assert_absent_text "$branch" "git push -u origin \$(git branch --show-current)"
   assert_text_count "$confirmation" 'FINAL_STACK_RESOLVED=' 3
   assert_text_order "$confirmation" 'FINAL_STACK_RESOLVED=' 'git push --no-follow-tags'
@@ -82,14 +82,13 @@ file_mode() {
   assert_required_text "$confirmation" "{origin-push-url-assignment}"
   assert_absent_text "$confirmation" "\"{origin-push-url}\""
   assert_absent_text "$confirmation" "-u origin \"HEAD:refs/heads/{feature-branch}\""
-  assert_required_text "$confirmation" "authentication failure is a hard blocker, never a reason to wait for terminal input"
+  assert_concepts "$confirmation" "Fresh remote publication" "authentication failure" "hard blocker" "never a reason to wait|not a reason to wait|never wait" "terminal input"
   assert_absent_text "$confirmation" "--force-with-lease=\"{rollback-origin-ref}:{rollback-origin-oid}\""
-  assert_required_text "$confirmation" "The exact lease rejects every remote change after classification"
-  assert_required_text "$confirmation" "The immediately preceding strict-ancestor proof ensures this invocation cannot use the force capability to replace remote-only work"
+  assert_concepts "$confirmation" "OID-leased publication" "exact lease" "reject every|refuse every" "after classification" "strict-ancestor" "cannot use the force|never uses the force" "remote-only work"
   assert_required_text "$recreate" "[--require-unstacked] [--no-push] [--authorize-history-rewrite]"
-  assert_required_text "$recreate" "If \`--no-push\` was passed, do not run any push command"
+  assert_concepts "$recreate" "Conductor workspaces" "--no-push" "do not run any push|never run any push|run no push" "delegated" "POTENTIAL CONCERNS"
   assert_required_text docs/shipping.md "Automatic stack-wide rewriting additionally requires \`--authorize-history-rewrite\`"
-  assert_required_text docs/shipping.md "A \`--manual\` stacked invocation may instead use separate interactive confirmations"
+  assert_concepts docs/shipping.md "Rewriting History" "--authorize-history-rewrite" "--manual" "separate interactive confirmations|separate confirmations" "full stack|whole stack"
   assert_required_text "$create" "\${CLAUDE_PLUGIN_ROOT}/scripts/resolve-stack-membership.sh"
   assert_required_text "$create" "trackbed:pr:create does not publish stacked branches; use trackbed:pr:stack instead."
   assert_absent_text "$create" "leaves any stacked rewrite to the nested skill"
@@ -121,28 +120,24 @@ file_mode() {
     recreate="skills/git:recreate-commits/SKILL.md"
     helper="skills/git:recreate-commits/scripts/recreate.sh"
 
-    pin "If \`IN_STACK=true\` and neither \`--manual\` nor \`--authorize-history-rewrite\` was passed, stop before the reset" "$recreate"
-    pin "When \`REQUIRE_UNSTACKED=true\` and \`--no-push\` was passed (the \`trackbed:pr:create\` delegation), skip this initial resolution and set \`IN_STACK=false\`" "$recreate"
-    pin "Under \`REQUIRE_UNSTACKED=true\`, any local or server-side membership is state drift" "$recreate"
-    pin "stop before the reset, even in auto mode or when \`--authorize-history-rewrite\` was passed" "$recreate"
-    pin "Do not reinterpret an unstacked-only parent authorization as approval to rewrite or restack multiple branches" "$recreate"
+    assert_concepts "$recreate" "^Steps" "IN_STACK=true" "neither \`--manual\` nor \`--authorize-history-rewrite\`|neither \`--authorize-history-rewrite\` nor \`--manual\`" "stop before the reset|stop before resetting" "only the current unstacked branch"
+    assert_concepts "$recreate" "^Steps" "REQUIRE_UNSTACKED=true" "--no-push" "trackbed:pr:create" "skip this initial resolution" "IN_STACK=false" "already rejected stacked branches"
+    assert_concepts "$recreate" "Conductor workspaces" "--require-unstacked" "only when" "REQUIRE_UNSTACKED=true" "state drift" "stop before the reset|stop before resetting" "even in auto mode" "do not reinterpret|never reinterpret"
     pin "The branch joined a local or server-side stack after initial validation; stop before rewriting history." "$helper"
-    pin "Insert \`--require-unstacked\` immediately after \`verify-rewrite\` only when the parsed agent state has \`REQUIRE_UNSTACKED=true\`" "$recreate"
     pin_absent "\${REQUIRE_UNSTACKED:-false}" "$recreate"
     latest_stack_line=$(grep -nF "recreate.sh\" verify-rewrite " "$recreate" | head -1 | cut -d: -f1)
     reset_line=$(grep -nF "git reset --hard \"\$RESET_POINT\"" "$recreate" | head -1 | cut -d: -f1)
     [ "$latest_stack_line" -lt "$reset_line" ]
     pin "stack-branch-names.sh" "$helper"
-    pin "require the same number, order, and exact spelling of branches as in \`STACK_BRANCHES\`" "$recreate"
+    assert_concepts "$recreate" "^Steps" "STACK_BRANCHES" "same number, order, and exact spelling" "before resetting" "before pushing" "differs" "stop" "stale authorization"
     pin "enumerate every branch in \`STACK_BRANCHES\`" "$recreate"
-    pin "explicit confirmation authorizing both the reset and that restack" "$recreate"
-    pin "explicit confirmation authorizing that whole-stack push" "$recreate"
-    pin "A reset/restack confirmation does not also authorize publication" "$recreate"
+    assert_concepts "$recreate" "Conductor workspaces" "enumerate every branch|list every branch" "STACK_BRANCHES" "explicit confirmation" "both the reset and that restack|the reset and the restack" "insufficient|not enough"
+    assert_concepts "$recreate" "Conductor workspaces" "before pushing" "unless \`--authorize-history-rewrite\` was passed" "IN_STACK=false" "publication confirmation" "explicit confirmation" "whole-stack push" "does not also authorize|never also authorizes"
     pin -- "--base-branch \"\$2\"" "$helper"
     pin "The current branch changed after base resolution; stop before rewriting history." "$helper"
     pin "verify-rewrite-state.sh" "$helper"
     publication="skills/pr:create/references/confirmation-and-creation.md"
-    pin "Do not publish or create a default-base Pull Request from stale unstacked authorization." "$publication"
+    assert_concepts "$publication" "Revalidate and Publish the Branch" "FINAL_STACK_RESOLVED" "state drift" "do not publish|never publish" "stale unstacked authorization"
     authorization_line=$(grep -nF "Do not publish or create a default-base Pull Request from stale unstacked authorization." "$publication" | cut -d: -f1)
     first_guard_line=$(grep -nF "FINAL_STACK_RESOLVED=" "$publication" | head -1 | cut -d: -f1)
     [ "$authorization_line" -lt "$first_guard_line" ]
@@ -165,15 +160,11 @@ file_mode() {
     recreate="skills/git:recreate-commits/SKILL.md"
 
     pin "[--manual] [--coarse|--granular]" "$recreate"
-    pin -- "\`--coarse\` — Force coarse decomposition: one commit per major grouping" "$recreate"
-    pin "auto mode keeps authorizing them, and \`--manual\` keeps their confirmations" "$recreate"
-    pin "does not authorize the history rewrite or publication by itself" "$recreate"
-    pin "a positional token, or \`--coarse\` combined with \`--granular\`" "$recreate"
-    pin "\`--coarse\` selects **Coarse** granularity unconditionally and skips the granularity question" "$recreate"
-    pin "In auto mode, either fixed-granularity flag replaces automatic granularity selection and every other auto-mode behavior remains in effect" "$recreate"
-    pin "For **coarse** granularity, stop here — each grouping becomes one commit" "$recreate"
-    pin "Before resetting, unless \`--authorize-history-rewrite\` was passed or (auto mode is active and \`IN_STACK=false\`), obtain the applicable confirmation" "$recreate"
-    pin "Before pushing, unless \`--authorize-history-rewrite\` was passed or (auto mode is active and \`IN_STACK=false\`), obtain the applicable publication confirmation" "$recreate"
+    assert_concepts "$recreate" "Resume After Compaction" "--coarse" "one commit per major grouping" "does not authorize|never authorizes" "history rewrite" "auto mode keeps" "\`--manual\` keeps" "do not combine|never combine"
+    assert_concepts "$recreate" "Parse Arguments" "stop before Step 1" "unknown flag" "positional token" "\`--coarse\` combined with \`--granular\`|\`--granular\` combined with \`--coarse\`"
+    assert_concepts "$recreate" "Conductor workspaces" "\`--coarse\` selects" "unconditionally" "skips the granularity question" "replaces automatic granularity" "every other auto-mode behavior|all other auto-mode behavior"
+    assert_concepts "$recreate" "Conductor workspaces" "coarse" "stop here" "each grouping becomes one commit|one commit per grouping"
+    assert_concepts "$recreate" "Conductor workspaces" "before resetting" "unless \`--authorize-history-rewrite\` was passed" "IN_STACK=false" "confirmation" "BACKUP_REF" "not the backup or validation|never the backup or validation"
     pin "[--manual] [--coarse\\|--granular]" ../README.md
 	  '
 
@@ -188,7 +179,7 @@ file_mode() {
     helper="skills/git:recreate-commits/scripts/recreate.sh"
 
     [ "$(grep -c "^## Single-Commit Fast Path$" "$recreate")" -eq 1 ]
-    pin "If the Step 4 storyline is exactly one commit and no \`{branch_name}-clean\` branch is in use, follow \`## Single-Commit Fast Path\` instead of the reset and rebuild bullets below, then continue with Step 6." "$recreate"
+    assert_concepts "$recreate" "Conductor workspaces" "exactly one commit|a single commit" "no \`{branch_name}-clean\` branch" "Single-Commit Fast Path" "instead of the reset|in place of the reset" "Step 6"
     heading_line=$(grep -n "^## Single-Commit Fast Path$" "$recreate" | cut -d: -f1)
     routing_line=$(grep -nF "follow \`## Single-Commit Fast Path\`" "$recreate" | cut -d: -f1)
     latest_stack_line=$(grep -nF "recreate.sh\" verify-rewrite " "$recreate" | head -1 | cut -d: -f1)
@@ -206,7 +197,7 @@ file_mode() {
     pin "git reset --hard \"\$BACKUP_REF\"" <<<"$section"
     pin "Never move or delete \`BACKUP_REF\`" <<<"$section"
     pin "never with a \`{branch_name}-clean\` branch" <<<"$section"
-    pin "has already run before this point" <<<"$section"
+    assert_concepts "$recreate" "Single-Commit Fast Path" "every Step 5 gate|all Step 5 gates" "verify-rewrite-state.sh" "already run before|run before this point"
     pin_absent "git push" <<<"$section"
     pin_absent "git reset --hard \"\$RESET_POINT\"" <<<"$section"
 	'
@@ -649,32 +640,30 @@ file_mode() {
   assert_required_text "$create" "REMOTE_FAST_FORWARD_MODE=true"
   assert_required_text "$create" "REMOTE_APPEND_MODE=true"
   assert_required_text "$create" "skip Steps 5 and 6"
-  assert_required_text "$create" "preserve the existing local commit history"
-  assert_required_text "$branch" "capture its exact full OID as \`{observed-origin-oid}\`"
+  assert_concepts "$create" "do not stop mid-flow" "exact-tip recovery" "fast-forward mode" "skip Step 6" "preserve" "existing local commit history"
+  assert_concepts "$branch" "Classify local and remote targets" "reject malformed" "exact full OID" "{observed-origin-oid}" "otherwise" "<absent>"
   assert_required_text "$branch" "scripts/resolve-origin-push-url.sh"
   assert_required_text "$branch" "{origin-push-url-assignment}"
   assert_required_text "$branch" "git ls-remote --heads -- \"\$ORIGIN_PUSH_URL\""
   assert_required_text "$branch" "git fetch --no-tags --no-write-fetch-head -- \"\$ORIGIN_PUSH_URL\""
   assert_required_text "$branch" "git merge-base --is-ancestor \"{observed-origin-oid}\" \"{entry-commit}\""
   assert_required_text "$branch" "record \`{branch-action}=fast-forward-existing-remote\`"
-  assert_required_text "$branch" "report that the remote contains commits absent locally"
+  assert_concepts "$branch" "Classify local and remote targets" "only to classify" "remote contains commits absent locally|remote has commits missing locally" "divergence" "never merge|do not merge" "rebase" "history rewriting"
   assert_required_text "$branch" "report genuine divergence"
-  assert_required_text "$branch" "Never merge, reset, rebase, or invoke history rewriting"
-  assert_required_text "$branch" "Never adopt a remote branch selected from a different entry checkout"
-  assert_required_text "$state" "continue only when it returns no matching ref"
-  assert_required_text "$state" "stop before branch creation or \`trackbed:git:recreate-commits\`"
-  assert_required_text "$state" "cannot atomically prevent another actor from opening a Pull Request"
+  assert_concepts "$branch" "Classify local and remote targets" "never adopt|do not adopt" "remote branch" "different entry checkout" "local tracking branch"
+  assert_concepts "$state" "Mode-Specific Rollback Baseline" "continue only when|only continue when" "no matching ref" "rollback-origin-oid" "blocker" "entry checkout"
+  assert_concepts "$state" "Mode-Specific Rollback Baseline" "full OID" "stop before branch creation" "trackbed:git:recreate-commits" "never check out|do not check out"
+  assert_concepts "$state" "Mode-Specific Rollback Baseline" "cannot atomically prevent|cannot prevent" "another actor" "Pull Request" "force-push"
   assert_required_text "$confirmation" "REMOTE_RECOVERY_MODE=true"
   assert_required_text "$confirmation" "REMOTE_FAST_FORWARD_MODE=true"
   assert_required_text "$confirmation" "REMOTE_APPEND_MODE=true"
-  assert_required_text "$confirmation" "Do not run \`git push\` in this mode"
-  assert_required_text "$confirmation" "Require the authoritative remote OID to remain exactly \`{observed-origin-oid}\`"
+  assert_concepts "$confirmation" "Existing exact-tip recovery" "HEAD" "authoritative remote OID" "remain exactly" "hard blocker" "do not run \`git push\`|never run \`git push\`" "only after every invariant|only once every invariant"
   assert_required_text "$confirmation" "Require \`HEAD\` to remain exactly \`{entry-commit}\`"
-  assert_required_text "$confirmation" "require its OID to remain exactly \`{observed-origin-oid}\`"
-  assert_required_text "$confirmation" "The exact lease rejects every remote change after classification"
+  assert_concepts "$confirmation" "OID-leased publication" "frozen-endpoint" "OID" "remain exactly" "{observed-origin-oid}" "strict ancestor" "hard blocker"
+  assert_concepts "$confirmation" "OID-leased publication" "frozen endpoint" "exact lease" "reject every|refuse every" "remote change" "after classification"
   assert_required_text "$confirmation" "execute Step 10 before stopping"
   assert_required_text "$confirmation" "--head \"{feature-branch}\""
-  assert_required_text "$confirmation" "prevents \`gh pr create\` from offering to push or fork"
+  assert_concepts "$confirmation" "8.4 Create PR" "always pass" "--head" "prevent" "gh pr create" "push or fork" "only allowed push"
   assert_absent_text "$state" "git fetch --no-tags origin \"{rollback-origin-ref}\""
 
   assert_required_contracts_registered \
@@ -706,13 +695,13 @@ file_mode() {
   assert_required_text "$abort" "### 10.0 Refuse Rollback After Local Drift"
   assert_required_text "$abort" "derive \`{rollback-expected-tip}\`"
   assert_required_text "$abort" "Otherwise require \`{recreate-input-tip}\`"
-  assert_required_text "$abort" "final guard and reset in one bounded shell invocation"
+  assert_concepts "$abort" "Refuse Rollback After Local Drift" "ownership proof" "guard and reset in one|guard and the reset in one" "shell invocation"
   assert_required_text "$abort" "git reset --keep \"{original-commit}\""
   assert_required_text "$abort" "Never substitute \`git reset --hard\` in remote-append mode"
   assert_required_text "$abort" "shell tool's bounded timeout"
   assert_required_text "$abort" "git ls-remote --heads -- \"\$ORIGIN_PUSH_URL\""
-  assert_required_text "$confirmation" "Remote append is auto-only and cannot reach this confirmation"
-  assert_required_text "$create" "reject inline credentials, other credential-bearing URL syntax, executable remote-helper forms, and unsupported transports"
+  assert_concepts "$confirmation" "Confirm Creation" "remote append is auto-only|remote append runs only in auto mode" "cannot reach|never reaches" "do not push"
+  assert_concepts "$create" "Finalize the Remote Mode" "reject inline credentials" "remote-helper" "unsupported transports" "before returning" "never carry|do not carry" "decoded URL"
 
   assert_required_contracts_registered \
     pr-create-existing-remote-append-orchestration \
@@ -844,11 +833,11 @@ file_mode() {
     pin "## Step 3.5: Reject an Existing Pull Request" "$create"
     pin "Step 3.5 in \`references/branch-and-platform-handling.md\`" "$create"
     pin "Steps 4.1–4.3 of \`references/pre-validation-checks.md\`" "$create"
-    pin "Require the whole string to match \`[A-Za-z0-9][A-Za-z0-9._/-]*\`" "$branch"
-    pin "errors are blockers, as are malformed responses" "$branch"
+    assert_concepts "$branch" "Ref trust boundary" "whole string" "[A-Za-z0-9][A-Za-z0-9._/-]*" "reject a leading \`-\`|reject leading \`-\`" "outside that allowlist"
+    assert_concepts "$branch" "Reject an Existing Pull Request" "successful empty list" "API error" "blocker" "malformed" "stop"
     pin "scripts/validate-branch-name.sh" "$branch"
     pin "capture it as pinned \`{base-ref}\`" "$branch"
-    pin "pass \`{base-source-ref}\`, \`{base-ref}\`, and \`{base-branch}\` unchanged to both downstream skills" "$branch"
+    assert_concepts "$branch" "Resolve one immutable base" "{base-source-ref}" "{base-ref}" "{base-branch}" "unchanged" "both downstream skills" "never independently re-resolve|do not re-resolve"
     pin "git status --porcelain --untracked-files=all" "$preflight"
     pin "git rev-list --count \"{base-ref}..HEAD\"" "$preflight"
     pin "scripts/verify-clean-worktree.sh" "$create"
@@ -969,15 +958,14 @@ file_mode() {
     pin -G "^## Step 5: State Preservation" "$state"
     pin -G "^## Step 9.0: Restore Excluded Uncommitted Changes" "$state"
     pin_absent -G "^## Step 10" "$state"
-    pin "Step 10 (abort path) lives in \`abort-and-rollback.md\`; read it only when Step 10 runs" "$state"
+    assert_concepts "$state" "^State Preservation and Rollback" "Step 10" "abort-and-rollback.md" "only when Step 10 runs|only if Step 10 runs"
     pin -G "^## Step 10: Abort and Rollback" "$abort"
     pin "{rollback-origin-ref}" "$state"
     pin "{rollback-origin-oid}" "$state"
     pin "git ls-remote --heads origin \"{rollback-origin-ref}\"" "$state"
     pin "git ls-remote --heads origin \"{rollback-origin-ref}\"" "$abort"
-    pin "continue only when it returns no matching ref" "$state"
-    pin "Neither auto mode nor \`--authorize-history-rewrite\` may bypass this fresh-mode remote-absence requirement" "$state"
-    pin "never force-push, delete, or recreate the remote ref during automatic rollback" "$abort"
+    assert_concepts "$state" "Mode-Specific Rollback Baseline" "neither auto mode nor \`--authorize-history-rewrite\`|neither \`--authorize-history-rewrite\` nor auto mode" "bypass" "remote-absence"
+    assert_concepts "$abort" "Confirm Rollback" "read-only" "never force-push|do not force-push" "delete" "recreate the remote ref" "automatic rollback"
     pin "Remote state: {unchanged at captured OID/absence | diverged" "$abort"
     pin "Remote restoration is claimed only when the read-only comparison reports \`unchanged\`" "$abort"
     pin_absent "Your work has been restored to the pre-skill branch state." "$abort"
@@ -996,13 +984,12 @@ file_mode() {
   create="skills/pr:create/SKILL.md"
   state="skills/pr:create/references/state-and-rollback.md"
 
-  assert_required_text "$create" "include all uncommitted changes by selecting **Commit and include**"
+  assert_concepts "$create" "Parse Arguments" "all uncommitted changes|every uncommitted change" "Commit and include" "existing remote"
   assert_required_text "$create" "\`--manual\` -> set \`AUTO_MODE=false\`"
-  assert_required_text "$create" "Auto mode authorizes the nested unstacked rewrite but does not synthesize the separate stack-wide authorization capability"
+  assert_concepts "$create" "Parse Arguments" "auto mode authorizes" "unstacked rewrite" "does not synthesize|never synthesizes" "stack-wide authorization"
   assert_required_text "$create" "Step 5 uncommitted-work decision when \`AUTO_MODE=false\`"
-  assert_required_text "$state" "If uncommitted changes are present and \`AUTO_MODE=true\`, do not prompt."
-  assert_required_text "$state" "Select **Commit and include** and execute that path below."
-  assert_required_text "$state" "If uncommitted changes are present and \`AUTO_MODE=false\`"
+  assert_concepts "$state" "Decide Uncommitted Changes" "AUTO_MODE=true" "do not prompt|never prompt" "Commit and include" "REMOTE_APPEND_MODE"
+  assert_concepts "$state" "Decide Uncommitted Changes" "AUTO_MODE=false" "not** silently stash|never silently stash|not silently stash" "then ask|and ask"
 
 }
 
@@ -1014,17 +1001,16 @@ file_mode() {
   confirmation="skills/pr:create/references/confirmation-and-creation.md"
 
   assert_required_text "$create" "MISSING REQUIREMENT: generated PR title/body unavailable; placeholder publication is forbidden"
-  assert_required_text "$create" "Never create a Pull Request containing placeholder fallback text."
+  assert_concepts "$create" "7.3 Handle Skill Failure" "never create a Pull Request|do not create a Pull Request" "placeholder"
   assert_required_text "$create" "Every other \`MISSING REQUIREMENT:\` marker is blocking"
-  assert_required_text "$create" "any future requirement the generator marks as missing"
+  assert_concepts "$create" "Capture the Title and Description" "MISSING REQUIREMENT:" "not** proceed|never proceed|not proceed" "every other" "blocking" "any future requirement"
   assert_absent_text "$create" "**Fallback description**"
   assert_absent_text "$create" "**Fallback title**"
 
   assert_required_text "$branch" "Do not ask for initials"
   assert_required_text "$branch" "feature/{issue-id-lowercase}-{sanitized-title}"
   assert_required_text "$branch" "If \`AUTO_MODE=true\`, select the first non-empty candidate"
-  assert_required_text "$branch" "report a hard blocker without prompting"
-  assert_required_text "$branch" "If \`AUTO_MODE=false\`, ask the user to choose from the generated candidates or provide a branch name"
+  assert_concepts "$branch" "File-based naming" "AUTO_MODE=true" "first non-empty candidate" "hard blocker without prompting|hard blocker and do not prompt" "AUTO_MODE=false" "ask the user to choose"
   assert_required_text "$branch" "env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never"
   assert_required_text "$branch" '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/shell-helpers.sh" || exit 1'
   assert_required_text "$branch" 'NONINTERACTIVE_GIT_SSH_COMMAND="$(noninteractive_git_ssh_command)" || exit 1'
@@ -1034,8 +1020,8 @@ file_mode() {
   assert_required_text "$confirmation" "env GH_PROMPT_DISABLED=1 gh pr list"
   assert_required_text "$confirmation" "env GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never"
   assert_required_text "$confirmation" "shell tool's bounded timeout"
-  assert_required_text "$confirmation" "If the push command exits non-zero, its remote outcome is ambiguous"
-  assert_required_text "$confirmation" "never continue to \`gh pr create\` after a non-zero push status"
+  assert_concepts "$confirmation" "Fresh remote publication" "push" "exits non-zero|fails" "outcome is ambiguous" "Step 10" "without modifying it|never modify it"
+  assert_concepts "$confirmation" "Fresh remote publication" "never claim the description was saved" "never suggest blindly repeating" "never continue to \`gh pr create\`|do not continue to \`gh pr create\`" "non-zero"
   assert_absent_text "$confirmation" "The generated description is saved."
 
 }
@@ -1108,7 +1094,7 @@ EOF
   state_guidance="$BATS_TEST_DIRNAME/../skills/pr:create/references/state-and-rollback.md"
   repo="$BATS_TEST_TMPDIR/repo"
   grep -qF 'git diff --name-only "{base-ref}"...HEAD' "$branch_guidance"
-  grep -qF "stop without deleting any ref" "$state_guidance"
+  assert_concepts "$state_guidance" "Mode-Specific Rollback Baseline" "branch creation returns non-zero|branch creation fails" "without deleting any ref|do not delete any ref" "no ownership proof"
   grep -qF "{feature-branch}-recreate-backup-{recreate-input-tip}" "$state_guidance"
   ! grep -qF "If branch creation fails, inspect whether Git created the ref" "$state_guidance" || false
 
@@ -1149,7 +1135,7 @@ EOF
     pin "When \`REBASE_FIRST=true\`" "$create"
     pin "apply the protected/workbench/production branch guard" "$create"
     pin "Before classifying \`{entry-branch}\` as a feature" "$branch"
-    pin "Do not publish a Pull Request from a production branch" "$branch"
+    assert_concepts "$branch" "Already on a feature branch" "protected" "stop" "do not publish|never publish" "production branch" "development workbench"
   '
   [ "$status" -eq 0 ]
 }
@@ -1168,14 +1154,14 @@ EOF
     step_one_line=$(grep -n "^## Step 1: Pre-Validation$" "$create" | cut -d: -f1)
     [ "$helper_line" -lt "$step_one_line" ]
     pin "python3 \"\${CLAUDE_PLUGIN_ROOT}/skills/pr:create/scripts/pr-create-preflight.py\"" "$create"
-    pin "parse it as JSON and never \`eval\` or source it" "$create"
-    pin "rerun the helper with the same flags plus \`--feature-branch \"{validated-candidate}\"\`" "$create"
+    assert_concepts "$create" "Preflight Helper" "read-only" "JSON" "never \`eval\`|do not \`eval\`" "source"
+    assert_concepts "$create" "Preflight Helper" "feature_branch_required" "ref trust boundary" "rerun the helper" "same flags" "--feature-branch"
     pin "starting at \"If they differ, freeze the one effective push endpoint\"" "$create"
     pin "If they differ, freeze the one effective push endpoint" "$branch"
-    pin "Use the matching step reference for error and recovery guidance." "$create"
-    pin "rerun the helper to capture the rebased entry state" "$create"
-    pin "apply any protected, workbench, or production branch named in repository instructions" "$create"
-    pin "scripts/pr-create-preflight.py\` performs the repository and change detection checks" "$prevalidation"
+    assert_concepts "$create" "Preflight Helper" "blocked" "stop and report" "matching step reference" "recovery guidance"
+    assert_concepts "$create" "rebase-first" "REBASE_FIRST=true" "rerun the helper" "rebased entry state" "do not reuse|never reuse" "hard blocker"
+    assert_concepts "$create" "Preflight Helper" "protected-branch guard" "trackbed.baseBranch" "before continuing" "repository instructions" "{feature-branch}"
+    assert_concepts "$prevalidation" "^Pre-Validation Checks" "scripts/pr-create-preflight.py" "repository" "change detection check" "first failure" "blocked"
     pin "scripts/pr-create-preflight.py\` performs entry capture" "$branch"
     pin_absent ".git/rebase-merge" "$prevalidation" || exit 1
     pin_absent ".git/MERGE_HEAD" "$prevalidation" || exit 1
@@ -1195,7 +1181,7 @@ EOF
     publication="skills/pr:create/references/confirmation-and-creation.md"
 
     pin_absent "STACK_RESOLVED=\$(" "$create" || exit 1
-    pin "The helper resolves stack membership for the current feature branch" "$create"
+    assert_concepts "$create" "Reject Stacked Branches" "resolves stack membership" "current feature branch" "scripts/resolve-stack-membership.sh" "before state preservation" "unresolved" "block"
 
     skip_line=$(grep -nF "skip this initial resolution" "$recreate" | cut -d: -f1)
     initial_line=$(grep -nF "recreate.sh\" stack" "$recreate" | head -1 | cut -d: -f1)
@@ -1205,7 +1191,7 @@ EOF
     [ "$skip_line" -lt "$initial_line" ]
     [ "$latest_line" -lt "$drift_line" ]
     [ "$drift_line" -lt "$reset_line" ]
-    pin "stop before the reset, even in auto mode or when \`--authorize-history-rewrite\` was passed" "$recreate"
+    assert_concepts "$recreate" "Conductor workspaces" "REQUIRE_UNSTACKED=true" "stop before the reset|stop before resetting" "even in auto mode" "--authorize-history-rewrite"
 
     pin_absent "LATEST_STACK_RESOLVED" "$publication" || exit 1
     pin_absent "STACK_REVALIDATION_FAILED" "$publication" || exit 1
@@ -1245,23 +1231,23 @@ EOF
     section=$(awk "/^### 6.0 Keep Well-Formed Commits\$/{found=1; next} found && /^### /{exit} found" "$create")
     pin -- "- \`FRESH_REMOTE_MODE=true\`." <<<"$section"
     pin "\`{uncommitted-disposition}\` is \`none\` or \`excluded-and-stashed\`" <<<"$section"
-    pin "did not include the literal \`--require-generated-description\` flag" <<<"$section"
+    assert_concepts "$create" "Keep Well-Formed Commits" "did not include|does not include|without" "--require-generated-description" "trackbed:code:plan-to-pr" "always pass"
     pin "none carries a flag (\`merge\`, \`autosquash\`, \`placeholder\`, or \`ai-attribution\`)" <<<"$section"
     pin "\${CLAUDE_PLUGIN_ROOT}/shared/git/references/commit-conventions.md" <<<"$section"
-    pin "If the rule selects \`auto\`, bind \`{branch-roles-report}\` to \`\${CLAUDE_PLUGIN_ROOT}/scripts/resolve-branch-roles.sh\` and pass it as the first Bash argument." <<<"$section"
-    pin "\"Fix lint\", \"Address review feedback\", or \"Fix typo\"" <<<"$section"
+    assert_concepts "$create" "Keep Well-Formed Commits" "selects \`auto\`" "scripts/resolve-branch-roles.sh" "first Bash argument"
+    assert_concepts "$create" "Keep Well-Formed Commits" "none only fixes|none merely fixes" "earlier commit" "for example|such as"
     pin "History: kept {N} existing commits; no rewrite" <<<"$section"
     pin "**Keep existing commits (recommended)**" "$create"
     pin "When Step 6.0 qualified:" "$create"
     pin "label: \"Keep existing commits (recommended)\"" "$create"
     pin "label: \"Narrative\"" "$create"
     pin "Otherwise:" "$create"
-    pin "keep unpublished fresh-branch commits that pass Step 6.0" "$create"
+    assert_concepts "$create" "Parse Arguments" "keep" "unpublished" "fresh-branch" "pass Step 6.0" "otherwise" "Narrative"
     grep -qF "trackbed:pr:create --base {base-branch} --require-generated-description" \
       "skills/code:plan-to-pr/references/shipping-contract.md"
     grep -qF "trackbed:pr:create --linear-issue {issue-id} --require-generated-description" \
       "skills/linear:issue-to-pr/references/shipping-contract.md"
-    pin "keeps unpublished commits that already follow the repository'\''s commit conventions" docs/shipping.md
+    assert_concepts docs/shipping.md "Commit History" "direct invocation" "keeps unpublished commits" "commit conventions" "instead of rewriting|without rewriting" "always get the narrative rewrite"
   '
 
   [ "$status" -eq 0 ]
@@ -1281,7 +1267,7 @@ block = section.split("```bash", 1)[1].split("```", 1)[0]
 pathlib.Path(sys.argv[2]).write_text(block)
 PY
   ! grep -qF "resolve-base.sh" "$block" || false
-  grep -qF "Otherwise, resolve the base/target branch with the shared plugin script." "$guidance"
+  assert_concepts "$guidance" "Base Branch Resolution" "shared plugin script" "BASE_BRANCH_OVERRIDE" "trackbed.baseBranch" "BASE_COMMIT_OVERRIDE" "strict mode"
   init_test_git_repo "$repo"
   cd "$repo"
   pinned=$(git rev-parse HEAD)

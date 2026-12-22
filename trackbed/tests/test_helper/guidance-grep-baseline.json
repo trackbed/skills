@@ -33,7 +33,7 @@
   "linear-issue-to-pr-guidance.bats": 1,
   "linear-next-guidance.bats": 5,
   "module-design-guidance.bats": 116,
-  "pr-create-guidance.bats": 8,
+  "pr-create-guidance.bats": 6,
   "pr-generate-description-guidance.bats": 11,
   "pr-shape-up-guidance.bats": 68,
   "pr-triage-risk-guidance.bats": 61,

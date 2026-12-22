@@ -44,7 +44,7 @@
   "linear-review-pr-guidance.bats": 20,
   "linear-stalled-work-guidance.bats": 46,
   "module-design-guidance.bats": 52,
-  "pr-create-guidance.bats": 97,
+  "pr-create-guidance.bats": 15,
   "pr-generate-description-guidance.bats": 100,
   "pr-resolve-review-guidance.bats": 1,
   "pr-shape-up-guidance.bats": 108,
