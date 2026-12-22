@@ -13,7 +13,7 @@ from unittest import mock
 LIB = Path(__file__).resolve().parents[2] / "scripts" / "lib"
 sys.path.insert(0, str(LIB))
 import review_process  # noqa: E402
-from review_process import noninteractive_environment, run_bounded  # noqa: E402
+from review_process import configured_ssh_command, noninteractive_environment, run_bounded  # noqa: E402
 
 
 class ReviewProcessTests(unittest.TestCase):
@@ -183,6 +183,26 @@ class ReviewProcessTests(unittest.TestCase):
                         timeout=5,
                     )
                     self.assertEqual(result.stdout, f"{expected} -oBatchMode=yes\n", result.stderr)
+
+    def test_ssh_setting_is_read_once_per_directory_and_environment(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as other:
+            reads = []
+
+            def git(argv, **options):
+                reads.append(options["cwd"])
+                if len(reads) == 1:
+                    raise subprocess.TimeoutExpired(argv, 10)
+                return subprocess.CompletedProcess(argv, 0, "config-ssh\n", "")
+
+            environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            with mock.patch.dict(os.environ, environment, clear=True), mock.patch("subprocess.run", side_effect=git):
+                self.assertEqual(configured_ssh_command(directory), "", "a failed read is not remembered")
+                self.assertEqual([configured_ssh_command(directory) for _ in range(3)], ["config-ssh"] * 3)
+                self.assertEqual(len(reads), 2)
+                configured_ssh_command(other)
+                with mock.patch.dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull):
+                    configured_ssh_command(directory)
+                self.assertEqual(len(reads), 4)
 
     def test_native_launch_error(self):
         with self.assertRaises(FileNotFoundError):
