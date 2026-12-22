@@ -262,6 +262,77 @@ def check_review_gate_order(path: pathlib.Path) -> None:
     _ordered_regex_anchors(section, anchors, "ordered gate invocations")
 
 
+def _section_body(text: str, heading_pattern: str) -> str:
+    """Return a section of any level with its subsections. An empty pattern selects the whole document."""
+    if not heading_pattern:
+        return text
+    body: list[str] = []
+    level = 0
+    fenced = False
+    for line in text.splitlines():
+        fenced ^= line.lstrip().startswith("```")
+        heading = None if fenced else re.match(r"(#{1,6})\s+(.*)", line)
+        if heading and level and len(heading[1]) <= level:
+            break
+        if level:
+            body.append(line)
+        elif heading and re.search(heading_pattern, heading[2], re.IGNORECASE):
+            level = len(heading[1])
+    if not level:
+        raise ContractFailure(f"missing section matching /{heading_pattern}/")
+    return "\n".join(body)
+
+
+def _statements(section: str) -> list[str]:
+    """Split a section into paragraphs, list items, and table rows, joining wrapped lines."""
+    statements: list[str] = []
+    joinable = False
+    for line in section.splitlines():
+        starts_statement = re.match(r"\s*(?:[-*+]|\d+\.|\|)\s", line) is not None
+        if line.strip() and joinable and not starts_statement:
+            statements[-1] += " " + line.strip()
+        elif line.strip():
+            statements.append(line.strip())
+        joinable = bool(line.strip())
+    return statements
+
+
+def _bounded(word: str) -> str:
+    """Match a literal token without extending it into a longer word."""
+    before = r"(?<!\w)" if word[:1].isalnum() else ""
+    after = r"(?!\w)" if word[-1:].isalnum() else ""
+    return before + re.escape(word) + after
+
+
+def _concept_pattern(concept: str) -> str:
+    """Match any `|` alternative of a concept. Plain words also match their common inflections."""
+    alternatives = []
+    for alternative in concept.split("|"):
+        words = []
+        for word in alternative.split():
+            stem = re.sub(r"(?:ing|ed|es|e|s|y)$", "", word) if word.isalpha() and len(word) >= 5 else ""
+            words.append(rf"(?<!\w){re.escape(stem)}\w{{0,4}}(?!\w)" if len(stem) >= 4 else _bounded(word))
+        alternatives.append(r"\s+".join(words))
+    return "|".join(alternatives)
+
+
+def check_concepts(path: pathlib.Path, heading_pattern: str, concepts: list[str]) -> None:
+    """Require one statement of the section to name every concept, in any order."""
+    statements = _statements(_section_body(path.read_text(encoding="utf-8"), heading_pattern))
+    fewest_missing = concepts
+    for statement in statements:
+        missing = [item for item in concepts if not re.search(_concept_pattern(item), statement, re.IGNORECASE)]
+        if not missing:
+            return
+        if len(missing) < len(fewest_missing):
+            fewest_missing = missing
+    where = f"section /{heading_pattern}/ of {path}" if heading_pattern else str(path)
+    raise ContractFailure(
+        f"no single statement in {where} names all of: {', '.join(concepts)}. "
+        f"The closest one is missing: {', '.join(fewest_missing)}"
+    )
+
+
 Check = Callable[[pathlib.Path], None]
 
 CHECKS: dict[str, Check] = {
@@ -273,11 +344,22 @@ CHECKS: dict[str, Check] = {
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("check", choices=sorted(CHECKS))
+    parser.add_argument("check", choices=sorted([*CHECKS, "concepts"]))
     parser.add_argument("path", type=pathlib.Path)
-    args = parser.parse_args()
+    parser.add_argument("section", nargs="?", help="heading regex for `concepts`; empty selects the whole document")
+    parser.add_argument("concepts", nargs="*", help="concepts one statement must name, with `|` alternatives")
+    # A concept can look like an option, such as `--force-with-lease`.
+    arguments = sys.argv[1:]
+    if arguments[:1] == ["concepts"]:
+        arguments.insert(1, "--")
+    args = parser.parse_args(arguments)
+    if (args.check == "concepts") != bool(args.concepts):
+        parser.error("`concepts` needs a section and at least one concept; other checks take only a path")
     try:
-        CHECKS[args.check](args.path)
+        if args.check == "concepts":
+            check_concepts(args.path, args.section, args.concepts)
+        else:
+            CHECKS[args.check](args.path)
     except (ContractFailure, OSError, UnicodeError) as error:
         print(f"contract check failed: {error}", file=sys.stderr)
         return 1

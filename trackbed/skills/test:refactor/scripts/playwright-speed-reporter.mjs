@@ -12,11 +12,24 @@
 // Marek Kirejczyk. Full notice: ../references/marekkirejczyk-skills-LICENSE.
 import { relative } from "node:path";
 
+/**
+ * The parts of Playwright's reporter types that this file reads. The project under test supplies
+ * Playwright, so its types cannot be imported here.
+ *
+ * @typedef {{ rootDir: string }} FullConfig
+ * @typedef {{ location: { file: string }, titlePath(): string[] }} TestCase
+ * @typedef {{ status: string, duration: number }} TestResult
+ */
+
 export default class PlaywrightSpeedReporter {
+  rootDir = "";
+
+  /** @param {FullConfig} config */
   onBegin(config) {
     this.rootDir = config.rootDir;
   }
 
+  /** @param {TestCase} test @param {TestResult} result */
   onTestEnd(test, result) {
     if (result.status === "skipped") return;
     const file = relative(this.rootDir, test.location.file);

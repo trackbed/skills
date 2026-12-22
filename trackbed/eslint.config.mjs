@@ -30,6 +30,7 @@ export default defineConfig(
     // Type-aware rules need each file in a TypeScript project, so they apply
     // to exactly the files jsconfig.json type-checks.
     files: jsconfig.include,
+    ignores: jsconfig.exclude.flatMap((path) => [path, `${path}/**`]),
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {

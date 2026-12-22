@@ -6,7 +6,8 @@ import math
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+
+from json_values import JsonObject
 
 _DELIMITER = re.compile(r"[\s\ufeff]*---[\s\ufeff]*")
 _YAML_BOOLEAN_VALUES = {"true", "false"}
@@ -60,7 +61,7 @@ def frontmatter_block(text: str) -> str | None:
     return None
 
 
-def read_bounded_frontmatter(path: Path) -> dict[str, Any]:
+def read_bounded_frontmatter(path: Path) -> JsonObject:
     """Read just the installed frontmatter, with bounded lines and line length."""
     lines: list[str] = []
     with path.open("rb") as stream:
@@ -79,7 +80,7 @@ def read_bounded_frontmatter(path: Path) -> dict[str, Any]:
     raise ValueError("unterminated frontmatter")
 
 
-def frontmatter_values(text: str, *, strict: bool = False) -> dict[str, Any]:
+def frontmatter_values(text: str, *, strict: bool = False) -> JsonObject:
     """Decode every top-level field into the JSON value YAML gives it.
 
     Plain scalars follow the Codex converter's legacy rules: only `true`,
@@ -107,7 +108,7 @@ class _InvalidFlowCollection(ValueError):
     pass
 
 
-def _decoded_value(value: str | list[str], *, legacy_string_flow: bool) -> Any:
+def _decoded_value(value: str | list[str], *, legacy_string_flow: bool) -> object:
     if isinstance(value, _BlockScalar):
         return str(value)
     if isinstance(value, list):
@@ -115,7 +116,7 @@ def _decoded_value(value: str | list[str], *, legacy_string_flow: bool) -> Any:
     return _decoded_plain_or_quoted(value, legacy_string_flow=legacy_string_flow)
 
 
-def _decoded_sequence_item(item: str) -> Any:
+def _decoded_sequence_item(item: str) -> object:
     if isinstance(item, _BlockScalar):
         return str(item)
     if item == "{":
@@ -123,7 +124,7 @@ def _decoded_sequence_item(item: str) -> Any:
     return _decoded_plain_or_quoted(item, legacy_string_flow=False)
 
 
-def _decoded_plain_or_quoted(value: str, *, legacy_string_flow: bool) -> Any:
+def _decoded_plain_or_quoted(value: str, *, legacy_string_flow: bool) -> object:
     normalized = value.strip()
     if normalized.startswith(('"', "'")):
         decoded = _decode_yaml_quoted_string(_folded_quoted_scalar(normalized))
@@ -163,14 +164,14 @@ def _folded_quoted_scalar(value: str) -> str:
     return folded + "\n" * pending_breaks
 
 
-def _decoded_flow_collection(value: str) -> Any:
+def _decoded_flow_collection(value: str) -> object:
     opener, closer = value[0], "]" if value[0] == "[" else "}"
     if not value.endswith(closer):
         raise _InvalidFlowCollection(value)
     items = _split_flow_items(value[1:-1])
     if opener == "[":
         return [_decoded_flow_item(item) for item in items]
-    mapping: dict[str, Any] = {}
+    mapping: JsonObject = {}
     for item in items:
         key, _, entry = _split_flow_pair(item)
         mapping[str(_decoded_flow_item(key))] = _decoded_flow_item(entry)
@@ -239,7 +240,7 @@ def _split_flow_pair(item: str) -> tuple[str, str, str]:
     return match.group(1).strip(), ":", (match.group(2) or "").strip()
 
 
-def _decoded_flow_item(item: str) -> Any:
+def _decoded_flow_item(item: str) -> object:
     normalized = item.strip()
     if normalized.startswith("*"):
         raise _InvalidFlowCollection(normalized)
@@ -312,6 +313,12 @@ def _block_scalar(lines: list[str], header: str, parent_indent: int) -> str:
 
 
 def _raw_frontmatter_values(text: str, *, strict: bool) -> dict[str, str | list[str]]:
+    """Split the frontmatter into each field's undecoded scalar, or its list of sequence items.
+
+    Quoted values keep their quotes. Block scalars come back resolved, as `_BlockScalar`, so the decoder leaves
+    them alone. A mapping inside a sequence is reduced to `"{"`. A duplicate field raises ValueError. A line that
+    is no field is skipped, or raises when `strict`, which also drops comments after plain values.
+    """
     block = frontmatter_block(text)
     if block is None:
         return {}

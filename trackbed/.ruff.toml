@@ -8,4 +8,7 @@ select = ["E", "W", "F", "I", "UP", "B"]
 # Keep this ratchet scoped to the maintained scripts/test surface.
 "../.agents/skills/trackbed:skill:audit-sources/scripts/normalize.py" = ["UP045"]
 "hooks/lib/command_safety/*.py" = ["UP045"]
-"skills/*/scripts/*.py" = ["E", "W", "I", "UP", "B"]
+# Installed skill scripts run on the user's Python 3.9+. `datetime.UTC` needs 3.11 and `zip(strict=)` needs 3.10.
+"skills/*/scripts/*.py" = ["B905", "UP017"]
+# The session-search extractors also support Python 3.8, which evaluates aliases such as `Dict[...]` at runtime.
+"skills/session:automate-repeats/scripts/*.py" = ["UP006", "UP035", "UP045"]

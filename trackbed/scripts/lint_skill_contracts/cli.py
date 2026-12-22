@@ -30,6 +30,11 @@ def add_arguments(parser: argparse.ArgumentParser, defaults: argparse.Namespace)
             "repository-wide check and burndown warning. Used by the skill-edit hook."
         ),
     )
+    parser.add_argument(
+        "--all-warnings",
+        action="store_true",
+        help="List every warning, not only those that are new or worse than the reviewed snapshot.",
+    )
     return parser
 
 
@@ -43,20 +48,26 @@ def parse_cli() -> argparse.Namespace:
     return add_arguments(parser, defaults).parse_args()
 
 
-def report_comparison(root: Path, result: CheckResult) -> list[str]:
+def selected_warnings(root: Path, result: CheckResult, *, show_all: bool) -> list[str]:
+    """Print how the warnings compare with the reviewed snapshot and return the ones to list.
+
+    Normally those are the regressions. Without a usable snapshot nothing can be called unchanged, so all are listed.
+    """
     warnings = result.warnings + result.overflow
-    if result.failures:
-        # A failed check may have skipped inputs. Their warnings are not necessarily resolved.
-        print("Warning comparison unavailable: lint failures may have left checks incomplete.")
-        return warnings
     try:
         comparison = compare_contract_warnings(root, warnings)
     except (OSError, ValueError) as error:
         print(f"Warning comparison unavailable: {error}")
         return warnings
-    for line in comparison:
-        print(line)
-    return result.warnings
+    if result.failures:
+        # A failed check may have skipped inputs, so a missing warning is not necessarily resolved.
+        comparison.counts.pop("resolved")
+    print(comparison.summary())
+    if show_all:
+        return warnings
+    if len(comparison.regressions) < len(warnings):
+        print(f"Run with --all-warnings to list all {len(warnings)}.")
+    return comparison.regressions
 
 
 def main() -> int:
@@ -68,7 +79,7 @@ def main() -> int:
         warnings = result.warnings
     else:
         result = run(root, registry)
-        warnings = report_comparison(root, result)
+        warnings = selected_warnings(root, result, show_all=args.all_warnings)
     if warnings:
         print("skill contract lint warnings:")
         for warning in warnings:

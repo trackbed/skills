@@ -1,4 +1,10 @@
 # shellcheck shell=sh
+#
+# Hash the files that a publication covers, with whichever SHA-256 command is
+# installed. Only reads the hashed files.
+#
+# Sourced by ../siw-issue-reservation.sh, whose header holds the locking and
+# recovery contract. Tests: trackbed/tests/siw-issue-reservation.bats
 
 hash_pair_delimiter=$(printf '\t')
 

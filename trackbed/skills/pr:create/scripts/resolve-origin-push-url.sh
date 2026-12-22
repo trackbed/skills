@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+#
+# Print the one URL that a push to origin uses, as ORIGIN_PUSH_URL=<quoted URL>.
+#
+# Read-only. Exits 1 when origin has several push URLs, an unsupported transport,
+# credentials inside the URL, or remote-helper syntax, so a caller never pushes
+# to, or prints, a destination it did not check.
+# Tests: trackbed/tests/pr-create-guidance.bats
 
 set -euo pipefail
 

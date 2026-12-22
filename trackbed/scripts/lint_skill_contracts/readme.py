@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePath
-from typing import Any, cast
+from typing import Generic, TypeVar, cast
 
 from .frontmatter import (
     expected_invocation,
@@ -22,7 +22,7 @@ from .markdown import (
 from .naming import PLUGIN_NAMESPACE, qualified_name
 from .readme_summaries import apply_readme_summaries, readme_summaries_configured
 from .registry_types import Registry
-from .schema import load_contract_schema, skill_frontmatter_field_by_loader_property
+from .schema import ContractSchema, load_contract_schema, skill_frontmatter_field_by_loader_property
 from .strings import is_empty_value, shorten
 
 FrontmatterEntries = Mapping[str, object]
@@ -53,10 +53,13 @@ class HookReference:
     path: str = ""
 
 
+ReferenceT = TypeVar("ReferenceT", bound="SkillReference | AgentReference | HookReference")
+
+
 def skill_reference_from_frontmatter(
     name: str,
     frontmatter: Mapping[str, object],
-    schema: dict[str, Any] | None = None,
+    schema: ContractSchema | None = None,
 ) -> SkillReference:
     user_invocable_field = skill_frontmatter_field_by_loader_property(
         "userInvocable",
@@ -93,6 +96,7 @@ def generated_readme_block_bounds(
     failures: list[str],
     label: str = "readme skill sync",
 ) -> tuple[int, int] | None:
+    """Return the block's half-open line range, from the configured markers or else the section headings."""
     lines = readme.splitlines()
     start_marker = config.get("start_marker")
     end_marker = config.get("end_marker")
@@ -190,6 +194,7 @@ def reference_frontmatter(
     failures: list[str],
     manifest: FrontmatterEntries | None,
 ) -> Mapping[str, object] | None:
+    """Read from the manifest when one is given, otherwise from the source file."""
     relative = rel(path, root)
     if manifest is not None:
         entry = manifest.get(rel(path, root / "trackbed"))
@@ -209,7 +214,7 @@ def load_skill_references(
     root: Path,
     skills_relative: str | PurePath,
     failures: list[str],
-    schema: dict[str, Any] | None = None,
+    schema: ContractSchema | None = None,
     *,
     manifest: FrontmatterEntries | None = None,
 ) -> dict[str, SkillReference]:
@@ -306,6 +311,11 @@ def load_hook_references(
     config: Mapping[str, object],
     failures: list[str],
 ) -> dict[str, HookReference]:
+    """Return one reference per hook script in the manifest, joining the events it is registered for.
+
+    Descriptions come from the registry config because hooks.json has none. A command that names no plugin script
+    and a hook without a description are reported and left out.
+    """
     hooks_relative = sync_relative_path(config.get("hooks_json", "trackbed/hooks/hooks.json"))
     hooks_path = resolve(root, hooks_relative)
     if not hooks_path.exists():
@@ -392,7 +402,7 @@ def load_hook_references(
 
 
 @dataclass(frozen=True)
-class ComponentSync:
+class ComponentSync(Generic[ReferenceT]):
     """The README rows for one component kind, resolved from its registry config, and the source they mirror.
 
     `columns` maps each README column to the reference attribute it shows and its
@@ -406,10 +416,10 @@ class ComponentSync:
     readme_relative: object
     source_relative: object
     kind: str
-    loader: Callable[[list[str]], dict[str, Any]]
+    loader: Callable[[list[str]], dict[str, ReferenceT]]
     name_from_cell: Callable[[str], str | None]
     columns: dict[str, tuple[str, int]]
-    row_renderer: Callable[[Any], str]
+    row_renderer: Callable[[ReferenceT], str]
     table_header: tuple[str, ...] = ()
     source_label: str = "source metadata"
     source_file: str | None = None
@@ -429,6 +439,7 @@ class ComponentSync:
         self._check_row_values(documented, references, failures)
 
     def render(self, readme: str, failures: list[str]) -> str | None:
+        """Return the README with this kind's rows regenerated, or None when the source or the row set is invalid."""
         references = self.loader(failures)
         if self.table_header:
             if failures:
@@ -459,7 +470,7 @@ class ComponentSync:
     def _check_missing_rows(
         self,
         documented: dict[str, tuple[int, list[str]]],
-        references: dict[str, Any],
+        references: Mapping[str, object],
         failures: list[str],
     ) -> None:
         for name in sorted(references):
@@ -471,7 +482,7 @@ class ComponentSync:
     def _check_extra_rows(
         self,
         documented: dict[str, tuple[int, list[str]]],
-        references: dict[str, Any],
+        references: Mapping[str, object],
         failures: list[str],
     ) -> None:
         for name, (line_no, _cells) in documented.items():
@@ -486,7 +497,7 @@ class ComponentSync:
     def _check_row_values(
         self,
         documented: dict[str, tuple[int, list[str]]],
-        references: dict[str, Any],
+        references: Mapping[str, object],
         failures: list[str],
     ) -> None:
         max_column = max(column for _attribute, column in self.columns.values())
@@ -540,13 +551,13 @@ def skill_source_directory(config: Mapping[str, object]) -> object:
 def skill_component_sync(
     root: Path,
     config: Mapping[str, object],
-    schema: dict[str, Any] | None,
+    schema: ContractSchema | None,
     manifest: FrontmatterEntries | None = None,
-) -> ComponentSync:
+) -> ComponentSync[SkillReference]:
     label = "readme skill sync"
     skills_relative = skill_source_directory(config)
 
-    def load(failures: list[str]) -> dict[str, Any]:
+    def load(failures: list[str]) -> dict[str, SkillReference]:
         references = load_skill_references(
             root, sync_relative_path(skills_relative), failures, schema, manifest=manifest
         )
@@ -579,11 +590,11 @@ def skill_component_sync(
 
 def agent_component_sync(
     root: Path, config: Mapping[str, object], manifest: FrontmatterEntries | None = None
-) -> ComponentSync:
+) -> ComponentSync[AgentReference]:
     label = "readme agent sync"
     agents_relative = config.get("agents_dir", "trackbed/agents")
 
-    def load(failures: list[str]) -> dict[str, Any]:
+    def load(failures: list[str]) -> dict[str, AgentReference]:
         references = load_agent_references(root, sync_relative_path(agents_relative), failures, manifest=manifest)
         return apply_readme_summaries(label, "agent", references, config, failures)
 
@@ -602,7 +613,7 @@ def agent_component_sync(
     )
 
 
-def hook_component_sync(root: Path, config: Mapping[str, object]) -> ComponentSync:
+def hook_component_sync(root: Path, config: Mapping[str, object]) -> ComponentSync[HookReference]:
     return ComponentSync(
         label="readme hook sync",
         config=config,
@@ -624,10 +635,10 @@ def hook_component_sync(root: Path, config: Mapping[str, object]) -> ComponentSy
 def component_syncs(
     root: Path,
     registry: Registry,
-    schema: dict[str, Any] | None,
+    schema: ContractSchema | None,
     manifest: FrontmatterEntries | None = None,
-) -> list[ComponentSync]:
-    syncs: list[ComponentSync] = []
+) -> list[ComponentSync[SkillReference] | ComponentSync[AgentReference] | ComponentSync[HookReference]]:
+    syncs: list[ComponentSync[SkillReference] | ComponentSync[AgentReference] | ComponentSync[HookReference]] = []
     skill_config = registry.get("readme_skill_sync")
     if skill_config:
         syncs.append(skill_component_sync(root, component_sync_config(skill_config), schema, manifest))
@@ -640,12 +651,13 @@ def component_syncs(
     return syncs
 
 
-def check_readme_skill_sync(
+def check_component_syncs(
     root: Path,
     registry: Registry,
-    schema: dict[str, Any],
+    schema: ContractSchema,
     failures: list[str],
 ) -> None:
+    """Compare the README's skill, agent, and hook rows with their sources, skipping kinds the registry omits."""
     for sync in component_syncs(root, registry, schema):
         sync.check(failures)
 

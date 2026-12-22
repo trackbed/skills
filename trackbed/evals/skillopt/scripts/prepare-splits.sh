@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+#
+# Check that the skill-review eval splits are complete and well formed.
+#
+# Read-only: it validates the split files and never generates them.
+# Tests: trackbed/tests/skillopt-adapter.bats
+
 set -euo pipefail
 
 usage() {

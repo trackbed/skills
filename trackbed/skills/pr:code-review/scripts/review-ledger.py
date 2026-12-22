@@ -2,12 +2,12 @@
 """Store one review run. Node validates each command before sending its changes."""
 
 import base64
-from contextlib import closing
 import json
 import os
-from pathlib import Path
 import sqlite3
 import sys
+from contextlib import closing
+from pathlib import Path
 
 DATABASE = "ledger.sqlite3"
 

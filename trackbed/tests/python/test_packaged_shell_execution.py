@@ -86,7 +86,9 @@ class PackagedShellExecutionTests(unittest.TestCase):
 
     def test_convention_capture_preserves_spaced_paths_and_html_filter(self):
         text = (PLUGIN / "skills/pr:convention-review/SKILL.md").read_text()
-        function = re.search(r"capture_untracked_scope\(\) \{.*?\n\}", text, re.S).group()
+        match = re.search(r"capture_untracked_scope\(\) \{.*?\n\}", text, re.S)
+        assert match is not None
+        function = match.group()
         for shell in SHELLS:
             with self.subTest(shell=shell), tempfile.TemporaryDirectory() as tmp:
                 subprocess.run(["git", "init", "-q", tmp], check=True)

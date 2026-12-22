@@ -13,7 +13,7 @@ from unittest import mock
 LIB = Path(__file__).resolve().parents[2] / "scripts" / "lib"
 sys.path.insert(0, str(LIB))
 import review_process  # noqa: E402
-from review_process import noninteractive_environment, run_bounded  # noqa: E402
+from review_process import configured_ssh_command, noninteractive_environment, run_bounded  # noqa: E402
 
 
 class ReviewProcessTests(unittest.TestCase):
@@ -33,8 +33,8 @@ class ReviewProcessTests(unittest.TestCase):
             text=True,
         )
         self.assertEqual((result.returncode, result.stdout), (7, "hello\n"))
-        result = run_bounded([sys.executable, "-c", "import sys; print(len(sys.stdin.read()))"], timeout=2)
-        self.assertEqual(result.stdout, b"0\n")
+        silent = run_bounded([sys.executable, "-c", "import sys; print(len(sys.stdin.read()))"], timeout=2)
+        self.assertEqual(silent.stdout, b"0\n")
 
     def test_preserve_ssh_command_keeps_git_transport_overrides(self):
         command = 'SSH_AUTH_SOCK=/tmp/ssh ssh -i "--"'
@@ -184,6 +184,26 @@ class ReviewProcessTests(unittest.TestCase):
                     )
                     self.assertEqual(result.stdout, f"{expected} -oBatchMode=yes\n", result.stderr)
 
+    def test_ssh_setting_is_read_once_per_directory_and_environment(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as other:
+            reads = []
+
+            def git(argv, **options):
+                reads.append(options["cwd"])
+                if len(reads) == 1:
+                    raise subprocess.TimeoutExpired(argv, 10)
+                return subprocess.CompletedProcess(argv, 0, "config-ssh\n", "")
+
+            environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            with mock.patch.dict(os.environ, environment, clear=True), mock.patch("subprocess.run", side_effect=git):
+                self.assertEqual(configured_ssh_command(directory), "", "a failed read is not remembered")
+                self.assertEqual([configured_ssh_command(directory) for _ in range(3)], ["config-ssh"] * 3)
+                self.assertEqual(len(reads), 2)
+                configured_ssh_command(other)
+                with mock.patch.dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull):
+                    configured_ssh_command(directory)
+                self.assertEqual(len(reads), 4)
+
     def test_native_launch_error(self):
         with self.assertRaises(FileNotFoundError):
             run_bounded(["trackbed-no-such-program"], timeout=1)
@@ -250,7 +270,7 @@ class CallerError(Exception):
     pass
 
 
-def completed(code: int, stdout: bytes = b"", stderr: bytes = b"") -> subprocess.CompletedProcess:
+def completed(code: int, stdout: bytes = b"", stderr: bytes = b"") -> subprocess.CompletedProcess[bytes]:
     return subprocess.CompletedProcess([], code, stdout, stderr)
 
 

@@ -89,7 +89,12 @@ class StackContextCase(unittest.TestCase):
         self.gh_log = self.tmp / "gh.log"
         self.responses = self.tmp / "responses.json"
         global_config = self.tmp / "gitconfig"
-        global_config.write_text("", encoding="utf-8")
+        global_config.write_text(
+            "[user]\n\temail = test@example.com\n\tname = Test\n[commit]\n\tgpgsign = false\n"
+            # Background maintenance could still write to a repository while its folder is being removed.
+            "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n",
+            encoding="utf-8",
+        )
         environment = {
             "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
             "FAKE_GH_LOG": str(self.gh_log),
@@ -104,8 +109,6 @@ class StackContextCase(unittest.TestCase):
         self.addCleanup(os.chdir, os.getcwd())
         self.repo = self.tmp / "work"
         git(self.tmp, "init", "-q", "-b", "main", "work")
-        for key, value in (("user.email", "test@example.com"), ("user.name", "Test"), ("commit.gpgsign", "false")):
-            git(self.repo, "config", key, value)
         self.commit("base.txt")
         git(self.repo, "remote", "add", "origin", "https://github.com/acme/demo.git")
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")

@@ -2,6 +2,7 @@
 """Find changed files for test selection and formatting.
 
   python3 changed-tests.py [--base REF]
+  python3 changed-tests.py --suites-for PATH ...
   python3 changed-tests.py [--base REF] --list-changed -- PATHSPEC ...
 
 The changed files are those that differ from the merge base with REF (default
@@ -15,6 +16,11 @@ In test mode the script prints each selected suite with the files and rules that
 lists the changed files no rule maps so the user can choose a suite, then runs
 the Node, Python, and Bats suites from the plugin directory. It exits 0 when
 nothing ran or every runner passed, and 1 when a runner failed.
+
+--suites-for prints the suites that cover the given files with the same rules,
+without comparing anything or running a test. Paths may be absolute or relative
+to the repository, the plugin, or the working directory. It exits 1 when no
+suite covers one of them.
 """
 
 from __future__ import annotations
@@ -24,17 +30,26 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from lint_skill_contracts.skill_suites import SuiteInventory
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 REPO_ROOT = PLUGIN_ROOT.parent
 INVENTORY = Path("config") / "coverage-production-sources.json"
 RUNNERS = ("node", "python", "bats")
 
-Run = Callable[..., subprocess.CompletedProcess[Any]]
+
+class Run(Protocol):
+    """The part of `subprocess.run` that `main` uses to start a suite."""
+
+    def __call__(
+        self, args: Sequence[str], /, *, cwd: Path
+    ) -> subprocess.CompletedProcess[str] | subprocess.CompletedProcess[bytes]: ...
 
 
 def git_paths(repo_root: Path, *args: str) -> list[str]:
@@ -116,17 +131,27 @@ def name_matches(path: str, plugin: str) -> list[str]:
     return []
 
 
+def existing(candidates: Sequence[tuple[str, str]], repo_root: Path, plugin: str) -> list[tuple[str, str]]:
+    """Drop candidate suites that no runner starts or that are gone from the working tree."""
+    return [(suite, rule) for suite, rule in candidates if runner_for(suite, plugin) and (repo_root / suite).is_file()]
+
+
 def select_suites(
-    paths: Sequence[str], inventory: dict[str, Any], repo_root: Path, plugin: str
+    paths: Sequence[str], inventory: SuiteInventory, repo_root: Path, plugin: str
 ) -> tuple[dict[str, list[str]], list[str]]:
-    """Map changed paths to existing suites with their reasons, plus the paths nothing maps."""
-    from lint_skill_contracts.skill_suites import skill_of, skill_suites
+    """Map changed paths to existing suites with their reasons, plus the paths nothing maps.
+
+    Suites that name a file's path cover shared resources and agents. For any other file that rule is
+    the last resort, because the inventory maps production sources more precisely.
+    """
+    from lint_skill_contracts.skill_suites import skill_of, skill_suites, suites_naming
 
     changed_skills = {skill for path in paths if (skill := skill_of(path, plugin)) is not None}
     covering = skill_suites(repo_root, inventory, plugin, changed_skills)
+    naming = suites_naming(repo_root, plugin, [path for path in paths if skill_of(path, plugin) is None])
     source_suites: dict[str, list[str]] = {}
-    for language in ("javascript", "python", "shell"):
-        for source, suites in inventory[language]["contract_only"].items():
+    for sources in (inventory["javascript"], inventory["python"], inventory["shell"]):
+        for source, suites in sources["contract_only"].items():
             source_suites.setdefault(source, []).extend(suites)
 
     measured = set(inventory["python"]["measured"]) | set(inventory["javascript"]["measured"])
@@ -139,16 +164,17 @@ def select_suites(
         else:
             skill = skill_of(path, plugin)
             candidates = [(suite, "skill contract") for suite in covering.get(skill or "", [])]
-            candidates += [(suite, "shared resource") for suite in inventory.get("shared_suites", {}).get(path, [])]
+            candidates += [(suite, "path entry") for suite in inventory.get("path_suites", {}).get(path, [])]
             candidates += [(suite, "contract_only") for suite in source_suites.get(path, [])]
             if path in measured:
                 for suite, patterns in inventory.get("measured_suites", {}).items():
                     if any(fnmatchcase(path, pattern) for pattern in patterns):
                         candidates.append((suite, "measured source"))
             candidates += [(suite, "name match") for suite in name_matches(path, plugin)]
-        found = [
-            (suite, rule) for suite, rule in candidates if runner_for(suite, plugin) and (repo_root / suite).is_file()
-        ]
+        found = existing(candidates, repo_root, plugin)
+        if not is_test and (not found or path.startswith((f"{plugin}/shared/", f"{plugin}/agents/"))):
+            chosen = {suite for suite, _ in found}
+            found += [(suite, "names the path") for suite in naming.get(path, []) if suite not in chosen]
         # A deleted test file selects nothing, but it is not an unmapped change.
         if not found and not is_test:
             unmapped.append(path)
@@ -181,6 +207,41 @@ def runner_commands(suites: Sequence[str], repo_root: Path, plugin_root: Path) -
     return commands
 
 
+def print_suites(suites: dict[str, list[str]], unmapped: Sequence[str], repo_root: Path, plugin_root: Path) -> None:
+    """Print each suite relative to the plugin with the reasons it was selected, then the files nothing maps."""
+    if suites:
+        print(f"Selected suites: {len(suites)}")
+        for suite, reasons in suites.items():
+            print(f"  {os.path.relpath(repo_root / suite, plugin_root)}")
+            for reason in reasons:
+                print(f"    <- {reason}")
+    if unmapped:
+        print(f"Files with no mapped suite: {len(unmapped)}; choose a suite from docs/code-map.md and run make lint")
+        for path in unmapped:
+            print(f"  {path}")
+
+
+def repository_path(value: str, repo_root: Path, plugin_root: Path) -> str:
+    """Resolve a path given from the repository, the plugin, or the working directory; "" when none has it."""
+    for base in (repo_root, plugin_root, Path.cwd()):
+        file = Path(os.path.normpath(base / value))
+        if file.is_file() and file.is_relative_to(repo_root):
+            return file.relative_to(repo_root).as_posix()
+    return ""
+
+
+def print_suites_for(values: Sequence[str], inventory: SuiteInventory, repo_root: Path, plugin_root: Path) -> int:
+    """Print the suites that cover the named files, without running them; 1 when a file has none."""
+    paths = {value: repository_path(value, repo_root, plugin_root) for value in values}
+    missing = [value for value, path in paths.items() if not path]
+    if missing:
+        print(f"suites-for: not a file in this repository: {', '.join(missing)}", file=sys.stderr)
+        return 1
+    suites, unmapped = select_suites(list(dict.fromkeys(paths.values())), inventory, repo_root, plugin_root.name)
+    print_suites(suites, unmapped, repo_root, plugin_root)
+    return 1 if unmapped else 0
+
+
 def main(
     argv: Sequence[str],
     repo_root: Path = REPO_ROOT,
@@ -190,10 +251,17 @@ def main(
     parser = argparse.ArgumentParser(description="Run suites for changed files or list paths for formatting.")
     parser.add_argument("--base", default="origin/main", help="ref whose merge base the change is compared with")
     parser.add_argument("--list-changed", action="store_true", help="emit NUL-delimited paths for formatting")
+    parser.add_argument("--suites-for", nargs="+", metavar="PATH", help="print the suites that cover these files")
     parser.add_argument("pathspecs", nargs="*", help="Git pathspecs for --list-changed")
     args = parser.parse_args(argv)
     if args.pathspecs and not args.list_changed:
         parser.error("pathspecs require --list-changed")
+
+    inventory_path = plugin_root / INVENTORY
+    if args.suites_for:
+        return print_suites_for(
+            args.suites_for, json.loads(inventory_path.read_text(encoding="utf-8")), repo_root, plugin_root
+        )
 
     paths, has_base = changed_files(
         args.base, repo_root, format_pathspecs=args.pathspecs if args.list_changed else None
@@ -202,7 +270,7 @@ def main(
         sys.stdout.buffer.write(b"".join(os.fsencode(path) + b"\0" for path in paths))
         return 0
 
-    inventory = json.loads((plugin_root / INVENTORY).read_text(encoding="utf-8"))
+    inventory: SuiteInventory = json.loads(inventory_path.read_text(encoding="utf-8"))
     suites, unmapped = select_suites(paths, inventory, repo_root, plugin_root.name)
 
     if not has_base:
@@ -212,16 +280,7 @@ def main(
         return 0
 
     print(f"Changed files against {args.base}: {len(paths)}")
-    if suites:
-        print(f"Selected suites: {len(suites)}")
-        for suite, reasons in suites.items():
-            print(f"  {os.path.relpath(repo_root / suite, plugin_root)}")
-            for reason in reasons:
-                print(f"    <- {reason}")
-    if unmapped:
-        print(f"Changed files with no mapped suite: {len(unmapped)}; choose a suite from docs/code-map.md")
-        for path in unmapped:
-            print(f"  {path}")
+    print_suites(suites, unmapped, repo_root, plugin_root)
     if not suites:
         print("No tests ran.")
         return 0

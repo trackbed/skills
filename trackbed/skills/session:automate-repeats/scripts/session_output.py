@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import re
 from contextlib import contextmanager, redirect_stdout
-from typing import Dict, Iterator, List, Optional, Pattern
+from typing import Iterator, List, Optional, Pattern, TypedDict
 
 from atomic_write import atomic_text_writer
-
 
 _SENSITIVE_PATTERNS: List[Pattern[str]] = [
     re.compile(r"(?i)\b(authorization\s*:\s*bearer\s+)[A-Za-z0-9._~+/=-]{12,}"),
@@ -18,6 +17,13 @@ _SENSITIVE_PATTERNS: List[Pattern[str]] = [
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
 ]
+
+
+class OutputStatus(TypedDict, total=False):
+    """Where an extract was written and its size; empty when it went to stdout."""
+
+    wrote: str
+    bytes: int
 
 
 def redact_sensitive(text: object) -> str:
@@ -35,9 +41,9 @@ def redact_sensitive(text: object) -> str:
 
 
 @contextmanager
-def extracted_output(output_path: Optional[str]) -> Iterator[Dict[str, object]]:
+def extracted_output(output_path: Optional[str]) -> Iterator[OutputStatus]:
     """Redirect stdout to the output path and fill the yielded status after publication."""
-    status: Dict[str, object] = {}
+    status: OutputStatus = {}
     if not output_path:
         yield status
         return
@@ -46,4 +52,4 @@ def extracted_output(output_path: Optional[str]) -> Iterator[Dict[str, object]]:
         with redirect_stdout(stream):
             yield status
         bytes_written = stream.tell()
-    status.update(wrote=output_path, bytes=bytes_written)
+    status.update({"wrote": output_path, "bytes": bytes_written})

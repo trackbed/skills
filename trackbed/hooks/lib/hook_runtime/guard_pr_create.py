@@ -142,6 +142,7 @@ def read_record(path: str) -> dict[str, object] | None:
 
 
 def check(command: str, parse_reason: str, cwd: str = "") -> None:  # noqa: ARG001 - shared handler signature
+    """Raise BlockCommand for a Pull Request creation that the active ship run holds no matching receipt for."""
     command = command.replace("\\\n", "")
     start = creation_start(command)
     if start is None:

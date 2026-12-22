@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+#
+# Copy the files of one SkillOpt run into its candidate-review directory.
+#
+# Writes only below .context/skillopt-runs/ and never edits the shipped skill.
+# Tests: trackbed/tests/skillopt-candidate-review.bats
+
 set -euo pipefail
 
 usage() {

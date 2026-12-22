@@ -18,6 +18,7 @@ def iter_registry_entries(
     key: str,
     failures: list[str],
 ) -> Iterator[tuple[str, JsonObject]]:
+    """Yield each object entry with its name, or its position when it has none; report the malformed ones."""
     if not isinstance(entries, list):
         failures.append(f"{key}: registry entry must be a list")
         return
@@ -55,6 +56,7 @@ def require_str_list_field(
     label: str,
     failures: list[str],
 ) -> list[str] | None:
+    """Return the valid strings and report the others, or None when the list is missing or empty."""
     value = entry.get(key)
     if not isinstance(value, list) or not value:
         failures.append(f"{label}: entry missing required list key {key!r}")
@@ -124,6 +126,7 @@ def _normalize_text_contracts(registry: Registry, failures: list[str]) -> Iterat
 
 
 def check_text_contracts(context: LintContext) -> CheckResult:
+    """Fail when a registered copy differs from the first one after normalization."""
     result = CheckResult()
     root = context.root
     cache = _TextContractCache()
@@ -218,6 +221,7 @@ def heading_lines(text: str) -> list[tuple[int, str]]:
 
 
 def check_ordered_heading_contracts(context: LintContext) -> CheckResult:
+    """Require the registered headings in order. Other headings may appear between them."""
     result = CheckResult()
     root = context.root
     for name, group in iter_registry_entries(
@@ -251,6 +255,7 @@ def check_ordered_heading_contracts(context: LintContext) -> CheckResult:
 
 
 def check_required_file_contracts(context: LintContext) -> CheckResult:
+    """Require each registered file to exist with the listed frontmatter values and text."""
     result = CheckResult()
     root = context.root
     for name, contract in iter_registry_entries(

@@ -103,7 +103,8 @@ class PreflightCase(unittest.TestCase):
         fake_gh.chmod(0o755)
         self.gh_log = self.tmp / "gh.log"
         global_config = self.tmp / "gitconfig"
-        global_config.write_text("", encoding="utf-8")
+        # Background maintenance could still write to a repository while its folder is being removed.
+        global_config.write_text("[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n", encoding="utf-8")
         environment = {
             "PATH": f"{self.bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
             "FAKE_GH_LOG": str(self.gh_log),

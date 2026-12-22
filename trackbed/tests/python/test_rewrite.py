@@ -33,9 +33,8 @@ class RewriteTests(unittest.TestCase):
         self.state = self.root / "rewrite state.json"
         self.git("init", "--bare", str(self.remote), cwd=self.root)
         self.git("init", "-b", "development", str(self.repo), cwd=self.root)
-        self.git("config", "user.name", "Fixture")
-        self.git("config", "user.email", "fixture@example.invalid")
-        self.git("config", "commit.gpgsign", "false")
+        with (self.repo / ".git/config").open("a", encoding="utf-8") as config:
+            config.write("[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n")
         self.git("commit", "--allow-empty", "-m", "Base")
         self.git("remote", "add", "origin", str(self.remote))
         self.git("push", "origin", "development")

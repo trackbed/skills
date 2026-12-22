@@ -6,16 +6,84 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Literal, TypedDict, cast
 
 from risk_classification import TriageError
 
 SCHEMA = "trackbed-pr-triage-risk-signals/v1"
-LEVELS = ("low", "medium", "high")
+RiskLevel = Literal["low", "medium", "high"]
+LEVELS: tuple[RiskLevel, ...] = ("low", "medium", "high")
 
 
-def run_risk_report(script: Path, merge_base: str, head: str = "HEAD", *, root: Path | None = None) -> dict[str, Any]:
-    """Read the committed range using the command's trusted default policy."""
+class RiskRange(TypedDict):
+    merge_base: str
+    head: str
+
+
+class RiskPolicySource(TypedDict):
+    """The policy file, the trusted revision it was read from, and how reading it went."""
+
+    path: str
+    ref: str
+    rev: str
+    status: str
+    error: str | None
+
+
+class RiskSignal(TypedDict):
+    """One signal that fired. `count` includes evidence dropped from the capped `evidence` list."""
+
+    id: str
+    level: RiskLevel
+    discountable: bool
+    count: int
+    evidence: list[str]
+
+
+class RiskTotals(TypedDict):
+    files: int
+    added: int
+    deleted: int
+    code_files: int
+    code_lines: int
+    kinds: dict[str, int]
+
+
+class _RiskFileCounts(TypedDict):
+    path: str
+    status: str
+    kind: str
+    added: int
+    deleted: int
+
+
+class RiskFile(_RiskFileCounts, total=False):
+    """One changed file. The optional markers are present only when set."""
+
+    old_path: str
+    submodule: bool
+    binary: bool
+
+
+class RiskReport(TypedDict):
+    """The JSON document that risk-signals.py prints."""
+
+    schema: str
+    range: RiskRange
+    policy: RiskPolicySource
+    floor: RiskLevel
+    hard_floor: RiskLevel
+    totals: RiskTotals
+    signals: list[RiskSignal]
+    files: list[RiskFile]
+
+
+def run_risk_report(script: Path, merge_base: str, head: str = "HEAD", *, root: Path | None = None) -> RiskReport:
+    """Read the committed range using the command's trusted default policy.
+
+    Raises TriageError when the command fails, or when the schema, floors, policy ref, totals, or
+    signal ids are missing or malformed. The other fields are returned unchecked.
+    """
     result = subprocess.run(
         [sys.executable, str(script.absolute()), "--merge-base", merge_base, "--head", head],
         cwd=root,
@@ -47,4 +115,4 @@ def run_risk_report(script: Path, merge_base: str, head: str = "HEAD", *, root: 
         or any(not isinstance(signal, dict) or not isinstance(signal.get("id"), str) for signal in signals)
     ):
         raise TriageError(f"risk-signals output does not match {SCHEMA}")
-    return report
+    return cast(RiskReport, report)

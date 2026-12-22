@@ -9,24 +9,42 @@ import shlex
 import signal
 import subprocess
 import threading
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Callable, Mapping, Sequence
+from functools import lru_cache
+from types import FrameType
+from typing import Literal, overload
+
+# The variables that decide which Git runs and which configuration files it reads.
+GIT_CONFIG_VARIABLES = ("PATH", "HOME", "XDG_CONFIG_HOME")
+
+
+@lru_cache(maxsize=64)
+def _read_ssh_command(directory: str, git_variables: tuple[tuple[str, str], ...]) -> str:
+    """Read core.sshCommand; `git_variables` only tells apart environments that can read a different value."""
+    result = subprocess.run(
+        ["git", "config", "--get", "core.sshCommand"],
+        cwd=directory,
+        env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def configured_ssh_command(cwd: str | os.PathLike[str] | None = None) -> str:
+    """The repository's core.sshCommand, or an empty string when it is unset or unreadable.
+
+    Every bounded command needs it, so it is read once per directory and Git environment. A failed read is retried.
+    """
+    variables = tuple(
+        sorted(item for item in os.environ.items() if item[0].startswith("GIT_") or item[0] in GIT_CONFIG_VARIABLES)
+    )
     try:
-        result = subprocess.run(
-            ["git", "config", "--get", "core.sshCommand"],
-            cwd=cwd,
-            env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
+        return _read_ssh_command(os.path.abspath(cwd or "."), variables)
     except (OSError, subprocess.SubprocessError):
         return ""
-    return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def noninteractive_environment(
@@ -51,25 +69,55 @@ def noninteractive_environment(
     return dict(env, GIT_SSH_COMMAND=f"{ssh} -oBatchMode=yes")
 
 
-def run_bounded(argv: Sequence[str], *, timeout: float, **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+@overload
+def run_bounded(
+    argv: Sequence[str],
+    *,
+    timeout: float,
+    cwd: str | os.PathLike[str] | None = None,
+    env: Mapping[str, str] | None = None,
+    input: bytes | None = None,
+) -> subprocess.CompletedProcess[bytes]: ...
+
+
+@overload
+def run_bounded(
+    argv: Sequence[str],
+    *,
+    timeout: float,
+    text: Literal[True],
+    cwd: str | os.PathLike[str] | None = None,
+    env: Mapping[str, str] | None = None,
+    input: str | None = None,
+) -> subprocess.CompletedProcess[str]: ...
+
+
+def run_bounded(
+    argv: Sequence[str],
+    *,
+    timeout: float,
+    text: bool = False,
+    cwd: str | os.PathLike[str] | None = None,
+    env: Mapping[str, str] | None = None,
+    input: str | bytes | None = None,
+) -> subprocess.CompletedProcess[str] | subprocess.CompletedProcess[bytes]:
     """Capture output, preserving native launch/timeout exceptions and cleaning descendants.
 
-    Input defaults to EOF. Callers may supply input, text mode, cwd and environment.
+    Input defaults to EOF. Without `env`, the command gets `noninteractive_environment(cwd)`.
     On the main thread, HUP/TERM clean the process group before the prior signal
     disposition runs; KeyboardInterrupt and other exceptions also clean the group.
     """
-    if "env" not in kwargs:
-        kwargs["env"] = noninteractive_environment(kwargs.get("cwd"))
-    data = kwargs.pop("input", None)
     proc = subprocess.Popen(
         list(argv),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         start_new_session=True,
-        **kwargs,
+        text=text,
+        cwd=cwd,
+        env=noninteractive_environment(cwd) if env is None else env,
     )
-    previous: dict[int, Any] = {}
+    previous: dict[int, Callable[[int, FrameType | None], object] | int | None] = {}
 
     def cleanup() -> None:
         try:
@@ -78,7 +126,7 @@ def run_bounded(argv: Sequence[str], *, timeout: float, **kwargs: Any) -> subpro
             pass
         proc.wait()
 
-    def interrupted(signum: int, frame: Any) -> None:
+    def interrupted(signum: int, frame: FrameType | None) -> None:
         cleanup()
         handler = previous[signum]
         signal.signal(signum, handler)
@@ -94,7 +142,7 @@ def run_bounded(argv: Sequence[str], *, timeout: float, **kwargs: Any) -> subpro
                 if handler != signal.SIG_IGN:
                     previous[signum] = handler
                     signal.signal(signum, interrupted)
-        stdout, stderr = proc.communicate(data, timeout=timeout)
+        stdout, stderr = proc.communicate(input, timeout=timeout)
         return subprocess.CompletedProcess(list(argv), proc.returncode, stdout, stderr)
     except BaseException:
         cleanup()

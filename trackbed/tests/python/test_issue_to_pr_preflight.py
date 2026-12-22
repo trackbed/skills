@@ -106,7 +106,8 @@ class HelperCase(unittest.TestCase):
         fake_gh.chmod(0o755)
         self.gh_log = self.tmp / "gh.log"
         global_config = self.tmp / "gitconfig"
-        global_config.write_text("", encoding="utf-8")
+        # Background maintenance could still write to a repository while its folder is being removed.
+        global_config.write_text("[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n", encoding="utf-8")
         environment = {
             "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
             "FAKE_GH_LOG": str(self.gh_log),
@@ -685,7 +686,7 @@ class FreshBranchTests(RepoCase):
 
     def test_github_failures_are_blockers_not_evidence_of_absence(self) -> None:
         git(self.repo, "remote", "set-url", "origin", str(self.tmp / "missing-origin.git"))
-        cases = [
+        cases: list[tuple[dict[str, Any], str]] = [
             ({"raw": "", "exit_code": 4, "stderr": "authentication required"}, "gh_failed"),
             ({"raw": "not json"}, "gh_output_malformed"),
             ({"payload": {"number": 1}}, "gh_output_malformed"),

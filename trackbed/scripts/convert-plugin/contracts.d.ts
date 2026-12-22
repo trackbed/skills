@@ -1,5 +1,10 @@
 export type JsonObject = Record<string, unknown>;
 
+/**
+ * `.claude-plugin/plugin.json` as read from disk. The fields stay `unknown`
+ * because nothing validates the file as a whole: each reader checks or converts
+ * the field it uses.
+ */
 export interface ClaudePluginManifest extends JsonObject {
   agents?: unknown;
   commands?: unknown;
@@ -13,7 +18,8 @@ export interface ClaudePluginManifest extends JsonObject {
 }
 
 export interface ClaudeAgent {
-  name: unknown;
+  /** The frontmatter name, or the file name without `.md` when it has none. */
+  name: string;
   description?: string;
   capabilities?: string[];
   model?: unknown;
@@ -22,7 +28,8 @@ export interface ClaudeAgent {
 }
 
 export interface ClaudeCommand {
-  name: unknown;
+  /** The frontmatter name, or the file name without `.md` when it has none. */
+  name: string;
   description?: unknown;
   argumentHint?: unknown;
   model?: unknown;
@@ -81,7 +88,9 @@ export interface CodexGeneratedSkillFile extends CodexSkillMetadata {
 }
 
 export type CodexSkillFile = CodexSourceSkillFile | CodexGeneratedSkillFile;
-export type CodexMarkdownRewriter = (markdown: string | CodexSkillFile) => string;
+export type CodexMarkdownRewriter = (
+  markdown: string | CodexSkillFile,
+) => string;
 
 /** The `.codex-plugin/plugin.json` manifest Codex reads from the built plugin. */
 export interface CodexPluginManifest extends JsonObject {

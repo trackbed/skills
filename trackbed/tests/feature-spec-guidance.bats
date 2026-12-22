@@ -1,7 +1,9 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 @test "feature spec template preserves raw marker prefixes" {
-	run bash -c '
+  run bash -c '
     cd "'"$BATS_TEST_DIRNAME"'/.."
     template="skills/docs:feature-spec/assets/feature-spec-template.md"
 
@@ -14,24 +16,24 @@
     fi
   '
 
-	[ "$status" -eq 0 ]
+  [ "$status" -eq 0 ]
 }
 
 @test "agent-instruction rules route to the instruction file or encode-constraint" {
-	cd "$BATS_TEST_DIRNAME/.."
-	local route_text="add them to the project's agent instruction file, such as \`AGENTS.md\`, or use \`/trackbed:code:encode-constraint\` when a check can enforce the rule."
+  cd "$BATS_TEST_DIRNAME/.."
+  local route_text="add them to the project's agent instruction file, such as \`AGENTS.md\`, or use \`/trackbed:code:encode-constraint\` when a check can enforce the rule."
 
-	grep -qF "$route_text" "skills/docs:feature-spec/SKILL.md"
-	grep -qF "$route_text" "skills/docs:adr/SKILL.md"
+  grep -qF "$route_text" "skills/docs:feature-spec/SKILL.md"
+  grep -qF "$route_text" "skills/docs:adr/SKILL.md"
 }
 
 @test "removed docs commands leave no routes behind" {
-	cd "$BATS_TEST_DIRNAME/.."
-	local removed
-	for removed in docs:sync-release docs:to-markdown docs:update-agents-md; do
-		[ ! -e "skills/$removed" ]
-		! grep -rqF "trackbed:$removed" skills shared agents hooks docs/usage || false
-	done
+  cd "$BATS_TEST_DIRNAME/.."
+  local removed
+  for removed in docs:sync-release docs:to-markdown docs:update-agents-md; do
+    [ ! -e "skills/$removed" ]
+    ! grep -rqF "trackbed:$removed" skills shared agents hooks docs/usage || false
+  done
 }
 
 @test "feature spec keeps rejected approaches inside its six areas" {
@@ -48,66 +50,78 @@
     [ "$rejected" -lt "$boundaries" ]
     [ "$(grep -cE "^## [0-9]+\\. " "$template")" -eq 6 ]
 
-    grep -qF "Omit this subsection when no real alternative was weighed." "$template"
-    grep -qF "Do not invent alternatives to fill the subsection" "$skill"
-    grep -qF "Copy the six-area structure" "$skill"
-    grep -qF "Rejected approaches: <count>" "$skill"
+    pin "Omit this subsection when no real alternative was weighed." "$template"
+    pin "Do not invent alternatives to fill the subsection" "$skill"
+    pin "Copy the six-area structure" "$skill"
+    pin "Rejected approaches: <count>" "$skill"
   '
 
-  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "feature spec ends the turn after the draft and takes approval only from a later reply" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/docs:feature-spec/SKILL.md"
 
-    grep -qF "End the turn after the \`PLAN:\` block, in every mode." "$skill"
-    grep -qF "The turn still ends after the draft, and the Phase 3 approval gate stays" "$skill"
-    grep -qF "Approval counts only from a user reply after the draft." "$skill"
-    grep -qF "A request that asked for the spec and the build together" "$skill"
+    pin "End the turn after the \`PLAN:\` block, in every mode." "$skill"
+    pin "The turn still ends after the draft, and the Phase 3 approval gate stays" "$skill"
+    pin "Approval counts only from a user reply after the draft." "$skill"
+    pin "A request that asked for the spec and the build together" "$skill"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "feature spec reads a named plan as its origin and never writes into it or STRATEGY.md" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/docs:feature-spec/SKILL.md"
     template="skills/docs:feature-spec/assets/feature-spec-template.md"
     routing="skills/code:work-from-plan/references/routing.md"
 
-    grep -qxF "## Origin documents" "$skill"
-    grep -qF "Write a new spec at the Phase 2 destination and never edit, overwrite, or move the origin." "$skill"
-    grep -qF "it is the spec under revision, not an origin" "$skill"
-    grep -qF "A path argument that names an existing document is an origin (see Origin documents), not a destination." "$skill"
-    grep -qF "\`trackbed:docs:feature-spec <plan-path>\`" "$routing"
-    grep -qF "could be either the origin or the file to revise" "$skill"
-    grep -qF "decisions and the options they beat, success criteria, and open questions" "$skill"
-    grep -qF "Reject reserved destinations: \`AGENTS.md\`, \`CLAUDE.md\`, the repository'"'"'s \`STRATEGY.md\`, the origin document" "$skill"
-    grep -qF "is strategy context for Phase 0, never an origin or a destination" "$skill"
-    grep -q "^Origin: <" "$template"
+    pin -x "## Origin documents" "$skill"
+    pin "Write a new spec at the Phase 2 destination and never edit, overwrite, or move the origin." "$skill"
+    pin "it is the spec under revision, not an origin" "$skill"
+    pin "A path argument that names an existing document is an origin (see Origin documents), not a destination." "$skill"
+    pin "\`trackbed:docs:feature-spec <plan-path>\`" "$routing"
+    pin "could be either the origin or the file to revise" "$skill"
+    pin "decisions and the options they beat, success criteria, and open questions" "$skill"
+    pin "Reject reserved destinations: \`AGENTS.md\`, \`CLAUDE.md\`, the repository'"'"'s \`STRATEGY.md\`, the origin document" "$skill"
+    pin "is strategy context for Phase 0, never an origin or a destination" "$skill"
+    pin -G "^Origin: <" "$template"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }
 
 @test "feature spec credits rejections to the user and tests each flagged interface" {
-	run bash -c '
+  run bash -c '
     set -euo pipefail
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/docs:feature-spec/SKILL.md"
     template="skills/docs:feature-spec/assets/feature-spec-template.md"
 
-    grep -qF "A rejection is the user'"'"'s call by default" "$skill"
-    grep -qF "linked issue, PR, or decision record names them" "$skill"
-    grep -qF "rejected by <the user, unless" "$template"
-    grep -qF "Testing Strategy names the behavior that tests verify through that module'"'"'s interface" "$skill"
-    grep -qF "name the behavior that tests verify through that module'"'"'s interface" "$template"
+    pin "A rejection is the user'"'"'s call by default" "$skill"
+    pin "linked issue, PR, or decision record names them" "$skill"
+    pin "rejected by <the user, unless" "$template"
+    pin "Testing Strategy names the behavior that tests verify through that module'"'"'s interface" "$skill"
+    pin "name the behavior that tests verify through that module'"'"'s interface" "$template"
   '
 
-	[ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
 }

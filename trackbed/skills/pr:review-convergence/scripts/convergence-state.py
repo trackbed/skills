@@ -47,9 +47,10 @@ import argparse
 import json
 import subprocess
 import sys
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TypedDict, cast
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR / "lib"))
@@ -76,6 +77,118 @@ EXIT_HOOK_CHANGED_TREE = 3
 
 class ValidationError(Exception):
     """A precondition the policy requires did not hold."""
+
+
+class ReviewArchive(TypedDict):
+    review_archive: str
+    canonical: str
+
+
+class LedgerEntry(TypedDict, total=False):
+    """One ledger entry; `kind` decides which other fields it has, and a caller may add more.
+
+    `_validate_entry` requires `gate` and `agents_launched` on a gate, `round_kind` on a round, and `commit` and `tree`
+    on a commit. `select_profile` writes the profile fields. `_append_entries` sets `sequence`, `recorded_at`, and a
+    cycle's `cycle` number.
+    """
+
+    kind: str
+    sequence: int
+    recorded_at: str
+    gate: str
+    agents_launched: int
+    round_kind: str
+    cycle: int
+    extra: bool
+    work_id: str
+    commit: str
+    tree: str
+    paths: list[str]
+    hook_changed_tree: bool
+    profile: str
+    floor: str
+    hard_floor: str
+    signals: list[str]
+    reasons: list[str]
+    merge_base: str
+    policy_ref: str
+
+
+class ResumedLedger(TypedDict, total=False):
+    resumed: bool
+
+
+class ConvergenceLedger(ResumedLedger):
+    """The ledger file; `resumed` marks a user-approved budget, which allows no extra cycle."""
+
+    work_id: str
+    max_cycles: int
+    started_at: str
+    entries: list[LedgerEntry]
+
+
+class LedgerStart(ResumedLedger):
+    ledger: str
+    work_id: str
+    max_cycles: int
+
+
+class LedgerReceipt(TypedDict):
+    """`sequence` and `kind` describe the last entry of the batch; `recorded` counts the batch."""
+
+    ledger: str
+    sequence: int
+    kind: str
+    recorded: int
+
+
+class CommitReference(TypedDict):
+    commit: str
+    tree: str
+
+
+class LedgerSummary(TypedDict):
+    """`agents_launched` is keyed by gate, and `profile` is the highest one recorded."""
+
+    work_id: str | None
+    max_cycles: int | None
+    cycles_used: int
+    extra_cycle: bool
+    rounds: dict[str, int]
+    agents_launched: dict[str, int]
+    total_agents: int
+    commits: list[CommitReference]
+    profile: str | None
+    review_cost_line: str
+
+
+class ProfileSelection(TypedDict):
+    """The line and file counts are copied from the risk report without a type check."""
+
+    profile: str
+    floor: str
+    hard_floor: str
+    signals: list[str]
+    reasons: list[str]
+    code_lines: object
+    code_files: object
+    merge_base: str
+    policy_ref: str
+
+
+class UncleanCommit(TypedDict, total=False):
+    dirty_after_commit: list[str]
+
+
+class CommitResult(UncleanCommit):
+    """`tree` differs from `staged_tree` when a commit hook changed the verified tree."""
+
+    commit: str
+    tree: str
+    staged_tree: str
+    paths: list[str]
+    hook_changed_tree: bool
+    worktree_clean: bool
 
 
 def git(*args: str, cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -114,7 +227,8 @@ def _require_real_directory(component: Path, root: Path) -> None:
         raise ValidationError(f"{component} resolves to {canonical}, which is not strictly below {root}")
 
 
-def validate_archive(key: str) -> dict[str, str]:
+def validate_archive(key: str) -> ReviewArchive:
+    """Create the archive directory if needed, and prove it is a real, Git-ignored directory in the repository."""
     root = repository_root()
     relative = PurePosixPath(".context") / key / "reviews"
     walked = root
@@ -138,27 +252,29 @@ def validate_archive(key: str) -> dict[str, str]:
 
 
 def ledger_path(key: str) -> Path:
+    """The ledger's path, after validating the archive that holds it."""
     info = validate_archive(key)
     return Path(info["canonical"]) / LEDGER_NAME
 
 
-def _load_ledger(path: Path) -> dict[str, Any]:
+def _load_ledger(path: Path) -> ConvergenceLedger:
     if path.is_symlink() or (path.exists() and not path.is_file()):
         raise ValidationError(f"{path} is not a regular file")
     if not path.exists():
         raise ValidationError(f"{path} does not exist; run `ledger init` first")
     with path.open(encoding="utf-8") as handle:
-        data = json.load(handle)
+        data: object = json.load(handle)
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
         raise ValidationError(f"{path} is not a convergence ledger")
-    return data
+    return cast(ConvergenceLedger, data)
 
 
-def _write_ledger(path: Path, data: dict[str, Any]) -> None:
+def _write_ledger(path: Path, data: ConvergenceLedger) -> None:
     atomic_write(path, json.dumps(data, indent=2, sort_keys=True) + "\n", mode=0o600)
 
 
-def ledger_init(key: str, work_id: str, max_cycles: int, resume: bool = False) -> dict[str, Any]:
+def ledger_init(key: str, work_id: str, max_cycles: int, resume: bool = False) -> LedgerStart:
+    """Start an empty ledger, replacing any earlier one; `resume` keeps it and allows `max_cycles` more cycles."""
     if max_cycles < 0:
         raise ValidationError("--max-cycles must be a nonnegative integer")
     path = ledger_path(key)
@@ -171,7 +287,7 @@ def ledger_init(key: str, work_id: str, max_cycles: int, resume: bool = False) -
         existing["resumed"] = True
         _write_ledger(path, existing)
         return {"ledger": str(path), "work_id": work_id, "max_cycles": existing["max_cycles"], "resumed": True}
-    data: dict[str, Any] = {
+    data: ConvergenceLedger = {
         "work_id": work_id,
         "max_cycles": max_cycles,
         "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -181,7 +297,7 @@ def ledger_init(key: str, work_id: str, max_cycles: int, resume: bool = False) -
     return {"ledger": str(path), "work_id": work_id, "max_cycles": max_cycles}
 
 
-def _validate_entry(entry: Any) -> dict[str, Any]:
+def _validate_entry(entry: object) -> LedgerEntry:
     if not isinstance(entry, dict):
         raise ValidationError("--entry must be a JSON object")
     kind = entry.get("kind")
@@ -204,17 +320,18 @@ def _validate_entry(entry: Any) -> dict[str, Any]:
         raise ValidationError("profile entries are recorded only by the `profile` subcommand")
     if "extra" in entry and (kind != "cycle" or not isinstance(entry["extra"], bool)):
         raise ValidationError("`extra` must be a boolean on a cycle entry")
-    return entry
+    return cast(LedgerEntry, entry)
 
 
-def _append_entries(key: str, entries: list[dict[str, Any]]) -> dict[str, Any]:
+def _append_entries(key: str, entries: list[LedgerEntry]) -> LedgerReceipt:
+    """Append validated entries in one write, or none of them when a cycle breaks the budget."""
     path = ledger_path(key)
     data = _load_ledger(path)
     cycles_used = sum(1 for existing in data["entries"] if existing.get("kind") == "cycle")
     recorded_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    appended: list[dict[str, Any]] = []
+    appended: list[LedgerEntry] = []
     for raw in entries:
-        entry = dict(raw)
+        entry = raw.copy()
         entry["sequence"] = len(data["entries"]) + len(appended) + 1
         entry["recorded_at"] = recorded_at
         if entry["kind"] == "cycle":
@@ -247,7 +364,8 @@ def _append_entries(key: str, entries: list[dict[str, Any]]) -> dict[str, Any]:
     return {"ledger": str(path), "sequence": last["sequence"], "kind": last["kind"], "recorded": len(appended)}
 
 
-def ledger_record(key: str, entry_json: str) -> dict[str, Any]:
+def ledger_record(key: str, entry_json: str) -> LedgerReceipt:
+    """Record one JSON entry or a non-empty array of them, validating all before writing any."""
     try:
         parsed = json.loads(entry_json)
     except json.JSONDecodeError as error:
@@ -261,13 +379,14 @@ def ledger_record(key: str, entry_json: str) -> dict[str, Any]:
     return _append_entries(key, entries)
 
 
-def ledger_summary(key: str) -> dict[str, Any]:
+def ledger_summary(key: str) -> LedgerSummary:
+    """Count the recorded cycles, rounds, and agent launches, and phrase them as one review-cost line."""
     path = ledger_path(key)
     data = _load_ledger(path)
     entries = data["entries"]
     rounds: dict[str, int] = {kind: 0 for kind in ROUND_KINDS}
     per_gate: dict[str, int] = {}
-    commits: list[dict[str, str]] = []
+    commits: list[CommitReference] = []
     profile: str | None = None
     for entry in entries:
         kind = entry.get("kind")
@@ -322,7 +441,13 @@ def select_profile(
     depth: str | None,
     raise_to: str | None,
     reason: str | None,
-) -> dict[str, Any]:
+) -> ProfileSelection:
+    """Choose the review profile from the branch's risk floor, record it in the ledger, and return it.
+
+    `strict`, `depth`, and `raise_to` can only raise the floor's profile, and a profile an earlier call recorded is
+    never lowered. `reasons` explains each step. Raise ValidationError when `raise_to` and `reason` are not given
+    together, the base does not resolve, or the risk helper is not the plugin's own file or fails.
+    """
     if (raise_to is None) != (reason is None or not reason.strip()):
         raise ValidationError("--raise and a non-empty --reason must be supplied together")
     path = ledger_path(key)
@@ -352,7 +477,7 @@ def select_profile(
         reasons.append(f"kept earlier {profile}; a profile never lowers within a run")
     signals = [signal["id"] for signal in report["signals"]]
     totals = report["totals"]
-    entry = {
+    entry: LedgerEntry = {
         "kind": "profile",
         "profile": profile,
         "floor": floor,
@@ -427,7 +552,12 @@ def commit_boundary(
     paths: list[str],
     scope_mode: str,
     scope_paths: list[str],
-) -> tuple[dict[str, Any], int]:
+) -> tuple[CommitResult, int]:
+    """Commit exactly the named dirty paths, record the commit, and return the result with its exit code.
+
+    Raise ValidationError before staging when a path is outside the scope or unchanged, or when any other path is
+    dirty. After the commit, the exit code reports leftover changes first, then a tree that a hook changed.
+    """
     if not paths:
         raise ValidationError("commit-boundary requires at least one path after `--`")
     if work_id not in message:
@@ -455,7 +585,7 @@ def commit_boundary(
     committed_tree = git("rev-parse", "HEAD^{tree}", cwd=root).stdout.strip()
     hook_changed_tree = committed_tree != staged_tree
     remaining = _dirty_paths(root)
-    entry = {
+    entry: LedgerEntry = {
         "kind": "commit",
         "work_id": work_id,
         "commit": commit,
@@ -464,7 +594,7 @@ def commit_boundary(
         "hook_changed_tree": hook_changed_tree,
     }
     ledger_record(key, json.dumps(entry))
-    result = {
+    result: CommitResult = {
         "commit": commit,
         "tree": committed_tree,
         "staged_tree": staged_tree,
@@ -528,7 +658,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         exit_code = EXIT_OK
         if args.command == "validate-archive":
-            payload: dict[str, Any] = validate_archive(require_archive_key(args.archive_key))
+            payload: Mapping[str, object] = validate_archive(require_archive_key(args.archive_key))
         elif args.command == "ledger":
             key = require_archive_key(args.archive_key)
             if args.ledger_command == "init":

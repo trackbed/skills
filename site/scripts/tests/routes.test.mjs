@@ -32,6 +32,7 @@ const readme = analyzeReadme(README, {
   offSite: ["Contributing"],
 });
 
+/** @type {Map<string, "file" | "directory">} */
 const files = new Map([
   ["README.md", "file"],
   ["site/public/images/report.png", "file"],
@@ -46,8 +47,10 @@ const resolveLink = createLinkResolver({
   filePages: new Map([["trackbed/docs/review.md", "guides/review"]]),
   readmeAnchors: readme.anchors,
 });
+/** @param {string} url */
 const fromReadme = (url, currentPage = "start/quick-start") =>
   resolveLink(url, { sourceFile: "README.md", currentPage });
+/** @param {string} url */
 const fromGuide = (url) =>
   resolveLink(url, {
     sourceFile: "trackbed/docs/review.md",
@@ -148,6 +151,7 @@ test("reads a leading slash as the repository root, as GitHub does", () => {
 });
 
 test("points images at the file's bytes, not at its GitHub page", () => {
+  /** @param {string} url */
   const image = (url) =>
     resolveLink(url, {
       sourceFile: "trackbed/docs/review.md",
@@ -164,6 +168,7 @@ test("points images at the file's bytes, not at its GitHub page", () => {
 });
 
 test("serves an image under site/public/ from the site itself", () => {
+  /** @param {string} url @param {string} sourceFile */
   const image = (url, sourceFile) =>
     resolveLink(url, { sourceFile, currentPage: "index", image: true });
 
@@ -207,6 +212,7 @@ test("points GitHub links at the given source ref", () => {
     readmeAnchors: readme.anchors,
     sourceRef: "v1.2.0",
   });
+  /** @param {string} url */
   const from = (url, image = false) =>
     pinned(url, { sourceFile: "README.md", currentPage: "skills", image });
 

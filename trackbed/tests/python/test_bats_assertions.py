@@ -163,6 +163,42 @@ FIXTURE
             result = subprocess.run([sys.executable, str(CHECKER), str(path)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_wording_pins_are_sentences_not_machine_tokens(self):
+        for phrase in (
+            "Never push before the user confirms the title.",
+            "stop before the reset, even in \\`--auto\\` mode",
+        ):
+            self.assertTrue(checker.is_wording(phrase), phrase)
+        for phrase in (
+            "disable-model-invocation: true",
+            "## Evidence Before Claims",
+            "Run \\`make -C trackbed lint\\` first",
+        ):
+            self.assertFalse(checker.is_wording(phrase), phrase)
+
+    def test_counts_wording_pins_in_every_literal_form(self):
+        sentence = "Never push before the user confirms."
+        text = f"""
+grep -qF "{sentence}" "$skill"
+assert_required_text "$skill" '{sentence}'
+run bash -c '
+  pin -i -- "{sentence}" "$skill"
+  pin -- "--auto" "$skill"
+'
+assert_concepts "$skill" "Publish" "never" "push" "confirm"
+# pin "{sentence}" "$skill"
+"""
+        self.assertEqual(checker.count_wording_pins(text), 3)
+
+    def test_cli_rejects_new_wording_pins(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gut-check-guidance.bats"
+            path.write_text("assert_required_text \"$skill\" 'Never push before the user confirms.'\n" * 500)
+            result = subprocess.run([sys.executable, str(CHECKER), str(path)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{path}: 500 wording pins exceed baseline", result.stdout)
+        self.assertIn("Check behavior with assert_concepts.", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

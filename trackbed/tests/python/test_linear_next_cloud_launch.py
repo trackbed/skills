@@ -270,7 +270,7 @@ class CloudLaunchTest(unittest.TestCase):
 
     def test_launch_treats_lost_or_garbled_answers_as_unknown(self) -> None:
         item = ["--item", "DISC-1", "claude", "opus-5-5-1m", "--item", "DISC-2", "claude", "opus-5-5-1m"]
-        cases = {
+        cases: dict[str, list[dict[str, Any]]] = {
             "timeout": [{"sleep": 3}],
             "invalid JSON": [{"stdout": "not json"}],
             "missing workspace id": [{"stdout": json.dumps({"sessionId": "sess_new"})}],

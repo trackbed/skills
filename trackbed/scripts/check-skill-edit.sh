@@ -6,8 +6,9 @@
 # single-skill linter mode when the edited file is a skill's SKILL.md.
 #
 # Silent on success. On a failed check it prints the checker output to stderr
-# and exits 2, which Claude Code shows to the agent right after the edit.
-# Set TRACKBED_SKILL_EDIT_CHECK=0 to turn it off.
+# and exits 2, which Claude Code shows to the agent right after the edit. When a
+# tool is missing it exits 0 and tells the agent through additionalContext that
+# the edit was not checked. Set TRACKBED_SKILL_EDIT_CHECK=0 to turn it off.
 set -uo pipefail
 # No -e: exit codes are semantic here (2 reports a failure to the agent).
 
@@ -21,8 +22,11 @@ skills_path_pattern='"file_path"[[:space:]]*:[[:space:]]*"[^"]*trackbed/skills/'
 
 skip_if_missing() {
   command -v "$1" > /dev/null 2>&1 && return 0
-  echo "skill edit check skipped: $1 not found (see CONTRIBUTING.md setup)" >&2
-  exit 1
+  # Exit 1 would show this to the user only. jq may be the missing tool, so the
+  # JSON is written by hand; $1 is always a plain command name.
+  printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"%s"}}\n' \
+    "The skill edit check was skipped: $1 not found. This edit has not been checked. Tell the user, and see Setup in CONTRIBUTING.md."
+  exit 0
 }
 
 skip_if_missing jq

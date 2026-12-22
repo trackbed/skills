@@ -15,7 +15,7 @@ import sys
 from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TypedDict, cast
+from typing import TypedDict
 from urllib.parse import quote
 
 PLUGIN_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
@@ -23,6 +23,7 @@ sys.path.insert(0, str(PLUGIN_SCRIPTS / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import review_process  # noqa: E402
 import risk_classification  # noqa: E402
+import showtime_records as shapes  # noqa: E402
 import showtime_rules as rules  # noqa: E402
 from json_values import (  # noqa: E402
     JsonObject,
@@ -35,7 +36,8 @@ from json_values import (  # noqa: E402
     object_value,
 )
 from pr_checks import PR_URL_RE, conclusion_state, read_checks, summarize_states  # noqa: E402
-from review_process import run as run, tail as tail  # noqa: E402  # re-exported for showtime.py
+from review_process import run as run  # noqa: E402  # re-exported for showtime.py
+from review_process import tail as tail  # noqa: E402  # re-exported for showtime.py
 from review_threads import THREAD_PAGE_FRAGMENT, read_review_threads  # noqa: E402
 
 LOCAL_TIMEOUT = 60
@@ -109,10 +111,28 @@ def records(document: JsonObject, key: str, required: Sequence[str]) -> list[Jso
     return rows
 
 
+class Repository(TypedDict):
+    """The origin repository; `selector` is the `host/owner/name` form `gh --repo` takes."""
+
+    name_with_owner: str
+    host: str
+    selector: str
+    default_branch: str
+    merge_method: str | None
+
+
+class GatedRepository(Repository):
+    """The repository with the check names its rulesets and branch protection require."""
+
+    required_checks: list[str]
+
+
 class ConductorRecords(TypedDict):
-    workspaces: list[JsonObject]
-    sessions: list[JsonObject]
-    sections: list[JsonObject] | None
+    """The records the caller copied from Conductor's tools; `sections` is None when the caller sent none."""
+
+    workspaces: list[shapes.ConductorWorkspace]
+    sessions: list[shapes.ConductorSession]
+    sections: list[shapes.ConductorSection] | None
     self_workspace: object
 
 
@@ -121,11 +141,39 @@ def load_conductor(path: Path) -> ConductorRecords:
     document = read_json(path)
     if not isinstance(document, dict):
         raise ShowtimeError(f"could not read the Conductor file `{path}` as a JSON object")
-    sections = None if document.get("sections") is None else records(document, "sections", ("id", "name", "kind"))
+    sections: list[shapes.ConductorSection] | None = None
+    if document.get("sections") is not None:
+        sections = [
+            {"id": as_str(row["id"]), "name": as_str(row["name"]), "kind": as_str(row["kind"])}
+            for row in records(document, "sections", ("id", "name", "kind"))
+        ]
     own = as_object(document.get("self")).get("workspaceId")
     return {
-        "workspaces": records(document, "workspaces", ("id", "name", "state")),
-        "sessions": records(document, "sessions", ("id", "workspaceId", "agent", "state")),
+        "workspaces": [
+            {
+                "id": as_str(row["id"]),
+                "name": as_str(row["name"]),
+                "state": as_str(row["state"]),
+                "path": row.get("path"),
+                "branch": row.get("branch"),
+                "failure_reason": row.get("failureReason"),
+                "app_url": row.get("appUrl"),
+                "section_id": row.get("sectionId"),
+            }
+            for row in records(document, "workspaces", ("id", "name", "state"))
+        ],
+        "sessions": [
+            {
+                "id": as_str(row["id"]),
+                "workspace_id": as_str(row["workspaceId"]),
+                "agent": as_str(row["agent"]),
+                "state": as_str(row["state"]),
+                "archived": bool(row.get("archived")),
+                "last_message_at": row.get("lastMessageAt") or row.get("createdAt"),
+                "app_url": row.get("appUrl"),
+            }
+            for row in records(document, "sessions", ("id", "workspaceId", "agent", "state"))
+        ],
         "sections": sections,
         "self_workspace": own or os.environ.get("CONDUCTOR_WORKSPACE_ID"),
     }
@@ -142,34 +190,33 @@ def minutes_since(stamp: object, now: datetime) -> int:
     return max(0, int((now - then).total_seconds() // 60))
 
 
-def chats_by_workspace(sessions: list[JsonObject], now: datetime) -> dict[str, list[JsonObject]]:
-    grouped: dict[str, list[JsonObject]] = {}
+def chats_by_workspace(sessions: list[shapes.ConductorSession], now: datetime) -> dict[str, list[shapes.ChatFacts]]:
+    grouped: dict[str, list[shapes.ChatFacts]] = {}
     for session in sessions:
-        if session.get("archived"):
+        if session["archived"]:
             continue
-        last = session.get("lastMessageAt") or session.get("createdAt")
-        chat = {
+        chat: shapes.ChatFacts = {
             "id": session["id"],
             "agent": session["agent"],
             "state": session["state"],
-            "last_message_at": last,
-            "idle_minutes": minutes_since(last, now),
-            "app_url": session.get("appUrl"),
+            "last_message_at": session["last_message_at"],
+            "idle_minutes": minutes_since(session["last_message_at"], now),
+            "app_url": session["app_url"],
         }
-        grouped.setdefault(str(session["workspaceId"]), []).append(chat)
+        grouped.setdefault(session["workspace_id"], []).append(chat)
     return grouped
 
 
-def repository() -> JsonObject:
+def repository() -> Repository:
     # Resolve the repository from the same remote used for base and PR ref fetches.
     origin = REMOTE_RE.fullmatch(git("remote", "get-url", "origin").strip())
     if origin is None:
         raise ShowtimeError("origin does not name a GitHub repository")
     selector = f"{origin['host']}/{origin['repo']}"
     data = as_object(gh("repo", "view", selector, "--json", REPO_FIELDS, what="the origin repository"))
-    name = data.get("nameWithOwner")
+    name = as_str(data.get("nameWithOwner"))
     url = REMOTE_RE.fullmatch(str(data.get("url")))
-    default = as_object(data.get("defaultBranchRef")).get("name")
+    default = as_str(as_object(data.get("defaultBranchRef")).get("name"))
     if url is None or name != url["repo"] or not review_process.valid_branch(default, timeout=LOCAL_TIMEOUT):
         raise ShowtimeError("could not parse the repository")
     method = next((flag for flag, key in MERGE_METHODS if data.get(key)), None)
@@ -182,7 +229,7 @@ def repository() -> JsonObject:
     }
 
 
-def required_check_names(repo: JsonObject) -> list[str]:
+def required_check_names(repo: Repository) -> list[str]:
     """The check names that branch rulesets and classic branch protection require on the default branch.
 
     `gh pr checks --required` lists only the required checks that have reported, so a required check that
@@ -190,8 +237,8 @@ def required_check_names(repo: JsonObject) -> list[str]:
     pending until it reports. Reading classic protection needs admin access; without it GitHub itself enforces
     that protection on the merge, so a refused read adds no names.
     """
-    host, name = str(repo["host"]), repo["name_with_owner"]
-    branch = quote(str(repo["default_branch"]), safe="")
+    host, name = repo["host"], repo["name_with_owner"]
+    branch = quote(repo["default_branch"], safe="")
     names: set[str] = set()
     rules_read = gh(
         "api",
@@ -247,28 +294,29 @@ def fetch_base(default_branch: str) -> str:
     return ref
 
 
-def open_pull_requests(name: str) -> list[JsonObject]:
+def open_pull_requests(name: str) -> list[shapes.OpenPullRequest]:
     """The caller's open Pull Requests in the named repository."""
     rows = gh(
         *("pr", "list", "--repo", name, "--author", "@me", "--state", "open"),
         *("--limit", str(MAX_PULL_REQUESTS), "--json", OPEN_FIELDS),
         what="your open Pull Requests",
     )
-    found: list[JsonObject] = []
+    found: list[shapes.OpenPullRequest] = []
     for value in as_list(rows):
         row = as_object(value)
+        number, head_oid = row.get("number"), str(row.get("headRefOid"))
         url = PR_URL_RE.fullmatch(str(row.get("url")))
-        if url is None or not isinstance(row.get("number"), int) or not OID_RE.fullmatch(str(row.get("headRefOid"))):
+        if url is None or not isinstance(number, int) or not OID_RE.fullmatch(head_oid):
             raise ShowtimeError("could not parse your open Pull Requests")
         found.append(
             {
-                "number": row["number"],
+                "number": number,
                 "title": str(row.get("title") or ""),
-                "url": row["url"],
+                "url": url.string,
                 "body": str(row.get("body") or ""),
                 "head_branch": str(row.get("headRefName") or ""),
                 "head_repository": head_repository(row),
-                "head_oid": row["headRefOid"],
+                "head_oid": head_oid,
                 "base": str(row.get("baseRefName") or ""),
                 "draft": bool(row.get("isDraft")),
                 "mergeable": str(row.get("mergeable") or "UNKNOWN"),
@@ -284,9 +332,9 @@ def head_repository(row: JsonObject) -> str | None:
     return name.casefold() if isinstance(name, str) else None
 
 
-def past_pull_requests(name: str) -> dict[tuple[str, str, str], JsonObject]:
+def past_pull_requests(name: str) -> dict[tuple[str, str, str], shapes.PastPullRequest]:
     """The caller's newest merged and closed Pull Requests, keyed by their full head identity."""
-    found: dict[tuple[str, str, str], JsonObject] = {}
+    found: dict[tuple[str, str, str], shapes.PastPullRequest] = {}
     for state in ("merged", "closed"):
         rows = gh(
             *("pr", "list", "--repo", name, "--author", "@me", "--state", state),
@@ -298,12 +346,15 @@ def past_pull_requests(name: str) -> dict[tuple[str, str, str], JsonObject]:
                 continue
             repository, branch, head = head_repository(row), row.get("headRefName"), row.get("headRefOid")
             if repository and isinstance(branch, str) and isinstance(head, str):
-                past = {"number": row.get("number"), "url": row.get("url"), "state": row.get("state")}
-                found.setdefault((repository, branch, head), past | {"head_oid": head})
+                found.setdefault((repository, branch, head), past_pull_request(row, head))
     return found
 
 
-def branch_pull_requests(name: str, branch: str, repository: str) -> list[JsonObject]:
+def past_pull_request(row: JsonObject, head: str) -> shapes.PastPullRequest:
+    return {"number": row.get("number"), "url": row.get("url"), "state": row.get("state"), "head_oid": head}
+
+
+def branch_pull_requests(name: str, branch: str, repository: str) -> list[shapes.PastPullRequest]:
     """The caller's merged and closed Pull Requests from one branch of the repository, merged ones first.
 
     The newest-first lists in `past_pull_requests` stop at a limit, so a workspace about to be sent the
@@ -315,13 +366,13 @@ def branch_pull_requests(name: str, branch: str, repository: str) -> list[JsonOb
         *("--limit", str(MAX_BRANCH_PULL_REQUESTS), "--json", PAST_FIELDS),
         what=f"your Pull Requests from `{branch}`",
     )
-    found: list[JsonObject] = []
+    found: list[shapes.PastPullRequest] = []
     for row in as_list(rows):
         if not isinstance(row, dict) or row.get("state") not in ("MERGED", "CLOSED"):
             continue
         head = row.get("headRefOid")
         if head_repository(row) == repository and row.get("headRefName") == branch and isinstance(head, str):
-            found.append({"number": row.get("number"), "url": row.get("url"), "state": row["state"], "head_oid": head})
+            found.append(past_pull_request(row, head))
     return sorted(found, key=lambda past: past["state"] != "MERGED")
 
 
@@ -333,7 +384,7 @@ def contains(path: str, commit: str) -> bool:
     return run(probe, LOCAL_TIMEOUT).returncode == 0
 
 
-def workspace_git(path: object, base_ref: str) -> JsonObject:
+def workspace_git(path: object, base_ref: str) -> shapes.CheckoutFacts:
     """The workspace checkout's head, whether it has uncommitted changes, and its commits beyond the default branch."""
     if not isinstance(path, str) or not Path(path).is_dir():
         raise ShowtimeError("the folder is missing")
@@ -345,7 +396,7 @@ def workspace_git(path: object, base_ref: str) -> JsonObject:
     }
 
 
-def ensure_commit(pr: JsonObject) -> None:
+def ensure_commit(pr: shapes.OpenPullRequest) -> None:
     """Make the Pull Request's head commit readable here, fetching it when no worktree holds it."""
     probe = ["git", "cat-file", "-e", f"{pr['head_oid']}^{{commit}}"]
     if run(probe, LOCAL_TIMEOUT).returncode == 0:
@@ -357,7 +408,7 @@ def ensure_commit(pr: JsonObject) -> None:
         raise ShowtimeError(f"the head commit of Pull Request #{pr['number']} could not be fetched: {reason}")
 
 
-def checks_facts(number: int, name: str, required_names: Sequence[str] = ()) -> JsonObject:
+def checks_facts(number: int, name: str, required_names: Sequence[str] = ()) -> shapes.CheckFacts:
     """The state of the checks that gate a merge: the required ones, or all of them when none is required.
 
     A required check name with no reported run counts as pending.
@@ -389,16 +440,16 @@ def checks_facts(number: int, name: str, required_names: Sequence[str] = ()) -> 
     }
 
 
-def review_facts(pr: JsonObject, repo: JsonObject) -> JsonObject:
+def review_facts(pr: shapes.OpenPullRequest, repo: Repository) -> shapes.ReviewFacts:
     """The Pull Request's open review threads and the feedback people left outside them."""
-    slug = str(repo["name_with_owner"])
+    slug = repo["name_with_owner"]
     owner, name = slug.split("/", 1)
     label = f"the reviews of Pull Request #{pr['number']}"
     data = gh(
         "api",
         "graphql",
         "--hostname",
-        str(pr["host"]),
+        pr["host"],
         "-f",
         f"owner={owner}",
         "-f",
@@ -425,8 +476,8 @@ def review_facts(pr: JsonObject, repo: JsonObject) -> JsonObject:
         raise ShowtimeError(f"could not parse {label}") from error
     threads = read_review_threads(
         slug,
-        cast(int, pr["number"]),
-        host=str(pr["host"]),
+        pr["number"],
+        host=pr["host"],
         timeout=NETWORK_TIMEOUT,
         error=ShowtimeError,
         first_page=page,
@@ -445,14 +496,14 @@ def is_shared(path: str) -> bool:
     return shared
 
 
-def stale_facts(pr: JsonObject, base_ref: str) -> tuple[list[str], JsonObject]:
+def stale_facts(pr: shapes.OpenPullRequest, base_ref: str) -> tuple[list[str], shapes.StaleFacts]:
     """The Pull Request's files, and whether a later merge to the base makes its checks stale.
 
     Checks run on a commit, so every commit that reached the base after the Pull Request's head commit was
     made counts as untested with it. The checks are stale when such a commit touches a file the Pull
     Request changes, CI configuration, a lockfile, or shared build tooling.
     """
-    head = str(pr["head_oid"])
+    head = pr["head_oid"]
     made = git("show", "-s", "--format=%cI", head).strip()
     log = git(
         "log",
@@ -473,10 +524,10 @@ def stale_facts(pr: JsonObject, base_ref: str) -> tuple[list[str], JsonObject]:
     return files, {"stale": bool(overlap or shared), "overlap": overlap, "shared": shared, "moved": len(moved)}
 
 
-def risk_facts(pr: JsonObject, base_ref: str) -> JsonObject:
+def risk_facts(pr: shapes.OpenPullRequest, base_ref: str) -> shapes.RiskFacts:
     """The deterministic risk floor of the Pull Request's diff, or the reason it could not be computed."""
     try:
-        merge_base = git("merge-base", base_ref, str(pr["head_oid"])).strip()
+        merge_base = git("merge-base", base_ref, pr["head_oid"]).strip()
     except ShowtimeError as error:
         return {"error": str(error)}
     argv = [
@@ -485,7 +536,7 @@ def risk_facts(pr: JsonObject, base_ref: str) -> JsonObject:
         "--merge-base",
         merge_base,
         "--head",
-        str(pr["head_oid"]),
+        pr["head_oid"],
         "--policy-rev",
         base_ref,
     ]
@@ -497,7 +548,7 @@ def risk_facts(pr: JsonObject, base_ref: str) -> JsonObject:
     except ValueError:
         return {"error": "risk-signals.py printed no JSON"}
     report = as_object(report)
-    floor = report.get("floor")
+    floor = as_str(report.get("floor"))
     if floor not in ("low", "medium", "high"):
         return {"error": "risk-signals.py printed an unexpected report"}
     try:
@@ -507,21 +558,18 @@ def risk_facts(pr: JsonObject, base_ref: str) -> JsonObject:
     return {"floor": floor, "signals": [str(signal.get("id")) for signal in signals if signal.get("level") == "high"]}
 
 
-def pr_facts(pr: JsonObject, repo: JsonObject, base_ref: str) -> JsonObject:
+def pr_facts(pr: shapes.OpenPullRequest, repo: GatedRepository, base_ref: str) -> shapes.PullRequestFacts:
     """Everything the rules need about one open Pull Request. The risk floor is read only once it has no blocker."""
     ensure_commit(pr)
     files, stale = stale_facts(pr, base_ref)
-    facts = (
-        pr
-        | {
-            "checks": checks_facts(
-                cast(int, pr["number"]), str(repo["selector"]), cast("list[str]", repo.get("required_checks", []))
-            ),
-            "stale": stale,
-            "files": files,
-        }
-        | review_facts(pr, repo)
-    )
-    if not rules.pr_blockers(facts, str(repo["default_branch"])):
+    facts: shapes.PullRequestFacts = {
+        **pr,
+        "checks": checks_facts(pr["number"], repo["selector"], repo["required_checks"]),
+        "stale": stale,
+        "files": files,
+        "risk": None,
+        **review_facts(pr, repo),
+    }
+    if not rules.pr_blockers(facts, repo["default_branch"]):
         facts["risk"] = risk_facts(pr, base_ref)
     return facts

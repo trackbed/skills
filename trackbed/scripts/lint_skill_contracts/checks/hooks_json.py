@@ -9,6 +9,10 @@ from .types import CheckResult, LintContext
 
 
 def check_hooks_json(context: LintContext) -> CheckResult:
+    """Check the hook manifest's events, matchers, and types, and that the plugin files its commands name exist.
+
+    Every invalid entry is reported. An unreadable manifest ends the check.
+    """
     result = CheckResult()
     config = context.registry.get("hooks_json")
     if not config:

@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 if __package__:
     from .script_loader import load_script
@@ -21,7 +22,7 @@ def parse_commit(
     subject: str,
     body: str = "",
     pr_number: str | None = None,
-) -> changelog.ChangelogEntry | None:
+) -> Any:
     return changelog.CommitParser().parse(
         changelog.Commit(
             hash="abc123",

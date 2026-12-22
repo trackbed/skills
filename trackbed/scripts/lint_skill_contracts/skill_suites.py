@@ -13,6 +13,9 @@ config/coverage-production-sources.json corrects that scan: an `incidental`
 entry drops a path the suite names without covering the skill, and an
 `indirect` entry adds coverage the scan cannot see, such as a path the suite
 builds at run time. The skill contract linter checks the exceptions.
+
+suites_naming applies the same idea to any other file: a suite that spells out
+a file's path is taken to cover it. scripts/changed-tests.py uses both lookups.
 """
 
 from __future__ import annotations
@@ -21,10 +24,10 @@ import argparse
 import json
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TypedDict
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 INVENTORY = Path("config") / "coverage-production-sources.json"
@@ -33,6 +36,34 @@ EXCEPTION_KINDS = ("incidental", "indirect")
 # Accept both shell paths and Python's root / "skills" / "domain:name" spelling.
 PATH_JOIN = re.compile(r"""["']\s*/\s*["']""")
 SKILL_REFERENCE = re.compile(r"""\bskills/([a-z][a-z0-9-]*(?::[a-z0-9-]+)*)(?=[/"'\s])""")
+# The Node spelling separates the parts with commas: path.join(root, "shared", "git").
+ANY_PATH_JOIN = re.compile(r"""["']\s*[/,]\s*["']""")
+PATH_TOKEN = re.compile(r"[\w.:@-]+(?:/[\w.:@-]+)+")
+
+
+class LanguageSources(TypedDict):
+    """One language section of config/coverage-production-sources.json."""
+
+    measured: list[str]
+    contract_only: dict[str, list[str]]
+
+
+class ShellSources(TypedDict):
+    contract_only: dict[str, list[str]]
+
+
+class SuiteInventory(TypedDict, total=False):
+    """The parts of config/coverage-production-sources.json that map files to suites.
+
+    `skill_contract_exceptions` stays undecoded because parse_exceptions reports malformed entries.
+    """
+
+    javascript: LanguageSources
+    python: LanguageSources
+    shell: ShellSources
+    measured_suites: dict[str, list[str]]
+    path_suites: dict[str, list[str]]
+    skill_contract_exceptions: object
 
 
 @dataclass(frozen=True)
@@ -58,7 +89,41 @@ def scan_suites(root: Path, discovered: set[str], plugin: str) -> dict[str, set[
     }
 
 
-def parse_exceptions(inventory: dict[str, Any]) -> tuple[list[CoverageException], list[str]]:
+def test_suites(root: Path, plugin: str) -> list[Path]:
+    """Return every Bats, Python, and Node suite the plugin's runners start."""
+    tests = root / plugin / "tests"
+    return sorted([*tests.glob("*.bats"), *tests.glob("python/test_*.py"), *tests.glob("node/*.test.js")])
+
+
+def suites_naming(root: Path, plugin: str, paths: Sequence[str]) -> dict[str, list[str]]:
+    """Map each repository-relative path to the sorted suites whose text spells it out.
+
+    A suite may write the path from the repository or from the plugin directory, after any prefix such as
+    `$PLUGIN_ROOT/`. A path with one component, such as a root README, is too ambiguous to match.
+    """
+    spellings: dict[str, str] = {}
+    for path in paths:
+        for spelling in (path, path.removeprefix(f"{plugin}/")):
+            if "/" in spelling:
+                spellings[spelling] = path
+    if not spellings:
+        return {}
+    naming: dict[str, list[str]] = {}
+    for suite in test_suites(root, plugin):
+        text = ANY_PATH_JOIN.sub("/", suite.read_text(encoding="utf-8"))
+        named: set[str] = set()
+        for token in set(PATH_TOKEN.findall(text)):
+            parts = token.rstrip(".").split("/")
+            for start in range(len(parts) - 1):
+                path_named = spellings.get("/".join(parts[start:]))
+                if path_named is not None:
+                    named.add(path_named)
+        for path in named:
+            naming.setdefault(path, []).append(suite.relative_to(root).as_posix())
+    return naming
+
+
+def parse_exceptions(inventory: Mapping[str, object]) -> tuple[list[CoverageException], list[str]]:
     """Return the well-formed exceptions and a problem for each malformed one."""
     entries = inventory.get("skill_contract_exceptions", [])
     if not isinstance(entries, list):
@@ -100,7 +165,7 @@ def apply_exceptions(scan: dict[str, set[str]], exceptions: Sequence[CoverageExc
     return coverage
 
 
-def skill_suites(root: Path, inventory: dict[str, Any], plugin: str, skills: set[str]) -> dict[str, list[str]]:
+def skill_suites(root: Path, inventory: SuiteInventory, plugin: str, skills: set[str]) -> dict[str, list[str]]:
     """Map requested skill paths to the sorted suites that cover them."""
     if not skills:
         return {}
@@ -133,7 +198,7 @@ def main(argv: Sequence[str], plugin_root: Path = PLUGIN_ROOT) -> int:
     unknown = [path for path, skill in skills.items() if skill is None]
     if unknown:
         parser.error(f"not inside {plugin}/skills/<name>/: {', '.join(unknown)}")
-    inventory = json.loads((plugin_root / INVENTORY).read_text(encoding="utf-8"))
+    inventory: SuiteInventory = json.loads((plugin_root / INVENTORY).read_text(encoding="utf-8"))
     requested = {skill for skill in skills.values() if skill is not None}
     coverage = skill_suites(plugin_root.parent, inventory, plugin, requested)
     for suite in sorted({suite for suites in coverage.values() for suite in suites}):

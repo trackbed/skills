@@ -14,9 +14,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 
-try:
+if __package__:
     from .script_loader import load_script
-except ImportError:
+else:
     from script_loader import load_script
 
 SCRIPT = Path(__file__).resolve().parents[2] / "skills" / "test:refactor" / "scripts" / "speed-table.py"

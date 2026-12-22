@@ -250,7 +250,7 @@ function loadAgents(files, sources) {
   for (const file of files) {
     const { data, body } = componentSource(sources, file);
     validateAgentFrontmatter(data, file);
-    const name = data.name ?? path.basename(file, ".md");
+    const name = String(data.name ?? path.basename(file, ".md"));
     agents.push({
       name,
       description:
@@ -302,7 +302,7 @@ function loadCommands(files, sources) {
   const commands = [];
   for (const file of files) {
     const { data, body } = componentSource(sources, file);
-    const name = data.name ?? path.basename(file, ".md");
+    const name = String(data.name ?? path.basename(file, ".md"));
     const allowedTools = parseAllowedTools(data["allowed-tools"]);
     commands.push({
       name,

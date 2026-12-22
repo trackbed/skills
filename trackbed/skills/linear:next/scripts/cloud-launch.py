@@ -7,7 +7,8 @@ CLI calls:
   detect                                        Report whether this session runs in a usable Conductor cloud
                                                 workspace, with its project ID and this session's model, or in a
                                                 local Conductor workspace.
-  launch --project-id ID [--adversarial-review] [--unstarted ISSUE [--unstarted ...]] --item ISSUE AGENT MODEL [--item ...]
+  launch --project-id ID [--adversarial-review] [--unstarted ISSUE [--unstarted ...]]
+         --item ISSUE AGENT MODEL [--item ...]
                                                 Create one cloud workspace per confirmed issue, in order, whose
                                                 first message runs trackbed:linear:issue-to-pr ISSUE --ship. Each
                                                 --unstarted issue's message also carries --launch-confirmed, so
@@ -27,7 +28,6 @@ seconds in total for rate limits so the caller's command timeout does not kill i
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -35,11 +35,13 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import NamedTuple, NoReturn, Sequence, cast
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
-from json_values import JsonObject, as_object  # noqa: E402
+from command_gates import JsonArgumentParser, Stop, usage_error  # noqa: E402
+from json_values import JsonObject, as_object, as_str  # noqa: E402
 
 SCHEMA_VERSION = 1
 CONDUCTOR = "conductor"
@@ -63,20 +65,6 @@ ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 ISSUE_RE = re.compile(r"[A-Z][A-Z0-9]*-[0-9]+")
 MODEL_RE = re.compile(r"[a-z0-9][a-z0-9.-]*")
 EXIT_CODES = {"ok": 0, "local": 0, "not_cloud": 0, "unavailable": 0, "stopped": 1, "error": 2}
-
-
-class Stop(Exception):
-    """The helper was invoked incorrectly; nothing was sent to Conductor."""
-
-    def __init__(self, reason: str, message: str) -> None:
-        super().__init__(message)
-        self.reason = reason
-        self.message = message
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    def error(self, message: str) -> NoReturn:
-        raise Stop("usage", message)
 
 
 class CliResult(NamedTuple):
@@ -170,18 +158,18 @@ def session_model() -> str | None:
 
 def validate_items(raw_items: Sequence[Sequence[str]]) -> list[tuple[str, str, str]]:
     if len(raw_items) > MAX_ITEMS:
-        raise Stop("too_many_items", f"Start at most {MAX_ITEMS} issues at once.")
+        raise usage_error("too_many_items", f"Start at most {MAX_ITEMS} issues at once.")
     items: list[tuple[str, str, str]] = []
     seen: set[str] = set()
     for issue, agent, model in raw_items:
         if not ISSUE_RE.fullmatch(issue):
-            raise Stop("issue_invalid", f"{issue!r} is not a Linear issue identifier such as DISC-123.")
+            raise usage_error("issue_invalid", f"{issue!r} is not a Linear issue identifier such as DISC-123.")
         if issue in seen:
-            raise Stop("issue_duplicate", f"{issue} is listed more than once.")
+            raise usage_error("issue_duplicate", f"{issue} is listed more than once.")
         if agent not in INVOCATIONS:
-            raise Stop("agent_invalid", f"{agent!r} cannot run this plugin's skills; use claude or codex.")
+            raise usage_error("agent_invalid", f"{agent!r} cannot run this plugin's skills; use claude or codex.")
         if not MODEL_RE.fullmatch(model):
-            raise Stop("model_invalid", f"{model!r} is not a Conductor model id such as opus-5-5-1m.")
+            raise usage_error("model_invalid", f"{model!r} is not a Conductor model id such as opus-5-5-1m.")
         seen.add(issue)
         items.append((issue, agent, model))
     return items
@@ -191,7 +179,7 @@ def validate_unstarted(unstarted: Sequence[str], items: Sequence[tuple[str, str,
     launched = {issue for issue, _, _ in items}
     for issue in unstarted:
         if issue not in launched:
-            raise Stop("unstarted_unknown", f"{issue!r} is marked --unstarted but has no --item.")
+            raise usage_error("unstarted_unknown", f"{issue!r} is marked --unstarted but has no --item.")
     return set(unstarted)
 
 
@@ -210,7 +198,9 @@ def messages(
     unstarted: Sequence[str] = (),
 ) -> JsonObject:
     if os.environ.get("CONDUCTOR_IS_LOCAL") != "1":
-        raise Stop("not_local", "messages runs only in a Conductor local workspace; use launch in a cloud workspace.")
+        raise usage_error(
+            "not_local", "messages runs only in a Conductor local workspace; use launch in a cloud workspace."
+        )
     items = validate_items(raw_items)
     launch_confirmed = validate_unstarted(unstarted, items)
     results = [
@@ -274,13 +264,13 @@ def launch(
     unstarted: Sequence[str] = (),
 ) -> JsonObject:
     if os.environ.get("CONDUCTOR_IS_LOCAL") != "0":
-        raise Stop("not_cloud", "launch runs only in a Conductor cloud workspace.")
+        raise usage_error("not_cloud", "launch runs only in a Conductor cloud workspace.")
     if not valid_id(project_id):
-        raise Stop("project_id_invalid", "The project ID is missing or invalid.")
+        raise usage_error("project_id_invalid", "The project ID is missing or invalid.")
     items = validate_items(raw_items)
     launch_confirmed = validate_unstarted(unstarted, items)
     if shutil.which(CONDUCTOR) is None:
-        raise Stop("cli_missing", "The Conductor CLI is not installed in this workspace.")
+        raise usage_error("cli_missing", "The Conductor CLI is not installed in this workspace.")
     results: list[JsonObject] = []
     stopped = False
     wait_budget = RATE_LIMIT_WAIT_BUDGET
@@ -327,7 +317,7 @@ def build_parser() -> JsonArgumentParser:
 
 def emit(command: str, document: JsonObject) -> int:
     sys.stdout.write(json.dumps({"schema_version": SCHEMA_VERSION, "command": command, **document}) + "\n")
-    return EXIT_CODES[cast(str, document["status"])]
+    return EXIT_CODES[as_str(document["status"])]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -341,7 +331,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return emit(command, messages(args.item, args.adversarial_review, args.unstarted))
         return emit(command, launch(args.project_id, args.item, args.adversarial_review, args.unstarted))
     except Stop as stop:
-        return emit(command, {"status": "error", "reason": stop.reason, "message": stop.message})
+        return emit(command, {"status": stop.status, "reason": stop.reason, "message": stop.message})
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from lint_skill_contracts.checks.invocation_graph import check_invocation_graph, skill_inventory
@@ -22,6 +23,7 @@ from lint_skill_contracts.frontmatter import (
     frontmatter_values,
 )
 from lint_skill_contracts.readme import load_agent_references, load_skill_references
+from lint_skill_contracts.registry_types import Registry
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "component-scalars.json"
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
@@ -64,12 +66,12 @@ class ComponentMetadataTest(unittest.TestCase):
             ("routing_distinctness", check_routing_distinctness, ["pair_report_limit", "stopwords", "skill_glob"]),
         ]:
             for bad in [False, 3, [], "invalid"]:
-                result = check(LintContext(Path("/unused"), {section: bad}, {}))
+                result = check(LintContext(Path("/unused"), cast(Registry, {section: bad}), {}))
                 self.assertTrue(result.failures, (section, bad))
             for field in fields:
                 for bad in [None, True, {}, 1.5]:
                     with self.subTest(section=section, field=field, bad=bad):
-                        result = check(LintContext(Path("/unused"), {section: {field: bad}}, {}))
+                        result = check(LintContext(Path("/unused"), cast(Registry, {section: {field: bad}}), {}))
                         self.assertTrue(any(field in failure for failure in result.failures), result.failures)
 
     def test_agent_schema_preserves_inherit_and_tool_forms(self):
@@ -161,7 +163,7 @@ class ComponentMetadataTest(unittest.TestCase):
                 (root / "skills/example/SKILL.md").write_text(text)
                 (root / "agents").mkdir()
                 (root / "agents/example.md").write_text(text)
-                failures = []
+                failures: list[str] = []
                 skill = load_skill_references(root, "skills", failures)["trackbed:example"]
                 agent = load_agent_references(root, "agents", failures)["trackbed:example"]
                 self.assertEqual(failures, [])

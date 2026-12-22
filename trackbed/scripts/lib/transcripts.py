@@ -276,6 +276,13 @@ def _fence_spans(
     wrapper_ends: dict[int, int] | None = None,
     block_starts: set[int] | None = None,
 ) -> tuple[list[_CodeSpan], dict[int, int], dict[int, tuple[int, _CodeSpan]], int | None]:
+    """Find fenced and indented code line by line, tracking quote and list nesting.
+
+    Returns the code spans; the next fence run of the same character and container after each run; for each
+    Conductor close tag that follows a fence run on its line, that run and the span around it; and the start of a
+    fence left open. An open fence ends early at a line in `wrapper_ends`, at the mapped offset, or in
+    `block_starts`. This lets a second pass release a host wrapper that a fence swallowed.
+    """
     spans: list[_CodeSpan] = []
     following: dict[int, int] = {}
     attached: dict[int, tuple[int, _CodeSpan]] = {}
@@ -691,6 +698,11 @@ def _markup_without_comments(
     quote_block: Callable[[int], int | None],
     block_breaks: Sequence[int],
 ) -> str:
+    """Mask the HTML comments in `markup` with NULs, keeping every offset.
+
+    `markup` is `text` with its code already masked. Backticks have no meaning inside a comment, so a `-->` that
+    the code mask hid can still close one. An unclosed comment, or one whose quote block ends first, stays visible.
+    """
     if "<!--" not in markup:
         return markup
     comments: list[_CodeSpan] = []

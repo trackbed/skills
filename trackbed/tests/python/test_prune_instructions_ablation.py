@@ -31,9 +31,10 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "code:prune-instructi
 sys.path.insert(0, str(SCRIPTS))
 ablation = load_script("prune_ablation", SCRIPTS / "ablation.py")
 inventory = load_script("prune_inventory", SCRIPTS / "text-inventory.py")
-import ablation_grade  # noqa: E402
-import ablation_plan  # noqa: E402
-import ablation_runs  # noqa: E402
+# mypy cannot search a folder whose name has a colon.
+import ablation_grade  # type: ignore[import-not-found]  # noqa: E402
+import ablation_plan  # type: ignore[import-not-found]  # noqa: E402
+import ablation_runs  # type: ignore[import-not-found]  # noqa: E402
 
 # The stub agent fixes the bug only when the domain doc is in its tree, and reads every
 # instruction file it finds, so conditions differ in outcome and in what the audit sees.

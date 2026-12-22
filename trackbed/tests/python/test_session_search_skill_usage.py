@@ -213,7 +213,7 @@ class SessionSkillUsageTests(unittest.TestCase):
         self.assertEqual(evidence["parse_errors"], 0)
 
     def test_requires_skill_path_in_same_read_only_shell_segment(self):
-        cases = (
+        cases: tuple[tuple[str, list[str]], ...] = (
             ("sed -n '1,80p' /tmp/.codex/skills/trackbed:qa/SKILL.md", ["trackbed:qa"]),
             ("cat > /tmp/.codex/skills/trackbed:qa/SKILL.md <<EOF", []),
             (

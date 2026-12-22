@@ -4,6 +4,8 @@ Claude Code plugin source is canonical for this repository. Other agent-host sur
 
 Use this document when reviewing converter, hook, MCP, or host-adapter changes. If a future change adds a host-facing surface, update this matrix and add a contract test in the same PR.
 
+Paths in code spans are relative to `trackbed/` unless they start with `.agents/` or `.github/`.
+
 ## Status Vocabulary
 
 | Status | Meaning |

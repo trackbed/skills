@@ -16,10 +16,11 @@ import sys
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import review_process  # noqa: E402
+from json_values import JsonObject  # noqa: E402
 from review_threads import read_review_threads  # noqa: E402
 
 NETWORK_TIMEOUT = 30
@@ -45,10 +46,23 @@ class ThreadError(FeedbackError):
     """GraphQL thread feedback is unavailable."""
 
 
+class _PullRequestContext(TypedDict):
+    pr: JsonObject
+
+
+class PullRequestFeedback(_PullRequestContext, total=False):
+    """The printed document. Only a context-only read omits the feedback; null threads mean an unknown state."""
+
+    inline_comments: list[JsonObject]
+    reviews: list[JsonObject]
+    issue_comments: list[JsonObject]
+    threads: list[JsonObject] | None
+
+
 read_json = partial(review_process.gh_json, error=FeedbackError, timeout=NETWORK_TIMEOUT)
 
 
-def read_pr(selector: str | None, *, include_base_oid: bool) -> tuple[dict[str, Any], str, str, int]:
+def read_pr(selector: str | None, *, include_base_oid: bool) -> tuple[JsonObject, str, str, int]:
     fields = f"{PR_FIELDS},baseRefOid" if include_base_oid else PR_FIELDS
     args = ["pr", "view", "--json", fields]
     if selector:
@@ -61,7 +75,7 @@ def read_pr(selector: str | None, *, include_base_oid: bool) -> tuple[dict[str, 
     raise FeedbackError("could not parse the Pull Request URL and number from GitHub")
 
 
-def read_rest(host: str, endpoint: str) -> list[dict[str, Any]]:
+def read_rest(host: str, endpoint: str) -> list[JsonObject]:
     response = review_process.run(
         ["gh", "api", "--hostname", host, "--paginate", "--include", f"{endpoint}?per_page=100"], NETWORK_TIMEOUT
     )
@@ -73,7 +87,7 @@ def read_rest(host: str, endpoint: str) -> list[dict[str, Any]]:
     if prefix or not pages:
         raise FeedbackError(f"could not parse all pages of {endpoint}")
     final_headers = pages[-2]
-    rows: list[dict[str, Any]] = []
+    rows: list[JsonObject] = []
     for offset in range(0, len(pages), 3):
         status, _, body = pages[offset : offset + 3]
         number = offset // 3 + 1
@@ -106,7 +120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         pr, host, repo, number = read_pr(args.pr, include_base_oid=args.include_base_oid)
-        result: dict[str, Any] = {"pr": pr}
+        result: PullRequestFeedback = {"pr": pr}
         if not args.context_only:
             result["inline_comments"] = read_rest(host, f"repos/{repo}/pulls/{number}/comments")
             result["reviews"] = read_rest(host, f"repos/{repo}/pulls/{number}/reviews")

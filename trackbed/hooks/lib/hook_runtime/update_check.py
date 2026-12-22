@@ -163,6 +163,7 @@ def lock_state(state_file: str) -> int | None:
 
 
 def run(payload: bytes) -> str:
+    """Return the update notices, or an empty response when another session holds the state lock."""
     root = plugin_root()
     host = "claude-code"
     manifest = os.path.join(root, ".claude-plugin", "plugin.json")
@@ -186,6 +187,10 @@ def run(payload: bytes) -> str:
 
 
 def check_for_updates(root: str, host: str, installed: str, state_file: str) -> str:
+    """Return the update notices and save the state.
+
+    A failed fetch still counts as the check, so the next attempt waits for the full interval.
+    """
     messages: list[str] = []
     checked_at, latest, seen = read_state(state_file)
 

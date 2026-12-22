@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import cast
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 SCRIPT_PATH = SCRIPTS_DIR / "lint-skill-contracts.py"
@@ -50,6 +51,7 @@ from lint_skill_contracts.readme import (  # noqa: E402
     skill_reference_from_frontmatter,
 )
 from lint_skill_contracts.readme_summaries import apply_readme_summaries  # noqa: E402
+from lint_skill_contracts.registry_types import Registry  # noqa: E402
 from lint_skill_contracts.schema import DEFAULT_CONTRACT_SCHEMA  # noqa: E402
 
 
@@ -179,7 +181,7 @@ class FrontmatterContractHelpersTest(unittest.TestCase):
             (root / "skill.md").write_bytes(
                 b'---\ndescription: "first\rsecond"\nuser-invocable: "true"\noptions: [true, {enabled: true}]\n---\n'
             )
-            expected = {
+            expected: dict[str, object] = {
                 "description": "first\rsecond",
                 "user-invocable": "true",
                 "options": [True, {"enabled": True}],
@@ -244,7 +246,7 @@ class FrontmatterContractHelpersTest(unittest.TestCase):
             skill_path = root / "skills/test/SKILL.md"
             skill_path.parent.mkdir(parents=True)
             skill_path.write_text(text, encoding="utf-8")
-            failures = []
+            failures: list[str] = []
             reference = load_skill_references(root, "skills", failures, schema)["trackbed:test"]
             catalog = skill_catalog_entries(root, {"readme_skill_sync": {"skills_dir": "skills"}}, schema, failures)
         self.assertEqual(failures, [])
@@ -675,7 +677,8 @@ sources:
             (shared / "UPSTREAM-LICENSE").write_text("license notice\n", encoding="utf-8")
             (root / "trackbed" / "scripts" / "OUTSIDE-LICENSE").write_text("license notice\n", encoding="utf-8")
             context = self._context(root)
-            context.registry["source_provenance"]["shared_manifest_globs"] = ["trackbed/scripts/*/sources.yaml"]
+            provenance = cast(dict[str, object], context.registry["source_provenance"])
+            provenance["shared_manifest_globs"] = ["trackbed/scripts/*/sources.yaml"]
             manifest = shared / "sources.yaml"
 
             manifest.write_text(copied_entry.format(notice="UPSTREAM-LICENSE"), encoding="utf-8")
@@ -714,15 +717,15 @@ sources:
     def test_repository_registry_checks_dev_server_manifest(self) -> None:
         repo_root = SCRIPTS_DIR.parents[1]
         registry = load_registry(SCRIPTS_DIR / "synced-contracts.yaml")
-        shared_globs = registry["source_provenance"]["shared_manifest_globs"]
+        shared_globs = cast(dict[str, list[str]], registry["source_provenance"])["shared_manifest_globs"]
         matched = {path.relative_to(repo_root).as_posix() for glob in shared_globs for path in repo_root.glob(glob)}
         entries = parse_sources_manifest(repo_root / "trackbed/scripts/dev-server/sources.yaml")
 
         self.assertIn("trackbed/scripts/dev-server/sources.yaml", matched)
-        self.assertIn("copied", {entry.get("usage") for entry in entries})
+        self.assertIn("copied", {entry.fields.get("usage") for entry in entries})
 
 
-COMPONENT_CATALOG_REGISTRY = {
+COMPONENT_CATALOG_REGISTRY: Registry = {
     "component_catalog": {"path": "catalog.json", "canonical_reference": "README.md"},
     "readme_skill_sync": {"skills_dir": "skills"},
     "readme_agent_sync": {"agents_dir": "agents"},
@@ -897,14 +900,15 @@ description: Reviews code
         self.assertIn("readme_hook_sync", "\n".join(failures))
 
 
-SUMMARY_REGISTRY = {
-    "readme_skill_sync": {
-        "skills_dir": "skills",
-        "start_marker": "<!-- BEGIN SOURCE-SYNCED SKILL ROWS -->",
-        "end_marker": "<!-- END SOURCE-SYNCED SKILL ROWS -->",
-        "max_summary_chars": 40,
-        "summaries": {"trackbed:sample": "Short sample summary"},
-    },
+SUMMARY_SKILL_SYNC: dict[str, object] = {
+    "skills_dir": "skills",
+    "start_marker": "<!-- BEGIN SOURCE-SYNCED SKILL ROWS -->",
+    "end_marker": "<!-- END SOURCE-SYNCED SKILL ROWS -->",
+    "max_summary_chars": 40,
+    "summaries": {"trackbed:sample": "Short sample summary"},
+}
+SUMMARY_REGISTRY: Registry = {
+    "readme_skill_sync": SUMMARY_SKILL_SYNC,
     "readme_agent_sync": {
         "agents_dir": "agents",
         "start_marker": "<!-- BEGIN SOURCE-SYNCED AGENT ROWS -->",
@@ -969,11 +973,11 @@ class ReadmeSummariesTest(unittest.TestCase):
             root = Path(tmp_dir)
             self._write_tree(root, "Sample skill")
             stale: list[str] = []
-            skill_component_sync(root, SUMMARY_REGISTRY["readme_skill_sync"], DEFAULT_CONTRACT_SCHEMA).check(stale)
+            skill_component_sync(root, SUMMARY_SKILL_SYNC, DEFAULT_CONTRACT_SCHEMA).check(stale)
 
             self._write_readme(root, "Short sample summary")
             synced: list[str] = []
-            skill_component_sync(root, SUMMARY_REGISTRY["readme_skill_sync"], DEFAULT_CONTRACT_SCHEMA).check(synced)
+            skill_component_sync(root, SUMMARY_SKILL_SYNC, DEFAULT_CONTRACT_SCHEMA).check(synced)
 
         self.assertEqual(len(stale), 1)
         self.assertIn("'trackbed:sample' description differs from source metadata", stale[0])
@@ -1039,7 +1043,7 @@ class ComponentSyncMessagesTest(unittest.TestCase):
         start, end = SYNC_MARKERS[kind]
         (root / "README.md").write_text("\n".join(["# Plugin", "", start, *rows, end, ""]), encoding="utf-8")
 
-    def _skill_sync(self, root: Path) -> ComponentSync:
+    def _skill_sync(self, root: Path) -> ComponentSync[SkillReference]:
         start, end = SYNC_MARKERS["skill"]
         config = {
             "skills_dir": "skills",
@@ -1049,7 +1053,7 @@ class ComponentSyncMessagesTest(unittest.TestCase):
         }
         return skill_component_sync(root, config, DEFAULT_CONTRACT_SCHEMA)
 
-    def _agent_sync(self, root: Path) -> ComponentSync:
+    def _agent_sync(self, root: Path) -> ComponentSync[AgentReference]:
         start, end = SYNC_MARKERS["agent"]
         return agent_component_sync(root, {"agents_dir": "agents", "start_marker": start, "end_marker": end})
 
@@ -1251,6 +1255,9 @@ class CheckRegistryTest(unittest.TestCase):
                 "routing_distinctness",
                 "invocation_graph",
                 "shell_block_baseline",
+                "decision_reviews",
+                "import_boundaries",
+                "function_docs",
                 "mechanical",
             ],
         )
@@ -1303,7 +1310,7 @@ class BaseDiffScopeCheckTest(unittest.TestCase):
                 encoding="utf-8",
             )
             registry = load_registry(SCRIPTS_DIR / "synced-contracts.yaml")
-            config = dict(registry["base_diff_scope"])
+            config = dict(cast(dict[str, object], registry["base_diff_scope"]))
             config["paths"] = ["skills/example/SKILL.md"]
             context = LintContext(
                 root=root,
@@ -1322,7 +1329,7 @@ class BaseDiffScopeCheckTest(unittest.TestCase):
 
 class UIRelevanceContractTest(unittest.TestCase):
     def test_ui_relevance_matcher_classifies_fixture_paths(self) -> None:
-        matcher = {
+        matcher: dict[str, object] = {
             "extensions": [".tsx", ".astro", ".mdx", ".htm", ".hbs", ".css", ".styl"],
             "basename_prefixes": ["tailwind.config.", "theme."],
             "directory_segments": ["design-tokens", "pages", "component", "components", "ui"],
@@ -1691,7 +1698,7 @@ class SuiteReferenceLinterIntegrationTest(unittest.TestCase):
         self.assertIn("skill contract coverage is unclassified: trackbed/skills/test:coverage/SKILL.md", result.stdout)
 
     def test_a_hand_kept_skill_contracts_list_fails(self):
-        inventory = {"skill_contracts": []}
+        inventory: dict[str, list[str]] = {"skill_contracts": []}
         result = self.run_linter(text="skills/test:coverage/SKILL.md", inventory=inventory)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("inventory.json.skill_contracts is no longer read", result.stdout)
