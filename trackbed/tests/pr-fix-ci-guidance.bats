@@ -41,11 +41,11 @@
   [[ "$skill_text" == *'do not watch the stale remote branch or silently choose the skip path'* ]] || false
   [[ "$skill_text" == *'Do not run `git rebase` or force-push inline from this skill'* ]] || false
 
-  choice_line="$(grep -nF 'Present exactly these choices, each with what it causes:' <<<"$skill_text" | cut -d: -f1)"
-  delegate_line="$(grep -nF 'Invoke `$trackbed:pr:rebase --force-push --base <BASE>` through the platform skill mechanism' <<<"$skill_text" | cut -d: -f1)"
-  resume_line="$(grep -nF 'return to Step 1 with the original parsed `fix-ci` modes still active' <<<"$skill_text" | cut -d: -f1)"
-  skip_line="$(grep -nF '**Skip rebase and fix CI**' <<<"$skill_text" | cut -d: -f1)"
-  watch_line="$(grep -nF '### Step 3: Check CI status first' <<<"$skill_text" | cut -d: -f1)"
+  choice_line="$(grep -nF 'Present exactly these choices, each with what it causes:' <<< "$skill_text" | cut -d: -f1)"
+  delegate_line="$(grep -nF 'Invoke `$trackbed:pr:rebase --force-push --base <BASE>` through the platform skill mechanism' <<< "$skill_text" | cut -d: -f1)"
+  resume_line="$(grep -nF 'return to Step 1 with the original parsed `fix-ci` modes still active' <<< "$skill_text" | cut -d: -f1)"
+  skip_line="$(grep -nF '**Skip rebase and fix CI**' <<< "$skill_text" | cut -d: -f1)"
+  watch_line="$(grep -nF '### Step 3: Check CI status first' <<< "$skill_text" | cut -d: -f1)"
 
   [ "$choice_line" -lt "$delegate_line" ]
   [ "$delegate_line" -lt "$resume_line" ]
@@ -58,11 +58,47 @@
   local guard
   local stage
   step="$(sed -n '/^### Step 8:/,/^### Step 8b:/p' "$BATS_TEST_DIRNAME/../skills/pr:fix-ci/SKILL.md")"
-  grep -F 'When `IN_STACK=true` or the invocation omitted `--no-consolidate`' <<<"$step"
-  grep -F 'On any nonzero exit, stop and report its message.' <<<"$step"
-  guard="$(grep -n 'git_operations\.py' <<<"$step" | cut -d: -f1)"
-  stage="$(grep -n '^git add ' <<<"$step" | cut -d: -f1)"
+  grep -F 'When `IN_STACK=true` or the invocation omitted `--no-consolidate`' <<< "$step"
+  grep -F 'On any nonzero exit, stop and report its message.' <<< "$step"
+  guard="$(grep -n 'git_operations\.py' <<< "$step" | cut -d: -f1)"
+  stage="$(grep -n '^git add ' <<< "$step" | cut -d: -f1)"
   [ "$guard" -lt "$stage" ]
+}
+
+@test "fix-ci commits only the fix paths and leaves already-staged work staged" {
+  local step
+  local repo="$BATS_TEST_TMPDIR/repo"
+  step="$(sed -n '/^### Step 8:/,/^### Step 8b:/p' "$BATS_TEST_DIRNAME/../skills/pr:fix-ci/SKILL.md")"
+
+  # Run the documented block itself, with its placeholders filled in.
+  awk '/^git add /{found=1} /^```$/{if (found) exit} found' <<< "$step" \
+    | sed -e 's/<new-file> \.\.\./new.txt new-name.txt/' \
+      -e 's/<file1> <file2> \.\.\./fix.txt new.txt deleted.txt old-name.txt new-name.txt/' \
+      -e 's/<descriptive message of what was fixed>/Handle `touch ran` in $HOME/' > "$BATS_TEST_TMPDIR/commit.sh"
+
+  git init -q "$repo"
+  cd "$repo"
+  git config user.name Test
+  git config user.email test@example.com
+  git config commit.gpgsign false
+  for file in fix deleted old-name user; do
+    echo "$file" > "$file.txt"
+  done
+  git add .
+  git commit -qm base
+
+  echo unrelated >> user.txt
+  git add user.txt
+  echo fixed >> fix.txt
+  echo new > new.txt
+  rm deleted.txt
+  mv old-name.txt new-name.txt
+  bash -e "$BATS_TEST_TMPDIR/commit.sh"
+
+  [ "$(git log -1 --format=%B)" = '[FIX PIPELINE] Handle `touch ran` in $HOME' ]
+  [ ! -e ran ]
+  [ "$(git show --no-renames --format= --name-status HEAD)" = $'D\tdeleted.txt\nM\tfix.txt\nA\tnew-name.txt\nA\tnew.txt\nD\told-name.txt' ]
+  [ "$(git status --porcelain)" = 'M  user.txt' ]
 }
 
 @test "fix-ci --rebase and auto mode settle the rebase question without asking by default" {
@@ -73,7 +109,7 @@
   local choice_line
   skill_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:fix-ci/SKILL.md")"
 
-  grep -qE '^argument-hint: .*\[--rebase\|--no-rebase\]' <<<"$skill_text"
+  grep -qE '^argument-hint: .*\[--rebase\|--no-rebase\]' <<< "$skill_text"
   [[ "$skill_text" == *'- `--rebase` - When the branch is behind its base, rebase and push through `trackbed:pr:rebase --force-push` before fixing CI, without asking.'* ]] || false
   [[ "$skill_text" == *'if `--rebase` is present, set `REBASE_MODE=true`'* ]] || false
   [[ "$skill_text" == *'never invent `--rebase`, a scope plan, or a push destination'* ]] || false
@@ -81,11 +117,11 @@
   [[ "$skill_text" == *'runs at most once per invocation. If the branch is behind again after that proven push, note the drift and continue to Step 3 without rebasing.'* ]] || false
   [[ "$skill_text" == *'Choice 1, whether selected, requested with `--rebase`, or decided in auto mode, uses the rebase workflow'"'"'s safe unattended push mode'* ]] || false
 
-  rebase_line="$(grep -nF 'When `PLAN_SCOPE_ACTIVE=false` and `REBASE_MODE=true`, the user already chose: take choice 1 below' <<<"$skill_text" | cut -d: -f1)"
-  no_rebase_line="$(grep -nF 'When `PLAN_SCOPE_ACTIVE=false` and `REBASE_MODE=false`, the caller already chose: take choice 2 below' <<<"$skill_text" | cut -d: -f1)"
-  choice_line="$(grep -nF 'Present exactly these choices, each with what it causes:' <<<"$skill_text" | cut -d: -f1)"
+  rebase_line="$(grep -nF 'When `PLAN_SCOPE_ACTIVE=false` and `REBASE_MODE=true`, the user already chose: take choice 1 below' <<< "$skill_text" | cut -d: -f1)"
+  no_rebase_line="$(grep -nF 'When `PLAN_SCOPE_ACTIVE=false` and `REBASE_MODE=false`, the caller already chose: take choice 2 below' <<< "$skill_text" | cut -d: -f1)"
+  choice_line="$(grep -nF 'Present exactly these choices, each with what it causes:' <<< "$skill_text" | cut -d: -f1)"
 
-  auto_line="$(grep -nF '`AUTO_MODE=true`, decide from that inspection instead of asking' <<<"$skill_text" | cut -d: -f1)"
+  auto_line="$(grep -nF '`AUTO_MODE=true`, decide from that inspection instead of asking' <<< "$skill_text" | cut -d: -f1)"
   [[ "$skill_text" == *'take choice 2 when the base movement clearly cannot affect CI for this Pull Request'* ]] || false
   [[ "$skill_text" == *'unless `gh pr view --json reviewDecision` reports `APPROVED` or `gh pr checks` shows every check passing'* ]] || false
   [[ "$skill_text" == *'Ask only when in doubt, which includes that approved-or-green case.'* ]] || false
@@ -116,9 +152,9 @@
   [[ "$skill_text" == *'Also return `Base drift: {BASE_DRIFT_OUTCOME}` on its own line'* ]] || false
   [[ "$skill_text" == *'issue-to-pr only when its user typed `--rebase` with `--ship`'* ]] || false
 
-  auto_line="$(grep -nF '`AUTO_MODE=true`, decide from that inspection instead of asking' <<<"$skill_text" | cut -d: -f1)"
-  keep_line="$(grep -nF 'When `PLAN_SCOPE_ACTIVE=false`, `REBASE_MODE` is unset, and `KEEP_UNRELATED_DRIFT=true`, never rebase without an answer.' <<<"$skill_text" | cut -d: -f1)"
-  ask_line="$(grep -nF 'Present exactly these choices, each with what it causes:' <<<"$skill_text" | cut -d: -f1)"
+  auto_line="$(grep -nF '`AUTO_MODE=true`, decide from that inspection instead of asking' <<< "$skill_text" | cut -d: -f1)"
+  keep_line="$(grep -nF 'When `PLAN_SCOPE_ACTIVE=false`, `REBASE_MODE` is unset, and `KEEP_UNRELATED_DRIFT=true`, never rebase without an answer.' <<< "$skill_text" | cut -d: -f1)"
+  ask_line="$(grep -nF 'Present exactly these choices, each with what it causes:' <<< "$skill_text" | cut -d: -f1)"
   [ -n "$keep_line" ]
   [ "$auto_line" -lt "$keep_line" ]
   [ "$keep_line" -lt "$ask_line" ]
@@ -130,8 +166,8 @@
   local lifecycle_validation_line
   scoped_plan_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:fix-ci/references/scoped-plan.md")"
 
-  archive_validation_line="$(grep -nF 'invoke `{archive-scope-validator}` under its contract' <<<"$scoped_plan_text" | cut -d: -f1)"
-  lifecycle_validation_line="$(grep -nF 'Reject unknown, duplicate, or misplaced lifecycle sections before trusting checkpoint or publication text.' <<<"$scoped_plan_text" | cut -d: -f1)"
+  archive_validation_line="$(grep -nF 'invoke `{archive-scope-validator}` under its contract' <<< "$scoped_plan_text" | cut -d: -f1)"
+  lifecycle_validation_line="$(grep -nF 'Reject unknown, duplicate, or misplaced lifecycle sections before trusting checkpoint or publication text.' <<< "$scoped_plan_text" | cut -d: -f1)"
 
   [ -n "$archive_validation_line" ]
   [ -n "$lifecycle_validation_line" ]
