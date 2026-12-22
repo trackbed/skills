@@ -30,6 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 
 import signal_patterns as patterns
+from host_wrappers import strip_host_wrappers
 from transcripts import (
     JsonObject,
     TranscriptDiagnostics,
@@ -40,7 +41,6 @@ from transcripts import (
     discover,
     iter_events,
     message_payload,
-    strip_host_wrappers,
     tool_calls,
     user_text,
 )

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Iterator, Optional, Set
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from host_wrappers import strip_host_wrappers_from_blocks
 from session_output import extracted_output
 from transcripts import (
     JsonObject,
@@ -31,7 +32,6 @@ from transcripts import (
     object_value,
     shell_command,
     shell_segments,
-    strip_host_wrappers_from_blocks,
     tool_calls,
     user_text,
 )
