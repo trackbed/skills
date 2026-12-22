@@ -26,4 +26,5 @@ trackbed/skills/pr:walkthrough/assets/d3.v7.9.0.min.js
 trackbed/hooks/auto-format.sh
 trackbed/hooks/conductor-slash-command.sh
 trackbed/hooks/skill-usage-stats.sh
+trackbed/hooks/tool-check.sh
 trackbed/hooks/update-check.sh

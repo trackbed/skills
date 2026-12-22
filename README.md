@@ -148,6 +148,8 @@ Trackbed supports macOS, Linux, and WSL. Native Windows is unsupported. On Windo
 
 Without Python, enabled safety hooks block Bash tool calls and informational hooks return an empty response. Without Node.js, the usage-recording hook records a diagnostic and otherwise stays silent, and `conductor-slash-command` does nothing. The `update-check` hook uses Python file locking and uses `curl` only to check for available updates. If hooks cannot run in your environment, disable them with `/trackbed:hooks:toggle`.
 
+The `tool-check` hook warns you at the start of a session when one of these tools is missing or too old, at most once a day. In Conductor, which does not display hook messages, the agent adds the warning to its reply. See [tool-check](trackbed/docs/hooks.md#tool-check).
+
 ### Optional Tools by Capability
 
 | Capability | Needs |
@@ -675,6 +677,7 @@ Event handlers defined once in the plugin source and packaged for both hosts. Ea
 | `conductor-slash-command` | UserPromptSubmit | Runs a `/trackbed:*` command typed at the start of a Conductor chat's first message, which Claude Code does not expand there. |
 | `auto-format` | PostToolUse (Write\|Edit) | Auto-formats code after file modifications using detected project formatter. |
 | `update-check` | SessionStart (startup) | Checks GitHub at most once a day and shows a notice when a newer plugin version is available, then names the new version once after an update. |
+| `tool-check` | SessionStart (startup) | Checks the required tools at most once a day at session start and warns when one is missing, too old, or broken. Installs nothing. |
 <!-- END SOURCE-SYNCED HOOK ROWS -->
 <!-- prettier-ignore-end -->
 

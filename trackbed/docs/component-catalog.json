@@ -580,6 +580,11 @@
       "path": "trackbed/hooks/skill-usage-stats.sh"
     },
     {
+      "name": "tool-check",
+      "event": "SessionStart (startup)",
+      "path": "trackbed/hooks/tool-check.sh"
+    },
+    {
       "name": "update-check",
       "event": "SessionStart (startup)",
       "path": "trackbed/hooks/update-check.sh"
