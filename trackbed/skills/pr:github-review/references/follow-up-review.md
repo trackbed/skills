@@ -4,11 +4,11 @@ Load Section 1 from Step 15, when the user asks for another review after the Ste
 
 ## 1. Start the follow-up
 
-Step 15 runs when the user's newest message, sent after the Step 13 handoff, asks to pull the latest changes and review them, for example `Pull the latest changes and re-review`. The request authorizes a review only. An earlier `--draft-review` flag or a yes to the earlier Step 12 offer does not carry over to the new run.
+Step 15 runs when the user's newest message, sent after the Step 13 handoff, asks to pull the latest changes and review them, for example `Pull the latest changes and re-review`. The request authorizes a review only. An earlier `--auto` or `--draft-review` flag or a yes to the earlier Step 12 offer does not carry over to the new run.
 
 1. Set `EARLIER_HEAD` to the earlier run's full `HEAD_OID`. Keep its `PR_NUMBER`, `PR_NWO`, and `REPORT_PATH`.
 2. Run `gh pr view "$PR_NUMBER" --repo "$PR_NWO" --json state,headRefOid` to read the PR's current state and head. If the PR is no longer open, say whether it was merged or closed and stop. If the head is still `EARLIER_HEAD`, say that no commits were pushed since the review at `<short EARLIER_HEAD>`. Ask whether to check the conversation and linked Linear issues again anyway, and stop. Continue only if the user says yes; record consent for this head so Step 4a does not ask twice. Incomplete coverage still requires a full pass.
-3. Run Steps 2–13 again for `PR_NUMBER` with the earlier invocation's options. Drop `--draft-review`, `--full`, and `--fresh`, and add `--since "$EARLIER_HEAD"`. Apply any option changes in the user's message. If the user asks to review the whole PR again, use `--full` instead of `--since`. Give the resolved options in the status line with the next tool call.
+3. Run Steps 2–13 again for `PR_NUMBER` with the earlier invocation's options. Drop `--draft-review`, `--full`, and `--fresh`, and add `--since "$EARLIER_HEAD"`. Drop `--auto` too, unless the user's newest message asks for it. Apply any option changes in the user's message. If the user asks to review the whole PR again, use `--full` instead of `--since`. Give the resolved options in the status line with the next tool call.
 
 Step 2 reads the PR again, and Step 3 fetches the new head into a new worktree. The resume key includes `--since`, so the new run reuses no saved result from the earlier run. The user's checkout does not change.
 
@@ -27,14 +27,14 @@ Load earlier findings from an incomplete report even on full retry. For a comple
 When loading severity sections, collect `EARLIER_FINDINGS` from the Blocking, Important, Suggestions / Nits, and Questions for the Author sections. Record each item's severity, location, summary, evidence, and draft comment. Also reload every unresolved `cant-tell` entry from Earlier Findings with its original details, merging duplicates by concern and location. Record where the comment went:
 
 - `pending`: it is in the earlier run's pending review, and the report's `Draft review` line gives that review's ID.
-- `submitted`: the earlier run submitted it in Step 14.
+- `submitted`: the earlier run submitted it in Step 14 or with `--auto`.
 - `local`: it went nowhere else, including a pending review that was declined or never created.
 
 Step 7 decides which `pending` items you have since submitted yourself.
 
 ## 3. Check the earlier findings against the new head
 
-Run this in Step 7 inside the worktree, after you build the conversation map. Skip each earlier finding that matches a thread you started, by path and comment body. The conversation map already verifies those threads, so mark the finding `in conversation`. For every other finding, use the shared review-thread locating rules as for an anchored thread. Read the current code at its location, relocate it if lines moved, and record one result:
+Run this in Step 7 inside the worktree, after you build the conversation map. Skip each earlier finding that matches a thread you started, by path and comment body, ignoring the automated-review notice that `--auto` adds at the end. The conversation map already verifies those threads, so mark the finding `in conversation`. For every other finding, use the shared review-thread locating rules as for an anchored thread. Read the current code at its location, relocate it if lines moved, and record one result:
 
 - `addressed`: the current code resolves the concern. Name what you saw.
 - `still-open`: the concern still holds. Name the line or behavior that shows it.

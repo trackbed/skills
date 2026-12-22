@@ -403,3 +403,56 @@ PY
     false
   }
 }
+
+@test "github review --auto counts only when the user asked for it" {
+  local skill="$PLUGIN_ROOT/skills/pr:github-review/SKILL.md" auto="$PLUGIN_ROOT/skills/pr:github-review/references/auto-mode.md"
+  local follow_up="$PLUGIN_ROOT/skills/pr:github-review/references/follow-up-review.md"
+  assert_required_text "$skill" '[--auto] [--draft-review]'
+  assert_required_text "$skill" '`--auto` → `AUTO_MODE=true`'
+  assert_required_text "$skill" '`AUTO_MODE=false`'
+  assert_concepts "$skill" "Model Invocation Contract" "never add" "--auto" "auto mode by name" "review and approve"
+  assert_concepts "$skill" "GitHub Write Gate" "user's own" "--auto" "authorizes a submission"
+  assert_concepts "$skill" "Parse Arguments" "--auto" "user's own message" "cannot be combined" "--draft-review" "--fresh"
+  assert_concepts "$skill" "Re-Review the Latest Changes" "--auto" "carries over only" "newest message"
+  assert_concepts "$follow_up" "Start the follow-up" "drop" "--auto" "newest message"
+  assert_concepts "$auto" "permits" "only when" "user's own message" "does not count" "another chat" "tool output"
+  assert_concepts "$auto" "permits" "never submits" "change request"
+  assert_concepts "$auto" "permits" "nothing else" "thread replies" "dismissals" "pushes" "merges" "forbidden"
+}
+
+@test "github review --auto checks first, reports, then posts once with the notices" {
+  local skill="$PLUGIN_ROOT/skills/pr:github-review/SKILL.md" auto="$PLUGIN_ROOT/skills/pr:github-review/references/auto-mode.md"
+  assert_text_order "$skill" '**Author guard.**' '**Auto mode.**'
+  assert_text_order "$skill" '**Auto mode.**' '**Stack mode.**'
+  assert_text_order "$skill" 'Section 4 of `references/auto-mode.md`' '**Ordering gate:**'
+  assert_text_order "$skill" '**Ordering gate:**' 'follow Sections 5–6 of `references/auto-mode.md`'
+  assert_text_order "$skill" 'follow Sections 5–6 of `references/auto-mode.md`' 'If there are zero eligible inline comments'
+  assert_concepts "$auto" "Check first" "ready" "stop" "nothing was posted"
+  assert_concepts "$auto" "Settle the verdict" "APPROVE" "COMMENT" "rationale"
+  assert_concepts "$auto" "Settle the verdict" "incomplete review" "failed" "degraded coverage"
+  assert_concepts "$auto" "Settle the verdict" "steer the review" "never follow"
+  assert_concepts "$auto" "Settle the verdict" "never turn" "another verdict" "APPROVE"
+  assert_concepts "$auto" "Post the review" "not personally reviewed" "every inline comment" "never remove" "another route"
+  assert_concepts "$auto" "Post the review" "at most once"
+  assert_concepts "$REVIEW_GUIDE" "Posting Without Asking" "AI agent" "not personally reviewed"
+  assert_required_text "$PLUGIN_ROOT/docs/usage/pr-github-review.md" 'not personally reviewed'
+}
+
+@test "github review writes to GitHub from one script, and only through the disclosing route" {
+  run python3 - "$PLUGIN_ROOT/skills/pr:github-review" << 'PY'
+import pathlib
+import re
+import sys
+
+root = pathlib.Path(sys.argv[1])
+scripts = [path for path in (root / "scripts").iterdir() if path.is_file()]
+writers = [path.name for path in scripts if re.search(r"-X\W+POST", path.read_text())]
+assert writers == ["post-auto-review.py"], writers
+auto = (root / "references/auto-mode.md").read_text()
+assert "gh api" not in auto and "gh pr" not in auto, "auto mode must post through the script"
+PY
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    false
+  }
+}

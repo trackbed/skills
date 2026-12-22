@@ -819,11 +819,11 @@
       }
     },
     "skills/pr:github-review/SKILL.md": {
-      "frontmatter_sha256": "cd8edc8b00364a8b71f820c835b1b18dedf057d53558c0454d17f6dc5da7d3aa",
+      "frontmatter_sha256": "43c0badd3a231027349f3ede8f4051205c28bdfdbfe169da63454ddb89afde55",
       "frontmatter": {
         "name": "pr:github-review",
-        "description": "Review a GitHub PR as the assigned reviewer, with linked Linear issues; --stack reviews its whole stack. Use when asked to review a PR, or to pull its latest changes and re-review them. Report-only by default: a local report, draft inline comments, and a verdict. With confirmation or --draft-review, creates one unsubmitted pending review. Not for your own branch (trackbed:pr:code-review), replying on your PR (trackbed:pr:github-review-reply), or resolving findings (trackbed:pr:resolve-review).",
-        "argument-hint": "[--subagent-model <model>] [pr-number|pr-url] [--stack] [--draft-review] [--no-clarity-check] [--base <ref>] [--categories a11y,ux,product,visual] [--code-only] [--sequential] [--fresh] [--full] [--since <commit>] [--include-bots] [--all-threads] [--inline] [--visual] [--keep-worktree]",
+        "description": "Review a GitHub PR as the assigned reviewer, with linked Linear issues; --stack reviews its whole stack. Use when asked to review a PR, or to pull its latest changes and re-review them. Report-only by default: local report, draft inline comments, verdict. --draft-review creates a pending review; --auto posts the review, marked automated. Not for your own branch (trackbed:pr:code-review), replying on your PR (trackbed:pr:github-review-reply), or resolving findings (trackbed:pr:resolve-review).",
+        "argument-hint": "[--subagent-model <model>] [pr-number|pr-url] [--stack] [--auto] [--draft-review] [--no-clarity-check] [--base <ref>] [--categories a11y,ux,product,visual] [--code-only] [--sequential] [--fresh] [--full] [--since <commit>] [--include-bots] [--all-threads] [--inline] [--visual] [--keep-worktree]",
         "disable-model-invocation": false,
         "user-invocable": true,
         "permissions": [

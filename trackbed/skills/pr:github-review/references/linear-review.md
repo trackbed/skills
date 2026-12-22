@@ -1,6 +1,6 @@
 # Linked Linear issue review
 
-Use Section 1 after resolving the PR, then Sections 2–3 during the review pass. All discovery and issue-audit operations are reads. The parent's optional pending GitHub review remains the only authorized write path; this pass never updates Linear.
+Use Section 1 after resolving the PR, then Sections 2–3 during the review pass. All discovery and issue-audit operations are reads. Only the parent's GitHub Write Gate authorizes a write; this pass never updates Linear.
 
 ## 1. Discover issues linked to the PR
 

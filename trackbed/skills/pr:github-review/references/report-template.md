@@ -27,7 +27,7 @@ The report is written for the reviewer to act on. Findings are framed for the PR
 
 <one or two sentences of rationale tied to the findings below>
 
-_You make the final call. Nothing is posted until you confirm the exact action; a pending draft, when requested, stays unsubmitted until then._
+_You make the final call. Nothing is posted until you confirm the exact action; a pending draft, when requested, stays unsubmitted until then._ <with `--auto`, instead: _Chosen by the automated review and posted without your confirmation._>
 
 ## Draft Review
 
@@ -38,7 +38,7 @@ _You make the final call. Nothing is posted until you confirm the exact action; 
 - Included in pending review: <N when creation is confirmed | 0 for confirmed no-write | unknown (<N> attempted) for unknown/unexpected outcomes>
 - Omitted: <N — list each proposed-item identifier and reason, using `path:line` when available, or "none">
 - Payload: <run-unique `.context/github-review-drafts/pr-<number>.<suffix>` | —>
-- Next action: <authorize or decline pending-review creation | continue the already-authorized guarded creation flow | inspect/edit the pending review in GitHub, then submit it manually | create the declined draft later by re-running with `--draft-review` | resolve the stated no-write blocker and retry | inspect GitHub without retrying after an unknown/unexpected write outcome>
+- Next action: <authorize or decline pending-review creation | continue the already-authorized guarded creation flow | inspect/edit the pending review in GitHub, then submit it manually | create the declined draft later by re-running with `--draft-review` | resolve the stated no-write blocker and retry | inspect GitHub without retrying after an unknown/unexpected write outcome | none — `--auto` submits the review directly>
 
 ## Prepared Review
 
@@ -231,8 +231,9 @@ gh api -X POST "repos/<owner>/<repo>/issues/<number>/comments" \
 - **Draft reply** — same voice as a draft comment, grounded in the live verification and leading with your decision (addressed → say what you saw; still-open → the open question; or a direct answer). Don't draft acknowledgement-only replies — use "(surfaced for awareness — no reply needed)" when none moves the review forward.
 - **Draft Review** — distinguish eligible proposed comments from comments actually included. Before the offer or write, use `not created — awaiting authorization` or `not created — authorized; creation not attempted yet`, with zero included comments and no payload. Existing-thread replies and non-diff anchors cannot be bundled into the pending review and must be listed as omissions rather than silently dropped; identify them by thread, scope, or another concrete descriptor when no `path:line` exists. `PENDING` means the skill created the review but did not submit it. Exact included counts require a confirmed pending-review response; ambiguous outcomes report the attempted count separately.
 - **Already Raised in the Conversation** — fresh findings you suppressed because someone already raised them. Naming who raised it and linking the thread keeps you from re-posting and shows the concern is tracked. If your finding materially extends the existing thread, draft it as a reply under Open Conversation instead of listing it here.
-- **Verdict** — see the skill's draft step for the REQUEST CHANGES / COMMENT / APPROVE criteria and how an ongoing review's conversation weighs in. Always a recommendation — never posted automatically.
+- **Verdict** — see the skill's draft step for the REQUEST CHANGES / COMMENT / APPROVE criteria and how an ongoing review's conversation weighs in. Always a recommendation, posted only by a confirmed submission or `--auto`.
 - **Prepared Review** — always present. Show the body exactly as a confirmed submission would post it, and keep `Status` at `not submitted — awaiting confirmation` until Step 14 runs. Replace `<number>` in the example messages with the PR number so the user can copy one.
+- **Automatic review** — with `--auto`, `Prepared Review` records what was sent instead of what a confirmation would send. After a submission, replace `_Not posted. ..._` with `_Posted automatically. You have not personally reviewed it._`, set `Event` to the submitted event, show `Body` with its notice exactly as posted, add a `Notice on every inline comment` line with the exact text, and leave out the confirmation examples. The `Draft comment` bodies in the report stay without the notice. When nothing was posted, keep the section as it is for a normal run, with the exact status.
 - **Linked Linear Issues** — always present, including when no issues were found. Keep each issue's requirement matrix and audit verdict distinct from the recommended GitHub verdict. Missing access or incomplete discovery is a coverage gap, never proof of compliance; withhold APPROVE while an in-scope audit remains incomplete or blocked. Issue-derived findings use the normal severity sections and conversation deduplication. A `review-scope` omission stays in the report and is ineligible for pending inline comments.
 - **Strengths** — a review with zero positive observations is usually miscalibrated. Keep strengths in this local report only; never turn them into a top-level GitHub review body. If the PR genuinely has nothing to praise, say so explicitly rather than omitting the section.
 - **Markers** — keep `UNVERIFIED` on findings you could not trace from the diff, and `NOTICED BUT NOT TOUCHING` on issues that pre-date this PR, so the author can separate "you introduced this" from "this was already here."
