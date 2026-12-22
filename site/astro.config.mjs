@@ -54,6 +54,9 @@ export default defineConfig({
         "Documentation for trackbed, a cross-host agent workflow plugin for Claude Code and Codex.",
       social: [{ icon: "github", label: "GitHub", href: REPO_URL }],
       head: socialImage(productionHost),
+      components: {
+        MarkdownContent: "./src/components/MarkdownContent.astro",
+      },
       customCss: ["./src/styles/custom.css"],
       expressiveCode: {
         // A long command wraps instead of scrolling its comment out of view.

@@ -57,7 +57,7 @@ Restart your host (or run `/reload-plugins` in Claude Code). Enter the commands 
 
 ## Find a Skill by Task
 
-Choose a task to see examples and **what the command changes**. In Codex replace the leading `/` with `$`.
+Choose a task to see examples and **what the command changes**. Commands start with `/` in Claude Code and `$` in Codex.
 
 - [I have an idea](#i-have-an-idea)
 - [I have a task](#i-have-a-task)
@@ -317,7 +317,7 @@ With a non-default Codex home, keep `CODEX_HOME` exported in shells Codex runs, 
 
 ## Workflows
 
-Start at the step you need. You can review code without a plan, implement a plan without Linear, or publish a branch you wrote yourself. In Codex use `$` instead of `/` in front of each skill.
+Start at the step you need. You can review code without a plan, implement a plan without Linear, or publish a branch you wrote yourself. Commands start with `/` in Claude Code and `$` in Codex.
 
 When planning or checking a change, consider user experience (UX), developer experience (DX), and agent experience (AX). Any of the three can be unchanged or inapplicable. Preserve behavior and contracts outside the intended change, explain material tradeoffs, and back regression claims with checks.
 

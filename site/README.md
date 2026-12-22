@@ -23,9 +23,30 @@ The site renders sources that already exist in this repository. No page content 
 - tags a code block that holds only host commands, such as `/trackbed:setup`, so it is highlighted as a command and not drawn as a terminal;
 - adds each component's short names to its page for search, so `pr:code-review` and `code-review` find `trackbed:pr:code-review`.
 
+It also writes `public/llms.txt`, described [below](#llmstxt).
+
 A link whose target no longer exists fails the sync, and the build validates every internal link and anchor. A skill missing from the README's skill tables, and a reference-style link or footnote in the README, fail it too: the README is split into pages, which would separate such a link from its definition.
 
 Links to files on GitHub point at the commit Vercel is building, so they keep working on the live site after `main` moves on. Local and CI builds link to `main`, and "Edit page" links always do.
+
+## Commands for Claude Code and Codex
+
+Write commands once, with `/`. A page with commands to swap has a **Show commands for** switch above its text. Choosing Codex changes the leading `/` to `$` in code blocks, inline code, and copied text, and the browser remembers the choice for every page. The published HTML keeps the `/` form, so search does not depend on the choice. Pagefind cannot match a `$`, so the search box drops one typed before `trackbed`.
+
+[scripts/lib/host-commands.mjs](scripts/lib/host-commands.mjs) decides what changes, for the build and the browser alike. It swaps a `/trackbed:<skill>` command only at the start of a code line or code span, and only when the component data says a person can start that skill in Codex. Comments, paths, URLs, and host commands such as `/plugin` stay as written. So does a command the source already shows for both hosts:
+
+- a code block titled `Claude Code`, or directly below a line that says only that;
+- a skill that the same paragraph, list, table, or code block also writes with `$`.
+
+A command under a code comment that names Claude Code, such as `# From Claude Code, review with Codex`, also stays as written, because it may not work in Codex. The comment covers the lines below it up to a blank line or the next comment.
+
+A page where nothing would change has no switch. Without JavaScript the switch is hidden, so tell readers that commands start with `/` in Claude Code and `$` in Codex, not to replace one with the other. That sentence is true on GitHub and with either choice on the site.
+
+## llms.txt
+
+`/llms.txt` is an [index for agents](https://llmstxt.org) of every page, with its address and a one-line description, grouped as in the sidebar. [scripts/lib/llms.mjs](scripts/lib/llms.mjs) builds it from the pages the sync writes, so a new page appears without a second list. A page without a description uses its first paragraph.
+
+Addresses use the production domain on Vercel. Local and CI builds use `SITE_URL` from [scripts/lib/config.mjs](scripts/lib/config.mjs), so the file has the same form everywhere.
 
 ## Usage guides
 
@@ -100,7 +121,7 @@ The site is deployed when a release Pull Request merges. The [Create Release Tag
 The site is at <https://trackbed.dev>, served by the `trackbed-docs` Vercel project. `www.trackbed.dev` redirects there, and the project's own `trackbed-docs.vercel.app` address still serves the site. The domain is registered and has its DNS at Vercel, so adding it to the project needed no DNS records. The project holds settings that are not in this repository. To recreate it, apply all of them:
 
 1. **Root Directory** is `site`, with "Include files outside the root directory in the Build Step" left on, because the build reads the repository's README, guides, and components.
-2. Access to System Environment Variables is on. The sitemap and the commit-pinned links read `VERCEL_PROJECT_PRODUCTION_URL` and `VERCEL_GIT_COMMIT_SHA`. The first is the project's shortest production domain, so after a domain change the canonical links and the sitemap keep the old address until the next deployment.
+2. Access to System Environment Variables is on. The sitemap, `llms.txt`, and the commit-pinned links read `VERCEL_PROJECT_PRODUCTION_URL` and `VERCEL_GIT_COMMIT_SHA`. The first is the project's shortest production domain, so after a domain change the canonical links and the sitemap keep the old address until the next deployment.
 3. A Deploy Hook for the `main` branch exists, and its URL is the repository secret `VERCEL_DEPLOY_HOOK_URL`. Treat the URL as a password: anyone who has it can deploy the project. The hook's ID together with the project ID is enough to rebuild the URL, so keep both out of logs.
 4. Preview deployments are disabled, and Vercel's Pull Request comments, commit statuses, and GitHub deployment events are off.
 

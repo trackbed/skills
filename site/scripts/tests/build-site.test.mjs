@@ -140,6 +140,6 @@ test("writes one Markdown file per page and the generated site data", (t) => {
     Object.keys(
       JSON.parse(readFileSync(path.join(generatedDir, "site.json"), "utf8")),
     ),
-    ["sidebar"],
+    ["sidebar", "codexSkills"],
   );
 });
