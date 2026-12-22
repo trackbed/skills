@@ -6,7 +6,7 @@
   "code-deprecate-guidance.bats": 8,
   "code-encode-constraint-guidance.bats": 65,
   "code-migrate-guidance.bats": 29,
-  "codebase-audit-guidance.bats": 76,
+  "codebase-audit-guidance.bats": 4,
   "cold-reader-guidance.bats": 22,
   "commit-conventions-guidance.bats": 7,
   "commit-message-guidance.bats": 9,
