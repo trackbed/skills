@@ -10,16 +10,18 @@ import hmac
 import json
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
 from urllib.parse import parse_qs, urlsplit
+
+from interview_ui_answers import RoundAnswers
 
 HOST = "127.0.0.1"
 KEY_HEADER = "X-Trackbed-Key"
 MAX_BODY_BYTES = 256 * 1024
-Check = Callable[[Any], "tuple[dict[str, Any] | None, list[str]]"]
-SaveAnswers = Callable[[dict[str, Any]], None]
+# The checked answers, or None and the problems the page shows the person.
+Check = Callable[[object], "tuple[RoundAnswers | None, list[str]]"]
+SaveAnswers = Callable[[RoundAnswers], None]
 
 
 class RoundServer(ThreadingHTTPServer):
@@ -42,7 +44,7 @@ class RoundServer(ThreadingHTTPServer):
         self.policy = policy
         self.check = check
         self.save_answers = save_answers
-        self.answers: dict[str, Any] | None = None
+        self.answers: RoundAnswers | None = None
         self.submission_lock = threading.Lock()
         self.done = threading.Event()
 
@@ -56,6 +58,13 @@ class RoundServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    """Serves the page and takes its answers, once.
+
+    Every request needs the round key and one of the listener's own addresses as its host, and answers
+    from another origin are refused. Answers with problems can be sent again. The first ones saved end
+    the wait; any after that, or after the wait ended, get a 409.
+    """
+
     server: RoundServer
     server_version = "trackbed-interview"
     sys_version = ""
@@ -63,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
     # A connection that sends nothing must not hold a thread open.
     timeout = 15
 
-    def log_message(self, format: str, *args: Any) -> None:
+    def log_message(self, format: str, *args: object) -> None:
         """The helper's own output is the record; requests are not logged."""
 
     def _send(self, status: int, body: bytes, content_type: str, extra: dict[str, str] | None = None) -> None:
@@ -80,7 +89,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
         self.close_connection = True
 
-    def _json(self, status: int, value: dict[str, Any]) -> None:
+    def _json(self, status: int, value: Mapping[str, object]) -> None:
         self._send(status, json.dumps(value).encode("utf-8"), "application/json; charset=utf-8")
 
     def _refuse(self, status: int, message: str) -> None:
@@ -157,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.done.set()
 
 
-def serve(server: RoundServer, expires_at: int, announce: Callable[[RoundServer], None]) -> dict[str, Any] | None:
+def serve(server: RoundServer, expires_at: int, announce: Callable[[RoundServer], None]) -> RoundAnswers | None:
     """Serve until the round is answered or the wait runs out; the answers, or None."""
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
     thread.start()

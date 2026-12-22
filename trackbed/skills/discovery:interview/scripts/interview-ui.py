@@ -20,16 +20,16 @@ import secrets
 import sys
 import time
 import webbrowser
+from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
-from typing import Any
 
 # Running the helper must leave the installed plugin as it was: no bytecode beside these modules.
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 
 from inline_page import InlinePageError, read_inline_asset, write_page  # noqa: E402
-from interview_ui_answers import describe_answers, read_answers  # noqa: E402
+from interview_ui_answers import RoundAnswers, describe_answers, read_answers  # noqa: E402
 from interview_ui_page import LIVE, OFFLINE, render_page  # noqa: E402
 from interview_ui_round import InterviewRound, read_round  # noqa: E402
 from interview_ui_server import RoundServer, serve  # noqa: E402
@@ -46,7 +46,8 @@ class HelperError(Exception):
     """A usage or file problem: the helper could not do what was asked."""
 
 
-def load_json(path: Path, what: str) -> Any:
+def load_json(path: Path, what: str) -> object:
+    """The JSON object in a file, or in standard input for `-`, with any text around it ignored."""
     try:
         text = sys.stdin.read() if str(path) == "-" else path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
@@ -60,6 +61,7 @@ def load_json(path: Path, what: str) -> Any:
 
 
 def load_round(path: Path) -> InterviewRound | None:
+    """The checked round, or None once its problems are on standard error. Screenshots sit beside the file."""
     round_, problems = read_round(load_json(path, "the round file"), path.parent if str(path) != "-" else None)
     for problem in problems:
         print(f"interview-ui: {problem}", file=sys.stderr)
@@ -83,7 +85,7 @@ def build_page(round_: InterviewRound, mode: str, key: str = "", expires_at: int
     return render_page(round_, css, script, mode=mode, key=key, expires_at=expires_at)
 
 
-def record_answers(path: Path, answers: dict[str, Any]) -> None:
+def record_answers(path: Path, answers: RoundAnswers) -> None:
     try:
         write_private(path, json.dumps(answers, indent=2, ensure_ascii=False) + "\n")
     except InlinePageError as error:
@@ -91,11 +93,16 @@ def record_answers(path: Path, answers: dict[str, Any]) -> None:
         raise OSError(str(error)) from error
 
 
-def emit(value: dict[str, Any]) -> None:
+def emit(value: Mapping[str, object]) -> None:
     print(json.dumps(value, indent=2, ensure_ascii=False))
 
 
 def cmd_ask(args: argparse.Namespace) -> int:
+    """Serve the round until it is answered (0) or the wait ends (3).
+
+    The offline page is written first, so whatever goes wrong with the listener or the browser, the person
+    still has a page to answer on.
+    """
     round_ = load_round(args.round)
     if round_ is None:
         return 1
@@ -110,10 +117,10 @@ def cmd_ask(args: argparse.Namespace) -> int:
     expires_at = int((time.time() + args.wait) * 1000)
     page, policy = build_page(round_, LIVE, key, expires_at)
 
-    def check(raw: Any) -> tuple[dict[str, Any] | None, list[str]]:
+    def check(raw: object) -> tuple[RoundAnswers | None, list[str]]:
         return read_answers(round_, raw)
 
-    def save_answers(answers: dict[str, Any]) -> None:
+    def save_answers(answers: RoundAnswers) -> None:
         record_answers(answers_path, answers)
 
     try:

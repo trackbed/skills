@@ -8,7 +8,7 @@ import re
 import sys
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Literal, TypedDict, Union
 from xml.etree import ElementTree
 
 from interview_ui_fields import Problems, _integer, _keys, _objects, text_of
@@ -18,7 +18,11 @@ from inline_page import escape_html as esc  # noqa: E402
 from inline_page import escape_inline
 from visual_evidence_images import ImageProblem, embed_image  # noqa: E402
 
-FIGURE_KINDS = ("steps", "sketch", "bars", "code", "table", "chart", "screenshot")
+if TYPE_CHECKING:
+    from json_values import JsonObject
+
+FigureKind = Literal["steps", "sketch", "bars", "code", "table", "chart", "screenshot"]
+FIGURE_KINDS: tuple[FigureKind, ...] = ("steps", "sketch", "bars", "code", "table", "chart", "screenshot")
 # A sketch is only ever shown through <img>, where it cannot run script or load anything.
 # These are refused anyway, so a sketch saved out of the page stays inert too.
 SVG_ACTIVE_RE = re.compile(
@@ -33,6 +37,102 @@ MAX_SVG_CHARS = 60_000
 MAX_CODE_CHARS = 4_000
 
 
+class _Captioned(TypedDict):
+    caption: str
+
+
+class _Sourced(_Captioned):
+    """Evidence that claims to show something real, so it names itself and says where it comes from."""
+
+    title: str
+    source: str
+
+
+class StepsFigure(_Captioned):
+    kind: Literal["steps"]
+    steps: list[str]
+
+
+class SketchFigure(_Captioned):
+    """`svg` is one inert SVG document: no script, handlers, embedded content, or outside references."""
+
+    kind: Literal["sketch"]
+    svg: str
+    alt: str
+
+
+class Bar(TypedDict):
+    label: str
+    value: float
+
+
+class BarsFigure(_Captioned):
+    kind: Literal["bars"]
+    bars: list[Bar]
+    unit: str
+
+
+class CodeFigure(_Captioned):
+    kind: Literal["code"]
+    code: str
+    language: str
+
+
+class TableFigure(_Captioned):
+    """Every row has one cell per column; the first cell heads its row."""
+
+    kind: Literal["table"]
+    columns: list[str]
+    rows: list[list[str]]
+
+
+class ChartSeries(TypedDict):
+    label: str
+    values: list[float]
+
+
+class _ChartData(TypedDict):
+    """Every series has one value per label."""
+
+    labels: list[str]
+    series: list[ChartSeries]
+    unit: str
+
+
+class ChartFigure(_Sourced, _ChartData):
+    kind: Literal["chart"]
+
+
+class Callout(TypedDict):
+    """A pin on a screenshot; `x` and `y` are percentages from its top left corner."""
+
+    x: int
+    y: int
+    text: str
+
+
+class ScreenshotFigure(_Sourced):
+    """`image` is a data URL, so the page needs no file beside it."""
+
+    kind: Literal["screenshot"]
+    image: str
+    alt: str
+    callouts: list[Callout]
+
+
+# `kind` tells them apart.
+Figure = Union[  # noqa: UP007 - evaluated at runtime on Python 3.9
+    StepsFigure, SketchFigure, BarsFigure, CodeFigure, TableFigure, ChartFigure, ScreenshotFigure
+]
+
+
+class Figures(TypedDict, total=False):
+    """The evidence beside a question or an option: `figure` or `figures`, whichever the round file used."""
+
+    figure: Figure | None
+    figures: list[Figure | None]
+
+
 class RoundImages:
     """Read only screenshot files placed beside this round and bound the size of its HTML."""
 
@@ -41,6 +141,7 @@ class RoundImages:
         self.encoded_bytes = 0
 
     def read(self, name: str, where: str, problems: Problems) -> str:
+        """The image as a data URL, or "" and a reported problem. Counts it towards the round's 32 MB limit."""
         if not self.directory or not re.fullmatch(r"[\w.-][\w. -]*\.(?:png|jpe?g|webp)", name, re.I):
             problems.add(where, "use a PNG, JPEG or WebP filename beside the round JSON")
             return ""
@@ -60,7 +161,8 @@ class RoundImages:
         return data
 
 
-def read_figures(raw: dict[str, Any], where: str, problems: Problems, media: RoundImages) -> dict[str, Any]:
+def read_figures(raw: JsonObject, where: str, problems: Problems, media: RoundImages) -> Figures:
+    """The one `figure` of a question or option, or its one to four `figures`; giving both is a problem."""
     if "figures" not in raw:
         return {"figure": _figure(raw.get("figure"), f"{where}.figure", problems, media)}
     if "figure" in raw:
@@ -71,13 +173,13 @@ def read_figures(raw: dict[str, Any], where: str, problems: Problems, media: Rou
     }
 
 
-def _chart(raw: dict[str, Any], where: str, problems: Problems) -> dict[str, Any]:
+def _chart(raw: JsonObject, where: str, problems: Problems) -> _ChartData:
     labels = raw.get("labels")
     if not isinstance(labels, list) or not 2 <= len(labels) <= 24:
         problems.add(f"{where}.labels", "give 2 to 24 ordered x-axis labels")
         labels = []
     ticks = [text_of(label, f"{where}.labels[{i}]", problems, limit=40) for i, label in enumerate(labels)]
-    series = []
+    series: list[ChartSeries] = []
     for i, entry in enumerate(_objects(raw.get("series"), f"{where}.series", problems, low=1, high=4)):
         here = f"{where}.series[{i}]"
         _keys(entry, ("label", "values"), here, problems)
@@ -100,7 +202,28 @@ def _is_svg_document(svg: str) -> bool:
     return root.tag == "{http://www.w3.org/2000/svg}svg" and bool(root.get("viewBox", "").strip())
 
 
-def _figure(raw: Any, where: str, problems: Problems, media: RoundImages) -> dict[str, Any] | None:
+def _callouts(raw: object, where: str, problems: Problems) -> list[Callout]:
+    callouts: list[Callout] = []
+    for i, pin in enumerate(_objects(raw, where, problems, low=0, high=6)):
+        here = f"{where}[{i}]"
+        _keys(pin, ("x", "y", "text"), here, problems)
+        callouts.append(
+            {
+                "x": _integer(pin.get("x"), f"{here}.x", problems, low=0, high=100),
+                "y": _integer(pin.get("y"), f"{here}.y", problems, low=0, high=100),
+                "text": text_of(pin.get("text"), f"{here}.text", problems, limit=240),
+            }
+        )
+    return callouts
+
+
+def _figure(raw: object, where: str, problems: Problems, media: RoundImages) -> Figure | None:
+    """One checked figure, or None when none was given or its kind is unknown.
+
+    Every problem is reported, and what is wrong is replaced by an empty or zero stand-in, so a figure is
+    usable only when nothing was added to `problems`. A sketch is refused unless it is inert, and a
+    screenshot file is read and embedded here.
+    """
     if raw is None:
         return None
     if not isinstance(raw, dict):
@@ -110,42 +233,39 @@ def _figure(raw: Any, where: str, problems: Problems, media: RoundImages) -> dic
     if kind not in FIGURE_KINDS:
         problems.add(f"{where}.kind", f"must be one of {', '.join(FIGURE_KINDS)}")
         return None
-    figure: dict[str, Any] = {
-        "kind": kind,
-        "caption": text_of(raw.get("caption"), f"{where}.caption", problems, limit=300, required=False),
-    }
-    if kind in ("chart", "screenshot"):
+    caption = text_of(raw.get("caption"), f"{where}.caption", problems, limit=300, required=False)
+    if kind == "chart" or kind == "screenshot":
         fields = ("labels", "series", "unit") if kind == "chart" else ("file", "alt", "callouts")
         _keys(raw, ("kind", "caption", "title", "source", *fields), where, problems)
-        figure["title"] = text_of(raw.get("title"), f"{where}.title", problems, limit=160)
-        figure["source"] = text_of(raw.get("source"), f"{where}.source", problems, limit=300)
+        sourced: _Sourced = {
+            "caption": caption,
+            "title": text_of(raw.get("title"), f"{where}.title", problems, limit=160),
+            "source": text_of(raw.get("source"), f"{where}.source", problems, limit=300),
+        }
         if kind == "chart":
-            figure.update(_chart(raw, where, problems))
-        else:
-            name = text_of(raw.get("file"), f"{where}.file", problems, limit=200)
-            figure["image"] = media.read(name, f"{where}.file", problems)
-            figure["alt"] = text_of(raw.get("alt"), f"{where}.alt", problems, limit=300)
-            figure["callouts"] = []
-            for i, pin in enumerate(_objects(raw.get("callouts", []), f"{where}.callouts", problems, low=0, high=6)):
-                here = f"{where}.callouts[{i}]"
-                _keys(pin, ("x", "y", "text"), here, problems)
-                figure["callouts"].append(
-                    {
-                        "x": _integer(pin.get("x"), f"{here}.x", problems, low=0, high=100),
-                        "y": _integer(pin.get("y"), f"{here}.y", problems, low=0, high=100),
-                        "text": text_of(pin.get("text"), f"{here}.text", problems, limit=240),
-                    }
-                )
-    elif kind == "steps":
+            return {**sourced, "kind": "chart", **_chart(raw, where, problems)}
+        name = text_of(raw.get("file"), f"{where}.file", problems, limit=200)
+        return {
+            **sourced,
+            "kind": "screenshot",
+            "image": media.read(name, f"{where}.file", problems),
+            "alt": text_of(raw.get("alt"), f"{where}.alt", problems, limit=300),
+            "callouts": _callouts(raw.get("callouts", []), f"{where}.callouts", problems),
+        }
+    if kind == "steps":
         _keys(raw, ("kind", "caption", "steps"), where, problems)
         steps = raw.get("steps")
         if not isinstance(steps, list) or not 2 <= len(steps) <= 8:
             problems.add(f"{where}.steps", "must be a list of 2 to 8 steps")
             steps = []
-        figure["steps"] = [
-            text_of(step, f"{where}.steps[{index}]", problems, limit=120) for index, step in enumerate(steps)
-        ]
-    elif kind == "sketch":
+        return {
+            "kind": "steps",
+            "caption": caption,
+            "steps": [
+                text_of(step, f"{where}.steps[{index}]", problems, limit=120) for index, step in enumerate(steps)
+            ],
+        }
+    if kind == "sketch":
         _keys(raw, ("kind", "caption", "svg", "alt"), where, problems)
         svg = raw.get("svg")
         # Start with the element itself, so the XML parser never receives a document type declaration.
@@ -161,11 +281,15 @@ def _figure(raw: Any, where: str, problems: Problems, media: RoundImages) -> dic
             )
         elif not _is_svg_document(svg):
             problems.add(f"{where}.svg", "must be one complete <svg> element with a viewBox and SVG namespace")
-        figure["svg"] = svg
-        figure["alt"] = text_of(raw.get("alt"), f"{where}.alt", problems, limit=300)
-    elif kind == "bars":
+        return {
+            "kind": "sketch",
+            "caption": caption,
+            "svg": svg,
+            "alt": text_of(raw.get("alt"), f"{where}.alt", problems, limit=300),
+        }
+    if kind == "bars":
         _keys(raw, ("kind", "caption", "bars", "unit"), where, problems)
-        bars: list[dict[str, Any]] = []
+        bars: list[Bar] = []
         for index, entry in enumerate(_objects(raw.get("bars"), f"{where}.bars", problems, low=2, high=8)):
             here = f"{where}.bars[{index}]"
             _keys(entry, ("label", "value"), here, problems)
@@ -174,44 +298,51 @@ def _figure(raw: Any, where: str, problems: Problems, media: RoundImages) -> dic
                 problems.add(f"{here}.value", "must be a finite number that is not negative")
                 value = 0
             bars.append({"label": text_of(entry.get("label"), f"{here}.label", problems, limit=80), "value": value})
-        figure["bars"] = bars
-        figure["unit"] = text_of(raw.get("unit"), f"{where}.unit", problems, limit=24, required=False)
-    elif kind == "code":
+        return {
+            "kind": "bars",
+            "caption": caption,
+            "bars": bars,
+            "unit": text_of(raw.get("unit"), f"{where}.unit", problems, limit=24, required=False),
+        }
+    if kind == "code":
         _keys(raw, ("kind", "caption", "code", "language"), where, problems)
         code = raw.get("code")
         if not isinstance(code, str) or not code.strip() or len(code) > MAX_CODE_CHARS:
             problems.add(f"{where}.code", f"must be 1 to {MAX_CODE_CHARS} characters of text")
             code = ""
-        figure["code"] = code.strip("\n")
-        figure["language"] = text_of(raw.get("language"), f"{where}.language", problems, limit=24, required=False)
-    else:
-        _keys(raw, ("kind", "caption", "columns", "rows"), where, problems)
-        columns = raw.get("columns")
-        if not isinstance(columns, list) or not 2 <= len(columns) <= 6:
-            problems.add(f"{where}.columns", "must be a list of 2 to 6 column headings")
-            columns = []
-        figure["columns"] = [
-            text_of(column, f"{where}.columns[{index}]", problems, limit=80) for index, column in enumerate(columns)
-        ]
-        rows = raw.get("rows")
-        if not isinstance(rows, list) or not 1 <= len(rows) <= 10:
-            problems.add(f"{where}.rows", "must be a list of 1 to 10 rows")
-            rows = []
-        figure["rows"] = []
-        for index, row in enumerate(rows):
-            if not isinstance(row, list) or len(row) != len(columns):
-                problems.add(f"{where}.rows[{index}]", "must have one cell per column")
-                continue
-            figure["rows"].append(
-                [text_of(cell, f"{where}.rows[{index}][{at}]", problems, limit=240) for at, cell in enumerate(row)]
-            )
-    return figure
+        return {
+            "kind": "code",
+            "caption": caption,
+            "code": code.strip("\n"),
+            "language": text_of(raw.get("language"), f"{where}.language", problems, limit=24, required=False),
+        }
+    _keys(raw, ("kind", "caption", "columns", "rows"), where, problems)
+    columns = raw.get("columns")
+    if not isinstance(columns, list) or not 2 <= len(columns) <= 6:
+        problems.add(f"{where}.columns", "must be a list of 2 to 6 column headings")
+        columns = []
+    headings = [
+        text_of(column, f"{where}.columns[{index}]", problems, limit=80) for index, column in enumerate(columns)
+    ]
+    rows = raw.get("rows")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 10:
+        problems.add(f"{where}.rows", "must be a list of 1 to 10 rows")
+        rows = []
+    cells: list[list[str]] = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, list) or len(row) != len(columns):
+            problems.add(f"{where}.rows[{index}]", "must have one cell per column")
+            continue
+        cells.append(
+            [text_of(cell, f"{where}.rows[{index}][{at}]", problems, limit=240) for at, cell in enumerate(row)]
+        )
+    return {"kind": "table", "caption": caption, "columns": headings, "rows": cells}
 
 
 inline = partial(escape_inline, allow_bold=True)
 
 
-def _render_chart(figure: dict[str, Any]) -> str:
+def _render_chart(figure: ChartFigure) -> str:
     series, ticks = figure["series"], figure["labels"]
     values = [v for line in series for v in line["values"]]
     bottom, top = min(values), max(values)
@@ -254,7 +385,7 @@ def _render_chart(figure: dict[str, Any]) -> str:
     )
 
 
-def _render_screenshot(figure: dict[str, Any]) -> str:
+def _render_screenshot(figure: ScreenshotFigure) -> str:
     pins = "".join(
         f'<span class="ti-pin" aria-hidden="true" style="left:{pin["x"]}%;top:{pin["y"]}%">{i}</span>'
         for i, pin in enumerate(figure["callouts"], 1)
@@ -268,24 +399,29 @@ def _render_screenshot(figure: dict[str, Any]) -> str:
     )
 
 
-def render_figures(owner: dict[str, Any]) -> str:
+def render_figures(owner: Figures) -> str:
     return "".join(render_figure(figure) for figure in owner.get("figures", [owner.get("figure")]))
 
 
-def render_figure(figure: dict[str, Any] | None) -> str:
+def render_figure(figure: Figure | None) -> str:
+    """The figure as escaped HTML, or "" for None. Expects a figure `read_figures` checked."""
     if figure is None:
         return ""
     kind = figure["kind"]
-    if kind == "chart":
+    title = source = ""
+    if figure["kind"] == "chart" or figure["kind"] == "screenshot":
+        title = f'<h3 class="ti-evidence-title">{inline(figure["title"])}</h3>'
+        source = f'<p class="ti-source">Source · {inline(figure["source"])}</p>'
+    if figure["kind"] == "chart":
         body = _render_chart(figure)
-    elif kind == "screenshot":
+    elif figure["kind"] == "screenshot":
         body = _render_screenshot(figure)
-    elif kind == "steps":
+    elif figure["kind"] == "steps":
         body = '<ol class="ti-steps">' + "".join(f"<li>{inline(step)}</li>" for step in figure["steps"]) + "</ol>"
-    elif kind == "sketch":
+    elif figure["kind"] == "sketch":
         data = base64.b64encode(figure["svg"].encode("utf-8")).decode("ascii")
         body = f'<img class="ti-sketch" src="data:image/svg+xml;base64,{data}" alt="{esc(figure["alt"])}">'
-    elif kind == "bars":
+    elif figure["kind"] == "bars":
         highest = max(bar["value"] for bar in figure["bars"]) or 1
         unit = f" {esc(figure['unit'])}" if figure["unit"] else ""
         body = (
@@ -298,7 +434,7 @@ def render_figure(figure: dict[str, Any] | None) -> str:
             )
             + "</dl>"
         )
-    elif kind == "code":
+    elif figure["kind"] == "code":
         language = f' data-language="{esc(figure["language"])}"' if figure["language"] else ""
         body = f'<pre class="ti-code"{language} tabindex="0"><code>{esc(figure["code"])}</code></pre>'
     else:
@@ -317,6 +453,4 @@ def render_figure(figure: dict[str, Any] | None) -> str:
             f"<thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>"
         )
     caption = f"<figcaption>{inline(figure['caption'])}</figcaption>" if figure["caption"] else ""
-    title = f'<h3 class="ti-evidence-title">{inline(figure["title"])}</h3>' if "title" in figure else ""
-    source = f'<p class="ti-source">Source · {inline(figure["source"])}</p>' if "source" in figure else ""
     return f'<figure class="ti-figure ti-figure-{kind}">{title}{body}{caption}{source}</figure>'

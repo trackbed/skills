@@ -7,12 +7,25 @@ the person enters, sends it back, and shows the submission result.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TypedDict
 
 from inline_page import csp_meta_tag, csp_policy, json_script
 from inline_page import escape_html as esc
+from interview_ui_fields import Labelled
 from interview_ui_figures import inline, render_figures
-from interview_ui_round import InterviewRound, Progress
+from interview_ui_round import (
+    AllocateQuestion,
+    ChoiceQuestion,
+    ConfirmQuestion,
+    InterviewRound,
+    MatrixQuestion,
+    Progress,
+    Question,
+    QuestionKind,
+    RankQuestion,
+    ScaleQuestion,
+    TextQuestion,
+)
 
 LIVE = "live"
 OFFLINE = "offline"
@@ -20,7 +33,39 @@ OFFLINE = "offline"
 OTHER = "__other"
 
 
-def _described(entry: dict[str, Any]) -> str:
+class _QuestionIdentity(TypedDict):
+    id: str
+    kind: QuestionKind
+
+
+class QuestionShape(_QuestionIdentity, total=False):
+    """What the runtime needs to read one question's controls. Beyond `id` and `kind`, a kind has only its own."""
+
+    # choice
+    options: list[str]
+    multiple: bool
+    other: bool
+    # rank and allocate
+    items: list[str]
+    # allocate
+    total: int
+    step: int
+    unit: str
+    # scale
+    steps: int
+    # matrix
+    rows: list[str]
+    columns: list[str]
+
+
+class RoundCatalog(TypedDict):
+    session: str
+    round: int
+    fingerprint: str
+    questions: list[QuestionShape]
+
+
+def _described(entry: Labelled) -> str:
     description = f"<span>{inline(entry['description'])}</span>" if entry["description"] else ""
     return f"<strong>{inline(entry['label'])}</strong>{description}"
 
@@ -29,7 +74,7 @@ def _letter(index: int) -> str:
     return chr(ord("A") + index)
 
 
-def _choice(question: dict[str, Any], name: str) -> str:
+def _choice(question: ChoiceQuestion, name: str) -> str:
     recommendation = question["recommendation"]
     recommended = recommendation["pick"] or []
     control = "checkbox" if question["multiple"] else "radio"
@@ -38,11 +83,11 @@ def _choice(question: dict[str, Any], name: str) -> str:
         ident = f"{name}-option-{option['id']}"
         badge = '<span class="ti-badge">Recommended</span>' if option["id"] in recommended else ""
         more = ""
-        for key, label in (("gives", "Gives"), ("costs", "Costs")):
-            if option[key]:
+        for key, label, entries in (("gives", "Gives", option["gives"]), ("costs", "Costs", option["costs"])):
+            if entries:
                 more += (
                     f'<div class="ti-{key}"><h3>{label}</h3><ul>'
-                    + "".join(f"<li>{inline(entry)}</li>" for entry in option[key])
+                    + "".join(f"<li>{inline(entry)}</li>" for entry in entries)
                     + "</ul></div>"
                 )
         more = f'<div class="ti-tradeoffs">{more}</div>' if more else ""
@@ -69,7 +114,7 @@ def _choice(question: dict[str, Any], name: str) -> str:
     return f'<fieldset class="ti-options">{legend}{options}</fieldset>{hint}'
 
 
-def _rank(question: dict[str, Any], name: str) -> str:
+def _rank(question: RankQuestion, name: str) -> str:
     items = "".join(
         f'<li data-item="{esc(item["id"])}"><span class="ti-place" data-place>{index}</span>'
         f'<span class="ti-item-text">{_described(item)}</span><span class="ti-moves">'
@@ -88,7 +133,7 @@ def _rank(question: dict[str, Any], name: str) -> str:
     )
 
 
-def _scale(question: dict[str, Any], name: str) -> str:
+def _scale(question: ScaleQuestion, name: str) -> str:
     steps = question["steps"]
     recommendation = question["recommendation"]
     recommended = recommendation["pick"]
@@ -109,7 +154,7 @@ def _scale(question: dict[str, Any], name: str) -> str:
     )
 
 
-def _allocate(question: dict[str, Any], name: str) -> str:
+def _allocate(question: AllocateQuestion, name: str) -> str:
     items = ""
     for item in question["items"]:
         ident = f"{name}-item-{item['id']}"
@@ -130,7 +175,7 @@ def _allocate(question: dict[str, Any], name: str) -> str:
     )
 
 
-def _matrix(question: dict[str, Any], name: str) -> str:
+def _matrix(question: MatrixQuestion, name: str) -> str:
     head = "".join(f'<th scope="col">{inline(column["label"])}</th>' for column in question["columns"])
     rows = ""
     for row in question["rows"]:
@@ -149,7 +194,7 @@ def _matrix(question: dict[str, Any], name: str) -> str:
     )
 
 
-def _confirm(question: dict[str, Any], name: str) -> str:
+def _confirm(question: ConfirmQuestion, name: str) -> str:
     source = f"<footer>From {inline(question['source'])}</footer>" if question["source"] else ""
     return (
         f'<blockquote class="ti-statement"><p>{inline(question["statement"])}</p>{source}</blockquote>'
@@ -163,7 +208,7 @@ def _confirm(question: dict[str, Any], name: str) -> str:
     )
 
 
-def _text(question: dict[str, Any], name: str) -> str:
+def _text(question: TextQuestion, name: str) -> str:
     placeholder = f' placeholder="{esc(question["placeholder"])}"' if question["placeholder"] else ""
     return (
         f'<textarea class="ti-text" rows="{6 if question["long"] else 3}" maxlength="5000"{placeholder} '
@@ -171,51 +216,62 @@ def _text(question: dict[str, Any], name: str) -> str:
     )
 
 
-CONTROLS = {
-    "choice": _choice,
-    "rank": _rank,
-    "scale": _scale,
-    "allocate": _allocate,
-    "matrix": _matrix,
-    "confirm": _confirm,
-    "text": _text,
-}
+def _control(question: Question, name: str) -> str:
+    """The inputs that record an answer, whose `data-*` attributes `assets/interview-ui.js` reads."""
+    if question["kind"] == "choice":
+        return _choice(question, name)
+    if question["kind"] == "rank":
+        return _rank(question, name)
+    if question["kind"] == "scale":
+        return _scale(question, name)
+    if question["kind"] == "allocate":
+        return _allocate(question, name)
+    if question["kind"] == "matrix":
+        return _matrix(question, name)
+    if question["kind"] == "confirm":
+        return _confirm(question, name)
+    return _text(question, name)
 
 
-def _pick_in_words(question: dict[str, Any], pick: Any) -> str:
-    kind = question["kind"]
-    if kind == "choice":
+def _pick_in_words(question: Question) -> str:
+    """The recommended answer in the words on the page; "" for a question without a pick."""
+    if question["kind"] == "choice":
         letters = {option["id"]: _letter(index) for index, option in enumerate(question["options"])}
         labels = {option["id"]: option["label"] for option in question["options"]}
-        return " and ".join(f"{letters[entry]} ({inline(labels[entry])})" for entry in pick)
-    if kind == "rank":
+        chosen = question["recommendation"]["pick"] or []
+        return " and ".join(f"{letters[entry]} ({inline(labels[entry])})" for entry in chosen)
+    if question["kind"] == "rank":
         labels = {item["id"]: item["label"] for item in question["items"]}
-        return ", then ".join(inline(labels[entry]) for entry in pick)
-    if kind == "scale":
-        return f"{pick} of {question['steps']}"
-    if kind == "allocate":
+        return ", then ".join(inline(labels[entry]) for entry in question["recommendation"]["pick"] or [])
+    if question["kind"] == "scale":
+        return f"{question['recommendation']['pick']} of {question['steps']}"
+    if question["kind"] == "allocate":
         labels = {item["id"]: item["label"] for item in question["items"]}
-        return ", ".join(f"{inline(labels[entry])} {amount}" for entry, amount in pick.items() if amount)
-    rows = {row["id"]: row["label"] for row in question["rows"]}
-    columns = {column["id"]: column["label"] for column in question["columns"]}
-    return "; ".join(f"{inline(rows[row])}: {inline(columns[column])}" for row, column in pick.items())
+        amounts = question["recommendation"]["pick"] or {}
+        return ", ".join(f"{inline(labels[entry])} {amount}" for entry, amount in amounts.items() if amount)
+    if question["kind"] == "matrix":
+        rows = {row["id"]: row["label"] for row in question["rows"]}
+        columns = {column["id"]: column["label"] for column in question["columns"]}
+        cells = question["recommendation"]["pick"] or {}
+        return "; ".join(f"{inline(rows[row])}: {inline(columns[column])}" for row, column in cells.items())
+    return ""
 
 
-def _recommendation(question: dict[str, Any]) -> str:
+def _recommendation(question: Question) -> str:
     recommendation = question["recommendation"]
     if recommendation is None:
         return ""
     if recommendation["pick"] is None:
         lead = "No strong preference."
     else:
-        lead = f"{_pick_in_words(question, recommendation['pick'])}."
+        lead = f"{_pick_in_words(question)}."
     return (
         '<aside class="ti-recommendation"><h3>Recommendation</h3>'
         f"<p><strong>{lead}</strong> {inline(recommendation['reason'])}</p></aside>"
     )
 
 
-def render_question(question: dict[str, Any], number: int) -> str:
+def render_question(question: Question, number: int) -> str:
     name = f"control-{number}"
     dimension = f'<span class="ti-chip">{inline(question["dimension"])}</span>' if question["dimension"] else ""
     return (
@@ -226,7 +282,7 @@ def render_question(question: dict[str, Any], number: int) -> str:
         f'<h2 id="{name}-title">{inline(question["title"])}</h2>'
         f'<p class="ti-why"><strong>Why this matters.</strong> {inline(question["why"])}</p>'
         f"{render_figures(question)}"
-        f'<div class="ti-control">{CONTROLS[question["kind"]](question, name)}</div>'
+        f'<div class="ti-control">{_control(question, name)}</div>'
         f"{_recommendation(question)}"
         f'<footer class="ti-question-foot"><label class="ti-check" for="{name}-unsure">'
         f'<input type="checkbox" id="{name}-unsure" data-unsure>Not sure. Your call, or ask me another way</label>'
@@ -263,26 +319,31 @@ def _progress(progress: Progress | None) -> str:
     )
 
 
-def catalog_of(round_: InterviewRound) -> dict[str, Any]:
+def catalog_of(round_: InterviewRound) -> RoundCatalog:
     """What the runtime needs to know about the round: its identity and each question's shape."""
-    questions: list[dict[str, Any]] = []
+    questions: list[QuestionShape] = []
     for question in round_["questions"]:
-        shape: dict[str, Any] = {"id": question["id"], "kind": question["kind"]}
+        shape: QuestionShape = {"id": question["id"], "kind": question["kind"]}
         if question["kind"] == "choice":
             shape.update(
-                options=[option["id"] for option in question["options"]],
-                multiple=question["multiple"],
-                other=question["other"],
+                {
+                    "options": [option["id"] for option in question["options"]],
+                    "multiple": question["multiple"],
+                    "other": question["other"],
+                }
             )
         elif question["kind"] in ("rank", "allocate"):
             shape["items"] = [item["id"] for item in question["items"]]
             if question["kind"] == "allocate":
-                shape.update(total=question["total"], step=question["step"], unit=question["unit"])
+                shape.update({"total": question["total"], "step": question["step"], "unit": question["unit"]})
         elif question["kind"] == "scale":
             shape["steps"] = question["steps"]
         elif question["kind"] == "matrix":
             shape.update(
-                rows=[row["id"] for row in question["rows"]], columns=[column["id"] for column in question["columns"]]
+                {
+                    "rows": [row["id"] for row in question["rows"]],
+                    "columns": [column["id"] for column in question["columns"]],
+                }
             )
         questions.append(shape)
     return {
@@ -296,6 +357,12 @@ def catalog_of(round_: InterviewRound) -> dict[str, Any]:
 def render_page(
     round_: InterviewRound, css: str, script: str, *, mode: str, key: str = "", expires_at: int = 0
 ) -> tuple[str, str]:
+    """The whole page and the Content-Security-Policy it carries, which the server also sends as a header.
+
+    `mode` is LIVE, where the page posts answers with `key` until `expires_at` (Unix milliseconds), or
+    OFFLINE, where it may contact nothing and answers are copied by hand. `css` and `script` go in as they
+    are; the policy pins the script by hash, so the page breaks if it is edited afterwards.
+    """
     session = round_["session"]
     number = round_["number"]
     questions = "".join(render_question(question, index) for index, question in enumerate(round_["questions"], 1))

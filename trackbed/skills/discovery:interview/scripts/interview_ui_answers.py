@@ -7,9 +7,10 @@ complete answer carries a value.
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping, Sequence
+from typing import TypedDict, cast
 
-from interview_ui_fields import Problems, text_of
+from interview_ui_fields import Labelled, Problems, text_of
 from interview_ui_round import (
     ANSWERS_FORMAT,
     CORE,
@@ -18,14 +19,77 @@ from interview_ui_round import (
     NEXT,
     SCHEMA_VERSION,
     STATUSES,
+    AllocateValue,
+    AnswerStatus,
+    AnswerValue,
+    ChoiceValue,
+    ConfirmValue,
     InterviewRound,
+    MatrixValue,
+    NextStep,
+    Question,
+    QuestionKind,
+    RankValue,
+    ScaleValue,
+    TextValue,
     check_value,
     ids_of,
 )
 
 
-def read_answers(round_: InterviewRound, raw: Any) -> tuple[dict[str, Any] | None, list[str]]:
-    """The answers to `round_` as a checked dictionary, or the problems that make them unusable."""
+class Answer(TypedDict):
+    """One question's answer. `value` is None unless the status is "answered"."""
+
+    id: str
+    status: AnswerStatus
+    value: AnswerValue | None
+    note: str
+
+
+class RoundAnswers(TypedDict):
+    """The checked answers to one round, as they are saved: one per question, in the round's order."""
+
+    format: str
+    schemaVersion: int
+    session: str
+    round: int
+    fingerprint: str
+    submittedAt: str | None
+    next: NextStep
+    note: str
+    answers: list[Answer]
+
+
+class _DescribedAnswer(TypedDict):
+    id: str
+    question: str
+    kind: QuestionKind
+    status: AnswerStatus
+    answer: str | None
+    value: AnswerValue | None
+    note: str
+
+
+class DescribedAnswer(_DescribedAnswer, total=False):
+    """An answer in words. `matchesRecommendation` is left out when there was no pick or no answer to compare."""
+
+    matchesRecommendation: bool
+
+
+class DescribedAnswers(TypedDict):
+    session: str
+    round: int
+    next: NextStep
+    note: str
+    counts: dict[AnswerStatus, int]
+    answers: list[DescribedAnswer]
+
+
+def read_answers(round_: InterviewRound, raw: object) -> tuple[RoundAnswers | None, list[str]]:
+    """The answers to `round_` as a checked dictionary, or the problems that make them unusable.
+
+    Answers to another round, or to an earlier version of this one, are refused before any is read.
+    """
     problems = Problems()
     if not isinstance(raw, dict):
         return None, ["answers: must be a JSON object"]
@@ -50,7 +114,7 @@ def read_answers(round_: InterviewRound, raw: Any) -> tuple[dict[str, Any] | Non
     known = ids_of(round_["questions"])
     if len(by_id) != len(entries) or set(by_id) != set(known):
         return None, ["answers.answers: must hold exactly one entry for every question of the round"]
-    answers: list[dict[str, Any]] = []
+    answers: list[Answer] = []
     for question in round_["questions"]:
         entry = by_id[question["id"]]
         where = f"answers[{question['id']}]"
@@ -84,46 +148,53 @@ def read_answers(round_: InterviewRound, raw: Any) -> tuple[dict[str, Any] | Non
     }, []
 
 
-def _labels(entries: list[dict[str, Any]]) -> dict[str, str]:
-    return {str(entry["id"]): str(entry["label"]) for entry in entries}
+def _labels(entries: Sequence[Labelled]) -> dict[str, str]:
+    return {entry["id"]: entry["label"] for entry in entries}
 
 
-def _in_words(question: dict[str, Any], value: dict[str, Any]) -> str:
+def _in_words(question: Question, value: AnswerValue) -> str:
     """One answer in the words the person saw on the page."""
-    kind = question["kind"]
-    if kind == "choice":
+    # `check_value` gave the value the shape of its question's kind, which each cast below names.
+    if question["kind"] == "choice":
+        choice = cast("ChoiceValue", value)
         labels = _labels(question["options"])
-        parts = [labels[entry] for entry in value["selected"]]
-        if value["other"]:
-            parts.append(f"their own answer: {value['other']}")
+        parts = [labels[entry] for entry in choice["selected"]]
+        if choice["other"]:
+            parts.append(f"their own answer: {choice['other']}")
         return "; ".join(parts)
-    if kind == "rank":
+    if question["kind"] == "rank":
         labels = _labels(question["items"])
-        return " > ".join(f"{place}. {labels[entry]}" for place, entry in enumerate(value["order"], 1))
-    if kind == "scale":
-        return (
-            f"{value['value']} of {question['steps']} (1 = {question['low']}, {question['steps']} = {question['high']})"
-        )
-    if kind == "allocate":
+        order = cast("RankValue", value)["order"]
+        return " > ".join(f"{place}. {labels[entry]}" for place, entry in enumerate(order, 1))
+    if question["kind"] == "scale":
+        step = cast("ScaleValue", value)["value"]
+        return f"{step} of {question['steps']} (1 = {question['low']}, {question['steps']} = {question['high']})"
+    if question["kind"] == "allocate":
         labels = _labels(question["items"])
-        ordered = sorted(value["amounts"].items(), key=lambda pair: -pair[1])
+        ordered = sorted(cast("AllocateValue", value)["amounts"].items(), key=lambda pair: -pair[1])
         return "; ".join(f"{labels[entry]}: {amount} {question['unit']}" for entry, amount in ordered)
-    if kind == "matrix":
+    if question["kind"] == "matrix":
         rows, columns = _labels(question["rows"]), _labels(question["columns"])
-        return "; ".join(f"{rows[row]}: {columns[column]}" for row, column in value["cells"].items())
-    if kind == "confirm":
-        return "confirmed" if value["verdict"] == "confirm" else f"corrected: {value['correction']}"
-    return str(value["text"])
+        cells = cast("MatrixValue", value)["cells"]
+        return "; ".join(f"{rows[row]}: {columns[column]}" for row, column in cells.items())
+    if question["kind"] == "confirm":
+        checked = cast("ConfirmValue", value)
+        return "confirmed" if checked["verdict"] == "confirm" else f"corrected: {checked['correction']}"
+    return cast("TextValue", value)["text"]
 
 
-def describe_answers(round_: InterviewRound, answers: dict[str, Any]) -> dict[str, Any]:
-    """Checked answers with each one spelled out, for the interviewer to read."""
+def describe_answers(round_: InterviewRound, answers: RoundAnswers) -> DescribedAnswers:
+    """Checked answers with each one spelled out, for the interviewer to read.
+
+    Expects what `read_answers` returned for this same round. An answer in the person's own words never
+    counts as matching the recommendation.
+    """
     by_id = {entry["id"]: entry for entry in answers["answers"]}
-    described: list[dict[str, Any]] = []
+    described: list[DescribedAnswer] = []
     for question in round_["questions"]:
         entry = by_id[question["id"]]
         value = entry["value"]
-        row: dict[str, Any] = {
+        row: DescribedAnswer = {
             "id": question["id"],
             "question": question["title"],
             "kind": question["kind"],
@@ -134,8 +205,9 @@ def describe_answers(round_: InterviewRound, answers: dict[str, Any]) -> dict[st
         }
         recommendation = question["recommendation"]
         if value is not None and recommendation is not None and recommendation["pick"] is not None:
-            own_words = question["kind"] == "choice" and bool(value["other"])
-            row["matchesRecommendation"] = value[CORE[question["kind"]]] == recommendation["pick"] and not own_words
+            fields: Mapping[str, object] = value
+            own_words = question["kind"] == "choice" and bool(fields["other"])
+            row["matchesRecommendation"] = fields[CORE[question["kind"]]] == recommendation["pick"] and not own_words
         described.append(row)
     return {
         "session": answers["session"],
