@@ -63,12 +63,12 @@ Reject `--all` combined with `--limit` before Step 1 and ask the user to choose 
    - Keep the full issue set; never drop an issue because enrichment failed. Record the failing operation and its error as the gap; a fetch failure is unknown evidence, not a specification gap, and never justifies a `rewrite`, `complete`, `cancel`, or `merge` proposal. Grade from what is available.
    - Record a source and a short evidence statement for each passing readiness item, and the gap for each failing or unknown item. Missing required evidence prevents promotion. Check that the proposed verification method is available and has an expected result; executing the implementation tests is not required during refinement.
 
-6. **Grade each issue.** Read `references/refinement-rubric.md` and apply it. Produce for every issue:
+6. **Grade each issue.** Read `references/refinement-rubric.md` and the agent-readiness contract in `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md`, and apply both. Produce for every issue:
    - `clarity`: `clear`, `vague`, or `empty`.
    - `scope`: `pr-sized`, `oversized`, or `unknown`.
    - `freshness`: `active` or `stale` (no update within `--stale-days`). Freshness never determines whether delivered work was completed or unwanted work was canceled.
    - `resolution-evidence`: `delivered` when the requested outcome is demonstrably delivered, `cancel-supported` when the work was superseded, abandoned, or has no remaining relevance, or `none`. Record the concrete evidence, not only the label.
-   - `agent-readiness`: `agent-ready`, `needs-refinement`, or `human-only`, using the rubric's agent-readiness checklist. `agent-ready` means the specification passes every checklist item. A missing answer or input that would enable implementation is `needs-refinement`; use `human-only` when human judgment or access is itself the required work, and name that work as the grade's evidence. Bounded investigations can qualify under the rubric.
+   - `agent-readiness`: `agent-ready`, `needs-refinement`, or `human-only`, using the contract's checklist. `agent-ready` means the specification passes every checklist item. A missing answer or input that would enable implementation is `needs-refinement`; use `human-only` when human judgment or access is itself the required work, and name that work as the grade's evidence. Bounded investigations can qualify under the contract.
    - For each `agent-ready` issue, report startability separately: `ready-to-start`, `awaiting-prerequisite` with identifiers, or `unknown` with the missing evidence. An unresolved prerequisite does not become resolved because its identifier appears in the description.
    - `duplicate-of`: the identifier of a clearly overlapping issue, or none.
    - For every issue that is not `agent-ready`, record the specific failing checklist items; they drive the `rewrite` and `ask` drafts.

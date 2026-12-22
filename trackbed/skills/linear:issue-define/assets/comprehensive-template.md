@@ -73,9 +73,9 @@ Draft the issue following this template:
 
 ## Acceptance Criteria
 
-- [ ] [Testable criterion 1 - user-facing behavior]
-- [ ] [Testable criterion 2 - user-facing behavior]
-- [ ] [Testable criterion 3 - user-facing behavior]
+- [ ] [User-facing behavior 1: condition and the result it must give]
+- [ ] [User-facing behavior 2: condition and the result it must give]
+- [ ] [User-facing behavior 3: condition and the result it must give]
 
 ## Edge Cases
 
@@ -106,15 +106,24 @@ Draft the issue following this template:
 ### References
 
 - [Related module / contract by name and responsibility]
+- [Design, sample data, API contract, or other input the work needs: a link that opens, or the content itself]
+
+## Verification
+
+[How to confirm the whole issue is done: the tests to add or pass, the project command to run, and the behavior to demonstrate, each with its expected result]
 
 ## Dependencies
 
 - [Blocking issue or prerequisite, if any]
 - [Related issues for context]
 
+## Open Decisions
+
+- [Only include when a question only a person can answer is still open. The question]: [options and what each changes]. [Who can answer, if known]
+
 ## Assumptions Used
 
-- [Only include when the issue had to infer target user, why-now, or non-goals from incomplete context. Each entry is unconfirmed]
+- [Only include when the issue had to infer target user, why-now, or non-goals from incomplete context. Each entry is unconfirmed. Put a choice that changes what gets built under Open Decisions instead]
 
 <!-- Only include this section if the issue has the "Dev Ask" label -->
 

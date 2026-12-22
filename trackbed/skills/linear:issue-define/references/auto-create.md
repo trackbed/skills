@@ -10,7 +10,7 @@ Create one useful Linear issue that fits one PR, or a parent issue with one sub-
 
 - Create new Linear issues only, including the parent and sub-issues of an approved split.
 - Do not update existing issues other than issues created in this run.
-- Do not perform deep codebase exploration unless the user supplied specific files.
+- Do not perform deep codebase exploration unless the user supplied specific files. Look up only what closes a readiness gap or confirms a statement in the draft: how the affected area behaves today, how the project tests it, and any recorded decision that settles an open choice. Skip the lookup for a breakdown handoff, which already carries its repository context.
 - Do not implement, branch, or start work after creating the issue.
 
 ## Structured Breakdown Handoff
@@ -50,6 +50,7 @@ Map the handoff through the normal auto-create flow:
 - Only the `issue` object, user answers, and verified Linear duplicate/related-issue context may inform the Linear title, description, or comments. Never copy, summarize, paraphrase, or otherwise expose the wrapper or `orchestration` object.
 - Translate allowed inputs into standalone tracker-native language. Reject exact `orchestration` values, parent execution labels or source-set keys, review/audit source locators or finding IDs used as provenance, and prose that coordinates sibling themes through a batch index, anchor, or wave. Do not reject ordinary domain uses of words such as batch, anchor, or wave, standalone scope or non-goal statements, or ordinary product and technical identifiers.
 - Check the complete assembled title, description, comments, and relation display text before every full-draft preview (or before the write when `skip_draft_approval = true`) and again after any refinement or pre-write change. Apply the same boundary regardless of whether content came from the handoff, a user answer, or Linear duplicate/related-issue context. Redraft prohibited provenance into standalone language; if that would lose required meaning, return `Action: blocked` with the exact conflict. Never silently delete or substring-replace user-visible text.
+- Grade the draft with `references/agent-ready-drafts.md` only to improve its content. A gap adds no question beyond those the handoff's question mode allows. Put a gap that needs a person in Open Decisions unless that mode returns `Action: blocked` for it, and never add the grade to the result block or let it change the action.
 - Compose the normal tracker-native body shape below from the standalone problem, goal, acceptance criteria, repository constraints, identifier-free evidence leads, verification guidance, and scope.
 - Map only verified Linear identifiers from `issue.dependencies.blockedBy` to the `blockedBy` field. Before drafting, de-duplicate the array, fetch each unique blocker identifier exactly once with `get_issue`, and verify that the returned issue belongs to the exact handoff workspace/team/project scope. Store the returned identifier and title for the full-draft relation preview and dependency text; the body may state the same standalone dependency using its Linear identifier and title so the direction remains visible. An inaccessible, missing, or scope-mismatched blocker returns `Action: blocked`; never infer its title or silently drop the relation. Reject non-Linear identifiers or prose values in the array and never add parent-ledger sequencing.
 - Do not add hidden workflow metadata to the Linear title, description, or comments.
@@ -96,11 +97,11 @@ Count an entry as attempted only when its terminal result was emitted. On comple
 2. Use duplicate findings from Phase 3:
    - Phase 3 already handles the strong-duplicate decision. If execution reaches this reference, treat that decision as resolved and do not ask again.
    - Keep partial overlaps, related issues, and any user-approved duplicate context for the `Context` section.
-3. If `ask_all_relevant = false`, ask at most two clarifying questions with the structured question tool, only when the answer materially changes the ticket. If `ask_all_relevant = true`, complete **Exhaustive Relevant Questions** instead; the two-question cap does not apply.
-4. Draft the title, body, metadata, and native Linear relations, then run the one-PR size check in `references/one-pr-rule.md`. If the draft is oversized, resolve it as that reference describes before review; an approved split is drafted, reviewed, and written as one set following that reference. For a breakdown handoff, return `Action: blocked` as described in **Structured Breakdown Handoff** instead of offering options.
-5. For a breakdown handoff, apply the **Full Draft Review Gate** below; with `skip_draft_approval = true`, go straight to step 6. Otherwise, show the draft normally. Then ask for approval with the structured question tool (approve, refine, or cancel); if breakdown-handoff approval is declined, return `Action: approval-declined` to the caller.
+3. If `ask_all_relevant = false`, ask at most two clarifying questions with the structured question tool, only when the answer materially changes the ticket. Spend them on the gaps that evidence cannot close, starting with an open decision. If `ask_all_relevant = true`, complete **Exhaustive Relevant Questions** instead; the two-question cap does not apply.
+4. Draft the title, body, metadata, and native Linear relations, then run the one-PR size check in `references/one-pr-rule.md`. If the draft is oversized, resolve it as that reference describes before review; an approved split is drafted, reviewed, and written as one set following that reference. Then grade each draft as `references/agent-ready-drafts.md` describes; in light mode, once the two questions are used up, record each remaining gap that only a person can settle in Open Decisions instead of asking again, and name each item this run could not check in the report. With `ask_all_relevant = true`, a missing answer that must block the run still blocks it. For an oversized breakdown handoff, return `Action: blocked` as described in **Structured Breakdown Handoff** instead of offering options.
+5. For a breakdown handoff, apply the **Full Draft Review Gate** below; with `skip_draft_approval = true`, go straight to step 6. Otherwise, show the draft with its agent-readiness report. Then ask for approval with the structured question tool (approve, refine, or cancel); if breakdown-handoff approval is declined, return `Action: approval-declined` to the caller.
 6. Create the issue with `save_issue` (see **Create Tool Mapping**), passing structured relations as well as prose; for a split, follow the write order in `references/one-pr-rule.md`. Read it back and record whether its body contains the planned dependency direction.
-7. Return the Linear issue ID, URL, title, and applied metadata; for a split, return the parent and every sub-issue in delivery order.
+7. Return the Linear issue ID, URL, title, applied metadata, and the agent-readiness grade with any open gaps; for a split, return the parent and every sub-issue in delivery order.
 
 ## Full Draft Review Gate
 
@@ -172,6 +173,7 @@ Apply this section only when `ask_all_relevant = false`. Ask only for missing es
 - User or stakeholder affected.
 - Reproduction details for bugs.
 - Scope boundary that should stay out.
+- A decision worth settling under `references/agent-ready-drafts.md` that the evidence leaves open.
 
 If the user input already covers these, ask no questions in light mode. Exhaustive mode always follows its separate question-coverage ledger above.
 
@@ -197,17 +199,25 @@ Use only sections that have useful content. Do not include empty placeholder hea
 
 ## Acceptance Criteria
 
-- [ ] {Behavioral criterion}
-- [ ] {Behavioral criterion}
-- [ ] {Verification or edge-case criterion, if known}
+- [ ] {Condition and the result it must give}
+- [ ] {Condition and the result it must give}
+- [ ] {Failure or edge case and its expected result}
+
+## Verification
+
+{How to confirm the issue is done: the test to add or pass, the command to run, or the steps to follow, with the expected result.}
 
 ## Context
 
-{Relevant notes from user input, supplied files, duplicate search, related issues, or constraints.}
+{Decisions already made, and relevant notes from user input, supplied files, duplicate search, related issues, or constraints.}
 
 ## Out of Scope
 
-{Boundaries that keep the ticket focused, if known.}
+{The closest neighboring work or behavior this issue leaves alone.}
+
+## Open Decisions
+
+- {Question only a person can answer}: {options}. {Who can answer, if known}
 ```
 
 For bugs, include reproduction details when known:
