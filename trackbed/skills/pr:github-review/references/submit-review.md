@@ -1,6 +1,6 @@
 # Submitting the prepared review after a confirmed action
 
-Load this reference only in Step 14, after the user has seen the materialized report and its `## Prepared Review` section, and only when the user's newest message asks to post or submit the review. Everything else in the skill is report-only.
+Load this reference only in Step 14, after the user has seen the materialized report and its `## Prepared Review` section, and only when the user's newest message asks to post or submit the review. Everything else in the skill is report-only, except a run the user started with `--auto`, which submits through `references/auto-mode.md` and never through this file.
 
 ## 1. What counts as confirmation
 

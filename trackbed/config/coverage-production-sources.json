@@ -217,6 +217,7 @@
       "trackbed/skills/conductor:showtime/scripts/showtime_requests.py",
       "trackbed/skills/conductor:showtime/scripts/showtime_records.py",
       "trackbed/skills/conductor:showtime/scripts/showtime_rules.py",
+      "trackbed/skills/pr:github-review/scripts/post-auto-review.py",
       "trackbed/skills/pr:github-review/scripts/review-delta.py",
       "trackbed/skills/test:refactor/scripts/speed-table.py",
       "trackbed/skills/pr:github-review/scripts/stack-overview.py",

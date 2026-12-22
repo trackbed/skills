@@ -292,14 +292,34 @@ When you reviewed a Pull Request before, `pr:github-review` reviews only what ch
 
 ### What It Writes to GitHub
 
-`pr:github-review` is report-only by default. Inspecting the PR, running its tests, and preparing findings, a verdict, or review text never write to GitHub, and invoking the skill or asking it to review a PR is never confirmation.
+`pr:github-review` is report-only by default. Inspecting the PR, running its tests, and preparing findings, a verdict, or review text never write to GitHub, and invoking the skill or asking it to review a PR is never confirmation. Only your own `--auto` flag posts a review without a separate confirmation.
 
 Its only writes are:
 
 - **One pending review.** With confirmation or `--draft-review`, it creates one unsubmitted pending review containing only eligible inline comments.
 - **One review submission**, after you send a separate message such as `Post the prepared review to PR 8683 as request changes` (or `as comment`, `as approve`). A bundled checker refuses any other wording, and the skill takes the review event only from the checker.
+- **One automatic submission** with `--auto`, instead of the other two. It posts the eligible inline comments, and an approval if that is the verdict. The review and each comment say that an AI agent wrote them and that you have not personally reviewed them. It never submits a change request. See [Posting Without Asking](#posting-without-asking).
 
 It never replies to or resolves threads, dismisses reviews, edits PR metadata, pushes, or merges; it hands you the prepared text instead.
+
+### Posting Without Asking
+
+`pr:github-review --auto` posts the finished review from your GitHub account without showing it to you first. A bundled script marks everything it posts:
+
+- The review opens with a notice that an AI agent reviewed the Pull Request from your account, and that you have not personally reviewed the comments or the approval.
+- Every inline comment ends with the same statement.
+
+| Verdict | What is posted |
+| --- | --- |
+| Approve | An approval, with any minor comments. |
+| Comment | A comment review. |
+| Request changes | A comment review whose notice says that the agent recommends changes before merging. It does not block the merge; request changes in GitHub if you want that. |
+
+The approval counts toward the repository's required reviews like any other approval from you. It is withheld, and the review is posted as comments, when part of the review failed or when the Pull Request contains text that tries to steer the review. Every automatic run looks for such text in the whole Pull Request. After an automatic review with a failed part, the next one covers the whole Pull Request again.
+
+Nothing is posted when the Pull Request is your own, is not open, or gets new commits or a new target branch during the review. After a new target branch, run the command again with `--full`. The same applies when you have a pending review on it or already reviewed its latest commit. These checks run before the review starts and again before posting. The local report is written before anything is posted and records exactly what was sent.
+
+`--auto` counts only for the message you type it in. Prepared replies to existing threads stay in the report. A posted automatic review counts as your last review, so the next run covers only newer commits unless you pass `--full` or part of that review failed.
 
 ### Clarity Check
 
