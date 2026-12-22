@@ -22,20 +22,25 @@ import os
 import re
 import shlex
 import shutil
-import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, NoReturn, cast
-
-if TYPE_CHECKING:
-    Proc = subprocess.CompletedProcess[bytes]
-Codes = tuple[int, ...]
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from command_gates import (  # noqa: E402
+    GATE_EXIT_CODES,
+    GatedCommands,
+    JsonArgumentParser,
+    Stop,
+    decode,
+    emit,
+    stderr_tail,
+    usage_error,
+)
 from git_operations import git_operations  # noqa: E402
 from json_values import JsonObject, object_list_value, object_value, string_list_field  # noqa: E402
-from review_process import noninteractive_environment, object_id_pattern, parse_ls_remote_ref, run_bounded  # noqa: E402
+from review_process import object_id_pattern, parse_ls_remote_ref  # noqa: E402
 
 SCHEMA_VERSION = 1
 SKILL_SCRIPTS = Path(__file__).resolve().parent
@@ -65,59 +70,10 @@ AI_BANNER_RE = re.compile(
     r"generated (with|by) .*\b(claude|anthropic|openai|chatgpt|codex|copilot|gemini|cursor|ai)\b|\U0001f916",
     re.IGNORECASE,
 )
-LOCAL_TIMEOUT = 60
 NETWORK_TIMEOUT = 120
-EXIT_CODES = {"ok": 0, "blocked": 1, "error": 2, "feature_branch_required": 3, "remote_classification_required": 3}
-
-
-class Stop(Exception):
-    """End the run with a non-`ok` status."""
-
-    def __init__(self, status: str, reason: str, message: str, details: JsonObject | None = None) -> None:
-        super().__init__(message)
-        self.status = status
-        self.reason = reason
-        self.message = message
-        self.details = details or {}
-
-
-def blocked(reason: str, message: str, details: JsonObject | None = None) -> Stop:
-    return Stop("blocked", reason, message, details)
-
-
-class JsonArgumentParser(argparse.ArgumentParser):
-    def error(self, message: str) -> NoReturn:
-        raise Stop("error", "usage", message)
-
-
-def run(argv: Sequence[str], root: Path | None, reason: str, timeout: int = LOCAL_TIMEOUT) -> Proc:
-    try:
-        return run_bounded(list(argv), cwd=root, env=noninteractive_environment(root), input=b"", timeout=timeout)
-    except subprocess.TimeoutExpired as error:
-        raise blocked(reason, f"`{' '.join(argv[:3])}` timed out after {timeout}s.") from error
-    except OSError as error:
-        raise blocked(reason, f"`{' '.join(argv[:3])}` could not run: {error}") from error
-
-
-def stderr_tail(result: Proc) -> str:
-    return result.stderr.decode("utf-8", errors="replace").strip()[-600:]
-
-
-def git(
-    root: Path | None, *args: str, reason: str = "git_failed", ok: Codes = (0,), timeout: int = LOCAL_TIMEOUT
-) -> Proc:
-    result = run(["git", *args], root, reason, timeout)
-    if result.returncode not in ok:
-        message = f"`git {' '.join(args[:2])}` failed with exit {result.returncode}."
-        raise blocked(reason, message, {"exit_code": result.returncode, "stderr": stderr_tail(result)})
-    return result
-
-
-def text(result: Proc) -> str:
-    try:
-        return result.stdout.decode("utf-8")
-    except UnicodeDecodeError as error:
-        raise blocked("git_failed", "Command output is not valid UTF-8.") from error
+EXIT_CODES = {**GATE_EXIT_CODES, "feature_branch_required": 3, "remote_classification_required": 3}
+COMMANDS = GatedCommands(report_argv=False)
+run, git = COMMANDS.run, COMMANDS.git
 
 
 def gh_host(origin_url: str) -> str:
@@ -135,53 +91,53 @@ def gh_host(origin_url: str) -> str:
 
 def require_ref_shape(value: str, reason: str, label: str) -> None:
     if not REF_RE.fullmatch(value):
-        raise blocked(reason, f"{label} is outside [A-Za-z0-9][A-Za-z0-9._/-]*.", {"value": value})
+        raise Stop(reason, f"{label} is outside [A-Za-z0-9][A-Za-z0-9._/-]*.", {"value": value})
 
 
 def validate_branch(root: Path, value: str, reason: str, label: str) -> None:
     require_ref_shape(value, reason, label)
     result = run([str(VALIDATE_BRANCH), value], root, reason)
     if result.returncode != 0:
-        raise blocked(reason, f"{label} is not a valid branch name.", {"value": value, "stderr": stderr_tail(result)})
+        raise Stop(reason, f"{label} is not a valid branch name.", {"value": value, "stderr": stderr_tail(result)})
 
 
 def step_1(facts: JsonObject) -> Path:
     if shutil.which("gh") is None:
-        raise blocked("gh_missing", "MISSING REQUIREMENT: gh CLI not installed. Install from https://cli.github.com.")
+        raise Stop("gh_missing", "MISSING REQUIREMENT: gh CLI not installed. Install from https://cli.github.com.")
     inside = run(["git", "rev-parse", "--is-inside-work-tree"], None, "not_a_repository")
     if inside.returncode != 0 or inside.stdout.strip() != b"true":
-        raise blocked("not_a_repository", "Not inside a git repository.")
-    root = Path(text(git(None, "rev-parse", "--show-toplevel")).rstrip("\n"))
+        raise Stop("not_a_repository", "Not inside a git repository.")
+    root = Path(decode(git(None, "rev-parse", "--show-toplevel").stdout).rstrip("\n"))
     origin = run(["git", "remote", "get-url", "origin"], root, "origin_missing")
     if origin.returncode != 0:
-        raise blocked("origin_missing", "No remote 'origin' configured.")
-    host = gh_host(text(origin).strip())
+        raise Stop("origin_missing", "No remote 'origin' configured.")
+    host = gh_host(decode(origin.stdout).strip())
     if not HOST_RE.fullmatch(host):
-        raise blocked("origin_host_unrecognized", "Could not derive a GitHub host from the origin URL.")
+        raise Stop("origin_host_unrecognized", "Could not derive a GitHub host from the origin URL.")
     facts["gh_host"] = host
     auth = run(["gh", "auth", "status", "--active", "--hostname", host], root, "gh_unauthenticated", NETWORK_TIMEOUT)
     if auth.returncode != 0:
         message = (
             f"MISSING REQUIREMENT: gh CLI not authenticated for {host}. Run `gh auth login --hostname {host}` first."
         )
-        raise blocked("gh_unauthenticated", message)
-    unmerged = sorted({line.split("\t", 1)[-1] for line in text(git(root, "ls-files", "-u")).splitlines()})
+        raise Stop("gh_unauthenticated", message)
+    unmerged = sorted({line.split("\t", 1)[-1] for line in decode(git(root, "ls-files", "-u").stdout).splitlines()})
     if unmerged:
-        raise blocked("merge_conflict", "Merge conflict detected.", {"conflicted_paths": unmerged})
+        raise Stop("merge_conflict", "Merge conflict detected.", {"conflicted_paths": unmerged})
     try:
         in_progress = git_operations(root)
     except ValueError as error:
-        raise blocked("git_failed", str(error)) from error
+        raise Stop("git_failed", str(error)) from error
     if in_progress:
-        raise blocked("operation_in_progress", "A Git operation is in progress.", {"operations": in_progress})
+        raise Stop("operation_in_progress", "A Git operation is in progress.", {"operations": in_progress})
     return root
 
 
 def step_2(root: Path, base_override: str | None, facts: JsonObject, object_id: re.Pattern[str]) -> None:
-    entry_branch = text(git(root, "branch", "--show-current")).strip() or None
-    entry_commit = text(git(root, "rev-parse", "--verify", "HEAD^{commit}", reason="head_unresolved")).strip()
+    entry_branch = decode(git(root, "branch", "--show-current").stdout).strip() or None
+    entry_commit = decode(git(root, "rev-parse", "--verify", "HEAD^{commit}", reason="head_unresolved").stdout).strip()
     if not object_id.fullmatch(entry_commit):
-        raise blocked("head_unresolved", "HEAD did not resolve to a full commit ID in the repository's object format.")
+        raise Stop("head_unresolved", "HEAD did not resolve to a full commit ID in the repository's object format.")
     facts.update(entry_branch=entry_branch, entry_commit=entry_commit)
     if entry_branch is not None:
         validate_branch(root, entry_branch, "entry_branch_invalid", "The current branch name")
@@ -191,50 +147,52 @@ def step_2(root: Path, base_override: str | None, facts: JsonObject, object_id: 
         argv += ["--base", base_override]
     result = run(argv, root, "base_unresolved", NETWORK_TIMEOUT)
     if result.returncode != 0:
-        raise blocked("base_unresolved", "Base resolution failed.", {"stderr": stderr_tail(result)})
+        raise Stop("base_unresolved", "Base resolution failed.", {"stderr": stderr_tail(result)})
     try:
-        resolved = object_value(json.loads(text(result)), "base resolution")
+        resolved = object_value(json.loads(decode(result.stdout)), "base resolution")
         source_ref, base_branch = resolved["base_ref"], resolved["base_branch"]
     except (ValueError, KeyError) as error:
-        raise blocked("base_unresolved", "resolve-base.sh returned malformed JSON.") from error
+        raise Stop("base_unresolved", "resolve-base.sh returned malformed JSON.") from error
     if not isinstance(source_ref, str) or not isinstance(base_branch, str):
-        raise blocked("base_unresolved", "resolve-base.sh returned malformed JSON.")
+        raise Stop("base_unresolved", "resolve-base.sh returned malformed JSON.")
     require_ref_shape(source_ref, "base_unresolved", "The resolved base ref")
     if not source_ref.startswith("refs/remotes/"):
-        raise blocked("base_unresolved", "The resolved base ref is not under refs/remotes/.", {"value": source_ref})
+        raise Stop("base_unresolved", "The resolved base ref is not under refs/remotes/.", {"value": source_ref})
     validate_branch(root, base_branch, "base_unresolved", "The resolved base branch")
-    pinned = text(git(root, "rev-parse", "--verify", f"{source_ref}^{{commit}}", reason="base_unresolved")).strip()
+    pinned = decode(
+        git(root, "rev-parse", "--verify", f"{source_ref}^{{commit}}", reason="base_unresolved").stdout
+    ).strip()
     if not object_id.fullmatch(pinned):
-        raise blocked("base_unresolved", "The base ref did not resolve to a full commit ID.")
+        raise Stop("base_unresolved", "The base ref did not resolve to a full commit ID.")
     facts.update(base_source_ref=source_ref, base_ref=pinned, base_branch=base_branch)
 
 
 def step_4_local(root: Path, facts: JsonObject) -> None:
-    status = text(git(root, "status", "--porcelain", "--untracked-files=all"))
-    ahead = int(text(git(root, "rev-list", "--count", f"{facts['base_ref']}..HEAD")).strip())
+    status = decode(git(root, "status", "--porcelain", "--untracked-files=all").stdout)
+    ahead = int(decode(git(root, "rev-list", "--count", f"{facts['base_ref']}..HEAD").stdout).strip())
     facts.update(worktree_status=status.rstrip("\n"), ahead_count=ahead)
     if not status and ahead == 0:
-        raise blocked("no_changes", f"No changes detected compared to {facts['base_branch']}.")
+        raise Stop("no_changes", f"No changes detected compared to {facts['base_branch']}.")
 
 
 def protected_branches(root: Path) -> list[str]:
     result = run([str(RESOLVE_BRANCH_ROLES)], root, "branch_roles_unresolved", NETWORK_TIMEOUT)
     if result.returncode != 0:
-        raise blocked("branch_roles_unresolved", "Branch roles could not be resolved.", {"stderr": stderr_tail(result)})
+        raise Stop("branch_roles_unresolved", "Branch roles could not be resolved.", {"stderr": stderr_tail(result)})
     try:
-        names = string_list_field(object_value(json.loads(text(result)), "branch roles"), "protected_branches")
+        names = string_list_field(object_value(json.loads(decode(result.stdout)), "branch roles"), "protected_branches")
     except ValueError as error:
-        raise blocked("branch_roles_unresolved", "resolve-branch-roles.sh returned malformed branch roles.") from error
+        raise Stop("branch_roles_unresolved", "resolve-branch-roles.sh returned malformed branch roles.") from error
     if not names or not all(names):
-        raise blocked("branch_roles_unresolved", "resolve-branch-roles.sh returned malformed protected branches.")
+        raise Stop("branch_roles_unresolved", "resolve-branch-roles.sh returned malformed protected branches.")
     return sorted(names)
 
 
 def changed_paths(root: Path, base_ref: str) -> list[str]:
     paths: set[str] = set()
     for args in (("diff", "--name-only", "-z", f"{base_ref}...HEAD"), ("diff", "--name-only", "-z", "HEAD")):
-        paths.update(part for part in text(git(root, *args)).split("\0") if part)
-    untracked = text(git(root, "ls-files", "-z", "--others", "--exclude-standard"))
+        paths.update(part for part in decode(git(root, *args).stdout).split("\0") if part)
+    untracked = decode(git(root, "ls-files", "-z", "--others", "--exclude-standard").stdout)
     paths.update(part for part in untracked.split("\0") if part)
     return sorted(paths)
 
@@ -248,38 +206,36 @@ def step_3(root: Path, options: argparse.Namespace, facts: JsonObject, object_id
     facts["linear_issue_id"] = linear
     if entry is not None and entry != base_branch and entry in protected:
         details: JsonObject = {"entry_branch": entry, "base_branch": base_branch}
-        raise blocked("protected_branch_conflict", f"{entry} is a protected branch and differs from the base.", details)
+        raise Stop("protected_branch_conflict", f"{entry} is a protected branch and differs from the base.", details)
     if entry is not None and entry != base_branch:
         if options.feature_branch is not None and options.feature_branch != entry:
             details = {"entry_branch": entry, "feature_branch": options.feature_branch}
-            raise blocked(
-                "feature_branch_mismatch", "--feature-branch differs from the current feature branch.", details
-            )
+            raise Stop("feature_branch_mismatch", "--feature-branch differs from the current feature branch.", details)
         feature = entry
     elif options.feature_branch is None:
         facts["changed_paths"] = changed_paths(root, cast(str, facts["base_ref"]))
-        raise Stop("feature_branch_required", "feature_branch_required", "Name a feature branch, then rerun.")
+        raise Stop("feature_branch_required", "Name a feature branch, then rerun.", status="feature_branch_required")
     else:
         feature = str(options.feature_branch)
         validate_branch(root, feature, "feature_branch_invalid", "--feature-branch")
         if feature == base_branch or feature in protected:
-            raise blocked("feature_branch_protected", f"{feature} is the base or a protected branch.")
+            raise Stop("feature_branch_protected", f"{feature} is the base or a protected branch.")
     facts["feature_branch"] = feature
     if linear is None:
         match = LINEAR_BRANCH_RE.search(feature)
         facts["linear_issue_id"] = match.group(0).upper() if match else None
     local = git(root, "show-ref", "--verify", "--quiet", f"refs/heads/{feature}", ok=(0, 1))
     if local.returncode == 0 and feature != entry:
-        raise blocked("local_branch_exists", f"A different local branch named {feature} exists; switch to it first.")
+        raise Stop("local_branch_exists", f"A different local branch named {feature} exists; switch to it first.")
     ref = f"refs/heads/{feature}"
     listing = git(root, "ls-remote", "--heads", "origin", ref, reason="ls_remote_failed", timeout=NETWORK_TIMEOUT)
     try:
         observed = parse_ls_remote_ref(listing.stdout, ref, object_id)
     except ValueError as error:
-        raise blocked("ls_remote_malformed", str(error)) from error
+        raise Stop("ls_remote_malformed", str(error)) from error
     facts["observed_origin_oid"] = observed
     if observed is not None and feature != entry:
-        raise blocked("remote_branch_not_current", f"origin already has {ref}, which is not the current branch.")
+        raise Stop("remote_branch_not_current", f"origin already has {ref}, which is not the current branch.")
     if observed is None:
         facts["branch_action"] = "use-current" if feature == entry else "create-from-entry-head"
     elif observed == facts["entry_commit"]:
@@ -294,18 +250,18 @@ def step_3_5(root: Path, feature: str) -> None:
     result = run(argv, root, "gh_pr_list_failed", NETWORK_TIMEOUT)
     if result.returncode != 0:
         details: JsonObject = {"stderr": stderr_tail(result)}
-        raise blocked("gh_pr_list_failed", "gh pr list failed; a CLI error is not evidence of absence.", details)
+        raise Stop("gh_pr_list_failed", "gh pr list failed; a CLI error is not evidence of absence.", details)
     try:
-        decoded: object = json.loads(text(result))
+        decoded: object = json.loads(decode(result.stdout))
     except ValueError as error:
-        raise blocked("gh_pr_list_failed", "gh pr list did not return JSON.") from error
+        raise Stop("gh_pr_list_failed", "gh pr list did not return JSON.") from error
     try:
         listed = object_list_value(decoded, "Pull Requests")
     except ValueError as error:
-        raise blocked("gh_pr_list_failed", "gh pr list returned an unexpected shape.") from error
+        raise Stop("gh_pr_list_failed", "gh pr list returned an unexpected shape.") from error
     if listed:
         urls = [item.get("url") for item in listed]
-        raise blocked("pull_request_open", f"An open Pull Request already uses {feature}.", {"urls": urls})
+        raise Stop("pull_request_open", f"An open Pull Request already uses {feature}.", {"urls": urls})
 
 
 def step_4_4(root: Path, options: argparse.Namespace, facts: JsonObject) -> str | None:
@@ -315,19 +271,19 @@ def step_4_4(root: Path, options: argparse.Namespace, facts: JsonObject) -> str 
         return "fresh"
     if action is None:
         return None
-    current = text(git(root, "branch", "--show-current")).strip()
-    head = text(git(root, "rev-parse", "HEAD")).strip()
+    current = decode(git(root, "branch", "--show-current").stdout).strip()
+    head = decode(git(root, "rev-parse", "HEAD").stdout).strip()
     if current != facts["feature_branch"] or head != facts["entry_commit"]:
-        raise blocked("entry_state_changed", "The current branch or HEAD changed during preflight.")
+        raise Stop("entry_state_changed", "The current branch or HEAD changed during preflight.")
     if facts["worktree_status"]:
         if options.manual:
-            raise blocked(
+            raise Stop(
                 "dirty_existing_remote", "Dirty work on an existing remote branch cannot be included under --manual."
             )
         return None
     clean = run([str(VERIFY_CLEAN)], root, "worktree_not_clean")
     if clean.returncode != 0:
-        raise blocked("worktree_not_clean", "The clean-worktree proof failed.", {"stderr": stderr_tail(clean)})
+        raise Stop("worktree_not_clean", "The clean-worktree proof failed.", {"stderr": stderr_tail(clean)})
     return "recovery"
 
 
@@ -339,13 +295,13 @@ def step_4_5(root: Path, facts: JsonObject) -> None:
     result = run([str(RESOLVE_STACK)], root, "stack_unresolved", NETWORK_TIMEOUT)
     if result.returncode != 0:
         message = "Stack membership could not be determined; stop before preparing the Pull Request."
-        raise blocked("stack_unresolved", message, {"stderr": stderr_tail(result)})
-    assignments = dict(line.split("=", 1) for line in text(result).splitlines() if "=" in line)
+        raise Stop("stack_unresolved", message, {"stderr": stderr_tail(result)})
+    assignments = dict(line.split("=", 1) for line in decode(result.stdout).splitlines() if "=" in line)
     membership = shlex.split(assignments.get("STACK_MEMBERSHIP", ""))
     facts["stack_membership"] = membership[0] if len(membership) == 1 else None
     if facts["stack_membership"] != "none":
         message = "trackbed:pr:create does not publish stacked branches; use trackbed:pr:stack instead."
-        raise blocked("stacked_branch", message, {"stack_membership": facts["stack_membership"]})
+        raise Stop("stacked_branch", message, {"stack_membership": facts["stack_membership"]})
 
 
 def commit_flags(parents: list[str], message: str) -> list[str]:
@@ -364,7 +320,9 @@ def commit_flags(parents: list[str], message: str) -> list[str]:
 
 
 def unpublished_commits(root: Path, base_ref: str) -> list[JsonObject]:
-    output = text(git(root, "log", "-z", f"--max-count={COMMIT_LIMIT}", "--format=%H%n%P%n%B", f"{base_ref}..HEAD"))
+    output = decode(
+        git(root, "log", "-z", f"--max-count={COMMIT_LIMIT}", "--format=%H%n%P%n%B", f"{base_ref}..HEAD").stdout
+    )
     commits: list[JsonObject] = []
     for record in output.split("\0"):
         if not record:
@@ -379,15 +337,15 @@ def unpublished_commits(root: Path, base_ref: str) -> list[JsonObject]:
 def preflight(options: argparse.Namespace, facts: JsonObject) -> str:
     missing = [path.name for path in REQUIRED_SCRIPTS if not os.access(path, os.X_OK)]
     if missing:
-        raise Stop("error", "plugin_scripts_missing", "Required plugin scripts are missing.", {"missing": missing})
+        raise Stop("plugin_scripts_missing", "Required plugin scripts are missing.", {"missing": missing}, "error")
     if options.linear_issue is not None and not LINEAR_OVERRIDE_RE.fullmatch(options.linear_issue):
-        raise Stop("error", "usage", "--linear-issue must match [A-Za-z0-9]+-[0-9]+.")
+        raise usage_error("usage", "--linear-issue must match [A-Za-z0-9]+-[0-9]+.")
     root = step_1(facts)
-    object_format = text(git(root, "rev-parse", "--show-object-format")).strip()
+    object_format = decode(git(root, "rev-parse", "--show-object-format").stdout).strip()
     try:
         object_id = object_id_pattern(object_format)
     except ValueError as error:
-        raise blocked("git_failed", str(error)) from error
+        raise Stop("git_failed", str(error)) from error
     step_2(root, options.base, facts, object_id)
     step_4_local(root, facts)
     feature = step_3(root, options, facts, object_id)
@@ -398,8 +356,8 @@ def preflight(options: argparse.Namespace, facts: JsonObject) -> str:
     if mode is None:
         raise Stop(
             "remote_classification_required",
-            "remote_classification_required",
             "origin has the branch; classify it with the frozen-endpoint procedure.",
+            status="remote_classification_required",
         )
     if mode == "fresh":
         facts["unpublished_commits"] = unpublished_commits(root, cast(str, facts["base_ref"]))
@@ -417,18 +375,16 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def emit(status: str, reason: str | None, message: str, facts: JsonObject, details: JsonObject | None = None) -> int:
-    payload: JsonObject = {
+def report(status: str, reason: str | None, message: str, facts: JsonObject, details: JsonObject | None = None) -> int:
+    fields: JsonObject = {
         "schema_version": SCHEMA_VERSION,
-        "status": status,
         "reason": reason,
         "message": message,
         "facts": facts,
     }
     if details:
-        payload["details"] = details
-    sys.stdout.write(json.dumps(payload, sort_keys=True) + "\n")
-    return EXIT_CODES[status]
+        fields["details"] = details
+    return emit(status, fields, EXIT_CODES)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -437,10 +393,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         options = build_parser().parse_args(list(sys.argv[1:] if argv is None else argv))
         message = preflight(options, facts)
     except Stop as stop:
-        return emit(stop.status, stop.reason, stop.message, facts, stop.details)
+        return report(stop.status, stop.reason, stop.message, facts, stop.details)
     except Exception as error:  # Fail closed with one JSON document instead of a traceback.
-        return emit("error", "internal_error", f"Unexpected helper failure: {error!r}", facts)
-    return emit("ok", None, message, facts)
+        return report("error", "internal_error", f"Unexpected helper failure: {error!r}", facts)
+    return report("ok", None, message, facts)
 
 
 if __name__ == "__main__":

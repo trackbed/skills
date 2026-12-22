@@ -162,6 +162,7 @@
       "trackbed/scripts/generate-frontmatter-manifest.py",
       "trackbed/scripts/generate-protected-artifacts.py",
       "trackbed/scripts/lib/atomic_write.py",
+      "trackbed/scripts/lib/command_gates.py",
       "trackbed/scripts/lib/inline_page.py",
       "trackbed/scripts/lib/json_values.py",
       "trackbed/scripts/lib/plan_text.py",
@@ -650,6 +651,9 @@
       "trackbed/scripts/lib/inline_page.py",
       "trackbed/scripts/lib/visual_evidence_images.py"
     ],
+    "trackbed/tests/python/test_issue_to_pr_preflight.py": [
+      "trackbed/scripts/lib/command_gates.py"
+    ],
     "trackbed/tests/python/test_lint_decision_reviews.py": [
       "trackbed/scripts/lint_skill_contracts/checks/decision_reviews.py"
     ],
@@ -680,6 +684,9 @@
     ],
     "trackbed/tests/python/test_pr_artifacts.py": [
       "trackbed/scripts/lib/pr_staging.py"
+    ],
+    "trackbed/tests/python/test_pr_create_preflight.py": [
+      "trackbed/scripts/lib/command_gates.py"
     ],
     "trackbed/tests/python/test_pr_evidence.py": [
       "trackbed/scripts/lib/pr_staging.py"
