@@ -56,12 +56,34 @@ REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 LEADING_NUMBER_RE = re.compile(r"\d+")
 
 
-class Layer(TypedDict):
+class OverviewPullRequest(TypedDict):
+    """The `PR_FIELDS` of an open layer; `pull_request` checks the number, head, and branches, and nothing else."""
+
+    number: int
+    title: object
+    url: object
+    state: str
+    isDraft: object
+    headRefName: str
+    headRefOid: str
+    baseRefName: str
+    reviewDecision: object
+    statusCheckRollup: object
+
+
+class DatabaseFile(TypedDict):
+    path: str
+    status: str
+
+
+class StackOverviewLayer(TypedDict):
+    """One measured layer, numbered from 1 at the bottom; `added` and `deleted` count lines per file group."""
+
     position: int
-    pr: object
+    pr: int
     title: str
     url: str | None
-    branch: object
+    branch: str
     head: str
     draft: bool
     review_decision: object
@@ -71,8 +93,68 @@ class Layer(TypedDict):
     files: int
     added: dict[str, int]
     deleted: dict[str, int]
-    database_files: list[dict[str, str]]
+    database_files: list[DatabaseFile]
     extended_by: list[int]
+
+
+class LayerChange(TypedDict):
+    position: int
+    added: int
+    deleted: int
+
+
+class HotFile(TypedDict):
+    path: str
+    layers: list[LayerChange]
+    end_lines: int | None
+    created_in_stack: bool
+    churn: int | None
+
+
+class CollisionTarget(TypedDict, total=False):
+    trunk_path: str
+    other_position: int
+    other_path: str
+
+
+class NumberCollision(CollisionTarget):
+    """A migration number already taken: by `trunk_path`, or by `other_path` in layer `other_position`."""
+
+    position: int
+    path: str
+
+
+class MisorderedMigration(TypedDict):
+    """`after` is the higher-numbered migration that a lower layer already added."""
+
+    position: int
+    path: str
+    after: str
+
+
+class DatabaseChanges(TypedDict):
+    trunk_added_since_base: list[str]
+    number_collisions: list[NumberCollision]
+    out_of_order: list[MisorderedMigration]
+
+
+class StackTotals(TypedDict):
+    added: dict[str, int]
+    deleted: dict[str, int]
+
+
+class StackOverview(TypedDict):
+    schema_version: int
+    trunk: str
+    trunk_tip: str
+    stack_base: str
+    size: int
+    reviewed_position: int
+    layers: list[StackOverviewLayer]
+    totals: StackTotals
+    hot_files: list[HotFile]
+    database: DatabaseChanges
+    notes: list[str]
 
 
 class StackError(Exception):
@@ -127,7 +209,8 @@ def stack_layers(context: JsonObject) -> tuple[str, list[int], int]:
     return trunk, numbers, position
 
 
-def pull_request(repo: str, number: int) -> JsonObject:
+def pull_request(repo: str, number: int) -> OverviewPullRequest:
+    """Read one layer's Pull Request; raise StackError unless it is open with a valid head and branches."""
     data = as_object(
         gh_json("pr", "view", str(number), "--repo", repo, "--json", PR_FIELDS, what=f"Pull Request #{number}")
     )
@@ -141,10 +224,10 @@ def pull_request(repo: str, number: int) -> JsonObject:
         raise StackError(f"could not parse Pull Request #{number}")
     if data.get("state") != "OPEN":
         raise StackError(f"Pull Request #{number} is {str(data.get('state')).lower()}, not open")
-    return data
+    return cast(OverviewPullRequest, data)
 
 
-def check_chain(trunk: str, pulls: list[JsonObject]) -> None:
+def check_chain(trunk: str, pulls: list[OverviewPullRequest]) -> None:
     for index, pull in enumerate(pulls):
         expected = trunk if index == 0 else pulls[index - 1]["headRefName"]
         if pull["baseRefName"] != expected:
@@ -154,7 +237,7 @@ def check_chain(trunk: str, pulls: list[JsonObject]) -> None:
             )
 
 
-def fetch(trunk: str, pulls: list[JsonObject]) -> str:
+def fetch(trunk: str, pulls: list[OverviewPullRequest]) -> str:
     """Fetch the trunk and every layer head; return the trunk's tip."""
     refspecs = [f"+refs/heads/{trunk}:refs/remotes/origin/{trunk}", *(f"pull/{p['number']}/head" for p in pulls)]
     result = run(["git", "fetch", "--quiet", "--no-tags", "origin", *refspecs], NETWORK_TIMEOUT)
@@ -196,6 +279,7 @@ def checks(rollup: object) -> str:
 
 
 def group_of(path: str, policy: classification.Policy) -> str:
+    """The group in GROUPS that a changed file's lines count toward."""
     kind = classification.classify_kind(path, policy)
     if kind in ("lockfile", "generated"):
         return "generated"
@@ -227,6 +311,7 @@ def statuses(base: str, head: str) -> dict[str, str]:
 
 
 def line_count(commit: str, path: str) -> int | None:
+    """The file's lines at a commit, or None when it is missing there or binary."""
     result = run(["git", "cat-file", "-p", f"{commit}:{path}"], LOCAL_TIMEOUT)
     if result.returncode != 0 or b"\0" in result.stdout:
         return None
@@ -242,13 +327,17 @@ def numbered(path: str) -> tuple[str, int] | None:
 
 
 def measure_layer(
-    position: int, pull: JsonObject, parent: str, policy: classification.Policy
-) -> tuple[Layer, dict[str, tuple[int, int]]]:
-    head = cast(str, pull["headRefOid"])
+    position: int, pull: OverviewPullRequest, parent: str, policy: classification.Policy
+) -> tuple[StackOverviewLayer, dict[str, tuple[int, int]]]:
+    """Measure one layer from its merge base with the parent layer's head; also return the line counts per file.
+
+    `extended_by` stays empty until `link_layers` has seen every layer.
+    """
+    head = pull["headRefOid"]
     base = git("merge-base", parent, head).strip()
     counts, changed = numstat(base, head), statuses(base, head)
     added, deleted = dict.fromkeys(GROUPS, 0), dict.fromkeys(GROUPS, 0)
-    database = []
+    database: list[DatabaseFile] = []
     for path, (plus, minus) in counts.items():
         group = group_of(path, policy)
         added[group] += plus
@@ -256,7 +345,7 @@ def measure_layer(
         if group == "database":
             database.append({"path": path, "status": changed.get(path, "M")})
     url = pull.get("url")
-    layer: Layer = {
+    layer: StackOverviewLayer = {
         "position": position,
         "pr": pull["number"],
         "title": as_str(pull.get("title")),
@@ -278,10 +367,13 @@ def measure_layer(
 
 
 def hot_files(
-    layers: list[Layer], counts: list[dict[str, tuple[int, int]]], stack_base: str, policy: classification.Policy
-) -> list[JsonObject]:
+    layers: list[StackOverviewLayer],
+    counts: list[dict[str, tuple[int, int]]],
+    stack_base: str,
+    policy: classification.Policy,
+) -> list[HotFile]:
     """Files that two or more layers change, the most shared first, with their size at the top of the stack."""
-    touched: dict[str, list[dict[str, int]]] = {}
+    touched: dict[str, list[LayerChange]] = {}
     for layer, layer_counts in zip(layers, counts):
         for path, (plus, minus) in layer_counts.items():
             touched.setdefault(path, []).append({"position": layer["position"], "added": plus, "deleted": minus})
@@ -292,7 +384,7 @@ def hot_files(
     ]
     shared.sort(key=lambda item: (-len(item[1]), -sum(entry["added"] for entry in item[1]), item[0]))
     top = layers[-1]["head"]
-    hot: list[JsonObject] = []
+    hot: list[HotFile] = []
     for path, entries in shared[:MAX_HOT_FILES]:
         created = not has_object(f"{stack_base}:{path}")
         hot.append(
@@ -308,7 +400,9 @@ def hot_files(
     return hot
 
 
-def link_layers(layers: list[Layer], counts: list[dict[str, tuple[int, int]]], policy: classification.Policy) -> None:
+def link_layers(
+    layers: list[StackOverviewLayer], counts: list[dict[str, tuple[int, int]]], policy: classification.Policy
+) -> None:
     """Record which later layers change the production or database files each layer changed."""
     structural = [
         {path for path in layer_counts if group_of(path, policy) in STRUCTURAL_GROUPS} for layer_counts in counts
@@ -321,7 +415,9 @@ def link_layers(layers: list[Layer], counts: list[dict[str, tuple[int, int]]], p
         ]
 
 
-def database_changes(layers: list[Layer], stack_base: str, trunk_tip: str, policy: classification.Policy) -> JsonObject:
+def database_changes(
+    layers: list[StackOverviewLayer], stack_base: str, trunk_tip: str, policy: classification.Policy
+) -> DatabaseChanges:
     """Database files the trunk gained since the stack branched, and numbering clashes in the stack."""
     trunk_added = [
         path
@@ -329,7 +425,8 @@ def database_changes(layers: list[Layer], stack_base: str, trunk_tip: str, polic
         if status == "A" and group_of(path, policy) == "database"
     ]
     trunk_numbers = {key: path for path in trunk_added if (key := numbered(path))}
-    collisions, out_of_order = [], []
+    collisions: list[NumberCollision] = []
+    out_of_order: list[MisorderedMigration] = []
     highest: dict[str, tuple[int, int, str]] = {}
     stack_numbers: dict[tuple[str, int], tuple[int, str]] = {}
     for layer in layers:
@@ -365,7 +462,8 @@ def database_changes(layers: list[Layer], stack_base: str, trunk_tip: str, polic
     }
 
 
-def overview(repo: str, context: JsonObject) -> JsonObject:
+def overview(repo: str, context: JsonObject) -> StackOverview:
+    """Fetch the stack's heads and measure every layer; raise StackError when the stack is not linear and open."""
     trunk, numbers, position = stack_layers(context)
     pulls = [pull_request(repo, number) for number in numbers]
     check_chain(trunk, pulls)
@@ -375,7 +473,7 @@ def overview(repo: str, context: JsonObject) -> JsonObject:
     notes = (
         [f"the trunk's risk policy is invalid and was ignored: {policy.error}"] if policy.status == "invalid" else []
     )
-    stack_base = git("merge-base", trunk_tip, cast(str, pulls[0]["headRefOid"])).strip()
+    stack_base = git("merge-base", trunk_tip, pulls[0]["headRefOid"]).strip()
     layers, counts = [], []
     parent = trunk_tip
     for index, pull in enumerate(pulls, start=1):
@@ -384,7 +482,7 @@ def overview(repo: str, context: JsonObject) -> JsonObject:
         counts.append(layer_counts)
         parent = layer["head"]
     link_layers(layers, counts, policy)
-    totals = {
+    totals: StackTotals = {
         "added": {group: sum(layer["added"][group] for layer in layers) for group in GROUPS},
         "deleted": {group: sum(layer["deleted"][group] for layer in layers) for group in GROUPS},
     }
