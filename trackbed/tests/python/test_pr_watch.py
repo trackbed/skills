@@ -42,6 +42,19 @@ def run_check(name: str, status: str = "COMPLETED", conclusion: str | None = "SU
             "checkSuite": {"app": {"slug": app}}}  # fmt: skip
 
 
+def job(
+    name: str, run: int, conclusion: str | None = "SUCCESS", *, finished: bool = True, workflow: int = 1,
+    event: str = "pull_request",
+) -> dict[str, Any]:  # fmt: skip
+    """A GitHub Actions job of the given workflow run; the run itself has finished unless told otherwise."""
+    check = run_check(name, "COMPLETED" if conclusion else "IN_PROGRESS", conclusion)
+    check["checkSuite"].update(
+        status="COMPLETED" if finished else "IN_PROGRESS",
+        workflowRun={"databaseId": run, "event": event, "workflow": {"databaseId": workflow}},
+    )
+    return check
+
+
 def status(context: str, state: str, creator: str = "vercel[bot]") -> dict[str, Any]:
     return {"__typename": "StatusContext", "context": context, "state": state, "creator": {"login": creator}}
 
@@ -131,6 +144,40 @@ class DecideCase(unittest.TestCase):
         pr = pull_request(checks=[CANCELLED])
         self.assertEqual(decide(pr, 30), "")
         self.assertEqual(decide(pr, 200), "red test")
+
+    def test_a_check_that_passed_in_a_newer_run_is_not_red(self) -> None:
+        for older in ("CANCELLED", "FAILURE"):
+            with self.subTest(older=older):
+                pr = pull_request(checks=[job("test", 7001, older), job("test", 7005)])
+                self.assertEqual(decide(pr, 200), "ready")
+                self.assertEqual(decide(pr, 200, checks_only=True), "ready")
+
+    def test_a_newer_run_of_another_workflow_or_event_replaces_nothing(self) -> None:
+        for other in ({"workflow": 2}, {"event": "push"}):
+            with self.subTest(other=other):
+                pr = pull_request(checks=[job("test", 7001, "FAILURE"), job("test", 7005, **other)])
+                self.assertEqual(decide(pr, 200), "red test")
+
+    def test_a_newer_run_hides_a_failure_only_by_reporting_that_check(self) -> None:
+        failed = job("test", 7001, "FAILURE")
+        skipped_run = [failed, job("test", 7005, "SKIPPED")]
+        skipped_job = [failed, job("test", 7005, "SKIPPED"), job("label", 7005)]
+        missing_job = [failed, job("label", 7005)]
+        for checks in (skipped_run, skipped_job, missing_job):
+            with self.subTest(checks=checks):
+                self.assertEqual(decide(pull_request(checks=checks), 200), "red test")
+        passed_between = [failed, job("test", 7005), job("test", 7009, "SKIPPED"), job("label", 7009)]
+        self.assertEqual(decide(pull_request(checks=passed_between), 200), "ready")
+        failed_again = [job("test", 7001), job("test", 7005, "FAILURE")]
+        self.assertEqual(decide(pull_request(checks=failed_again), 200), "red test")
+
+    def test_a_replaced_run_is_waited_on_until_the_newer_run_finishes(self) -> None:
+        # GitHub adds a job's check only once the jobs it needs are done, so `test` is still missing here.
+        for older in ("CANCELLED", "FAILURE", "SUCCESS"):
+            with self.subTest(older=older):
+                pr = pull_request(checks=[job("test", 7001, older), job("build", 7005, finished=False)])
+                self.assertEqual(decide(pr, 200), "")
+                self.assertEqual(decide(pr, 200, checks_only=True, until_finished=True), "")
 
     def test_no_checks_mean_a_repository_without_ci_after_the_grace_period(self) -> None:
         self.assertEqual(decide(pull_request(checks=[]), 5), "")
@@ -313,6 +360,13 @@ class WatchCase(unittest.TestCase):
         code, lines = self.watch()
         self.assertEqual(code, 0)
         self.assertEqual(lines, ["red test (after 40s)", "test=FAILURE; test=SUCCESS"])
+
+    def test_the_check_line_lists_the_run_that_counts(self) -> None:
+        self.host.polls = [pull_request(checks=[job("test", 7001, "FAILURE"), job("test", 7005)])]
+        self.assertEqual(self.watch("--checks-only"), (0, ["ready (after 0s)", "test=SUCCESS"]))
+        query = " ".join(self.host.calls[-1])
+        for field in ("workflowRun { databaseId event workflow { databaseId } }", "checkSuite { status "):
+            self.assertIn(field, query)
 
     def test_waits_for_a_reviewer_from_recent_pull_requests(self) -> None:
         self.host.polls = [

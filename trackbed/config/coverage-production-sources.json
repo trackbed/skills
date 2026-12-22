@@ -714,6 +714,11 @@
     "trackbed/tests/python/test_pr_artifacts.py": [
       "trackbed/scripts/lib/pr_staging.py"
     ],
+    "trackbed/tests/python/test_pr_checks.py": [
+      "trackbed/scripts/pr-watch.py",
+      "trackbed/skills/pr:github-review/scripts/stack-overview.py",
+      "trackbed/skills/pr:review-queue/scripts/queue_common.py"
+    ],
     "trackbed/tests/python/test_pr_create_preflight.py": [
       "trackbed/scripts/lib/command_gates.py"
     ],
@@ -722,6 +727,9 @@
     ],
     "trackbed/tests/python/test_pr_review_feedback.py": [
       "trackbed/scripts/lib/review_threads.py"
+    ],
+    "trackbed/tests/python/test_pr_watch.py": [
+      "trackbed/scripts/lib/pr_checks.py"
     ],
     "trackbed/tests/python/test_resolve_stack_context.py": [
       "trackbed/scripts/lib/json_values.py"

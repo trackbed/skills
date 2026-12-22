@@ -23,8 +23,10 @@ from json_values import (  # noqa: E402
 from pr_checks import CheckState as CheckState  # noqa: E402
 from pr_checks import (  # noqa: E402
     CiCheckResult,
+    Run,
     conclusion_state,
     pr_rollup,
+    replaced_runs,
     rollup_check_state,
     summarize_states,
 )
@@ -187,7 +189,6 @@ def superseded_runs(
     """Return the older run IDs to discard, or None when no lookup succeeded."""
     if read_rollup(pr, slug).get("state") in (None, "SUCCESS"):
         return None
-    # A newer run replaces older runs of the same workflow and event unless it was skipped.
     sha = pr.get("headRefOid")
     if not isinstance(sha, str):
         raise QueueError(f"could not parse the head SHA of {slug}#{pr['number']}")
@@ -199,8 +200,7 @@ def superseded_runs(
             if reviewer
             else [row for row in list_value(rows, "workflow_runs") if isinstance(row, dict)]
         )
-        newest: dict[tuple[int, str], int] = {}
-        run_ids: list[tuple[int, tuple[int, str]]] = []
+        listed: list[Run] = []
         for row in runs:
             run_id, workflow_id, event = row.get("id"), row.get("workflow_id"), row.get("event")
             if not isinstance(run_id, int) or not isinstance(workflow_id, int) or not isinstance(event, str):
@@ -208,11 +208,8 @@ def superseded_runs(
             conclusion = row.get("conclusion")
             if conclusion is not None and not isinstance(conclusion, str):
                 raise JsonShapeError("workflow run conclusion is not a string or null")
-            group = (workflow_id, event)
-            run_ids.append((run_id, group))
-            if conclusion != "skipped":
-                newest[group] = max(run_id, newest.get(group, run_id))
-        return {run_id for run_id, group in run_ids if run_id < newest.get(group, run_id)}
+            listed.append(Run(run_id, (workflow_id, event), conclusion == "skipped"))
+        return {run.id for run in replaced_runs(listed)}
     except (QueueError, KeyError, JsonShapeError) as error:
         consequence = "" if reviewer else "; superseded checks still count"
         warnings.append(f"cannot list workflow runs for {slug}@{sha} ({error}){consequence}")

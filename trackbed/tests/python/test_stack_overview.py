@@ -2,7 +2,7 @@
 
 Every Git check runs against a real temporary repository whose `origin` is a local bare repository holding
 the stack's branches and `refs/pull/<number>/head` refs, so fetching needs no network. Every GitHub check runs
-against a fake `gh` placed first on PATH that replays configured Pull Request views.
+against a fake `gh` placed first on PATH that replays configured Pull Request views and check pages.
 """
 
 from __future__ import annotations
@@ -30,6 +30,10 @@ stack_overview = load_script("stack_overview", SCRIPT_PATH)
 FAKE_GH = """#!{python}
 import json, os, sys
 key = " ".join(sys.argv[1:])
+if sys.argv[1:5] == ["api", "graphql", "--paginate", "--slurp"]:
+    fields = dict(field.split("=", 1) for field in sys.argv[6::2])
+    assert "$endCursor: String" in fields["query"] and "mutation" not in fields["query"]
+    key = "checks {{owner}}/{{name}}#{{number}}".format(**fields)
 with open(os.environ["FAKE_GH_RESPONSES"], encoding="utf-8") as handle:
     responses = json.load(handle)
 if key in responses:
@@ -43,6 +47,13 @@ SERVICE = "".join(f"line {number}\n" for number in range(1, 11))
 
 def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def checks_page(rows: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """One page of the GraphQL check read; a commit without checks has no rollup."""
+    rollup = None if rows is None else {"contexts": {"nodes": rows}}
+    commits = {"nodes": [{"commit": {"statusCheckRollup": rollup}}]}
+    return {"data": {"repository": {"pullRequest": {"commits": commits}}}}
 
 
 class OverviewCase(unittest.TestCase):
@@ -126,8 +137,9 @@ class OverviewCase(unittest.TestCase):
         return tips
 
     def publish(self, tips: dict[str, str], **overrides: dict[str, Any]) -> None:
-        """Push the stack to origin and answer `gh pr view` for #11, #12, and #13."""
+        """Push the stack to origin and answer the reads of #11, #12, and #13. `checks` is a list of pages."""
         git(self.repo, "push", "-q", "origin", "main")
+        pages: dict[int, list[list[dict[str, Any]]]] = {}
         for number, (branch, base) in {11: ("a", "main"), 12: ("b", "layer-a"), 13: ("c", "layer-b")}.items():
             git(self.repo, "push", "-q", "-f", "origin", f"{tips[branch]}:refs/pull/{number}/head")
             view = {
@@ -140,12 +152,14 @@ class OverviewCase(unittest.TestCase):
                 "headRefOid": tips[branch],
                 "baseRefName": base,
                 "reviewDecision": "REVIEW_REQUIRED",
-                "statusCheckRollup": [],
             }
             view.update(overrides.get(str(number), {}))
+            pages[number] = view.pop("checks", [])
             self.views[number] = view
         key = f"--repo acme/demo --json {stack_overview.PR_FIELDS}"
         responses = {f"pr view {number} {key}": json.dumps(view) for number, view in self.views.items()}
+        for number, rollup in pages.items():
+            responses[f"checks acme/demo#{number}"] = json.dumps([checks_page(rows) for rows in rollup or [None]])
         self.responses.write_text(json.dumps(responses), encoding="utf-8")
 
     def context(self, **overrides: Any) -> Path:
@@ -301,10 +315,12 @@ class Overview(OverviewCase):
         self.assertEqual(layers[2]["added"]["generated"], 3)
 
     def test_review_state_and_checks_are_reported_per_layer(self) -> None:
-        failing = [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE"}]
+        passing = {"name": "lint", "status": "COMPLETED", "conclusion": "SUCCESS"}
+        failing = {"name": "test", "status": "COMPLETED", "conclusion": "FAILURE"}
         overrides: dict[str, dict[str, Any]] = {
             "11": {"reviewDecision": "APPROVED", "isDraft": True},
-            "13": {"statusCheckRollup": failing},
+            "12": {"checks": [[passing]]},
+            "13": {"checks": [[passing], [None, failing]]},
         }
         self.publish(self.stack(), **overrides)
 
@@ -314,25 +330,33 @@ class Overview(OverviewCase):
             [layer["review_decision"] for layer in layers], ["APPROVED", "REVIEW_REQUIRED", "REVIEW_REQUIRED"]
         )
         self.assertEqual([layer["draft"] for layer in layers], [True, False, False])
-        self.assertEqual([layer["checks"] for layer in layers], ["none", "none", "failing"])
+        self.assertEqual([layer["checks"] for layer in layers], ["none", "passing", "failing"])
+
+    def test_unreadable_checks_stop_the_overview(self) -> None:
+        self.publish(self.stack())
+        responses = json.loads(self.responses.read_text(encoding="utf-8"))
+        responses["checks acme/demo#12"] = json.dumps([{"data": {"repository": {"pullRequest": None}}}])
+        self.responses.write_text(json.dumps(responses), encoding="utf-8")
+
+        self.assertIn("the checks of Pull Request #12", self.failure(self.context()))
 
     def test_check_rollups_reduce_to_one_state(self) -> None:
-        def run(name: str, started: str = "2026-10-29T09:00:00Z", **fields: str) -> dict[str, str]:
-            check = {"__typename": "CheckRun", "name": name, "workflowName": "CI", "startedAt": started}
-            check.update({"status": "COMPLETED", "conclusion": "SUCCESS"}, **fields)
-            return check
+        def run(name: str, run_id: int = 7001, **fields: str) -> dict[str, Any]:
+            workflow_run = {"databaseId": run_id, "event": "push", "workflow": {"databaseId": 1}}
+            check = {"name": name, "checkSuite": {"status": "COMPLETED", "workflowRun": workflow_run}}
+            return {**check, "status": "COMPLETED", "conclusion": "SUCCESS", **fields}
 
         cancelled = run("build", conclusion="CANCELLED")
-        cases = [
-            ([run("lint"), {"__typename": "StatusContext", "context": "ci", "state": "PENDING"}], "pending"),
-            ([run("lint"), {"__typename": "StatusContext", "context": "ci", "state": "ERROR"}], "failing"),
+        cases: list[tuple[list[dict[str, Any]], str]] = [
+            ([run("lint"), {"context": "ci", "state": "PENDING"}], "pending"),
+            ([run("lint"), {"context": "ci", "state": "ERROR"}], "failing"),
             ([run("lint"), run("build", status="IN_PROGRESS", conclusion="")], "pending"),
             ([run("lint"), run("build", conclusion="SKIPPED")], "passing"),
             ([run("lint"), run("build", conclusion="STALE")], "failing"),
             ([run("lint"), run("build", conclusion="NEW_CONCLUSION")], "pending"),
-            ([cancelled, run("build", started="2026-10-29T09:05:00Z")], "passing"),
-            ([run("build"), run("build", started="2026-10-29T09:05:00Z", conclusion="CANCELLED")], "failing"),
-            (None, "none"),
+            ([cancelled, run("build", 7005)], "passing"),
+            ([run("build"), run("build", 7005, conclusion="CANCELLED")], "failing"),
+            ([], "none"),
         ]
         for rollup, expected in cases:
             with self.subTest(rollup=rollup):

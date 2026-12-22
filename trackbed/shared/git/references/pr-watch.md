@@ -16,7 +16,9 @@ If the shell cuts the watcher off anyway, run it again with a shorter `--timeout
 ## Read what it prints
 
 - **Line 1** is the event and how long the wait took, such as `red lint, test (after 140s)`.
-- **Line 2** lists every check on the Pull Request's head commit as `name=STATE`, separated by `; `.
+- **Line 2** lists every check on the Pull Request's head commit that counts as `name=STATE`, separated by `; `.
+
+When a workflow ran more than once for the same event on the head commit, a check counts from the newest run that reported it without skipping it. While a newer run is unfinished, the checks it has not reported yet are `PENDING`.
 
 | Event | Meaning |
 | --- | --- |

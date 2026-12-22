@@ -38,8 +38,25 @@ from typing import TypedDict, cast
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 import review_process  # noqa: E402
 import risk_classification as classification  # noqa: E402
-from json_values import JsonObject, JsonShapeError, as_list, as_object, as_str, string_list_field  # noqa: E402
-from pr_checks import rollup_check_state, summarize_states  # noqa: E402
+from json_values import (  # noqa: E402
+    JsonObject,
+    JsonShapeError,
+    as_list,
+    as_object,
+    as_str,
+    list_value,
+    object_list_value,
+    object_value,
+    string_list_field,
+)
+from pr_checks import (  # noqa: E402
+    CHECK_RUN_FRAGMENT,
+    CheckState,
+    counted_checks,
+    pr_rollup,
+    rollup_check_state,
+    summarize_states,
+)
 from review_process import run, tail  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -49,7 +66,20 @@ MAX_HOT_FILES = 15
 GROUPS = ("production", "tests", "database", "generated", "other")
 # Files these groups share between layers make a later layer build on an earlier one.
 STRUCTURAL_GROUPS = frozenset({"production", "database"})
-PR_FIELDS = "number,title,url,state,isDraft,headRefName,headRefOid,baseRefName,reviewDecision,statusCheckRollup"
+PR_FIELDS = "number,title,url,state,isDraft,headRefName,headRefOid,baseRefName,reviewDecision"
+CHECKS_QUERY = (
+    """
+query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100, after: $endCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { ...CountedCheckRun ... on StatusContext { context state } }
+    } } } } }
+  } }
+}
+"""
+    + CHECK_RUN_FRAGMENT
+)
 DIFF_OPTIONS = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "-z")
 OID_RE = review_process.object_id_pattern()
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -57,7 +87,7 @@ LEADING_NUMBER_RE = re.compile(r"\d+")
 
 
 class OverviewPullRequest(TypedDict):
-    """The `PR_FIELDS` of an open layer; `pull_request` checks the number, head, and branches, and nothing else."""
+    """The `PR_FIELDS` of an open layer and its `checks`; `pull_request` checks only the number, head, and branches."""
 
     number: int
     title: object
@@ -68,7 +98,7 @@ class OverviewPullRequest(TypedDict):
     headRefOid: str
     baseRefName: str
     reviewDecision: object
-    statusCheckRollup: object
+    checks: CheckState
 
 
 class DatabaseFile(TypedDict):
@@ -224,7 +254,8 @@ def pull_request(repo: str, number: int) -> OverviewPullRequest:
         raise StackError(f"could not parse Pull Request #{number}")
     if data.get("state") != "OPEN":
         raise StackError(f"Pull Request #{number} is {str(data.get('state')).lower()}, not open")
-    return cast(OverviewPullRequest, data)
+    # `fetch` rejects a head that moves after this read, so the checks belong to the commit that is measured.
+    return cast(OverviewPullRequest, {**data, "checks": checks(check_rows(repo, number))})
 
 
 def check_chain(trunk: str, pulls: list[OverviewPullRequest]) -> None:
@@ -258,24 +289,27 @@ def fetch(trunk: str, pulls: list[OverviewPullRequest]) -> str:
     return git("rev-parse", "--verify", f"refs/remotes/origin/{trunk}^{{commit}}").strip()
 
 
-def checks(rollup: object) -> str:
-    """One state for a Pull Request's status checks: `failing`, `pending`, `passing`, or `none`.
+def check_rows(repo: str, number: int) -> list[JsonObject]:
+    """Every check run and commit status on a Pull Request's head commit."""
+    owner, name = repo.split("/", 1)
+    fields = ("-f", f"query={CHECKS_QUERY}", "-f", f"owner={owner}", "-f", f"name={name}", "-F", f"number={number}")
+    what = f"the checks of Pull Request #{number}"
+    rows: list[JsonObject] = []
+    for page in object_list_value(gh_json("api", "graphql", "--paginate", "--slurp", *fields, what=what), what):
+        repository = as_object(as_object(page.get("data")).get("repository"))
+        rollup = pr_rollup(object_value(repository.get("pullRequest"), what))
+        contexts = object_value(rollup.get("contexts") or {}, what)
+        rows += [row for row in list_value(contexts.get("nodes") or [], what) if isinstance(row, dict)]
+    return rows
 
-    Only the latest run of each check counts, so a run cancelled because a newer push superseded it does
-    not fail the layer.
+
+def checks(rows: list[JsonObject]) -> CheckState:
+    """One state for a Pull Request's checks: `failing`, `pending`, `passing`, or `none`.
+
+    Only the run of a check that counts is read, so a run cancelled because a newer one replaced it does not fail
+    the layer.
     """
-    latest: dict[str, JsonObject] = {}
-    for item in as_list(rollup):
-        if not isinstance(item, dict):
-            continue
-        if item.get("__typename") != "CheckRun":
-            latest[f"status:{item.get('context')}:{len(latest)}"] = item
-            continue
-        key = f"run:{item.get('workflowName') or ''}:{item.get('name') or ''}"
-        started = str(item.get("startedAt") or "")
-        if key not in latest or started >= str(latest[key].get("startedAt") or ""):
-            latest[key] = item
-    return summarize_states(rollup_check_state(item) for item in latest.values())
+    return summarize_states(rollup_check_state(row) for row in counted_checks(rows))
 
 
 def group_of(path: str, policy: classification.Policy) -> str:
@@ -354,7 +388,7 @@ def measure_layer(
         "head": head,
         "draft": pull.get("isDraft") is True,
         "review_decision": pull.get("reviewDecision") or None,
-        "checks": checks(pull.get("statusCheckRollup")),
+        "checks": pull["checks"],
         "needs_restack": position > 1 and not is_ancestor(parent, head),
         "commits": int(git("rev-list", "--count", f"{base}..{head}").strip() or 0),
         "files": len(counts),
