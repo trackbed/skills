@@ -22,7 +22,7 @@ scripts and hooks. Calling scripts own command behavior.
 | `risk_classification.py` | Classifies paths for risk triage, stack review, and Showtime. Loads the risk policy from a caller-supplied trusted revision. |
 | `risk_patterns.py` | Defines the path and content patterns used by risk triage and the secret patterns used by PR artifact staging. |
 | `risk_report.py` | Runs `risk-signals.py` and validates the report fields used by PR descriptions and review convergence. |
-| `skill_frontmatter.py` | Decodes skill frontmatter for the contract linter and limits how much the `linear:issue-to-pr` preflight reads from installed skills. |
+| `skill_frontmatter.py` | Decodes skill frontmatter for the contract linter and limits how much the `linear:issue-to-pr` preflight and the `workflow:suggest-next` inventory read from installed skills. |
 | `resolve-base.sh` | Provides `resolve_base` for skills. It passes optional overrides to the base resolver, uses strict mode by default, and sets `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` from JSON in the calling Bash shell. |
 | `review-artifacts.sh` | Loads protected report patterns, filters NUL-delimited paths for the review-response hook and review scopes, and excludes generated visual report pages from untracked path lists. |
 | `shell_segments.py` | Splits shell commands into argument lists, optionally omitting redirections, and skips heredoc bodies. |

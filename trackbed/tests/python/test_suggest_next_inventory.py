@@ -157,6 +157,40 @@ class SkillInventoryTests(InventoryTestCase):
             [{"name": "trackbed:code-reviewer", "reason": "no user-invocable key (agent, not a skill)"}],
         )
 
+    def test_frontmatter_values_follow_yaml_quoting(self) -> None:
+        plugin = self.claude_plugin()
+        write_skill(
+            plugin / "skills",
+            "docs:feature-spec",
+            'name: docs:feature-spec\ndescription: "Write a spec\n  for one feature."\n'
+            'disable-model-invocation: "true"\nuser-invocable: "true"',
+        )
+
+        code, payload = run_inventory(plugin, self.workdir)
+
+        self.assertEqual(code, 0)
+        [skill] = [skill for skill in payload["skills"] if skill["name"] == "trackbed:docs:feature-spec"]
+        self.assertEqual((skill["description"], skill["invocation"]), ("Write a spec for one feature.", "user"))
+
+    def test_skills_with_unusable_frontmatter_are_listed_as_skipped(self) -> None:
+        plugin = self.claude_plugin()
+        write_skill(plugin / "skills", "nameless", "description: No name.\nuser-invocable: true")
+        for folder, content in (
+            ("unterminated", b"---\nname: unterminated\n"),
+            ("undecodable", b"---\nname: \xff\n---\n"),
+        ):
+            (plugin / "skills" / folder).mkdir()
+            (plugin / "skills" / folder / "SKILL.md").write_bytes(content)
+
+        code, payload = run_inventory(plugin, self.workdir)
+
+        self.assertEqual(code, 0)
+        reasons = {entry["folder"]: entry["reason"] for entry in payload["skipped"] if "folder" in entry}
+        self.assertEqual(set(reasons), {"nameless", "unterminated", "undecodable"})
+        self.assertEqual(reasons["nameless"], "no frontmatter name")
+        self.assertEqual(reasons["unterminated"], "unreadable: unterminated frontmatter")
+        self.assertTrue(reasons["undecodable"].startswith("unreadable: "), reasons["undecodable"])
+
     def test_reads_only_skill_frontmatter_not_readme_docs_or_tests(self) -> None:
         plugin = self.claude_plugin()
         for blocked in ("README.md", "docs", "tests"):
@@ -362,7 +396,13 @@ class ArtifactDetectionTests(InventoryTestCase):
     def test_writes_nothing(self) -> None:
         plugin = self.claude_plugin()
         (self.workdir / "REVIEW_OVERVIEW.md").write_text("", encoding="utf-8")
-        for source in (SCRIPT_PATH, inventory.STAGE_TABLE, PLUGIN_SOURCE / "scripts/lib/json_values.py"):
+        library = PLUGIN_SOURCE / "scripts" / "lib"
+        for source in (
+            SCRIPT_PATH,
+            inventory.STAGE_TABLE,
+            library / "json_values.py",
+            library / "skill_frontmatter.py",
+        ):
             destination = plugin / source.relative_to(PLUGIN_SOURCE)
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
@@ -414,7 +454,7 @@ class RepositoryStageTableTests(unittest.TestCase):
                 if not flags:
                     continue
                 skill_md = PLUGIN_SOURCE / "skills" / step["skill"] / "SKILL.md"
-                frontmatter = inventory.parse_frontmatter(skill_md.read_text(encoding="utf-8"))
+                frontmatter = inventory.read_bounded_frontmatter(skill_md)
                 for flag in flags:
                     with self.subTest(entry=entry["id"], skill=step["skill"], flag=flag):
                         self.assertIn(flag, frontmatter["argument-hint"])

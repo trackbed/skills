@@ -736,6 +736,9 @@
     "trackbed/tests/python/test_skill_runs.py": [
       "trackbed/evals/skill-runs/measure.py"
     ],
+    "trackbed/tests/python/test_suggest_next_inventory.py": [
+      "trackbed/scripts/lib/skill_frontmatter.py"
+    ],
     "trackbed/tests/python/test_visual_decisions_build.py": [
       "trackbed/scripts/lib/inline_page.py",
       "trackbed/scripts/lib/visual_evidence_images.py"
