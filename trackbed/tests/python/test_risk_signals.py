@@ -41,9 +41,8 @@ class RiskSignalsTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.repo = Path(self.tmp.name).resolve()
         self.git("init", "-q", "-b", "main")
-        self.git("config", "user.email", "test@example.com")
-        self.git("config", "user.name", "Test")
-        self.git("config", "commit.gpgsign", "false")
+        with (self.repo / ".git/config").open("a", encoding="utf-8") as config:
+            config.write("[user]\n\temail = test@example.com\n\tname = Test\n[commit]\n\tgpgsign = false\n")
         self.write("README.md", "# Project\n")
         self.write("src/app.py", "print('hello')\n")
         self.base = self.commit("base")

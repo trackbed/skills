@@ -57,7 +57,12 @@ class OverviewCase(unittest.TestCase):
         fake_gh.chmod(0o755)
         self.responses = self.tmp / "responses.json"
         global_config = self.tmp / "gitconfig"
-        global_config.write_text("", encoding="utf-8")
+        global_config.write_text(
+            "[user]\n\temail = test@example.com\n\tname = Test\n[commit]\n\tgpgsign = false\n"
+            # Background maintenance could still write to a repository while its folder is being removed.
+            "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n",
+            encoding="utf-8",
+        )
         environment = {
             "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
             "FAKE_GH_RESPONSES": str(self.responses),
@@ -71,8 +76,6 @@ class OverviewCase(unittest.TestCase):
         git(self.tmp, "init", "-q", "--bare", "origin.git")
         self.repo = self.tmp / "work"
         git(self.tmp, "init", "-q", "-b", "main", "work")
-        for key, value in (("user.email", "test@example.com"), ("user.name", "Test"), ("commit.gpgsign", "false")):
-            git(self.repo, "config", key, value)
         git(self.repo, "remote", "add", "origin", str(self.tmp / "origin.git"))
         policy = json.dumps({"version": 1, "generated_paths": ["gen/"]})
         self.commit({".github/pr-risk.json": policy, "db/migrations/0001_init.sql": "create table a;\n"})
@@ -84,7 +87,7 @@ class OverviewCase(unittest.TestCase):
             path = self.repo / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-            git(self.repo, "add", name)
+        git(self.repo, "add", "--", *files)
         git(self.repo, "commit", "-q", "-m", message)
         return git(self.repo, "rev-parse", "HEAD")
 
