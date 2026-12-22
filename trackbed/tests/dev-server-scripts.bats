@@ -929,3 +929,47 @@ YAML
   [ "$status" -eq 0 ]
   [ "$output" = "3000" ]
 }
+
+@test "resolve-port reads an Astro port only from the Astro config" {
+  printf 'export default { server: { port: 5199 } }\n' > "$WORK_DIR/vite.config.ts"
+  printf 'export default { server: { port: 4399 } }\n' > "$WORK_DIR/astro.config.mjs"
+
+  run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type astro
+  [ "$status" -eq 0 ]
+  [ "$output" = "4399" ]
+
+  run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type sveltekit
+  [ "$status" -eq 0 ]
+  [ "$output" = "5199" ]
+}
+
+@test "detect-url probes a silent named port once when no framework is detected" {
+  printf '{ "scripts": { "dev": "node server.js --port 43127" } }\n' > "$WORK_DIR/package.json"
+  mkdir -p "$MOCK_BIN"
+  printf '#!/usr/bin/env bash\necho "$*" >> "$CURL_LOG"\nprintf 000\n' > "$MOCK_BIN/curl"
+  chmod +x "$MOCK_BIN/curl"
+
+  CURL_LOG="$BATS_TEST_TMPDIR/curl.log" PATH="$MOCK_BIN:$PATH" run --separate-stderr env -u CONDUCTOR_PORT "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+  [ "$status" -eq 0 ]
+  [ "$output" = "__NO_RUNNING_SERVER__" ]
+  [ "$(grep -c 'localhost:43127' "$BATS_TEST_TMPDIR/curl.log")" -eq 1 ]
+}
+
+@test "detect-url --check-owner looks past another checkout's server on a named port" {
+  local sibling_dir="$BATS_TEST_TMPDIR/sibling-workspace"
+  mkdir -p "$sibling_dir"
+  init_empty_test_git_repo "$WORK_DIR"
+  init_empty_test_git_repo "$sibling_dir"
+  printf '{ "scripts": { "dev": "node server.js --port 43127" } }\n' > "$WORK_DIR/package.json"
+  write_owner_mocks
+
+  ANSWERING_PORTS="43127 55061" LSOF_LISTENERS="43127=$sibling_dir 55061=$WORK_DIR" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR" --check-owner
+  [ "$status" -eq 0 ]
+  [ "$output" = "http://localhost:55061" ]
+
+  # With no server of its own running, the sibling's is still reported.
+  ANSWERING_PORTS="43127" LSOF_LISTENERS="43127=$sibling_dir" CONDUCTOR_PORT=55060 PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR" --check-owner
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "__FOREIGN_SERVER__" ]
+  [ "${lines[1]}" = "http://localhost:43127"$'\t'"$(cd "$sibling_dir" && pwd -P)" ]
+}

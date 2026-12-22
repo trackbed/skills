@@ -227,6 +227,12 @@ if framework_probe_is_allowed "$PROJ_TYPE" "framework-config"; then
   while IFS='|' read -r framework signature; do
     case "$framework" in
       remix | sveltekit) continue ;;
+      vite)
+        # Astro takes its port from its own config, not from a Vite config.
+        if [ "$PROJ_TYPE" = astro ]; then
+          continue
+        fi
+        ;;
     esac
 
     cfg="$PROJECT_ROOT/$signature"

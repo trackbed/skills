@@ -57,6 +57,8 @@ macOS AirPlay Receiver, which answers on port 5000, never counts as a running se
 
 A monorepo with several apps tries the Conductor range first, then every app's port from steps 3-8 and 10 together, so one app's named port cannot hide another app's server.
 
+With `--check-owner`, a named port that another checkout serves does not end the search. The detector tries the later steps, and reports that server only if they find none of this checkout's own.
+
 Do not scan prose files such as `AGENTS.md`, `CLAUDE.md`, READMEs, or issue text for ports. Those files often contain examples and stale troubleshooting notes.
 
 ## Source
