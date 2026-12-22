@@ -19,7 +19,7 @@ Extracts:
 
 Consecutive tool calls of the same type are collapsed:
   3+ Read calls -> "[tools] 3x Read (file1, file2, +1 more) -> all ok"
-Codex call/result pairs are deduplicated (only the result with status is kept).
+Codex prompts, commands, edits, and MCP calls are each counted once, whichever log format holds them.
 
 When --output PATH is given, the extracted skeleton is written to PATH and
 stdout receives only a one-line JSON status (_meta with wrote/bytes/stats).
@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Callable, TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from codex_events import CodexNormalizer, CodexPrompt, CodexRecord
 from host_wrappers import strip_host_wrappers, strip_host_wrappers_from_blocks
 from session_output import extracted_output, redact_sensitive
 from transcripts import (
@@ -51,7 +52,6 @@ from transcripts import (
     object_list_field,
     object_list_value,
     string_field,
-    string_list_field,
     string_value,
 )
 
@@ -263,42 +263,36 @@ def handle_claude(obj: JsonObject) -> None:
                 pending_tools.append(tool_entry)
 
 
-def handle_codex(obj: JsonObject) -> None:
-    """Print one Codex message, or buffer a finished command with its exit status."""
-    msg_type = obj.get("type")
-    ts = string_field(obj, "timestamp")[:19]
+codex_events = CodexNormalizer()
 
-    if msg_type == "event_msg":
-        p = object_field(obj, "payload")
-        if p.get("type") == "user_message":
-            text = clean_text(string_field(p, "message"), user_prompt=True)
+
+def show_codex_records(records: list[CodexRecord]) -> None:
+    """Print Codex prompts, and buffer actions with their status."""
+    for record in records:
+        ts = record.timestamp[:19]
+        if isinstance(record, CodexPrompt):
+            text = clean_text("".join(record.blocks), user_prompt=True)
             if len(text) > 15:
                 flush_tools()
                 print(f"[{ts}] [user] {text[:800]}")
                 print("---")
                 stats["user"] += 1
+            continue
+        name, target = {
+            "edit": ("apply_patch", record.text),
+            "mcp": (record.text, ""),
+        }.get(record.kind, ("exec", record.text))
+        status = f"error(exit {record.exit_code})" if record.status == "error" and record.exit_code else record.status
+        pending_tools.append({"ts": ts, "name": name, "target": redact_sensitive(target[:120]), "status": status})
 
-        elif p.get("type") == "exec_command_end":
-            # This is the deduplicated result — has status info
-            command = string_list_field(p, "command")
-            cmd_str = command[-1] if command else ""
-            command_output = string_field(p, "aggregated_output")
 
-            status = "ok"
-            if "Process exited with code " in command_output:
-                try:
-                    code = int(command_output.split("Process exited with code ")[1].split("\n")[0])
-                    if code != 0:
-                        status = f"error(exit {code})"
-                except (IndexError, ValueError):
-                    pass
+def handle_codex(obj: JsonObject) -> None:
+    """Print one Codex message, or buffer an action once the log shows how it ended."""
+    show_codex_records(codex_events.feed(obj))
+    msg_type = obj.get("type")
+    ts = string_field(obj, "timestamp")[:19]
 
-            if cmd_str:
-                # Shorten common patterns for readability
-                short_cmd = redact_sensitive(cmd_str[:120])
-                pending_tools.append({"ts": ts, "name": "exec", "target": short_cmd, "status": status})
-
-    elif msg_type == "response_item":
+    if msg_type == "response_item":
         p = object_field(obj, "payload")
         if p.get("type") == "message" and p.get("role") == "assistant":
             for block in object_list_field(p, "content"):
@@ -309,8 +303,6 @@ def handle_codex(obj: JsonObject) -> None:
                     print(f"[{ts}] [assistant] {text[:800]}")
                     print("---")
                     stats["assistant"] += 1
-
-        # Skip function_call — exec_command_end is the deduplicated version with status
 
 
 def handle_cursor(obj: JsonObject) -> None:
@@ -385,6 +377,7 @@ with extracted_output(args.output) as output_status:
         except TranscriptShapeError:
             diagnostics.record_parse_error()
 
+    show_codex_records(codex_events.finish())
     # Flush any remaining buffered tools
     flush_tools()
 

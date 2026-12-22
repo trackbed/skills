@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from codex_events import CodexNormalizer, CodexPrompt, CodexRecord
 from session_output import extracted_output, redact_sensitive
 from transcripts import (
     JsonObject,
@@ -42,7 +43,6 @@ from transcripts import (
     object_field,
     object_list_field,
     string_field,
-    string_list_field,
 )
 
 EventHandler = Callable[[JsonObject], None]
@@ -85,32 +85,30 @@ def handle_claude(obj: JsonObject) -> None:
                 stats["errors_found"] += 1
 
 
+codex_events = CodexNormalizer()
+
+
+def show_codex_errors(records: list[CodexRecord]) -> None:
+    """Print each Codex action that failed, and each command that wrote to stderr."""
+    for record in records:
+        if isinstance(record, CodexPrompt):
+            continue
+        is_command = record.kind in ("command", "script")
+        if not record.failed and not (is_command and record.stderr):
+            continue
+        target = redact_sensitive(record.text[:120])
+        if is_command:
+            exit_code = record.exit_code or None
+            label = f"exit={exit_code} cmd={target}"
+        else:
+            label = f"apply_patch {target}" if record.kind == "edit" else target
+        print(f"[{record.timestamp[:19]}] [error] {label}: {summarize_error(record.stderr or record.output)}")
+        print("---")
+        stats["errors_found"] += 1
+
+
 def handle_codex(obj: JsonObject) -> None:
-    """Print each finished command that exited nonzero or wrote to stderr."""
-    if obj.get("type") == "event_msg":
-        p = object_field(obj, "payload")
-        if p.get("type") == "exec_command_end":
-            command_output = string_field(p, "aggregated_output")
-            stderr = string_field(p, "stderr")
-            command = string_list_field(p, "command")
-            cmd_str = command[-1] if command else ""
-
-            exit_match = None
-            if "Process exited with code " in command_output:
-                try:
-                    code_str = command_output.split("Process exited with code ")[1].split("\n")[0]
-                    exit_code = int(code_str)
-                    if exit_code != 0:
-                        exit_match = exit_code
-                except (IndexError, ValueError):
-                    pass
-
-            if exit_match is not None or stderr:
-                ts = string_field(obj, "timestamp")[:19]
-                error_summary = summarize_error(stderr if stderr else command_output)
-                print(f"[{ts}] [error] exit={exit_match} cmd={redact_sensitive(cmd_str[:120])}: {error_summary}")
-                print("---")
-                stats["errors_found"] += 1
+    show_codex_errors(codex_events.feed(obj))
 
 
 # Cursor transcripts don't log tool results — no errors to extract
@@ -132,6 +130,7 @@ with extracted_output(args.output) as output_status:
         except TranscriptShapeError:
             diagnostics.record_parse_error()
 
+    show_codex_errors(codex_events.finish())
     stats["lines"] = diagnostics.lines
     stats["parse_errors"] = diagnostics.partial_errors
     print(json.dumps({"_meta": True, **stats}))

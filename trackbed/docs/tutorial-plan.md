@@ -8,7 +8,7 @@
 
 ## 1. Decide what “later” means
 
-Ask for a discovery interview. Use the command for your host in chat. For the remaining examples, replace `/` with `$` in Codex.
+Ask for a discovery interview. Use the command for your host in chat. Every command starts with `/` in Claude Code and `$` in Codex.
 
 **Claude Code**
 

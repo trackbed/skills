@@ -1861,7 +1861,7 @@
     },
     {
       "name": "pr-plan-reconcile-migration-guidance",
-      "path": "README.md",
+      "path": "trackbed/docs/renamed-and-removed-commands.md",
       "contains": [
         "Former no-scope calls must add `--all`",
         "zero-scope reconcile intentionally retains `trackbed:code:breakdown-findings`'s existing all-indexed behavior"
