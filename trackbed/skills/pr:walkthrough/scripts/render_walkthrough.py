@@ -9,11 +9,14 @@ import json
 import sys
 import textwrap
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 from inline_page import csp_meta, fill_template, json_script, read_inline_asset, write_page  # noqa: E402
+
+if TYPE_CHECKING:
+    from json_values import JsonObject
 
 D3_ASSET_PATH = Path(__file__).resolve().parents[1] / "assets" / "d3.v7.9.0.min.js"
 RUNTIME_ASSET_PATH = Path(__file__).resolve().parents[1] / "assets" / "walkthrough-runtime.js"
@@ -32,7 +35,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def read_data(path: Path) -> dict[str, Any]:
+def read_data(path: Path) -> JsonObject:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
@@ -42,7 +45,8 @@ def read_data(path: Path) -> dict[str, Any]:
     return data
 
 
-def validate_minimum(data: dict[str, Any]) -> None:
+def validate_minimum(data: JsonObject) -> None:
+    """Stop unless the four graphs are there in order. `validate_walkthrough.py` checks the rest, on the page."""
     graphs = data.get("graphs")
     if not isinstance(graphs, list):
         raise SystemExit("walkthrough data must include a graphs array")
@@ -51,9 +55,10 @@ def validate_minimum(data: dict[str, Any]) -> None:
         raise SystemExit("graphs must appear in this exact order: " + ", ".join(REQUIRED_GRAPH_IDS))
 
 
-def html_document(data: dict[str, Any], d3_js: str, runtime_js: str) -> str:
+def html_document(data: JsonObject, d3_js: str, runtime_js: str) -> str:
+    """The whole page. Its policy allows only these two scripts, by hash, so neither may be edited afterwards."""
     meta_value = data.get("meta")
-    meta: dict[str, Any] = meta_value if isinstance(meta_value, dict) else {}
+    meta: JsonObject = meta_value if isinstance(meta_value, dict) else {}
     title = str(meta.get("title") or "PR Walkthrough")
     summary = str(meta.get("summary") or "Interactive pull request walkthrough.")
     # Hash the exact text placed between the script tags.
