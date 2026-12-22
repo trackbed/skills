@@ -10,7 +10,7 @@ Git for Windows rejects directory names that contain colons. Both the Claude Cod
 
 - **In Claude Code,** open `/plugin` to confirm the plugin is installed, then run `/reload-plugins` or restart the session. A new install or update is not active until you do.
 - **In Codex,** run `codex plugin list`; the plugin appears as `trackbed@trackbed`. Commands start with `$` there, not `/`: `$trackbed:setup`.
-- **The name starts with `kramme:`.** Release 1.0.0 renamed every command to `trackbed:`. [Renamed and Removed Commands](../../README.md#renamed-and-removed-commands) lists the replacements.
+- **The name starts with `kramme:`.** Release 1.0.0 renamed every command to `trackbed:`. [Renamed and Removed Commands](renamed-and-removed-commands.md) lists the replacements.
 - **It is a Background skill.** These have no command; the host applies them on its own.
 - **In Codex, every skill appears twice.** A copy from an earlier converter release is still installed. Follow the [manual cleanup instructions](agent-portability.md#installing-from-a-checkout).
 

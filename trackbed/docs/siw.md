@@ -4,7 +4,7 @@ SIW is the local preparation workflow for complex initiatives. It turns uncertai
 
 ## Quick Start
 
-[Follow a saved-cart feature from idea to Linear](tutorial-plan.md) or start at the step you need. Use `$` instead of `/` in Codex.
+[Follow a saved-cart feature from idea to Linear](tutorial-plan.md) or start at the step you need. Commands start with `/` in Claude Code and `$` in Codex.
 
 1. **Write a local brief** with `/trackbed:discovery:interview --siw "build a notification system"`, then create the tracker with `/trackbed:siw:init siw/DISCOVERY_BRIEF.md`. If you already have a spec, [initialize directly from it](usage/siw-init.md).
 2. **Review the spec** with `/trackbed:siw:spec-audit`. Add `--product` to question the proposed product, or `--apply` to edit the spec for mechanical fixes.

@@ -42,7 +42,7 @@ import { readUsage, usagePath } from "./usage.mjs";
 
 /** @typedef {{slug: string, label?: string}} SidebarLink */
 /** @typedef {{label: string, collapsed?: boolean, items: (SidebarLink | SidebarGroup)[]}} SidebarGroup */
-/** @typedef {{pages: Page[], sidebar: SidebarGroup[], version: string}} SiteContent */
+/** @typedef {{pages: Page[], sidebar: SidebarGroup[], codexSkills: string[], version: string}} SiteContent */
 /** @typedef {{name: string, description: string, version: string}} PluginManifest */
 /** @typedef {{slug: string, title: string, mentions: Set<string>}} MentioningPage */
 /** @typedef {ReturnType<typeof readSkillCategories>} SkillCategories */
@@ -386,7 +386,8 @@ function renderSidebar({ componentsByName }, categories, agents) {
 
 /**
  * Read the repository and return everything the site needs: the pages to
- * write, the sidebar, and the plugin version the pages document.
+ * write, the sidebar, the skills a person can start in Codex, and the plugin
+ * version the pages document.
  *
  * `sourceRef` is the branch, tag, or commit that links to files on GitHub
  * point at. Edit links always point at the default branch.
@@ -464,6 +465,9 @@ export function buildSite(repoRoot, { sourceRef = DEFAULT_BRANCH } = {}) {
   return {
     pages: [...prosePages, ...componentPages],
     sidebar: renderSidebar(context, categories, components.agents),
+    codexSkills: components.skills
+      .filter((skill) => skill.userInvocable && skill.hosts.includes("codex"))
+      .map((skill) => skill.name),
     version: manifest.version,
   };
 }

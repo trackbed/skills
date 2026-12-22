@@ -6,7 +6,7 @@ Turn a [rough idea into a specification](trackbed/docs/tutorial-plan.md), [revie
 
 <!-- prettier-ignore-start -->
 > [!IMPORTANT]
-> This is my personal workflow and a place to experiment in the open. I ship updates quickly, so skills may change or disappear. Questions and forks are welcome. [Attribution](#attribution) credits the projects and practitioners whose work I adapted.
+> This is my personal workflow and a place to experiment in the open. I ship updates quickly, so skills may change or disappear. Questions and forks are welcome. [Attribution](trackbed/docs/attribution.md) credits the projects and practitioners whose work I adapted.
 <!-- prettier-ignore-end -->
 
 ## Table of Contents
@@ -15,8 +15,8 @@ Turn a [rough idea into a specification](trackbed/docs/tutorial-plan.md), [revie
 
 - **Setup:** [Requirements](#requirements) · [Installation & Updating](#installation--updating) · [Configuration](#configuration)
 - **Learn:** [Tutorials](#tutorials) · [Workflows](#workflows) · [Documentation](#documentation) · [Troubleshooting](trackbed/docs/troubleshooting.md)
-- **Reference:** [Skills](#skills) · [Agents](#agents) · [Hooks](#hooks) · [Renamed and Removed Commands](#renamed-and-removed-commands) · [Related Plugins](#related-plugins) · [Releases](#releases)
-- **Maintain:** [Contributing](#contributing) · [Development](#development) · [Plugin Structure](#plugin-structure) · [Adding Components](#adding-components) · [Local Repository Maintenance](#local-repository-maintenance) · [Attribution](#attribution) · [License](#license)
+- **Reference:** [Skills](#skills) · [Agents](#agents) · [Hooks](#hooks) · [Renamed and Removed Commands](trackbed/docs/renamed-and-removed-commands.md) · [Related Plugins](#related-plugins) · [Releases](#releases)
+- **Maintain:** [Contributing](#contributing) · [Development](#development) · [Plugin Structure](#plugin-structure) · [Adding Components](#adding-components) · [Local Repository Maintenance](#local-repository-maintenance) · [Attribution](trackbed/docs/attribution.md) · [License](#license)
 
 ## Quick Start
 
@@ -57,7 +57,7 @@ Restart your host (or run `/reload-plugins` in Claude Code). Enter the commands 
 
 ## Find a Skill by Task
 
-Choose a task to see examples and **what the command changes**. In Codex replace the leading `/` with `$`.
+Choose a task to see examples and **what the command changes**. Commands start with `/` in Claude Code and `$` in Codex.
 
 - [I have an idea](#i-have-an-idea)
 - [I have a task](#i-have-a-task)
@@ -318,7 +318,7 @@ With a non-default Codex home, keep `CODEX_HOME` exported in shells Codex runs, 
 
 ## Workflows
 
-Start at the step you need. You can review code without a plan, implement a plan without Linear, or publish a branch you wrote yourself. In Codex use `$` instead of `/` in front of each skill.
+Start at the step you need. You can review code without a plan, implement a plan without Linear, or publish a branch you wrote yourself. Commands start with `/` in Claude Code and `$` in Codex.
 
 When planning or checking a change, consider user experience (UX), developer experience (DX), and agent experience (AX). Any of the three can be unchanged or inapplicable. Preserve behavior and contracts outside the intended change, explain material tradeoffs, and back regression claims with checks.
 
@@ -680,56 +680,7 @@ Event handlers defined once in the plugin source and packaged for both hosts. Ea
 
 ## Renamed and Removed Commands
 
-Update saved prompts and automation before upgrading; the old names no longer resolve. [CHANGELOG.md](trackbed/CHANGELOG.md) has the release-by-release detail.
-
-### Renamed
-
-| Old → new | What to change |
-| --- | --- |
-| `kramme-cc-workflow` and `kramme:` → `trackbed` and `trackbed:` | Remove the old plugin and marketplace, then [install Trackbed](#installation--updating). Rename `KRAMME_*` settings to `TRACKBED_*` and `kramme.baseBranch` to `trackbed.baseBranch`. Move the contents of the old `kramme-cc-workflow/` state and config folders to `trackbed/` under `${XDG_STATE_HOME:-$HOME/.local/state}` and `${XDG_CONFIG_HOME:-$HOME/.config}`. Update saved commands and checkout paths to the Trackbed names. |
-| `/kramme:siw:spec-audit:auto-fix` and `/kramme:siw:apply-spec-audit-fixes` → `/trackbed:siw:spec-audit --apply <report>` | Pass the report path after `--apply`; `--auto`, `--dry-run`, `--threshold 60-100`, and `--allow-dirty` still work. `--apply` without a path audits first, then fixes the new report. `--dry-run` needs an existing report (`--apply <report> --dry-run`); audit-first dry runs are rejected before auditing or writing files. For a read-only audit, use `--inline` without `--apply`. |
-| `/kramme:docs:out-of-scope` → `/trackbed:docs:track-rejected-enhancements` | Nothing; arguments and behavior are unchanged. |
-| `/kramme:code:cleanup-ai` → `/trackbed:code:refactor-pass` | The replacement does not preserve the old arguments or side effects. Remove `--auto`; omit arguments to use the canonical branch review scope, or pass file and directory scope tokens instead of a base branch. When cleanup candidates exist, it verifies and checkpoints scoped uncommitted input, then verifies and commits each simplification separately. |
-| `/kramme:pr:ux-review` → `/trackbed:pr:product-review` | Arguments are unchanged. It also runs the product reviewer over every changed file by default (`--categories product` gives the former product-only review) and writes `PRODUCT_REVIEW_OVERVIEW.md` with `PROD-NNN` finding IDs. It no longer reads, cleans up, or guards `UX_REVIEW_OVERVIEW.md`, so delete leftover copies by hand. |
-| `/kramme:siw:discovery` → `/trackbed:discovery:interview --siw` | Pass `--siw` (or a bare `siw`, or `siw/` paths); plain topic text no longer starts an SIW run. `--apply` now works only on a direct user request and confirms the edits in-session. |
-| `/kramme:siw:remove` → `/trackbed:workflow:cleanup-artifacts --siw` | Keeps the SIW-only scope, the transfer-to-Linear-first warning, and the temporary-only, all-SIW, or abort confirmation. It cannot be combined with `--auto`, skips directories instead of force-deleting them when `trash` is missing, and skips `siw/issues/` or `siw/qa-intake/` when they hold unexpected files. |
-| `/kramme:pr:verify-description` → `/trackbed:pr:generate-description --check` | Keeps `--base`, `--strict`, the drift rubric, and the report shape; the report heading is now `PR Description Check`. `--strict` also reports two clarity Suggestions: an opening that doesn't say what changes, and an untestable behavior change or risk without a Test plan scenario. Remove `--fix`: after Important or Critical drift, `--check` asks once (y/N) before regenerating and updating the PR; add `--no-update` for a report with no prompt. |
-| `/kramme:siw:product-audit` → `/trackbed:siw:spec-audit --product` | Keeps `--auto` and `--inline` and adds the readiness dimensions. Product findings keep `PROD-NNN` IDs but are written to `AUDIT_SPEC_REPORT.md` alongside `SPEC-NNN` findings, are never auto-fixed by `--apply`, and resolve through `/trackbed:siw:resolve-audit`. No skill reads or commit-guards `PRODUCT_AUDIT.md` anymore; SIW spec detection still ignores it, and `/trackbed:workflow:cleanup-artifacts` removes leftover copies. |
-| `/kramme:visual:diagram` → `/trackbed:visual:explain` | Keep the topic argument. Find generated diagrams under `~/.trackbed/diagrams/`. |
-| `/kramme:visual:onboarding` → `/trackbed:visual:explain --onboarding` | Nothing; the focus-area or audience argument, behavior, and `onboarding-{project-name}.html` output are unchanged. |
-| `/kramme:code:weakness-audit` → `/trackbed:code:refactor-opportunities --ranked` | Add `--ranked` and drop `--team`. The `full`, `path`, and `feature` scopes, `--output`, `--max-findings`, `--solo`, and `--base` are kept, and it still writes `CODEBASE_WEAKNESS_REPORT.md` with `WA-NNN` IDs. Ranked mode is user-only, so a model or another skill never starts it; automation must ask the user to run it. |
-| `/kramme:text:humanize` → `/trackbed:text:clarify --humanize` | Takes one file or one text block per run, and treats a single-line argument that merely contains a slash, such as `Fixed in src/api/orders.ts`, as text. The pattern catalog, opt-in voice pass, and confirm-before-write flow are kept. `/trackbed:pr:github-review` keeps its humanize pass, and `/trackbed:pr:github-review-reply` now humanizes drafted replies only with `--humanize`. |
-| `/kramme:pr:plan-split` → `/trackbed:code:breakdown-findings --split` | Keeps `--base <branch>`, `--auto`, the seam strategies, and the SPLIT or KEEP AS ONE decision. It now writes the `PR_PLAN_*.md` set itself instead of printing a handoff. Split plans still carry the worktree Implementation Setup; implement them by hand, then reconcile with `--reconcile`. |
-| `/kramme:pr:update-split-plans` → `/trackbed:code:breakdown-findings --reconcile` | Pass the same plan paths, `--all`, `--worktree`, `--source`, `--base`, and `--auto` options. Former no-scope calls must add `--all` to preserve the removed command's active-plan-only default; zero-scope reconcile intentionally retains `trackbed:code:breakdown-findings`'s existing all-indexed behavior. |
-| `/kramme:workflow-artifacts:cleanup` → `/trackbed:workflow:cleanup-artifacts` | Nothing; every argument, mode, and safety gate is unchanged. |
-| `/kramme:linear:select-next` → `/trackbed:linear:next` | Pass `--agent-ready` instead of `--agent-ready-only`; other arguments and behavior are unchanged. |
-| `--auto` → default on `/trackbed:git:recreate-commits`, `/trackbed:pr:create`, `/trackbed:pr:fix-ci`, `/trackbed:pr:generate-description`, and `/trackbed:pr:rebase` | Typed commands, and requests that name one of these skills, now run unattended. Add `--manual` wherever you relied on the prompts; a leftover `--auto` is ignored. `/trackbed:pr:rebase` now skips its safety gates unless you pass `--manual` or `--force-push`. See [Unattended by Default](trackbed/docs/shipping.md#unattended-by-default). |
-
-### Removed
-
-| Removed | Use instead |
-| --- | --- |
-| `/kramme:siw:issue-define` | Before transfer, update the spec and run `/trackbed:siw:generate-phases`, choosing Append when issues exist. For a standalone issue or after transfer, use `/trackbed:linear:issue-define`. Existing local issue files stay valid; edit them directly and keep `siw/OPEN_ISSUES_OVERVIEW.md` and `siw/LOG.md` in sync. |
-| `/kramme:ci:design-pipeline` | Ask directly for CI/CD pipeline design or gate planning. `/trackbed:pr:fix-ci` still handles failures in an existing Pull Request pipeline. |
-| `/kramme:product:pulse` | Ask directly for a time-windowed product health recap. `/trackbed:product:strategy` and `/trackbed:product:review` still read existing reports under `docs/pulse-reports/`, and `/trackbed:siw:spec-audit --product` reads compound's reports from its configured `docs_root`, but nothing here generates them anymore. |
-| `/kramme:code:incremental` | Use ordinary implementation requests for small verified slices and `/trackbed:code:refactor-pass` for narrow behavior-preserving cleanup. For structural refactors, survey candidates with `/trackbed:code:refactor-opportunities`, then ask for planning and implementation directly. No replacement keeps the interview-driven Decision Document and tiny-commit workflow. |
-| `/kramme:code:source-driven` | Use `/trackbed:code:migrate` for version migrations, `/trackbed:research` for cited research artifacts, and the host's source tools to verify unstable third-party facts during implementation. |
-| `/kramme:test:generate` | Ask directly for tests that follow the project's existing conventions, and use `/trackbed:test:audit` to assess an existing suite. |
-| `/kramme:git:worktree` and `/kramme:git:clean-gone-branches` | Use Conductor workspace management, or run `git worktree` and `git branch` directly. Their helper scripts are gone too, and no replacement keeps their Conductor-path guards or confirmation-gated branch deletion. |
-| `/kramme:visual:plan-review` and `/kramme:visual:project-recap` | Use `/trackbed:pr:walkthrough --report` to explain a branch or Pull Request, `/trackbed:visual:explain` to visualize a plan or architecture, and `/trackbed:visual:explain --onboarding` for a codebase overview. |
-| `/kramme:visual:generate-image` | Use the image tools in your host. The Gemini image-generation script and its API-key setup are no longer bundled. |
-| `/kramme:visual:demo-reel` | Use `/trackbed:pr:create` to reuse or capture and attach screenshots or recordings of UI changes. See [Screenshots](trackbed/docs/shipping.md#screenshots). |
-| `/kramme:session:context-setup` | `/trackbed:code:work-from-plan`, `/trackbed:code:plan-to-pr`, and `/trackbed:linear:issue-implement` keep a shared preparation checklist with focused context loading, and a shared forward-progress reference covers context recovery. Ask directly for rules-file updates; the setup ritual, markers, and mandatory repair gate are retired. |
-| `/kramme:nx:setup-portless` and the `nx` skill domain | Ask directly for portless setup or Nx `dev:local`/`dev:full` target wiring. No replacement keeps its target templates or certificate-trust steps. |
-| `/trackbed:visual:check-slop` | Ask directly for a check of HTML screens for AI-style UI patterns, or use `/trackbed:pr:product-review` for broader UX, visual, and accessibility critique. The bundled Gesso Build detector, its 73 rules, and its `--fix` mode are no longer shipped. |
-| `/trackbed:docs:sync-release` | Ask directly to compare install, usage, architecture, and contract docs against a release range, or use `/trackbed:docs:review` for one document. No replacement keeps the evidence-linked drift report or its `--apply` mode. |
-| `/trackbed:docs:to-markdown` | Ask directly for a conversion, or run MarkItDown yourself: `uvx --from 'markitdown[all]' markitdown <file>`. `/trackbed:setup` no longer checks for `uvx` or `markitdown`. |
-| `/trackbed:docs:update-agents-md` | Ask directly for `AGENTS.md` edits, or use `/trackbed:code:encode-constraint` to turn a rule into a check. Its keyword style rules, pointer checks, and Hard-Cut Greenfield Policy template are no longer shipped. |
-| `/trackbed:learn:verify-understanding` | Ask the agent to quiz you on a change and wait for your reasoning before explaining the answer. Existing checklists remain under `.context/verify-understanding/` until you clean them up. |
-| `/trackbed:docs:solution-note` and `/kramme:docs:solution-refresh` | Ask directly to write or review notes in `docs/solutions/`. Use `/trackbed:code:encode-constraint` when a check can prevent the mistake. |
-| `/trackbed:product:design-critic` | Ask directly for feedback on a concept or screenshot. Use `/trackbed:pr:product-review` for branch changes or `/trackbed:product:review` for a live app. |
-| `/trackbed:workflow:wizard` | Ask for a checklist of manual steps. `/trackbed:setup` checks the environment and explains how to verify integrations. It does not generate scripts. |
-| `/trackbed:code:optimize` | Ask for a benchmark against a repeatable baseline. `/trackbed:pr:code-review performance` reviews performance risks. Trackbed no longer runs optimization experiments in isolated worktrees or scores them with a model. |
+[Renamed and Removed Commands](trackbed/docs/renamed-and-removed-commands.md) lists renamed and removed commands, what to use instead, and what to change in saved prompts and automation. For older removals it does not list, see the [changelog](trackbed/CHANGELOG.md).
 
 ## Documentation
 
@@ -911,82 +862,7 @@ A reported upstream change is a prompt to review a skill, never permission to ch
 
 ## Attribution
 
-This plugin is shaped by work shared across the agent-tooling community. The sections below credit the projects, practitioners, standards, and official documentation behind specific skills, workflows, and conventions.
-
-Copied prose, scripts, templates, and substantial assets must be permitted by a verified upstream license and ship with its complete required notice, not only an attribution in this README. Adapted workflows should record their source in the skill's `references/sources.yaml`, rewrite the workflow in this plugin's style, and avoid direct ports of long monolithic skill bodies. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for retained third-party material and its skill-local notices.
-
-### From [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills)
-
-- `trackbed:code:work-from-plan`, `trackbed:code:plan-to-pr`, and `trackbed:linear:issue-implement` context preparation, plus the shared forward-progress reference's context recovery: Adapted from [context-engineering](https://github.com/addyosmani/agent-skills/tree/main/skills/context-engineering).
-- `trackbed:docs:feature-spec`: Adapted from [spec-driven-development](https://github.com/addyosmani/agent-skills/tree/main/skills/spec-driven-development).
-- `trackbed:docs:adr`: Adapted from [documentation-and-adrs](https://github.com/addyosmani/agent-skills/tree/main/skills/documentation-and-adrs).
-- `trackbed:code:deprecate`: Adapted from [deprecation-and-migration](https://github.com/addyosmani/agent-skills/tree/main/skills/deprecation-and-migration).
-- `trackbed:code:api-design` contract-first rules, retry safety with idempotency keys, error shape and status mapping, naming conventions, pagination, REST patterns, and TypeScript interface patterns: Adapted from [api-and-interface-design](https://github.com/addyosmani/agent-skills/tree/main/skills/api-and-interface-design).
-- `trackbed:code:encode-constraint` bypass guards, shrink-only baselines, entry-point red runs, and check-script exit statuses: Informed by [constraint-driven-development](https://github.com/addyosmani/agent-skills/tree/main/skills/constraint-driven-development).
-- `trackbed:debug:triage-to-issue` Prove-It regression-test conventions: Adapted from [test-driven-development](https://github.com/addyosmani/agent-skills/tree/main/skills/test-driven-development).
-- `trackbed:debug:investigate` and `trackbed:debug:triage-to-issue` shared root-cause procedure (reproduce, isolate, trace, and bisect guidance): Adapted from [debugging-and-error-recovery](https://github.com/addyosmani/agent-skills/tree/main/skills/debugging-and-error-recovery).
-- `trackbed:browse` security boundaries, JavaScript constraints, content boundary markers, and Addy marker conventions: adapted from [browser-testing-with-devtools](https://github.com/addyosmani/agent-skills/tree/main/skills/browser-testing-with-devtools).
-- `trackbed:qa` network triage ladder, clean-console standard, accessibility ladder, and Addy marker conventions: adapted from [browser-testing-with-devtools](https://github.com/addyosmani/agent-skills/tree/main/skills/browser-testing-with-devtools).
-- `trackbed:git:commit-message`, `trackbed:pr:generate-description`, `trackbed:git:recreate-commits`, `trackbed:pr:rebase`: Addy output markers, the Change Summary triplet (`CHANGES MADE / THINGS I DIDN'T TOUCH / POTENTIAL CONCERNS`) in `trackbed:git:recreate-commits`, 6-item pre-commit checklist, and "dev branches are costs" framing adapted from [git-workflow-and-versioning](https://github.com/addyosmani/agent-skills/tree/main/skills/git-workflow-and-versioning). Addy's per-commit Conventional Commits rule is explicitly rejected.
-
-### From [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin)
-
-- `trackbed:architecture-strategist`, `trackbed:design-iterator`, and `trackbed:performance-oracle`: Adapted from the plugin's review agents.
-- `trackbed:product:strategy`: Adapted from skill `ce-strategy`.
-- Benchmark guidance for `trackbed:performance-oracle` draws on [ce-optimize](https://github.com/EveryInc/compound-engineering-plugin/tree/6f9ab03a031c054a8046659926251fb6c149269f/plugins/compound-engineering/skills/ce-optimize), reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`.
-- `trackbed:session:automate-repeats`: Adapted from skill `ce-sessions`, including its safe session discovery and extraction scripts reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`.
-- `trackbed:setup`: Informed by skill `ce-setup`, first reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`; its workflow and checker are original.
-- The advice on recording hard-to-reproduce fixes in `trackbed:code:audit-practice` draws on [ce-compound](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-compound).
-- `trackbed:docs:review`: Adapted from [ce-doc-review](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-doc-review).
-- `trackbed:code:work-from-plan`: Adapted from [ce-work](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-work) and [ce-plan](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-plan) as a thin routing adapter, not a full autonomous execution pipeline.
-- `trackbed:linear:issue-implement` showing the issue title before the first write, tool discovery before reporting Linear unavailable, the stop after two failed fixes, and pending user action for acceptance criteria outside the repository: Informed by [ce-work](https://github.com/EveryInc/compound-engineering-plugin/tree/7dc50943bbf959dbe6a93a175e41e5fff8395e00/skills/ce-work), reviewed at commit `7dc50943bbf959dbe6a93a175e41e5fff8395e00`.
-- `trackbed:pr:triage-risk` handling of deleted files and quiet failures: Informed by `ce-code-review` pull requests [#1719](https://github.com/EveryInc/compound-engineering-plugin/pull/1719) and [#1888](https://github.com/EveryInc/compound-engineering-plugin/pull/1888), reviewed at commit `18c2be5e3d79024f20bce936b8cb05272621760a`.
-- `trackbed:code:api-design` Design It Twice framing rules and final-pick verification: Informed by [ce-bakeoff](https://github.com/EveryInc/compound-engineering-plugin/tree/main/skills/ce-bakeoff), reviewed at commit `6e7655a1ccf359e9e82cdcbdf38fa37a4ec680e1`.
-- Codex converter: Inspired by the plugin's converter approach.
-- External-source adaptation policy, copied-script attribution guardrails, and artifact-lifecycle prompts: Informed by [the repository at commit `6f9ab03a031c054a8046659926251fb6c149269f`](https://github.com/EveryInc/compound-engineering-plugin/tree/6f9ab03a031c054a8046659926251fb6c149269f), including representative skills `ce-compound`, `ce-compound-refresh`, `ce-plan`, `ce-code-review`, and `ce-optimize`.
-- Shared dev-server detection scripts and browser-facing auto URL detection contract: Adapted from [ce-polish](https://github.com/EveryInc/compound-engineering-plugin/tree/6f9ab03a031c054a8046659926251fb6c149269f/plugins/compound-engineering/skills/ce-polish), reviewed at commit `6f9ab03a031c054a8046659926251fb6c149269f`.
-
-### From [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model)
-
-Reviewed at commit `403d8881d62022490637d740657b33f01e321ea8`, the Codex integration guide at `4ac6b173c15704339bcd654f22a16b4c30120385`, and the readiness standard and style reviewer at `6efc127defc561e3a672b3d155b8216255a10e25`. These are ideas rewritten in this plugin's own words; no upstream text is retained.
-
-- `trackbed:cold-reader` and its launch contract: Informed by its [Claude Code](https://github.com/google/elephant-goldfish-model/blob/403d8881d62022490637d740657b33f01e321ea8/docs/claude.md) and [Codex](https://github.com/google/elephant-goldfish-model/blob/4ac6b173c15704339bcd654f22a16b4c30120385/docs/codex.md) integration guides.
-- The marker technique in `scripts/probe-cold-reader-isolation.js` and the probe's [run record](trackbed/docs/development.md#probe-run-record): Informed by its [isolation probe](https://github.com/google/elephant-goldfish-model/blob/403d8881d62022490637d740657b33f01e321ea8/tests/integration/test_claude.py) and [harness test record](https://github.com/google/elephant-goldfish-model/blob/403d8881d62022490637d740657b33f01e321ea8/TESTING.md).
-- The comprehension read in `trackbed:docs:review` and `trackbed:siw:spec-audit`: Informed by its [comprehension reviewer](https://github.com/google/elephant-goldfish-model/blob/403d8881d62022490637d740657b33f01e321ea8/agents/comprehension.md).
-- The opt-in false-compromise read (`--trade-offs`) in `trackbed:docs:review`: Informed by its [inventive catalyst](https://github.com/google/elephant-goldfish-model/blob/6a8001ea31ccf72430ba0603a467ec6df9f69dd7/agents/inventive_catalyst.md) reviewer, reviewed at commit `6a8001ea31ccf72430ba0603a467ec6df9f69dd7`; trackbed writes its own pattern list.
-- The current-state claims check in `trackbed:codebase-pattern-reviewer` and the `path:line` citation check in `scripts/check-doc-citations.py`: Informed by its [codebase details reviewer](https://github.com/google/elephant-goldfish-model/blob/403d8881d62022490637d740657b33f01e321ea8/agents/codebase_details.md).
-- The `trackbed:siw:spec-audit` checks for file boundaries, decisions left to the implementer, defensive additions, and caveat remedies: Informed by its [readiness standard](https://github.com/google/elephant-goldfish-model/blob/6efc127defc561e3a672b3d155b8216255a10e25/resources/document_standards/implementation-readiness-standard.md), [review design](https://github.com/google/elephant-goldfish-model/blob/403d8881d62022490637d740657b33f01e321ea8/docs/designs/review.md), and [style reviewer](https://github.com/google/elephant-goldfish-model/blob/6efc127defc561e3a672b3d155b8216255a10e25/agents/style.md).
-- The Caveats and Claims test in the shared plain-language rubric that `trackbed:text:clarify` and `trackbed:pr:generate-description` apply: Informed by its [style reviewer](https://github.com/google/elephant-goldfish-model/blob/6efc127defc561e3a672b3d155b8216255a10e25/agents/style.md).
-- The failure-signal, rollback, and running-cost checks in `trackbed:siw:spec-audit` and `trackbed:docs:review`: Informed by the cost, migration, and observability lenses in [egm-brainstorm](https://github.com/google/elephant-goldfish-model/blob/403d8881d62022490637d740657b33f01e321ea8/skills/egm-brainstorm/SKILL.md).
-- Rejected approaches in `trackbed:docs:feature-spec`: Informed by [egm-draft](https://github.com/google/elephant-goldfish-model/blob/403d8881d62022490637d740657b33f01e321ea8/skills/egm-draft/SKILL.md).
-- Where `trackbed:docs:adr` may take deciders from: Informed by the rejection-attribution change to [egm-draft](https://github.com/google/elephant-goldfish-model/blob/de27902a154c4a92dd52aac50082d53873e6ac91/skills/egm-draft/SKILL.md) in [#249](https://github.com/google/elephant-goldfish-model/pull/249), reviewed at commit `de27902a154c4a92dd52aac50082d53873e6ac91`.
-- `trackbed:workflow:suggest-next`: Informed by the draft [EGM Ask design](https://github.com/google/elephant-goldfish-model/blob/394aa38db6ceb641d4e37adc552e0a56535aa093/docs/designs/ask.md) from [#218](https://github.com/google/elephant-goldfish-model/pull/218), reviewed at commit `394aa38db6ceb641d4e37adc552e0a56535aa093`.
-- The contest and escalate rules in `trackbed:siw:resolve-audit` and `trackbed:pr:resolve-review`: Informed by [egm-resolve](https://github.com/google/elephant-goldfish-model/blob/403d8881d62022490637d740657b33f01e321ea8/skills/egm-resolve/SKILL.md).
-
-### Other sources
-
-- `trackbed:verify:run` evidence-before-claims rule and red-green check: Inspired by [obra/superpowers](https://github.com/obra/superpowers)' verification-before-completion skill.
-- `trackbed:debug:triage-to-issue`: The hands-off bug-to-issue workflow is adapted from Matt Pocock's [triage-issue](https://github.com/mattpocock/skills/tree/383b6a06d59c4ce0ffcb14112bfd91265a86cf91/skills/triage-issue), while its vertical RED-GREEN cycle guidance is adapted from Pocock's [TDD skill](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd).
-- Module-depth guidance in `trackbed:code:agent-readiness`, `trackbed:code:refactor-opportunities`, `trackbed:code:api-design`, `trackbed:pr:code-review` with `trackbed:architecture-strategist`, `trackbed:pr:triage-risk`, and the spec, issue, and plan templates: Informed by AI Hero's [How To Make Codebases AI Agents Love](https://www.aihero.dev/how-to-make-codebases-ai-agents-love). The shared architecture glossary adapts the vocabulary of Matt Pocock's [codebase-design skill](https://github.com/mattpocock/skills/tree/main/skills/engineering/codebase-design).
-- `trackbed:code:refactor-opportunities` hot-spot seeding, deepening patterns, planned-change mode (`--for`), and one-item hand-off: Informed by Matt Pocock's [improve-codebase-architecture skill](https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture) and AI Hero's [guide to it](https://www.aihero.dev/skills-improve-codebase-architecture).
-- Name-collision guidance in the shared implementation context checklist that `trackbed:linear:issue-implement`, `trackbed:code:work-from-plan`, and `trackbed:code:plan-to-pr` apply, and the search-uniqueness checks in `trackbed:code:agent-readiness`: Informed by Modem's [How AI coding agents read your code](https://modem.ai/blog/how-coding-agents-read-your-code).
-- `trackbed:code:audit-practice`: The eighteen mistakes it checks for are adapted from Matt Pocock's [post on agentic coding mistakes](https://x.com/mattpocockuk/status/2109973273924579720), with terms read through AI Hero's [AI Coding Dictionary](https://www.aicodingdictionary.com/).
-- `trackbed:code:encode-constraint`: Inspired by [@poteto's X post](https://x.com/poteto/status/2109699980248408574) on treating the codebase as agent memory and turning each observed agent mistake into a constraint.
-- `trackbed:code:rebuild-assessment`: Its preference for replacing components step by step over a full rewrite follows Martin Fowler's [Strangler Fig](https://martinfowler.com/bliki/StranglerFigApplication.html), and its inventory of what a rebuild would have to rediscover follows Joel Spolsky's [Things You Should Never Do, Part I](https://www.joelonsoftware.com/2000/04/06/things-you-should-never-do-part-i/).
-- `trackbed:product:prd`: The PRD written after prototyping as a decision record, with its behavior contract, golden-set evals, rollout gates, kill switch, and change log, is adapted from Aakash Gupta's [post on an AI-era PRD template](https://x.com/aakashgupta/status/2112951808050245874).
-- The `shape:deleted-test` risk signal in `trackbed:pr:triage-risk` and the removed-coverage check in `trackbed:pr-test-analyzer`: Informed by the pre-merge check for weakened tests in Daniel Moka's [article on building a software factory](https://x.com/dmokafa/status/2122591275845112164).
-- The background Pull Request watcher that `trackbed:pr:shape-up` and `trackbed:pr:fix-ci` run: Informed by Marek Kirejczyk's [baby-sitting skill](https://github.com/marekkirejczyk/skills/tree/daf174de8ff6f9e3d71c6b2034cd0b7f05e65310/skills/baby-sitting), reviewed at commit `daf174de8ff6f9e3d71c6b2034cd0b7f05e65310`.
-- `trackbed:git:commit-message`: From [getsentry/skills](https://github.com/getsentry/skills/blob/main/skills/commit/SKILL.md).
-- `trackbed:text:clarify` and the shared plain-language rubric that `trackbed:pr:generate-description` also applies: Inspired by [fofr's GOV.UK style skill](https://gist.github.com/fofr/505e225f9bf5e839d30c12ba6bfa0be2) and official GOV.UK guidance on [identifying user needs](https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/plan-manage-content/identify-user-needs/) and [using clear language](https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/clear-language/), adapted into a locale-neutral reader-task workflow.
-- `trackbed:text:clarify --humanize`: Its AI-writing pattern catalog adapts Wikipedia: Signs of AI writing (maintained by WikiProject AI Cleanup) under CC BY-SA 4.0 and retains adapted text from [blader/humanizer](https://github.com/blader/humanizer)'s `SKILL.md` at commit [`3e1da8bfce43ecbe43a56f3cb00b62fbdf1cbd56`](https://github.com/blader/humanizer/blob/3e1da8bfce43ecbe43a56f3cb00b62fbdf1cbd56/SKILL.md) under the MIT License. Both notices ship with the skill.
-- `trackbed:visual:explain`, including its `--onboarding` mode: Adapted from [nicobailon/visual-explainer](https://github.com/nicobailon/visual-explainer).
-- Skills authoring patterns: Inspired by [mgechev/skills-best-practices](https://github.com/mgechev/skills-best-practices).
-- Current-model checks in `trackbed:skill:review`, `trackbed:skill:create`, `trackbed:code:audit-agent-config`, and `trackbed:code:audit-practice`: Informed by Anthropic's prompting guides for [Claude Fable 5.2](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2) and [Claude Opus 5.5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5) and OpenAI's [Using GPT-6.2](https://developers.openai.com/api/docs/guides/latest-model) guide.
-- Turn-ending rules in `trackbed:linear:issue-to-pr`, `trackbed:code:plan-to-pr`, `trackbed:pr:review-convergence`, and `trackbed:pr:github-review`, and the reader rule in the shared final report and decision request formats: Informed by the same three guides.
-- Effort handling for stepped-down reviewers in the shared review model policy: Grounded in Claude Code's [subagent documentation](https://code.claude.com/docs/en/sub-agents).
-- `trackbed:session:automate-repeats` effectiveness evidence, counterfactual improvement gate, and explicit skill-use extraction: Inspired by Warp's [skill-doctor workflow, rubrics, guidance, and collector at commit `737129f`](https://github.com/warpdotdev/common-skills/tree/737129fae58e1feb4ec956c0f0bfa597b5c6ee89/.agents/skills/skill-doctor).
-- `trackbed:pr:github-review-reply`: GitHub review comment listing, review-summary reads, top-level PR comment reads/posts, reply posting, review thread mapping, and thread resolution operations are grounded in official GitHub REST and GraphQL API documentation.
-- `trackbed:pr:github-review`: review-requested PR discovery, PR-context reads, `pull/<N>/head` fetch, existing-conversation mapping (REST review comments, GraphQL review threads, issue comments, prior reviews), and the optional review-submission/reply appendix are grounded in the GitHub CLI manual and official GitHub REST/GraphQL/search documentation.
+[Attribution](trackbed/docs/attribution.md) credits the projects, practitioners, standards, and official documentation behind specific skills, workflows, and conventions. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) covers retained third-party material.
 
 ## License
 

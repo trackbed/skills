@@ -2,6 +2,7 @@
 
 - Status: ACCEPTED
 - Date: 2026-10-28
+- Amended: 2026-12-22
 - Deciders: repository maintainer (explicit implementation request)
 
 ## Context
@@ -25,3 +26,13 @@ The result was hard to read. Getting Started held 23 KB of reference material, a
 - **Derive summaries from the first sentence of each description.** Many descriptions open with a requirement or a trigger list, such as "Requires Linear MCP.", so a derived summary would often say nothing useful.
 
 The README shrank from about 134 KB to about 78 KB, and its paragraphs over 500 characters fell from 26 to none. Readers who need full behavior follow one more link than before. The docs guides now carry the detailed wording that tests pin, so they can grow the way the README did; their owners should keep them structured with headings, lists, and tables.
+
+## Amendment: attribution and renamed commands (2026-12-22)
+
+By December the README had grown back from about 78 KB to about 103 KB. Attribution had grown from 9.6 KB to about 19 KB, and Renamed and Removed Commands from 9 KB to about 12 KB. Both are reference lists that gain entries as skills change, and few readers need them on the entry page.
+
+- Credits now live in [`attribution.md`](../attribution.md) and renamed and removed commands in [`renamed-and-removed-commands.md`](../renamed-and-removed-commands.md). New entries go there, not in the README.
+- The README keeps a short section under each old heading that links to the guide, because installed versions and outside pages may link to those anchors. The site leaves these two sections out and serves the guides at the same URLs as before.
+- Tests pin migration entries and credits in these guides, not in the README. The rest of the decision is unchanged.
+
+The move cut the README to about 73 KB. Deep links to the subheadings of the moved sections, such as `README.md#removed`, no longer resolve.

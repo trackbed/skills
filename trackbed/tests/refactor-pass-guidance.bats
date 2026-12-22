@@ -154,9 +154,9 @@ PY
   assert_concepts "$skill" "Verify and commit" "\`SLICE_BASELINE\`" "index to byte-match its backup" "complete worktree inventory and snapshot to match"
 }
 
-@test "README documents the cleanup command migration" {
-  grep -qF '/kramme:code:cleanup-ai' ../README.md
-  assert_concepts ../README.md "^Renamed\$" "/kramme:code:cleanup-ai" "/trackbed:code:refactor-pass" "does not preserve" "old arguments" "side effects"
+@test "the renamed commands guide documents the cleanup command migration" {
+  grep -qF '/kramme:code:cleanup-ai' docs/renamed-and-removed-commands.md
+  assert_concepts docs/renamed-and-removed-commands.md "^Renamed\$" "/kramme:code:cleanup-ai" "/trackbed:code:refactor-pass" "does not preserve" "old arguments" "side effects"
   grep -qF '**Breaking:** Replace `/kramme:code:cleanup-ai` with `/kramme:code:refactor-pass`.' CHANGELOG.md
   python3 - << 'PYTEST'
 from pathlib import Path
