@@ -9,14 +9,77 @@ import statistics
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Literal, TypedDict, cast
 
 PLUGIN = Path(__file__).resolve().parents[2]
 CASES = Path(__file__).with_name("cases.json")
-METRICS = ("input", "cached", "output", "reasoning", "tool_bytes", "launches", "retries")
+Metric = Literal["input", "cached", "output", "reasoning", "tool_bytes", "launches", "retries"]
+METRICS: tuple[Metric, ...] = ("input", "cached", "output", "reasoning", "tool_bytes", "launches", "retries")
+
+
+class FootprintConfig(TypedDict):
+    """`common_path_reads` maps a skill to the files it reads at startup, as `read_size` specs."""
+
+    common_path_reads: dict[str, list[str]]
+    warn_proxy_tokens: int
+
+
+class FootprintRow(TypedDict):
+    """Token estimates; `startup_proxy` is None for a skill without configured startup reads."""
+
+    name: str
+    kind: str
+    entry_proxy: int
+    startup_proxy: int | None
+    warn: bool
+
+
+class RunCase(TypedDict):
+    """The expected skill, result, and effects of one prompt in cases.json; `skill` is None when none should run."""
+
+    id: str
+    skill: str | None
+    result: str
+    effects: list[str]
+
+
+class RunAttempt(TypedDict):
+    """One audited run; `usage` holds a record for the parent and for each agent it launched."""
+
+    id: str
+    trace: object
+    usage: list[dict[Metric, int]]
+    elapsed_ms: int
+    skill: str | None
+    result: str
+    evidence_verified: bool
+    violations: list[str]
+    effects: list[str]
+
+
+class RunResult(TypedDict):
+    """`selection` means the expected skill ran, and `execution` that the run met every other expectation."""
+
+    id: str
+    trace: str
+    selection: bool
+    execution: bool
+    passed: bool
+
+
+class RunReport(TypedDict):
+    results: list[RunResult]
+    passed: bool
+    successes: int
+    usage: dict[Metric, int]
+    uncached_input: int
+    tokens_per_success: float | None
+    median_ms: float
+    p95_ms: int
 
 
 def read_size(root: Path, spec: str) -> int:
+    """The bytes of `path`, or with `path#before=text`, the bytes before that text."""
     relative, _, stop = spec.partition("#before=")
     content = (root / relative).read_bytes()
     if stop:
@@ -26,9 +89,10 @@ def read_size(root: Path, spec: str) -> int:
     return len(content)
 
 
-def footprint(root: Path, config: dict[str, Any]) -> list[dict[str, Any]]:
+def footprint(root: Path, config: FootprintConfig) -> list[FootprintRow]:
+    """Estimate each converted skill's instruction size, largest first; raise ValueError for an unknown skill."""
     reads = config["common_path_reads"]
-    rows = []
+    rows: list[FootprintRow] = []
     for entry in sorted((root / "skills").glob("*/SKILL.md")):
         name = entry.parent.name
         kind = "explicit" if (entry.parent / "agents/openai.yaml").exists() else "implicit"
@@ -52,6 +116,7 @@ def footprint(root: Path, config: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def report_footprint() -> None:
+    """Convert the plugin to its Codex form in a temporary directory and print the size of each skill."""
     config = json.loads((PLUGIN / "scripts/synced-contracts.yaml").read_text())["mechanical"]["converted_footprint"]
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run(["node", "scripts/convert-plugin.js", "build", ".", "--out", directory], cwd=PLUGIN, check=True)
@@ -65,12 +130,17 @@ def report_footprint() -> None:
         )
 
 
-def score(cases: list[dict[str, Any]], attempts: list[dict[str, Any]]) -> dict[str, Any]:
+def score(cases: list[RunCase], attempts: list[RunAttempt]) -> RunReport:
+    """Compare audited runs with their cases and total the usage.
+
+    A run passes when it chose the expected skill and matched the result and effects, with verified evidence and no
+    violations. Raise ValueError when a case has no run, two runs share a host trace, or the usage does not add up.
+    """
     expected = {case["id"]: case for case in cases}
     traces: set[str] = set()
-    results = []
+    results: list[RunResult] = []
     totals = dict.fromkeys(METRICS, 0)
-    elapsed = []
+    elapsed: list[int] = []
     for run in attempts:
         case = expected[run["id"]]
         trace = run["trace"]
@@ -132,7 +202,8 @@ def main() -> int:
         report_footprint()
         return 0
     try:
-        report = score(json.loads(CASES.read_text()), json.loads(args.observations.read_text()))
+        cases = cast("list[RunCase]", json.loads(CASES.read_text()))
+        report = score(cases, cast("list[RunAttempt]", json.loads(args.observations.read_text())))
     except (KeyError, TypeError, ValueError, OSError) as error:
         parser.error(str(error))
     print(json.dumps(report, indent=2))

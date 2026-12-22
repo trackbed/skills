@@ -72,6 +72,11 @@ def _close_through(stack: list[str], tag: str) -> bool:
 
 
 class _Normalizer(HTMLParser):
+    """Collect a page's readable text as rough markdown in `_out`, leaving out scripts, forms, and page chrome.
+
+    The output only has to be stable and comparable between fetches; it is not a faithful conversion.
+    """
+
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self._out: list[str] = []
@@ -119,6 +124,11 @@ class _Normalizer(HTMLParser):
     # --- HTMLParser interface ---
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+        """Start a dropped region, or write the element's markdown opening.
+
+        Script-like and structural tags, and elements whose class or id names page chrome, drop everything inside
+        them. While a region is dropped, only the stack of open tags changes.
+        """
         if self._skip_stack:
             if tag not in VOID_TAGS:
                 self._skip_stack.append(tag)
@@ -208,6 +218,7 @@ class _Normalizer(HTMLParser):
             self.handle_endtag(tag)
 
     def handle_endtag(self, tag: str) -> None:
+        """Close the element, and any dropped region it encloses, then write its markdown closing."""
         if self._skip_stack:
             if _close_through(self._skip_stack, tag) or tag not in self._open_stack:
                 return
@@ -326,6 +337,7 @@ def _final_normalize(text: str) -> str:
 
 
 def normalize_html(raw: str) -> str:
+    """Convert a page to comparable text, without its chrome, tracking parameters, or volatile lines."""
     parser = _Normalizer()
     parser.feed(raw)
     parser.close()
@@ -333,6 +345,7 @@ def normalize_html(raw: str) -> str:
 
 
 def normalize_markdown(raw: str) -> str:
+    """Strip tracking parameters from links, and drop volatile lines such as build IDs and view counts."""
     return _final_normalize(_normalize_markdown_links(raw))
 
 

@@ -17,7 +17,7 @@ import json
 import re
 import sys
 from collections.abc import Sequence
-from typing import Any
+from typing import TypedDict
 
 from github_changes import SHA_RE, SourceError, UnsupportedUrl, _list, _object, _string, gh_json, parse_github_url
 
@@ -30,6 +30,17 @@ LICENSE_NAMES = frozenset({"copying", "licence", "license", "notice", "notices"}
 # `license-review.md` stays in the comparison.
 LICENSE_PART_RE = re.compile(r"(?:^|[-_.])(?:COPYING|LICEN[CS]E|NOTICES?)(?:$|[-_.])")
 VENDORED_SEGMENTS = frozenset({"node_modules", "third_party", "vendor", "vendored"})
+
+
+class SkippedFile(TypedDict):
+    path: str
+    reason: str
+
+
+class DirectorySummary(TypedDict):
+    file_count: int
+    files: list[str]
+    skipped: list[SkippedFile]
 
 
 def skip_reason(relative_path: str, mode: str, size: int) -> str | None:
@@ -66,7 +77,7 @@ def _blob_text(repository: str, blob_sha: str) -> str | None:
         return None
 
 
-def fetch_directory(url: str) -> tuple[str, dict[str, Any]]:
+def fetch_directory(url: str) -> tuple[str, DirectorySummary]:
     """Return the directory body and its summary for a tree URL pinned to a full commit SHA."""
     source = parse_github_url(url)
     if source.kind != "tree" or not source.path or source.ref is None or not SHA_RE.fullmatch(source.ref):
@@ -94,7 +105,7 @@ def fetch_directory(url: str) -> tuple[str, dict[str, Any]]:
 
     parts: list[str] = []
     files: list[str] = []
-    skipped: list[dict[str, str]] = []
+    skipped: list[SkippedFile] = []
     for relative_path, blob_sha, mode, size in sorted(entries):
         reason = skip_reason(relative_path, mode, size)
         text = None
@@ -113,7 +124,7 @@ def fetch_directory(url: str) -> tuple[str, dict[str, Any]]:
     if not files:
         raise SourceError(f"no comparable text files under {source.path} at {source.ref}")
 
-    summary = {
+    summary: DirectorySummary = {
         "file_count": len(files),
         "files": files,
         "skipped": skipped,
