@@ -87,6 +87,7 @@ export const GUIDE_PAGES = [
 
 /** Maintainer docs under `trackbed/docs/` that stay on GitHub. */
 export const GUIDES_OFF_SITE = [
+  "adding-components.md",
   "agent-autonomy.md",
   "agent-portability.md",
   "architecture.md",

@@ -76,22 +76,22 @@ JAVASCRIPT_BROWSER_ASSETS = $(filter-out \
 	$(wildcard skills/*/assets/*.js shared/*/assets/*.js))
 
 # Keep ShellCheck warning-clean by default so new shell risks stay visible.
-lint: lint-shell lint-python lint-js skill-contracts check-bats-assertions
+lint: lint-shell lint-python lint-js skill-contracts check-bats-assertions ## [everyday] Lint shell, Python, JavaScript, skill contracts, and Bats assertions
 
-lint-shell: check-shell-deps
+lint-shell: check-shell-deps ## Lint only shell and Bats files
 	@"$(SHELLCHECK)" --severity=$(SHELLCHECK_SEVERITY) $(SHELLCHECK_FILES)
 	@"$(SHELLCHECK)" -x --check-sourced --severity=$(SHELLCHECK_SEVERITY) scripts/siw-issue-reservation.sh
 	@"$(SHELLCHECK)" --shell=bats --severity=warning --exclude=SC2164 tests/*.bats
 
-lint-python: check-python-deps check-ruff-deps typecheck-python
+lint-python: check-python-deps check-ruff-deps typecheck-python ## Lint and type-check only Python files
 	@"$(RUFF)" check --config "$(PYTHON_RUFF_CONFIG)" . ../.agents/skills/trackbed:skill:audit-sources/scripts
 
-typecheck-python: check-python-deps check-mypy-deps
+typecheck-python: check-python-deps check-mypy-deps ## Type-check only the Python sources and tests
 	@files=$$($(COVERAGE_GATE) inventory --list) || exit $$?; \
 		cd "$(ROOT_DIR)" && "$(MYPY)" --config-file "$(PLUGIN_REL)/$(PYTHON_MYPY_CONFIG)" $$files
 	@cd "$(ROOT_DIR)" && "$(MYPY)" --config-file "$(PLUGIN_REL)/$(PYTHON_TEST_MYPY_CONFIG)" $(addprefix $(PLUGIN_REL)/,$(PYTHON_TEST_SOURCES))
 
-lint-js: check-js-deps
+lint-js: check-js-deps ## Lint and type-check only JavaScript files
 	@"$(TSC)" -p jsconfig.json && \
 		"$(TSC)" --allowJs --checkJs --noEmit --skipLibCheck --strict true \
 			--noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch \
@@ -100,6 +100,8 @@ lint-js: check-js-deps
 			skills/pr:walkthrough/assets/walkthrough-types.d.ts $(JAVASCRIPT_BROWSER_ASSETS) && \
 		"$(ESLINT)" .
 
+format: ## [everyday] Format changed files
+format-check: ## Check the formatting of changed files without writing
 format: FORMAT_PRETTIER_MODE = --write
 format: FORMAT_RUFF_MODE =
 format-check: FORMAT_PRETTIER_MODE = --check
@@ -121,98 +123,100 @@ format format-check: check-format-deps check-ruff-deps check-python-deps
 		$(call format_changed_files,$(FORMAT_FILE_PATTERNS),"$(PRETTIER)" $(FORMAT_PRETTIER_MODE) --ignore-unknown) && \
 		$(call format_changed_files,$(PYTHON_FORMAT_FILE_PATTERNS),"$(RUFF)" format $(FORMAT_RUFF_MODE) --config "$(CURDIR)/$(PYTHON_RUFF_CONFIG)")
 
-# Optional contributor gate; this does not install or modify repository Git hooks.
-pre-commit: format-check lint test-smoke installed-resources
+# List the targets that carry a `## ` description on their rule line. `## [everyday] `
+# puts a target in the first group. This file is the only list to maintain.
+.PHONY: help
+help: ## Show this list
+	@awk -F ':.*## ' ' \
+		/^[a-z0-9-]+:.*## / { \
+			row = sprintf("  %-32s %s\n", $$1, $$2); \
+			if (sub(/\[everyday\] /, "", row)) everyday = everyday row; else other = other row; \
+		} \
+		END { printf "Everyday targets:\n%s\nOther targets:\n%s", everyday, other }' Makefile
 
-installed-resources: check-node-deps
+# Optional contributor gate; this does not install or modify repository Git hooks.
+pre-commit: format-check lint test-smoke installed-resources ## Fast optional gate: formatting, lint, smoke tests, installed resources
+
+installed-resources: check-node-deps ## Check that shipped skills reference only files inside the plugin
 	@node scripts/check-installed-resources.js
 
 # Pre-PR gate: local test, coverage, lint, format, contract, and changed-skill
 # SkillSpector checks. CI also owns runtime-compatibility and installer jobs.
 pr-verify: SKILLSPECTOR_FORMAT=json
 pr-verify: SKILLSPECTOR_FAIL_ON=high
-pr-verify: check-deps lint format-check skill-contracts skill-security-changed coverage test-bats
+pr-verify: check-deps lint format-check skill-contracts skill-security-changed coverage test-bats ## [everyday] Run the ordinary Pull Request gate; BATS_JOBS=8 is faster
 
 # Full local/release gate: PR checks plus the standalone skill-review eval split.
-verify: pr-verify skill-eval-skill-review
+verify: pr-verify skill-eval-skill-review ## [everyday] Release-candidate gate: pr-verify plus the skill-review eval
 
 .PHONY: skill-footprint
-skill-footprint: check-node-deps check-python-deps
+skill-footprint: check-node-deps check-python-deps ## Measure the size of what each skill loads
 	@python3 evals/skill-runs/measure.py footprint
 
-skill-contracts: check-python-deps
+skill-contracts: check-python-deps ## Check skill contracts and generated files for drift
 	@python3 scripts/lint-skill-contracts.py
 	@python3 scripts/generate-frontmatter-manifest.py --check
 	@python3 scripts/generate-protected-artifacts.py --check
 
-# Default target - run all tests
-test: check-test-deps check-bats-assertions test-node test-python test-bats
+test: check-test-deps check-bats-assertions test-node test-python test-bats ## [everyday] Run the complete Node, Python, and Bats suite; BATS_JOBS=8 is faster
 
 # Representative cross-language loop; historical timings are in docs/development.md.
-test-smoke: check-test-deps test-bootstrap
+test-smoke: check-test-deps test-bootstrap ## [everyday] Run the quick cross-language smoke suite
 	@node --test $(SMOKE_NODE_TEST_FILES)
 	@python3 -m unittest $(SMOKE_PYTHON_TEST_FILE)
 	@bats $(SMOKE_BATS_TEST_FILE)
 
 # Suites mapped to the files changed against FORMAT_BASE, including uncommitted
 # and untracked files; the mapping rules are in scripts/changed-tests.py.
-test-changed: check-test-deps
+test-changed: check-test-deps ## [everyday] Run the suites mapped to your changed files
 	@chmod +x tests/test_helper/mocks/*
 	@python3 scripts/changed-tests.py --base "$(FORMAT_BASE)"
 
-# Print the suites that cover one file, without running them.
-suites-for: check-python-deps
+suites-for: check-python-deps ## [everyday] List the suites that cover FILE=<path>, without running them
 	@test -n "$(FILE)" || { echo "FILE is required (for example: make suites-for FILE=scripts/lib/pr_checks.py)"; exit 2; }
 	@python3 scripts/changed-tests.py --suites-for "$(FILE)"
 
 # Focused entry point for the portable bootstrap contracts.
-test-bootstrap: check-bats-deps
+test-bootstrap: check-bats-deps ## Test the setup script
 	@bats $(BOOTSTRAP_BATS_TEST_FILE)
 
 # Reject Bash 3.2 assertions whose failures can be hidden by later commands.
 .PHONY: check-bats-assertions
-check-bats-assertions: check-python-deps
+check-bats-assertions: check-python-deps ## Check Bats assertions for hidden failures and wording pins
 	@python3 tests/test_helper/check_bats_assertions.py
 
-# Run all Bats integration tests; BATS_JOBS=N runs N suites at a time (needs GNU parallel).
-test-bats: check-bats-deps check-bats-assertions
+test-bats: check-bats-deps check-bats-assertions ## Run every Bats suite; BATS_JOBS=<n> runs n at a time (needs GNU parallel)
 	@$(if $(BATS_JOBS),TRACKBED_BATS_JOBS='$(BATS_JOBS)' )./tests/run-tests.sh
 
-# Run one Bats integration test file.
-test-bats-file: check-bats-deps
+test-bats-file: check-bats-deps ## [everyday] Run one Bats suite: BATS_TEST_FILE=tests/<name>.bats
 	@test -n "$(BATS_TEST_FILE)" || { echo "BATS_TEST_FILE is required (for example: tests/block-rm-rf.bats)"; exit 2; }
 	@chmod +x tests/test_helper/mocks/*
 	@bats "$(BATS_TEST_FILE)"
 
-# Run Node unit tests
-test-node: check-node-deps
+test-node: check-node-deps ## Run every Node test
 	@node --test $(NODE_TEST_FILES)
 
-# Re-run affected Node tests as their files or dependencies change.
-test-node-watch: check-node-deps
+test-node-watch: check-node-deps ## Re-run affected Node tests when files change
 	@node --test --watch $(NODE_TEST_FILES)
 
-# Run the Node test file mapped from a changed source file.
-test-node-file: check-node-deps
+test-node-file: check-node-deps ## [everyday] Run one Node test file: NODE_TEST_FILE=tests/node/<name>.test.js
 	@test -n "$(NODE_TEST_FILE)" || { echo "NODE_TEST_FILE is required (for example: tests/node/frontmatter.test.js)"; exit 2; }
 	@node --test "$(NODE_TEST_FILE)"
 
-# Run Python unit tests, PYTHON_JOBS files at a time.
-test-python: check-python-deps
+test-python: check-python-deps ## Run every Python test; PYTHON_JOBS=<n> sets how many files run at a time
 	@python3 tests/run_python_tests.py --jobs "$(PYTHON_JOBS)" --pattern '$(PYTHON_TEST_PATTERN)' "$(PYTHON_TEST_DIR)" "$(PYTHON_MAINTENANCE_TEST_DIR)"
 
-# Run one Python unit test file.
-test-python-file: check-python-deps
+test-python-file: check-python-deps ## [everyday] Run one Python test file: PYTHON_TEST_FILE=tests/python/test_<name>.py
 	@test -n "$(PYTHON_TEST_FILE)" || { echo "PYTHON_TEST_FILE is required (for example: tests/python/test_git_command_parser.py)"; exit 2; }
 	@python3 -m unittest "$(PYTHON_TEST_FILE)"
 
 # Required CI browser interaction check; missing Chrome is a failure.
-test-walkthrough-browser:
+test-walkthrough-browser: ## Run the browser interaction check that CI requires (needs Chrome)
 	@command -v bats >/dev/null 2>&1 || { echo "BATS not found."; exit 1; }
 	@TRACKBED_REQUIRE_BROWSER_SMOKE=1 bats --filter '^PR walkthrough supports initial render, tab switch, search, and tour navigation$$' tests/pr-walkthrough.bats
 
 # Isolated legacy extractor and hook runtime compatibility, separate from the contributor floor.
-test-python38-compatibility:
+test-python38-compatibility: ## Run the Python 3.8 compatibility tests; PYTHON38=<path> picks the interpreter
 	@"$(PYTHON38)" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 8) else "Use Python 3.8 for this compatibility check")'
 	@"$(PYTHON38)" tests/python/test_session_search_python38.py
 	@"$(PYTHON38)" tests/python/test_shell_segments.py
@@ -221,67 +225,62 @@ test-python38-compatibility:
 	@"$(PYTHON38)" tests/python/test_hook_runtime.py
 
 # Verbose output (shows each test name)
-test-verbose:
+test-verbose: ## Run every Bats suite and show each test name
 	@chmod +x tests/test_helper/mocks/*
 	@bats tests/*.bats
 
 # Run the converter Node contracts and Bats CLI smoke tests.
-test-convert: check-node-deps check-bats-deps
+test-convert: check-node-deps check-bats-deps ## Test the Codex converter
 	@node --test $(CONVERTER_NODE_TEST_FILES)
 	@chmod +x tests/test_helper/mocks/*
 	@bats $(CONVERTER_BATS_TEST_FILE)
 
-# Run only block-rm-rf tests
-test-block:
+test-block: ## Test the block-rm-rf hook
 	@chmod +x tests/test_helper/mocks/*
 	@bats tests/block-rm-rf.bats
 
-# Run only auto-format tests
-test-format:
+test-format: ## Test the auto-format hook
 	@chmod +x tests/test_helper/mocks/*
 	@bats tests/auto-format.bats
 
-# Run only skill usage stats tests
-test-skill-usage:
+test-skill-usage: ## Test the skill-usage-stats hook
 	@chmod +x tests/test_helper/mocks/*
 	@bats tests/skill-usage-stats.bats
 
-# Run only skill contract lint tests
-test-skill-contracts:
+test-skill-contracts: ## Test the skill contract linter
 	@bats tests/lint-skill-contracts-*.bats
 
-# Run only skill review eval harness tests
-test-skill-review-eval:
+test-skill-review-eval: ## Test the skill-review eval harness
 	@bats tests/skill-review-eval.bats
 
 # Live adapter checks use fake SDK sessions and Responses endpoints; this target never spends credits.
-test-skill-review-live-eval: check-node-deps check-bats-deps
+test-skill-review-live-eval: check-node-deps check-bats-deps ## Test the live-eval adapters with fake providers; spends no credits
 	@node --test tests/node/credit-pool.test.js tests/node/eval-state.test.js tests/node/claude-predict.test.js tests/node/openai-predict.test.js tests/node/run-live-eval.test.js tests/node/ci-checkpoint.test.js
 	@bats tests/skill-review-live-eval.bats
 
-skill-security: check-security-deps
+skill-security: check-security-deps ## Scan every skill with SkillSpector
 	@./scripts/run-skillspector.sh --all --format "$(SKILLSPECTOR_FORMAT)" --fail-on "$(SKILLSPECTOR_FAIL_ON)"
 
-skill-security-changed:
+skill-security-changed: ## Scan changed skills and shared resources with SkillSpector
 	@./scripts/run-skillspector.sh --changed --base "$(SKILLSPECTOR_BASE)" --format "$(SKILLSPECTOR_FORMAT)" --fail-on "$(SKILLSPECTOR_FAIL_ON)"
 
-skill-security-semantic: check-security-deps
+skill-security-semantic: check-security-deps ## Scan every skill with SkillSpector and a model (sends content to the provider)
 	@./scripts/run-skillspector.sh --all --semantic --format "$(SKILLSPECTOR_SEMANTIC_FORMAT)" --fail-on "$(SKILLSPECTOR_FAIL_ON)"
 
-skill-security-semantic-changed:
+skill-security-semantic-changed: ## Scan changed skills with SkillSpector and a model (sends content to the provider)
 	@./scripts/run-skillspector.sh --changed --base "$(SKILLSPECTOR_BASE)" --semantic --format "$(SKILLSPECTOR_SEMANTIC_FORMAT)" --fail-on "$(SKILLSPECTOR_FAIL_ON)"
 
-skill-eval-skill-review:
+skill-eval-skill-review: ## Run the offline skill-review eval
 	@node evals/skill-review/run-eval.js --split all --json
 
 # Compare one eval suite on a base commit against the working tree. This starts
 # real model sessions through `claude plugin eval`, so no verification gate
 # runs it.
-skill-eval-compare:
+skill-eval-compare: ## Compare SUITE=<suite> with a base commit; starts paid model sessions
 	@test -n "$(SUITE)" || { echo "Usage: make skill-eval-compare SUITE=<suite> [BASE=<ref>] [RUNS=<n>] [ARGS='<options>']"; exit 2; }
 	@node scripts/skill-eval-compare.js "$(SUITE)" $(if $(BASE),--base "$(BASE)") $(if $(RUNS),--runs "$(RUNS)") $(ARGS)
 
-skillopt-candidate-check:
+skillopt-candidate-check: ## Run the checks for a SkillOpt candidate
 	@python3 scripts/lint-skill-contracts.py
 	@./scripts/run-skillspector.sh --changed --base "$(SKILLSPECTOR_BASE)" --format json --fail-on high
 	@node --test $(NODE_TEST_FILES)
@@ -289,10 +288,10 @@ skillopt-candidate-check:
 	@./tests/run-tests.sh
 	@node evals/skill-review/run-eval.js --split all --json
 
-coverage: unit-coverage coverage-bats-contract
+coverage: unit-coverage coverage-bats-contract ## Run Node and Python tests with coverage floors and check the source inventory
 
 # The full Node and Python unit suites also supply their coverage reports.
-unit-coverage: coverage-node coverage-python
+unit-coverage: coverage-node coverage-python ## Run Node and Python tests with coverage floors
 
 # Native coverage thresholds were added after the Node 20 version used in CI,
 # so aggregate its LCOV counters here. See https://nodejs.org/api/test.html#coverage-reporters
@@ -302,14 +301,14 @@ coverage-node: check-node-deps check-coverage-inventory-deps
 coverage-python: check-coverage-inventory-deps
 	@$(COVERAGE_GATE) python-trace --minimum "$(PYTHON_COVERAGE_MIN)" --test-dir "$(PYTHON_TEST_DIR)" --maintenance-dir "$(PYTHON_MAINTENANCE_TEST_DIR)" --test-pattern '$(PYTHON_TEST_PATTERN)' --jobs "$(PYTHON_JOBS)"
 
-coverage-bats-contract: check-coverage-inventory-deps
+coverage-bats-contract: check-coverage-inventory-deps ## Check the coverage inventory and its Bats suite mappings
 	@$(COVERAGE_GATE) bats-contracts
 
 # Portable development setup. Check mode is read-only; install mode is explicit.
-bootstrap-check:
+bootstrap-check: ## Report missing development tools without installing them
 	@bash scripts/bootstrap-dev.sh --check
 
-bootstrap-install:
+bootstrap-install: ## Install missing development tools
 	@bash scripts/bootstrap-dev.sh --install
 
 # Backward-compatible setup alias.
@@ -317,7 +316,7 @@ install-test-deps: bootstrap-install
 
 # Read-only prerequisite check. This verifies that the tools the verification
 # targets need are installed; it never lints, tests, or installs anything.
-check-deps: check-static-deps check-test-deps check-format-deps check-security-changed-deps
+check-deps: check-static-deps check-test-deps check-format-deps check-security-changed-deps ## Check that the tools the gates need are installed
 	@echo "All verification dependencies installed."
 
 check-bats-deps:

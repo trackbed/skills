@@ -163,3 +163,42 @@ for requirement in ["coverage-production-sources.json", "codex-runtime.json", "N
 PYTEST
   [ "$status" -eq 0 ]
 }
+
+@test "contributor entry points link the component checklist" {
+	project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+	run python3 - "$project_root" <<'PYTEST'
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+assert (root / "trackbed/docs/adding-components.md").is_file()
+for name, link in {
+    "AGENTS.md": "trackbed/docs/adding-components.md",
+    "CONTRIBUTING.md": "trackbed/docs/adding-components.md",
+    "README.md": "trackbed/docs/adding-components.md",
+    "site/README.md": "../trackbed/docs/adding-components.md",
+}.items():
+    assert f"]({link})" in (root / name).read_text(), name
+PYTEST
+	[ "$status" -eq 0 ]
+}
+
+@test "the component checklist names each registration a new component needs" {
+	project_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+	run python3 - "$project_root" <<'PYTEST'
+from pathlib import Path
+import sys
+
+checklist = (Path(sys.argv[1]) / "trackbed/docs/adding-components.md").read_text()
+for requirement in [
+    "readme_skill_sync", "readme_agent_sync", "readme_hook_sync", "trackbed/docs/usage/<name>.md", "hooks.json",
+    "generate-frontmatter-manifest.py --write", "generate-component-reference.py --write",
+    "skill-security-changed", "pr-verify", "THIRD_PARTY_NOTICES.md", "shell-block-baseline.json",
+    "workflow-artifacts.json", "generate-protected-artifacts.py --write", "usage/hooks-toggle.md",
+]:
+    assert requirement in checklist, requirement
+manifest, reference = (checklist.index(f"generate-{name}.py --write") for name in ("frontmatter-manifest", "component-reference"))
+assert manifest < reference, "the component reference reads the manifest, so it is generated second"
+PYTEST
+	[ "$status" -eq 0 ]
+}
