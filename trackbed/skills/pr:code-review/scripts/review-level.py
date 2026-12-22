@@ -23,15 +23,19 @@ from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR / "lib"))
+from review_process import noninteractive_environment, run_bounded  # noqa: E402
 from risk_classification import TriageError  # noqa: E402
 from risk_report import FLOOR_PROFILES, LEVELS, run_risk_report  # noqa: E402
 
 OWN_REPORT = "REVIEW_OVERVIEW.md"
+COMMAND_TIMEOUT_SECONDS = 120
 
 
 def run(root: Path, *command: str, stdin: bytes | None = None, index: Path | None = None) -> bytes:
-    env = {**os.environ, "GIT_INDEX_FILE": str(index)} if index else None
-    result = subprocess.run(command, cwd=root, input=stdin, env=env, capture_output=True, check=False)
+    env = noninteractive_environment(root)
+    if index:
+        env["GIT_INDEX_FILE"] = str(index)
+    result = run_bounded(command, timeout=COMMAND_TIMEOUT_SECONDS, cwd=root, env=env, input=stdin)
     if result.returncode != 0:
         detail = result.stderr.decode("utf-8", "replace").strip() or f"exit {result.returncode}"
         raise TriageError(f"{Path(command[0]).name} failed: {detail}")
@@ -75,7 +79,10 @@ def scope_commits(root: Path) -> list[str]:
 def choose_level(root: Path, base: str) -> dict[str, object]:
     merge_base = text(root, "git", "merge-base", "HEAD", base)
     script = SCRIPTS_DIR / "risk-signals.py"
-    reports = [run_risk_report(script, merge_base, commit, root=root) for commit in scope_commits(root)]
+    reports = [
+        run_risk_report(script, merge_base, commit, root=root, timeout=COMMAND_TIMEOUT_SECONDS)
+        for commit in scope_commits(root)
+    ]
     floor = max((report["floor"] for report in reports), key=LEVELS.index)
     signals = {signal["id"]: None for report in reports for signal in report["signals"]}
     return {"level": FLOOR_PROFILES[floor], "floor": floor, "signals": list(signals)}
@@ -88,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         root = Path(text(Path.cwd(), "git", "rev-parse", "--show-toplevel"))
         result = choose_level(root, args.base)
-    except (OSError, TriageError) as error:
+    except (OSError, subprocess.TimeoutExpired, TriageError) as error:
         print(f"review-level: {error}", file=sys.stderr)
         return 1
     print(json.dumps(result))

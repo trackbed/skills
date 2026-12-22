@@ -9,6 +9,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 if __package__:
     from .script_loader import load_script
@@ -119,6 +120,12 @@ class ReviewLevelTests(unittest.TestCase):
         code, payload, error = self.invoke("main")
         self.assertEqual((code, payload), (1, {}))
         self.assertIn("review-level:", error)
+
+    def test_a_command_that_never_finishes_fails(self) -> None:
+        with mock.patch.object(self.module, "COMMAND_TIMEOUT_SECONDS", 0):
+            code, payload, error = self.invoke()
+        self.assertEqual((code, payload), (1, {}))
+        self.assertIn("timed out", error)
 
 
 if __name__ == "__main__":
