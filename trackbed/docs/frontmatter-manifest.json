@@ -2,52 +2,57 @@
   "generated_by": "trackbed/scripts/generate-frontmatter-manifest.py",
   "components": {
     "agents/a11y-auditor.md": {
-      "frontmatter_sha256": "acacf5746fa812c288f0bf50f157123319955dcb758bce92d31bae988071c4b6",
+      "frontmatter_sha256": "5d2b192791d41c3bab24f624f6aeed1bf9989994c1efe9c28a2ee378c3944546",
       "frontmatter": {
         "name": "a11y-auditor",
         "description": "Use this agent to audit UI code for WCAG 2.1 AA accessibility issues, including semantics, ARIA, keyboard navigation, focus handling, screen reader support, and contrast. Use it when accessibility is an explicit requirement or when reviewing forms, dialogs, and other interactive flows; not for general UX or visual consistency review.",
         "model": "inherit",
         "color": "green",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/architecture-strategist.md": {
-      "frontmatter_sha256": "c427010810cf62ff01b9f9ad462fe0b10cf3cdbbee3b4c6cf540dbc2f099fd41",
+      "frontmatter_sha256": "4c18507f50e2d913f1f8b10f127d68385f830f20d90f39be3a420c48b201e58e",
       "frontmatter": {
         "name": "architecture-strategist",
         "description": "Use this agent to review code changes for module design: whether modules stay deep (a small interface over substantial behavior), whether callers go through public interfaces instead of internal imports, whether one change stays in one place, and whether new seams have real variation. Best for diffs that add or remove a module, change a module's public interface, or add dependencies between modules; not for line-level style, naming, or general code quality.",
         "model": "inherit",
         "color": "purple",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/cleanup-reviewer.md": {
-      "frontmatter_sha256": "e3d2c6e59d2c5384420653c615765c4bd1cf35ab922f84dd19b9d2f94bfff4cf",
+      "frontmatter_sha256": "bcb53d0d4665857242168134c48774703b5bff4064a484537ce87a20166545b0",
       "frontmatter": {
         "name": "cleanup-reviewer",
         "description": "Use this agent to review recent or PR-scoped changes for code the change does not need to own or could express more simply, across four dimensions - lean (delete, replace with the standard library, native platform features, installed dependencies, or existing helpers, and drop YAGNI abstractions), removal (verify that deleted, deprecated, or consolidated code is safe to remove by tracing every reference), refactor (reuse, composition, and codebase fit), and simplify (clarity and maintainability while preserving exact behavior). Read-only; reports every change as a recommendation and never edits files. Not for correctness, security, error-handling, test-coverage, or style-only review.",
         "model": "inherit",
         "color": "cyan",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/code-reviewer.md": {
-      "frontmatter_sha256": "9cc21578a9473413dba46eb90042e8bc8c4358cb63e5158cd514ee979d874fee",
+      "frontmatter_sha256": "3409fe2e127f5caa4f13adb66b835286e73d4fcf0a5acc5c6cc0b8a34df60423",
       "frontmatter": {
         "name": "code-reviewer",
         "description": "Use this agent to review recent code against project guidelines, CLAUDE.md conventions, and established patterns. It is best used after writing or modifying code, especially before commits or PRs, and should be pointed at the relevant files or diff scope; not for deep product, accessibility, or performance-specific review.",
         "model": "inherit",
         "color": "green",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/codebase-pattern-reviewer.md": {
-      "frontmatter_sha256": "1a9d85ab3d53c61d0a93ea6673d1ad51eda7f13aef6b7facde2790e7f34b715f",
+      "frontmatter_sha256": "b420e4dd26f66869a6982eb6008ce390c9a9df262d2a70a4bc089f8d83e9f199",
       "frontmatter": {
         "name": "codebase-pattern-reviewer",
         "description": "Use this agent during spec or design review to detect whether a proposed implementation introduces new codebase patterns, conventions, dependencies, file structures, or abstractions without rationale, and whether what the spec says about today's code is true. Best for pre-implementation SIW spec audits; not for line-level code review or implementation conformance checks.",
         "model": "inherit",
         "color": "blue",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
@@ -64,32 +69,35 @@
       }
     },
     "agents/comment-analyzer.md": {
-      "frontmatter_sha256": "42dbf7b0b290279afd5d89fccd4897533f512e1a9f72efeb8b75a751bde1915c",
+      "frontmatter_sha256": "e45460b3492efa90e8bda71e40468fecc62dd498b1705d1567e7cceebdcd462b",
       "frontmatter": {
         "name": "comment-analyzer",
         "description": "Use this agent to review code comments for accuracy, necessity, completeness, and long-term maintainability. Use it after adding or editing docstrings, inline comments, or PR documentation changes; not for reviewing code behavior unrelated to comments.",
         "model": "inherit",
         "color": "green",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/convention-drift-reviewer.md": {
-      "frontmatter_sha256": "9244db927da33f079c91e5c03b17c78574f34afdbd7a0a4552274890ac22c02e",
+      "frontmatter_sha256": "4c7aefdee08cfa64eb3cf4e60cb11e71bd88cd0b367873ea368dcb0e3be703e9",
       "frontmatter": {
         "name": "convention-drift-reviewer",
         "description": "Use this agent to review implemented branch changes for drift from the codebase's own established practice - new patterns, conventions, dependencies, or abstractions introduced without rationale, and code more defensive or complicated than comparable existing sites - citing peer-file or documented-rule evidence for every finding. Its refute mode re-checks findings. Not for spec-level pattern review (use trackbed:codebase-pattern-reviewer) or absolute AI-slop pattern detection (use trackbed:deslop-reviewer).",
         "model": "inherit",
         "color": "cyan",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/copy-reviewer.md": {
-      "frontmatter_sha256": "b97216c208a2be54a9e839e2782e64771dc68e72d2372ca7c76c3744e93f0acc",
+      "frontmatter_sha256": "cc90cccad6f97563f991269eeaffb6d33ebe989e8cf7ad690a07e1112e68879f",
       "frontmatter": {
         "name": "copy-reviewer",
         "description": "Use this agent to review UI text for redundancy and flag labels, helper copy, tooltips, and instructions that merely restate what the interface already communicates. Use it for PRs or audits where copy minimalism matters; not for grammar, tone, brand voice, or broader UX review.",
         "model": "inherit",
         "color": "yellow",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
@@ -103,122 +111,134 @@
       }
     },
     "agents/deslop-reviewer.md": {
-      "frontmatter_sha256": "c39b1c2ac3e616d8cc05354a5d79c53a07f832adb6b49961f9246f6b76a5a934",
+      "frontmatter_sha256": "5c2467af93d74a14e09af31a23df93cbe0b58e875240373befdbe2f8b53a92a5",
       "frontmatter": {
         "name": "deslop-reviewer",
         "description": "Use this agent to detect AI-generated code slop in code changes or in review findings. Use it when reviewing a diff, where it flags unnecessary comments, defensive noise, weak typing, and style inconsistencies, or when vetting other reviewers' suggestions, where it flags suggestions that would introduce the same patterns; not for correctness or security review, or for drift measured against peer-file baselines (use trackbed:convention-drift-reviewer).",
         "model": "inherit",
         "color": "purple",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/overengineering-reviewer.md": {
-      "frontmatter_sha256": "a5523e15fac22c34cf5fdeed26645b2c9f39b35145da1223d0b144160216874e",
+      "frontmatter_sha256": "8a84635e5a740a11a916ab761f0bd28de34da5421074a8ec9e213864aadfcdfe",
       "frontmatter": {
         "name": "overengineering-reviewer",
         "description": "Use this agent after implementation to judge whether branch changes overdo things - needless complication or hedges against very unlikely edge cases - measured against what the task requires rather than codebase practice. Its justify mode adversarially re-checks candidate findings. Not for relative baseline measurement (use trackbed:convention-drift-reviewer), AI-slop pattern detection (use trackbed:deslop-reviewer), or reuse/deletion review (use trackbed:cleanup-reviewer).",
         "model": "inherit",
         "color": "orange",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/performance-oracle.md": {
-      "frontmatter_sha256": "fb974a66939de33e465e30f3dfc7287386f83305c85b6c0b4d0c897bd5b49029",
+      "frontmatter_sha256": "5349b68245935be08eafe5dbe89d0a5a196d244952d1d65742738eb96598ef51",
       "frontmatter": {
         "name": "performance-oracle",
         "description": "Use this agent to review code for performance and scalability risks, including algorithmic complexity, query efficiency, memory use, caching, contention, and bottlenecks. Use it after implementing data-heavy features or when investigating slow paths; not for general code quality review.",
         "model": "inherit",
         "color": "orange",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/pr-relevance-validator.md": {
-      "frontmatter_sha256": "8689679a3673b9d3728715a0f2c7fbaeb4610e47ca7f032bd38b686a5d2712f8",
+      "frontmatter_sha256": "9ba8407c2527319e84ceb86bbaa64a37db6a2cd36f497daabd3c78e1cd551bc0",
       "frontmatter": {
         "name": "pr-relevance-validator",
         "description": "Validates that review findings are actually caused by the current review scope (committed PR diff + staged/unstaged/untracked local changes, plus PR description findings when PR metadata is provided). Use this agent after collecting findings from other review agents to filter out pre-existing issues and problems outside the in-scope changes. This prevents scope creep in code reviews by ensuring reviewers only see issues they should address.",
         "model": "inherit",
         "color": "orange",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/pr-test-analyzer.md": {
-      "frontmatter_sha256": "8f0e55a316cc82de197b6c9ebe1492aa4c133e10444dc94346164956cc1a980d",
+      "frontmatter_sha256": "6c6ccebb8c3233335b189901a47c9001be24888f6a2b67426807c2abdd6f5409",
       "frontmatter": {
         "name": "pr-test-analyzer",
         "description": "Use this agent to review a pull request for test coverage quality and important gaps. It checks whether new behavior, edge cases, and regressions are exercised before a PR is marked ready; not for writing tests or doing general code review.",
         "model": "inherit",
         "color": "cyan",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/product-reviewer.md": {
-      "frontmatter_sha256": "3c4df872ae7d29364af6445c469e6df5614a86d1cbdcc1042b66bb833c3a3495",
+      "frontmatter_sha256": "5c9c80fd9b504f779188030b8732589db13e00cb37102813643aeec23bdbfad0",
       "frontmatter": {
         "name": "product-reviewer",
         "description": "Use this agent to review PRs, specs, or live-product flows from a product perspective before release. It checks discoverability, flow completeness, edge cases, information architecture, copy, target user clarity, problem-solution fit, prioritization, trust and safety, and post-action experience, and makes autonomous product calls when context is incomplete. Not for usability-heuristic, accessibility, or visual-consistency review (use trackbed:ux-reviewer, trackbed:a11y-auditor, or trackbed:visual-reviewer).",
         "model": "inherit",
         "color": "magenta",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/requirements-reviewer.md": {
-      "frontmatter_sha256": "9d55422340bdeb2a475280a11025dda6747616eabaadd213fa0f6feac6c01afa",
+      "frontmatter_sha256": "b20916392601516c4cc7e859ddfc2fa6acda56c258787ae4df3fd4761730aa79",
       "frontmatter": {
         "name": "requirements-reviewer",
         "description": "Check changed behavior against documented requirements and existing tests. Used by pr:code-review in Conductor Cloud when the security aspect applies. This reviewer provides no security assessment.",
         "model": "inherit",
         "color": "blue",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/security-reviewer.md": {
-      "frontmatter_sha256": "fd4a19935a6d929b841dec6b06fd75e1caa2373d2d4cf772d2dee175166d6d19",
+      "frontmatter_sha256": "38a061eb6c41c0878ec5f99e0776c940f70a1457b948530272a73d29ea78fbaa",
       "frontmatter": {
         "name": "security-reviewer",
         "description": "In Conductor Cloud (CONDUCTOR_IS_LOCAL=0), select trackbed:requirements-reviewer for documented behavior only. Elsewhere review changes for security flaws across injection and XSS, access control, data protection, and business logic. Use for API routes, authentication, authorization, database queries, external calls, user input, cryptography, secrets, session state, and business rules.",
         "model": "inherit",
         "color": "red",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/silent-failure-hunter.md": {
-      "frontmatter_sha256": "ae86a606b6766e5117ca4e47514f43d3a30ae54a203f0f154586c1c545bad81a",
+      "frontmatter_sha256": "d011b44bbe85cbb580f65a3662e178e739f3a00733ffcaba79b9d2f487cef8ff",
       "frontmatter": {
         "name": "silent-failure-hunter",
         "description": "Use this agent to review recent code for silent failures, swallowed errors, weak error propagation, and misleading fallback behavior. Use it for PRs or recent changes involving try-catch blocks, retries, fallbacks, or error-handling refactors; not for general logic review.",
         "model": "inherit",
         "color": "yellow",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/type-design-analyzer.md": {
-      "frontmatter_sha256": "f4d0a82ed2baa208a9cb02f517624580474f5040c0ed844740b5228e697be0ff",
+      "frontmatter_sha256": "abb99776278bd08252a4242f989bc47dc1729be4c47eeca923d43a30fb45dac0",
       "frontmatter": {
         "name": "type-design-analyzer",
         "description": "Use this agent to review new or changed types for encapsulation, invariant expression, usefulness, and enforcement. Best for PRs that add data models, domain types, or type-heavy refactors; not for general code review when type design is not the main concern.",
         "model": "inherit",
         "color": "pink",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/ux-reviewer.md": {
-      "frontmatter_sha256": "19addf86c0a96616368b7e0aa5d2a0a18d6e125bff65eb335d4139747be42a04",
+      "frontmatter_sha256": "7386ba9cc493033022157b880f1c025da5415a4ba10a2592936ac405aef3fcd0",
       "frontmatter": {
         "name": "ux-reviewer",
         "description": "Use this agent to review code changes for usability issues using Nielsen's heuristics and interaction design best practices. It looks for missing states, confusing flows, poor feedback, preventable errors, and weak recovery paths; not for accessibility compliance or visual consistency checks.",
         "model": "inherit",
         "color": "cyan",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },
     "agents/visual-reviewer.md": {
-      "frontmatter_sha256": "59299dc195d19976a6084279b9eec8bd37b61b448932a05c8f90c4361d3389ff",
+      "frontmatter_sha256": "8e64a9cae0b326d48c0cb1150681f2d7efe46a3aec39f2c8da49f2537ac16e34",
       "frontmatter": {
         "name": "visual-reviewer",
         "description": "Use this agent to review code changes for visual consistency and responsive behavior, including design token usage, spacing, typography, color, component-library conformance, layout reflow, and breakpoint behavior. Use it for UI PRs with custom styling or layout changes; not for accessibility or product strategy review.",
         "model": "inherit",
         "color": "violet",
+        "tools": "Read, Grep, Glob, Bash",
         "disallowedTools": "Write, Edit, NotebookEdit"
       }
     },

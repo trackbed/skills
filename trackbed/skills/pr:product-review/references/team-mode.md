@@ -38,7 +38,7 @@ Same as `/trackbed:pr:product-review` Steps 1-6:
 4. Identify UI-relevant changed files via git diff (committed using resolved base, staged, unstaged, untracked), and keep the full changed-file list as the product reviewer's scope
 5. Read the previous review context using Step 4 in `SKILL.md`
 6. Determine which agents to launch (same logic: always product, ux and visual when UI files changed, conditionally a11y)
-7. Detect browser automation capability if `app_url` provided
+7. If `app_url` is provided, capture `BROWSER_EVIDENCE` as in the base skill's Step 6 before spawning teammates
 
 If no UI-relevant files found, apply the base skill's Step 3 rule: continue with the product reviewer alone, or stop with the same message as the base skill when `--categories` also excludes `product`.
 
@@ -61,7 +61,7 @@ Spawn teammates based on applicable review categories. Each teammate receives:
 - The teammate's file scope: the UI-relevant changed files, or every changed file for the product reviewer
 - For the product reviewer, the reviewer brief from `references/product-lens.md`, verbatim
 - Project conventions extracted from the project instruction files (explicitly mention stack requirements like Tailwind or Material Design 3 when present)
-- If `app_url` provided: the URL, browser MCP type, and the base skill's Step 7 `Browser evidence` reporting instruction
+- If `app_url` is still set: the URL, `BROWSER_EVIDENCE`, and the base skill's Step 7 instructions for reading and reporting that evidence
 - Instructions to **message other teammates** when they find cross-cutting product or UX issues
 
 Use the same agent-selection logic as `/trackbed:pr:product-review` Step 5 (always-launch set, conditional a11y detection, and `--categories` filter) — substitute "spawn the teammate" for "launch the agent". Mission files: `agents/ux-reviewer.md`, `agents/product-reviewer.md`, `agents/visual-reviewer.md`, and `agents/a11y-auditor.md`.

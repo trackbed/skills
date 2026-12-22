@@ -376,7 +376,7 @@ EOF
 }
 
 @test "every agent except the design iterator withholds file-writing tools" {
-  local path name frontmatter
+  local path name frontmatter tools
 
   for path in "$REPO_DIR"/agents/*.md; do
     name="$(basename "$path" .md)"
@@ -384,6 +384,14 @@ EOF
     frontmatter="$(awk 'NR == 1 { next } /^---$/ { exit } { print }' "$path")"
     if ! grep -qxF 'disallowedTools: Write, Edit, NotebookEdit' <<<"$frontmatter"; then
       printf 'agent can write files: %s\n' "$path" >&2
+      return 1
+    fi
+    # An allowlist also keeps skill, MCP and subagent definitions out of the
+    # reviewer's starting context, which a deny-list leaves in.
+    tools='tools: Read, Grep, Glob, Bash'
+    [ "$name" = "cold-reader" ] && tools='tools: Read, Grep, Glob'
+    if ! grep -qxF "$tools" <<<"$frontmatter"; then
+      printf 'agent lacks the tool allowlist "%s": %s\n' "$tools" "$path" >&2
       return 1
     fi
     if ! grep -qF '**Read-only agent' "$path"; then

@@ -3,6 +3,7 @@ name: security-reviewer
 description: In Conductor Cloud (CONDUCTOR_IS_LOCAL=0), select trackbed:requirements-reviewer for documented behavior only. Elsewhere review changes for security flaws across injection and XSS, access control, data protection, and business logic. Use for API routes, authentication, authorization, database queries, external calls, user input, cryptography, secrets, session state, and business rules.
 model: inherit
 color: red
+tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
 ---
 

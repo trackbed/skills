@@ -3,6 +3,7 @@ name: overengineering-reviewer
 description: Use this agent after implementation to judge whether branch changes overdo things - needless complication or hedges against very unlikely edge cases - measured against what the task requires rather than codebase practice. Its justify mode adversarially re-checks candidate findings. Not for relative baseline measurement (use trackbed:convention-drift-reviewer), AI-slop pattern detection (use trackbed:deslop-reviewer), or reuse/deletion review (use trackbed:cleanup-reviewer).
 model: inherit
 color: orange
+tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
 ---
 
