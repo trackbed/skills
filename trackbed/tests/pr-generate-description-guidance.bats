@@ -72,16 +72,15 @@ PY
 
   assert_absent_text "$skill/references/context-gathering.md" "find . .github docs -maxdepth 2"
   assert_required_text "$skill/references/sources.yaml" "github-pr-template-docs"
-  assert_required_text "$skill/SKILL.md" "The \"no Linear ID\" condition is the only non-blocking \`MISSING REQUIREMENT:\` marker."
+  assert_concepts "$skill/SKILL.md" "Phase 3: Description Generation" "no Linear ID" "only non-blocking" "every other" "blocking" "future marker types"
   assert_required_text "$skill/SKILL.md" "Treat every other \`MISSING REQUIREMENT:\` marker"
-  assert_required_text "$skill/SKILL.md" "including future marker types not yet listed here"
   assert_required_text "$skill/SKILL.md" "almost ELI10"
-  assert_required_text "$skill/assets/section-templates.md" "intelligent ten-year-old who does not know the codebase"
+  assert_concepts "$skill/assets/section-templates.md" "^Summary" "ten-year-old" "does not know the codebase" "outcome"
   assert_required_text "$skill/references/context-gathering.md" "env GH_PROMPT_DISABLED=1 gh repo view"
   assert_required_text "$skill/references/context-gathering.md" "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=Never"
   assert_required_text "$skill/references/context-gathering.md" "NONINTERACTIVE_GIT_SSH_COMMAND=\"\$(noninteractive_git_ssh_command)\" || exit 1"
   assert_required_text "$skill/references/context-gathering.md" "GIT_SSH_COMMAND=\"\$NONINTERACTIVE_GIT_SSH_COMMAND\""
-  assert_required_text "$skill/references/context-gathering.md" "credential or timeout failures must return control without asking for terminal input"
+  assert_concepts "$skill/references/context-gathering.md" "GitHub PR Template Analysis" "bounded timeout" "credential" "without asking|never ask" "terminal input"
   assert_required_text "$skill/SKILL.md" "[--base-commit <oid>]"
   assert_required_text "$skill/SKILL.md" "BASE_COMMIT_OVERRIDE=<oid>"
   assert_required_text "$skill/references/base-branch-resolution.md" 'resolve_base "${BASE_BRANCH_OVERRIDE:-}" "${BASE_COMMIT_OVERRIDE:-}"'
@@ -92,14 +91,14 @@ PY
     assert_absent_text "$file" "red-flags.md"
   done < <(find "$skill" -type f -print0)
   assert_absent_text "$skill/SKILL.md" "Regeneration Triggers"
-  assert_required_text "$skill/SKILL.md" "regenerate when an item labeled **Regenerate** fails"
+  assert_concepts "$skill/SKILL.md" "Readability Pass and Verification" "references/verification-checklist.md" "regenerate when" "Regenerate" "fails" "fix other failures in place|fix any other failure in place"
   assert_text_count "$checklist" "- [ ] **Regenerate:**" 5
   assert_absent_text "$skill/SKILL.md" "use proper heading hierarchy"
   assert_absent_text "$skill/SKILL.md" "using tables for structured data"
   assert_required_text "$direct" "gh pr view \"\$PR_NUMBER\" --json number,url,title,body > \"\$PR_BACKUP\""
   assert_required_text "$direct" "Generated PR payload files are missing or indirect"
   assert_required_text "$checklist" "mandatory title/body JSON backup"
-  assert_required_text "$checklist" "same shell invocation as validation and cleanup"
+  assert_concepts "$checklist" "Output routing" "DIRECT_UPDATE=true" "no blocking missing requirements" "same shell invocation" "validation" "cleanup"
   assert_required_text "$checklist" "self-contained local-exclude and symlink-rejection procedure"
   assert_absent_text "$checklist" "repo-root anchored backup, local git exclude update"
   assert_required_text "$skill/SKILL.md" "SAVE_NAMESPACE=\"\$REPO_ROOT/.trackbed\""
@@ -132,30 +131,26 @@ PY
   assert_required_text "$skill" "disable-model-invocation: false"
   assert_required_text "$skill" "argument-hint: \"[--manual] [--no-update] [--check [--strict]] [--no-capture] [--base <ref>] [--base-commit <oid>] [--linear-issue <ISSUE-ID>] [--evidence-manifest <path>] [--independent-review-line <line>]\""
   assert_required_text "$skill" "Check mode accepts only \`--base <ref>\`, \`--strict\`, and \`--no-update\`."
-  assert_required_text "$skill" "reject \`--check\` combined with \`--manual\` (check mode owns its own confirmation), \`--base-commit\`, \`--linear-issue\`, \`--no-capture\`, or \`--evidence-manifest\`, and reject \`--strict\` without \`--check\`"
+  assert_concepts "$skill" "Parse Arguments" "reject \`--check\` combined" "--manual" "--base-commit" "--linear-issue" "--evidence-manifest" "reject \`--strict\` without \`--check\`"
   assert_required_text "$skill" "Every model-initiated invocation must include \`--no-update\`"
-  assert_required_text "$skill" "A model caller that needs a drift report passes \`--check --no-update\`"
-  assert_required_text "$skill" "Only a direct user invocation of \`--check\` may reach the confirmation prompt"
-  assert_required_text "$skill" "read \`references/check-mode.md\` and follow it instead of Phases 1 through 4"
+  assert_concepts "$skill" "Sub-Skill Invocation Contract" "model caller" "--check --no-update" "then stops" "only a direct user invocation" "confirmation prompt"
+  assert_concepts "$skill" "Check Mode" "CHECK_MODE=true" "references/check-mode.md" "instead of Phases 1 through 4|in place of Phases 1 through 4"
   for file in "$skill" "$check" "$update"; do
     assert_absent_text "$file" '--fix'
     assert_absent_text "$file" 'FIX_MODE'
   done
 
-  assert_required_text "$check" "A model caller always passes \`--check --no-update\`, so for model callers check mode stops after the report."
-  assert_required_text "$check" "never prompt, generate, or update"
+  assert_concepts "$check" "Check Mode" "report-only" "model caller" "always" "--check --no-update" "stops after the report"
+  assert_concepts "$check" "Confirmed Update" "OUTPUT_ONLY=true" "never prompt|do not prompt" "generate" "update" "every model caller"
   assert_required_text "$check" "Run \`/trackbed:pr:generate-description --check\` yourself"
-  assert_required_text "$check" "Reuse only the accuracy-adjacent items of the generator"
-  assert_required_text "$check" "the first sentence of item 1 (from the first paragraph alone, a newcomer can say what changes and for whom) and item 7"
-  assert_required_text "$check" "Do not apply the style items (item 1"
-  assert_required_text "$check" "do not run the Part 2 cold read in check mode"
+  assert_concepts "$check" "Drift Analysis" "--strict" "only the accuracy-adjacent items" "references/verification-checklist.md" "Part 1" "references/readability-pass.md" "first sentence of item 1" "item 7" "do not apply the style items|never apply the style items" "do not run the Part 2 cold read|never run the Part 2 cold read"
   assert_required_text "$check" "(accuracy-adjacent clarity check, see Phase C3) | Suggestion | Strict only |"
-  assert_required_text "$check" "| Not flagged | Never; the accuracy-adjacent clarity check above is the only clarity finding check mode reports |"
+  assert_concepts "$check" "Rubric" "wording" "tone" "body length" "not flagged" "never" "accuracy-adjacent"
   assert_absent_text "$check" "items 1 through 8"
-  assert_required_text "$check" "The diff is the source of truth; the description is the suspect."
-  assert_required_text "$check" "**CONFUSION** — diff evidence that contradicts the existing PR body or the commit log."
-  assert_required_text "$check" "**UNVERIFIED** — a claim in the existing PR body that the diff can neither confirm nor refute."
-  assert_required_text "$skill" "A reviewer said the PR description is unclear or wrong"
+  assert_concepts "$check" "Check Mode" "diff is the source of truth" "description is the suspect" "update the body" "not the code|never the code"
+  assert_concepts "$check" "Drift Analysis" "**CONFUSION**" "contradicts" "existing PR body" "commit log"
+  assert_concepts "$check" "Drift Analysis" "**UNVERIFIED**" "claim" "neither confirm nor refute|not confirm or refute"
+  assert_concepts "$skill" "When to Use This Skill" "PR description" "unclear or wrong|wrong or unclear" "drift report" "--check"
   assert_required_text "$check" "Update unavailable: the confirmed update requires the generated base to match the Pull Request target"
   assert_required_text "$check" "Update unavailable: the confirmed update is unavailable for a <PR_STATE> Pull Request"
   assert_absent_text "$check" "MISSING REQUIREMENT: the confirmed update"
@@ -233,7 +228,7 @@ PY
     grep -qF -- '--hostname' "$skills/$relative"
   done
   grep -qF 'capture its number as `{pr-number}`' "$skills/pr:generate-description/SKILL.md"
-  grep -qF "write the title and body to temporary files with the runtime's file writer" "$skills/pr:stack/SKILL.md"
+  assert_concepts "$skills/pr:stack/SKILL.md" "Submit: push" "title and body" "temporary files" "file writer" "gh api --method PATCH"
   grep -qF -- '-F body=@<body-file> --silent' "$skills/pr:stack/SKILL.md"
 }
 
@@ -638,20 +633,20 @@ EOF
     test -f "$pass"
     test -f "$prompt"
     pin "fork_turns=\"none\"" "$pass"
-    pin "Never simulate the cold read in your own context" "$pass"
+    assert_concepts "$pass" "When to Skip the Cold Read" "Cold read: skipped" "never simulate|do not simulate" "own context"
     pin "Cold read: skipped" "$pass"
     pin "Keep-list audit" "$pass"
     pin "{pr-title}" "$prompt"
     pin "{pr-body}" "$prompt"
     pin "STILL NEED TO KNOW" "$prompt"
     if grep -nF "git diff" "$prompt"; then exit 1; fi
-    pin "NEVER** delete the only statement of a keep-list item" "$practices"
+    assert_concepts "$practices" "What to Cut" "NEVER** delete|do not delete|never delete" "only statement" "keep-list item"
     pin "WRONG: Over-Trimmed Description" "$skill/references/anti-patterns.md"
 
-    pin "Keep the list to about eight bullets" "$templates"
-    pin "Most test plans need two to six scenarios" "$templates"
-    pin "or \`## Changes\` has more than about eight bullets, or the Test plan more than about six scenarios" "$checklist"
-    pin "A body past about 900 words is rarely read in full" "$practices"
+    assert_concepts "$templates" "^Changes" "about eight bullets" "one bullet per theme"
+    assert_concepts "$templates" "^Test plan" "two to six scenarios" "riskiest" "leaves out"
+    assert_concepts "$checklist" "^Readability" "sized to the change" "eight bullets" "six scenarios" "by theme" "combine"
+    assert_concepts "$practices" "^Length" "900 words" "rarely read in full" "by theme" "NEVER** pad|never pad|do not pad"
     pin "WRONG: Every Small Change Listed" "$skill/references/anti-patterns.md"
     pin "## Example 4: Batch of Small Changes" "$examples"
 
@@ -692,25 +687,25 @@ EOF
     part2_line=$(grep -nxF "## Part 2: Cold Read" "$pass" | cut -d: -f1)
     [ "$part1_line" -lt "$skip_line" ]
     [ "$skip_line" -lt "$part2_line" ]
-    pin "at most 3 changed files and at most 150 changed lines (insertions plus deletions)" "$pass"
-    pin "The draft has no \`## Breaking changes\` or \`## Rollout\` section." "$pass"
-    pin "no database migration, no feature-flag default change, and no change to a versioned artifact surface or durable public contract" "$pass"
+    assert_concepts "$pass" "When to Skip the Cold Read" "at most 3 changed files|no more than 3 changed files" "at most 150 changed lines|no more than 150 changed lines" "insertions plus deletions"
+    assert_concepts "$pass" "When to Skip the Cold Read" "no \`## Breaking changes\`|neither \`## Breaking changes\`" "## Rollout"
+    assert_concepts "$pass" "When to Skip the Cold Read" "no database migration|neither a database migration" "feature-flag default" "versioned artifact" "public contract"
     pin "No blocking \`MISSING REQUIREMENT:\` marker was emitted." "$pass"
     pin "If any condition fails, run Part 2." "$pass"
     pin "Cold read: skipped (small diff: 2 files, 40 lines)" "$pass"
-    pin "Also skip when the host can'"'"'t launch an agent without the conversation history" "$pass"
-    pin "A non-interactive run is not a reason to skip: auto mode, \`--no-update\`, delegation from another skill, and headless sessions" "$pass"
+    assert_concepts "$pass" "When to Skip the Cold Read" "also skip" "launch an agent" "without the conversation history" "Cold read: skipped"
+    assert_concepts "$pass" "When to Skip the Cold Read" "only for a small" "non-interactive run is not a reason|non-interactive run is never a reason" "auto mode" "--no-update" "headless" "still run the cold read"
     pin "\`NON_INTERACTIVE=true\` is not a skip reason." "$skill/SKILL.md"
-    pin "Running non-interactively is not by itself a reason to skip." "$checklist"
+    assert_concepts "$checklist" "^Cold read" "fresh agent" "non-interactively is not|non-interactively is never" "reason to skip"
 
     pin "Every run, whether the cold read ran or was skipped, puts $contract" "$pass"
     pin "Cold read: no changes" "$pass"
-    pin "at most three open questions" "$pass"
+    assert_concepts "$pass" "Result Line" "at most three|no more than three" "open question" "most important first"
     pin "record $contract for the run output" "$skill/SKILL.md"
     pin "carries $contract" "$skill/SKILL.md"
     pin "has $contract" "$checklist"
 
-    pin "check the draft against every section of \`references/verification-checklist.md\` except Output routing and Cold read" "$pass"
+    assert_concepts "$pass" "Edit for the Reader" "every section" "references/verification-checklist.md" "except Output routing and Cold read|except Cold read and Output routing" "Regenerate"
     if grep -nE "^[1-9]\\. \\*\\*" "$pass"; then exit 1; fi
     [ "$(grep -cE "^[1-9]\\. \\*\\*" "$checklist")" -eq 9 ]
     previous=0
@@ -731,15 +726,15 @@ EOF
     pin_absent -x "## Readability pass" "$checklist" || exit 1
     pin_absent "Removed repeated phrasing or duplicated facts" "$checklist" || exit 1
 
-    pin "**Regenerate:** The Summary says what changes in plain words, with concrete nouns" "$checklist"
-    pin "**Regenerate:** A migration, feature-flag default change, or breaking change in the diff appears" "$checklist"
+    assert_concepts "$checklist" "Summary and sections" "**Regenerate:**" "Summary" "plain words" "concrete nouns" "then why"
+    assert_concepts "$checklist" "Summary and sections" "**Regenerate:**" "migration" "feature-flag default" "breaking change" "## Rollout"
     pin "**Regenerate:** The GitHub UI Duplication Guard from Phase 3.1.5 was applied" "$checklist"
     pin "\"Changes by Area\" section" "$checklist"
     pin "**Regenerate:** No references to spec files" "$checklist"
     pin "**Regenerate:** No AI-attribution badges" "$checklist"
     [ "$(grep -cF "Not applicable" "$checklist")" -eq 1 ]
 
-    pin "the Readability items in \`references/verification-checklist.md\`, using the fixed reader contract in Part 1 of \`references/readability-pass.md\`" "$skill/references/check-mode.md"
+    assert_concepts "$skill/references/check-mode.md" "Drift Analysis" "--strict" "references/verification-checklist.md" "reader contract" "Part 1" "references/readability-pass.md"
     pin "Readability item 2 of \`references/verification-checklist.md\`" "$pass"
   '
 
@@ -761,29 +756,27 @@ EOF
     check="$skill/references/check-mode.md"
     sources="$skill/references/sources.yaml"
 
-    pin "**ALWAYS** name each new runtime dependency in \`## Review notes\`" "$practices"
-    pin "2. **New runtime dependencies**: each package, service, or other system the change needs at run time" "$templates"
-    pin "**ALWAYS** list each new runtime dependency the diff adds" "$gathering"
-    pin "Each new runtime dependency in the diff is named in \`## Review notes\`." "$checklist"
-    pin "| Undisclosed new endpoint, runtime dependency, feature flag, or removed code path | Important | Yes |" "$check"
-    pin "risks first, then new runtime dependencies, then scope boundaries" "$practices"
+    assert_concepts "$practices" "Changes and Review Notes" "ALWAYS** name|always name" "each new runtime dependency|every new runtime dependency" "## Review notes" "leave out" "develop"
+    assert_concepts "$templates" "^Review notes" "new runtime dependencies" "at run time" "what it is for" "leave out" "develop"
+    assert_concepts "$gathering" "Code Structure Analysis" "ALWAYS** list|always list" "new runtime dependency" "production dependency manifest" "not runtime dependencies|never runtime dependencies"
+    assert_concepts "$checklist" "Summary and sections" "new runtime dependency" "named in \`## Review notes\`|listed in \`## Review notes\`"
+    assert_concepts "$check" "Rubric" "undisclosed" "endpoint" "runtime dependency" "feature flag" "removed code path" "Important"
+    assert_concepts "$practices" "Changes and Review Notes" "risks first" "then new runtime dependencies" "then scope boundaries" "where to start"
 
-    pin "**ALWAYS** ask whether reverting the PR would fully undo it." "$gathering"
-    pin "\`## Rollout\` says what a revert leaves behind" "$gathering"
-    pin "; or when a revert would not fully undo the change." "$templates"
-    pin "When a revert would not fully undo the change, say what it leaves behind" "$templates"
-    pin "When reverting the PR would not fully undo it, \`## Rollout\` says what a revert leaves behind." "$checklist"
-    pin "| The diff has a one-way effect a revert would not undo (see \`references/context-gathering.md\` §2.4 step 5)" "$check"
-    pin "the template section that holds rollout or risk content | Important | Yes |" "$check"
-    pin "separating runtime dependencies from ones used only to develop, build, or test" "$check"
-    pin "one-way effects a revert would not undo, as listed in \`references/context-gathering.md\` §2.4 step 5" "$check"
-    pin "or the change adds a runtime dependency. Order the bullets:" "$templates"
-    pin "**ALWAYS** say in \`## Rollout\` what a revert leaves behind when reverting the PR would not fully undo it" "$practices"
+    assert_concepts "$gathering" "Code Structure Analysis" "ALWAYS** ask|always ask" "reverting the PR" "fully undo" "one-way effect"
+    assert_concepts "$gathering" "Code Structure Analysis" "one-way effect" "## Rollout" "revert leaves behind" "has none, add nothing"
+    assert_concepts "$templates" "^Rollout" "include when" "more than a merge" "revert would not fully undo"
+    assert_concepts "$templates" "^Rollout" "revert would not fully undo" "say what it leaves behind" "cleans it up"
+    assert_concepts "$checklist" "Summary and sections" "reverting the PR would not fully undo" "## Rollout" "revert leaves behind"
+    assert_concepts "$check" "Rubric" "one-way effect" "revert would not undo" "does not say" "leaves behind" "rollout or risk content" "Important"
+    assert_concepts "$check" "Diff and Commit Gathering" "runtime dependencies" "only to develop, build, or test|only for development" "one-way effect" "references/context-gathering.md"
+    assert_concepts "$templates" "^Review notes" "include these bullets when" "non-obvious" "adds a runtime dependency" "order"
+    assert_concepts "$practices" "Changes and Review Notes" "ALWAYS** say|always say" "## Rollout" "revert leaves behind" "not fully undo"
 
-    pin "3. **Deprecation period**: whether the old behavior keeps working for a while after the change ships, and until when" "$templates"
+    assert_concepts "$templates" "^Breaking changes" "deprecation period" "old behavior keeps working" "until when" "not set yet" "instead of inventing|never invent"
     pin "There is no deprecation period:" "$templates"
-    pin "When the body has \`## Breaking changes\`, it says whether the old behavior keeps working through a deprecation period, and until when." "$checklist"
-    pin "\`## Rollout\` only when deploying takes more than a merge or a revert would not fully undo the change" "$checklist"
+    assert_concepts "$checklist" "Summary and sections" "## Breaking changes" "old behavior keeps working" "deprecation period" "until when"
+    assert_concepts "$checklist" "Summary and sections" "default section" "only when" "\`## Rollout\` only when" "revert would not fully undo"
     pin "There is no deprecation period:" "$skill/references/pr-examples.md"
 
     if grep -nF "blank screen" "$templates"; then exit 1; fi
@@ -804,8 +797,8 @@ EOF
 
 @test "generate-description cold read relies on the cold-reader agent to ignore loaded instruction files" {
   skill="$BATS_TEST_DIRNAME/../skills/pr:generate-description"
-  grep -qF 'Codex may still load project and user-level instruction files such as `AGENTS.md`; the prompt tells the reader not to use the tools, and the cold-reader agent'"'"'s own rules tell it to ignore those files.' "$skill/references/readability-pass.md"
-  grep -qF 'If your host loaded instruction files for you anyway, such as `AGENTS.md` or `CLAUDE.md` files from a project or from user settings, ignore them.' "$BATS_TEST_DIRNAME/../agents/cold-reader.md"
+  assert_concepts "$skill/references/readability-pass.md" "Part 2: Cold Read" "Codex may still load" "AGENTS.md" "not to use the tools|never to use the tools" "trackbed:cold-reader" "ignore those files"
+  assert_concepts "$BATS_TEST_DIRNAME/../agents/cold-reader.md" "How to Read" "instruction files" "AGENTS.md" "CLAUDE.md" "ignore them|disregard them" "not what the material says"
 }
 
 @test "generate-description base guidance uses canonical resolver contract" {
@@ -832,8 +825,8 @@ EOF
   awk '/^### 2\.1\.5 /{ section = 1 } section && /^   ```bash$/{ inside = 1; next } inside && /^   ```$/{ exit } inside { sub(/^   /, ""); print }' "$guide" > "$tmp/lookup.sh"
   grep -qF 'git ls-tree --full-tree "$DEFAULT_TEMPLATE_REF" docs/ .github/' "$tmp/lookup.sh"
   grep -qF '} | LC_ALL=C sort -u' "$tmp/lookup.sh"
-  grep -qF '`pull_request_template.txt` files, in any letter case, in the repository root' "$guide"
-  grep -qF 'files directly inside a `PULL_REQUEST_TEMPLATE/` directory, in any letter case' "$guide"
+  assert_concepts "$guide" "GitHub PR Template Analysis" "default templates" "pull_request_template.txt" "any letter case" "repository root" "docs/" ".github/"
+  assert_concepts "$guide" "GitHub PR Template Analysis" "selectable templates" "PULL_REQUEST_TEMPLATE/" "any letter case" "explicit selection"
   if grep -nE "for (path|cdpath|fpath|manpath) in" "$guide"; then false; fi
 
   mkdir -p "$tmp/bin"
@@ -933,21 +926,19 @@ docs/Pull_Request_Template/Feature.MD"
     pin "\${CLAUDE_PLUGIN_ROOT}/scripts/pr-evidence.py" "$create/SKILL.md"
     pin -- "pass \`--evidence-manifest {EVIDENCE_MANIFEST}\`" "$create/SKILL.md"
     pin "before Step 5 can commit anything" "$attachments"
-    pin "Any rejection is a hard blocker before Step 5" "$attachments"
-    pin "an untracked file inside the repository, which Step 5 would otherwise commit" "$attachments"
-    pin "Never put a marker or a manifest path in \`{description}\`" "$attachments"
+    assert_concepts "$attachments" "Stage Supplied Evidence" "reject" "untracked file inside the repository" "Step 5 would otherwise commit" "any rejection|every rejection" "hard blocker before Step 5" "stop"
+    assert_concepts "$attachments" "Evidence Collection" "never put|do not put" "manifest path" "{description}"
     pin "the host is \`github.com\`" "$attachments"
-    pin "Any other failure, such as a network or authentication error, is not retried." "$creation"
-    pin "check that no local evidence path survived" "$creation"
-    pin "never rewrites an existing path" "$creation"
+    assert_concepts "$creation" "8.4 Create PR" "retries once|retried once" "evidence-free body" "any other failure|every other failure" "not retried|never retried" "never retry attachments|do not retry attachments" "may exist"
+    assert_concepts "$creation" "8.4 Create PR" "no local evidence path" "survive" "gh" "only the references it recognizes"
+    assert_concepts "$creation" "Handle PR Creation Failure" "image references cannot work|image references do not work" "new upload URL" "never rewrites|does not rewrite" "strip"
     pin -- "auto --check-owner" "$capture"
-    pin "The diff touches no migration, schema, seed, or ORM configuration" "$capture"
-    pin "extract one frame per second" "$capture"
+    assert_concepts "$capture" "Find the Screen to Capture" "no migration|neither migration" "schema" "seed" "ORM configuration"
+    assert_concepts "$capture" "^5. Capture" "one frame per second" "check every frame|check each frame"
 
     pin "ATTACH_ARGS+=(--attach \"\$ATTACHMENT_VALUE\")" "$creation"
     pin "retrying once without attachments" "$creation"
-    pin "Never retry attachments after a Pull Request may exist" "$creation"
-    pin "matching metadata alone does not prove this invocation created it" "$creation"
+    assert_concepts "$creation" "8.4 Create PR" "non-zero" "only when" "standalone line" "metadata alone does not prove|metadata alone never proves"
     pin "Evidence: {evidence-status}" "$creation"
     pin "Add screenshots or videos if applicable" "$creation"
 
@@ -955,13 +946,13 @@ docs/Pull_Request_Template/Feature.MD"
     pin -- "[--evidence-manifest <path>]" "$generator/SKILL.md"
     pin "\${CLAUDE_PLUGIN_ROOT}/scripts/pr-evidence.py" "$generator/SKILL.md"
     pin "\${CLAUDE_PLUGIN_ROOT}/scripts/dev-server/detect-url.sh" "$generator/SKILL.md"
-    pin "Never switch branches, stash, reset, check out the base commit, or start the base version." "$capture"
-    pin "never run a command the branch adds or edits" "$capture"
-    pin "stop only the process this run started and its children" "$capture"
-    pin "Never plan to blur or crop a secret afterwards" "$capture"
+    assert_concepts "$capture" "^5. Capture" "never switch branches|do not switch branches" "stash" "reset" "base commit" "base version"
+    assert_concepts "$capture" "Find the Screen to Capture" "unchanged at the pinned base commit" "never run a command|do not run a command" "branch adds or edits"
+    assert_concepts "$capture" "Find the Screen to Capture" "stop only the process this run started|only stop the process this run started" "never stop a process by port" "already running"
+    assert_concepts "$capture" "Check Safety Before Capturing" "skip the capture" "credentials" "never plan to blur|do not plan to blur" "discard the capture"
     pin "Look before you register." "$capture"
     pin "| Before | After |" "$capture"
-    pin "keep local paths out of the body" "$capture"
+    assert_concepts "$capture" "Write the Screenshots" "without \`EVIDENCE_MANIFEST\`" "local paths out of the body" "list the staged files"
     pin "PR_EVIDENCE_MANIFEST: <absolute manifest path>" "$capture"
   '
 
@@ -977,11 +968,11 @@ docs/Pull_Request_Template/Feature.MD"
   local browse="$BATS_TEST_DIRNAME/../skills/browse/SKILL.md"
   assert_required_text "$capture" "discover --repo-root"
   assert_required_text "$capture" "--source reuse"
-  assert_required_text "$capture" 'if an after image is staged and its matching before image is missing, go directly to **Before**'
-  assert_required_text "$capture" "independently of local app availability"
-  assert_required_text "$browse" 'write an `evidence.json` file in the same run directory'
+  assert_concepts "$capture" "Reuse Existing Evidence" "after image is staged" "before image is missing" "directly to **Before**"
+  assert_concepts "$capture" "^5. Capture" "before URL" "independently of local app availability|even when no local app is available"
+  assert_concepts "$browse" "Present Results" ".context/browse/" "evidence.json" "same run directory" "omit sensitive values|leave out sensitive values"
   assert_required_text "$capture" 'read the sibling `evidence.json`'
-  assert_required_text "$capture" 'entry whose `file` matches the screenshot basename'
+  assert_concepts "$capture" "Reuse Existing Evidence" "evidence.json" "as data" "whose \`file\` matches" "basename" "before staging"
   assert_required_text "$creation" 'with zero attachments: keep `{evidence-status}`'
 }
 
@@ -992,10 +983,8 @@ docs/Pull_Request_Template/Feature.MD"
     skill="skills/pr:generate-description"
     checklist="$skill/references/verification-checklist.md"
 
-    pin "No claim about tested or supported behavior" "$checklist"
-    pin "reaches past what the Test plan covers. Narrow the claim to what the Test plan covers." "$checklist"
-    pin "keep the claim, say in the body what the Test plan doesn'"'"'t cover, and emit \`UNVERIFIED:\` for the claim in the run output" "$checklist"
-    pin "or a claim about tested or supported behavior that you kept beyond what the Test plan covers" "$skill/SKILL.md"
+    assert_concepts "$checklist" "^Readability" "no claim" "tested or supported behavior" "past what the Test plan covers|beyond what the Test plan covers" "narrow the claim" "keep the claim" "UNVERIFIED:"
+    assert_concepts "$skill/SKILL.md" "Output markers" "**UNVERIFIED**" "tested or supported behavior" "beyond what the Test plan covers|past what the Test plan covers"
     pin "UNVERIFIED: the body says the hook works on Codex — the Test plan covers only Claude Code" "$skill/SKILL.md"
     pin "id: egm-style-persona" "$skill/references/sources.yaml"
     pin "elephant-goldfish-model/6efc127defc561e3a672b3d155b8216255a10e25/agents/style.md" "$skill/references/sources.yaml"
@@ -1010,9 +999,9 @@ docs/Pull_Request_Template/Feature.MD"
 @test "description risk line uses the committed layer and the default branch policy" {
   skill="$BATS_TEST_DIRNAME/../skills/pr:generate-description"
   script="$skill/scripts/risk-line.py"
-  assert_required_text "$skill/assets/section-templates.md" "place it first as a standalone line under this heading, even when it is the only review note"
-  assert_required_text "$skill/SKILL.md" 'the body contains exactly one plain line starting `Risk:`'
-  assert_required_text "$skill/references/verification-checklist.md" 'only when it contains the deterministic `Risk:` line'
+  assert_concepts "$skill/assets/section-templates.md" "^Review notes" "risk helper" "place it first" "standalone line" "only review note"
+  assert_concepts "$skill/SKILL.md" "Readability Pass and Verification" "exactly one" "starting \`Risk:\`" "byte-for-byte" "leave the line out" "never blocks|does not block"
+  assert_concepts "$skill/references/verification-checklist.md" "Summary and sections" "default section" "\`## Review notes\` only when" "\`Risk:\` line"
   init_empty_test_git_repo "$BATS_TEST_TMPDIR/repo" -b main
   cd "$BATS_TEST_TMPDIR/repo"
   mkdir -p .github

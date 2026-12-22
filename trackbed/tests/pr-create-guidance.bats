@@ -132,7 +132,7 @@ file_mode() {
     assert_concepts "$recreate" "^Steps" "STACK_BRANCHES" "same number, order, and exact spelling" "before resetting" "before pushing" "differs" "stop" "stale authorization"
     pin "enumerate every branch in \`STACK_BRANCHES\`" "$recreate"
     assert_concepts "$recreate" "Conductor workspaces" "enumerate every branch|list every branch" "STACK_BRANCHES" "explicit confirmation" "both the reset and that restack|the reset and the restack" "insufficient|not enough"
-    assert_concepts "$recreate" "Conductor workspaces" "before pushing" "unless \`--authorize-history-rewrite\` was passed" "IN_STACK=false" "publication confirmation" "explicit confirmation" "whole-stack push" "does not also authorize|never also authorizes"
+    assert_concepts "$recreate" "Conductor workspaces" "before pushing" "publication confirmation" "STACK_BRANCHES" "explicit confirmation" "whole-stack push" "does not also authorize|never also authorizes"
     pin -- "--base-branch \"\$2\"" "$helper"
     pin "The current branch changed after base resolution; stop before rewriting history." "$helper"
     pin "verify-rewrite-state.sh" "$helper"
@@ -165,6 +165,7 @@ file_mode() {
     assert_concepts "$recreate" "Conductor workspaces" "\`--coarse\` selects" "unconditionally" "skips the granularity question" "replaces automatic granularity" "every other auto-mode behavior|all other auto-mode behavior"
     assert_concepts "$recreate" "Conductor workspaces" "coarse" "stop here" "each grouping becomes one commit|one commit per grouping"
     assert_concepts "$recreate" "Conductor workspaces" "before resetting" "unless \`--authorize-history-rewrite\` was passed" "IN_STACK=false" "confirmation" "BACKUP_REF" "not the backup or validation|never the backup or validation"
+    assert_concepts "$recreate" "Conductor workspaces" "before pushing" "unless \`--authorize-history-rewrite\` was passed" "IN_STACK=false" "publication confirmation"
     pin "[--manual] [--coarse\\|--granular]" ../README.md
 	  '
 
@@ -964,6 +965,7 @@ file_mode() {
     pin "{rollback-origin-oid}" "$state"
     pin "git ls-remote --heads origin \"{rollback-origin-ref}\"" "$state"
     pin "git ls-remote --heads origin \"{rollback-origin-ref}\"" "$abort"
+    assert_concepts "$state" "Mode-Specific Rollback Baseline" "continue only when|only continue when" "no matching ref" "rollback-origin-oid" "blocker" "entry checkout"
     assert_concepts "$state" "Mode-Specific Rollback Baseline" "neither auto mode nor \`--authorize-history-rewrite\`|neither \`--authorize-history-rewrite\` nor auto mode" "bypass" "remote-absence"
     assert_concepts "$abort" "Confirm Rollback" "read-only" "never force-push|do not force-push" "delete" "recreate the remote ref" "automatic rollback"
     pin "Remote state: {unchanged at captured OID/absence | diverged" "$abort"
