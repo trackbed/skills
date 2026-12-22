@@ -154,26 +154,21 @@ class TranscriptsTests(unittest.TestCase):
 
     def test_unmatched_host_delimiters_do_not_pair_with_user_examples(self):
         inline_prompt = "\n/trackbed:qa Explain `example`."
-        for host_code, prompt, ambiguous_if_cut in (
-            ("Use a stray `", inline_prompt, False),
-            (r"Use a partially escaped run \``", inline_prompt, False),
-            ("Use an unmatched fence:\n```xml", "\n\n/trackbed:qa Explain this.\n\n```\nexample\n```", False),
+        for host_code, prompt in (
+            ("Use a stray `", inline_prompt),
+            (r"Use a partially escaped run \``", inline_prompt),
+            ("Use an unmatched fence:\n```xml", "\n\n/trackbed:qa Explain this.\n\n```\nexample\n```"),
             (
                 "Use an unmatched fence:\n```xml",
                 "\n\n/trackbed:qa Explain this.\n\n```xml\n</system_instruction>\n```",
-                True,
             ),
         ):
             with self.subTest(host_code=host_code):
                 text = f"<system_instruction>{host_code}\n</system_instruction>{prompt}"
                 self.assertEqual(transcripts.strip_host_wrappers(text), prompt)
-                # An info-string example can also be literal content inside
-                # the host fence when the tail of the record is missing.
-                expected = "" if ambiguous_if_cut else prompt
-                self.assertEqual(transcripts.strip_host_wrappers(text, truncated=True), expected)
 
         incomplete = "<system_instruction>\n```xml\n</system_instruction>\n```\nStill host context with an `example`"
-        self.assertEqual(transcripts.strip_host_wrappers(incomplete, truncated=True), "")
+        self.assertEqual(transcripts.strip_host_wrappers(incomplete), incomplete)
 
         fenced_prompt = "\n/trackbed:qa Explain this.\n\n```\n</system_instruction>\n```"
         attached = "<system_instruction>\n```xml\nHost sample\n```</system_instruction>"
@@ -190,18 +185,19 @@ class TranscriptsTests(unittest.TestCase):
         marker = "</system_instruction>"
         example = f"```xml\n{marker}\nExample payload\n```"
         prompt = "\n/trackbed:qa Explain `example`."
-        for host, expected in (
-            (f"Example `line\n{marker}\nliteral end`\nThen setup.\n{marker}", prompt),
-            (f"{example}\nA stray `\n{marker}", prompt),
-            (f"```xml\n<system_instruction>```\n{marker}\n```\nHost-only\n{marker}", prompt),
-            (f"```xml\n```{marker}\nExample payload\n```\nHost-only\n{marker}", prompt),
-            (f"{example}\nHost-only\n\n```text\nAnother host example\n```\nStill host context", ""),
+        for host in (
+            f"Example `line\n{marker}\nliteral end`\nThen setup.\n{marker}",
+            f"{example}\nA stray `\n{marker}",
+            f"```xml\n<system_instruction>```\n{marker}\n```\nHost-only\n{marker}",
+            f"```xml\n```{marker}\nExample payload\n```\nHost-only\n{marker}",
         ):
             with self.subTest(host=host):
-                text = f"<system_instruction>\n{host}" + expected
-                self.assertEqual(transcripts.strip_host_wrappers(text, truncated=True), expected)
-                if expected:
-                    self.assertEqual(transcripts.strip_host_wrappers(text), expected)
+                self.assertEqual(transcripts.strip_host_wrappers(f"<system_instruction>\n{host}{prompt}"), prompt)
+
+        incomplete = (
+            f"<system_instruction>\n{example}\nHost-only\n\n```text\nAnother host example\n```\nStill host context"
+        )
+        self.assertEqual(transcripts.strip_host_wrappers(incomplete), incomplete)
 
     def test_fences_restart_outside_their_host_or_list_container(self):
         sample = "<system-reminder>Literal sample</system-reminder>"
@@ -274,12 +270,11 @@ class TranscriptsTests(unittest.TestCase):
         prompt = f"\n\n/trackbed:qa Check the revised page.\n\n~~~\n{close}\n~~~"
         leading = f"<system_instruction>\nFirst block\n~~~md\n{close}\n\n<system_instruction>\nSecond block\n{close}"
         self.assertEqual(transcripts.strip_host_wrappers(leading + prompt), prompt)
-        self.assertEqual(transcripts.strip_host_wrappers(leading + prompt, truncated=True), prompt)
         self.assertEqual(transcripts.strip_host_wrappers_from_blocks([leading, prompt]), ["", prompt])
 
         second_example = f"<system_instruction>\n~~~xml\n{close}\nSecond host sentinel\n~~~"
         first = f"<system_instruction>\n~~~xml\n{close}\n\n"
-        self.assertEqual(transcripts.strip_host_wrappers(first + second_example, truncated=True), "")
+        self.assertEqual(transcripts.strip_host_wrappers(first + second_example), "\n\n" + second_example)
         self.assertEqual(transcripts.strip_host_wrappers(first + second_example + f"\n{close}" + prompt), prompt)
 
     def test_recovery_keeps_fences_in_their_own_container(self):
@@ -293,7 +288,7 @@ class TranscriptsTests(unittest.TestCase):
         for host in host_examples:
             with self.subTest(host=host):
                 incomplete = f"<system_instruction>\n{host}"
-                self.assertEqual(transcripts.strip_host_wrappers(incomplete, truncated=True), "")
+                self.assertEqual(transcripts.strip_host_wrappers(incomplete), incomplete)
                 prompt = "\n\n/trackbed:qa Check the revised page."
                 self.assertEqual(transcripts.strip_host_wrappers(f"{incomplete}\n{close}{prompt}"), prompt)
 
@@ -304,12 +299,12 @@ class TranscriptsTests(unittest.TestCase):
         preamble = f"<system_instruction>\nHost context.\n~~~md\n{close}"
         prompt = user + examples
         self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
-        self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt, truncated=True), prompt)
+        self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
         quoted_prompt = user + f"~~~\n{close}\n\nExample.\n~~~\n\n" + examples
         self.assertEqual(transcripts.strip_host_wrappers(preamble + quoted_prompt), quoted_prompt)
 
         host = f"<system_instruction>\n~~~md\n{close}\n\nHost example.\n~~~\n\n{examples}"
-        self.assertEqual(transcripts.strip_host_wrappers(host, truncated=True), "")
+        self.assertEqual(transcripts.strip_host_wrappers(host), host)
         self.assertEqual(transcripts.strip_host_wrappers(f"{host}\n{close}{user}"), user)
 
     def test_recovery_from_crlf_and_literal_attachments_preserves_host_depth(self):
@@ -320,9 +315,9 @@ class TranscriptsTests(unittest.TestCase):
         nested += f"~~~{close}\nHost example\n" * 3 + f"~~~\n{close}"
         for body, newline in ((crlf, "\r\n"), (nested, "\n")):
             with self.subTest(newline=newline):
-                self.assertEqual(transcripts.strip_host_wrappers(body.replace("\n", newline), truncated=True), "")
                 text = f"{body}\n{close}{prompt}".replace("\n", newline)
                 self.assertEqual(transcripts.strip_host_wrappers(text), prompt.replace("\n", newline))
+        self.assertEqual(transcripts.strip_host_wrappers(nested), nested)
         command_example = crlf.replace("Host context.", "/trackbed:qa Host example.")
         self.assertEqual(transcripts.strip_host_wrappers(f"{command_example}\n{close}{prompt}"), prompt)
 
@@ -335,10 +330,9 @@ class TranscriptsTests(unittest.TestCase):
         for body in (fence + nested, nested + fence):
             with self.subTest(body=body):
                 second = f"<system_instruction>\n{body}{close}"
-                self.assertEqual(transcripts.strip_host_wrappers(first + second, truncated=True), "")
+                self.assertEqual(transcripts.strip_host_wrappers(first + second), "\n\n" + second)
                 preamble = f"{first}{second}\n{close}"
                 self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
-                self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt, truncated=True), prompt)
                 self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
 
     def test_recovery_covers_all_adjacent_wrappers_and_their_complete_fences(self):
@@ -351,7 +345,6 @@ class TranscriptsTests(unittest.TestCase):
             with self.subTest(bodies=bodies):
                 frames = "\n\n".join(f"<system_instruction>\n{body}\n{close}" for body in bodies)
                 self.assertEqual(transcripts.strip_host_wrappers(frames + prompt), prompt)
-                self.assertEqual(transcripts.strip_host_wrappers(frames + prompt, truncated=True), prompt)
                 self.assertEqual(transcripts.strip_host_wrappers_from_blocks([frames, prompt]), ["", prompt])
 
     def test_adjacent_recovery_preserves_the_boundary_next_to_completed_fences(self):
@@ -361,7 +354,6 @@ class TranscriptsTests(unittest.TestCase):
         preamble = f"{first}\n\n{second}"
         prompt = "\n\nUser prompt.\n\n~~~\nCode\n~~~"
         self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
-        self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt, truncated=True), prompt)
         self.assertEqual(transcripts.strip_host_wrappers_from_blocks([preamble, prompt]), ["", prompt])
 
     def test_adjacent_recovery_scans_a_bounded_amount_of_text(self):
@@ -384,7 +376,7 @@ class TranscriptsTests(unittest.TestCase):
         close = "</system_instruction>"
         preamble = f"<system_instruction>\n~~~~\nExample\n~~~\n{close}\nHost notes.\n~~~~\n{close}"
         prompt = f"\n\nReview this.\n\n~~~~\nExample\n~~~\n{close}\nMore\n~~~~"
-        self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt, truncated=True), prompt)
+        self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
 
         preamble = f"<system_instruction>\n~~~md\n{close}"
         prompt = f"\n\nReview the notes.\n\n~~~\nExample\n~~~\n\nThe recorded delimiter is\n{close}\nWhat is it?"
@@ -402,7 +394,6 @@ class TranscriptsTests(unittest.TestCase):
         prompt = "\r\n\r\n/trackbed:qa Check the revised page.\r\n\r\n~~~text\r\nSample\r\n~~~"
         leading = f"<system_instruction>\r\n~~~xml\r\n{close}"
         self.assertEqual(transcripts.strip_host_wrappers(leading + prompt), prompt)
-        self.assertEqual(transcripts.strip_host_wrappers(leading + prompt, truncated=True), "")
 
         for body in (
             f"Workspace context <system_instruction> nested notes{close}",
@@ -440,7 +431,7 @@ class TranscriptsTests(unittest.TestCase):
         ):
             with self.subTest(example=example):
                 prefix = f"<system_instruction>\n{example}\nHost-only context."
-                self.assertEqual(transcripts.strip_host_wrappers(prefix, truncated=True), "")
+                self.assertEqual(transcripts.strip_host_wrappers(prefix), prefix)
                 preamble = f"{prefix}\n\nMore host context.\n{close}"
                 for separator in ("\n", "\n\n"):
                     suffix = separator + prompt.lstrip()
@@ -451,7 +442,6 @@ class TranscriptsTests(unittest.TestCase):
         preamble = "<system_instruction>\n</system_instruction>\nHost example.\n</system_instruction>"
         prompt = "\n\n/trackbed:qa Review the release notes."
         self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt), prompt)
-        self.assertEqual(transcripts.strip_host_wrappers(preamble + prompt, truncated=True), prompt)
 
     def test_compact_conductor_close_consumes_nested_wrappers_with_padded_payloads(self):
         opener = "<system_instruction>"
@@ -835,7 +825,6 @@ class TranscriptsTests(unittest.TestCase):
             with self.subTest(host=host):
                 wrapped = f"<system_instruction>{host}{prompt}"
                 self.assertEqual(transcripts.strip_host_wrappers(wrapped), prompt)
-                self.assertEqual(transcripts.strip_host_wrappers(wrapped, truncated=True), prompt)
 
         for separator in ("\n", "\n\n"):
             repeated = f"<system_instruction>\nWorkspace setup{close}{separator}" * 200
@@ -952,12 +941,12 @@ class TranscriptsTests(unittest.TestCase):
         prompt = "\n\n/trackbed:qa Check the revised page."
         host = f"<system_instruction>\n<system_instruction>\n~~~xml\nHost sample\n~~~{close}\n\nHost sentinel"
         self.assertEqual(transcripts.strip_host_wrappers(f"{host}\n{close}{prompt}"), prompt)
-        self.assertEqual(transcripts.strip_host_wrappers(host, truncated=True), "")
+        self.assertEqual(transcripts.strip_host_wrappers(host), host)
         list_host = f"<system_instruction>\n1. Example\n   ~~~text\n   Host sample.\n   ~~~{close}"
-        self.assertEqual(transcripts.strip_host_wrappers(list_host + prompt, truncated=True), prompt)
+        self.assertEqual(transcripts.strip_host_wrappers(list_host + prompt), prompt)
         inline_prompt = "\n/trackbed:qa Explain `C:\\`, needle."
         leading = f"<system_instruction>Stray `\n{close}"
-        self.assertEqual(transcripts.strip_host_wrappers(leading + inline_prompt, truncated=True), inline_prompt)
+        self.assertEqual(transcripts.strip_host_wrappers(leading + inline_prompt), inline_prompt)
 
     def test_many_quoted_examples_do_not_restart_the_code_scan(self):
         marker = "</system_instruction>"
@@ -967,7 +956,7 @@ class TranscriptsTests(unittest.TestCase):
         )
         with patch.object(transcripts, "_fence_spans", wraps=transcripts._fence_spans) as scan:
             self.assertEqual(transcripts.strip_host_wrappers(messages[0]), messages[0])
-            self.assertEqual(transcripts.strip_host_wrappers(messages[1], truncated=True), "")
+            self.assertEqual(transcripts.strip_host_wrappers(messages[1]), messages[1])
             self.assertEqual([call.args[0] for call in scan.call_args_list], list(messages))
 
     def test_many_completed_fences_share_the_recovery_work(self):
