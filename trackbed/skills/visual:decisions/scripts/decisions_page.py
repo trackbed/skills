@@ -304,8 +304,8 @@ def render_dialogs() -> str:
         '<div class="td-dialog-body"><p data-import-description></p>'
         '<fieldset class="td-fieldset"><legend>What should happen to choices you already have here?</legend>'
         '<div class="td-other"><input type="radio" id="td-import-keep" name="td-import-mode" value="keep" checked>'
-        '<label for="td-import-keep">Keep mine<span>Import only into items where you have recorded '
-        "nothing.</span></label></div>"
+        '<label for="td-import-keep">'
+        "Keep mine<span>Import only into items where you have recorded nothing.</span></label></div>"
         '<div class="td-other"><input type="radio" id="td-import-replace" name="td-import-mode" value="replace">'
         '<label for="td-import-replace">Replace mine<span>Use the imported choice and notes wherever the file '
         "has one.</span></label></div>"
