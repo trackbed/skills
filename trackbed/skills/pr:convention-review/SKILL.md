@@ -296,4 +296,4 @@ Before posting the report, self-check:
 
 If any answer is no, fix the report before posting.
 
-Leave `$REVIEW_SCOPE_DIR` in the temporary directory when the review ends, whether it succeeded or failed; the system reclaims it. Do not delete it with `rm -rf`: the plugin's `block-rm-rf` hook refuses the command, and a scope-capture block that contains it fails as a whole.
+Leave `$REVIEW_SCOPE_DIR` in the temporary directory when the review ends, whether it succeeded or failed; the system reclaims it. Do not delete it with `rm -rf`: the plugin's `block-rm-rf` hook refuses to delete a directory that an earlier command created, and a scope-capture block that contains it fails as a whole.

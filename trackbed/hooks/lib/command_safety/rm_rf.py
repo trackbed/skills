@@ -33,6 +33,27 @@ SHRED_REASON = "shred is blocked. Use `trash` instead for recoverable deletion."
 UNLINK_REASON = "unlink is blocked. Use `trash` instead for recoverable deletion."
 MAX_ANALYSIS_DEPTH = 5
 
+# The one deletion that is allowed: a command that starts by creating a temporary
+# directory may end by deleting it. See hooks.md#allowed-commands for the rule.
+# The name must read as temporary, because shells define variables such as RANDOM
+# and PWD whose value changes after the assignment.
+_CREATES_TEMP_DIR = re.compile(
+    r"""\s*(?P<name>d|dir|(?=\w*(?:tmp|temp|scratch|work))[a-z]\w*)="""
+    r"""(?P<quote>"?)\$\(mktemp\ -d(?:\ -t\ [\w.-]+|\ /tmp/[\w.-]+|\ "\$\{TMPDIR:-/tmp\}/[\w.-]+")?\)(?P=quote)"""
+    r"""[ \t]*(?:&&|;|\n)""",
+    re.ASCII | re.IGNORECASE,
+)
+_DELETES_TEMP_DIR = r"""(?:&&|;|\n)[ \t]*rm -(?:rf|fr) "\$(?:%(name)s|\{%(name)s\})"\s*\Z"""
+# These could change the variable without naming it, or put existing data in the directory.
+_UNSAFE_BEFORE_TEMP_DELETION = re.compile(
+    r"""\b(?:eval|source|g?mv|move|rename|replace)\b|mount|sshfs|remove-source|remove-files"""
+    r"""|(?<![^\s'"\\;&|(){}`])\.(?=['"\s])"""
+    # An assignment whose variable name comes from an expansion.
+    r"""|\b(?:read|mapfile|readarray|declare|typeset|local|export|readonly|getopts|let|printf(?:\s|\\\n)+-v)\b"""
+    r"""(?:\\\n|[^;&|\n])*[$`]|\$\{[!(]|\(\(""",
+    re.IGNORECASE,
+)
+
 
 def _has_rf_flags(args: list[str]) -> bool:
     has_recursive = False
@@ -266,9 +287,48 @@ def _detect_rm_rf_command(command: str, depth: int = 0) -> Optional[str]:
     return None
 
 
+def _heredocs_are_closed(text: str) -> bool:
+    """Tell whether text after `text` is shell input. Refuses anything that only might be a closed heredoc."""
+    lines = text.split("\n")
+    for index, line in enumerate(lines):
+        operators = line.count("<<")
+        if not operators:
+            continue
+        opened = re.search(r"(?<!<)<<(-?)[ \t]*(['\"]?)(\w+)\2(?!\w)", line)
+        if operators > 1 or opened is None:
+            return False
+        strip_tabs = opened.group(1) == "-"
+        if not any((later.lstrip("\t") if strip_tabs else later) == opened.group(3) for later in lines[index + 1 :]):
+            return False
+    return True
+
+
+def _without_own_temp_deletion(command: str) -> str:
+    """Drop a final deletion of the temporary directory that the command's first statement created.
+
+    Returns the command unchanged when any part of the allowed shape is missing.
+    """
+    created = _CREATES_TEMP_DIR.match(command)
+    if created is None:
+        return command
+    name = created.group("name")
+    # The separator after the assignment, at most two characters, can also be the one before the deletion.
+    deleted = re.compile(_DELETES_TEMP_DIR % {"name": name}).search(command, created.end() - 2)
+    if deleted is None:
+        return command
+    body = command[created.end() : deleted.start()]
+    # Any mention other than a plain expansion could assign the variable again.
+    remainder = re.sub(rf"\$(?:{name}(?!\w)|\{{{name}\}})", " ", body)
+    if re.search(rf"(?<!\w){name}(?!\w)", remainder) or _UNSAFE_BEFORE_TEMP_DELETION.search(body):
+        return command
+    if not _heredocs_are_closed(body):
+        return command
+    return command[: deleted.start()]
+
+
 def deletion_reason(command: str) -> str | None:
     """Return a blocking reason, or None if the command passes inspection."""
     try:
-        return _detect_rm_rf_command(command)
+        return _detect_rm_rf_command(_without_own_temp_deletion(command))
     except (RecursionError, ValueError):
         return PARSE_ERROR_REASON

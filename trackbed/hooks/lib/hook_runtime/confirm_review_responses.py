@@ -13,11 +13,15 @@ from .safety import BlockCommand, launcher_bash
 if TYPE_CHECKING:
     from typing import BinaryIO
 
+    from .commit_selection import UninspectableCommit
+
 DECODE_REASON = "Unable to safely decode git commit context. Refusing possible commit of a review artifact."
 SCHEMA_REASON = f"{DECODE_REASON} Parser output does not match the commit-context field contract."
 NUL_REASON = f"{DECODE_REASON} A commit-context value carries a NUL byte, which no git argument can hold."
 PATTERN_REASON = "Unable to inspect protected review artifact patterns. Refusing possible commit of a review artifact."
 WORKSPACE_REASON = f"{DECODE_REASON} Unable to create a private workspace for commit inspection."
+
+RETRY_ADVICE = "Run git add as its own command first, then git commit, so the hook can read the staged files."
 
 
 def validate_string(value: object) -> None:
@@ -82,7 +86,25 @@ def protected_paths(root: str, list_path: str, paths: BinaryIO) -> bytes:
     return result.stdout
 
 
-def check(command: str, parse_reason: str) -> None:
+def allow_without_reports(command: str, cwd: str, root: str, list_path: str, refusal: UninspectableCommit) -> None:
+    """Raise `refusal` unless no protected report can be part of a commit this command makes."""
+    from tempfile import TemporaryFile
+
+    from .report_absence import candidate_paths
+
+    candidates = candidate_paths(command, cwd, root, list_path)
+    if candidates is not None:
+        with TemporaryFile() as paths:
+            paths.write(candidates)
+            paths.seek(0)
+            if not protected_paths(root, list_path, paths):
+                return
+    if "git add" in command:
+        raise BlockCommand(f"{refusal} {RETRY_ADVICE}") from refusal
+    raise refusal
+
+
+def check(command: str, parse_reason: str, cwd: str = "") -> None:
     """Raise BlockCommand when a commit would include a protected report or cannot be inspected."""
     contexts = validate_contexts(commit_contexts(command, parse_reason))
     if not contexts:
@@ -91,7 +113,7 @@ def check(command: str, parse_reason: str) -> None:
     from pathlib import Path
     from tempfile import TemporaryDirectory
 
-    from .commit_selection import CommitInspection, selection_error
+    from .commit_selection import CommitInspection, UninspectableCommit, selection_error
 
     root = plugin_root()
     list_path = os.environ.get("CONFIRM_REVIEW_ARTIFACT_LIST_FILE") or root + "/hooks/confirm-review-artifacts.txt"
@@ -113,6 +135,9 @@ def check(command: str, parse_reason: str) -> None:
                     return
                 paths.seek(0)
                 blocked = protected_paths(root, list_path, paths)
+    except UninspectableCommit as refusal:
+        allow_without_reports(command, cwd, root, list_path, refusal)
+        return
     except OSError as error:
         raise BlockCommand(WORKSPACE_REASON) from error
 
