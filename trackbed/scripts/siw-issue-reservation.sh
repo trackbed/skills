@@ -141,7 +141,11 @@
 #   read_publication_baseline       publication_baseline_owner,
 #                                   publication_baseline_state_hash, and
 #                                   baseline_state_temp (the manifest path)
+#   read_receipt_record             receipt_value
 #   read_publication_receipt_owner  publication_receipt_owner
+#   read_publication_receipt        receipt_state_hash, receipt_overview_hash,
+#                                   receipt_log_hash, receipt_issue_count, and
+#                                   verified_receipt_issue_ids
 #   locate_issue_file               issue_file (empty when none exists)
 #   scan_reservation_claims         reservation_high, reservation_request_mappings
 #   find_request_reservation        reserved_issue_id

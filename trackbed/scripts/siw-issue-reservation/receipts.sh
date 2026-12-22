@@ -15,6 +15,13 @@ clear_stale_publication_receipt() {
   unlink "$receipt_file" || fail "could not remove stale publication receipt: $receipt_file"
 }
 
+# Read the next "<name> <value>" record from descriptor 3 into receipt_value.
+read_receipt_record() {
+  IFS=' ' read -r receipt_record receipt_value receipt_extra <&3 || true
+  [ "$receipt_record" = "$1" ] && [ -n "$receipt_value" ] && [ -z "$receipt_extra" ] \
+    || fail "publication receipt has an invalid $1 record"
+}
+
 read_publication_receipt_owner() {
   receipt_file=$1
   [ -f "$receipt_file" ] && [ ! -L "$receipt_file" ] \
@@ -22,18 +29,11 @@ read_publication_receipt_owner() {
   if ! exec 3< "$receipt_file"; then
     fail "could not read publication receipt: $receipt_file"
   fi
-  receipt_record=
-  receipt_value=
-  receipt_extra=
-  IFS=' ' read -r receipt_record receipt_value receipt_extra <&3 || true
-  [ "$receipt_record" = version ] \
-    && { [ "$receipt_value" = 1 ] || [ "$receipt_value" = 2 ]; } \
-    && [ -z "$receipt_extra" ] \
+  read_receipt_record version
+  [ "$receipt_value" = 1 ] || [ "$receipt_value" = 2 ] \
     || fail "publication receipt has an invalid version record"
-  IFS=' ' read -r receipt_record receipt_value receipt_extra <&3 || true
+  read_receipt_record owner
   exec 3<&-
-  [ "$receipt_record" = owner ] && [ -n "$receipt_value" ] && [ -z "$receipt_extra" ] \
-    || fail "publication receipt has an invalid owner record"
   validate_owner "$receipt_value"
   publication_receipt_owner=$receipt_value
 }
@@ -292,53 +292,27 @@ require_changed_ids_in_receipt() {
   done < "$changed_ids_temp"
 }
 
-# All state inputs are required arguments, including an empty baseline hash for a
-# legacy claim. Never fall back to values left by a previous calculation.
-verify_publication_receipt_against_state() {
-  [ "$#" -eq 8 ] || fail "publication receipt verification requires explicit current state"
-  siw_dir=$1
-  owner=$2
-  requested_receipt_issue_ids=$3
-  receipt_current_state_hash=$4
-  receipt_current_overview_hash=$5
-  receipt_current_log_hash=$6
-  receipt_current_manifest=$7
-  receipt_baseline_hash=$8
-  validate_hash "$receipt_current_state_hash" "current publication state hash"
-  validate_hash "$receipt_current_overview_hash" "current publication overview hash"
-  validate_hash "$receipt_current_log_hash" "current publication log hash"
-  [ -f "$receipt_current_manifest" ] && [ ! -L "$receipt_current_manifest" ] \
-    || fail "current publication state manifest is required"
-  if [ -n "$receipt_baseline_hash" ]; then
-    validate_hash "$receipt_baseline_hash" "publication baseline hash"
-  fi
-  receipt_file="$siw_dir/.issue-publication.receipt"
+# Parse a complete receipt and require it to belong to this owner.
+read_publication_receipt() {
+  receipt_file="$1/.issue-publication.receipt"
+  expected_owner=$2
   [ -f "$receipt_file" ] && [ ! -L "$receipt_file" ] \
     || fail "publication receipt is required before ownership can be released"
   if ! exec 3< "$receipt_file"; then
     fail "could not read publication receipt: $receipt_file"
   fi
-  IFS=' ' read -r receipt_record receipt_value receipt_extra <&3 || true
-  [ "$receipt_record" = version ] && [ "$receipt_value" = 2 ] && [ -z "$receipt_extra" ] \
-    || fail "publication receipt has an invalid version record"
-  IFS=' ' read -r receipt_record receipt_value receipt_extra <&3 || true
-  [ "$receipt_record" = owner ] && [ -n "$receipt_value" ] && [ -z "$receipt_extra" ] \
-    || fail "publication receipt has an invalid owner record"
+  read_receipt_record version
+  [ "$receipt_value" = 2 ] || fail "publication receipt has an invalid version record"
+  read_receipt_record owner
   validate_owner "$receipt_value"
-  [ "$receipt_value" = "$owner" ] || fail "publication receipt belongs to a different owner"
-  IFS=' ' read -r receipt_record receipt_value receipt_extra <&3 || true
-  [ "$receipt_record" = state ] && [ -z "$receipt_extra" ] \
-    || fail "publication receipt has an invalid state record"
+  [ "$receipt_value" = "$expected_owner" ] || fail "publication receipt belongs to a different owner"
+  read_receipt_record state
   validate_hash "$receipt_value" "publication receipt state hash"
   receipt_state_hash=$receipt_value
-  IFS=' ' read -r receipt_record receipt_value receipt_extra <&3 || true
-  [ "$receipt_record" = overview ] && [ -z "$receipt_extra" ] \
-    || fail "publication receipt has an invalid overview record"
+  read_receipt_record overview
   validate_hash "$receipt_value" "publication receipt overview hash"
   receipt_overview_hash=$receipt_value
-  IFS=' ' read -r receipt_record receipt_value receipt_extra <&3 || true
-  [ "$receipt_record" = log ] && [ -z "$receipt_extra" ] \
-    || fail "publication receipt has an invalid log record"
+  read_receipt_record log
   validate_hash "$receipt_value" "publication receipt log hash"
   receipt_log_hash=$receipt_value
 
@@ -361,6 +335,29 @@ verify_publication_receipt_against_state() {
     receipt_issue_count=$((receipt_issue_count + 1))
   done
   exec 3<&-
+}
+
+# All state inputs are required arguments, including an empty baseline hash for a
+# legacy claim. Never fall back to values left by a previous calculation.
+verify_publication_receipt_against_state() {
+  [ "$#" -eq 8 ] || fail "publication receipt verification requires explicit current state"
+  siw_dir=$1
+  owner=$2
+  requested_receipt_issue_ids=$3
+  receipt_current_state_hash=$4
+  receipt_current_overview_hash=$5
+  receipt_current_log_hash=$6
+  receipt_current_manifest=$7
+  receipt_baseline_hash=$8
+  validate_hash "$receipt_current_state_hash" "current publication state hash"
+  validate_hash "$receipt_current_overview_hash" "current publication overview hash"
+  validate_hash "$receipt_current_log_hash" "current publication log hash"
+  [ -f "$receipt_current_manifest" ] && [ ! -L "$receipt_current_manifest" ] \
+    || fail "current publication state manifest is required"
+  if [ -n "$receipt_baseline_hash" ]; then
+    validate_hash "$receipt_baseline_hash" "publication baseline hash"
+  fi
+  read_publication_receipt "$siw_dir" "$owner"
 
   [ "$receipt_current_overview_hash" = "$receipt_overview_hash" ] \
     || fail "publication receipt does not match the current overview"
