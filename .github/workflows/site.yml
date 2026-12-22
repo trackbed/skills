@@ -1,9 +1,8 @@
 name: Docs Site
 
-# No path filter: the build fails when a file that a README section or guide
-# links to is moved or deleted, so any Pull Request can break it.
+# Called by tests.yml, whose required "Run hook tests" check depends on it.
 on:
-  pull_request:
+  workflow_call:
 
 permissions:
   contents: read
