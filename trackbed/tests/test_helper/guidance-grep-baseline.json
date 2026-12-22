@@ -42,7 +42,7 @@
   "product-review-visual-mode-guidance.bats": 9,
   "qa-intake-guidance.bats": 15,
   "recreate-commits-guidance.bats": 34,
-  "refactor-pass-guidance.bats": 73,
+  "refactor-pass-guidance.bats": 13,
   "review-closeout-loop-guidance.bats": 14,
   "review-convergence-cost-guidance.bats": 2,
   "review-diff-comments-guidance.bats": 6,

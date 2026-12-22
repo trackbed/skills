@@ -56,7 +56,7 @@
   "qa-intake-guidance.bats": 12,
   "rebuild-assessment-guidance.bats": 76,
   "recreate-commits-guidance.bats": 31,
-  "refactor-pass-guidance.bats": 63,
+  "refactor-pass-guidance.bats": 1,
   "research-and-glossary-guidance.bats": 7,
   "review-closeout-loop-guidance.bats": 8,
   "review-diff-comments-guidance.bats": 5,
