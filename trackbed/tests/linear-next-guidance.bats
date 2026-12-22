@@ -65,20 +65,21 @@ load 'test_helper/common'
     cd "'"$BATS_TEST_DIRNAME"'/.."
     skill="skills/linear:next/SKILL.md"
     rubric="skills/linear:next/references/scoring-rubric.md"
+    contract="shared/linear/references/agent-readiness.md"
 
     test -f "$rubric"
     pin "\`--agent-ready\`: return only issues" "$skill"
     pin "Never classify an issue as agent-ready from title keywords alone." "$skill"
     pin "Ordinary \`ready\` means work can begin; \`agent-ready\` is stricter" "$skill"
     pin "If no issue passes, say so; do not weaken the filter." "$skill"
-    pin "| Problem is stated |" "$rubric"
-    pin "| Outcome is observable |" "$rubric"
-    pin "| Acceptance criteria are verifiable by running something |" "$rubric"
-    pin "| Scope is bounded |" "$rubric"
-    pin "| Decisions are made |" "$rubric"
-    pin "| Inputs are reachable |" "$rubric"
-    pin "| Dependencies are clear |" "$rubric"
-    pin "| Done is detectable |" "$rubric"
+    pin "| Problem is stated |" "$contract"
+    pin "| Outcome is observable |" "$contract"
+    pin "| Acceptance criteria are verifiable by running something |" "$contract"
+    pin "| Scope is bounded |" "$contract"
+    pin "| Decisions are made |" "$contract"
+    pin "| Inputs are reachable |" "$contract"
+    pin "| Dependencies are clear |" "$contract"
+    pin "| Done is detectable |" "$contract"
     pin "every applicable checklist item has concrete evidence" "$skill"
     pin "If required evidence is still unavailable, classify the issue as `needs-refinement`" "$skill"
     pin "these classes are a hard eligibility gate rather than a score adjustment" "$rubric"
@@ -279,31 +280,19 @@ load 'test_helper/common'
 }
 
 @test "Linear workflows share one autonomous readiness contract" {
-  run python3 - "$BATS_TEST_DIRNAME/../scripts/synced-contracts.yaml" "$BATS_TEST_DIRNAME/../.." << 'PY'
-import json
-import pathlib
-import re
-import sys
+  cd "$BATS_TEST_DIRNAME/.."
+  local contract="shared/linear/references/agent-readiness.md"
+  local header="| Item | Test |"
+  local skill copies
 
-registry_path, repo_root = map(pathlib.Path, sys.argv[1:])
-registry = json.loads(registry_path.read_text())
-contract = next(
-    item for item in registry["text_contracts"]
-    if item["name"] == "linear-agent-readiness-rubric"
-)
-assert len(contract["paths"]) == 2
-blocks = []
-for relative_path in contract["paths"]:
-    text = (repo_root / relative_path).read_text()
-    match = re.search(contract["extract_regex"], text)
-    assert match is not None, relative_path
-    blocks.append(match.group(1))
-assert blocks[0] == blocks[1]
-PY
-
-  [ "$status" -eq 0 ] || {
-    echo "$output"
-    false
+  assert_required_text "$contract" "$header"
+  for skill in linear:next linear:backlog-refine; do
+    assert_required_text "skills/$skill/SKILL.md" "\${CLAUDE_PLUGIN_ROOT}/$contract"
+  done
+  copies=$(grep -rlF "$header" skills || true)
+  [ -z "$copies" ] || {
+    echo "agent-readiness contract copied into: $copies"
+    return 1
   }
 }
 
