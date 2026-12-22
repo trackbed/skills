@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -141,5 +148,32 @@ test("writes one Markdown file per page and the generated site data", (t) => {
       JSON.parse(readFileSync(path.join(generatedDir, "site.json"), "utf8")),
     ),
     ["sidebar", "codexSkills"],
+  );
+});
+
+test("leaves unchanged files alone, so the dev server reloads only what changed", (t) => {
+  const out = mkdtempSync(path.join(tmpdir(), "trackbed-site-"));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const paths = {
+    contentDir: path.join(out, "docs"),
+    generatedDir: path.join(out, "generated"),
+  };
+  const [first, second] = site.pages;
+  const files = [
+    path.join(paths.contentDir, `${first.slug}.md`),
+    path.join(paths.contentDir, `${second.slug}.md`),
+    path.join(paths.generatedDir, "site.json"),
+  ];
+
+  writeSite(site, paths);
+  for (const file of files) utimesSync(file, 0, 0);
+  writeSite(
+    { ...site, pages: [{ ...first, body: "Edited." }, ...site.pages.slice(1)] },
+    paths,
+  );
+
+  assert.deepEqual(
+    files.map((file) => statSync(file).mtimeMs === 0),
+    [false, true, true],
   );
 });

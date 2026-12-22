@@ -4,6 +4,7 @@ import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 import starlightLinksValidator from "starlight-links-validator";
 import { REPO_URL } from "./scripts/lib/config.mjs";
+import { syncOnSourceChange } from "./scripts/lib/watch-sources.mjs";
 import { hostCommandLanguage } from "./src/host-command-language.mjs";
 
 /** @returns {{ sidebar: import("@astrojs/starlight/types").StarlightUserConfig["sidebar"] }} */
@@ -48,6 +49,7 @@ export default defineConfig({
   // Typographic replacement would turn the `--flag` in a skill description into an en dash.
   markdown: { smartypants: false },
   integrations: [
+    syncOnSourceChange(),
     starlight({
       title: "trackbed",
       description:

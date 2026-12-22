@@ -110,11 +110,15 @@ Run these from `site/`. They need the Node.js version in `package.json`.
 npm ci
 npm run typecheck # every script, test, and configuration file
 npm test         # content sync and link routing tests
-npm run dev      # sync, then serve with live reload
+npm run dev      # sync, then serve and reload on source changes
 npm run build    # sync, build to dist/, and validate links
 ```
 
-The sync runs when `npm run dev` starts, so restart it to pick up a change to the README, a guide, or a component.
+While `npm run dev` runs, saving the README, a guide, a component, or a file in `scripts/lib/` runs the sync again and reloads the page. A change to the sidebar, such as a new skill, also restarts the server in place, which takes a few seconds. If the sync fails, the error is printed and the site keeps serving the last good version until you save a fix. `npm run build` stops on the same errors.
+
+Skill and agent names, descriptions, and arguments come from the generated component catalog and frontmatter manifest, so [regenerate those](../AGENTS.md#documentation-and-verification) after changing frontmatter.
+
+"Edit page" on a skill's page opens its usage guide, or its `SKILL.md` if it has no guide.
 
 ## Deploying on Vercel
 
