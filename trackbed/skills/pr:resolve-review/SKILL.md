@@ -1,6 +1,6 @@
 ---
 name: pr:resolve-review
-description: "Implement fixes for code-review or Conductor diff-comment findings as commits. Use when asked, or as the --implement-only engine of trackbed:pr:github-review-reply or review-convergence remediation."
+description: "Fix the findings of a code review and commit the fixes. Use whenever the user asks to fix, resolve, or address review findings, whoever wrote them: a trackbed report, Conductor's Review button or diff comments, a review earlier in this chat, pasted findings, or GitHub review comments. Also the --implement-only engine of trackbed:pr:github-review-reply and review-convergence remediation. Not for replying to reviewers (trackbed:pr:github-review-reply)."
 argument-hint: "[--team] [--implement-only] [--granular] [--severity ...] [--source local|online|conductor] [review|url|instructions]"
 disable-model-invocation: false
 user-invocable: true
@@ -15,6 +15,7 @@ user-invocable: true
 - Invoke automatically only when the user clearly asked in this session to resolve review findings, or when an active parent explicitly delegates remediation under the recorded hand-off repair exception:
   - `trackbed:pr:github-review-reply` Step 5 passes exactly `--implement-only` plus its caller-scoped structured findings payload (a stable `source_id`, location when present, and comment body per item), only after its user enabled implementation and only for items it classified `needs-code-change`, never a PR URL as the review source.
   - `trackbed:pr:review-convergence` batch remediation passes exactly `--implement-only` plus a caller-scoped payload of the batch's accepted code-changing findings, at most once per batch while the worktree is clean, and never in validation-only mode.
+- The findings need no trackbed report. When the user means findings that are only in this conversation, such as a Conductor Review button result or another agent's review, pass those findings, unchanged and complete, as the review payload. When they are Conductor diff comments, pass `--source conductor`, except comments that begin with a `[trackbed:pr:…]` marker: that source skips them, so resolve those from the local report of the skill the marker names. Automatic discovery reads local reports first, so an empty invocation could resolve an older report instead. Pass no payload when the findings are in a local report.
 - Do not infer authorization from the presence of a review report, Conductor diff comment, or GitHub thread.
 - Delegating parents never add `--team`, `--granular`, `--source`, `--severity`, or a URL review source, and never delegate without findings. A direct user request keeps every flag and discovery mode unchanged.
 - No other parent workflow is authorized by this model-invocation exception. Model invocation changes routing only: keep the scope-creep, validity, action-class, dependency, checkpoint, and validation gates. Under a parent delegation, never commit, post to GitHub, resolve threads, draft replies, or push; the delegating parent keeps reply, resolution, disposition, and commit ownership.

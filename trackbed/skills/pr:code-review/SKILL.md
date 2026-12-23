@@ -1,7 +1,7 @@
 ---
 name: pr:code-review
 description: "Review branch changes for tests, errors, types, module architecture, security, performance, slop, lean deletion, refactor fit, and simplification. In Conductor Cloud the security aspect checks documented requirements only. Outputs REVIEW_OVERVIEW.md with actionable findings, or replies inline with --inline. --team cross-validates; --loop applies fixes and verifies convergence. Not for UX, visual, or accessibility; use trackbed:pr:product-review."
-argument-hint: "[--subagent-model <model>] [aspects] [--emphasize <dim>...] [--base <branch>] [--previous-review <path>] [--no-cleanup] [--parallel] [parallel] [--team] [--inline] [--visual] [--loop] [--no-diff-comments]"
+argument-hint: "[--subagent-model <model>] [aspects] [--emphasize <dim>...] [--base <branch>] [--previous-review <path>] [--depth balanced|full] [--no-cleanup] [--parallel] [parallel] [--team] [--inline] [--visual] [--loop] [--no-diff-comments]"
 disable-model-invocation: false
 user-invocable: true
 ---
@@ -14,7 +14,7 @@ Run a comprehensive pull request review using multiple specialized agents, each 
 
 Before selecting a workflow, read and apply `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/model-selection.md`. Read only through `Preserve the Override`, stopping before `Non-Review Subagent Roles`. It parses and removes `--subagent-model <model>` before aspect parsing or Team Mode routing. Preserve the original invocation's flag boundaries for `--emphasize`; removing the model pair must not merge later positional aspects into an emphasis span. Its model selection applies to every review subagent in standard, parallel, Team Mode, and loop verification passes.
 
-Before selecting any workflow, read `references/execution-contract.md` in full. Its execution ledger and fail-closed completion gate apply to every mode and rerun. Its `Resume an interrupted run` section applies `${CLAUDE_PLUGIN_ROOT}/shared/agents/references/resumable-fanout.md` to that ledger. Read `references/resume-run.md` only for an eligible match. Never replace specialized agents with a parent-only review, silently narrow the scope, cancel reviewers because enough findings exist, or skip stages on zero findings beyond the recorded `skipped` relevance and slop meta-review stages the contract allows. Partial results are `INCOMPLETE`, never a completed or clean review.
+Before selecting any workflow, read `references/execution-contract.md` in full. Its execution ledger and fail-closed completion gate apply to every mode and rerun. Its `Resume an interrupted run` section applies `${CLAUDE_PLUGIN_ROOT}/shared/agents/references/resumable-fanout.md` to that ledger. Read `references/resume-run.md` only for an eligible match. Never replace specialized agents with a parent-only review, silently narrow the scope, cancel reviewers because enough findings exist, or skip stages on zero findings beyond the recorded `skipped` relevance and slop meta-review stages the contract allows. Only the review level the helper records may leave out an applicable reviewer; never leave one out because the change looks small to you. Partial results are `INCOMPLETE`, never a completed or clean review.
 
 Before selecting a workflow, if `$ARGUMENTS` contains `--loop`, set `LOOP_MODE=true` and remove that flag. Otherwise set `LOOP_MODE=false`. `--loop` edits files, so honor it only when the user typed it or asked in this session for review findings to be fixed; when a caller adds it on its own initiative, set `LOOP_MODE=false` instead and say the closeout loop was skipped for lack of a user request. Use the remaining arguments as the normalized review arguments throughout this run and for any review rerun.
 
@@ -36,13 +36,14 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    - If `--inline` flag → set `INLINE_MODE=true` and remove it from the aspect list
    - If `--visual` flag → set `VISUAL_REPORT=true` and remove it from the aspect list; otherwise set `VISUAL_REPORT=false`. Reject `--visual` together with `--inline`: the visual report mirrors `REVIEW_OVERVIEW.md`, which inline mode does not write.
    - If `--no-cleanup` flag → set `NO_CLEANUP=true` and remove it from the aspect list; otherwise set `NO_CLEANUP=false`. Save this boolean as `noCleanup` in the execution plan while retaining `["all"]` for default scope. It drops the advisory cleanup dimensions `lean`, `refactor`, and `simplify` from the default `all` set so a follow-up pass over a small fix pays only for correctness reviewers. Reject it when an explicit aspect list or `--emphasize` names any of those three dimensions; the flag never removes a dimension the user asked for by name. `removal` remains independently applicable and can still require cleanup-reviewer.
+   - If `--depth <balanced|full>` flag → set `REVIEW_DEPTH` to its value and remove both from the aspect list; reject any other value. It raises the review level and never lowers it. Set `REVIEW_DEPTH=full` when `all` is passed as an aspect, when the user asks in their own words for a full, complete, or thorough review, and in Team Mode.
    - If `--team` flag → use Team Mode and remove it from the aspect list
    - If `--parallel` appears anywhere in `$ARGUMENTS` → set `LAUNCH_MODE=parallel` and remove it from the aspect list. Default is `LAUNCH_MODE=sequential`.
    - If the bare token `parallel` appears anywhere in `$ARGUMENTS` → set `LAUNCH_MODE=parallel`, remove it from the aspect list, and treat it as a deprecated alias for `--parallel`.
    - If `--emphasize <dim>...` flag → store dimension names in `EMPHASIZED_DIMENSIONS` list and remove from aspect list. Consume all tokens after `--emphasize` until the next `--` flag, `--parallel`, `parallel`, or end of arguments. Each token must be a valid aspect name (`comments`, `tests`, `errors`, `types`, `architecture`, `code`, `slop`, `security`, `performance`, `removal`, `lean`, `refactor`, `simplify`). Reject `--emphasize all` (emphasizing everything is a no-op). Cleanup emphasis (`lean`, `refactor`, `simplify`) never overrides the precedence pass or the action-class normalization rule that optional cleanup stays advisory.
    - Validate remaining positional tokens as aspect names against the same list plus `all`. If any token is not a recognized aspect, stop with an error naming the unrecognized token and listing valid aspects. Do not silently fall through to "run all applicable reviews."
    - If an explicit aspect list was provided and it does not include `all`, every emphasized dimension must also appear in that list. If any emphasized dimension was excluded by the user's aspect filter, stop with an error instead of re-ranking unrelated findings.
-   - Default (no aspect tokens, or `all`): Run all applicable reviews, including the cleanup dimensions `lean`, `refactor`, and `simplify`. These cleanup dimensions are lower-priority than unresolved correctness, security, error-handling, and test findings when recommendations collide; the precedence pass in Step 11 suppresses or demotes cleanup advice that would undermine an open higher-priority finding. When `NO_CLEANUP=true`, exclude `lean`, `refactor`, and `simplify` from this default set and record `Cleanup dimensions: skipped (--no-cleanup)` in the report metadata.
+   - Default (no aspect tokens): Run the applicable reviews the review level includes. With `all`, run every applicable review. Both save `["all"]` as the plan's aspects. The cleanup dimensions `lean`, `refactor`, and `simplify` run only at the `full` level or when named or emphasized. They are lower-priority than unresolved correctness, security, error-handling, and test findings when recommendations collide; the precedence pass in Step 11 suppresses or demotes cleanup advice that would undermine an open higher-priority finding. When `NO_CLEANUP=true`, exclude `lean`, `refactor`, and `simplify` from this default set and record `Cleanup dimensions: skipped (--no-cleanup)` in the report metadata.
 
 2. **Resolve Base Branch and Collect Review Diff**
 
@@ -78,7 +79,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    - **lean** - Deletion-focused review: avoid owned code when existing code, stdlib, native platform features, or installed dependencies cover the need
    - **refactor** - Review reuse, composition, codebase consistency, and cleanup fit without editing
    - **simplify** - Simplify code for clarity and maintainability
-   - **all** - Run all applicable reviews, including `lean`, `refactor`, and `simplify` (default)
+   - **all** - Run every applicable review at the `full` level, including `lean`, `refactor`, and `simplify`. Without any aspect, the review level decides which applicable reviews run
 
 4. **Identify Changed Files and PR Description**
    - Use the newline-delimited `CHANGED_FILES` set by Step 2 as the unified change scope.
@@ -124,7 +125,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
 
    Select reviewers with this taxonomy. The taxonomy applies to default `all` reviews; explicit aspect filters still narrow the active set to the requested dimensions.
 
-   **Always-on reviewers** (run for default `all` because they catch broad regressions across stack types):
+   **Always-on reviewers** (applicable to every default `all` review because they catch broad regressions across stack types; the review level can still leave out `trackbed:deslop-reviewer`):
    - `trackbed:code-reviewer` — general quality, project instruction compliance, and PR-description drift
    - `trackbed:silent-failure-hunter` — swallowed errors, weak propagation, misleading fallback behavior, and verification changes that can pass while what they guard is broken (CI workflows, merge-blocking checks, build or deploy steps, coverage or lint gates, test harnesses and mocks), whatever the diff size
    - `trackbed:deslop-reviewer` — AI slop patterns, unnecessary defensive noise, and weak type workarounds
@@ -134,7 +135,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    - `trackbed:comment-analyzer` — if comments, docstrings, docs, or explanation-heavy inline text changed
    - `trackbed:type-design-analyzer` — if types, schemas, interfaces, data models, or invariants changed
    - `trackbed:architecture-strategist` — if the diff adds, removes, or moves a module, changes what a module exports or the signatures other modules call, adds a dependency between modules that did not depend on each other, or imports another module's implementation files
-   - `trackbed:cleanup-reviewer` — one invocation covers the four cleanup dimensions. `lean` (code the PR can avoid owning: deletions, existing-helper reuse, stdlib/native replacements, avoidable dependencies, YAGNI abstractions), `refactor` (review-only reuse, composition, and codebase-fit findings), and `simplify` (clarity and maintainability suggestions) are active for default `all` reviews unless `NO_CLEANUP=true`, or when explicitly listed; `removal` (safe-removal verification) is active only if code was deleted, deprecated, consolidated, or refactored enough that safe removal needs verification, or when explicitly listed. Record each active dimension separately; the agent runs whenever at least one is active and labels every finding with its dimension.
+   - `trackbed:cleanup-reviewer` — one invocation covers the four cleanup dimensions. `lean` (code the PR can avoid owning: deletions, existing-helper reuse, stdlib/native replacements, avoidable dependencies, YAGNI abstractions), `refactor` (review-only reuse, composition, and codebase-fit findings), and `simplify` (clarity and maintainability suggestions) are active for default `all` reviews at the `full` level unless `NO_CLEANUP=true`, or when explicitly listed or emphasized; `removal` (safe-removal verification) is active only if code was deleted, deprecated, consolidated, or refactored enough that safe removal needs verification, or when explicitly listed. Record each active dimension separately; the agent runs whenever at least one is active and labels every finding with its dimension.
 
    **Stack-specific conditional reviewers** (activate only when the touched stack has the relevant risk surface):
    - `trackbed:performance-oracle` — data-heavy paths, loops over large collections, DB queries, caching, hot paths, rendering bottlenecks, or expensive client bundles
@@ -143,6 +144,8 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    Build `ACTIVE_REVIEW_DIMENSIONS` from the agents that will actually run after aspect filtering and applicability checks. If any emphasized dimension has no active agent in this set, stop with an error telling the user which emphasized dimensions are inactive. Do not cap unrelated findings when the emphasized review never ran.
 
    Before launching, first check for a resumable run under `Resume an interrupted run` in `references/execution-contract.md`; otherwise initialize the frozen plan and execution ledger using that contract. Record every dimension's applicability or explicit exclusion; the helper derives required reviewers and downstream jobs.
+
+   Judge applicability from what the diff touches, as if every reviewer would run. The helper then sets the review level from the risk floor under `Review level` in `references/execution-contract.md`, and its `coverage` is the launch list: launch a reviewer only when a dimension it covers is `active`, and pass cleanup-reviewer only its active dimensions.
 
 7. **Launch Review Agents**
 
@@ -302,6 +305,8 @@ When `VISUAL_REPORT=true`, add `REVIEW_OVERVIEW.html` beside the sealed `REVIEW_
 
 13. **Provide Action Plan**
 
+When the level left reviewers out and a validated finding is Critical, make rerunning with `--depth full` the first recommended action, because the change carries risk its paths did not show.
+
 If eligible `gated_auto` Critical or Important code-backed issues were found, include a suggestion to run `/trackbed:pr:resolve-review` to automatically address them. Manual findings must remain human follow-up in the report, with manual blockers and next decisions named. Advisory findings stay optional in the report; `/trackbed:pr:resolve-review` applies its own safe-advisory test when deciding whether to pick one up. The template in `references/output-template.md` already includes the **Auto-resolution Readiness**, **Recommended Action**, and **Approval Standard** sections; do not omit them.
 
 Before posting (whether to `REVIEW_OVERVIEW.md` or inline), run the pre-posting verification checklist in `references/review-discipline.md` (severity prefixes, dead-code ask shape, Approval Standard line, `NOTICED BUT NOT TOUCHING` labels on out-of-scope notes, emphasized-dimension coverage, `UNVERIFIED` labels on untraced findings).
@@ -314,7 +319,7 @@ When `LOOP_MODE=true`, after the standard workflow or Team Mode produces its rev
 
 After optional visual and loop work, including on incomplete runs, report actual launches across this invocation. Zero new launches can mean success only when all required reviewer results were verified and reused and the run sealed. An unavailable required reviewer means `INCOMPLETE`, never parent substitution.
 
-Always end the run with `Reviewers launched: N` — the exact number of agent launches this run made, counting every primary reviewer, the relevance validator, and the slop meta-review — followed by `Diff comments posted: N (skipped M already present)`, using zeroes when projection is disabled or unavailable; add one concise projection-limitation line when eligible findings were not projected, and the `Diff comments stale:` line when the synced contract reports stale comments. When the run resumed, follow `Reviewers launched: N` with `Agents reused: <M> (run <run-id>)`.
+Always end the run with `Reviewers launched: N` — the exact number of agent launches this run made, counting every primary reviewer, the relevance validator, and the slop meta-review — followed by `Diff comments posted: N (skipped M already present)`, using zeroes when projection is disabled or unavailable; add one concise projection-limitation line when eligible findings were not projected, and the `Diff comments stale:` line when the synced contract reports stale comments. When the level left reviewers out, repeat the report's `Review level:` line after these counts and never call the result a full review. When the run resumed, follow `Reviewers launched: N` with `Agents reused: <M> (run <run-id>)`.
 
 ## Usage Examples
 

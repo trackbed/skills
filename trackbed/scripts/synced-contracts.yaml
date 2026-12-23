@@ -767,7 +767,7 @@
       "path": "trackbed/skills/pr:code-review/SKILL.md",
       "frontmatter": {
         "name": "pr:code-review",
-        "argument-hint": "[--subagent-model <model>] [aspects] [--emphasize <dim>...] [--base <branch>] [--previous-review <path>] [--no-cleanup] [--parallel] [parallel] [--team] [--inline] [--visual] [--loop] [--no-diff-comments]",
+        "argument-hint": "[--subagent-model <model>] [aspects] [--emphasize <dim>...] [--base <branch>] [--previous-review <path>] [--depth balanced|full] [--no-cleanup] [--parallel] [parallel] [--team] [--inline] [--visual] [--loop] [--no-diff-comments]",
         "disable-model-invocation": false,
         "user-invocable": true
       },
@@ -2022,7 +2022,7 @@
       "trackbed:linear:review-pr": "Check that an existing PR implements its Linear issue, tracing each requirement to diff, code, and test evidence. Read-only.",
       "trackbed:linear:stalled-work": "Find issues that left the backlog and open PRs that have stopped moving, with why each is stuck and whose move it is. Read-only.",
       "trackbed:pr:adversarial-review": "Get one read-only review of your branch from a different model provider than the host you are using.",
-      "trackbed:pr:code-review": "Review branch changes and write `REVIEW_OVERVIEW.md`. In Conductor Cloud the security aspect checks documented requirements only.",
+      "trackbed:pr:code-review": "Review branch changes, scaled to risk, and write `REVIEW_OVERVIEW.md`. In Conductor Cloud the security aspect checks documented requirements only.",
       "trackbed:pr:convention-review": "Flag drift from documented rules and established codebase practice, plus overcautious code, with evidence for every finding.",
       "trackbed:pr:create": "Publish a new PR with narrative commits, a generated title and body, screenshots, preview artifact uploads, and a lease-protected push.",
       "trackbed:pr:fix-ci": "Repair failing CI checks and reviewer feedback on an open PR with targeted pushes until checks pass; `--manual` keeps the prompts.",
@@ -2034,7 +2034,7 @@
       "trackbed:pr:overengineering-review": "Flag speculative generality and unlikely edge-case handling that the requirements do not need.",
       "trackbed:pr:product-review": "Review the product value, UX, visual consistency, and accessibility of your changes with specialist agents.",
       "trackbed:pr:rebase": "Rebase onto the PR's target branch and force-push with a lease, unattended by default; `--force-push` or `--manual` keeps the gates.",
-      "trackbed:pr:resolve-review": "Implement fixes for code-review or Conductor diff-comment findings as commits on the current branch.",
+      "trackbed:pr:resolve-review": "Fix review findings from any source, such as a report, Conductor's Review button, or this chat, as commits on the current branch.",
       "trackbed:pr:review-convergence": "Take a clean committed branch through ordered review gates, bounded fixes, and verification against frozen requirements.",
       "trackbed:pr:review-queue": "See which PRs wait on your review, or with `--mine` what your own open PRs need next. Posts the finished reviews you pick, as comments.",
       "trackbed:pr:shape-up": "Get an open PR ready to merge: rebase when behind its target, fix CI until checks are green, and fix and answer AI reviewer comments. Does only what is needed.",

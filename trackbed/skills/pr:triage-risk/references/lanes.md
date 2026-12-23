@@ -7,12 +7,14 @@ Map the final tier and the undiscounted signals to review commands and human dec
 | Tier | Review commands | Human role |
 | --- | --- | --- |
 | low | `/trackbed:pr:gut-check` | Ordinary approval by one reviewer. |
-| medium | `/trackbed:pr:code-review` with any emphasis from the mapping below | Ordinary approval after the review findings are resolved. |
-| high | `/trackbed:pr:code-review` with any emphasis from the mapping below, plus `/trackbed:pr:adversarial-review` when a second model provider is configured | A person answers every "Needs a human" item before merge. |
+| medium | `/trackbed:pr:code-review --depth balanced` with any emphasis from the mapping below | Ordinary approval after the review findings are resolved. |
+| high | `/trackbed:pr:code-review --depth full` with any emphasis from the mapping below, plus `/trackbed:pr:adversarial-review` when a second model provider is configured | A person answers every "Needs a human" item before merge. |
+
+Keep `--depth` in the command. Code review sets its own level from the deterministic floor alone, so without the flag it would miss a tier you raised after reading the diff.
 
 ## Code-Review Emphasis
 
-Add `--emphasize` with every dimension that an undiscounted signal maps to, in this order: `security`, `tests`, `architecture`, `removal`. For example: `/trackbed:pr:code-review --emphasize security tests`.
+Add `--emphasize` with every dimension that an undiscounted signal maps to, in this order: `security`, `tests`, `architecture`, `removal`. For example: `/trackbed:pr:code-review --depth full --emphasize security tests`.
 
 | Signals | Dimension |
 | --- | --- |

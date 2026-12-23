@@ -5,6 +5,8 @@ Use this structure verbatim when writing `REVIEW_OVERVIEW.md` (or the inline rep
 ```markdown
 # PR Review Summary
 
+{When the helper returned a `levelDisclosure`, copy it here unchanged as its own line. Otherwise omit this line.}
+
 Review producer: trackbed:pr:code-review
 
 Stack: {stack summary, per the stacked Pull Request reference; omit this line when the branch is not stacked}
@@ -45,7 +47,8 @@ Execution evidence: self-attested; validated locally
 {For a completed requirements-reviewer job, insert the exact Conductor Cloud coverage line from references/execution-contract.md. Otherwise omit this line.}
 
 - Normalized aspects: {aspects}
-- Applicability: {every dimension, active/excluded/inapplicable and concrete reason}
+- Review level: {light | balanced | full}, with the helper's reason
+- Applicability: {every dimension, active/excluded/inapplicable/skipped by level and concrete reason}
 - Review policy: {none | `REVIEW.md` paths read at `MERGE_BASE`}; removed by policy: X; regraded by policy: X; not applied because this scope changes them: {paths | none}; unread: {paths | none}
 
 | Job | Agent invocation ID | Status | Saved output |

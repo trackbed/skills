@@ -79,6 +79,13 @@ if ! GIT_INDEX_FILE="$TMP_INDEX" git -c core.splitIndex=false -c core.fsmonitor=
   exit 1
 fi
 
+# `git add --all` can skip a submodule whose config sets ignore=all, so record any moved commit it left behind.
+if ! GIT_INDEX_FILE="$TMP_INDEX" git diff-files --ignore-submodules=dirty --name-only -z \
+  | GIT_INDEX_FILE="$TMP_INDEX" git update-index -z --stdin; then
+  echo "worktree-tree-id.sh: could not record submodule commits in the temporary index" >&2
+  exit 1
+fi
+
 if ((${#EXCLUDES[@]} > 0)); then
   for excluded in "${EXCLUDES[@]}"; do
     case "$excluded" in

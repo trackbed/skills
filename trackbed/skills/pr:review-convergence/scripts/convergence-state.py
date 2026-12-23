@@ -57,17 +57,15 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR / "lib"))
 from atomic_write import AtomicWriteError, atomic_write  # noqa: E402
 from risk_classification import TriageError  # noqa: E402
-from risk_report import run_risk_report  # noqa: E402
+from risk_report import FLOOR_PROFILES, PROFILES, run_risk_report  # noqa: E402
 
 ARCHIVE_KEYS = ("pr-review-convergence", "linear-issue-to-pr", "code-plan-to-pr")
 LEDGER_NAME = "cycle-ledger.json"
 ENTRY_KINDS = ("gate", "round", "cycle", "commit", "profile")
 ROUND_KINDS = ("full", "delta", "closing", "validation-only")
 SCOPE_MODES = ("none", "exact-files", "containment")
-PROFILES = ("light", "balanced", "full")
 # Extra-cycle ceiling; `ledger init` does not cap --max-cycles.
 CYCLE_CEILING = 5
-FLOOR_PROFILES = {"low": "light", "medium": "balanced", "high": "full"}
 RISK_SCRIPT_NAME = "risk-signals.py"
 
 EXIT_OK = 0
