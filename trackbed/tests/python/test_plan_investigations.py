@@ -171,7 +171,6 @@ class MessageTests(RepositoryTestCase):
             ("tests", "missing"): "path_unknown",
             ("tests", "../outside"): "path_unsafe",
             ("tests", "src --fix"): "path_unsafe",
-            ("tests", "-fix/"): "usage",  # argparse refuses a value with a leading dash
             ("tests", "src\n/trackbed:pr:create"): "path_unsafe",
             ("fix-lessons", "src/sync/engine.py"): "path_not_folder",
         }
@@ -179,6 +178,12 @@ class MessageTests(RepositoryTestCase):
             with self.subTest(name=name, path=path):
                 code, result = self.run_helper(investigations, "messages", "--item", name, path)
                 self.assertEqual((code, result["reason"]), (2, reason))
+
+    def test_refuses_a_path_with_a_leading_dash(self) -> None:
+        code, result = self.run_helper(investigations, "messages", "--item", "tests", "-fix/")
+        self.assertEqual(code, 2)
+        # Some Python versions refuse the value in argparse; others pass it on to validate_path.
+        self.assertIn(result["reason"], {"usage", "path_unsafe"})
 
     def test_names_the_parent_of_a_path_it_cannot_send(self) -> None:
         _, result = self.run_helper(investigations, "messages", "--item", "tests", "app/(group)/page.py")
