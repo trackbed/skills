@@ -258,7 +258,7 @@ settings_block_is_closed() {
 @test "refactor semantic graders read the saved report independently of the reply" {
   local case_dir
   for case_dir in "$(plugin_root)"/evals/refactor-opportunities/refactor-*; do
-    node - "$case_dir" <<'NODE'
+    node - "$case_dir" << 'NODE'
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -279,7 +279,7 @@ NODE
 }
 
 @test "PR description graders require a screenshot placeholder only for the visible change without staged evidence" {
-  node - "$(plugin_root)/evals/pr-generate-description" <<'NODE'
+  node - "$(plugin_root)/evals/pr-generate-description" << 'NODE'
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
