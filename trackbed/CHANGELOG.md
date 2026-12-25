@@ -8,6 +8,40 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 ## Unreleased
 
+## [1.6.1] - 2026-12-24
+
+### Added
+
+- Scale code review to the change's risk (#1452)
+- Post finished reviews from the review queue (#1450)
+- Plan, start, and merge investigations (#1443)
+- Warn at session start about missing tools (#1446)
+- Show Codex commands and publish llms.txt (#1447)
+- Post GitHub reviews without asking with --auto (#1435)
+- Draft agent-ready issues in issue-define (#1434)
+
+### Changed
+
+- Keep contributor steps and commands in one place (#1445)
+- Move attribution and renamed commands out of the README (#1444)
+- Resolve the 38 findings from a codebase-wide scan (#1432)
+- Cut the context that reviews and audits load (#1433)
+- Resolve the agent-readiness audit findings (#1431)
+
+### Fixed
+
+- Accept either refusal of a leading-dash path (#1453)
+- Edit the right file and reload the preview on changes (#1451)
+- Find the project's own port and ignore AirPlay (#1438)
+- Stop refusing harmless commits and temp cleanup (#1449)
+- Find every suite for a file and shrink the code map (#1448)
+- Read the current Codex log format (#1441)
+- Keep already-staged files out of fix-ci commits (#1439)
+- Match Linear MCP tools under old and new names (#1442)
+- Stop accepting SameSite alone as CSRF protection (#1437)
+- Make the adversarial review schema valid for provider CLIs (#1436)
+- Find MCP tools under the current prefix (#1440)
+
 ## [1.6.0] - 2026-12-21
 
 ### Added
@@ -1625,6 +1659,7 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 - Preserve skill resources in conversion (#222)
 
+[1.6.1]: https://github.com/trackbed/skills/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/trackbed/skills/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/trackbed/skills/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/trackbed/skills/compare/v1.3.0...v1.4.0
