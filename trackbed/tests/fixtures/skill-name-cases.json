@@ -1,0 +1,23 @@
+[
+  { "typed": "trackbed:pr-create", "skill": "trackbed:pr:create" },
+  { "typed": "trackbed:pr:create", "skill": "trackbed:pr:create" },
+  { "typed": "trackbed:qa", "skill": "trackbed:qa" },
+  { "typed": "trackbed:any:colon-name", "skill": "trackbed:any:colon-name" },
+  { "typed": "trackbed:not-a-real-skill", "skill": null },
+  { "typed": "trackbed/pr-create", "skill": null },
+  { "typed": "kramme:qa", "skill": "trackbed:qa" },
+  { "typed": "kramme:gone", "skill": "trackbed:gone" },
+  { "typed": "kramme-verify-run", "skill": "trackbed:verify:run" },
+  { "typed": "kramme-not-a-real-skill", "skill": null },
+  {
+    "typed": "kramme-cc-workflow:kramme:siw:init",
+    "skill": "trackbed:siw:init"
+  },
+  {
+    "typed": "kramme-cc-workflow:kramme-pr-create",
+    "skill": "trackbed:pr:create"
+  },
+  { "typed": "kramme-cc-workflow:kramme-not-a-real-skill", "skill": null },
+  { "typed": "kramme-cc-workflow:pr:create", "skill": null },
+  { "typed": "other-plugin:kramme-pr-create", "skill": null }
+]

@@ -144,9 +144,9 @@ Trackbed supports macOS, Linux, and WSL. Native Windows is unsupported. On Windo
 | `git` | Version control | Pre-installed on most systems |
 | `jq` | JSON processing in workflow scripts | `brew install jq` (macOS) / `apt install jq` (Linux) |
 | `python3` | The hook runtime, JSON base resolution, and `--visual` report finalization | System Python 3.8+ for hooks. Use Python 3.10+ for helpers that require it. |
-| `node` | Code review completion, local skill-usage recording, and running commands typed at the start of a Conductor chat | Install Node.js 20+ |
+| `node` | Code review completion and skill-usage reports | Install Node.js 20+ |
 
-Without Python, enabled safety hooks block Bash tool calls and informational hooks return an empty response. Without Node.js, the usage-recording hook records a diagnostic and otherwise stays silent, and `conductor-slash-command` does nothing. The `update-check` hook uses Python file locking and uses `curl` only to check for available updates. If hooks cannot run in your environment, disable them with `/trackbed:hooks:toggle`.
+Without Python, enabled safety hooks block Bash tool calls and informational hooks return an empty response. No hook needs Node.js. The `update-check` hook uses Python file locking and uses `curl` only to check for available updates. If hooks cannot run in your environment, disable them with `/trackbed:hooks:toggle`.
 
 The `tool-check` hook warns you at the start of a session when one of these tools is missing or too old, at most once a day. In Conductor, which does not display hook messages, the agent adds the warning to its reply. See [tool-check](trackbed/docs/hooks.md#tool-check).
 

@@ -44,7 +44,8 @@ scripts and hooks. Calling scripts own command behavior.
 | `skill-usage-input.js` | Bounded line streaming, usage log decoding, and diagnostics shared by the usage analysis commands. |
 | `skill-usage-report.js` | Usage log filtering for `report`, and aggregation and rendering shared with `scan`. |
 | `skill-usage-scan.js` | Transcript traversal and explicit invocation extraction for `scan`. |
-| `trackbed-runtime.js` | Shares host detection, skill folder resolution, and JSON record guards between `hooks/lib/conductor-slash-command.js` and `scripts/skill-usage.js`. Also resolves settings and state paths and handles plugin version lookup and Codex rollout parsing. |
+| `skill-name-spellings.json` | The prefixes that hosts and users put before a skill name, and how each maps to `trackbed:<name>`. Read by `scripts/skill-usage.js` and `hooks/lib/hook_runtime/skill_usage_stats.py`; `tests/fixtures/skill-name-cases.json` checks that both map names alike. |
+| `trackbed-runtime.js` | Skill folder resolution, JSON record guards, settings and state paths, and Codex rollout parsing for `scripts/skill-usage.js` and its libraries. |
 | `visual_evidence_images.py` | Validates and embeds raster evidence in decision documents and browser interview rounds. Covered by `tests/python/test_visual_decisions_build.py` and `tests/python/test_interview_ui.py`. |
 
 ## Usage
@@ -102,13 +103,13 @@ Run shell lint after changing a shell helper:
 make -C trackbed lint-shell
 ```
 
-Run the focused tests and type check after changing `trackbed-runtime.js`:
+Run the focused tests and type check after changing `trackbed-runtime.js` or
+`skill-name-spellings.json`:
 
 ```bash
 make -C trackbed test-node-file NODE_TEST_FILE=tests/node/trackbed-runtime.test.js
-make -C trackbed test-node-file NODE_TEST_FILE=tests/node/conductor-slash-command.test.js
 make -C trackbed test-node-file NODE_TEST_FILE=tests/node/skill-usage.test.js
-make -C trackbed test-bats-file BATS_TEST_FILE=tests/conductor-slash-command.bats
+make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_prompt_hooks.py
 make -C trackbed test-bats-file BATS_TEST_FILE=tests/skill-usage-stats.bats
 make -C trackbed lint-js
 ```

@@ -67,15 +67,6 @@ async function writeUsageLines(file, records) {
   );
 }
 
-/** @param {string} file */
-async function readUsageLines(file) {
-  const text = await fs.readFile(file, "utf8");
-  return text
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line));
-}
-
 /** @param {string} file @param {string} line @param {number} targetBytes */
 async function writeRepeatedFile(file, line, targetBytes) {
   const chunk = line.repeat(Math.ceil((256 * 1024) / line.length));
@@ -107,36 +98,6 @@ async function readIsDenied(file) {
     }
     throw error;
   }
-}
-
-/** @param {string} dir */
-async function writeIsDenied(dir) {
-  const probe = path.join(dir, ".skill-usage-write-probe");
-  try {
-    await fs.mkdir(probe);
-    await fs.rmdir(probe);
-    return false;
-  } catch (error) {
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      error.code === "EACCES"
-    ) {
-      return true;
-    }
-    throw error;
-  }
-}
-
-/** @param {string[]} args @param {string} input @param {NodeJS.ProcessEnv} [env] */
-function runUsageWithInput(args, input, env) {
-  return spawnSync(process.execPath, [SCRIPT, ...args], {
-    encoding: "utf8",
-    input,
-    env: env ? { ...process.env, ...env } : process.env,
-    maxBuffer: 5 * MIB,
-  });
 }
 
 /** @param {string[]} args */
@@ -172,7 +133,7 @@ function assertBoundedRss(result, expectedStatus = 0) {
 
 test("rejects invalid CLI arguments with usage before producing output", () => {
   const cases = [
-    { args: ["record", "--json"], error: /Unknown option for record: --json/ },
+    { args: ["record"], error: /Unknown command: record/ },
     {
       args: ["report", "--sine", "30d"],
       error: /Unknown option for report: --sine/,
@@ -190,7 +151,7 @@ test("rejects invalid CLI arguments with usage before producing output", () => {
       error: /Unknown option for decisions: --limit/,
     },
     { args: ["report", "30d"], error: /Unexpected argument for report: 30d/ },
-    { args: ["record", "--file"], error: /Missing value for --file/ },
+    { args: ["report", "--file"], error: /Missing value for --file/ },
     {
       args: ["report", "--since", "--json"],
       error: /Missing value for --since/,
@@ -567,7 +528,7 @@ test("strict reports preserve empty first-run defaults", async (t) => {
   assert.equal(result.stderr, "");
 });
 
-test("record and report use Trackbed's default usage file", async (t) => {
+test("report reads Trackbed's default usage file", async (t) => {
   const stateHome = await tempDir(t);
   const previousFile = path.join(
     stateHome,
@@ -579,17 +540,11 @@ test("record and report use Trackbed's default usage file", async (t) => {
   await writeUsageLines(previousFile, [
     { skill: "kramme:setup", kind: "explicit" },
   ]);
-  const previousContents = await fs.readFile(previousFile, "utf8");
+  await fs.mkdir(path.dirname(currentFile));
+  await writeUsageLines(currentFile, [
+    { skill: "trackbed:qa", kind: "explicit" },
+  ]);
   const env = { XDG_STATE_HOME: stateHome, TRACKBED_SKILL_USAGE_FILE: "" };
-
-  const recorded = runUsageWithInput(
-    ["record"],
-    JSON.stringify({ prompt: "/trackbed:qa smoke", session_id: "s1" }),
-    env,
-  );
-  assert.deepEqual([recorded.status, recorded.stderr], [0, ""]);
-  assert.equal(await fs.readFile(previousFile, "utf8"), previousContents);
-  assert.equal((await readUsageLines(currentFile))[0].skill, "trackbed:qa");
 
   const report = runUsage(["report", "--json", "--strict"], env);
   assert.deepEqual([report.status, report.stderr], [0, ""]);
@@ -641,136 +596,6 @@ test("strict reports diagnose inaccessible implicit state", async (t) => {
   );
 });
 
-test("record reports a sanitized cause when the usage directory is unwritable", async (t) => {
-  const root = await tempDir(t);
-  const stateHome = path.join(root, "state");
-  await fs.mkdir(stateHome, { recursive: true });
-  await fs.chmod(stateHome, 0o500);
-
-  const usageDir = path.join(stateHome, "trackbed");
-  const usageFile = path.join(usageDir, "skill-usage.jsonl");
-
-  let result;
-  try {
-    if (!(await writeIsDenied(stateHome))) {
-      t.skip("filesystem permissions do not deny writes in this environment");
-      return;
-    }
-    result = runUsageWithInput(
-      ["record"],
-      JSON.stringify({
-        prompt: "/trackbed:test:blocked",
-        session_id: "session-1",
-      }),
-      {
-        XDG_STATE_HOME: stateHome,
-        TRACKBED_SKILL_USAGE_FILE: "",
-      },
-    );
-  } finally {
-    await fs.chmod(stateHome, 0o700);
-  }
-
-  assert.equal(result.status, 1);
-  assert.equal(result.stdout, "");
-  assert.equal(
-    result.stderr,
-    `skill-usage: write usage file failed code=EACCES file=${usageFile}\n`,
-  );
-  assert.equal(
-    await fs.access(usageFile).then(
-      () => true,
-      () => false,
-    ),
-    false,
-  );
-});
-
-test("record tolerates malformed stdin without treating it as an I/O failure", async (t) => {
-  const root = await tempDir(t);
-  const usageFile = path.join(root, "usage.jsonl");
-
-  const result = runUsageWithInput(
-    ["record", "--file", usageFile],
-    "{not json",
-  );
-
-  assert.equal(result.status, 0);
-  assert.equal(result.stdout, "{}\n");
-  assert.equal(result.stderr, "");
-});
-
-test("record maps Claude Code plugin skill names to frontmatter names", async (t) => {
-  const usageFile = path.join(await tempDir(t), "usage.jsonl");
-  /** @param {string} name */
-  const skill = (name) => ({ tool_name: "Skill", tool_input: { skill: name } });
-  for (const fields of [
-    skill("trackbed:pr-create"),
-    { prompt: "/trackbed:qa smoke the cart" },
-    skill("trackbed:not-a-real-skill"),
-    skill("trackbed:learn-verify-understanding"),
-    { prompt: "/kramme-verify-run before the push" },
-    skill("trackbed:setup"),
-  ]) {
-    const hook_event_name =
-      "prompt" in fields ? "UserPromptSubmit" : "PreToolUse";
-    const event = { hook_event_name, session_id: "session-1", ...fields };
-    const result = runUsageWithInput(
-      ["record", "--file", usageFile],
-      JSON.stringify(event),
-    );
-    assert.deepEqual([result.status, result.stderr], [0, ""]);
-  }
-
-  const records = await readUsageLines(usageFile);
-  assert.deepEqual(
-    records.map((record) => [
-      record.skill,
-      record.unrecognizedSkill,
-      record.kind,
-    ]),
-    [
-      ["trackbed:pr:create", undefined, "tool"],
-      ["trackbed:qa", undefined, "explicit"],
-      [undefined, "trackbed:not-a-real-skill", "tool"],
-      [undefined, "trackbed:learn-verify-understanding", "tool"],
-      ["trackbed:verify:run", undefined, "explicit"],
-      ["trackbed:setup", undefined, "tool"],
-    ],
-  );
-});
-
-test("record maps pre-1.0.0 kramme spellings to trackbed names", async (t) => {
-  const usageFile = path.join(await tempDir(t), "usage.jsonl");
-  /** @param {string} name */
-  const skill = (name) => ({ tool_name: "Skill", tool_input: { skill: name } });
-  for (const fields of [
-    skill("kramme-cc-workflow:kramme-pr-create"),
-    { prompt: "/kramme:qa smoke the cart" },
-    { prompt: "/kramme-cc-workflow:kramme:siw:init" },
-    skill("kramme-cc-workflow:kramme-not-a-real-skill"),
-  ]) {
-    const hook_event_name =
-      "prompt" in fields ? "UserPromptSubmit" : "PreToolUse";
-    const event = { hook_event_name, session_id: "session-1", ...fields };
-    const result = runUsageWithInput(
-      ["record", "--file", usageFile],
-      JSON.stringify(event),
-    );
-    assert.deepEqual([result.status, result.stderr], [0, ""]);
-  }
-
-  const records = await readUsageLines(usageFile);
-  assert.deepEqual(
-    records.map((record) => [record.skill, record.kind]),
-    [
-      ["trackbed:pr:create", "tool"],
-      ["trackbed:qa", "explicit"],
-      ["trackbed:siw:init", "explicit"],
-    ],
-  );
-});
-
 test("report counts stored kramme records under their trackbed names", async (t) => {
   const usageFile = path.join(await tempDir(t), "usage.jsonl");
   await fs.writeFile(
@@ -807,72 +632,6 @@ test("report counts stored kramme records under their trackbed names", async (t)
       sessions: 2,
     },
   ]);
-});
-
-test("record stamps each record with the plugin manifest version", async (t) => {
-  const usageFile = path.join(await tempDir(t), "usage.jsonl");
-  const manifest = JSON.parse(
-    await fs.readFile(
-      path.resolve(__dirname, "../../.claude-plugin/plugin.json"),
-      "utf8",
-    ),
-  );
-  assert.match(manifest.version, /^\d+\.\d+\.\d+/);
-
-  const result = runUsageWithInput(
-    ["record", "--file", usageFile],
-    JSON.stringify({ prompt: "/trackbed:qa", session_id: "session-1" }),
-  );
-
-  assert.deepEqual([result.status, result.stderr], [0, ""]);
-  const [record] = await readUsageLines(usageFile);
-  assert.equal(record.pluginVersion, manifest.version);
-});
-
-test("record keeps Skill tool events that name the plugin but no shipped skill", async (t) => {
-  const usageFile = path.join(await tempDir(t), "usage.jsonl");
-  for (const tool_input of [
-    { skill: "trackbed/pr-create" },
-    { skill: "anthropic-skills:pdf" },
-    { skill: "other-plugin:kramme-pr-create" },
-    {
-      skill: "other-plugin:helper",
-      command: "/trackbed:gone",
-    },
-    { skill: "trackbed:pr-create" },
-  ]) {
-    const event = {
-      hook_event_name: "PreToolUse",
-      session_id: "session-1",
-      tool_name: "Skill",
-      tool_input,
-    };
-    const result = runUsageWithInput(
-      ["record", "--file", usageFile],
-      JSON.stringify(event),
-    );
-    assert.deepEqual([result.status, result.stderr], [0, ""]);
-  }
-
-  const records = await readUsageLines(usageFile);
-  assert.deepEqual(
-    records.map((record) => [record.skill, record.unrecognizedSkill]),
-    [
-      [undefined, "trackbed/pr-create"],
-      ["trackbed:pr:create", undefined],
-    ],
-  );
-  const [unrecognized] = records;
-  assert.equal("skill" in unrecognized, false);
-  assert.deepEqual(
-    [
-      unrecognized.kind,
-      unrecognized.source,
-      unrecognized.sessionId,
-      unrecognized.event,
-    ],
-    ["tool", "tool_input", "session-1", "PreToolUse"],
-  );
 });
 
 test("report skips unrecognized skill events inside the selected window", async (t) => {
@@ -1051,6 +810,59 @@ test("report warns on stderr when the last 7 days fall far below the weekly medi
   for (const file of [healthy, thin]) {
     const result = runUsage(["report", "--file", file, "--json"]);
     assert.deepEqual([result.status, result.stderr], [0, ""]);
+  }
+});
+
+test("scan maps every spelling like the skill-usage-stats hook", async (t) => {
+  const transcript = path.join(await tempDir(t), "transcript.jsonl");
+  /** @type {{ typed: string, skill: string | null }[]} */
+  const cases = JSON.parse(
+    await fs.readFile(
+      path.resolve(__dirname, "../fixtures/skill-name-cases.json"),
+      "utf8",
+    ),
+  );
+  await writeUsageLines(
+    transcript,
+    cases.map(({ typed }) => ({
+      type: "user",
+      message: { content: `/${typed} now` },
+      session_id: "session-1",
+    })),
+  );
+
+  const result = runUsage(["scan", transcript, "--json"]);
+
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  /** @type {{ skill: string, total: number }[]} */
+  const rows = JSON.parse(result.stdout);
+  assert.deepEqual(
+    rows.flatMap(({ skill, total }) => Array(total).fill(skill)).sort(),
+    cases.flatMap(({ skill }) => skill ?? []).sort(),
+  );
+});
+
+test("scan separates commands like the skill-usage-stats hook", async (t) => {
+  const transcript = path.join(await tempDir(t), "transcript.jsonl");
+  /** @type {{ name: string, separator: string, counted: boolean }[]} */
+  const cases = JSON.parse(
+    await fs.readFile(
+      path.resolve(__dirname, "../fixtures/skill-separator-cases.json"),
+      "utf8",
+    ),
+  );
+
+  for (const { name, separator, counted } of cases) {
+    await writeUsageLines(transcript, [
+      {
+        type: "user",
+        message: { content: `Run${separator}/trackbed:qa` },
+        session_id: "session-1",
+      },
+    ]);
+    const result = runUsage(["scan", transcript, "--json"]);
+    assert.deepEqual([result.status, result.stderr], [0, ""], name);
+    assert.equal(JSON.parse(result.stdout).length, counted ? 1 : 0, name);
   }
 });
 

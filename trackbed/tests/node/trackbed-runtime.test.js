@@ -8,11 +8,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const {
-  PLATFORM_CLAUDE_CODE,
-  PLATFORM_CODEX,
-  detectPlatform,
   openCodexRollout,
-  readPluginVersion,
   readSkillFolderResolver,
   stripConductorInstructions,
   trackbedSetting,
@@ -38,12 +34,11 @@ function hostEnv(overrides = {}) {
   return { ...env, ...overrides };
 }
 
-/** @param {string[]} args @param {{ input?: string, env?: NodeJS.ProcessEnv }} [options] */
-function runUsage(args, { input, env } = {}) {
+/** @param {string[]} args */
+function runUsage(args) {
   return spawnSync(process.execPath, [SCRIPT, ...args], {
     encoding: "utf8",
-    input,
-    env: hostEnv(env),
+    env: hostEnv(),
     maxBuffer: 5 * MIB,
   });
 }
@@ -312,100 +307,6 @@ test("JavaScript and Bash resolve the same state paths", async (t) => {
   checkPath(path.join(env.HOME, ".local", "state", "trackbed", file));
 });
 
-test("detectPlatform prefers explicit overrides over detected hosts", () => {
-  const codexPayload = { turn_id: "turn-1" };
-  assert.equal(
-    detectPlatform(
-      { ...codexPayload, platform: "custom" },
-      { TRACKBED_AGENT_PLATFORM: "env-value", CLAUDECODE: "1" },
-    ),
-    "custom",
-  );
-  assert.equal(
-    detectPlatform(codexPayload, {
-      TRACKBED_AGENT_PLATFORM: "env-value",
-      CLAUDECODE: "1",
-    }),
-    "env-value",
-  );
-  assert.equal(
-    detectPlatform(
-      { platform: "", turn_id: "turn-1" },
-      { TRACKBED_AGENT_PLATFORM: "" },
-    ),
-    PLATFORM_CODEX,
-  );
-});
-
-test("detectPlatform checks Codex markers before CLAUDECODE", () => {
-  assert.equal(
-    detectPlatform({ turn_id: "turn-1" }, { CLAUDECODE: "1" }),
-    PLATFORM_CODEX,
-  );
-  assert.equal(
-    detectPlatform(
-      {
-        transcript_path:
-          "/home/u/.codex/sessions/2026/10/10/rollout-2026-10-10T09-00-00-abc.jsonl",
-      },
-      { CLAUDECODE: "1" },
-    ),
-    PLATFORM_CODEX,
-  );
-  assert.equal(
-    detectPlatform(
-      {
-        turn_id: "",
-        transcript_path: "/home/u/.claude/projects/repo/abc.jsonl",
-      },
-      { CLAUDECODE: "1" },
-    ),
-    PLATFORM_CLAUDE_CODE,
-  );
-  assert.equal(detectPlatform({ transcript_path: null, turn_id: 7 }, {}), "");
-  assert.equal(detectPlatform({}, { CLAUDECODE: "0" }), "");
-  assert.equal(detectPlatform(null, {}), "");
-});
-
-test("readPluginVersion reads the Claude Code manifest, then the Codex one", async (t) => {
-  const root = await tempDir(t);
-  /** @param {string} name @param {Record<string, string>} manifests */
-  const pluginRoot = async (name, manifests) => {
-    const dir = path.join(root, name);
-    for (const [file, content] of Object.entries(manifests)) {
-      await fs.mkdir(path.join(dir, path.dirname(file)), { recursive: true });
-      await fs.writeFile(path.join(dir, file), content);
-    }
-    return dir;
-  };
-
-  const roots = [
-    await pluginRoot("claude", {
-      ".claude-plugin/plugin.json": '{"version":"0.90.0"}',
-      ".codex-plugin/plugin.json": '{"version":"0.89.0"}',
-    }),
-    await pluginRoot("codex", {
-      ".codex-plugin/plugin.json": '{"version":"0.89.0"}',
-    }),
-    await pluginRoot("broken", {
-      ".claude-plugin/plugin.json": "{not json",
-      ".codex-plugin/plugin.json": '{"version":"0.88.0"}',
-    }),
-    await pluginRoot("unversioned", {
-      ".claude-plugin/plugin.json": '{"name":"trackbed"}',
-    }),
-    path.join(root, "missing"),
-  ];
-
-  assert.deepEqual(roots.map(readPluginVersion), [
-    "0.90.0",
-    "0.89.0",
-    "0.88.0",
-    "",
-    "",
-  ]);
-});
-
 test("stripConductorInstructions keeps only text after the last block", () => {
   assert.equal(stripConductorInstructions("$trackbed:qa"), "$trackbed:qa");
   assert.equal(
@@ -585,103 +486,6 @@ test("scan reports overlong Codex lines and keeps counting", async (t) => {
   assert.equal(
     result.stderr,
     `skill-usage: skipped 1 overlong JSONL line file=${file}\n`,
-  );
-});
-
-/** @param {string} file */
-async function readUsageLines(file) {
-  const text = await fs.readFile(file, "utf8");
-  return text
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line));
-}
-
-test("record recognises Codex prompt syntax after the Conductor block", async (t) => {
-  const root = await tempDir(t);
-  const usageFile = path.join(root, "usage.jsonl");
-  const payload = {
-    hook_event_name: "UserPromptSubmit",
-    session_id: "thread-1",
-    turn_id: "turn-1",
-    transcript_path: null,
-    cwd: "/repo",
-    model: "gpt-5",
-    permission_mode: "default",
-    prompt: `${CONDUCTOR_BLOCK}$trackbed:pr-create and /trackbed:qa`,
-  };
-
-  const result = runUsage(["record", "--file", usageFile], {
-    input: JSON.stringify(payload),
-    env: { CLAUDECODE: "1" },
-  });
-
-  assert.equal(result.status, 0, result.stderr);
-  const records = await readUsageLines(usageFile);
-  assert.deepEqual(
-    records.map((record) => [record.skill, record.platform, record.sessionId]),
-    [
-      ["trackbed:pr:create", "codex", "thread-1"],
-      ["trackbed:qa", "codex", "thread-1"],
-    ],
-  );
-});
-
-test("record keeps the Claude Code prompt syntax and marks the host", async (t) => {
-  const root = await tempDir(t);
-  const usageFile = path.join(root, "usage.jsonl");
-  const payload = {
-    hook_event_name: "UserPromptSubmit",
-    session_id: "claude-1",
-    prompt: "Ignore $trackbed:pr:create but run /trackbed:qa",
-  };
-
-  const claude = runUsage(["record", "--file", usageFile], {
-    input: JSON.stringify(payload),
-    env: { CLAUDECODE: "1" },
-  });
-  const unknown = runUsage(["record", "--file", usageFile], {
-    input: JSON.stringify(payload),
-  });
-
-  assert.equal(claude.status, 0, claude.stderr);
-  assert.equal(unknown.status, 0, unknown.stderr);
-  const records = await readUsageLines(usageFile);
-  assert.deepEqual(
-    records.map((record) => [record.skill, record.platform]),
-    [
-      ["trackbed:qa", "claude-code"],
-      ["trackbed:qa", ""],
-    ],
-  );
-});
-
-test("record lets explicit platform overrides win over detection", async (t) => {
-  const root = await tempDir(t);
-  const usageFile = path.join(root, "usage.jsonl");
-
-  const fromPayload = runUsage(["record", "--file", usageFile], {
-    input: JSON.stringify({
-      platform: "custom",
-      turn_id: "turn-1",
-      prompt: "/trackbed:qa",
-    }),
-    env: { TRACKBED_AGENT_PLATFORM: "codex" },
-  });
-  const fromEnv = runUsage(["record", "--file", usageFile], {
-    input: JSON.stringify({ prompt: "$trackbed:pr:create" }),
-    env: { TRACKBED_AGENT_PLATFORM: "codex", CLAUDECODE: "1" },
-  });
-
-  assert.equal(fromPayload.status, 0, fromPayload.stderr);
-  assert.equal(fromEnv.status, 0, fromEnv.stderr);
-  const records = await readUsageLines(usageFile);
-  assert.deepEqual(
-    records.map((record) => [record.skill, record.platform]),
-    [
-      ["trackbed:qa", "custom"],
-      ["trackbed:pr:create", "codex"],
-    ],
   );
 });
 
