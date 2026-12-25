@@ -52,7 +52,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    ```bash
    COLLECT_ARGS=(--strict --stack-context)
    [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && COLLECT_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
-   
+
    source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh" || exit 1
    collect_review_scope "${COLLECT_ARGS[@]}" || exit 1
    ```

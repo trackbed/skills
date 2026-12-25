@@ -24,8 +24,8 @@
   [[ "$discipline_text" == *"Overengineering findings default to Suggestion with action class \`advisory\`."* ]] || false
   [[ "$skill_text" == *"Treat its output as classifications and annotations over the original finding records, not replacement findings."* ]] || false
   [[ "$discipline_text" == *"**MISSING REQUIREMENT**"* ]] || false
-  emphasis_line="$(grep -nF "Track the count of promoted findings for the report." <<<"$skill_text" | cut -d: -f1)"
-  normalization_line="$(grep -nF "After emphasis adjustments, run an **action-class normalization pass**." <<<"$skill_text" | cut -d: -f1)"
+  emphasis_line="$(grep -nF "Track the count of promoted findings for the report." <<< "$skill_text" | cut -d: -f1)"
+  normalization_line="$(grep -nF "After emphasis adjustments, run an **action-class normalization pass**." <<< "$skill_text" | cut -d: -f1)"
   [ "$normalization_line" -gt "$emphasis_line" ]
 
   [[ "$template_text" == *"## Auto-resolution Readiness"* ]] || false
