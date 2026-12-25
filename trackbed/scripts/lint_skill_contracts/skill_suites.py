@@ -44,9 +44,9 @@ PATH_TOKEN = re.compile(r"[\w.:@-]+(?:/[\w.:@-]+)+")
 
 
 class LanguageSources(TypedDict):
-    """One language section of config/coverage-production-sources.json; every other source there is measured."""
+    """One language section of config/coverage-production-sources.json; sources it does not list are measured."""
 
-    contract_only: dict[str, list[str]]
+    contract_only: list[str]
 
 
 class JavaScriptSources(LanguageSources, total=False):
@@ -61,7 +61,6 @@ class SuiteInventory(TypedDict, total=False):
 
     javascript: JavaScriptSources
     python: LanguageSources
-    shell: LanguageSources
     measured_suites: dict[str, list[str]]
     path_suites: dict[str, list[str]]
     skill_contract_exceptions: object
