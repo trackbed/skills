@@ -1,6 +1,7 @@
 ---
 name: workflow:cleanup-artifacts
 description: "Delete disposable workflow artifacts: review, audit, and QA reports, generated plans, diagrams, context evidence. Use when asked or delegated by trackbed:linear:issue-to-pr --ship with --auto; --siw is user-only."
+trackbed-summary: "Delete disposable workflow artifacts such as review, audit, and QA reports, plans, and diagrams; `--siw` retires the `siw/` workspace."
 argument-hint: "[--auto | --siw]"
 disable-model-invocation: false
 user-invocable: true

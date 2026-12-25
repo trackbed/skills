@@ -1,6 +1,7 @@
 ---
 name: pr:adversarial-review
 description: "Run one read-only PR review through a different model provider and validate its findings against the committed diff. Use only when explicitly requested or as the opt-in --adversarial-review gate."
+trackbed-summary: "Get one read-only review of your branch from a different model provider than the host you are using."
 argument-hint: "[--provider claude|codex] [--model <id>] [--base <branch>] [--requirements <authoritative requirements>]"
 disable-model-invocation: false
 user-invocable: true

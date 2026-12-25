@@ -1,6 +1,7 @@
 ---
 name: visual:decisions
 description: "Build a self-contained HTML decision document: evidence, options, a recommendation, and a place to record a choice, status, and notes per item. Use when asked for a decision document, a visual walkthrough with options and recommendations, a way to record choices in a report, or what still needs the user's decision, or when a review or planning skill hands off. Works from a report or plan, or finds the open decisions itself; never repeats the audit or acts on a choice."
+trackbed-summary: "Gather what needs your decision, from a report, a plan, or what it finds open itself, into an offline HTML walkthrough where you record your choices."
 argument-hint: "[report, plan, or topic] [--output <path>] [--choices <file>]"
 disable-model-invocation: false
 user-invocable: true

@@ -1,6 +1,7 @@
 ---
 name: qa
 description: Structured QA testing with evidence capture. Runs smoke checks, diff-aware validation, or targeted route testing against a live app. Produces QA_REPORT.md with screenshots, repro steps, severity, and recommended fixes, or replies inline with --inline. Uses browser MCP when available and falls back to code-only analysis otherwise. Not for logging multiple bugs from a manual pass (use trackbed:qa:intake) or tracing one bug's root cause (use trackbed:debug:investigate).
+trackbed-summary: "Test a running app with smoke, diff-aware, or targeted checks and get `QA_REPORT.md` with screenshots, repro steps, and severity."
 argument-hint: "<url|auto> [quick|diff-aware|targeted <route>] [--base <branch>] [--regression] [--inline] [--visual] [--legacy-console]"
 disable-model-invocation: false
 user-invocable: true

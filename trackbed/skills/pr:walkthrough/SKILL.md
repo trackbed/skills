@@ -1,6 +1,7 @@
 ---
 name: pr:walkthrough
 description: "Generate a local visual walkthrough as a self-contained HTML artifact. Use the default guided D3 style for current-branch or open-PR orientation through system, data-flow, code-dependency, and user-action views; use --report with an optional branch, commit, PR, or range for a shareable before/after architecture comparison, KPI dashboard, Mermaid graphs, explanatory review notes, and decision log. Not for actionable code review findings, PR descriptions, publishing, or live UX audits."
+trackbed-summary: "Generate a visual HTML walkthrough of a branch or PR; `--report` produces a shareable before/after architecture report."
 argument-hint: "[--report [branch|commit|PR#|range] | --report --base <ref> | --base <ref>] [--output <path>]"
 disable-model-invocation: true
 user-invocable: true

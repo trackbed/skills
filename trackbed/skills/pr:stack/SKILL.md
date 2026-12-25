@@ -1,6 +1,7 @@
 ---
 name: pr:stack
 description: Create and manage GitHub stacked PRs with gh-stack v0.3.0 or newer. Build an ordered chain of dependent branches, submit chained draft PRs, make mid-stack edits safely, merge or sync stacks, and adopt existing branch chains. Use when a change should land as a sequence of small dependent PRs instead of one large PR. Requires stacked PRs to be enabled for the repository; degrades to a manual chain otherwise.
+trackbed-summary: "Create and manage GitHub stacked PRs with gh-stack when a change should land as a chain of small dependent PRs."
 argument-hint: "[init [--base <trunk>] <branches...> | submit | sync | merge <pr-number> | adopt [--base <trunk>] <branches...> | status]"
 disable-model-invocation: true
 user-invocable: true

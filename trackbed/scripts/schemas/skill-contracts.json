@@ -10,6 +10,10 @@
         "type": "string",
         "required": true
       },
+      "trackbed-summary": {
+        "type": "string",
+        "required": false
+      },
       "argument-hint": {
         "type": "string",
         "required": false,
@@ -52,6 +56,10 @@
       "description": {
         "type": "text",
         "required": true
+      },
+      "trackbed-summary": {
+        "type": "string",
+        "required": false
       },
       "model": {
         "type": "string",

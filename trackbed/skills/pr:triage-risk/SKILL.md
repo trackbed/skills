@@ -1,6 +1,7 @@
 ---
 name: pr:triage-risk
 description: "Decide how much review the current branch needs: a low, medium, or high tier from deterministic risk signals plus a diff read, and the review commands to run. Read-only; use when asked."
+trackbed-summary: "Decide how much review the branch needs: a low, medium, or high risk tier and the review commands to run. Read-only."
 argument-hint: "[--base <branch>]"
 disable-model-invocation: false
 user-invocable: true

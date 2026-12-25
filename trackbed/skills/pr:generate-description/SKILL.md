@@ -1,6 +1,7 @@
 ---
 name: pr:generate-description
 description: "Draft or --check a PR title and body against the diff, commit log, and Linear context. Use when asked or delegated by a PR workflow; model callers pass --no-update and never edit a PR."
+trackbed-summary: "Write a PR title and body from the diff, commits, and Linear context, updating an open PR unless `--manual`; `--check` reports drift."
 argument-hint: "[--manual] [--no-update] [--check [--strict]] [--no-capture] [--base <ref>] [--base-commit <oid>] [--linear-issue <ISSUE-ID>] [--evidence-manifest <path>] [--independent-review-line <line>]"
 disable-model-invocation: false
 user-invocable: true

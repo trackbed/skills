@@ -1,6 +1,7 @@
 ---
 name: code:breakdown-findings
 description: Cluster validated review/audit/QA findings into PR-sized implementation plans with index, rejection record, repo recon, sequencing, and reconcile/resume support. --split plans mergeable PR slices from the current branch diff. Reconcile generic or split/worktree plan sets against working-tree or named-ref evidence. Accepts structured findings, report files, current-dialogue findings, or marked/inferred pre-clustered handoffs. Not for raw bug lists, single issues, or unvalidated triage.
+trackbed-summary: "Cluster validated review, audit, or QA findings into PR-sized `PR_PLAN_*.md` files; `--split` plans slices of a branch and `--reconcile` updates plan sets."
 argument-hint: "[--auto] [--resume|--reconcile|--split] [--visual] [--all | plan-file ...] [--worktree <path>] [--source <ref>] [--base <ref>] [--] [source ...]"
 disable-model-invocation: true
 user-invocable: true

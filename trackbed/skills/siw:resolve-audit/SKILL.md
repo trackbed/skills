@@ -1,6 +1,7 @@
 ---
 name: siw:resolve-audit
 description: Resolve audit findings one-by-one with executive summaries, alternatives, recommendation, and SIW issue creation
+trackbed-summary: "Resolve spec-audit findings one by one with summaries, alternatives, a recommendation, and SIW issue creation."
 argument-hint: "[audit-report-path] [finding-id(s)] [--auto]"
 disable-model-invocation: true
 user-invocable: true

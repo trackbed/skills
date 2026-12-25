@@ -1,6 +1,7 @@
 ---
 name: setup
 description: Run a read-only environment health check for this plugin's local workflow tools, repo context, optional CLIs, plugin update status, and detectable Conductor/worktree state. Use after installing the plugin, when a skill fails because a dependency may be missing, or before running a workflow in a new workspace. Not for installing tools, changing config, or repairing broken environments automatically.
+trackbed-summary: "Run a read-only health check of the tools, repository context, plugin version, and workspace this plugin depends on."
 argument-hint: "[--json|--help]"
 disable-model-invocation: false
 user-invocable: true

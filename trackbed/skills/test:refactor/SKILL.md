@@ -1,6 +1,7 @@
 ---
 name: test:refactor
 description: "Refactors the tests of a file, class, path, or branch to a written standard per test type without changing behavior: moves each test to the fastest level that proves it, proves each removal, pins bugs found, and keeps tests within speed budgets. Use to fix weak, slow, or misplaced tests, including trackbed:test:audit findings. Not for a read-only audit (trackbed:test:audit), production-code cleanup (trackbed:code:refactor-pass), or PR coverage review."
+trackbed-summary: "Rewrite a file's, path's, or branch's tests to a standard per test type: move each to its fastest level, prove each removal, and keep within speed budgets."
 argument-hint: "[<file-or-folder>... | <class-or-function> | changed [--base <ref>]]"
 disable-model-invocation: true
 user-invocable: true

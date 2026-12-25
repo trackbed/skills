@@ -1,6 +1,7 @@
 ---
 name: code:api-design
 description: "(experimental) Design stable APIs and module boundaries. Covers contract-first approach, Hyrum's Law, retry safety and idempotency keys, validation at boundaries, consistent error shapes with HTTP status mapping, naming conventions, and TypeScript patterns for interface stability. Use when adding HTTP endpoints, public modules, SDK surfaces, or any interface with external or cross-team callers. Includes a Design It Twice mode (opt-in via --design-twice or the phrase 'design it twice') that drafts radically different shapes, in fresh-context sub-agents where the host allows, and verifies the pick before recommending it."
+trackbed-summary: "(experimental) Design stable APIs and module boundaries for endpoints, public modules, and SDKs; `--design-twice` compares alternative shapes first."
 argument-hint: "[--design-twice]"
 disable-model-invocation: false
 user-invocable: true

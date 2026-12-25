@@ -1,6 +1,7 @@
 ---
 name: linear:backlog-refine
 description: "Requires Linear MCP. Grades a Linear team's open backlog for clarity, scope, agent-readiness, freshness, and resolution evidence; clusters related work and flags conflicting issues; and proposes complete, cancel, merge, split, rewrite, ask, or keep. Read-only unless --apply is passed and each write batch is approved. Use for backlog grooming or pre-planning cleanup. Not for selecting, defining, or implementing an issue; use trackbed:linear:next or trackbed:linear:issue-define instead."
+trackbed-summary: "Grade a Linear team's open backlog and propose completing, cancelling, merging, splitting, or rewriting issues. Read-only unless `--apply`."
 argument-hint: "[team] [--project <name>] [--label <name>] [--stale-days <n>] [--limit <n>|--all] [--apply]"
 disable-model-invocation: true
 user-invocable: true

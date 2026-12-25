@@ -1,6 +1,7 @@
 ---
 name: debug:investigate
 description: "Structured bug investigation workflow: reproduce, isolate, trace root cause, and fix. Use when debugging a bug, investigating an error, or tracking down a regression."
+trackbed-summary: "Investigate a bug step by step: reproduce it, isolate it, trace the root cause, and fix it."
 argument-hint: "[bug description, error message, or issue reference] [--auto]"
 disable-model-invocation: true
 user-invocable: true

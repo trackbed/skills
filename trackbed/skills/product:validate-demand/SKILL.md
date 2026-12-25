@@ -1,6 +1,7 @@
 ---
 name: product:validate-demand
 description: Evaluate whether one concrete product idea has enough demand evidence to justify more work. Use when testing willingness to pay, the urgent first user, the status quo to displace, or the smallest paid wedge. Produces an evidence-labeled GO, PIVOT, KILL, or INSUFFICIENT EVIDENCE verdict and one falsifiable action. Inline by default; writes a repository-scoped report only on request. Not for strategic inquiry, strategy, spec audits, design, promotion, or implementation.
+trackbed-summary: "Judge whether a product idea has enough demand evidence to justify more work: GO, PIVOT, KILL, or INSUFFICIENT EVIDENCE."
 argument-hint: "[idea or evidence] [--output <repo-relative-path>]"
 disable-model-invocation: false
 user-invocable: true

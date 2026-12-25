@@ -1,6 +1,7 @@
 ---
 name: debug:triage-to-issue
 description: "(experimental) Turn a bug into an implementation-ready Linear or local SIW issue with root-cause evidence and a RED-GREEN TDD fix plan. Not for full interactive investigation with multiple confidence gates (trackbed:debug:investigate), multi-bug QA intake (trackbed:qa:intake), or fix implementation (use trackbed:linear:issue-implement after transferring local SIW tickets)."
+trackbed-summary: "(experimental) Turn a bug into an implementation-ready Linear or SIW issue with root-cause evidence and a red-green TDD fix plan."
 argument-hint: "[bug description, error message, or Linear/SIW issue ref] [--yes | --auto]"
 disable-model-invocation: true
 user-invocable: true

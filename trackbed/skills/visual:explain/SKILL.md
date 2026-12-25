@@ -1,6 +1,7 @@
 ---
 name: visual:explain
 description: Generate a self-contained HTML diagram, visual explanation, interactive table or --onboarding guide when requested. Not for ordinary inline tables, comparisons, or decision documents.
+trackbed-summary: "Generate a self-contained HTML page that explains a system, change, plan, or data visually; `--onboarding` builds a codebase guide."
 argument-hint: "[topic or description | --onboarding [focus-area or audience]]"
 disable-model-invocation: false
 user-invocable: true

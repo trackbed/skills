@@ -1,6 +1,7 @@
 ---
 name: pr:code-review
 description: "Review branch changes for tests, errors, types, module architecture, security, performance, slop, lean deletion, refactor fit, and simplification. In Conductor Cloud the security aspect checks documented requirements only. Outputs REVIEW_OVERVIEW.md with actionable findings, or replies inline with --inline. --team cross-validates; --loop applies fixes and verifies convergence. Not for UX, visual, or accessibility; use trackbed:pr:product-review."
+trackbed-summary: "Review branch changes, scaled to risk, and write `REVIEW_OVERVIEW.md`. In Conductor Cloud the security aspect checks documented requirements only."
 argument-hint: "[--subagent-model <model>] [aspects] [--emphasize <dim>...] [--base <branch>] [--previous-review <path>] [--depth balanced|full] [--no-cleanup] [--parallel] [parallel] [--team] [--inline] [--visual] [--loop] [--no-diff-comments]"
 disable-model-invocation: false
 user-invocable: true

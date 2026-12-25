@@ -1,6 +1,7 @@
 ---
 name: pr:hindsight
 description: "Asks what you would change if you implemented the branch's change from scratch. Drafts a clean-slate plan from the requirements alone, before reading the diff, then compares it with what the branch did and sorts each difference into change now, follow-up, or not worth it. Read-only, no report file. Use after implementing, before review or a PR. Not for reimplementing (trackbed:code:refactor-pass --rewrite) or a whole-product keep-or-rebuild call (trackbed:code:rebuild-assessment)."
+trackbed-summary: "Ask what you would change if you built the branch's change from scratch: a fresh plan is compared with the diff, and each difference is priced. Read-only."
 argument-hint: "[--base <branch>] [--intent <text>]"
 disable-model-invocation: false
 user-invocable: true

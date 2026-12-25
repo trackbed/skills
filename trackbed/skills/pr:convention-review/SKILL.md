@@ -1,6 +1,7 @@
 ---
 name: pr:convention-review
 description: "Flag drift from documented rules and mined peer-file practice, plus overcaution, citing evidence for every finding. Use when asked or delegated by trackbed:pr:review-convergence. Never edits source."
+trackbed-summary: "Flag drift from documented rules and established codebase practice, plus overcautious code, with evidence for every finding."
 argument-hint: "[--subagent-model <model>] [--base <branch>] [--threshold 0-100] [--baseline <path>] [--inline] [--visual] [--no-diff-comments]"
 disable-model-invocation: false
 user-invocable: true

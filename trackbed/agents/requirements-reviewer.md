@@ -1,6 +1,7 @@
 ---
 name: requirements-reviewer
 description: Check changed behavior against documented requirements and existing tests. Used by pr:code-review in Conductor Cloud when the security aspect applies. This reviewer provides no security assessment.
+trackbed-summary: "Checks documented behavior against code and existing tests when the security aspect applies in Conductor Cloud. Provides no security assessment."
 model: inherit
 color: blue
 tools: Read, Grep, Glob, Bash

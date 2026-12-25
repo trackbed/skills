@@ -1,6 +1,7 @@
 ---
 name: text:clarify
 description: "Rewrites prose so readers can understand and act on it quickly by front-loading the outcome, improving structure, and using concrete active language while preserving technical meaning. Use for reports, guidance, documentation, research notes, and summaries that need plain-language editing. With --humanize, it instead removes AI-writing patterns while keeping the author's voice. Not for marketing voice, code, quoted or legal text, or content that must remain verbatim."
+trackbed-summary: "Rewrite prose so readers can understand and act on it quickly; `--humanize` removes AI-writing patterns instead."
 argument-hint: "[--humanize] [file-path or text]"
 disable-model-invocation: false
 user-invocable: true

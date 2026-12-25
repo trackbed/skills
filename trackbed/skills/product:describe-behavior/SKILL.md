@@ -1,6 +1,7 @@
 ---
 name: product:describe-behavior
 description: Creates or resumes a repository-scoped product behavior corpus that describes an existing software surface from the user's perspective, grounds claims in source code and tests, verifies observable behavior against the running product, and triages discrepancies. Use when asked to document how a product, app, CLI, or workflow behaves feature by feature or to continue an existing behavior corpus. Not for preimplementation feature specs, one-off live-product reviews, API reference docs, or implementation.
+trackbed-summary: "Document how an existing product behaves from the user's perspective, grounded in code, tests, and the running app."
 argument-hint: "[product or surface] [--source <path>] [--output <path>] [--resume]"
 disable-model-invocation: true
 user-invocable: true

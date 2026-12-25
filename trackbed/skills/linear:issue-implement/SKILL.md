@@ -1,6 +1,7 @@
 ---
 name: linear:issue-implement
 description: "Requires Linear MCP. Implement one Linear issue: branch setup, reference mapping, planning, coding, fast verification. Use when asked or when trackbed:linear:issue-to-pr delegates its guarded --auto phase."
+trackbed-summary: "Implement one Linear issue: branch setup, reference mapping, planning, coding, and fast verification."
 argument-hint: "<ISSUE-ID> [--auto] [--set-in-progress]"
 disable-model-invocation: false
 user-invocable: true

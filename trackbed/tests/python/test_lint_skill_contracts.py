@@ -50,7 +50,7 @@ from lint_skill_contracts.readme import (  # noqa: E402
     skill_component_sync,
     skill_reference_from_frontmatter,
 )
-from lint_skill_contracts.readme_summaries import apply_readme_summaries  # noqa: E402
+from lint_skill_contracts.readme_summaries import apply_readme_summaries, without_summary  # noqa: E402
 from lint_skill_contracts.registry_types import Registry  # noqa: E402
 from lint_skill_contracts.schema import DEFAULT_CONTRACT_SCHEMA, ContractSchema  # noqa: E402
 
@@ -905,7 +905,6 @@ SUMMARY_SKILL_SYNC: dict[str, object] = {
     "start_marker": "<!-- BEGIN SOURCE-SYNCED SKILL ROWS -->",
     "end_marker": "<!-- END SOURCE-SYNCED SKILL ROWS -->",
     "max_summary_chars": 40,
-    "summaries": {"trackbed:sample": "Short sample summary"},
 }
 SUMMARY_REGISTRY: Registry = {
     "readme_skill_sync": SUMMARY_SKILL_SYNC,
@@ -913,7 +912,7 @@ SUMMARY_REGISTRY: Registry = {
         "agents_dir": "agents",
         "start_marker": "<!-- BEGIN SOURCE-SYNCED AGENT ROWS -->",
         "end_marker": "<!-- END SOURCE-SYNCED AGENT ROWS -->",
-        "summaries": {"trackbed:reviewer": "Short reviewer summary"},
+        "max_summary_chars": 40,
     },
 }
 
@@ -923,14 +922,15 @@ class ReadmeSummariesTest(unittest.TestCase):
         skill = root / "skills" / "sample"
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text(
-            "---\nname: sample\ndescription: Sample skill\n"
+            "---\nname: sample\ndescription: Sample skill\ntrackbed-summary: Short sample summary\n"
             "disable-model-invocation: true\nuser-invocable: true\n---\n# trackbed:sample\n",
             encoding="utf-8",
         )
         agents = root / "agents"
         agents.mkdir()
         (agents / "reviewer.md").write_text(
-            "---\nname: reviewer\ndescription: Reviews code\n---\n# trackbed:reviewer\n",
+            "---\nname: reviewer\ndescription: Reviews code\ntrackbed-summary: Short reviewer summary\n---\n"
+            "# trackbed:reviewer\n",
             encoding="utf-8",
         )
         self._write_readme(root, skill_description)
@@ -985,47 +985,56 @@ class ReadmeSummariesTest(unittest.TestCase):
             self._check_skills(root, synced)
 
         self.assertEqual(len(stale), 1)
-        self.assertIn("'trackbed:sample' description differs from source metadata", stale[0])
+        self.assertIn("'trackbed:sample' description differs from SKILL.md frontmatter", stale[0])
         self.assertEqual(synced, [])
 
     def test_summaries_cover_every_component_within_the_length_budget(self) -> None:
-        def reference(name: str) -> SkillReference:
+        def reference(name: str, summary: str) -> SkillReference:
             return SkillReference(
                 name=name,
                 display_name=f"/{name}",
                 invocation="User",
                 arguments="—",
                 description="Full routing description",
+                summary=summary,
             )
 
         failures: list[str] = []
         summarized = apply_readme_summaries(
             "readme skill sync",
             "skill",
-            {"trackbed:long": reference("trackbed:long"), "trackbed:missing": reference("trackbed:missing")},
-            {"summaries": {"trackbed:long": "x" * 11, "trackbed:gone": "Stale"}, "max_summary_chars": 10},
+            {
+                "trackbed:long": reference("trackbed:long", "x" * 11),
+                "trackbed:missing": reference("trackbed:missing", ""),
+            },
+            {"max_summary_chars": 10},
             failures,
         )
 
         self.assertEqual(
             failures,
             [
-                "readme skill sync: summaries names unknown skill 'trackbed:gone'",
-                "readme skill sync: summary for 'trackbed:long' is 11 chars, exceeds 10",
-                "readme skill sync: summaries is missing skill 'trackbed:missing'",
+                "readme skill sync: trackbed-summary for 'trackbed:long' is 11 chars, exceeds 10",
+                "readme skill sync: skill 'trackbed:missing' has no trackbed-summary in its frontmatter",
             ],
         )
         self.assertEqual(summarized["trackbed:long"].description, "x" * 11)
         self.assertEqual(summarized["trackbed:missing"].description, "Full routing description")
 
-    def test_source_descriptions_stay_without_summaries(self) -> None:
-        references = {"trackbed:reviewer": AgentReference("trackbed:reviewer", "Reviews code")}
+    def test_source_descriptions_stay_without_a_summary_limit(self) -> None:
+        references = {"trackbed:reviewer": AgentReference("trackbed:reviewer", "Reviews code", summary="Short")}
         failures: list[str] = []
 
         result = apply_readme_summaries("readme agent sync", "agent", references, {}, failures)
 
         self.assertIs(result, references)
         self.assertEqual(failures, [])
+
+    def test_size_budgets_ignore_only_the_summary_line(self) -> None:
+        text = "---\nname: sample\ntrackbed-summary: Short\n---\nBody\n"
+
+        self.assertEqual(without_summary(text), "---\nname: sample\n---\nBody\n")
+        self.assertEqual(without_summary("No summary\n"), "No summary\n")
 
 
 SYNC_MARKERS = {

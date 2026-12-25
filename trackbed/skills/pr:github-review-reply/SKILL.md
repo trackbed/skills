@@ -1,6 +1,7 @@
 ---
 name: pr:github-review-reply
 description: "Triage GitHub review threads, summaries, and comments on your own PR: make needed changes, draft replies, and optionally post them and resolve threads. Use when asked or when trackbed:pr:shape-up delegates its bot-only reply pass. Not for fixing CI, reviewing code, or resolving local review reports."
+trackbed-summary: "Triage review comments on your own PR, make the needed changes, and draft or post replies."
 argument-hint: "[--auto] [--implement|--no-implement] [--post] [--resolve] [--inline] [--visual] [--humanize] [--human-only|--bot-only|--include-bots] [--all] [--only <login>] [pr-url|instructions]"
 disable-model-invocation: false
 user-invocable: true

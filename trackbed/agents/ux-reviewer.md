@@ -1,6 +1,7 @@
 ---
 name: ux-reviewer
 description: "Use this agent to review code changes for usability issues using Nielsen's heuristics and interaction design best practices. It looks for missing states, confusing flows, poor feedback, preventable errors, and weak recovery paths; not for accessibility compliance or visual consistency checks."
+trackbed-summary: "Reviews changes for usability with Nielsen's heuristics: missing states, confusing flows, poor feedback, and weak recovery."
 model: inherit
 color: cyan
 tools: Read, Grep, Glob, Bash

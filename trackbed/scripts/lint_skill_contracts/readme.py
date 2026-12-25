@@ -20,7 +20,7 @@ from .markdown import (
     split_markdown_table_row,
 )
 from .naming import PLUGIN_NAMESPACE, qualified_name
-from .readme_summaries import apply_readme_summaries, readme_summaries_configured
+from .readme_summaries import apply_readme_summaries, frontmatter_summary
 from .registry_types import Registry
 from .schema import ContractSchema, load_contract_schema, skill_frontmatter_field_by_loader_property
 from .strings import is_empty_value, shorten
@@ -40,6 +40,7 @@ class SkillReference:
     arguments: str
     description: str
     source_name: str = ""
+    summary: str = ""
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,7 @@ class AgentReference:
     name: str
     description: str
     source_name: str = ""
+    summary: str = ""
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,7 @@ def skill_reference_from_frontmatter(
         arguments=hint if user_invocable and isinstance(hint, str) and hint.strip() else "—",
         description=description if isinstance(description, str) else "",
         source_name=name,
+        summary=frontmatter_summary(frontmatter),
     )
 
 
@@ -276,7 +279,10 @@ def load_agent_references(
             failures.append(f"readme agent sync: {relative} is missing frontmatter description")
             continue
         references[qualified_name(name)] = AgentReference(
-            name=qualified_name(name), description=description, source_name=name
+            name=qualified_name(name),
+            description=description,
+            source_name=name,
+            summary=frontmatter_summary(frontmatter),
         )
     return references
 
@@ -558,7 +564,7 @@ def skill_component_sync(
             "description": ("description", 3),
         },
         row_renderer=render_skill_reference_row,
-        source_label="source metadata" if readme_summaries_configured(config) else "SKILL.md frontmatter",
+        source_label="SKILL.md frontmatter",
         source_file="SKILL.md",
         allow_readme_only=frozenset(allow_readme_only),
     )

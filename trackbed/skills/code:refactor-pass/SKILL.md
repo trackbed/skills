@@ -1,6 +1,7 @@
 ---
 name: code:refactor-pass
 description: "Perform a refactor pass focused on simplicity after recent changes, including AI-slop cleanup for unnecessary comments, defensive noise, weak typing, over-engineering, and style drift. Use for a narrow cleanup, simplification, dead-code removal, or suspected AI-generated code; --rewrite redoes mediocre recent work properly, and --dedupe extracts duplicated logic into one tested function. Applies Chesterton's Fence and requires approval for dedupe edits to existing tests."
+trackbed-summary: "Simplify recent changes and clean up AI slop slice by slice without changing behavior; `--rewrite` redoes mediocre work; `--dedupe` extracts duplicated logic."
 argument-hint: "[scope ... | --rewrite | --dedupe [scope ...]]"
 disable-model-invocation: true
 user-invocable: true

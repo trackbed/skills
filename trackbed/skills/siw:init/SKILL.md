@@ -1,6 +1,7 @@
 ---
 name: siw:init
 description: Initialize structured implementation workflow documents in siw/ (spec, LOG.md, issues)
+trackbed-summary: "Initialize SIW documents in `siw/`: the spec, `LOG.md`, and issues."
 argument-hint: "[spec-file(s) | folder | discover] [--auto]"
 disable-model-invocation: true
 user-invocable: true

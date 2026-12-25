@@ -1,6 +1,7 @@
 ---
 name: code:audit-agent-config
 description: "Audit repository-persisted agent instructions, skills, subagents, hooks, MCP servers, permissions, and memory for redundant, outdated, conflicting, or irrelevant entries and for rules written for earlier models; return read-only KEEP / IMPROVE / REMOVE verdicts. Never edits files or inspects global config. Not for codebase agent-readiness (trackbed:code:agent-readiness) or general code-quality audits (trackbed:code:refactor-opportunities)."
+trackbed-summary: "Audit the repository's agent instructions, skills, hooks, MCP servers, and permissions for redundant, outdated, or conflicting entries. Read-only."
 argument-hint: "[scope-path]"
 disable-model-invocation: false
 user-invocable: true

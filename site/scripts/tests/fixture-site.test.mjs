@@ -14,7 +14,6 @@ import {
   PLUGIN_MANIFEST_PATH,
   README_PAGES,
   README_SECTIONS_OFF_SITE,
-  REGISTRY_PATH,
   SKILLS_PAGE,
   USAGE_DIR,
 } from "../lib/config.mjs";
@@ -165,23 +164,13 @@ function fixtureRepo(
       agents: [{ name: "trackbed:code-reviewer", path: REVIEWER }],
       hooks: [],
     }),
-    [REGISTRY_PATH]: JSON.stringify({
-      readme_skill_sync: {
-        summaries: {
-          "trackbed:git:commit-message": "Write commit messages.",
-          "trackbed:pr:create": "Publish a PR; `--draft` opens a draft.",
-        },
-      },
-      readme_agent_sync: {
-        summaries: { "trackbed:code-reviewer": "Reviews recent code." },
-      },
-    }),
     [FRONTMATTER_MANIFEST_PATH]: JSON.stringify({
       components: {
         [path.posix.relative("trackbed", CREATE)]: {
           frontmatter: {
             description:
               "Publish a PR with <ISSUE-ID> and *care*. Use when delegated by trackbed:git:commit-message, not by trackbed:pr:create itself or `trackbed:git:commit-message`.",
+            "trackbed-summary": "Publish a PR; `--draft` opens a draft.",
             "argument-hint": "[--draft] [--base <branch>]",
             "user-invocable": true,
           },
@@ -189,6 +178,7 @@ function fixtureRepo(
         [path.posix.relative("trackbed", COMMIT)]: {
           frontmatter: {
             description: "Write commit messages.",
+            "trackbed-summary": "Write commit messages.",
             "user-invocable": "False",
             "trackbed-platforms": ["claude-code"],
           },
@@ -196,6 +186,7 @@ function fixtureRepo(
         [path.posix.relative("trackbed", REVIEWER)]: {
           frontmatter: {
             description: "Reviews code.",
+            "trackbed-summary": "Reviews recent code.",
             model: "inherit",
             disallowedTools,
           },
@@ -555,10 +546,16 @@ test("fails the sync when a source stops fitting the site", (t) => {
   );
   assert.throws(
     withFile(
-      REGISTRY_PATH,
-      JSON.stringify({ readme_skill_sync: { summaries: {} } }),
+      FRONTMATTER_MANIFEST_PATH,
+      JSON.stringify({
+        components: {
+          [path.posix.relative("trackbed", COMMIT)]: {
+            frontmatter: { description: "Write commit messages." },
+          },
+        },
+      }),
     ),
-    /no README summary for trackbed:git:commit-message/,
+    /frontmatter-manifest\.json has no trackbed-summary for trackbed\/skills\/git:commit-message\/SKILL\.md/,
   );
   assert.throws(
     withFile(FRONTMATTER_MANIFEST_PATH, JSON.stringify({ components: {} })),

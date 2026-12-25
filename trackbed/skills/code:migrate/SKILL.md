@@ -1,6 +1,7 @@
 ---
 name: code:migrate
 description: "(experimental) Plan and execute framework or library version migrations with phased upgrades and verification gates. Use when upgrading major framework versions (Angular, React, Node) or migrating between libraries."
+trackbed-summary: "(experimental) Plan and run framework or library version upgrades, such as Angular, React, or Node, in phases with verification gates."
 argument-hint: "<target e.g. 'Angular 19', 'React 19', 'Node 22'> [--auto]"
 disable-model-invocation: true
 user-invocable: true

@@ -1,6 +1,7 @@
 ---
 name: debug:find-sibling-bugs
 description: "Finds sibling bugs by treating the current bug-fix branch as a worked example: infers the problem, isolates the code, UX, or UI pattern that caused it, and audits the codebase for other occurrences with evidence and confidence. Use after a branch contains a fix or mitigation and recurrence analysis is needed. Not for diagnosing an unfixed bug, reviewing general branch quality, or changing code."
+trackbed-summary: "Use a bug-fix branch as a worked example and search the codebase for other places with the same flaw."
 argument-hint: "[--base <branch>] [--intent <text>]"
 disable-model-invocation: false
 user-invocable: true

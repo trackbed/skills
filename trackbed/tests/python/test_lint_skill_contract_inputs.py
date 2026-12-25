@@ -302,14 +302,14 @@ class ReadmeSkillSyncInputsTest(unittest.TestCase):
             (root / "trackbed/skills").mkdir(parents=True)
             (root / "README.md").write_text("## Skills\n## Agents\n", encoding="utf-8")
             rendered, failures = render_readme_component_sync(
-                root, {"readme_skill_sync": {"start_marker": "start", "end_marker": 1, "summaries": None}}
+                root, {"readme_skill_sync": {"start_marker": "start", "end_marker": 1, "max_summary_chars": True}}
             )
 
         self.assertIsNone(rendered)
         self.assertEqual(
             failures,
             [
-                "readme skill sync: summaries must be an object keyed by skill name",
+                "readme skill sync: max_summary_chars must be a positive integer",
                 "readme skill sync: start_marker and end_marker must both be strings",
             ],
         )

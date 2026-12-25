@@ -71,7 +71,7 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 | `run-skillspector.sh` | `make skill-security`, `make skill-security-changed`, and the semantic variants | `tests/skillspector-runner.bats` |
 | `skill-eval-compare.js` | `make skill-eval-compare` | `tests/node/skill-eval-compare.test.js` |
 | `summarize-semantic-scan.py` | The semantic SkillSpector CI workflow | `tests/python/test_summarize_semantic_scan.py` |
-| `synced-contracts.yaml` | Data, not code: the contract registry read by `lint-skill-contracts.py` and the documentation site | `tests/lint-skill-contracts-registry.bats` |
+| `synced-contracts.yaml` | Data, not code: the contract registry read by `lint-skill-contracts.py` and `generate-component-reference.py` | `tests/lint-skill-contracts-registry.bats` |
 
 ## Subfolders
 

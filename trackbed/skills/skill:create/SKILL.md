@@ -1,6 +1,7 @@
 ---
 name: skill:create
 description: "Scaffolds a new Claude Code plugin skill and its SKILL.md, frontmatter and resources. Not for editing or reviewing existing skills."
+trackbed-summary: "Scaffold a new plugin skill with best-practice structure, frontmatter, and progressive disclosure."
 argument-hint: "[skill-name or description]"
 disable-model-invocation: true
 user-invocable: true
@@ -130,6 +131,7 @@ Capture as `artifact_lifecycle` for use in Phase 5.
    ---
    name: { skill-name }
    description: "{trigger-optimized description with negative trigger}"
+   trackbed-summary: "{if applicable}"
    argument-hint: "{if applicable}"
    disable-model-invocation: { true|false }
    user-invocable: { true|false }

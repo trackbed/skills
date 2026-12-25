@@ -1,6 +1,7 @@
 ---
 name: code:copy-review
 description: Review unnecessary, redundant, or duplicative UI text across a codebase or the current branch diff. Defaults to a full-codebase audit on the base branch and automatically uses PR/local diff review on non-base branches; use --pr to force diff review. Supports scoped audits, confidence thresholds, and inline output. User-only --apply fixes the findings in the working tree; with --visual it adds a before and after walkthrough with screenshots from the running app.
+trackbed-summary: "Find redundant or duplicated UI text in the codebase or the branch diff; --apply fixes it, and --visual then shows each change before and after."
 argument-hint: "[--pr] [--base <branch>] [--threshold 0-100] [--inline] [--visual] [--apply] [--url <url>] [--all | <scope-path>] | --revert <finding-ids>"
 disable-model-invocation: false
 user-invocable: true

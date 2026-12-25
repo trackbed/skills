@@ -3,7 +3,7 @@
 
 By default this command checks whether the README component rows and the
 compact component catalog match the skill and agent metadata in the frontmatter
-manifest, the hook manifest entries, and the README summaries registered in
+manifest, the hook manifest entries, and the hook descriptions registered in
 synced-contracts.yaml. Pass --write to update both in place.
 """
 

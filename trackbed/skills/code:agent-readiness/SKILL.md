@@ -1,6 +1,7 @@
 ---
 name: code:agent-readiness
 description: "Audit a codebase for agent-nativeness — score how well-optimized it is for AI coding agents across 5 dimensions and generate a prioritized refactoring plan."
+trackbed-summary: "Score how well a codebase suits AI coding agents across five dimensions and get a prioritized refactoring plan."
 argument-hint: "[--subagent-model <model>] [--auto] [--visual]"
 disable-model-invocation: true
 user-invocable: true

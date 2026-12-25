@@ -1,6 +1,7 @@
 ---
 name: workflow:suggest-next
 description: "Suggest which trackbed skill or command fits the user's situation, with at most three commands to run. Use when the user asks which skill or command to use for a task, or what to run next given review reports, PR plans, SIW files, or other trackbed artifacts in the workspace. Read-only: runs nothing, writes nothing. Not for doing the task, picking Linear work, or general programming questions."
+trackbed-summary: "Suggest at most three trackbed commands for a task or for the artifacts in your workspace, read from the installed skills. Read-only."
 argument-hint: "[question]"
 disable-model-invocation: false
 user-invocable: true

@@ -1,6 +1,7 @@
 ---
 name: pr:fix-ci
 description: "Repair failing checks and reviewer feedback on an open PR with targeted pushes and retry limits. Use when asked or delegated by trackbed:linear:issue-to-pr, trackbed:code:plan-to-pr, trackbed:pr:rebase, or trackbed:pr:shape-up."
+trackbed-summary: "Repair failing CI checks and reviewer feedback on an open PR with targeted pushes until checks pass; `--manual` keeps the prompts."
 argument-hint: "[--fixup] [--manual] [--no-consolidate] [--rebase|--no-rebase] [--shape-up] [--scope-plan <archived-plan>]"
 disable-model-invocation: false
 user-invocable: true

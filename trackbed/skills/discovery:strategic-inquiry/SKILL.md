@@ -1,6 +1,7 @@
 ---
 name: discovery:strategic-inquiry
 description: "Generate ranked strategic questions and evidence-backed briefs on hidden assumptions, contradictions, absences, and load-bearing decisions. Writes STRATEGIC_INQUIRY.md or returns inline. Use to surface blind spots. Not for defect or quality audits; use trackbed:code:refactor-opportunities --ranked, trackbed:pr:code-review, or trackbed:product:review."
+trackbed-summary: "Generate ranked strategic questions about hidden assumptions, contradictions, and load-bearing decisions in a codebase or area."
 argument-hint: "[focus, e.g. 'onboarding', src/auth, or omit for whole repo] [--max-questions N] [--output <path>] [--inline] [--visual]"
 disable-model-invocation: true
 user-invocable: true

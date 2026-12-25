@@ -1,6 +1,7 @@
 ---
 name: docs:feature-spec
 description: Author a lightweight PRD-style feature spec before implementation. Produces a single reviewable markdown artifact covering objective, scope, boundaries, assumptions, non-goals, and testing strategy. Use when starting a feature that needs written alignment before coding but does NOT warrant the full siw/ tracked workflow. Pass --synthesize, --auto, or say "draft straight from context" to skip the assumptions block when the current conversation already grounds enough of the spec. For tracked initiatives (phased issues, LOG, audit) use trackbed:siw:init instead.
+trackbed-summary: "Write a lightweight PRD-style feature spec before coding, for features that need written alignment but not the full SIW workflow."
 argument-hint: "[feature name, brief description, or origin plan path] [--synthesize|--auto]"
 disable-model-invocation: true
 user-invocable: true

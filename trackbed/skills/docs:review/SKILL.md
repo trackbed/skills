@@ -1,6 +1,7 @@
 ---
 name: docs:review
 description: "Review one Markdown document outside tracked SIW workflows: requirements, implementation plans, strategy drafts, README/docs drafts, proposals, and decision drafts. Classifies the document, tests it with a fresh reader, selects focused review lenses, and returns a verdict with severity-ordered findings inline by default or in a requested report file. Not for source-code review, PR diffs, live-product review, or documents under siw/; use SIW audit skills for tracked SIW artifacts."
+trackbed-summary: "Review one Markdown document, such as a plan, proposal, or README draft, and get a verdict with severity-ordered findings."
 argument-hint: "[markdown-path] [--trade-offs] [--inline|--file|--output <path>] [--visual]"
 disable-model-invocation: true
 user-invocable: true

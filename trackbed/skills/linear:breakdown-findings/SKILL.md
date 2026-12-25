@@ -1,6 +1,7 @@
 ---
 name: linear:breakdown-findings
 description: "Requires Linear MCP and trackbed:linear:issue-define. Turns reviewed audit, review, scan, or QA findings into coordinated PR-sized Linear issues with repository grounding, clustering, sequencing, exclusions, and deterministic partial-report resume. Delegates each ticket's duplicate check, refinement, and creation; --review-each approves each draft, --ask asks every question. Accepts reports, inline or dialogue input, and pre-grouped handoffs. Not for local PR_PLAN files, one rough issue, SIW migration, raw lists, or implementation."
+trackbed-summary: "Turn reviewed audit, review, scan, or QA findings into coordinated, PR-sized Linear issues."
 argument-hint: "[--auto] [--ask] [--review-each] [--dry-run] [--resume <partial-report-path>] [--team <team>] [--project <project>] [--label <label>] [--] [source ...]"
 disable-model-invocation: true
 user-invocable: true

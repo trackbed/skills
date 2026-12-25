@@ -1,6 +1,7 @@
 ---
 name: pr:overengineering-review
 description: "Flag speculative generality and unlikely edge-case handling the requirements do not need, after an adversarial justification pass. Use when asked or delegated by trackbed:pr:review-convergence."
+trackbed-summary: "Flag speculative generality and unlikely edge-case handling that the requirements do not need."
 argument-hint: "[--subagent-model <model>] [--base <branch>] [--inline] [--visual] [--no-diff-comments] [--requirements <text>]"
 disable-model-invocation: false
 user-invocable: true

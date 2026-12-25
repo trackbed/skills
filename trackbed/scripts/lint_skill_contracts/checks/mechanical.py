@@ -12,6 +12,7 @@ from ..frontmatter import (
     read_frontmatter_source,
 )
 from ..io import read_text, rel, skill_paths
+from ..readme_summaries import without_summary
 from ..schema import schema_agent_frontmatter_fields, skill_frontmatter_required_fields
 from .file_sizes import check_file_sizes
 from .suite_references import check_suite_references
@@ -83,7 +84,7 @@ def check_skill_file(
     """Check one SKILL.md and return its line count and description length."""
     relative = rel(path, context.root)
     text = read_frontmatter_source(path)
-    line_count = len(text.splitlines())
+    line_count = len(without_summary(text).splitlines())
     if line_count > limits.max_lines and relative not in limits.line_allowlist:
         result.failures.append(
             f"mechanical: {relative} has {line_count} lines, exceeds {limits.max_lines}; "
@@ -315,7 +316,7 @@ def check_instruction_char_budget(context: LintContext) -> CheckResult:
         return result
 
     sizes = {
-        rel(path, context.root): len(read_text(path))
+        rel(path, context.root): len(without_summary(read_text(path)))
         for pattern in patterns
         for path in skill_paths(context.root, pattern)
     }

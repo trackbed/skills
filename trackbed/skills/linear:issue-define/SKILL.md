@@ -1,6 +1,7 @@
 ---
 name: linear:issue-define
 description: "Requires the Linear MCP server. Create or improve a Linear issue through guided refinement, agent-ready when possible. Every issue must fit one PR; larger work becomes a parent with one sub-issue per PR. Use --auto to create one from rough input with light clarification and approval instead of the full interview; add --ask to ask every relevant interview question before drafting. Not for implementing Linear issues (use trackbed:linear:issue-implement), multi-bug QA intake (use trackbed:qa:intake), or root-cause bug triage (use trackbed:debug:triage-to-issue)."
+trackbed-summary: "Create or improve a Linear issue that fits one PR; larger work becomes a parent with sub-issues. `--auto` drafts from rough input."
 argument-hint: "[--auto [--ask] [--no-draft-approval]] [--] [issue-id or description and/or file paths for context]"
 disable-model-invocation: false
 user-invocable: true

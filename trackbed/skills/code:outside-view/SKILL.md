@@ -1,6 +1,7 @@
 ---
 name: code:outside-view
 description: "Rate a codebase with unprimed raters; cluster complaints, compare with CODEBASE_WEAKNESS_REPORT.md, and track gestalt in OUTSIDE_VIEW_REPORT.md. Cross-model is opt-in and isolated. Use for unknown-unknown quality issues, especially in AI-engineered code. Not for evidence-ranked findings (trackbed:code:refactor-opportunities --ranked), PR review, or implementation."
+trackbed-summary: "Rate a codebase with unprimed raters to surface unknown-unknown quality problems, especially in AI-engineered code."
 argument-hint: "[--subagent-model <model>] [--raters N] [--output <path>] [--visual] [--compare <report-path>] [--cross-model]"
 disable-model-invocation: true
 user-invocable: true

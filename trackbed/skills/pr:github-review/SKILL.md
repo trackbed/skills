@@ -1,6 +1,7 @@
 ---
 name: pr:github-review
 description: "Review a GitHub PR as the assigned reviewer, with linked Linear issues; --stack reviews its whole stack. Use when asked to review a PR, or to pull its latest changes and re-review them. Report-only by default: local report, draft inline comments, verdict. --draft-review creates a pending review; --auto posts the review, marked automated. Not for your own branch (trackbed:pr:code-review), replying on your PR (trackbed:pr:github-review-reply), or resolving findings (trackbed:pr:resolve-review)."
+trackbed-summary: "Review someone else's GitHub PR or its whole stack, including linked Linear issues. Report-only unless you ask for a pending review or use --auto to post."
 argument-hint: "[--subagent-model <model>] [pr-number|pr-url] [--stack] [--auto] [--draft-review] [--no-clarity-check] [--base <ref>] [--categories a11y,ux,product,visual] [--code-only] [--sequential] [--fresh] [--full] [--since <commit>] [--include-bots] [--all-threads] [--inline] [--visual] [--keep-worktree]"
 disable-model-invocation: false
 user-invocable: true

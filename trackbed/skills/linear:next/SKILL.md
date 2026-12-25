@@ -1,6 +1,7 @@
 ---
 name: linear:next
 description: "Requires Linear MCP. Finds up to 10 valuable, unstarted, ready-to-start issues from a Linear team by default, using structured flags or a free-form query, including explicit states and autonomous agent-readiness. Actively finds a strong parallel set and gives every reported issue a plain-language summary. In a Conductor workspace, offers to start confirmed issues in new cloud or local workspaces. Use when deciding what to pick up next. Not for creating, editing, or closing Linear issues."
+trackbed-summary: "Find up to 10 valuable, unstarted Linear issues by default, with plain-language summaries, when deciding what to pick up next."
 argument-hint: "[team or selection query] [--state <name>] [--agent-ready] [--interest <preference>] [--mine|--unassigned|--both] [--project <name>] [--label <name>] [--count <n>] [--limit <n>|--all]"
 disable-model-invocation: true
 user-invocable: true

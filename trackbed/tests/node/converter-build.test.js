@@ -611,6 +611,55 @@ test("skill folders listed as command paths do not become commands", async () =>
   });
 });
 
+test("build leaves README summaries out of skills and agent skills", async () => {
+  await withTempDir(async (root) => {
+    const pluginRoot = path.join(root, "summary-plugin");
+    await writeJson(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: "summary-plugin",
+      version: "1.0.0",
+    });
+    await writeFile(
+      path.join(pluginRoot, "skills", "summarized", "SKILL.md"),
+      `---
+name: summarized
+description: Routes summarized work.
+trackbed-summary: "Shown to people: README only."
+disable-model-invocation: false
+user-invocable: true
+---
+Skill body.
+`,
+    );
+    await writeFile(
+      path.join(pluginRoot, "agents", "reviewer.md"),
+      `---
+name: reviewer
+description: Reviews changes.
+trackbed-summary: "Shown to people: README only."
+---
+Review changes.
+`,
+    );
+
+    const outputRoot = path.join(root, "out");
+    const bundle = convertClaudeToCodex(await loadClaudePlugin(pluginRoot));
+    await buildCodexMarketplace(outputRoot, {
+      ...bundle,
+      sharedScriptDirs: [],
+      sharedScriptFiles: [],
+    });
+
+    const skills = (await fs.readdir(outputRoot, { recursive: true })).filter(
+      (file) => path.basename(file) === "SKILL.md",
+    );
+    assert.equal(skills.length, 2, "expected a skill and an agent skill");
+    for (const file of skills) {
+      const content = await fs.readFile(path.join(outputRoot, file), "utf8");
+      assert.doesNotMatch(content, /trackbed-summary|README only/, file);
+    }
+  });
+});
+
 test("build marks manual-only skills and commands explicit-only for Codex", async () => {
   await withTempDir(async (root) => {
     const pluginRoot = path.join(root, "plugin");

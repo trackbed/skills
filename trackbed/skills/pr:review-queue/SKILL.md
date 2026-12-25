@@ -1,6 +1,7 @@
 ---
 name: pr:review-queue
 description: "Report which PRs wait on your review: wait time, readiness, your part, CI, and linked issue; on a recheck, what changed. In Conductor, offers to start reviews. Posts the finished reviews you pick, as comments only; writes nothing else to GitHub. --mine instead gives each of your own open PRs one state and one next action. Use when asked for your review queue, to post finished reviews, or where your open PRs stand. Not for reviewing one PR (trackbed:pr:github-review)."
+trackbed-summary: "See which PRs wait on your review, or with `--mine` what your own open PRs need next. Posts the finished reviews you pick, as comments."
 argument-hint: "[--mine] [--repo OWNER/NAME | --all-repos] [--since ISO-8601] [OWNER/NAME#N ...]"
 disable-model-invocation: false
 user-invocable: true

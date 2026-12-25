@@ -34,7 +34,7 @@ in [`../lib/skill_frontmatter.py`](../lib/skill_frontmatter.py).
 | Import boundaries | `checks/import_boundaries.py` | A skill's Python, Bash, or Node script loads code from another skill or from outside the shared library. |
 | Function docs | `checks/function_docs.py` | A production Python function of 60 lines or more has no docstring. |
 | File sizes | `checks/file_sizes.py`, called from `checks/mechanical.py` | A source or test file passes its size limit, or a `file_line_budgets` entry in the registry is malformed or stale. |
-| README synchronization | `readme.py`, `readme_summaries.py`, `checks/readme_sync.py` | Skill, agent, or hook reference rows drift from their source metadata or registry summaries, or generated component-reference output is wrong. |
+| README synchronization | `readme.py`, `readme_summaries.py`, `checks/readme_sync.py` | Skill, agent, or hook reference rows drift from their source metadata, a skill or agent has no `trackbed-summary` or one that is too long, or generated component-reference output is wrong. |
 | README prose | `checks/readme_prose.py` | The long-paragraph burndown misses or misreports a README paragraph or list item. |
 | Compact component catalog | `catalog.py`, `checks/component_catalog.py` | The generated JSON component index drifts, omits a component, or emits a path that does not exist. |
 

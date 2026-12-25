@@ -1,6 +1,7 @@
 ---
 name: pr:create
 description: "Publish a new PR: narrative commits, generated title and body, self-assignment, lease-protected first push. Use when asked or delegated by trackbed:linear:issue-to-pr or trackbed:code:plan-to-pr --ship."
+trackbed-summary: "Publish a new PR with narrative commits, a generated title and body, screenshots, preview artifact uploads, and a lease-protected push."
 argument-hint: "[--manual] [--draft] [--rebase] [--base <branch>] [--linear-issue <ISSUE-ID>] [--attach <file[#alt]>]... [--no-capture] [--artifact <file[#name]>]... [--no-artifacts] [--independent-review-line <line>] [--require-generated-description] [--authorize-history-rewrite]"
 disable-model-invocation: false
 user-invocable: true

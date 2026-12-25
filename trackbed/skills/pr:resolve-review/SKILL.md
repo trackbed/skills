@@ -1,6 +1,7 @@
 ---
 name: pr:resolve-review
 description: "Fix the findings of a code review and commit the fixes. Use whenever the user asks to fix, resolve, or address review findings, whoever wrote them: a trackbed report, Conductor's Review button or diff comments, a review earlier in this chat, pasted findings, or GitHub review comments. Also the --implement-only engine of trackbed:pr:github-review-reply and review-convergence remediation. Not for replying to reviewers (trackbed:pr:github-review-reply)."
+trackbed-summary: "Fix review findings from any source, such as a report, Conductor's Review button, or this chat, as commits on the current branch."
 argument-hint: "[--team] [--implement-only] [--granular] [--severity ...] [--source local|online|conductor] [review|url|instructions]"
 disable-model-invocation: false
 user-invocable: true

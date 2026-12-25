@@ -1,6 +1,7 @@
 ---
 name: pr:gut-check
 description: "Fast first-reader reaction: does anything here look strange, unusual, or unnecessary? No rubric, scores, or report file. Use when asked, before deeper review, or as review convergence Gate 0."
+trackbed-summary: "Get a fast first-reader reaction: does anything on this branch look strange, unusual, or unnecessary?"
 argument-hint: "[--base <branch>] [--intent <text>]"
 disable-model-invocation: false
 user-invocable: true

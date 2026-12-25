@@ -1,6 +1,7 @@
 ---
 name: session:automate-repeats
 description: "Reviews recent agent sessions for repeated work, recurring friction, and evidence-backed skill effectiveness, then reports improvements to the existing owner before proposing or scaffolding new automation. Use when asked to inspect recent sessions, find automation opportunities, improve a skill from its runs, determine which skills are working, or turn repeated work into reusable workflows. Not for summarizing one session, general retrospectives, or codebase refactoring."
+trackbed-summary: "Review recent agent sessions for repeated work and friction, and suggest skill improvements or new automation."
 argument-hint: "[session-paths or --recent N] [--effectiveness] [--create|--auto]"
 disable-model-invocation: true
 user-invocable: true

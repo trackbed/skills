@@ -1,6 +1,7 @@
 ---
 name: siw:generate-phases
 description: Break spec into atomic, phase-based issues with tests and validation
+trackbed-summary: "Break the spec into atomic, phase-based issues with tests and validation."
 argument-hint: "[spec-file-path] [--auto]"
 disable-model-invocation: true
 user-invocable: true

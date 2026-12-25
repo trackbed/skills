@@ -1,6 +1,7 @@
 ---
 name: product:review
 description: (experimental) Whole-product review across flows and surfaces. Requires a live app URL or auto-detected local dev server. Evaluates navigation coherence, feature discoverability, onboarding, cross-flow consistency, dead ends, friction, and trust/safety. Produces PRODUCT_AUDIT_OVERVIEW.md, or replies inline with --inline. Not for branch-scoped PR review (use pr:product-review) or pre-implementation spec audit (use siw:spec-audit --product).
+trackbed-summary: "(experimental) Review a live product across flows for navigation, discoverability, onboarding, consistency, dead ends, and trust."
 argument-hint: "<url|auto> [--flows <flow1,flow2,...>] [--focus <dimension>] [--inline] [--visual]"
 disable-model-invocation: true
 user-invocable: true
