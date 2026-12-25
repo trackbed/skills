@@ -24,7 +24,7 @@ Save every primary finding to a JSON array outside the working tree. Use `[]` wh
 
 Run `node "$REVIEW_SKILL_DIR/scripts/review-execution.js" sort "$REVIEW_RUN" --findings "$FINDINGS"`.
 
-The helper compares each location with the committed, staged, unstaged, and untracked changes since the merge base. It returns two lists:
+The helper compares each location with the committed, staged, unstaged, and untracked changes since the merge base. It reads each of those diffs, so an edit undone by a later one still counts. It returns two lists:
 
 - `passed`: at least one cited line was added or changed, the file is new, or the finding is about the change as a whole (`PR description` or `review-scope`). These stay. Do not judge their relevance, even when a reviewer marked one `NOTICED BUT NOT TOUCHING`.
 - `judge`: every other finding, with the reason in `why`.
@@ -85,4 +85,4 @@ Run `node "$REVIEW_SKILL_DIR/scripts/review-execution.js" filter "$REVIEW_RUN" -
 
 The helper sorts the findings again, checks the judgements, and records the `filter` stage. It refuses a missing judgement, a filtered finding without evidence, and any attempt to filter a passed finding. A refusal records nothing, so correct the file and run the command again.
 
-Continue with the `kept` list it returns. List every entry in `filtered` under `## Filtered (Pre-existing/Out-of-scope)` on its own line, also when two share a location: `- NOTICED BUT NOT TOUCHING: <location>: <description> - <reason>; <evidence>`. Copy the location exactly as recorded, and join several with `, `. The seal rejects a report that leaves one out.
+Continue with the `kept` list it returns. List every entry in `filtered` under `## Filtered (Pre-existing/Out-of-scope)` on its own line, also when two share a location: `- NOTICED BUT NOT TOUCHING: <location>: <description> - <reason>; <evidence> [<id>]`. Copy the location and `id` exactly as recorded, and join several with `, `. The seal rejects a report that leaves one out.

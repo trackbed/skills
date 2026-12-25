@@ -76,7 +76,12 @@ function changedLines(diff) {
   return files;
 }
 
-/** The change under review: committed, staged, unstaged, and untracked. @param {string} root @param {string} base */
+/**
+ * The change under review: committed, staged, unstaged, and untracked. The three diffs a reviewer reads are collected
+ * separately, because an edit undone by a later one is missing from the combined diff. The combined diff adds the
+ * working-tree line numbers of earlier edits that later ones moved.
+ * @param {string} root @param {string} base
+ */
 function scopeChanges(root, base) {
   /** @param {...string} args */
   const git = (...args) =>
@@ -86,39 +91,61 @@ function scopeChanges(root, base) {
       env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
     });
   const mergeBase = git("merge-base", base, "HEAD").trim();
-  // --text gives line ranges for files Git treats as binary, such as a lockfile marked `-diff`.
-  const files = changedLines(
-    git(
-      "-c",
-      "core.quotePath=false",
-      "diff",
-      "--diff-filter=a",
-      "--text",
-      "--unified=0",
-      "--inter-hunk-context=0",
-      "--find-renames",
-      "--no-color",
-      "--no-ext-diff",
-      "--no-textconv",
-      "--src-prefix=a/",
-      "--dst-prefix=b/",
-      mergeBase,
-      "--",
-    ),
-  );
-  // New files are listed by name, because an empty one has no lines in the diff.
-  const added = git(
-    "diff",
-    "--diff-filter=A",
-    "--name-only",
-    "--find-renames",
-    "-z",
-    mergeBase,
-    "--",
-  );
-  const untracked = git("ls-files", "--others", "--exclude-standard", "-z");
-  for (const name of `${added}${untracked}`.split("\0"))
-    if (name) files.set(name, { all: true, ranges: [] });
+  /** @type {Map<string, FileChange>} */
+  const files = new Map();
+  /** @param {string} names */
+  const addNew = (names) => {
+    for (const name of names.split("\0"))
+      if (name) files.set(name, { all: true, ranges: [] });
+  };
+  for (const scope of [
+    [mergeBase, "HEAD"],
+    ["--cached", "HEAD"],
+    [],
+    [mergeBase],
+  ]) {
+    // --text gives line ranges for files Git treats as binary, such as a lockfile marked `-diff`.
+    const changed = changedLines(
+      git(
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--diff-filter=a",
+        "--text",
+        "--unified=0",
+        "--inter-hunk-context=0",
+        "--find-renames",
+        "--ignore-submodules=none",
+        "--submodule=short",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        ...scope,
+        "--",
+      ),
+    );
+    for (const [name, { ranges }] of changed) {
+      const file = files.get(name);
+      if (file) file.ranges.push(...ranges);
+      else files.set(name, { all: false, ranges });
+    }
+    // New files are listed by name, because an empty one has no lines in the diff.
+    addNew(
+      git(
+        "diff",
+        "--diff-filter=A",
+        "--name-only",
+        "--find-renames",
+        "--ignore-submodules=none",
+        "-z",
+        ...scope,
+        "--",
+      ),
+    );
+  }
+  addNew(git("ls-files", "--others", "--exclude-standard", "-z"));
   return files;
 }
 
@@ -274,35 +301,29 @@ function applyJudgements({ passed, judge }, judgements) {
   };
 }
 
-/** How the report line for a filtered finding starts. @param {Finding} finding */
-const filteredEntry = ({ location }) =>
-  `- NOTICED BUT NOT TOUCHING: ${[location].flat().join(", ")}: `.replaceAll(
-    "`",
-    "",
-  );
-
 /**
- * Findings the filter removed must stay visible, each on its own line.
+ * Findings the filter removed must stay visible, each on its own line that ends with its ID.
  * @param {string} report @param {Pick<FilterResult, "filtered">} result
  */
 function requireFilteredListed(report, { filtered }) {
+  /** @param {string} text */
+  const plain = (text) => text.trim().replaceAll("`", "");
   const section =
     report
       .split(/^## /m)
       .find((text) =>
         text.startsWith("Filtered (Pre-existing/Out-of-scope)"),
       ) ?? "";
-  const lines = section
-    .split("\n")
-    .map((line) => line.trim().replaceAll("`", ""));
-  for (const finding of filtered) {
-    const entry = filteredEntry(finding);
-    const index = lines.findIndex((line) => line.startsWith(entry));
+  const lines = section.split("\n").map(plain);
+  for (const { id, location } of filtered) {
+    const places = [location].flat().join(", ");
+    const start = plain(`- NOTICED BUT NOT TOUCHING: ${places}:`);
+    const end = plain(`[${id}]`);
     requireValue(
-      index !== -1,
-      `Report must list the filtered finding at ${[finding.location].flat().join(", ")} (${finding.id}) on its own line starting with "${entry}"`,
+      lines.filter((line) => line.startsWith(start) && line.endsWith(end))
+        .length === 1,
+      `Report must list the filtered finding at ${places} (${id}) once, on its own line starting with "${start}" and ending with "${end}"`,
     );
-    lines.splice(index, 1);
   }
 }
 

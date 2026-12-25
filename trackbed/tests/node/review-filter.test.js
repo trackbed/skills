@@ -161,6 +161,69 @@ test("the merge base decides, not commits added to the base branch later", (t) =
   assert.deepEqual([...scopeChanges(root, "main").keys()], ["topic.txt"]);
 });
 
+test("an edit undone by a later one still counts, in either numbering", (t) => {
+  const { root, git, write } = repository(t);
+  git("init", "-b", "main");
+  write("staged.txt", TEN);
+  write("moved.txt", TEN);
+  git("add", ".");
+  git("commit", "-m", "Base");
+  git("branch", "base");
+  write("moved.txt", edited({ 5: "changed" }));
+  git("commit", "-am", "Change");
+  write("staged.txt", edited({ 3: "changed" }));
+  git("add", ".");
+  write("staged.txt", TEN);
+  write("moved.txt", ["first", "second", ...edited({ 5: "changed" })]);
+  const { judge } = sortFindings(
+    [
+      finding("undone", "staged.txt:3"),
+      finding("committed-number", "moved.txt:5"),
+      finding("working-tree-number", "moved.txt:7"),
+      finding("unchanged", "moved.txt:9"),
+    ],
+    scopeChanges(root, "base"),
+    root,
+  );
+  assert.deepEqual(
+    judge.map(({ id }) => id),
+    ["unchanged"],
+  );
+});
+
+test("submodule changes count whatever the diff settings say", (t) => {
+  const { root, git, write } = repository(t);
+  git("init", "-b", "main");
+  write("file.txt", TEN);
+  git("add", ".");
+  git("commit", "-m", "Base");
+  /** @param {string} name @param {string} digit */
+  const link = (name, digit) =>
+    git(
+      "update-index",
+      "--add",
+      "--cacheinfo",
+      `160000,${digit.repeat(40)},${name}`,
+    );
+  link("moved", "1");
+  git("commit", "-m", "Submodule");
+  git("branch", "base");
+  link("moved", "2");
+  link("added", "3");
+  git("commit", "-m", "Change");
+  git("config", "diff.ignoreSubmodules", "all");
+  git("config", "diff.submodule", "log");
+  const { passed } = sortFindings(
+    [finding("moved", "moved:1"), finding("added", "added")],
+    scopeChanges(root, "base"),
+    root,
+  );
+  assert.deepEqual(
+    passed.map(({ id }) => id),
+    ["moved", "added"],
+  );
+});
+
 test("changed text that looks like a diff header is not read as one", () => {
   const files = changedLines(
     [
@@ -292,34 +355,43 @@ test("every filtered finding needs its own report line with its exact location",
     filtered: [removed("A", "src/a.js:4"), removed("B", "src/a.js:40")],
   };
   assert.throws(
-    () => requireFilteredListed(report("src/a.js:40: older"), near),
+    () => requireFilteredListed(report("src/a.js:40: older [B]"), near),
     /filtered finding at src\/a\.js:4 \(A\)/,
   );
   // Another entry's evidence does not list the finding.
   assert.throws(
     () =>
       requireFilteredListed(
-        report("src/a.js:40: older - unchanged; see src/a.js:4: same"),
+        report("src/a.js:40: older - unchanged; see src/a.js:4: same [A]"),
         near,
       ),
     /\(A\)/,
   );
   requireFilteredListed(
-    report("`src/a.js:40`: older", "src/a.js:4: older"),
+    report("`src/a.js:40`: older `[B]`", "src/a.js:4: older [A]"),
     near,
   );
   const same = {
     filtered: [removed("A", "src/a.js:4"), removed("B", "src/a.js:4")],
   };
+  // Repeating one finding does not stand in for the other.
   assert.throws(
-    () => requireFilteredListed(report("src/a.js:4: first"), same),
-    /\(B\)/,
+    () =>
+      requireFilteredListed(
+        report("src/a.js:4: first [A]", "src/a.js:4: first [A]"),
+        same,
+      ),
+    /\(A\) once/,
+  );
+  assert.throws(
+    () => requireFilteredListed(report("src/a.js:4: first [A]"), same),
+    /\(B\) once/,
   );
   requireFilteredListed(
-    report("src/a.js:4: first", "src/a.js:4: second"),
+    report("src/a.js:4: first [A]", "src/a.js:4: second [B]"),
     same,
   );
-  requireFilteredListed(report("src/a.js:4, src/b.js:2: older"), {
+  requireFilteredListed(report("src/a.js:4, src/b.js:2: older [A]"), {
     filtered: [removed("A", ["src/a.js:4", "src/b.js:2"])],
   });
 });

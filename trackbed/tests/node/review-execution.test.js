@@ -623,7 +623,7 @@ test("the filter stage passes changed lines, records judgements, and keeps filte
       .readFileSync(f.report, "utf8")
       .replace(
         "## Filtered (Pre-existing/Out-of-scope)\n",
-        "$&- NOTICED BUT NOT TOUCHING: other.txt:4: older problem\n",
+        "$&- NOTICED BUT NOT TOUCHING: other.txt:4: older problem [F2]\n",
       ),
   );
   f.ok("seal", "--report", f.report);

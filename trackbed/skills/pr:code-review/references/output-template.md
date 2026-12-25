@@ -124,7 +124,7 @@ Working tree mutated during review: {paths}; findings citing them were re-verifi
 ## Filtered (Pre-existing/Out-of-scope)
 
 <collapsed>
-- NOTICED BUT NOT TOUCHING: {location exactly as recorded; join several with `, `}: Brief description - Reason filtered; evidence
+- NOTICED BUT NOT TOUCHING: {location exactly as recorded; join several with `, `}: Brief description - Reason filtered; evidence [finding id]
 </collapsed>
 
 ## Filtered (Previously Addressed)
