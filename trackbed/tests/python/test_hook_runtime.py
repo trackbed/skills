@@ -43,11 +43,9 @@ from hook_runtime import (  # noqa: E402
     block_rm_rf,
     cli,
     commit_selection,
-    conductor_slash_command,
     confirm_review_responses,
     core,
     safety,
-    skill_usage_stats,
     tool_check,
     update_check,
 )
@@ -499,50 +497,6 @@ class CommitInspectionIoTest(unittest.TestCase):
             list(commit_selection.nul_fields(io.BytesIO(b"first\0truncated"), "inspect failed"))
 
 
-class ConductorSlashCommandTest(unittest.TestCase):
-    def test_node_runs_only_when_a_command_follows_the_conductor_block(self) -> None:
-        self.assertTrue(conductor_slash_command.could_match(b"<x>\n</system_instruction>\n/trackbed:qa"))
-        self.assertFalse(conductor_slash_command.could_match(b"/trackbed:qa </system_instruction>"))
-        self.assertFalse(conductor_slash_command.could_match(b"/trackbed:qa"))
-
-
-class SkillUsageStatsTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.temp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, str(self.temp))
-        self.log = self.temp / "logs" / "diagnostics.log"
-
-    def test_payload_without_a_skill_skips_node_lookup(self) -> None:
-        payloads = (
-            rb'{"prompt":"Summarize the changes.\nInclude test results."}',
-            rb'{"prompt":"Review the caf\u00e9 menu."}',
-            rb'{"prompt":"Example: \\u006bramme:review:legacy"}',
-            rb'{"tool_name":"Skill","tool_input":{"name":"caf\u00e9"}}',
-        )
-        with mock.patch.object(skill_usage_stats.shutil, "which", side_effect=AssertionError("unexpected Node lookup")):
-            for payload in payloads:
-                with self.subTest(payload=payload):
-                    self.assertEqual(skill_usage_stats.run(payload), core.EMPTY_RESPONSE)
-
-    def test_diagnostics_keep_only_the_newest_lines(self) -> None:
-        env = dict(base_env(), TRACKBED_SKILL_USAGE_DIAGNOSTIC_FILE=str(self.log))
-        for max_lines, expected in (("2", 2), ("0", 3), ("x", 3)):
-            env["TRACKBED_SKILL_USAGE_DIAGNOSTIC_MAX_LINES"] = max_lines
-            with self.subTest(max_lines=max_lines), mock.patch.dict(os.environ, env, clear=True):
-                self.log.parent.mkdir(exist_ok=True)
-                self.log.write_text("")
-                for reason in ("one", "two", "three"):
-                    skill_usage_stats.record_diagnostic(reason)
-                lines = self.log.read_text().splitlines()
-                self.assertEqual(len(lines), expected)
-                self.assertTrue(lines[-1].endswith(" skill-usage-stats: three"))
-
-    def test_failure_cause_is_the_bounded_first_stderr_line(self) -> None:
-        self.assertEqual(skill_usage_stats.failure_cause(b"first\r\nsecond\n"), "first")
-        self.assertEqual(len(skill_usage_stats.failure_cause(b"x" * 1000)), 200)
-        self.assertEqual(skill_usage_stats.failure_cause(b""), "")
-
-
 class UpdateCheckTest(unittest.TestCase):
     CHANGELOG = "\n".join(
         [
@@ -818,6 +772,17 @@ class HookScriptTest(unittest.TestCase):
         result = self.run_hook("update-check", env)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "{}\n", ""))
         self.assertTrue(update.is_file())
+
+    def test_prompt_hooks_do_not_need_node(self) -> None:
+        tools = self.temp / "bin"
+        tools.mkdir()
+        for tool in ("bash", "cat", "python3"):
+            (tools / tool).symlink_to(sys.executable if tool == "python3" else str(shutil.which(tool)))
+        env = {"PATH": str(tools), "XDG_STATE_HOME": str(self.temp / "state")}
+        self.assertIsNone(shutil.which("node", path=str(tools)))
+        self.assertEqual(self.run_hook("skill-usage-stats", env).stdout.strip(), core.EMPTY_RESPONSE)
+        self.assertIn("skills/pr:create/SKILL.md", self.run_hook("conductor-slash-command", env).stdout)
+        self.assertIn('"skill":"trackbed:qa"', (self.temp / "state" / "trackbed" / "skill-usage.jsonl").read_text())
 
     def test_toggled_off_hooks_exit_silently(self) -> None:
         state = self.temp / "state"

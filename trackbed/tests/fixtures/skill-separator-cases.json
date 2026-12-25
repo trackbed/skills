@@ -1,0 +1,9 @@
+[
+  { "name": "space", "separator": " ", "counted": true },
+  { "name": "U+00A0", "separator": "\u00a0", "counted": true },
+  { "name": "U+3000", "separator": "\u3000", "counted": true },
+  { "name": "U+FEFF", "separator": "\ufeff", "counted": true },
+  { "name": "U+0085", "separator": "\u0085", "counted": false },
+  { "name": "U+001C", "separator": "\u001c", "counted": false },
+  { "name": "U+200B", "separator": "\u200b", "counted": false }
+]
