@@ -11,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from collections.abc import Mapping
 from pathlib import Path
 from unittest import mock
 
@@ -180,7 +181,7 @@ class SkillUsageStatsTest(unittest.TestCase):
         self.log = self.temp / "logs" / "diagnostics.log"
         self.usage = self.temp / "state" / "trackbed" / "skill-usage.jsonl"
 
-    def record(self, *events: dict[str, object], **env: str) -> list[dict[str, object]]:
+    def record(self, *events: Mapping[str, object], **env: str) -> list[dict[str, object]]:
         """Run the hook for each event and return every record in the default usage file."""
         env = {
             "XDG_STATE_HOME": str(self.temp / "state"),
