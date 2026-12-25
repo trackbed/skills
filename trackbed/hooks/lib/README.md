@@ -14,7 +14,6 @@ toggle behavior here.
 | `run-safety-hook.sh` | Starts the isolated Python runtime for safety hooks. If Python is missing, checks the toggle in Bash and blocks enabled hooks with exit 2. |
 | `run_hook.py` | Entry point of the Python hook runtime: `python3 -I -S -B run_hook.py <hook-name>`. Informational launchers print `{}` if Python is missing. The safety launchers use the exit-status contract above. It adds its own directory to `sys.path`, which isolated mode leaves out, and calls `hook_runtime.cli.main`. See [Python hook runtime](#python-hook-runtime). |
 | `hook_runtime/` | The Python hook runtime: the enabled check, the state and config path lookup, hook input and output, and one module per hook it runs. See the module map below. |
-| `conductor-slash-command.js` | Node logic behind the `conductor-slash-command.sh` UserPromptSubmit hook, which `hook_runtime/conductor_slash_command.py` starts: when Conductor's `<system_instruction>` block hides a `/trackbed:<skill>` command at the start of the first message, it tells the model which skill the user typed and how to run it. Uses [`trackbed-runtime.js`](../../scripts/lib/trackbed-runtime.js) for host detection and skill folder resolution. |
 
 ### `command_safety/` module map
 
@@ -55,6 +54,7 @@ where a hook first needs them, because two of these hooks run on every prompt.
 | `core.py` | `setting()` and `resolve_path()` match the Bash helpers in [`scripts/lib/trackbed-paths.sh`](../../scripts/lib/trackbed-paths.sh). Also handles payload input and UTF-8 response output. |
 | `cli.py` | Checks the toggle and dispatches to a handler with the response policy for that hook. |
 | `auto_format.py` | Selects and runs formatters after a file edit, checks project formatter trust, caches detection, and optionally retains bounded diagnostics. |
+| `host.py` | Decodes prompt events, detects the host, strips Conductor's instruction blocks, and finds skill folders. Shared by the two hooks that read prompts. |
 | `safety.py` | Validates command metadata and defines the blocking response. |
 | `block_rm_rf.py` | Applies the deletion parser result. |
 | `confirm_review_responses.py` | Validates commit contexts and matches the selected paths against the shared protected report patterns. |
@@ -63,8 +63,8 @@ where a hook first needs them, because two of these hooks run on every prompt.
 | `report_absence.py` | When a commit cannot be replayed, checks that no new or changed protected report can be part of it. Refuses to answer for a command that runs anything outside its short list. |
 | `tool_check.py` | The `tool-check` hook: runs the setup skill's `check-environment.sh --required --json` at most once a day and reports unusable tools. Uses the lock and state writer in `update_check.py`. |
 | `update_check.py` | The `update-check` hook: daily manifest fetch through `curl`, the installed-version notice, and the `fcntl` lock around the state read, check, and write. |
-| `skill_usage_stats.py` | The `skill-usage-stats` hook: passes the payload to [`scripts/skill-usage.js`](../../scripts/skill-usage.js) `record` and keeps a bounded diagnostic log when the recorder cannot run. |
-| `conductor_slash_command.py` | The `conductor-slash-command` hook: skips Node unless `/trackbed:` follows a `</system_instruction>` marker, then passes the payload to `conductor-slash-command.js`. |
+| `skill_usage_stats.py` | The `skill-usage-stats` hook: appends one JSONL record per skill the event invokes and keeps a bounded diagnostic log when that fails. Maps names with [`skill-name-spellings.json`](../../scripts/lib/skill-name-spellings.json), which [`scripts/skill-usage.js`](../../scripts/skill-usage.js) also reads. |
+| `conductor_slash_command.py` | The `conductor-slash-command` hook: when Conductor's `<system_instruction>` block hides a `/trackbed:<skill>` command at the start of the first message, tells the model which skill the user typed and how to run it. Decodes the payload only when `/trackbed:` follows a `</system_instruction>` marker. |
 
 To move another hook onto the runtime, add its module and an entry in
 `cli.HOOK_MODULES` for informational hooks or `cli.SAFETY_HOOKS` for command safety. Use the matching launcher and response contract. A safety entry that sets its third field receives the payload's `cwd` as a third `check` argument.
@@ -147,6 +147,7 @@ hooks it runs:
 
 ```bash
 make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_hook_runtime.py
+make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_prompt_hooks.py
 bats trackbed/tests/auto-format.bats trackbed/tests/tool-check.bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
 ```
 

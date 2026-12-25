@@ -261,9 +261,9 @@ See [the decision record](decisions/2026-10-28-plugin-update-notices.md) for the
 
 `skill-usage-stats` records local JSONL usage events when a prompt contains a `/trackbed:*` skill invocation or when a Skill tool event names a `trackbed:*` skill.
 
-Before looking up Node.js, the hook checks the payload for `trackbed` or `kramme`, including names encoded with JSON Unicode escapes.
+The hook runs on Python alone; the `scripts/skill-usage.js` commands below need Node.js. Before decoding the payload, the hook checks it for `trackbed` or `kramme`, including names encoded with JSON Unicode escapes.
 
-Releases before 1.0.0 named skills `kramme:*` under the plugin name `kramme-cc-workflow`. The recorder maps those spellings, and `report` maps stored `kramme:` records, to the matching `trackbed:` name, so usage from before the rename counts toward the current name.
+Releases before 1.0.0 named skills `kramme:*` under the plugin name `kramme-cc-workflow`. The hook maps those spellings, and `report` maps stored `kramme:` records, to the matching `trackbed:` name, so usage from before the rename counts toward the current name. Names are mapped when they are recorded, because Claude Code sends hyphenated ids such as `trackbed:pr-create` that only the installed skill folders can resolve; a record therefore keeps its name after the skill is renamed or removed. The spellings are in `scripts/lib/skill-name-spellings.json`, which the hook and `scan` both read.
 
 Each record's `platform` field names the host that produced the event. The recorder resolves it in this order:
 
@@ -275,11 +275,11 @@ Each record's `platform` field names the host that produced the event. The recor
 
 Codex markers are checked before `CLAUDECODE` because a Codex process started from a Claude Code shell inherits `CLAUDECODE=1`.
 
-Each record's `pluginVersion` field is the `version` from the plugin manifest beside the recorder: `.claude-plugin/plugin.json` in Claude Code and `.codex-plugin/plugin.json` in the converted Codex plugin. It is empty when neither manifest is readable and absent from records written before the field existed; reports treat both as `unknown`. The manifest version changes only at release, so a local install of an unreleased checkout reports the last released version.
+Each record's `pluginVersion` field is the `version` from the manifest of the plugin that runs the hook: `.claude-plugin/plugin.json` in Claude Code and `.codex-plugin/plugin.json` in the converted Codex plugin. It is empty when neither manifest is readable and absent from records written before the field existed; reports treat both as `unknown`. The manifest version changes only at release, so a local install of an unreleased checkout reports the last released version.
 
 When a Skill tool event names a skill that contains the plugin name `trackbed` but maps to no shipped skill, the recorder writes that name to an `unrecognizedSkill` field in place of `skill`. A host that changes how it names plugin skills produces these records, so the change shows up in reports instead of silently dropping events. Only the Skill tool's skill-name fields count; prompts, and therefore Codex events, never produce them.
 
-For Codex prompts, the recorder ignores everything up to the last Conductor `</system_instruction>` block and accepts both `$trackbed:*` and `/trackbed:*` invocations. Claude Code prompts keep the `/trackbed:*` rule. The converted Codex plugin ships this hook and its recorder, but Codex has no Skill tool, so only the `UserPromptSubmit` entry fires there. Codex may also require you to trust plugin hooks before they run.
+For Codex prompts, the recorder ignores everything up to the last Conductor `</system_instruction>` block and accepts both `$trackbed:*` and `/trackbed:*` invocations. Claude Code prompts keep the `/trackbed:*` rule. The converted Codex plugin ships this hook, but Codex has no Skill tool, so only the `UserPromptSubmit` entry fires there. Codex may also require you to trust plugin hooks before they run.
 
 Records are stored outside the repository at:
 
@@ -325,7 +325,7 @@ Scan treats JSONL as its canonical streaming format. Whole-document JSON and pla
 
 Each scan tracks physical directory and file identities across all supplied roots. Symlink aliases, directory cycles, hardlinks, and overlapping roots do not count the same transcript twice. Device/inode identity is used when available, with a resolved-path fallback when the filesystem supplies no inode. Distinct files with identical content and repeated events within a file still count separately. Identities reset for every scan invocation. Roots retain their supplied order, directory entries retain their sorted order, and directory pruning still applies to the encountered path before it is marked visited. The first encountered unpruned path supplies the transcript and any read diagnostics; later aliases do not retry it within that scan.
 
-The hook is silent and fail-open. If Node.js is unavailable, if the payload cannot be parsed, or if recording fails, the hook returns `{}` and does not block the session.
+The hook is silent and fail-open. If Python is unavailable, if the payload cannot be parsed, or if recording fails, the hook returns `{}` and does not block the session. When recording fails, it adds a line with the error class, error code, and file to `skill-usage-diagnostics.log` beside the usage file, never the event's contents.
 
 ### Estimate cost per entry skill
 
@@ -404,7 +404,7 @@ This hook runs on `UserPromptSubmit`. It acts only when all of these hold:
 
 It then adds context that tells the model to read that skill's `SKILL.md` and follow it as if the command had expanded. The context names the skill's base directory, the value of `${CLAUDE_PLUGIN_ROOT}`, and the arguments you typed after the command, and tells the model not to call the Skill tool. The skill text is not copied into the context, because hook context is capped in size and most skills exceed it.
 
-Every other prompt gets `{}`. Prompts that do not contain both `</system_instruction>` and `/trackbed:` return before Node.js starts. The hook is fail-open: without Python or Node.js, or when the payload cannot be read, it returns `{}`. It does nothing in the converted Codex plugin, which reads `$trackbed:*` mentions anywhere in a message.
+Every other prompt gets `{}`. Prompts that do not contain both `</system_instruction>` and `/trackbed:` return before the payload is decoded. The hook is fail-open: without Python, or when the payload cannot be read, it returns `{}`. It does nothing in the converted Codex plugin, which reads `$trackbed:*` mentions anywhere in a message.
 
 ## Codex Hook Command Support
 
