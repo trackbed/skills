@@ -345,7 +345,7 @@ The contract linter also warns about any skill, reference, shared file, or agent
 `/trackbed:pr:code-review` seals each run with local completion evidence; the [review guide](review.md#completion-evidence) describes the contract. Run the completion regression checks with:
 
 ```bash
-node --test trackbed/tests/node/review-execution.test.js trackbed/tests/node/review-level.test.js trackbed/tests/node/review-completion-eval.test.js
+node --test trackbed/tests/node/review-execution.test.js trackbed/tests/node/review-filter.test.js trackbed/tests/node/review-level.test.js trackbed/tests/node/review-completion-eval.test.js
 ```
 
 The execution helper's `record --manifest` command records a batch of reviewer jobs in one call.

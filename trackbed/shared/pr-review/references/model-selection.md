@@ -1,6 +1,6 @@
 # Subagent Models
 
-Select reviewer models once before launching any agents. This policy applies to every review subagent: primary reviewers, team members, refutation/justification passes, relevance validators, slop meta-reviewers, and independent loop verifiers. Non-review skills that load this file apply it to the roles named in Non-Review Subagent Roles below.
+Select reviewer models once before launching any agents. This policy applies to every review subagent: primary reviewers, team members, refutation/justification passes, relevance validators, and independent loop verifiers. Non-review skills that load this file apply it to the roles named in Non-Review Subagent Roles below.
 
 ## Parse the Override Argument
 

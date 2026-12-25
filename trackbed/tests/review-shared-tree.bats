@@ -361,7 +361,6 @@ EOF
     performance-oracle
     requirements-reviewer
     security-reviewer
-    pr-relevance-validator
   )
   local agent path
 

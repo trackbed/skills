@@ -184,18 +184,32 @@ test("a light report must disclose its level and cannot stand in for a full revi
   const output = path.join(temp, "output.txt");
   fs.writeFileSync(output, "Completed: zero findings\n");
   const manifest = path.join(temp, "manifest.json");
-  fs.writeFileSync(
-    manifest,
-    JSON.stringify(
-      Object.entries(state.jobs).map(([job, { agent }]) => ({
-        job,
-        status: "succeeded",
-        output,
-        ...(agent === "orchestrator" ? {} : { agentId: `host-${job}` }),
-      })),
-    ),
+  const jobs = Object.entries(state.jobs).map(([job, { agent }]) => ({
+    job,
+    status: "succeeded",
+    output,
+    ...(agent === "orchestrator" ? {} : { agentId: `host-${job}` }),
+  }));
+  /** @param {unknown} steps */
+  const record = (steps) => {
+    fs.writeFileSync(manifest, JSON.stringify(steps));
+    assert.equal(command("record", "--manifest", manifest).status, 0);
+  };
+  const filterAt = jobs.findIndex(({ job }) => job === "filter");
+  record(jobs.slice(0, filterAt));
+  const findings = path.join(temp, "findings.json");
+  const judgements = path.join(temp, "judgements.json");
+  fs.writeFileSync(findings, "[]");
+  fs.writeFileSync(judgements, '{"relevance": {}, "slop": {}}');
+  const filter = command(
+    "filter",
+    "--findings",
+    findings,
+    "--judgements",
+    judgements,
   );
-  assert.equal(command("record", "--manifest", manifest).status, 0);
+  assert.equal(filter.status, 0, filter.stderr);
+  record(jobs.slice(filterAt + 1));
   const status = JSON.parse(command("status").stdout);
   assert.equal(status.level.level, "light");
   assert.equal(status.levelDisclosure, state.levelDisclosure);

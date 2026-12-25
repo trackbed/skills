@@ -14,6 +14,12 @@ const {
   skippedAtLevel,
   validDepth,
 } = require("./review-level.js");
+const {
+  applyJudgements,
+  requireFilteredListed,
+  scopeChanges,
+  sortFindings,
+} = require("./review-filter.js");
 
 /**
  * @typedef {import("./review-level.js").ReviewLevel} ReviewLevel
@@ -57,21 +63,13 @@ const CLOUD_COVERAGE =
   "Security aspect: documented requirements only (Conductor Cloud). No security assessment performed.";
 const STAGES = [
   "integrity",
-  "relevance",
-  "slop-meta",
+  "filter",
   "previous-context",
   "aggregation",
   "final-check",
 ];
-// Agent stages that have nothing to process when no finding reaches them. A skip launches no agent, needs explicit
-// `Skipped:` evidence, and must be stated in the sealed report so a consumer can see the stage did not run.
-/** @type {Record<string, string>} */
-const SKIPPABLE = {
-  relevance: "Relevance validation: skipped (no findings)",
-  "slop-meta": "Slop meta-review: skipped (no findings)",
-};
-const NOTHING_FOR_SLOP_META =
-  "A skipped relevance stage leaves nothing for slop meta-review; skip it too";
+const FILTER = "filter";
+const LEDGER_VERSION = 3;
 // This review's untracked root report is its output, not its scope. So are the untracked root and siw/ visual pages in
 // the plugin's protected-report list, which collect-review-diff.sh drops from the reviewed scope by default.
 // Other untracked reports stay in that scope, so they stay in the snapshot too.
@@ -84,7 +82,6 @@ const REVIEW_ARTIFACT_PATTERNS = path.join(
   "scripts",
   "review-artifact-patterns.sh",
 );
-const COMPLETE = ["succeeded", "skipped"];
 /** @param {import("node:crypto").BinaryLike} value */
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
 /** @param {unknown} value */
@@ -248,15 +245,7 @@ function jobsFor(plan, level) {
   }
   requireValue(Object.keys(jobs).length > 0, "No applicable reviewers");
   for (const stage of STAGES)
-    jobs[stage] = {
-      kind: "stage",
-      agent:
-        stage === "relevance"
-          ? "trackbed:pr-relevance-validator"
-          : stage === "slop-meta"
-            ? "trackbed:deslop-reviewer"
-            : "orchestrator",
-    };
+    jobs[stage] = { kind: "stage", agent: "orchestrator" };
   return { jobs, coverage };
 }
 /** @param {string} id @param {Record<string, Job>} jobs */
@@ -278,9 +267,10 @@ function validatePlan(plan, ledger, root) {
     "Evidence belongs to a different repository",
   );
   requireValue(
-    ledger.version === 2 && ledger.planHash === jsonHash(plan),
-    "Plan changed or unsupported ledger",
+    ledger.version === LEDGER_VERSION,
+    "Ledger from another plugin version; start a fresh full review",
   );
+  requireValue(ledger.planHash === jsonHash(plan), "Plan changed");
   const derived = jobsFor(plan, ledger.level);
   requireValue(
     JSON.stringify(ledger.coverage) === JSON.stringify(derived.coverage),
@@ -315,16 +305,9 @@ function validate(outputs, ledger, root = repositoryRoot()) {
   fresh(ledger);
   const ids = new Set();
   const abandoned = interruptedIds(ledger);
-  // Ledgers written before applyStart checked this can still hold the pair.
-  requireValue(
-    ledger.jobs.relevance?.status !== "skipped" ||
-      ledger.jobs["slop-meta"]?.status === "skipped",
-    NOTHING_FOR_SLOP_META,
-  );
   for (const [id, job] of Object.entries(ledger.jobs)) {
     requireValue(
-      job.status === "succeeded" ||
-        (job.status === "skipped" && Object.hasOwn(SKIPPABLE, id)),
+      job.status === "succeeded",
       `Incomplete job: ${id} (${job.status})`,
     );
     requireValue(
@@ -335,7 +318,7 @@ function validate(outputs, ledger, root = repositoryRoot()) {
         job.started < job.finished,
       `Invalid execution order: ${id}`,
     );
-    if (job.agent !== "orchestrator" && job.status !== "skipped") {
+    if (job.agent !== "orchestrator") {
       requireValue(
         typeof job.agentId === "string" &&
           job.agentId.trim() &&
@@ -371,7 +354,7 @@ function verifiedOutput(outputs, job, id) {
 function requireDependencies(ledger, id) {
   for (const dependency of dependencies(id, ledger.jobs))
     requireValue(
-      COMPLETE.includes(ledger.jobs[dependency].status) ||
+      ledger.jobs[dependency].status === "succeeded" ||
         (id === "integrity" && ledger.jobs[dependency].status === "failed"),
       `Incomplete dependency: ${dependency}`,
     );
@@ -418,10 +401,6 @@ function applyStart(ledger, id, agentId) {
     "Job already started; requeue an interrupted job, or retain failed evidence and start a fresh run for retries",
   );
   requireDependencies(ledger, id);
-  requireValue(
-    id !== "slop-meta" || ledger.jobs.relevance.status !== "skipped",
-    NOTHING_FOR_SLOP_META,
-  );
   if (job.agent !== "orchestrator") {
     requireValue(agentId?.trim(), "Actual host agent ID required");
     requireValue(
@@ -440,24 +419,13 @@ function applyFinish(ledger, id, status, output) {
   requireValue(Object.hasOwn(ledger.jobs, id), `Unknown job: ${id}`);
   requireValue(
     (job.status === "running" && ["succeeded", "failed"].includes(status)) ||
-      (job.status === "pending" && ["failed", "skipped"].includes(status)),
-    "finish needs running job, --status succeeded|failed and --output (or a pending job with --status failed|skipped)",
+      (job.status === "pending" && status === "failed"),
+    "finish needs running job, --status succeeded|failed and --output (or a pending job with --status failed)",
   );
   requireValue(
     output.toString().trim(),
     "Empty output is not evidence; save an explicit zero-findings result",
   );
-  if (status === "skipped") {
-    requireValue(
-      Object.hasOwn(SKIPPABLE, id),
-      `Only ${Object.keys(SKIPPABLE).join(" and ")} may be skipped`,
-    );
-    requireValue(
-      output.toString().trimStart().startsWith("Skipped:"),
-      "Skipped output must start with `Skipped:` and say why nothing reached the stage",
-    );
-    requireDependencies(ledger, id);
-  }
   if (job.status === "pending") job.started = ++ledger.sequence;
   job.status = status;
   job.outputHash = hash(output);
@@ -511,7 +479,7 @@ function init(options, root) {
   const { jobs, coverage } = jobsFor(plan, level);
   /** @type {Ledger} */
   const ledger = {
-    version: 2,
+    version: LEDGER_VERSION,
     runId: crypto.randomUUID(),
     created: new Date().toISOString(),
     evidence: "self-attested",
@@ -589,8 +557,17 @@ function requeue({ ledger, options }) {
   applyRequeue(ledger, options.job, options.reason);
 }
 
+/** The helper sorts findings itself, so free-form output cannot stand in for it. @param {string} id @param {string} [status] */
+function requireFilterCommand(id, status) {
+  requireValue(
+    id !== FILTER || status === "failed",
+    "Record the filter stage with the filter command",
+  );
+}
+
 /** @param {Transaction} transaction */
 function start({ ledger, options }) {
+  requireFilterCommand(options.job);
   applyStart(ledger, options.job, options["agent-id"]);
 }
 
@@ -598,8 +575,9 @@ function start({ ledger, options }) {
 function finish({ ledger, options }) {
   requireValue(
     options.job && options.status && options.output,
-    "finish needs --job, --status succeeded|failed|skipped and --output",
+    "finish needs --job, --status succeeded|failed and --output",
   );
+  requireFilterCommand(options.job, options.status);
   const data = fs.readFileSync(options.output);
   applyFinish(ledger, options.job, options.status, data);
   return { outputs: { [options.job]: data.toString("base64") } };
@@ -609,7 +587,6 @@ function finish({ ledger, options }) {
 function shouldRecordStart(job, step) {
   return (
     job.status === "pending" &&
-    step.status !== "skipped" &&
     (step.status !== "failed" ||
       Boolean(step.agentId) ||
       job.agent === "orchestrator")
@@ -625,6 +602,7 @@ function record({ ledger, options }) {
       Object.hasOwn(ledger.jobs, step.job),
       `Unknown job: ${step.job}`,
     );
+    requireFilterCommand(step.job, step.status);
     if (shouldRecordStart(ledger.jobs[step.job], step)) {
       applyStart(ledger, step.job, step.agentId);
     }
@@ -635,6 +613,37 @@ function record({ ledger, options }) {
       steps.map(({ job, data }) => [job, data.toString("base64")]),
     ),
   };
+}
+
+/** @param {Transaction} transaction */
+function sorted({ ledger, options, root }) {
+  requireValue(options.findings, "Needs --findings <file.json>");
+  return sortFindings(
+    readJson(options.findings),
+    scopeChanges(root, ledger.scope.baseOid),
+    root,
+  );
+}
+
+/** @param {Transaction} transaction */
+function sort(transaction) {
+  fresh(transaction.ledger);
+  return { result: JSON.stringify(sorted(transaction), null, 2) };
+}
+
+/** @param {Transaction} transaction */
+function filter(transaction) {
+  const { ledger, options } = transaction;
+  requireValue(options.judgements, "filter needs --judgements <file.json>");
+  const result = JSON.stringify(
+    applyJudgements(sorted(transaction), readJson(options.judgements)),
+    null,
+    2,
+  );
+  const data = Buffer.from(result);
+  applyStart(ledger, FILTER, undefined);
+  applyFinish(ledger, FILTER, "succeeded", data);
+  return { outputs: { [FILTER]: data.toString("base64") }, result };
 }
 
 /** @param {string} root */
@@ -739,12 +748,10 @@ function reportHash({ requestedDirectory, root, ledger, options, outputs }) {
     !reduced || opensWithDisclosure(reportText, reduced),
     `Report must open with # PR Review Summary and state directly under it as plain text: ${reduced}`,
   );
-  for (const [id, line] of Object.entries(SKIPPABLE))
-    if (ledger.jobs[id]?.status === "skipped")
-      requireValue(
-        reportText.split("\n").some((text) => text.trim() === line),
-        `Report must state: ${line}`,
-      );
+  requireFilteredListed(
+    reportText,
+    JSON.parse(verifiedOutput(outputs, ledger.jobs[FILTER], FILTER).toString()),
+  );
   return hash(report);
 }
 
@@ -819,6 +826,13 @@ const COMMANDS = /** @type {const} */ ({
     mutation: true,
   },
   record: { options: ["manifest"], mode: "write", run: record, mutation: true },
+  sort: { options: ["findings"], mode: "read", run: sort },
+  filter: {
+    options: ["findings", "judgements"],
+    mode: "write",
+    run: filter,
+    mutation: true,
+  },
   seal: { options: ["report"], mode: "write", evidence: "all", run: seal },
   check: {
     options: ["report", "aspects", "depth"],
@@ -899,7 +913,7 @@ async function main(argv) {
   const [command, directoryArg, ...rest] = argv;
   requireValue(
     Object.hasOwn(COMMANDS, command) && directoryArg,
-    "Usage: review-execution.js init|start|finish|record|requeue|status|seal|check RUN_DIR [--key value]",
+    "Usage: review-execution.js init|start|finish|record|sort|filter|requeue|status|seal|check RUN_DIR [--key value]",
   );
   const name = /** @type {keyof typeof COMMANDS} */ (command);
   requireValue(rest.length % 2 === 0, "Options require values");
