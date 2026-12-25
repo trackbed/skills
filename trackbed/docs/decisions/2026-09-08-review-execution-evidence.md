@@ -33,3 +33,7 @@ On 2026-10-27 an interrupted run became resumable in its own run directory. A ho
 On 2026-11-21 the ledger became the commit point for staged plan and output files. The `status` command can reconcile those files under the run lock after verifying the run belongs to the current repository. It leaves the ledger unchanged and uses the same resume criteria.
 
 On 2026-11-30, SKILLS-171 replaced that staging and locking implementation with SQLite through Python's standard `sqlite3` module. Each command uses one transaction. The plan, job state, and output bytes commit together, with the same scope and hash checks. Version 1 evidence stays in place and requires a fresh review. File-backed completion is checked against the report location selected by the shared report-directory helper.
+
+### Proposed on 2026-12-24, pending acceptance
+
+The [single filter step record](2026-12-24-single-review-filter-step.md) replaces the `relevance` and `slop-meta` stages with one `filter` stage, so the order becomes integrity → filter → previous-context → aggregation → final-check. Only the helper's `filter` command can complete the stage, no stage may be skipped, and the seal rejects a report that leaves out a filtered finding. This ends the 2026-10-20 skip allowance. Every applicable reviewer still runs.

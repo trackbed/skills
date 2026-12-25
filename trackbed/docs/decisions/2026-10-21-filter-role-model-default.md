@@ -4,6 +4,7 @@
 - Date: 2026-10-21
 - Deciders: repository maintainer
 - Decision review: 2027-01-20 (re-dated on 2026-12-22 from 2026-11-21)
+- Would be replaced by: [single filter step record](2026-12-24-single-review-filter-step.md), if accepted
 
 ## Context
 
