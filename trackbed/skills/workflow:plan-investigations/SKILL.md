@@ -1,6 +1,7 @@
 ---
 name: workflow:plan-investigations
 description: "Suggests which codebase-wide investigations fit this repository, ranked with the reason, rough cost, and skill for each. Starts the user's picks in their own Conductor workspaces, or prints the commands; --collect merges the finished reports into one findings list for the breakdown skills. Use for 'what should we investigate or audit here?'. Not for the next step of current work (trackbed:workflow:suggest-next), strategic questions (trackbed:discovery:strategic-inquiry), or PR review."
+trackbed-summary: "Rank which audits and bug hunts fit your repo, start your picks in Conductor workspaces, and merge their findings with `--collect`."
 argument-hint: "[focus or budget] | --collect [<report-path> ...]"
 disable-model-invocation: true
 user-invocable: true

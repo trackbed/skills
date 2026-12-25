@@ -1,6 +1,7 @@
 ---
 name: linear:stalled-work
 description: "Requires Linear MCP and gh. Finds started work that stopped moving: Linear issues that left the backlog with no activity since on the issue, its sub-issues, or its PRs, and open PRs nobody has touched. Reports why each is stuck and whose move it is. Use when asked what is stuck, stalled, or forgotten in progress. Read-only. Not for picking unstarted work (trackbed:linear:next), grading the backlog (trackbed:linear:backlog-refine), or your own PRs' state (trackbed:pr:review-queue --mine)."
+trackbed-summary: "Find issues that left the backlog and open PRs that have stopped moving, with why each is stuck and whose move it is. Read-only."
 argument-hint: "[team] [--days <n>] [--mine]"
 disable-model-invocation: false
 user-invocable: true

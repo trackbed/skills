@@ -1,6 +1,7 @@
 ---
 name: linear:review-pr
 description: "Requires Linear MCP and gh. Audit an existing PR against its Linear issue, tracing each requirement to diff, code, and test evidence. Use when asked or delegated by trackbed:pr:github-review."
+trackbed-summary: "Check that an existing PR implements its Linear issue, tracing each requirement to diff, code, and test evidence. Read-only."
 argument-hint: "[PR-number|PR-url] [ISSUE-ID]"
 disable-model-invocation: false
 user-invocable: true

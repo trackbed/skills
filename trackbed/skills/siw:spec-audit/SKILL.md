@@ -1,6 +1,7 @@
 ---
 name: siw:spec-audit
 description: Audit specifications for implementation readiness — coherence, completeness, clarity, scope consistency, actionability, testability, rationale documentation, and technical design. Add --product to also judge product correctness — target user, problem/solution fit, user states, critical moments, scope, success criteria, prioritization, and strategy fit. --apply auto-fixes mechanical findings, also in an existing report. Supports --inline and --team cross-validation with codebase pattern review.
+trackbed-summary: "Audit specs for implementation readiness; `--product` adds product checks and `--apply` fixes mechanical findings."
 argument-hint: "[spec-file-path(s) | 'siw' | audit-report-path] [--product] [--auto] [--apply [--dry-run] [--threshold 60-100] [--allow-dirty]] [--model opus|sonnet|haiku] [--inline] [--visual] [--team]"
 disable-model-invocation: true
 user-invocable: true

@@ -1,6 +1,7 @@
 ---
 name: codebase-pattern-reviewer
 description: Use this agent during spec or design review to detect whether a proposed implementation introduces new codebase patterns, conventions, dependencies, file structures, or abstractions without rationale, and whether what the spec says about today's code is true. Best for pre-implementation SIW spec audits; not for line-level code review or implementation conformance checks.
+trackbed-summary: "Checks a spec or design for new patterns or dependencies without rationale, and for statements about today's code that the code contradicts."
 model: inherit
 color: blue
 tools: Read, Grep, Glob, Bash

@@ -1,6 +1,7 @@
 ---
 name: pr:product-review
 description: "Assess product value, UX heuristics, visual consistency, and accessibility of local changes with specialist agents. Use when asked or delegated by trackbed:pr:github-review with --inline."
+trackbed-summary: "Review the product value, UX, visual consistency, and accessibility of your changes with specialist agents."
 argument-hint: "[--subagent-model <model>] [app-url|auto] [--categories a11y,ux,product,visual] [--threshold 0-100] [--base <branch>] [--parallel] [--team] [--inline] [--visual] [--no-diff-comments]"
 disable-model-invocation: false
 user-invocable: true

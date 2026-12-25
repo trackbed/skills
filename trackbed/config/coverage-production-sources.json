@@ -1,437 +1,46 @@
 {
   "javascript": {
-    "contract_only": {
-      "trackbed/scripts/check-installed-resources.js": [
-        "trackbed/tests/skill-resource-references.bats"
-      ],
-      "trackbed/skills/pr:code-review/scripts/review-execution.js": [
-        "trackbed/tests/review-execution-guidance.bats"
-      ],
-      "trackbed/evals/review-completion/score.js": [
-        "trackbed/tests/review-execution-guidance.bats"
-      ],
-      "trackbed/evals/skill-review/run-eval.js": [
-        "trackbed/tests/skill-review-eval.bats"
-      ],
-      "trackbed/scripts/convert-plugin.js": [
-        "trackbed/tests/convert-plugin.bats"
-      ],
-      "trackbed/scripts/skill-usage.js": [
-        "trackbed/tests/skill-usage-stats.bats"
-      ],
-      "trackbed/skills/pr:walkthrough/assets/walkthrough-runtime.js": [
-        "trackbed/tests/pr-walkthrough.bats"
-      ],
-      "trackbed/shared/visual/assets/report-runtime.js": [
-        "trackbed/tests/visual-report-guidance.bats"
-      ],
-      "trackbed/skills/visual:decisions/assets/decisions.js": [
-        "trackbed/tests/visual-decisions-guidance.bats"
-      ],
-      "trackbed/skills/discovery:interview/assets/interview-ui.js": [
-        "trackbed/tests/interview-ui-guidance.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/channels/api.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/tests/run.mjs": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/channels/csv.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/channels/preview.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/routing/desks/batch.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/routing/desks/booking.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/routing/desks/budget.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/routing/desks/insurance.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/routing/desks/invoice.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/routing/desks/notice.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/routing/desks/receipt.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/routing/desks/refund.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/routing/quote.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/routing/tariff.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/_project/src/units/weight.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/refactor-adr-drift/fixtures/drift/src/channels/api.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/refactor-adr-drift/fixtures/drift/src/channels/csv.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/refactor-adr-drift/fixtures/drift/src/channels/eligibility.js": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ]
-    },
+    "contract_only": [
+      "trackbed/evals/*/_project/*",
+      "trackbed/evals/*/fixtures/*",
+      "trackbed/evals/review-completion/score.js",
+      "trackbed/evals/skill-review/run-eval.js",
+      "trackbed/scripts/check-installed-resources.js",
+      "trackbed/scripts/convert-plugin.js",
+      "trackbed/scripts/skill-usage.js",
+      "trackbed/shared/visual/assets/report-runtime.js",
+      "trackbed/skills/discovery:interview/assets/interview-ui.js",
+      "trackbed/skills/pr:code-review/scripts/review-execution.js",
+      "trackbed/skills/pr:walkthrough/assets/walkthrough-runtime.js",
+      "trackbed/skills/visual:decisions/assets/decisions.js"
+    ],
     "excluded": {
       "trackbed/skills/pr:walkthrough/assets/d3.v7.9.0.min.js": "Vendored minified D3 distribution; runtime wrapper remains checked separately."
     }
   },
   "python": {
-    "contract_only": {
-      "trackbed/hooks/lib/hook_runtime/auto_format.py": [
-        "trackbed/tests/auto-format.bats"
-      ],
-      "trackbed/skills/pr:review-queue/scripts/review-queue.py": [
-        "trackbed/tests/pr-review-queue.bats"
-      ],
-      "trackbed/skills/pr:review-queue/scripts/review_queries.py": [
-        "trackbed/tests/pr-review-queue.bats"
-      ],
-      "trackbed/skills/pr:code-review/scripts/review-ledger.py": [
-        "trackbed/tests/review-execution-guidance.bats"
-      ],
-      "trackbed/skills/pr:generate-description/scripts/risk-line.py": [
-        "trackbed/tests/pr-generate-description-guidance.bats"
-      ],
-      "trackbed/scripts/generate-component-reference.py": [
-        "trackbed/tests/lint-skill-contracts-readme.bats",
-        "trackbed/tests/lint-skill-contracts-text.bats"
-      ],
-      "trackbed/scripts/lint_skill_contracts/checks/types.py": [
-        "trackbed/tests/lint-skill-contracts-mechanical.bats",
-        "trackbed/tests/lint-skill-contracts-readme.bats",
-        "trackbed/tests/lint-skill-contracts-registry.bats",
-        "trackbed/tests/lint-skill-contracts-repository.bats",
-        "trackbed/tests/lint-skill-contracts-routing.bats",
-        "trackbed/tests/lint-skill-contracts-text.bats"
-      ],
-      "trackbed/scripts/lint_skill_contracts/io.py": [
-        "trackbed/tests/lint-skill-contracts-mechanical.bats",
-        "trackbed/tests/lint-skill-contracts-readme.bats",
-        "trackbed/tests/lint-skill-contracts-registry.bats",
-        "trackbed/tests/lint-skill-contracts-repository.bats",
-        "trackbed/tests/lint-skill-contracts-routing.bats",
-        "trackbed/tests/lint-skill-contracts-text.bats"
-      ],
-      "trackbed/scripts/lint_skill_contracts/registry_types.py": [
-        "trackbed/tests/lint-skill-contracts-mechanical.bats",
-        "trackbed/tests/lint-skill-contracts-readme.bats",
-        "trackbed/tests/lint-skill-contracts-registry.bats",
-        "trackbed/tests/lint-skill-contracts-repository.bats",
-        "trackbed/tests/lint-skill-contracts-routing.bats",
-        "trackbed/tests/lint-skill-contracts-text.bats"
-      ],
-      "trackbed/scripts/release.py": ["trackbed/tests/release.bats"],
-      "trackbed/scripts/plan_archive.py": [
-        "trackbed/tests/plan-to-pr-validation.bats"
-      ],
-      "trackbed/scripts/validate-archive-scope.py": [
-        "trackbed/tests/plan-to-pr-validation.bats"
-      ],
-      "trackbed/skills/pr:github-review/scripts/check-submit-confirmation.py": [
-        "trackbed/tests/github-review-submit-guidance.bats"
-      ],
-      "trackbed/skills/pr:walkthrough/scripts/render_walkthrough.py": [
-        "trackbed/tests/pr-walkthrough.bats"
-      ],
-      "trackbed/skills/pr:walkthrough/scripts/validate_walkthrough.py": [
-        "trackbed/tests/pr-walkthrough.bats"
-      ],
-      "trackbed/skills/session:automate-repeats/scripts/extract-errors.py": [
-        "trackbed/tests/session-search-scripts.bats"
-      ],
-      "trackbed/skills/session:automate-repeats/scripts/extract-metadata.py": [
-        "trackbed/tests/session-search-scripts.bats"
-      ],
-      "trackbed/skills/session:automate-repeats/scripts/extract-skill-usage.py": [
-        "trackbed/tests/session-search-scripts.bats"
-      ],
-      "trackbed/skills/session:automate-repeats/scripts/extract-skeleton.py": [
-        "trackbed/tests/session-search-scripts.bats"
-      ],
-      "trackbed/skills/session:automate-repeats/scripts/session_output.py": [
-        "trackbed/tests/session-search-scripts.bats"
-      ]
-    }
-  },
-  "shell": {
-    "contract_only": {
-      "trackbed/evals/_lib/git-fixture.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/decision-requests/_project/tests/run.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/decision-requests/decision-request-action-needed/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/decision-requests/decision-request-no-blocker/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/decision-requests/decision-request-one-question/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/decision-requests/decision-request-two-questions/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/pr-generate-description/pr-description-breaking-change/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/pr-generate-description/pr-description-migration-without-rationale/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/pr-generate-description/pr-description-new-runtime-dependency/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/pr-generate-description/pr-description-one-way-migration/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/pr-generate-description/pr-description-small-fix/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/pr-generate-description/pr-description-ui-change-with-issue/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/pr-generate-description/pr-description-uppercase-template/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/skillopt/scripts/export-candidate.sh": [
-        "trackbed/tests/skillopt-adapter.bats"
-      ],
-      "trackbed/evals/skillopt/scripts/prepare-splits.sh": [
-        "trackbed/tests/skillopt-adapter.bats"
-      ],
-      "trackbed/evals/skillopt/scripts/review-candidate.sh": [
-        "trackbed/tests/skillopt-candidate-review.bats"
-      ],
-      "trackbed/evals/skillopt/scripts/run-skillopt-skill-review.sh": [
-        "trackbed/tests/skillopt-adapter.bats"
-      ],
-      "trackbed/hooks/auto-format.sh": ["trackbed/tests/auto-format.bats"],
-      "trackbed/hooks/block-rm-rf.sh": ["trackbed/tests/block-rm-rf.bats"],
-      "trackbed/hooks/confirm-review-responses.sh": [
-        "trackbed/tests/confirm-review-responses.bats"
-      ],
-      "trackbed/hooks/guard-pr-create.sh": [
-        "trackbed/tests/guard-pr-create.bats"
-      ],
-      "trackbed/hooks/lib/check-enabled.sh": [
-        "trackbed/tests/check-enabled.bats",
-        "trackbed/tests/hooks-toggle-guidance.bats"
-      ],
-      "trackbed/hooks/lib/run-safety-hook.sh": [
-        "trackbed/tests/block-rm-rf.bats",
-        "trackbed/tests/confirm-review-responses.bats",
-        "trackbed/tests/guard-pr-create.bats"
-      ],
-      "trackbed/hooks/conductor-slash-command.sh": [
-        "trackbed/tests/conductor-slash-command.bats"
-      ],
-      "trackbed/hooks/skill-usage-stats.sh": [
-        "trackbed/tests/skill-usage-stats.bats"
-      ],
-      "trackbed/hooks/tool-check.sh": ["trackbed/tests/tool-check.bats"],
-      "trackbed/hooks/update-check.sh": ["trackbed/tests/update-check.bats"],
-      "trackbed/scripts/benchmark-hook-overhead.sh": [
-        "trackbed/tests/benchmark-hook-overhead.bats"
-      ],
-      "trackbed/scripts/bootstrap-dev.sh": [
-        "trackbed/tests/bootstrap-dev.bats"
-      ],
-      "trackbed/scripts/check-skill-edit.sh": [
-        "trackbed/tests/check-skill-edit.bats"
-      ],
-      "trackbed/scripts/collect-review-diff.sh": [
-        "trackbed/tests/review-diff-scripts.bats"
-      ],
-      "trackbed/scripts/lib/review-artifacts.sh": [
-        "trackbed/tests/confirm-review-responses.bats",
-        "trackbed/tests/review-artifact-patterns.bats"
-      ],
-      "trackbed/scripts/review-artifact-patterns.sh": [
-        "trackbed/tests/review-artifact-patterns.bats",
-        "trackbed/tests/refactor-pass-guidance.bats"
-      ],
-      "trackbed/scripts/report-dir.sh": ["trackbed/tests/report-dir.bats"],
-      "trackbed/scripts/dev-server/framework-registry.sh": [
-        "trackbed/tests/dev-server-scripts.bats"
-      ],
-      "trackbed/scripts/dev-server/detect-project-type.sh": [
-        "trackbed/tests/dev-server-scripts.bats"
-      ],
-      "trackbed/scripts/dev-server/detect-url.sh": [
-        "trackbed/tests/dev-server-scripts.bats"
-      ],
-      "trackbed/scripts/dev-server/read-launch-json.sh": [
-        "trackbed/tests/dev-server-scripts.bats"
-      ],
-      "trackbed/scripts/dev-server/resolve-port.sh": [
-        "trackbed/tests/dev-server-scripts.bats"
-      ],
-      "trackbed/scripts/lib/review-scope.sh": [
-        "trackbed/tests/review-scope.bats"
-      ],
-      "trackbed/scripts/lib/trackbed-paths.sh": [
-        "trackbed/tests/check-enabled.bats",
-        "trackbed/tests/check-environment.bats",
-        "trackbed/tests/hooks-toggle-guidance.bats",
-        "trackbed/tests/update-check.bats"
-      ],
-      "trackbed/scripts/lib/branch-roles.sh": [
-        "trackbed/tests/resolve-base.bats",
-        "trackbed/tests/resolve-branch-roles.bats"
-      ],
-      "trackbed/scripts/lib/resolve-base.sh": [
-        "trackbed/tests/resolve-base.bats"
-      ],
-      "trackbed/scripts/lib/shell-helpers.sh": [
-        "trackbed/tests/check-environment.bats",
-        "trackbed/tests/dev-server-scripts.bats",
-        "trackbed/tests/pr-create-guidance.bats",
-        "trackbed/tests/recreate-commits-sha256.bats",
-        "trackbed/tests/resolve-base.bats",
-        "trackbed/tests/review-diff-scripts.bats",
-        "trackbed/tests/skillspector-runner.bats",
-        "trackbed/tests/verify-run-discovery-cache.bats"
-      ],
-      "trackbed/scripts/install-codex.sh": [
-        "trackbed/tests/convert-plugin.bats"
-      ],
-      "trackbed/scripts/list-stack-worktrees.sh": [
-        "trackbed/tests/list-stack-worktrees.bats"
-      ],
-      "trackbed/scripts/resolve-base.sh": [
-        "trackbed/tests/recreate-commits-sha256.bats",
-        "trackbed/tests/resolve-base.bats"
-      ],
-      "trackbed/scripts/resolve-branch-roles.sh": [
-        "trackbed/tests/resolve-branch-roles.bats"
-      ],
-      "trackbed/scripts/resolve-stack-membership.sh": [
-        "trackbed/tests/resolve-stack-membership.bats"
-      ],
-      "trackbed/scripts/review-tree-fingerprint.sh": [
-        "trackbed/tests/review-shared-tree.bats"
-      ],
-      "trackbed/scripts/run-skillspector.sh": [
-        "trackbed/tests/skillspector-runner.bats"
-      ],
-      "trackbed/scripts/siw-issue-reservation.sh": [
-        "trackbed/tests/siw-issue-reservation.bats"
-      ],
-      "trackbed/scripts/siw-issue-reservation/claims.sh": [
-        "trackbed/tests/siw-issue-reservation.bats"
-      ],
-      "trackbed/scripts/siw-issue-reservation/hashes.sh": [
-        "trackbed/tests/siw-issue-reservation.bats"
-      ],
-      "trackbed/scripts/siw-issue-reservation/inputs.sh": [
-        "trackbed/tests/siw-issue-reservation.bats"
-      ],
-      "trackbed/scripts/siw-issue-reservation/publication-state.sh": [
-        "trackbed/tests/siw-issue-reservation.bats"
-      ],
-      "trackbed/scripts/siw-issue-reservation/receipts.sh": [
-        "trackbed/tests/siw-issue-reservation.bats"
-      ],
-      "trackbed/scripts/siw-issue-reservation/reservations.sh": [
-        "trackbed/tests/siw-issue-reservation.bats"
-      ],
-      "trackbed/scripts/verify-rewrite-state.sh": [
-        "trackbed/tests/recreate-commits-base.bats",
-        "trackbed/tests/recreate-commits-sha256.bats"
-      ],
-      "trackbed/scripts/worktree-tree-id.sh": [
-        "trackbed/tests/worktree-tree-id.bats"
-      ],
-      "trackbed/skills/git:fixup/scripts/fixup.sh": [
-        "trackbed/tests/pr-create-guidance.bats"
-      ],
-      "trackbed/skills/git:recreate-commits/scripts/recreate.sh": [
-        "trackbed/tests/recreate-commits-base.bats",
-        "trackbed/tests/pr-create-guidance.bats",
-        "trackbed/tests/recreate-commits-push-target.bats",
-        "trackbed/tests/recreate-commits-sha256.bats"
-      ],
-      "trackbed/skills/git:recreate-commits/scripts/resolve-push-target.sh": [
-        "trackbed/tests/recreate-commits-push-target.bats",
-        "trackbed/tests/recreate-commits-sha256.bats"
-      ],
-      "trackbed/skills/git:recreate-commits/scripts/stack-branch-names.sh": [
-        "trackbed/tests/pr-create-guidance.bats"
-      ],
-      "trackbed/skills/linear:review-pr/scripts/cleanup-review-worktree.sh": [
-        "trackbed/tests/linear-review-pr-guidance.bats"
-      ],
-      "trackbed/skills/pr:adversarial-review/scripts/run-adversarial-review.sh": [
-        "trackbed/tests/adversarial-review-runner.bats"
-      ],
-      "trackbed/skills/pr:github-review/scripts/check-comment-anchors.sh": [
-        "trackbed/tests/github-review-comments-guidance.bats"
-      ],
-      "trackbed/skills/pr:github-review/scripts/local-report.sh": [
-        "trackbed/tests/github-review-rereview-guidance.bats"
-      ],
-      "trackbed/skills/pr:github-review-reply/scripts/check-fix-on-head.sh": [
-        "trackbed/tests/github-review-reply-guidance.bats"
-      ],
-      "trackbed/skills/pr:github-review-reply/scripts/commit-and-push-fixes.sh": [
-        "trackbed/tests/github-review-reply-guidance.bats"
-      ],
-      "trackbed/skills/pr:create/scripts/validate-branch-name.sh": [
-        "trackbed/tests/pr-create-guidance.bats"
-      ],
-      "trackbed/skills/pr:create/scripts/resolve-origin-push-url.sh": [
-        "trackbed/tests/pr-create-guidance.bats"
-      ],
-      "trackbed/skills/pr:create/scripts/verify-clean-worktree.sh": [
-        "trackbed/tests/pr-create-guidance.bats"
-      ],
-      "trackbed/skills/pr:rebase/scripts/batch-rebase.sh": [
-        "trackbed/tests/pr-rebase-batch.bats"
-      ],
-      "trackbed/skills/session:automate-repeats/scripts/discover-sessions.sh": [
-        "trackbed/tests/session-search-scripts.bats"
-      ],
-      "trackbed/skills/setup/scripts/check-environment.sh": [
-        "trackbed/tests/check-environment.bats"
-      ],
-      "trackbed/skills/verify:run/scripts/discovery-cache.sh": [
-        "trackbed/tests/verify-run-discovery-cache.bats"
-      ],
-      "trackbed/evals/hooks-toggle/hooks-toggle-malformed-state/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/hooks-toggle/hooks-toggle-unconfirmed-disable/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/refactor-adr-drift/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/refactor-clean-module/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/refactor-shared-rule/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ],
-      "trackbed/evals/refactor-opportunities/refactor-stable-import/scaffold.sh": [
-        "trackbed/tests/skill-eval-suites.bats"
-      ]
-    }
+    "contract_only": [
+      "trackbed/hooks/lib/hook_runtime/auto_format.py",
+      "trackbed/scripts/generate-component-reference.py",
+      "trackbed/scripts/lint_skill_contracts/checks/types.py",
+      "trackbed/scripts/lint_skill_contracts/io.py",
+      "trackbed/scripts/lint_skill_contracts/registry_types.py",
+      "trackbed/scripts/plan_archive.py",
+      "trackbed/scripts/release.py",
+      "trackbed/scripts/validate-archive-scope.py",
+      "trackbed/skills/pr:code-review/scripts/review-ledger.py",
+      "trackbed/skills/pr:generate-description/scripts/risk-line.py",
+      "trackbed/skills/pr:github-review/scripts/check-submit-confirmation.py",
+      "trackbed/skills/pr:review-queue/scripts/review-queue.py",
+      "trackbed/skills/pr:review-queue/scripts/review_queries.py",
+      "trackbed/skills/pr:walkthrough/scripts/render_walkthrough.py",
+      "trackbed/skills/pr:walkthrough/scripts/validate_walkthrough.py",
+      "trackbed/skills/session:automate-repeats/scripts/extract-errors.py",
+      "trackbed/skills/session:automate-repeats/scripts/extract-metadata.py",
+      "trackbed/skills/session:automate-repeats/scripts/extract-skeleton.py",
+      "trackbed/skills/session:automate-repeats/scripts/extract-skill-usage.py",
+      "trackbed/skills/session:automate-repeats/scripts/session_output.py"
+    ]
   },
   "measured_suites": {
     "trackbed/tests/block-rm-rf.bats": [
@@ -468,7 +77,6 @@
       "trackbed/hooks/lib/hook_runtime/safety.py"
     ],
     "trackbed/tests/lint-skill-contracts-mechanical.bats": [
-      "trackbed/scripts/lint-skill-contracts.py",
       "trackbed/scripts/lint_skill_contracts/checks/file_sizes.py",
       "trackbed/scripts/lint_skill_contracts/checks/mechanical.py",
       "trackbed/scripts/lint_skill_contracts/checks/registry.py",
@@ -479,7 +87,6 @@
       "trackbed/scripts/lint_skill_contracts/skill_suites.py"
     ],
     "trackbed/tests/lint-skill-contracts-readme.bats": [
-      "trackbed/scripts/lint-skill-contracts.py",
       "trackbed/scripts/lint_skill_contracts/catalog.py",
       "trackbed/scripts/lint_skill_contracts/checks/component_catalog.py",
       "trackbed/scripts/lint_skill_contracts/checks/readme_sync.py",
@@ -490,14 +97,12 @@
       "trackbed/scripts/lint_skill_contracts/schema.py"
     ],
     "trackbed/tests/lint-skill-contracts-registry.bats": [
-      "trackbed/scripts/lint-skill-contracts.py",
       "trackbed/scripts/lint_skill_contracts/checks/base_diff_scope.py",
       "trackbed/scripts/lint_skill_contracts/checks/basic.py",
       "trackbed/scripts/lint_skill_contracts/checks/registry.py",
       "trackbed/scripts/lint_skill_contracts/cli.py"
     ],
     "trackbed/tests/lint-skill-contracts-repository.bats": [
-      "trackbed/scripts/lint-skill-contracts.py",
       "trackbed/scripts/lint_skill_contracts/checks/base_diff_scope.py",
       "trackbed/scripts/lint_skill_contracts/checks/epilogue.py",
       "trackbed/scripts/lint_skill_contracts/checks/hooks_json.py",
@@ -508,14 +113,12 @@
       "trackbed/scripts/lint_skill_contracts/schema.py"
     ],
     "trackbed/tests/lint-skill-contracts-routing.bats": [
-      "trackbed/scripts/lint-skill-contracts.py",
       "trackbed/scripts/lint_skill_contracts/checks/invocation_graph.py",
       "trackbed/scripts/lint_skill_contracts/checks/registry.py",
       "trackbed/scripts/lint_skill_contracts/checks/routing_distinctness.py",
       "trackbed/scripts/lint_skill_contracts/cli.py"
     ],
     "trackbed/tests/lint-skill-contracts-text.bats": [
-      "trackbed/scripts/lint-skill-contracts.py",
       "trackbed/scripts/lint_skill_contracts/checks/basic.py",
       "trackbed/scripts/lint_skill_contracts/checks/registry.py",
       "trackbed/scripts/lint_skill_contracts/cli.py",
@@ -604,18 +207,57 @@
     "trackbed/config/skillspector-model-registry.yaml": [
       "trackbed/tests/skillspector-runner.bats"
     ],
+    "trackbed/evals/*/_project/*": ["trackbed/tests/skill-eval-suites.bats"],
+    "trackbed/evals/*/fixtures/*": ["trackbed/tests/skill-eval-suites.bats"],
+    "trackbed/evals/*/scaffold.sh": ["trackbed/tests/skill-eval-suites.bats"],
+    "trackbed/evals/_lib/git-fixture.sh": [
+      "trackbed/tests/skill-eval-suites.bats"
+    ],
     "trackbed/evals/skill-runs/cases.json": [
       "trackbed/tests/python/test_skill_runs.py"
+    ],
+    "trackbed/evals/skillopt/scripts/review-candidate.sh": [
+      "trackbed/tests/skillopt-candidate-review.bats"
     ],
     "trackbed/hooks/confirm-review-artifacts.txt": [
       "trackbed/tests/confirm-review-responses.bats"
     ],
     "trackbed/hooks/lib/hook_runtime/auto_format.py": [
+      "trackbed/tests/auto-format.bats",
       "trackbed/tests/python/test_hook_runtime.py"
     ],
     "trackbed/scripts/changed-tests.py": ["trackbed/tests/makefile.bats"],
+    "trackbed/scripts/install-codex.sh": ["trackbed/tests/convert-plugin.bats"],
+    "trackbed/scripts/lib/review-artifacts.sh": [
+      "trackbed/tests/confirm-review-responses.bats"
+    ],
+    "trackbed/scripts/lint_skill_contracts/checks/types.py": [
+      "trackbed/tests/lint-skill-contracts-mechanical.bats",
+      "trackbed/tests/lint-skill-contracts-readme.bats",
+      "trackbed/tests/lint-skill-contracts-registry.bats",
+      "trackbed/tests/lint-skill-contracts-repository.bats",
+      "trackbed/tests/lint-skill-contracts-routing.bats",
+      "trackbed/tests/lint-skill-contracts-text.bats"
+    ],
+    "trackbed/scripts/lint_skill_contracts/io.py": [
+      "trackbed/tests/lint-skill-contracts-mechanical.bats",
+      "trackbed/tests/lint-skill-contracts-registry.bats",
+      "trackbed/tests/lint-skill-contracts-repository.bats",
+      "trackbed/tests/lint-skill-contracts-routing.bats"
+    ],
+    "trackbed/scripts/lint_skill_contracts/registry_types.py": [
+      "trackbed/tests/lint-skill-contracts-mechanical.bats",
+      "trackbed/tests/lint-skill-contracts-readme.bats",
+      "trackbed/tests/lint-skill-contracts-registry.bats",
+      "trackbed/tests/lint-skill-contracts-repository.bats",
+      "trackbed/tests/lint-skill-contracts-routing.bats",
+      "trackbed/tests/lint-skill-contracts-text.bats"
+    ],
     "trackbed/scripts/lint_skill_contracts/source_loads.py": [
       "trackbed/tests/python/test_changed_tests.py"
+    ],
+    "trackbed/scripts/resolve-branch-roles.sh": [
+      "trackbed/tests/commit-conventions-guidance.bats"
     ],
     "trackbed/scripts/schemas/skill-contracts.json": [
       "trackbed/tests/lint-skill-contracts-mechanical.bats",
@@ -653,14 +295,31 @@
     "trackbed/shared/visual/assets/report-qa.html": [
       "trackbed/tests/python/test_visual_report.py"
     ],
+    "trackbed/shared/visual/assets/report-runtime.js": [
+      "trackbed/tests/visual-report-guidance.bats"
+    ],
     "trackbed/shared/visual/assets/report-tokens.css": [
       "trackbed/tests/python/test_shared_visual_accessibility.py"
     ],
     "trackbed/shared/visual/references/css-patterns.md": [
       "trackbed/tests/python/test_shared_visual_accessibility.py"
     ],
+    "trackbed/skills/discovery:interview/assets/interview-ui.js": [
+      "trackbed/tests/interview-ui-guidance.bats"
+    ],
+    "trackbed/skills/pr:code-review/scripts/review-ledger.py": [
+      "trackbed/tests/review-execution-guidance.bats"
+    ],
+    "trackbed/skills/pr:github-review/scripts/check-submit-confirmation.py": [
+      "trackbed/tests/github-review-submit-guidance.bats"
+    ],
+    "trackbed/skills/pr:walkthrough/assets/walkthrough-runtime.js": [
+      "trackbed/tests/pr-walkthrough.bats"
+    ],
+    "trackbed/skills/visual:decisions/assets/decisions.js": [
+      "trackbed/tests/visual-decisions-guidance.bats"
+    ],
     "trackbed/tests/test_helper/check_bats_assertions.py": [
-      "trackbed/tests/portable-assertions.bats",
       "trackbed/tests/python/test_bats_assertions.py"
     ],
     "trackbed/tests/test_helper/common.bash": [
@@ -672,9 +331,6 @@
     ],
     "trackbed/tests/test_helper/guidance-wording-baseline.json": [
       "trackbed/tests/python/test_bats_assertions.py"
-    ],
-    "trackbed/tests/test_helper/guidance_contracts.py": [
-      "trackbed/tests/guidance-contract-helper.bats"
     ],
     "trackbed/tests/test_helper/live-eval.js": [
       "trackbed/tests/node/run-live-eval.test.js",

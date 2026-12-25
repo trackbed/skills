@@ -1,6 +1,7 @@
 ---
 name: product:prd
 description: "Write or update a PRD as a decision record after prototyping: which built candidate ships and why, problem evidence, a prototype link, a behavior contract and golden-set evals for AI features, a graduation metric, scope, rollout with a kill switch, and a change log. Use when a prototype was chosen and the ship decision needs recording, or to log post-launch results. Not for pre-build specs (trackbed:docs:feature-spec) or tracked initiatives (trackbed:siw:init)."
+trackbed-summary: "Write a PRD after prototyping that records which candidate ships and why, how success is measured, and when to roll back; log results after launch."
 argument-hint: "[feature name or path to an existing PRD]"
 disable-model-invocation: true
 user-invocable: true

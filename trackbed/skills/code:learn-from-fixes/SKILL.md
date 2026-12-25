@@ -1,6 +1,7 @@
 ---
 name: code:learn-from-fixes
 description: "Runs a bug-fix retrospective: reads the fixes merged in a recent window, groups them by the design property that allowed them, and names the architecture decisions or feature adjustments that would have made each group impossible had the project started with them, with their cost and whether to adopt them now. Use to learn from last week's or last release's bug fixes. Read-only; replies inline. Not for one unfixed bug or for other occurrences of one fix (trackbed:debug:find-sibling-bugs)."
+trackbed-summary: "Read a window of merged bug fixes and name the from-scratch architecture decisions or feature adjustments that would have prevented them. Read-only."
 argument-hint: "[--since <duration|date|ref>] [--path <dir>]"
 disable-model-invocation: false
 user-invocable: true

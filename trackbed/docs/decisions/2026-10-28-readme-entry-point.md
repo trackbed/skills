@@ -2,7 +2,7 @@
 
 - Status: ACCEPTED
 - Date: 2026-10-28
-- Amended: 2026-12-22
+- Amended: 2026-12-22, 2026-12-24
 - Deciders: repository maintainer (explicit implementation request)
 
 ## Context
@@ -36,3 +36,13 @@ By December the README had grown back from about 78 KB to about 103 KB. Attribut
 - Tests pin migration entries and credits in these guides, not in the README. The rest of the decision is unchanged.
 
 The move cut the README to about 73 KB. Deep links to the subheadings of the moved sections, such as `README.md#removed`, no longer resolve.
+
+## Amendment: summaries in frontmatter (2026-12-24)
+
+This amendment adopts the alternative that the decision rejected, a summary field in each component's frontmatter. The central map made every new or reworded skill edit `scripts/synced-contracts.yaml`, a file that many changes touch. In the 30 days before this amendment, 49 of 172 merged changes edited that file, some of them for other contracts in it. The two costs named in October were small in practice: the 113 files were changed once by a script, and the converter needed no change.
+
+- Each skill and agent sets its summary in `trackbed-summary`. The name follows `trackbed-platforms`, the existing custom key. The README sync check fails when a component has no summary or the summary exceeds `max_summary_chars`, still 160.
+- Hook descriptions stay in `readme_hook_sync`, because hooks have no frontmatter.
+- The README rows and the docs site read the summary from the frontmatter manifest.
+- The summary adds nothing to what a host loads for a skill. Claude Code [ignores frontmatter fields it does not recognize](https://code.claude.com/docs/en/skills), and in recorded sessions the text it loaded for an invoked skill left the frontmatter out. The Codex converter writes only the fields it knows; `tests/node/converter-build.test.js` checks that the summary is dropped. An agent that opens a source `SKILL.md` as a file does see the line.
+- The line and character budgets for instructions skip the summary line.

@@ -1,6 +1,7 @@
 ---
 name: pr:review-convergence
 description: "Converge a clean committed branch: ordered quality gates, bounded remediation, final verification against frozen requirements. Use when asked or delegated by trackbed:linear:issue-to-pr or trackbed:code:plan-to-pr."
+trackbed-summary: "Take a clean committed branch through ordered review gates, bounded fixes, and verification against frozen requirements."
 argument-hint: "[--subagent-model <model>] [--strict] [--rounds <1-5>] [--depth <balanced|full>] [--adversarial-review [--adversarial-provider claude|codex] [--adversarial-model <id>]] [--derive | LINEAR-ISSUE | --requirements <authoritative requirements>]"
 disable-model-invocation: false
 user-invocable: true

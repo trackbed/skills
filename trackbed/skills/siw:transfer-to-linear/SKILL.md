@@ -1,6 +1,7 @@
 ---
 name: siw:transfer-to-linear
 description: One-way migration of a local SIW project into Linear. Creates one Linear project, migrates the main spec, supporting specs, selected contract specs, and decision log as Linear Documents, rewrites SIW-local markdown references to Linear Documents where possible, creates milestones from SIW phases and issues from SIW issues (with native relations when supported), writes minimal Linear transfer markers back to migrated source issues for retry safety, then prompts to retire the local siw/ files via /trackbed:workflow:cleanup-artifacts --siw. Linear becomes the source of truth; this is not a two-way sync. Use when moving a planned SIW initiative into Linear for good. Not for implementing issues, defining new SIW issues, or generating an issue breakdown.
+trackbed-summary: "Move a planned SIW initiative into Linear for good: one project with its documents, milestones, and issues. One-way."
 argument-hint: "[siw-dir] [--project <name-or-id>] [--team <team>] [--dry-run] [--skip-done] [--skip-existing|--retry]"
 disable-model-invocation: true
 user-invocable: true

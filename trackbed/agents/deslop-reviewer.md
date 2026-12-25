@@ -1,6 +1,7 @@
 ---
 name: deslop-reviewer
 description: Use this agent to detect AI-generated code slop in code changes, such as unnecessary comments, defensive noise, weak typing, and style inconsistencies. Use it when reviewing a diff; not for correctness or security review, or for drift measured against peer-file baselines (use trackbed:convention-drift-reviewer).
+trackbed-summary: "Detects AI-generated slop in code changes."
 model: inherit
 color: purple
 tools: Read, Grep, Glob, Bash

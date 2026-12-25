@@ -1,6 +1,7 @@
 ---
 name: code:prune-instructions
 description: "Shrinks a repository's agent instructions (AGENTS.md, CLAUDE.md, skills, rules, architecture and spec docs) to what earns its context. Deletes prose that restates code, turns enforceable rules into lints, types, or tests, then runs a pre-registered, blinded ablation eval and deletes text that fails its rule. Not for read-only verdicts (trackbed:code:audit-agent-config) or one mistake (trackbed:code:encode-constraint)."
+trackbed-summary: "Turn enforceable agent rules into checks, then delete instruction text that a pre-registered, blinded ablation eval shows does not help."
 argument-hint: "[scope-path] [--no-eval] [--eval-dir <path>]"
 disable-model-invocation: true
 user-invocable: true

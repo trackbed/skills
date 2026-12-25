@@ -1,6 +1,7 @@
 ---
 name: cold-reader
 description: Use this agent when a workflow needs a first reader who knows neither the conversation nor the project's instruction files, such as the cold read of a PR description, the comprehension read of a spec or document, or an unprimed outside-view rating. It answers only the prompt it receives and returns exactly the format that prompt asks for. Not for reviews that should apply project conventions; launch the matching reviewer for those.
+trackbed-summary: "Reads material as an outsider, without the conversation or project instructions, for cold reads, comprehension reads, and unprimed ratings."
 model: inherit
 color: blue
 tools: Read, Grep, Glob

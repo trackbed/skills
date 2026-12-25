@@ -1,6 +1,7 @@
 ---
 name: hooks:toggle
 description: Enable, disable, list, or reset hook toggles for the trackbed plugin. Use when a hook is firing unwantedly, when a new hook needs to be switched on, or when the user asks about current hook state.
+trackbed-summary: "Enable, disable, list, or reset this plugin's hooks."
 argument-hint: "<status|reset|hook-name> [enable|disable]"
 disable-model-invocation: true
 user-invocable: true

@@ -168,6 +168,19 @@ settings_block_is_closed() {
   [ "$found" -gt 0 ]
 }
 
+# The coverage inventory counts every scaffold.sh as run by the test above, so one that no case names must fail.
+@test "every scaffold script is named by its case" {
+  local script found=0
+  for script in "$(plugin_root)"/evals/*/*/scaffold.sh; do
+    found=$((found + 1))
+    grep -Fxq '  scaffold_script: scaffold.sh' "$(dirname "$script")/case.yaml" || {
+      echo "case.yaml does not name $script"
+      return 1
+    }
+  done
+  [ "$found" -gt 0 ]
+}
+
 @test "fixture package manifests are stored under a name dependency scanners skip" {
   run find "$(plugin_root)/evals" -name package.json
 
@@ -245,7 +258,7 @@ settings_block_is_closed() {
 @test "refactor semantic graders read the saved report independently of the reply" {
   local case_dir
   for case_dir in "$(plugin_root)"/evals/refactor-opportunities/refactor-*; do
-    node - "$case_dir" <<'NODE'
+    node - "$case_dir" << 'NODE'
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -266,7 +279,7 @@ NODE
 }
 
 @test "PR description graders require a screenshot placeholder only for the visible change without staged evidence" {
-  node - "$(plugin_root)/evals/pr-generate-description" <<'NODE'
+  node - "$(plugin_root)/evals/pr-generate-description" << 'NODE'
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

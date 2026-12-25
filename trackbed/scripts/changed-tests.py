@@ -32,7 +32,6 @@ import re
 import subprocess
 import sys
 from collections.abc import Sequence
-from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Protocol
 
@@ -146,6 +145,7 @@ class SuiteRules:
     """The rules that map one file to candidate suites, with the lookups they share across files."""
 
     def __init__(self, paths: Sequence[str], inventory: SuiteInventory, repo_root: Path, plugin: str) -> None:
+        from lint_skill_contracts.script_suites import matches, script_suites
         from lint_skill_contracts.skill_suites import skill_of, skill_suites, tests_of_skill_code
         from lint_skill_contracts.source_loads import source_loaders
 
@@ -156,12 +156,11 @@ class SuiteRules:
         self.skill_of = skill_of
         skills = {skill for path in paths if (skill := skill_of(path, plugin)) is not None}
         self.covering = skill_suites(repo_root, inventory, plugin, skills)
-        self.contracts: dict[str, list[str]] = {}
-        for sources in (inventory["javascript"], inventory["python"], inventory["shell"]):
-            for source, suites in sources["contract_only"].items():
-                self.contracts.setdefault(source, []).extend(suites)
-        self.unmeasured = self.contracts.keys() | inventory["javascript"].get("excluded", {}).keys()
+        self.matches = matches
+        self.unmeasured = [*inventory["javascript"]["contract_only"], *inventory["python"]["contract_only"]]
+        self.unmeasured += inventory["javascript"].get("excluded", {})
         self.loaders = source_loaders(repo_root, plugin, paths)
+        self.running = script_suites(repo_root, plugin, self.loaders)
         self.skill_code_tests = tests_of_skill_code(repo_root, inventory, plugin)
 
     def loading_tests(self, path: str) -> list[str]:
@@ -190,13 +189,21 @@ class SuiteRules:
         return sorted(naming or every)
 
     def mapped(self, path: str) -> list[tuple[str, str]]:
-        """The suites that the inventory or the file's name gives."""
-        candidates = [(suite, "path entry") for suite in self.inventory.get("path_suites", {}).get(path, [])]
-        candidates += [(suite, "contract_only") for suite in self.contracts.get(path, [])]
+        """The suites that run the file, and those that the inventory or the file's name gives."""
+        candidates = [
+            (suite, "path entry")
+            for pattern, suites in self.inventory.get("path_suites", {}).items()
+            if self.matches(path, [pattern])
+            for suite in suites
+        ]
+        # The suites of a measured module's users stay out, because native coverage already checks the module.
+        follow = path.endswith(".sh") or self.matches(path, self.unmeasured)
+        running = self.running.covering if follow else self.running.direct
+        candidates += [(suite, "runs the script") for suite in running.get(path, [])]
         # Coverage discovery skips package markers, so they are not measured sources.
-        if path not in self.unmeasured and PurePosixPath(path).name != "__init__.py":
+        if not follow and PurePosixPath(path).name != "__init__.py":
             for suite, patterns in self.inventory.get("measured_suites", {}).items():
-                if any(fnmatchcase(path, pattern) for pattern in patterns):
+                if self.matches(path, patterns):
                     candidates.append((suite, "measured source"))
         candidates += [(suite, "name match") for suite in name_matches(path, self.plugin)]
         return candidates

@@ -71,7 +71,7 @@ Each file below stays out of the runtime manifest. No shipped skill, agent, or h
 | `run-skillspector.sh` | `make skill-security`, `make skill-security-changed`, and the semantic variants | `tests/skillspector-runner.bats` |
 | `skill-eval-compare.js` | `make skill-eval-compare` | `tests/node/skill-eval-compare.test.js` |
 | `summarize-semantic-scan.py` | The semantic SkillSpector CI workflow | `tests/python/test_summarize_semantic_scan.py` |
-| `synced-contracts.yaml` | Data, not code: the contract registry read by `lint-skill-contracts.py` and the documentation site | `tests/lint-skill-contracts-registry.bats` |
+| `synced-contracts.yaml` | Data, not code: the contract registry read by `lint-skill-contracts.py` and `generate-component-reference.py` | `tests/lint-skill-contracts-registry.bats` |
 
 ## Subfolders
 
@@ -91,7 +91,7 @@ The reservation helper loads `siw-issue-reservation/inputs.sh` for validation an
 
 Name a command with hyphens, such as `pr-watch.py`, and a module that other Python files import with underscores, such as `plan_text.py`, because Python cannot import a name with a hyphen. A command that other files also import needs underscores too, so an underscore name alone does not rule out an entry point: look for `if __name__ == "__main__"` or for the row in the tables above.
 
-1. Give the file coverage. A JavaScript or Python file that a unit test loads needs no registration: `make coverage` measures every such source it finds and fails while one is missing from the native coverage report. When that report cannot include the file, list it in the coverage inventory, [`config/coverage-production-sources.json`](../config/coverage-production-sources.json), under that language's `contract_only` with the top-level Bats suites that cover it, as the [development guide](../docs/development.md) describes. Shell scripts always use `shell.contract_only`.
+1. Give the file coverage. A JavaScript or Python file that a unit test loads needs no registration: `make coverage` measures every such source it finds and fails while one is missing from the native coverage report. When that report cannot include the file, list it in the coverage inventory, [`config/coverage-production-sources.json`](../config/coverage-production-sources.json), under that language's `contract_only`, and add a top-level Bats suite that runs it. A shell script needs such a suite too, but no entry. The [development guide](../docs/development.md) describes how the check finds the suite and what to do when it cannot.
 2. For a runtime helper, add a file entry to [`convert-plugin/codex-runtime.json`](convert-plugin/codex-runtime.json). Set `"executable": true` for a script that callers run directly. A single directory entry covers its files, so add individual files only outside listed directories. Update the manifest when moving or deleting a listed source. A missing source fails the build.
 3. In shipped JavaScript, require only Node core modules and files inside the plugin: the converted plugin installs no npm dependencies.
 4. `make lint` type-checks every JavaScript file and applies the type-aware ESLint rules in [`eslint.config.mjs`](../eslint.config.mjs). Do not add a new file to the `exclude` list in [`jsconfig.json`](../jsconfig.json); that list is for browser assets, which have their own type-check pass, and eval fixtures.

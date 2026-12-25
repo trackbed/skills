@@ -1,6 +1,7 @@
 ---
 name: code:harden-security
 description: Apply security-by-default to code handling user input, authentication, dependency or lockfile changes, installer/build inputs, personal-data lifecycles, external integrations, or personal-data sharing with LLM providers. Use when accepting untrusted data, managing sessions, adding, upgrading, or remediating packages, or designing sensitive-data collection, retention, deletion, or third-party sharing. Complements the review-time trackbed:security-reviewer agent.
+trackbed-summary: "Apply secure defaults when code handles untrusted input, authentication, sessions, dependencies, or personal data."
 disable-model-invocation: false
 user-invocable: true
 ---

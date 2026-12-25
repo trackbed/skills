@@ -1,6 +1,7 @@
 ---
 name: product:strategy
 description: Create or update repo-root STRATEGY.md as a concise product anchor covering target problem, approach, users, metrics, active tracks, milestones, and non-goals. Use when starting a product, revisiting direction, grounding discovery/spec/SIW work, or resolving product-context drift. Not for one-off feature specs, roadmaps, or implementation plans.
+trackbed-summary: "Create or update `STRATEGY.md`, a concise product anchor covering problem, users, metrics, active tracks, and non-goals."
 argument-hint: "[optional: section or notes to revisit, e.g. 'metrics', 'active tracks']"
 disable-model-invocation: true
 user-invocable: true

@@ -1,6 +1,7 @@
 ---
 name: deps:audit
 description: "(experimental) Audit project dependencies for outdated packages, security vulnerabilities, and staleness. Generates a prioritized upgrade plan with risk assessment."
+trackbed-summary: "(experimental) Audit dependencies for outdated packages, vulnerabilities, and staleness, and get a prioritized upgrade plan."
 argument-hint: "[--auto] [--visual]"
 disable-model-invocation: true
 user-invocable: true

@@ -15,13 +15,13 @@ For a change to an existing component, start at step 3 and skip the steps whose 
 
    | Component | Source | Frontmatter or registration |
    | --- | --- | --- |
-   | Skill | `trackbed/skills/<domain>:<skill-name>/SKILL.md` | `name`, `description`, `disable-model-invocation`, and `user-invocable` are required. The [frontmatter guide](../skills/skill:create/references/frontmatter-guide.md) covers the rest. |
-   | Agent | `trackbed/agents/<agent-name>.md` | `name`, `description`, `model: inherit`, and `color` are required. Agents that report findings also need the read-only settings in [AGENTS.md](../../AGENTS.md#adding-components). |
+   | Skill | `trackbed/skills/<domain>:<skill-name>/SKILL.md` | `name`, `description`, `disable-model-invocation`, `user-invocable`, and `trackbed-summary` are required. The [frontmatter guide](../skills/skill:create/references/frontmatter-guide.md) covers the rest. |
+   | Agent | `trackbed/agents/<agent-name>.md` | `name`, `description`, `model: inherit`, `color`, and `trackbed-summary` are required. Agents that report findings also need the read-only settings in [AGENTS.md](../../AGENTS.md#adding-components). |
    | Hook | A launcher at `trackbed/hooks/<hook-name>.sh`, with its handler in the [Python hook runtime](../hooks/lib/README.md#python-hook-runtime) | Register it in [`hooks.json`](../hooks/hooks.json). Events: `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `SessionStart`, `Stop`. |
 
    `/trackbed:skill:create` scaffolds a skill, and `/trackbed:skill:review` reviews one. The [change guidelines](../../CONTRIBUTING.md#change-guidelines) cover what belongs in `SKILL.md` and where shared files go.
 
-4. **Components with scripts:** Give each new script test coverage, as the [development guide](development.md#running-tests) describes. Register every shell script in the [coverage inventory](../config/coverage-production-sources.json), and also any JavaScript or Python file that the unit tests cannot measure. For a top-level file in `trackbed/scripts/`, follow the [add-a-script checklist](../scripts/README.md#adding-a-script) instead. Check that `make -C trackbed suites-for FILE=<path>` lists the script's suites. The [code map](code-map.md#where-to-start) needs a row only when the script opens a new area or needs a check that is not a test suite.
+4. **Components with scripts:** Give each new script test coverage, as the [development guide](development.md#running-tests) describes. A shell script needs a Bats suite that runs it. Only a JavaScript or Python file that the unit tests cannot measure needs an entry in the [coverage inventory](../config/coverage-production-sources.json). For a top-level file in `trackbed/scripts/`, follow the [add-a-script checklist](../scripts/README.md#adding-a-script) instead. Check that `make -C trackbed suites-for FILE=<path>` lists the script's suites. The [code map](code-map.md#where-to-start) needs a row only when the script opens a new area or needs a check that is not a test suite.
 5. **Skills with shell blocks:** Move multi-step shell into a script. If a block has to stay, add its count to [`shell-block-baseline.json`](../config/shell-block-baseline.json).
 6. **Components with outside sources:** Record each source in `references/sources.yaml` under the [source and licensing rules](../../CONTRIBUTING.md#external-sources-and-rights), and credit it in [attribution.md](attribution.md). For copied material, also ship the license notice and add an entry to [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
 7. **Skills with shared wording:** If the skill repeats a sentence or script call that a contract in [`synced-contracts.yaml`](../scripts/synced-contracts.yaml) keeps identical across skills, add its path to that contract. Then update any test that lists the same paths.
@@ -37,13 +37,9 @@ For a change to an existing component, start at step 3 and skip the steps whose 
 
 ## 4. Document It
 
-14. **All:** Add a one-line summary to [`synced-contracts.yaml`](../scripts/synced-contracts.yaml). Skill and agent summaries hold at most 160 characters.
-
-    | Component | Where the summary goes               |
-    | --------- | ------------------------------------ |
-    | Skill     | `summaries` in `readme_skill_sync`   |
-    | Agent     | `summaries` in `readme_agent_sync`   |
-    | Hook      | `descriptions` in `readme_hook_sync` |
+14. **All:** Write the one-line summary that the README shows.
+    - For a skill or agent, set `trackbed-summary` in its frontmatter. It holds at most 160 characters. Quote it, because an unquoted colon followed by a space makes the frontmatter invalid YAML.
+    - For a hook, add an entry to `descriptions` in `readme_hook_sync` in [`synced-contracts.yaml`](../scripts/synced-contracts.yaml).
 
 15. **Skills:** Add a row to the matching table under [User-Invocable Skills](../../README.md#user-invocable-skills) or [Background Skills](../../README.md#background-skills) in the README. Only the skill name has to be right, because step 18 fills in the other cells: ``| `/trackbed:<domain>:<skill-name>` | | | |``. Drop the leading `/` for a background skill. If people would look for the skill by task, also add it to [Find a Skill by Task](../../README.md#find-a-skill-by-task).
 16. **User-invocable skills:** Write a usage guide at `trackbed/docs/usage/<name>.md`, with `:` in the skill's name replaced by `-`. The Docs site job fails without it. The [site guide](../../site/README.md#usage-guides) lists the required headings.

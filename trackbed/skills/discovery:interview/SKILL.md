@@ -1,6 +1,7 @@
 ---
 name: discovery:interview
 description: Conduct an in-depth interview about a topic, proposal, or spec to uncover requirements, priorities, and non-goals, then write a plan. Pass --ideate for divergent framing, --decision-tree or depth-first language for coupled decisions, --research for pre-interview research, or --siw (or siw/ spec paths) to interview to 90% confidence and write siw/DISCOVERY_BRIEF.md or siw/SPEC_STRENGTHENING_PLAN.md. --apply edits SIW specs only on direct user request.
+trackbed-summary: "Interview you about a topic, proposal, or spec to uncover requirements, priorities, and non-goals, then write a plan; `--siw` feeds an SIW spec."
 argument-hint: "[topic | file-path(s) | siw] [--siw] [--apply] [--visual] [--ui] [--ideate] [--decision-tree] [--research]"
 disable-model-invocation: false
 user-invocable: true

@@ -17,7 +17,7 @@ import pathlib
 import sys
 
 skill, delta, resume, report, comments = [pathlib.Path(path).read_text() for path in sys.argv[1:]]
-assert "[--fresh] [--full]" in skill.splitlines()[3]
+assert "[--fresh] [--full]" in next(line for line in skill.splitlines() if line.startswith("argument-hint:"))
 step0 = skill[skill.index("## Step 0:"):skill.index("## Step 1:")]
 assert "- `--full` → `FULL_REVIEW=true`." in step0
 step4a = skill[skill.index("## Step 4a: Scope a Re-Review"):skill.index("## Step 5:")]
@@ -76,7 +76,7 @@ for phrase in [
     "the GitHub Write Gate, the Step 12 offer, and the Step 14 confirmation apply unchanged",
 ]:
     assert phrase in contract, phrase
-assert "[--full] [--since <commit>]" in skill.splitlines()[3]
+assert "[--full] [--since <commit>]" in next(line for line in skill.splitlines() if line.startswith("argument-hint:"))
 step0 = skill[skill.index("## Step 0:"):skill.index("## Step 1:")]
 assert "- `--since <commit>` → `SINCE_COMMIT`." in step0
 assert "it cannot be combined with `--full` or `--fresh`" in step0
@@ -192,7 +192,7 @@ import pathlib
 import sys
 
 skill, mode, template, artifacts, catalog = [pathlib.Path(path).read_text() for path in sys.argv[1:]]
-assert "[--stack]" in skill.splitlines()[3]
+assert "[--stack]" in next(line for line in skill.splitlines() if line.startswith("argument-hint:"))
 step0 = skill[skill.index("## Step 0:"):skill.index("## Step 1:")]
 assert "- `--stack` → `STACK_MODE=true`." in step0
 assert "It accepts only a PR selector and `--inline`; when any other flag is present, name it and stop." in step0

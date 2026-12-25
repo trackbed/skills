@@ -191,7 +191,7 @@ import sys
 
 checklist = (Path(sys.argv[1]) / "trackbed/docs/adding-components.md").read_text()
 for requirement in [
-    "readme_skill_sync", "readme_agent_sync", "readme_hook_sync", "trackbed/docs/usage/<name>.md", "hooks.json",
+    "trackbed-summary", "readme_hook_sync", "trackbed/docs/usage/<name>.md", "hooks.json",
     "generate-frontmatter-manifest.py --write", "generate-component-reference.py --write",
     "skill-security-changed", "pr-verify", "THIRD_PARTY_NOTICES.md", "shell-block-baseline.json",
     "workflow-artifacts.json", "generate-protected-artifacts.py --write", "usage/hooks-toggle.md",

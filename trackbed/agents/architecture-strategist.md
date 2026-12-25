@@ -1,6 +1,7 @@
 ---
 name: architecture-strategist
 description: "Use this agent to review code changes for module design: whether modules stay deep (a small interface over substantial behavior), whether callers go through public interfaces instead of internal imports, whether one change stays in one place, and whether new seams have real variation. Best for diffs that add or remove a module, change a module's public interface, or add dependencies between modules; not for line-level style, naming, or general code quality."
+trackbed-summary: "Reviews module design: deep modules, use of public interfaces, change locality, and whether new seams have real variation."
 model: inherit
 color: purple
 tools: Read, Grep, Glob, Bash

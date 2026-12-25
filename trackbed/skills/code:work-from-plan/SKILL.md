@@ -1,6 +1,7 @@
 ---
 name: code:work-from-plan
 description: "Route and execute one standalone implementation plan, such as a PR_PLAN_*.md file or pasted checklist, as bounded current-branch work. Use when asked or delegated by trackbed:code:plan-to-pr."
+trackbed-summary: "Execute one standalone implementation plan, such as a `PR_PLAN_*.md` file or a pasted checklist, as bounded work on the current branch."
 argument-hint: "[plan path | inline plan]"
 disable-model-invocation: false
 user-invocable: true

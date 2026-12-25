@@ -25,6 +25,7 @@ in [`../lib/skill_frontmatter.py`](../lib/skill_frontmatter.py).
 | Workflow guidance contracts | `checks/base_diff_scope.py`, `checks/epilogue.py`, `checks/ui_relevance.py` | Base-diff guidance, forbidden skill epilogue sections, or UI-relevance rules and fixtures are wrong. |
 | Manifest, provenance, hook, and mechanical contracts | `checks/marker_manifest.py`, `checks/source_provenance.py`, `checks/hooks_json.py`, `checks/mechanical.py` | Source manifests, copied-source licensing or immutable origin metadata, forbidden source snapshots, hook registration, frontmatter, naming, `SKILL.md` line budgets, or the instruction character budget are wrong. |
 | Suite references | `checks/suite_references.py`, called from `checks/mechanical.py`; the scan lives in `skill_suites.py` | Derived suite coverage misses or misattributes a skill, or a `skill_contract_exceptions` entry is malformed, stale, or redundant. |
+| Script suites | `script_suites.py`, used by [`../coverage-gate.py`](../coverage-gate.py) and [`../changed-tests.py`](../changed-tests.py) | The coverage check misses a Bats suite that runs a script, or accepts one that only mentions it. |
 | Source loads | `source_loads.py`, used by [`../changed-tests.py`](../changed-tests.py) | `suites-for` or `test-changed` misses a script that uses a shared library, or a unit suite that loads a source. |
 | Routing distinctness | `checks/routing_distinctness.py` | Skill descriptions overlap too closely for auto-invocation routing, a recorded routing boundary is stale, removable, or missing its positive clause, or the nearest-pair burndown is wrong. |
 | Invocation graph | `checks/invocation_graph.py` | A skill hands off to a model-disabled skill, tells users to run a hidden skill, or an invocation-graph allowlist entry is stale or malformed. |
@@ -33,7 +34,7 @@ in [`../lib/skill_frontmatter.py`](../lib/skill_frontmatter.py).
 | Import boundaries | `checks/import_boundaries.py` | A skill's Python, Bash, or Node script loads code from another skill or from outside the shared library. |
 | Function docs | `checks/function_docs.py` | A production Python function of 60 lines or more has no docstring. |
 | File sizes | `checks/file_sizes.py`, called from `checks/mechanical.py` | A source or test file passes its size limit, or a `file_line_budgets` entry in the registry is malformed or stale. |
-| README synchronization | `readme.py`, `readme_summaries.py`, `checks/readme_sync.py` | Skill, agent, or hook reference rows drift from their source metadata or registry summaries, or generated component-reference output is wrong. |
+| README synchronization | `readme.py`, `readme_summaries.py`, `checks/readme_sync.py` | Skill, agent, or hook reference rows drift from their source metadata, a skill or agent has no `trackbed-summary` or one that is too long, or generated component-reference output is wrong. |
 | README prose | `checks/readme_prose.py` | The long-paragraph burndown misses or misreports a README paragraph or list item. |
 | Compact component catalog | `catalog.py`, `checks/component_catalog.py` | The generated JSON component index drifts, omits a component, or emits a path that does not exist. |
 

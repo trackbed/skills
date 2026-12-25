@@ -1,6 +1,7 @@
 ---
 name: verify:run
 description: "Run tests, lint, formatting, builds, and type checks configured by the project; --fast picks the iteration tier. Use when asked, before claiming completion, or when a workflow delegates."
+trackbed-summary: "Run the project's tests, linting, formatting, builds, and type checks for affected code; `--fast` runs the quick tier."
 argument-hint: "[--fast | --full] [--force] [--base <branch> [--base-commit <oid>]]"
 disable-model-invocation: false
 user-invocable: true

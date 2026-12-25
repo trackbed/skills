@@ -1,6 +1,7 @@
 ---
 name: pr:shape-up
 description: "Get the current branch's open PR ready to merge in one run, doing only what it needs: rebase when it is behind its target, fix failing CI and watch until checks are green, and fix and answer comments from AI reviewers such as CodeRabbit or Copilot, waiting for their review. Not for human review comments, opening a PR, or reviewing code."
+trackbed-summary: "Get an open PR ready to merge: rebase when behind its target, fix CI until checks are green, and fix and answer AI reviewer comments. Does only what is needed."
 disable-model-invocation: true
 user-invocable: true
 permissions:

@@ -65,6 +65,14 @@ Placeholder text shown in the `/` menu. Only include when the skill accepts argu
   - `"<hook-name|status> [enable|disable]"`
   - `"[spec-file-path(s) | 'siw'] [--model opus|sonnet|haiku]"`
 
+### `trackbed-summary`
+
+The one-line summary that the trackbed README and docs site show to people. The trackbed repository requires it for every shipped skill and agent; other plugins can omit it.
+
+- Maximum 160 characters. Say what the skill does, not when to route to it.
+- Quote it, for example `trackbed-summary: "Repair failing CI: diagnose, fix, and push."`. An unquoted colon followed by a space makes the frontmatter invalid YAML.
+- Neither Claude Code nor Codex uses it, so keep routing rules in `description`.
+
 ### `trackbed-platforms`
 
 Restrict skill to specific platforms. Omit to include on all platforms.

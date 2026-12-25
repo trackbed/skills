@@ -1,6 +1,7 @@
 ---
 name: skill:review
 description: "Audits a SKILL.md, skill directory or proposed skill for routing, scope, permissions, run cost, recovery and documentation. Not for creating or editing skills or reviewing application code."
+trackbed-summary: "Review a skill for focused scope, progressive disclosure, portability, safety, and documentation quality."
 argument-hint: "[skill-path | skill-name | proposed skill text]"
 disable-model-invocation: false
 user-invocable: true

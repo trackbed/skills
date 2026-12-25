@@ -1,6 +1,7 @@
 ---
 name: docs:track-rejected-enhancements
 description: "(experimental) Record, check, append, or reconsider rejected enhancement concepts in the project's `.out-of-scope/` directory. Use when the team rejects an enhancement and wants to remember why, or when checking whether a new request matches a prior rejection. Not for bug rejections (close as wontfix with a comment), not for deferrals (use issue priority/status instead), not for features that already exist, not for cross-repo aggregation."
+trackbed-summary: "(experimental) Record rejected enhancement ideas in `.out-of-scope/` and check new requests against them."
 argument-hint: "<record|check|append|reconsider> <concept>"
 disable-model-invocation: true
 user-invocable: true

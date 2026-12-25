@@ -17,6 +17,8 @@ else:
     from script_loader import load_script
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "coverage-gate.py"
+# The Bats check imports the linter package from the script's folder.
+sys.path.insert(0, str(SCRIPT.parent))
 gate = load_script("coverage_gate", SCRIPT)
 
 JS = "plugin/scripts/example.js"
@@ -24,6 +26,7 @@ PYTHON = "plugin/hooks/example.py"
 SHELL = "plugin/hooks/example.sh"
 SUITE = "plugin/tests/example.bats"
 LOW = "plugin/hooks/low.py"
+RUNS_SHELL = '@test "example" {\n  run "$BATS_TEST_DIRNAME/../hooks/example.sh"\n}\n'
 
 
 def lcov(path, lines=(8, 10), branches=(7, 10), functions=(8, 10)):
@@ -44,12 +47,12 @@ class CoverageGateTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.inventory_path = self.root / "inventory.json"
         self.data: dict[str, dict[str, Any]] = {
-            "javascript": {"contract_only": {}},
-            "python": {"contract_only": {}},
-            "shell": {"contract_only": {SHELL: [SUITE]}},
+            "javascript": {"contract_only": []},
+            "python": {"contract_only": []},
         }
-        for path in (JS, PYTHON, SHELL, SUITE):
-            self.write(path, '@test "example" {\n  true\n}\n' if path == SUITE else "")
+        for path in (JS, PYTHON, SHELL):
+            self.write(path, "")
+        self.write(SUITE, RUNS_SHELL)
 
     def write(self, path, content):
         filename = self.root / path
@@ -57,8 +60,7 @@ class CoverageGateTests(unittest.TestCase):
         filename.write_text(content, encoding="utf-8")
 
     def load(self):
-        self.inventory_path.write_text(json.dumps(self.data), encoding="utf-8")
-        return gate.load_inventory(self.inventory_path, self.root, "plugin", 35)
+        return gate.load_inventory(self.data, self.root, "plugin", 35)
 
     def check(self, checker, args, expected=True, messages=(), absent=()):
         output = io.StringIO()
@@ -88,7 +90,10 @@ class CoverageGateTests(unittest.TestCase):
         )
 
     def bats(self, expected=True, *messages):
-        return self.check(gate.check_bats_contracts, (self.root, "plugin", self.load()), expected, messages)
+        path_suites = gate.load_path_suites(self.data)
+        return self.check(
+            gate.check_bats_contracts, (self.root, "plugin", self.load(), path_suites), expected, messages
+        )
 
     def python_inventory(self, expected=True, *messages):
         return self.check(
@@ -119,11 +124,11 @@ class CoverageGateTests(unittest.TestCase):
         )
 
     def test_lcov_inventory_membership(self):
-        self.node("", False, f"map them in javascript.contract_only (1): {JS}")
+        self.node("", False, f"list them in javascript.contract_only (1): {JS}")
         contract = "plugin/scripts/contract.js"
         extra = lcov(contract, (0, 100), (0, 100), (0, 100))
         self.node(lcov(JS) + extra, False, f"Node coverage report has unregistered production files (1): {contract}")
-        self.data["javascript"]["contract_only"][contract] = [SUITE]
+        self.data["javascript"]["contract_only"].append(contract)
         self.node(lcov(JS) + extra, True, "lines 80.00% (8/10)")
         self.data["javascript"]["excluded"] = {"plugin/scripts/vendor.js": "vendored"}
         self.node(
@@ -181,14 +186,14 @@ class CoverageGateTests(unittest.TestCase):
         self.python("no production rows\n", False, "Python production coverage summary not found")
         self.write(LOW, "")
         self.python(trace(PYTHON, 100, 1) + trace(LOW, 30, 99), False, "aggregate: 30.70% (100 executable lines)")
-        self.python(trace(PYTHON), False, f"map them in python.contract_only (1): {LOW}")
+        self.python(trace(PYTHON), False, f"list them in python.contract_only (1): {LOW}")
 
     def test_trace_inventory_membership_and_ignored_rows(self):
         report = trace(PYTHON)
         contract = "plugin/hooks/contract.py"
         extra = trace(contract, 100)
         self.python(report + extra, False, f"Python coverage report has unregistered production files (1): {contract}")
-        self.data["python"]["contract_only"][contract] = [SUITE]
+        self.data["python"]["contract_only"].append(contract)
         report += extra + trace("plugin/hooks/__init__.py", 100) + trace("plugin/hooks/test_helper.py", 100)
         report += trace("plugin/tests/python/helper.py", 100) + trace("/opt/python/lib/argparse.py", 100)
         output = self.python(report, True, "Python production aggregate: 35.00%")
@@ -227,10 +232,10 @@ class CoverageGateTests(unittest.TestCase):
         cases: tuple[tuple[str, str, object, str], ...] = (
             ("javascript", "excluded", {JS: "unmeasured"}, "found no measured javascript sources"),
             ("javascript", "excluded", {JS: ""}, "invalid javascript exclusions"),
-            ("python", "contract_only", {PYTHON: [SUITE]}, "found no measured python sources"),
-            ("python", "contract_only", {"": [SUITE]}, "invalid python contract mappings"),
-            ("shell", "contract_only", {SHELL: []}, "invalid shell contract mappings"),
-            ("shell", "contract_only", {SHELL: [""]}, "invalid shell contract mappings"),
+            ("python", "contract_only", [PYTHON], "found no measured python sources"),
+            ("python", "contract_only", ["plugin/*"], "found no measured python sources"),
+            ("python", "contract_only", [""], "invalid python contract sources"),
+            ("python", "contract_only", {PYTHON: [SUITE]}, "invalid python contract sources"),
         )
         for language, field, invalid, message in cases:
             with self.subTest(language=language, field=field, invalid=invalid):
@@ -240,16 +245,22 @@ class CoverageGateTests(unittest.TestCase):
                     self.load()
         vendor = "plugin/scripts/vendor.js"
         self.data = copy.deepcopy(original)
-        self.data["javascript"] = {"contract_only": {vendor: [SUITE]}, "excluded": {vendor: "vendored"}}
+        self.data["javascript"] = {"contract_only": [vendor], "excluded": {vendor: "vendored"}}
         with self.assertRaisesRegex(ValueError, "duplicate javascript production sources"):
             self.load()
-        self.inventory_path.write_text("{", encoding="utf-8")
-        with self.assertRaises(ValueError):
-            gate.load_inventory(self.inventory_path, self.root, "plugin", 35)
+        path_suites: tuple[object, ...] = ([], {SHELL: []}, {SHELL: [""]}, {"": [SUITE]})
+        for entries in path_suites:
+            with self.subTest(path_suites=entries), self.assertRaisesRegex(ValueError, "invalid path_suites mappings"):
+                gate.load_path_suites({"path_suites": entries})
 
     def test_invalid_inventory_fails_with_python_optimization(self):
-        self.data["python"] = {"contract_only": {PYTHON: [SUITE]}}
-        self.inventory_path.write_text(json.dumps(self.data), encoding="utf-8")
+        self.data["python"] = {"contract_only": [PYTHON]}
+        for text in (json.dumps(self.data), "[]", "{"):
+            with self.subTest(inventory=text):
+                self.assert_malformed(text)
+
+    def assert_malformed(self, text):
+        self.inventory_path.write_text(text, encoding="utf-8")
         result = subprocess.run(
             [
                 sys.executable,
@@ -281,7 +292,7 @@ class CoverageGateTests(unittest.TestCase):
             self.write(path, "")
         self.python_inventory(True, "Python static inventory: 3 production files registered.")
         self.assertEqual(self.load()["python"].measured, sorted([PYTHON, *paths]))
-        self.data["python"]["contract_only"] = {paths[0]: [SUITE]}
+        self.data["python"]["contract_only"] = [paths[0]]
         self.assertEqual(self.load()["python"].measured, sorted([PYTHON, paths[1]]))
         self.python_inventory(True, "Python static inventory: 3 production files registered.")
         (self.root / paths[0]).unlink()
@@ -293,31 +304,63 @@ class CoverageGateTests(unittest.TestCase):
             "Shell source-to-contract inventory proxy: 1 production file mapped",
             "Bats contract inventory: 1 files, 1 tests",
         )
-        self.write("plugin/scripts/unmapped.sh", "")
-        self.bats(False, "Shell production files missing inventory entries (1): plugin/scripts/unmapped.sh")
+        for path in (SHELL, JS, PYTHON):
+            self.write(path.replace("example", "unmapped"), "")
+        self.data["javascript"]["contract_only"] = ["plugin/scripts/unmapped.js"]
+        self.data["python"]["contract_only"] = ["plugin/hooks/unmapped.py"]
+        self.bats(
+            False,
+            "Scripts that no Bats suite runs",
+            "(3): plugin/hooks/unmapped.py, plugin/hooks/unmapped.sh, plugin/scripts/unmapped.js",
+        )
+
+    def test_a_suite_that_only_mentions_a_script_does_not_cover_it(self):
+        self.write(SUITE, '@test "example" {\n  grep -q x "$BATS_TEST_DIRNAME/../hooks/example.sh"\n}\n')
+        self.bats(False, f"(1): {SHELL}")
+
+    def test_path_suites_record_what_the_scan_misses(self):
+        self.write("plugin/evals/demo/case/scaffold.sh", "")
+        self.data["path_suites"] = {"plugin/evals/*/scaffold.sh": [SUITE]}
+        self.bats(True, "2 production files mapped")
+        self.write("plugin/config/models/registry.yaml", "")
+        self.data["path_suites"]["plugin/config/*.yaml"] = [SUITE]
+        self.bats(True, "2 production files mapped")
+        self.data["path_suites"] = {
+            "plugin/config/*.json": [SUITE],
+            "plugin/evals/*/gone.sh": [SUITE],
+            "plugin/evals/demo/case/scaffold.sh": ["plugin/tests/gone.bats"],
+            SHELL: [SUITE],
+        }
+        self.bats(
+            False,
+            "path_suites entries name missing files (3): "
+            "plugin/config/*.json, plugin/evals/*/gone.sh, plugin/tests/gone.bats",
+            f"path_suites entries repeat a suite the scan finds; remove them (1): {SHELL} -> {SUITE}",
+        )
 
     def test_javascript_contract_and_excluded_entries_must_name_existing_files(self):
-        missing = "plugin/scripts/missing.js"
-        for field, value in (("contract_only", [SUITE]), ("excluded", "vendored")):
-            with self.subTest(field=field):
-                self.data["javascript"] = {"contract_only": {}, field: {missing: value}}
-                self.bats(False, f"JavaScript inventory entries missing production files (1): {missing}")
+        for missing in ("plugin/scripts/missing.js", "plugin/scripts/missing/*"):
+            for field, value in (("contract_only", [missing]), ("excluded", {missing: "vendored"})):
+                with self.subTest(field=field, missing=missing):
+                    self.data["javascript"] = {"contract_only": [], field: value}
+                    self.bats(False, f"JavaScript inventory entries missing production files (1): {missing}")
 
     def test_es_modules_count_as_javascript(self):
         module = "plugin/skills/demo/scripts/reporter.mjs"
         self.write(module, "")
         self.assertEqual(self.load()["javascript"].measured, [JS, module])
 
-    def test_bats_contract_requires_discovered_suite_with_tests(self):
-        self.write(SUITE, "# no tests\n")
-        self.bats(False, f"Production contract has no Bats tests: {SUITE}")
+    def test_a_covering_suite_needs_tests_and_the_runner_must_find_it(self):
+        self.write(SUITE, RUNS_SHELL.replace("@test", "# test"))
+        self.bats(False, f"(1): {SHELL}")
+        self.write(SUITE, '@test "example" {\n  true\n}\n')
         for undiscovered in ("plugin/tests/nested/example.bats", "plugin/tests/.hidden.bats"):
             with self.subTest(suite=undiscovered):
-                self.write(undiscovered, '@test "example" {\n  true\n}\n')
-                self.data["shell"]["contract_only"][SHELL] = [undiscovered]
-                self.bats(False, f"Production contract is not discovered by tests/run-tests.sh: {undiscovered}")
-        self.data["shell"]["contract_only"][SHELL] = ["plugin/tests/missing.bats"]
-        self.bats(False, "Production contract file not found: plugin/tests/missing.bats")
+                self.write(undiscovered, RUNS_SHELL)
+                self.bats(False, f"(1): {SHELL}")
+                self.data["path_suites"] = {SHELL: [undiscovered]}
+                self.bats(False, f"(1): {SHELL}")
+                del self.data["path_suites"]
 
     def test_path_diagnostics_show_at_most_ten_entries(self):
         paths = [f"path{index}" for index in range(13)]

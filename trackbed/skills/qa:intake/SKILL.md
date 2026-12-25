@@ -1,6 +1,7 @@
 ---
 name: qa:intake
 description: Conversational QA intake session - user describes bugs they encountered, the agent lightly clarifies, explores the codebase in the background for domain language, and files durable Linear or SIW tickets one issue at a time. Use when the user has multiple bugs from a manual QA pass and wants to log them rapidly without per-issue deep interviews. Not for live-app browser testing (use trackbed:qa), not for tracing the root cause of a single bug or applying a fix (use trackbed:debug:investigate), not for one well-refined ticket with a 5-round interview (use trackbed:linear:issue-define).
+trackbed-summary: "Log several bugs from a manual QA pass as Linear or SIW tickets through a light, quick conversation."
 argument-hint: "[optional starting context]"
 disable-model-invocation: true
 user-invocable: true

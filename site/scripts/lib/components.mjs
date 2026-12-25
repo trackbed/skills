@@ -2,12 +2,7 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { parse as parseYaml } from "yaml";
-import {
-  CATALOG_PATH,
-  FRONTMATTER_MANIFEST_PATH,
-  REGISTRY_PATH,
-} from "./config.mjs";
+import { CATALOG_PATH, FRONTMATTER_MANIFEST_PATH } from "./config.mjs";
 
 /**
  * @typedef {object} Component
@@ -38,10 +33,9 @@ import {
  * @typedef {{skills: (CatalogEntry & {invocation: Invocation})[], agents: CatalogEntry[]}} Catalog
  */
 
-/** @typedef {{summaries: Record<string, string>}} SummaryRegistry */
-
 /** @typedef {{
  *   description: string,
+ *   "trackbed-summary"?: string,
  *   "argument-hint"?: string,
  *   "trackbed-platforms"?: string[],
  *   disallowedTools?: string | string[],
@@ -72,13 +66,15 @@ function readMarkdownTree(directory) {
 }
 
 /**
- * @param {Record<string, string>} summaries
- * @param {string} name
+ * @param {ComponentFrontmatter} frontmatter
+ * @param {string} repoPath
  */
-function requireSummary(summaries, name) {
-  const summary = summaries[name];
+function requireSummary(frontmatter, repoPath) {
+  const summary = frontmatter["trackbed-summary"];
   if (typeof summary !== "string" || summary === "") {
-    throw new Error(`${REGISTRY_PATH} has no README summary for ${name}`);
+    throw new Error(
+      `${FRONTMATTER_MANIFEST_PATH} has no trackbed-summary for ${repoPath}`,
+    );
   }
   return summary;
 }
@@ -90,8 +86,8 @@ function shortName(name) {
 
 /**
  * Load every shipped skill and agent. The component catalog says which
- * components exist, the manifest supplies their frontmatter, and
- * the README summaries come from the registry the README rows are synced from.
+ * components exist, and the manifest supplies their frontmatter, including the
+ * summaries that the README rows show.
  *
  * @param {string} repoRoot
  * @returns {{skills: Skill[], agents: Agent[]}}
@@ -104,8 +100,6 @@ export function loadComponents(repoRoot) {
   const catalog = JSON.parse(read(CATALOG_PATH));
   /** @type {{components: Record<string, {frontmatter: ComponentFrontmatter} | undefined>}} */
   const { components } = JSON.parse(read(FRONTMATTER_MANIFEST_PATH));
-  /** @type {{readme_skill_sync: SummaryRegistry, readme_agent_sync: SummaryRegistry}} */
-  const registry = parseYaml(read(REGISTRY_PATH));
 
   /** @param {string} repoPath */
   const frontmatterFor = (repoPath) => {
@@ -143,7 +137,7 @@ export function loadComponents(repoRoot) {
       userInvocable:
         entry.invocation === "User" || entry.invocation === "User, Auto",
       hosts: data["trackbed-platforms"] ?? ALL_HOSTS,
-      summary: requireSummary(registry.readme_skill_sync.summaries, entry.name),
+      summary: requireSummary(data, entry.path),
       mentions: findComponentNames(
         readMarkdownTree(path.join(repoRoot, path.dirname(entry.path))),
       ),
@@ -167,7 +161,7 @@ export function loadComponents(repoRoot) {
       description: data.description,
       model: data.model ?? null,
       readOnly: WRITE_TOOLS.every((tool) => disallowed.has(tool)),
-      summary: requireSummary(registry.readme_agent_sync.summaries, entry.name),
+      summary: requireSummary(data, entry.path),
     };
   });
 

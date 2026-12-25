@@ -1,6 +1,7 @@
 ---
 name: git:recreate-commits
 description: "Rewrite unpublished history into narrative commits behind a backup ref. Use when asked or when trackbed:pr:create delegates its guarded rewrite. Not for merged or shared branches."
+trackbed-summary: "Rewrite unpublished branch history into narrative commits behind a backup ref, unattended unless `--manual`. Not for merged or shared branches."
 argument-hint: "[--manual] [--coarse|--granular] [--base <branch>] [--base-commit <oid>] [--backup-ref <branch>] [--after <commit>] [--force-backup] [--require-unstacked] [--no-push] [--authorize-history-rewrite]"
 disable-model-invocation: false
 user-invocable: true

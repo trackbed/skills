@@ -23,9 +23,14 @@ coverage_gate = load_script("coverage_gate", SCRIPT_PATH.with_name("coverage-gat
 
 SKILL = "plugin/skills/pr:create/SKILL.md"
 INVENTORY: dict[str, Any] = {
-    "javascript": {"contract_only": {"plugin/scripts/check.js": ["plugin/tests/check.bats"]}},
-    "python": {"contract_only": {"plugin/scripts/risk-signals.py": ["plugin/tests/risk.bats"]}},
-    "shell": {"contract_only": {"plugin/scripts/resolve-base.sh": ["plugin/tests/resolve-base.bats"]}},
+    "javascript": {"contract_only": ["plugin/scripts/check.js"]},
+    "python": {"contract_only": ["plugin/scripts/risk-signals.py"]},
+}
+# Script coverage is derived from the scripts each Bats suite runs.
+SCRIPT_SUITES = {
+    "plugin/tests/check.bats": "check.js",
+    "plugin/tests/risk.bats": "risk-signals.py",
+    "plugin/tests/resolve-base.bats": "resolve-base.sh",
 }
 # Skill coverage is derived from the files each suite reads.
 SKILL_SUITES = {
@@ -34,9 +39,6 @@ SKILL_SUITES = {
     "plugin/tests/other-guidance.bats": 'cat "$PLUGIN_ROOT/skills/other/SKILL.md"\n',
 }
 SUITES = [
-    "plugin/tests/check.bats",
-    "plugin/tests/risk.bats",
-    "plugin/tests/resolve-base.bats",
     "plugin/tests/python/test_risk_signals.py",
     "plugin/tests/node/check.test.js",
     "plugin/tests/node/frontmatter.test.js",
@@ -58,6 +60,9 @@ class Fixture(unittest.TestCase):
         self.write("plugin/config/coverage-production-sources.json", json.dumps(INVENTORY))
         for suite in SUITES:
             self.write(suite, "")
+        for suite, script in SCRIPT_SUITES.items():
+            self.write(f"plugin/scripts/{script}", "")
+            self.write(suite, f'run "$BATS_TEST_DIRNAME/../scripts/{script}"\n')
         for suite, text in SKILL_SUITES.items():
             self.write(suite, text)
         for skill in (SKILL, "plugin/skills/other/SKILL.md"):
@@ -150,10 +155,10 @@ class SelectSuitesTests(Fixture):
         self.assertEqual(
             suites,
             {
-                "plugin/tests/check.bats": ["plugin/scripts/check.js (contract_only)"],
+                "plugin/tests/check.bats": ["plugin/scripts/check.js (runs the script)"],
                 "plugin/tests/node/check.test.js": ["plugin/scripts/check.js (name match)"],
                 "plugin/tests/python/test_risk_signals.py": ["plugin/scripts/risk-signals.py (name match)"],
-                "plugin/tests/risk.bats": ["plugin/scripts/risk-signals.py (contract_only)"],
+                "plugin/tests/risk.bats": ["plugin/scripts/risk-signals.py (runs the script)"],
             },
         )
         self.assertEqual(unmapped, [])
@@ -170,13 +175,14 @@ class SelectSuitesTests(Fixture):
     def test_measured_patterns_ignore_unmeasured_files_and_group_multiple_matches(self) -> None:
         paths = ["plugin/scripts/a.js", "plugin/scripts/b.js"]
         suite = "plugin/tests/node/check.test.js"
-        contract, excluded, marker = "plugin/scripts/c.js", "plugin/scripts/d.js", "plugin/scripts/__init__.py"
+        contract, excluded, marker = "plugin/scripts/c/x.js", "plugin/scripts/d.js", "plugin/scripts/__init__.py"
         inventory = {
             **INVENTORY,
             "javascript": {
-                "contract_only": {contract: ["plugin/tests/check.bats"]},
+                "contract_only": ["plugin/scripts/c/*"],
                 "excluded": {excluded: "vendored"},
             },
+            "path_suites": {"plugin/scripts/c/*": ["plugin/tests/check.bats"]},
             "measured_suites": {suite: ["plugin/scripts/*.js", "plugin/scripts/*.py", paths[0]]},
         }
         suites, unmapped = changed_tests.select_suites(
@@ -185,7 +191,7 @@ class SelectSuitesTests(Fixture):
         self.assertEqual(
             suites,
             {
-                "plugin/tests/check.bats": [f"{contract} (contract_only)"],
+                "plugin/tests/check.bats": [f"{contract} (path entry)"],
                 suite: [f"{path} (measured source)" for path in paths],
             },
         )
@@ -243,6 +249,13 @@ class SelectSuitesTests(Fixture):
         self.write("plugin/scripts/module.py")
         self.write("plugin/scripts/risk-signals.py", "import module\n")
         self.assertEqual(self.select("plugin/scripts/module.py"), ({}, ["plugin/scripts/module.py"]))
+
+    def test_a_shell_module_selects_the_suites_that_reach_it_through_a_script(self) -> None:
+        module = "plugin/scripts/base/rules.sh"
+        self.write("plugin/scripts/resolve-base.sh", '# shellcheck source=base/rules.sh\n. "$modules/rules.sh"\n')
+        self.write(module, "")
+        suites, _ = self.select(module)
+        self.assertEqual(suites, {"plugin/tests/resolve-base.bats": [f"{module} (runs the script)"]})
 
     def test_a_unit_suite_covers_what_it_loads_directly_or_through_a_test_helper(self) -> None:
         source, helper = "plugin/scripts/module.py", "plugin/tests/python/fixtures.py"
@@ -513,7 +526,7 @@ class SuitesForTests(MainFixture):
             with self.subTest(spelling=spelling):
                 status, out, err = self.main("--suites-for", spelling)
                 self.assertEqual((status, err), (0, ""))
-                self.assertIn(f"  tests/risk.bats\n    <- {source} (contract_only)\n", out)
+                self.assertIn(f"  tests/risk.bats\n    <- {source} (runs the script)\n", out)
                 self.assertIn("  tests/python/test_risk_signals.py\n", out)
         self.assertEqual(self.commands, [])
 
@@ -546,7 +559,8 @@ class RepositoryInventoryTests(unittest.TestCase):
         inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
         for path, suites in inventory["path_suites"].items():
             with self.subTest(path=path):
-                self.assertTrue((root.parent / path).is_file())
+                # The coverage gate checks that a pattern matches a file.
+                self.assertTrue("*" in path or (root.parent / path).is_file())
                 for suite in suites:
                     self.assertTrue(changed_tests.runner_for(suite, root.name), suite)
                     self.assertTrue((root.parent / suite).is_file(), suite)
@@ -567,7 +581,7 @@ class RepositoryInventoryTests(unittest.TestCase):
         root = SCRIPT_PATH.parents[1]
         inventory = json.loads((root / changed_tests.INVENTORY).read_text(encoding="utf-8"))
         # The threshold only bounds measured_floors, which this test does not read.
-        coverage = coverage_gate.load_inventory(root / changed_tests.INVENTORY, root.parent, root.name, 100)
+        coverage = coverage_gate.load_inventory(inventory, root.parent, root.name, 100)
         sources = coverage["python"].measured + coverage["javascript"].measured
         _, unmapped = changed_tests.select_suites(sources, inventory, root.parent, root.name)
         self.assertEqual(unmapped, [])

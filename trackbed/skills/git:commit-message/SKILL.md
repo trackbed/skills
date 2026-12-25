@@ -1,6 +1,7 @@
 ---
 name: git:commit-message
 description: Create commit messages for branch commits. Use when committing code changes, writing commit messages, or drafting a message for a pasted diff or change summary. Follows the repository's commit-subject convention (plain English when none is found), with a pre-commit checklist, a names-only secret scan, a stray-file check, and AI-attribution rules. Not for PR titles or merge commits.
+trackbed-summary: "Write commit messages that follow the repository's commit convention, with names-only secret and stray-file checks and AI-attribution rules."
 user-invocable: false
 disable-model-invocation: false
 ---

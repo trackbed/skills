@@ -1,6 +1,7 @@
 ---
 name: code:refactor-opportunities
 description: "Scan a codebase, PR, path or feature for refactoring candidates and implicit state machines. Flags themes whose fix edits over 500 lines as automation candidates. Use --for to prioritize tech debt before a planned change. User-only --ranked ranks weaknesses in CODEBASE_WEAKNESS_REPORT.md. Not for a general PR review."
+trackbed-summary: "Find refactoring candidates, tech debt, and implicit state machines in a repo, PR, path, or feature, or before a change (`--for`); `--ranked` ranks weaknesses."
 disable-model-invocation: false
 user-invocable: true
 argument-hint: "[--subagent-model <model>] [full | pr | path <file-or-folder> | feature <name>] [--for <spec-file | description>] [--ranked [--solo] [--output <path>] [--max-findings N] [--base <ref>]] [--visual]"

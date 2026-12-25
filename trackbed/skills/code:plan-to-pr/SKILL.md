@@ -1,6 +1,7 @@
 ---
 name: code:plan-to-pr
 description: Implements one self-contained `PR_PLAN_*.md` from an indexed breakdown set or `.context/attachments/` on a deterministic unpublished branch. Detached `W##L` plans prove prerequisites from embedded evidence. `--continue` resumes validated dirty work only from an archived `IN_PROGRESS` plan. Enforces drift, scope, and publication checks, delegates review and verification, and can ship the PR. Not for inline plans, Linear/SIW issues, split worktrees, stacked or existing PRs, or batches.
+trackbed-summary: "Implement one self-contained `PR_PLAN_*.md` on a fresh branch, then review, verify, and optionally ship it as a PR."
 argument-hint: "<attached plan | PR_PLAN_W##L_*.md> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced|full>] [--ship]"
 disable-model-invocation: true
 user-invocable: true

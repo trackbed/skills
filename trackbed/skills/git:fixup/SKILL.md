@@ -1,6 +1,7 @@
 ---
 name: git:fixup
 description: Intelligently fixup unstaged changes into existing commits on the current branch. Maps each changed file to its most recent commit, validates (build/test/lint), creates fixup commits, and autosquashes.
+trackbed-summary: "Fold unstaged changes into the commits they belong to on the current branch, validate, and autosquash."
 argument-hint: "[--skip-tests|--skip-build|--skip-lint|--skip-all] [--no-confirm] [--base=<branch>] [instructions]"
 disable-model-invocation: true
 user-invocable: true

@@ -1,6 +1,7 @@
 ---
 name: performance-oracle
 description: "Use this agent to review code for performance and scalability risks, including algorithmic complexity, query efficiency, memory use, caching, contention, and bottlenecks. Use it after implementing data-heavy features or when investigating slow paths; not for general code quality review."
+trackbed-summary: "Reviews code for performance and scalability risks: complexity, queries, memory, caching, and contention."
 model: inherit
 color: orange
 tools: Read, Grep, Glob, Bash

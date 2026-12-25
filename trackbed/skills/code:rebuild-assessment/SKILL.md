@@ -1,6 +1,7 @@
 ---
 name: code:rebuild-assessment
 description: "Assesses whether a product would be built the same way starting today. Separates product requirements from historical implementation decisions, researches each decision against dated web sources, and writes REBUILD_ASSESSMENT.md: a keep, simplify, remove, or redesign verdict per decision and a keep, refactor, or rebuild recommendation. Use for rewrite-or-refactor questions. Not for ranked defects (trackbed:code:refactor-opportunities --ranked) or version upgrades (trackbed:code:migrate)."
+trackbed-summary: "Ask whether the product would be built the same way today: research each implementation decision on the web and get a keep, refactor, or rebuild verdict."
 argument-hint: "[focus, e.g. 'billing', services/api, or omit for the whole product] [--output <path>]"
 disable-model-invocation: true
 user-invocable: true

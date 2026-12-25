@@ -10,21 +10,22 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 
 @dataclass
 class Sources:
     measured: list[str]
-    contracts: dict[str, list[str]]
+    contracts: set[str]
     excluded: dict[str, str]
     floors: dict[str, float]
 
     @property
     def registered(self) -> set[str]:
-        return set(self.measured) | self.contracts.keys() | self.excluded.keys()
+        return set(self.measured) | self.contracts | self.excluded.keys()
 
 
 def nonempty_string(value: object) -> bool:
@@ -32,44 +33,49 @@ def nonempty_string(value: object) -> bool:
 
 
 def string_list(value: object) -> bool:
-    return isinstance(value, list) and bool(value) and all(map(nonempty_string, value))
+    return isinstance(value, list) and all(map(nonempty_string, value))
 
 
-def load_inventory(path: Path, root: Path, plugin: str, stale_threshold: float) -> dict[str, Sources]:
-    """Read the inventory and count every discovered source it does not list as measured."""
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("expected an inventory object")
+def load_path_suites(data: Mapping[str, object]) -> dict[str, list[str]]:
+    """Read the suites that the inventory records for paths and path patterns."""
+    entries = data.get("path_suites", {})
+    if not isinstance(entries, dict) or not all(
+        nonempty_string(pattern) and suites and string_list(suites) for pattern, suites in entries.items()
+    ):
+        raise ValueError("invalid path_suites mappings")
+    return entries
 
+
+def load_inventory(data: Mapping[str, object], root: Path, plugin: str, stale_threshold: float) -> dict[str, Sources]:
+    """Read the language sections and count every discovered source they do not list as measured."""
     inventory = {}
-    for name, extension in (("javascript", "js"), ("python", "py"), ("shell", None)):
+    for name, extension in (("javascript", "js"), ("python", "py")):
         language = data.get(name)
         if not isinstance(language, dict):
             raise ValueError(f"expected a {name} inventory object")
-        contracts = language.get("contract_only")
+        patterns = language.get("contract_only")
         excluded = language.get("excluded", {}) if name == "javascript" else {}
         floors = language.get("measured_floors", {}) if name == "python" else {}
         if excluded is None or excluded is False:
             # The previous inventory check treated null and false as absent.
             excluded = {}
 
-        if not isinstance(contracts, dict) or not all(
-            nonempty_string(source) and string_list(suites) for source, suites in contracts.items()
-        ):
-            raise ValueError(f"invalid {name} contract mappings")
+        if not isinstance(patterns, list) or not string_list(patterns):
+            raise ValueError(f"invalid {name} contract sources")
         if not isinstance(excluded, dict) or not all(
             nonempty_string(source) and nonempty_string(reason) for source, reason in excluded.items()
         ):
             raise ValueError(f"invalid {name} exclusions")
-        if contracts.keys() & excluded.keys():
+        discovered = discover_sources(root, plugin, extension)
+        contracts: set[str] = set()
+        for pattern in patterns:
+            # A pattern that matches nothing stays in the set, so the inventory check reports it as stale.
+            contracts |= {source for source in discovered if fnmatchcase(source, pattern)} or {pattern}
+        if contracts & excluded.keys():
             raise ValueError(f"duplicate {name} production sources")
-
-        measured = []
-        # Shell has no native coverage report, so each shell source needs a contract entry instead.
-        if extension is not None:
-            measured = sorted(discover_sources(root, plugin, extension) - contracts.keys() - excluded.keys())
-            if not measured:
-                raise ValueError(f"found no measured {name} sources")
+        measured = sorted(discovered - contracts - excluded.keys())
+        if not measured:
+            raise ValueError(f"found no measured {name} sources")
         if not isinstance(floors, dict) or not all(
             source in measured and type(floor) in (float, int) and 0 <= floor < stale_threshold
             for source, floor in floors.items()
@@ -167,52 +173,84 @@ def check_python_inventory(root: Path, plugin: str, sources: Sources, list_paths
     return True
 
 
-def check_bats_contracts(root: Path, plugin: str, inventory: dict[str, Sources]) -> bool:
-    if not check_python_inventory(root, plugin, inventory["python"], list_paths=False):
-        return False
-    valid = True
-    for language, label, extension in (("javascript", "JavaScript", "js"), ("shell", "Shell", "sh")):
-        if not compare_sources(
-            label, discover_sources(root, plugin, extension), inventory[language].registered, "inventory"
-        ):
-            valid = False
-
-    suites = {
+def bats_suites(root: Path, plugin: str) -> dict[str, int]:
+    """Count the tests in each suite that tests/run-tests.sh runs."""
+    return {
         path.relative_to(root).as_posix(): sum(
             line.startswith("@test ") for line in path.read_text(encoding="utf-8").splitlines()
         )
         for path in (root / plugin / "tests").glob("*.bats")
         if not path.name.startswith(".") and path.is_file()
     }
-    for sources in inventory.values():
-        for source, contracts in sources.contracts.items():
-            for contract in contracts:
-                if not (root / source).is_file():
-                    print(f"Production contract source not found: {source}", file=sys.stderr)
-                    valid = False
-                if not (root / contract).is_file():
-                    print(f"Production contract file not found: {contract}", file=sys.stderr)
-                elif contract not in suites:
-                    print(
-                        f"Production contract is not discovered by tests/run-tests.sh: {contract}",
-                        file=sys.stderr,
-                    )
-                elif not suites[contract]:
-                    print(f"Production contract has no Bats tests: {contract}", file=sys.stderr)
-                else:
-                    continue
-                valid = False
 
+
+def matching_files(root: Path, pattern: str) -> list[str]:
+    """List the files of any type that a path or pattern names."""
+    if (root / pattern).is_file():
+        return [pattern]
+    folder = root / re.split(r"[*?[]", pattern)[0].rpartition("/")[0]
+    paths = (path.relative_to(root).as_posix() for path in folder.rglob("*") if path.is_file())
+    return [path for path in paths if fnmatchcase(path, pattern)]
+
+
+def check_path_suites(root: Path, path_suites: dict[str, list[str]], running: dict[str, list[str]]) -> bool:
+    """Report recorded suites that are gone, match no file, or repeat what the scan of the suites finds."""
+    stale = []
+    redundant = []
+    for pattern, suites in path_suites.items():
+        matched = matching_files(root, pattern)
+        if not matched:
+            stale.append(pattern)
+        stale += [suite for suite in suites if not (root / suite).is_file()]
+        redundant += [
+            f"{pattern} -> {suite}"
+            for suite in suites
+            if matched and all(suite in running.get(path, ()) for path in matched)
+        ]
+    missing = report_paths("path_suites entries name missing files", stale)
+    repeated = report_paths("path_suites entries repeat a suite the scan finds; remove them", redundant)
+    return not (missing or repeated)
+
+
+def check_bats_contracts(
+    root: Path, plugin: str, inventory: dict[str, Sources], path_suites: dict[str, list[str]]
+) -> bool:
+    """Check that a Bats suite with tests covers each shell script and each source left out of native coverage."""
+    # The other commands run without the linter package.
+    from lint_skill_contracts.script_suites import script_suites
+
+    if not check_python_inventory(root, plugin, inventory["python"], list_paths=False):
+        return False
+    javascript = inventory["javascript"]
+    valid = compare_sources("JavaScript", discover_sources(root, plugin, "js"), javascript.registered, "inventory")
+    shell = discover_sources(root, plugin, "sh")
+    contracts = shell | javascript.contracts | inventory["python"].contracts
+    scan = script_suites(root, plugin)
+    # A measured source gets only the suites that run it directly, as in changed-tests.py.
+    running = {**scan.direct, **{path: suites for path, suites in scan.covering.items() if path in contracts}}
+    valid = check_path_suites(root, path_suites, running) and valid
+
+    suites = bats_suites(root, plugin)
+    uncovered = []
+    for source in sorted(contracts):
+        recorded = [suite for pattern in path_suites if fnmatchcase(source, pattern) for suite in path_suites[pattern]]
+        if not any(suites.get(suite) for suite in (*running.get(source, ()), *recorded)):
+            uncovered.append(source)
+    if report_paths(
+        "Scripts that no Bats suite runs; add a test that runs them, or record a suite the scan misses in path_suites",
+        uncovered,
+    ):
+        valid = False
     if not valid:
         return False
+
     test_count = sum(suites.values())
     if not test_count:
         print("Bats contract inventory is empty", file=sys.stderr)
         return False
-    shell_count = len(inventory["shell"].contracts)
-    noun = "file" if shell_count == 1 else "files"
+    noun = "file" if len(shell) == 1 else "files"
     print(
-        f"Shell source-to-contract inventory proxy: {shell_count} production {noun} mapped to "
+        f"Shell source-to-contract inventory proxy: {len(shell)} production {noun} mapped to "
         "Bats contracts (not measured execution coverage)."
     )
     print(
@@ -236,7 +274,7 @@ def check_node_lcov(
     Records under the tests directory are ignored.
     """
     measured = set(sources.measured)
-    registered = measured | sources.contracts.keys()
+    registered = measured | sources.contracts
     totals = dict.fromkeys(LCOV_KEYS, 0)
     seen: dict[str, None] = {}
     path = None
@@ -274,7 +312,7 @@ def check_node_lcov(
                     counters[key] = int(value)
 
     missing = report_paths(
-        "Node coverage missing measured files; add a unit test or map them in javascript.contract_only",
+        "Node coverage missing measured files; add a unit test or list them in javascript.contract_only",
         (p for p in sources.measured if p not in seen),
     )
     unexpected = report_paths(
@@ -345,7 +383,7 @@ def check_python_trace(
             weighted += int(count) * float(percentage)
 
     missing = report_paths(
-        "Python coverage missing measured files; add a unit test or map them in python.contract_only",
+        "Python coverage missing measured files; add a unit test or list them in python.contract_only",
         (p for p in sources.measured if p not in seen),
     )
     unexpected = report_paths(
@@ -438,14 +476,18 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        inventory = load_inventory(args.inventory, args.root, args.plugin, args.file_minimum + args.stale_margin)
+        data = json.loads(args.inventory.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("expected an inventory object")
+        path_suites = load_path_suites(data)
+        inventory = load_inventory(data, args.root, args.plugin, args.file_minimum + args.stale_margin)
     except (OSError, ValueError) as error:
         print(f"Production coverage inventory is malformed: {args.inventory}: {error}", file=sys.stderr)
         return 1
     if args.command == "inventory":
         return int(not check_python_inventory(args.root, args.plugin, inventory["python"], args.list))
     if args.command == "bats-contracts":
-        return int(not check_bats_contracts(args.root, args.plugin, inventory))
+        return int(not check_bats_contracts(args.root, args.plugin, inventory, path_suites))
 
     try:
         with tempfile.TemporaryDirectory() as tmpdir:

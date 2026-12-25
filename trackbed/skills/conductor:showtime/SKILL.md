@@ -1,6 +1,7 @@
 ---
 name: conductor:showtime
 description: "Move every Conductor workspace of the current repository one step toward a merged PR: place each on a stage, send its chat the PR-creation or shape-up command it needs, merge the PRs that pass the merge gate, archive merged workspaces, and sort the sidebar. Asks before merging and archiving; `--auto` does both unasked, answers decision requests with the recommended option, and holds risky PRs. Requires a local Conductor workspace. Not for starting new work or reviewing code."
+trackbed-summary: "In Conductor, move every workspace of a repository toward a merged PR: nudge idle chats, merge PRs that pass the gate, archive, and sort the sidebar."
 argument-hint: "[--auto] [--dry-run] [--idle-minutes <n>]"
 disable-model-invocation: true
 user-invocable: true

@@ -1,6 +1,7 @@
 ---
 name: code:audit-practice
 description: "Audits agentic coding practice against eighteen common mistakes, from effort level, skill length, and alignment to review balance, self-verification, babysitting, global steering files, codebase navigation, and strategic thinking. Gathers repository, agent-config, and recent-session evidence and replies inline with the fixes to make first. Read-only. Not for per-entry config audits (trackbed:code:audit-agent-config) or agent-readiness scores (trackbed:code:agent-readiness)."
+trackbed-summary: "Check how you work with coding agents against 18 common mistakes, from effort and alignment to review and steering, and get the fixes to make first."
 argument-hint: "[--recent N] [--no-sessions]"
 disable-model-invocation: true
 user-invocable: true

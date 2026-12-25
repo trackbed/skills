@@ -1,6 +1,7 @@
 ---
 name: pr:rebase
 description: "Rebase onto the PR target and force-push with a pinned lease; regenerates conflicted generated files and cascades gh-stack stacks. Use when asked or when trackbed:pr:fix-ci delegates with --force-push or --shape-up."
+trackbed-summary: "Rebase onto the PR's target branch and force-push with a lease, unattended by default; `--force-push` or `--manual` keeps the gates."
 argument-hint: "[--manual] [--force-push] [--shape-up] [--fix-ci] [--base <branch>] [--all-open]"
 disable-model-invocation: false
 user-invocable: true

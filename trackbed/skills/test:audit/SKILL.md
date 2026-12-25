@@ -1,6 +1,7 @@
 ---
 name: test:audit
 description: "Audits an existing test suite for low-value, brittle, obsolete, duplicated, provider-shape-coupled, or weak tests. Produces a read-only, evidence-backed REMOVE / REPAIR / CONSOLIDATE / INVESTIGATE report. Use to find poor-quality tests across a repository or path. Not for generating or ordinarily running tests, PR coverage review, or editing or pruning tests (use trackbed:test:refactor)."
+trackbed-summary: "Find low-value, brittle, obsolete, or duplicated tests and get a read-only report of what to remove, repair, or consolidate."
 argument-hint: "[full | path <file-or-folder> | changed [--base <ref>]] [--max-findings N]"
 disable-model-invocation: false
 user-invocable: true

@@ -1,6 +1,7 @@
 ---
 name: docs:adr
 description: "Author Architecture Decision Records for significant, long-lived decisions, with lifecycle states (PROPOSED / ACCEPTED / SUPERSEDED / DEPRECATED). Finds the project's existing ADR log and matches its format and numbered or dated filenames; falls back to docs/decisions/ and a Nygard-style template otherwise. Use when adopting a new pattern, committing to a dependency, changing a public interface, changing the data model, or rejecting an alternative a future maintainer might reasonably re-propose. Initiative-local SIW decisions stay in the spec and LOG for transfer to Linear."
+trackbed-summary: "Write an Architecture Decision Record for a significant, long-lived decision, following the project's existing ADR format."
 argument-hint: "[decision title]"
 disable-model-invocation: false
 user-invocable: true

@@ -24,7 +24,7 @@ The outer loop is what the human owns: setting the constraints, accepting or rej
 
 The boundary the repository draws most consistently is publication. `closeout-loop.md:17` states it plainly: "Do not push changes unless the user explicitly asked for push, ship, or PR update." An agent may converge a review loop across several rounds of edits without ever crossing that line.
 
-The second outer-loop boundary is the truth of a completion claim. The Evidence Before Claims section in `skills/verify:run/SKILL.md:257` states: "A claim that work is done, fixed, or passing needs evidence that covers the current working tree." The agent runs the project's checks and gates its claim on their output, so the human's acceptance decision rests on evidence rather than on the agent's self-assessment.
+The second outer-loop boundary is the truth of a completion claim. The Evidence Before Claims section in `skills/verify:run/SKILL.md:258` states: "A claim that work is done, fixed, or passing needs evidence that covers the current working tree." The agent runs the project's checks and gates its claim on their output, so the human's acceptance decision rests on evidence rather than on the agent's self-assessment.
 
 Hooks provide a third boundary, outside the agent's instructions entirely. `hooks/hooks.json` registers three PreToolUse hooks on the `Bash` matcher. `confirm-review-responses.sh` gates staged files matching patterns in `hooks/confirm-review-artifacts.txt` (`docs/hooks.md:98`); `block-rm-rf.sh` sits at the same layer but blocks outright instead of asking; `guard-pr-create.sh` blocks a `--ship` run from opening its Pull Request without the description receipt that `trackbed:pr:create` records. All three are enforced by the harness, not by the agent's own compliance.
 
@@ -36,7 +36,7 @@ Frontmatter determines whether an agent may start a workflow. For skills with si
 
 Within a workflow, the `--auto` flags apply the same principle one skill at a time. None is a blanket "skip confirmations" switch; each carves out a specific set of decisions it may not make.
 
-`skills/code:migrate/SKILL.md:22` shows how this works. The `--auto` mode "execute[s] the full migration plan without pausing for review, skip[s] phase-by-phase checkpoints, and abort[s] on unresolved verification failures after the built-in retry budget is exhausted" — automated verification substitutes for the removed human checkpoints. It still aborts outright on a dirty working tree (`SKILL.md:62`) and on pre-existing migration artifacts it would have to overwrite (`SKILL.md:77`).
+`skills/code:migrate/SKILL.md:23` shows how this works. The `--auto` mode "execute[s] the full migration plan without pausing for review, skip[s] phase-by-phase checkpoints, and abort[s] on unresolved verification failures after the built-in retry budget is exhausted" — automated verification substitutes for the removed human checkpoints. It still aborts outright on a dirty working tree (`SKILL.md:63`) and on pre-existing migration artifacts it would have to overwrite (`SKILL.md:78`).
 
 Five shipping skills invert the flag: `trackbed:git:recreate-commits`, `trackbed:pr:create`, `trackbed:pr:fix-ci`, `trackbed:pr:generate-description`, and `trackbed:pr:rebase` run in auto mode when the user types or names them, and `--manual` restores their prompts. For `trackbed:pr:rebase` that default is a deliberate maintainer exception to this principle, because a force-push without verification is the expensive case. The [decision record](decisions/2026-10-31-unattended-default-for-shipping-skills.md) states the tradeoff and what stays gated for model callers.
 
@@ -60,7 +60,7 @@ Separation also needs the checkers to leave the artifact alone. Reviewers share 
 
 The principle predates the rule. `skills/pr:code-review/references/team-mode.md:5` already gives each reviewer "its own context window" so reviewers "can cross-validate findings with other reviewers," and `skills/pr:code-review/references/review-discipline.md:145` lets a finding's confidence rise "only on new evidence", not on agreement between reviewers that share a model. One agent exists purely to check other agents' output: `agents/pr-relevance-validator.md` validates findings against the actual review scope to filter out pre-existing issues.
 
-Withholding the conversation does not withhold the project's framing, because a subagent loads the project's instruction files at startup. A reader that must stand outside that frame launches as `trackbed:cold-reader`, whose frontmatter excludes them (`agents/cold-reader.md:8`); reviewers that check project rules keep them, because those rules are their input. The [decision record](decisions/2026-11-02-cold-reader-isolation.md) records the live check behind this.
+Withholding the conversation does not withhold the project's framing, because a subagent loads the project's instruction files at startup. A reader that must stand outside that frame launches as `trackbed:cold-reader`, whose frontmatter excludes them (`agents/cold-reader.md:9`); reviewers that check project rules keep them, because those rules are their input. The [decision record](decisions/2026-11-02-cold-reader-isolation.md) records the live check behind this.
 
 ## Roster Composition
 

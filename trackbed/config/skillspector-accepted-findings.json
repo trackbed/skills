@@ -19,10 +19,10 @@
     {
       "path": "trackbed/skills/pr:stack/SKILL.md",
       "rule_id": "TM1",
-      "reason": "Re-reviewed false-positive TM1 finding: the flagged force-with-lease text is a restack instruction in the maintenance section instructing the agent NOT to force-push individual stack branches. The skill's only push paths are gh stack push/submit/sync, which push all stack branches atomically with --force-with-lease and are the documented safe mechanism for stacked branches. Re-reviewed on 2026-10-28 after later edits: the only flagged line still forbids pushing a single stack branch with plain `git push --force-with-lease` and directs the atomic `gh stack push` instead.",
+      "reason": "Re-reviewed false-positive TM1 finding on 2026-12-25, after the skill moved from `gh stack push` to scripts/git-rewrite/stack-publication.py. The two force-with-lease mentions are a comment describing that script's atomic publish and an instruction never to push a single stack branch with plain `git push --force-with-lease`. The script pushes explicit refs with --atomic and one lease per branch, frozen before the rewrite, and refuses when a branch differed from the remote at capture and preparation has not succeeded. The skill's other push path, `gh stack submit --auto`, must never publish rewritten branches.",
       "owner": "kramme",
-      "accepted_at": "2026-10-28",
-      "review_after": "2026-11-27"
+      "accepted_at": "2026-12-25",
+      "review_after": "2027-01-24"
     },
     {
       "path": "trackbed/skills/pr:rebase/SKILL.md",
@@ -123,10 +123,10 @@
     {
       "path": "trackbed/skills/pr:github-review-reply/scripts/commit-and-push-fixes.sh",
       "rule_id": "EA2",
-      "reason": "Reviewed intentional EA2 finding: the script commits and pushes only when the user's own --auto request runs it from Step 8; a model caller never adds --auto, and the trackbed:pr:shape-up delegation passes --no-implement. It commits only the given fix paths, refuses when the checkout is not the PR branch at the captured PR head, when anything is already staged, or when a tracked file outside the paths changed, and pushes one fast-forward refspec without force, so a concurrent push is rejected rather than overwritten. The caller additionally skips publishing for fork Pull Requests, a dirty starting tree, or new paths outside the recorded fixes.",
+      "reason": "Reviewed intentional EA2 finding: the script commits and pushes only when the user's own --auto request runs it from Step 8; a model caller never adds --auto, and the trackbed:pr:shape-up delegation passes --no-implement. It commits only the given fix paths, refuses when the checkout is not the PR branch at the captured PR head, when anything is already staged, or when a tracked file outside the paths changed, and pushes one fast-forward refspec without force, so a concurrent push is rejected rather than overwritten. The caller additionally skips publishing for fork Pull Requests, a dirty starting tree, or new paths outside the recorded fixes. Re-reviewed on 2026-12-25: the only change since acceptance moves the commit ID check into the shared is_git_object_id helper; the branch, head, clean-index, and outside-path checks and the push without force are unchanged.",
       "owner": "kramme",
       "accepted_at": "2026-11-17",
-      "review_after": "2026-12-17"
+      "review_after": "2027-01-24"
     }
   ]
 }

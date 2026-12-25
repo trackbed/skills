@@ -1,6 +1,7 @@
 ---
 name: code:audit-security
 description: "Audit a repository's security posture before remediation by inventorying attack surfaces and trust boundaries across code, identity, data, CI/CD, infrastructure, integrations, dependencies, secrets, and agent or LLM tooling. Produces a secret-safe, evidence-ranked report with coverage gaps and remediation routes. Use for whole-repository posture or threat-surface audits. Not for fixes, dependency-only audits, author-time hardening, penetration tests, compliance claims, or PR-diff review."
+trackbed-summary: "Audit a repository's security posture and attack surfaces before remediation, producing an evidence-ranked report with coverage gaps."
 argument-hint: "[--output <repo-relative-path> [--visual]]"
 disable-model-invocation: true
 user-invocable: true

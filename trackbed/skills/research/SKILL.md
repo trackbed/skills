@@ -1,6 +1,7 @@
 ---
 name: research
 description: "Investigates a question against primary sources and saves one cited Markdown artifact. Use for reading legwork: official docs/API facts, source-code or spec checks, standards, and first-party service behavior before planning or implementation. Not for making product or architecture decisions, implementing code, broad web search, secondary blog summaries, or uncited answers."
+trackbed-summary: "Answer a question from primary sources, such as official docs, specs, or source code, and save one cited Markdown artifact."
 argument-hint: "[research question or topic] [--output <path>]"
 disable-model-invocation: false
 user-invocable: true

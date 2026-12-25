@@ -71,27 +71,20 @@ setup_makefile_contract_repo() {
     "$MAKEFILE_CONTRACT_BIN"
   cp "$BATS_TEST_DIRNAME/../Makefile" "$MAKEFILE_CONTRACT_REPO/plugin/Makefile"
   cp "$BATS_TEST_DIRNAME/../scripts/coverage-gate.py" "$MAKEFILE_CONTRACT_REPO/plugin/scripts/"
+  # Source discovery skips symlinks, so the gate can import the package without counting it.
+  ln -s "$(cd "$BATS_TEST_DIRNAME/../scripts" && pwd)/lint_skill_contracts" "$MAKEFILE_CONTRACT_REPO/plugin/scripts/"
   cp "$BATS_TEST_DIRNAME/../mypy.ini" "$BATS_TEST_DIRNAME/../mypy-tests.ini" "$MAKEFILE_CONTRACT_REPO/plugin/"
 
   cat > "$MAKEFILE_CONTRACT_REPO/plugin/config/coverage-production-sources.json" << 'JSON'
 {
   "javascript": {
-    "contract_only": {}
+    "contract_only": []
   },
   "python": {
-    "contract_only": {
-      "plugin/scripts/coverage-gate.py": ["plugin/tests/example.bats"],
-      "plugin/scripts/contract.py": [
-        "plugin/tests/example.bats"
-      ]
-    }
-  },
-  "shell": {
-    "contract_only": {
-      "plugin/hooks/example.sh": [
-        "plugin/tests/example.bats"
-      ]
-    }
+    "contract_only": [
+      "plugin/scripts/contract.py",
+      "plugin/scripts/coverage-gate.py"
+    ]
   }
 }
 JSON
@@ -103,7 +96,9 @@ JSON
     '#!/usr/bin/env bats' \
     '' \
     '@test "example shell contract" {' \
-    '  true' \
+    '  run "$BATS_TEST_DIRNAME/../hooks/example.sh"' \
+    '  run python3 "$BATS_TEST_DIRNAME/../scripts/contract.py"' \
+    '  run python3 "$BATS_TEST_DIRNAME/../scripts/coverage-gate.py"' \
     '}' \
     > "$MAKEFILE_CONTRACT_REPO/plugin/tests/example.bats"
 }
