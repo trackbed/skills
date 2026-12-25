@@ -121,6 +121,10 @@ with sqlite3.connect(sys.argv[1], timeout=30) as connection:
     )[0];
   /** @param {string} id */
   function finish(id, status = "succeeded") {
+    if (id === "filter" && status === "succeeded") {
+      filter([], { relevance: {}, slop: {} });
+      return;
+    }
     const job = ledger().jobs[id];
     ok(
       "start",
@@ -137,6 +141,18 @@ with sqlite3.connect(sys.argv[1], timeout=30) as connection:
     );
     ok("finish", "--job", id, "--status", status, "--output", output);
   }
+  /** @param {unknown} findings @param {unknown} judgements */
+  function filterArgs(findings, judgements) {
+    const files = ["findings", "judgements"].map((name) =>
+      path.join(temp, `${name}.json`),
+    );
+    fs.writeFileSync(files[0], JSON.stringify(findings));
+    fs.writeFileSync(files[1], JSON.stringify(judgements));
+    return ["--findings", files[0], "--judgements", files[1]];
+  }
+  /** @param {unknown} findings @param {unknown} judgements */
+  const filter = (findings, judgements) =>
+    ok("filter", ...filterArgs(findings, judgements));
   function complete() {
     for (const id of Object.keys(ledger().jobs)) finish(id);
   }
@@ -174,6 +190,8 @@ with sqlite3.connect(sys.argv[1], timeout=30) as connection:
     outputFor,
     planFile,
     finish,
+    filter,
+    filterArgs,
     complete,
     draft,
     report,
@@ -215,8 +233,7 @@ test("default inventory cannot omit always-on and cleanup reviewers; one job per
     process.env.CONDUCTOR_IS_LOCAL === "0"
       ? "requirements-reviewer"
       : "security-reviewer",
-    "relevance",
-    "slop-meta",
+    "filter",
   ])
     assert.ok(jobs[id]);
   assert.throws(() => jobsFor({ aspects: ["quick"] }), /Unknown/);
@@ -511,7 +528,7 @@ test("shipped report template seals and passes consumer validation", (t) => {
   f.ok("check", "--report", f.report, "--aspects", "all");
 });
 
-test("unfinished downstream stages block sealing; skips must be explicit", (t) => {
+test("unfinished downstream stages block sealing", (t) => {
   const f = fixture(t);
   f.finish("code-reviewer");
   f.draft();
@@ -520,14 +537,17 @@ test("unfinished downstream stages block sealing; skips must be explicit", (t) =
     /Incomplete job/,
   );
   assert.match(
-    f.command("start", "--job", "relevance", "--agent-id", "validator").stderr,
+    f.command("filter", ...f.filterArgs([], { relevance: {}, slop: {} }))
+      .stderr,
     /Incomplete dependency/,
   );
   for (const [id, job] of Object.entries(f.ledger().jobs))
     if (job.kind === "reviewer" && id !== "code-reviewer") f.finish(id);
   f.finish("integrity");
-  f.finish("relevance");
-  assert.match(f.command("seal", "--report", f.report).stderr, /slop-meta/);
+  assert.match(
+    f.command("seal", "--report", f.report).stderr,
+    /Incomplete job: filter/,
+  );
 });
 
 /** @param {ReturnType<typeof fixture>} f @param {string} name @param {string} text */
@@ -543,123 +563,137 @@ function finishPrimaryAndIntegrity(f) {
     if (job.kind === "reviewer" || id === "integrity") f.finish(id);
 }
 
-test("zero-finding runs skip the relevance and slop agents and state it in the report", (t) => {
+const FINDINGS = [
+  {
+    id: "F1",
+    location: "source.txt:1",
+    reviewer: "code-reviewer",
+    summary: "The changed line drops the original value",
+  },
+  {
+    id: "F2",
+    location: "other.txt:4",
+    reviewer: "code-reviewer",
+    summary: "An older line has the same problem",
+  },
+];
+const FILTER_F2 = {
+  F2: {
+    verdict: "filter",
+    category: "pre-existing",
+    reason: "The change never reaches it",
+    evidence: "base:other.txt:4",
+  },
+};
+
+test("the filter stage passes changed lines, records judgements, and keeps filtered findings visible", (t) => {
   const f = fixture(t);
   finishPrimaryAndIntegrity(f);
-  const skip = saveOutput(
-    f,
-    "skip",
-    "Skipped: every primary reviewer returned zero findings\n",
+  const args = f.filterArgs(FINDINGS, {
+    relevance: FILTER_F2,
+    slop: { F1: "Defensive overkill: the value is already checked" },
+  });
+  const sorting = JSON.parse(f.ok("sort", ...args.slice(0, 2)).stdout);
+  assert.deepEqual(
+    [sorting.passed, sorting.judge].map((list) =>
+      list.map((/** @type {{id: string}} */ { id }) => id),
+    ),
+    [["F1"], ["F2"]],
   );
-  f.ok("finish", "--job", "relevance", "--status", "skipped", "--output", skip);
-  f.ok("finish", "--job", "slop-meta", "--status", "skipped", "--output", skip);
+  assert.equal(f.ledger().jobs.filter.status, "pending");
+  f.ok("filter", ...args);
+  assert.equal(f.ledger().jobs.filter.agentId, undefined);
+  assert.deepEqual(JSON.parse(f.outputFor("filter")).counts, {
+    passed: 1,
+    judged: 1,
+    filtered: 1,
+    slopWarnings: 1,
+  });
   for (const id of ["previous-context", "aggregation", "final-check"])
     f.finish(id);
-  assert.equal(f.ledger().jobs.relevance.agentId, undefined);
   f.draft();
+  fs.appendFileSync(f.report, "other.txt:4 is mentioned in another section\n");
   assert.match(
     f.command("seal", "--report", f.report).stderr,
-    /Report must state: Relevance validation: skipped \(no findings\)/,
+    /Report must list the filtered finding at other\.txt:4/,
   );
-  fs.appendFileSync(
+  fs.writeFileSync(
     f.report,
-    "Relevance validation: skipped (no findings)\nSlop meta-review: skipped (no findings)\n",
+    fs
+      .readFileSync(f.report, "utf8")
+      .replace(
+        "## Filtered (Pre-existing/Out-of-scope)\n",
+        "$&- NOTICED BUT NOT TOUCHING: other.txt:4: older problem\n",
+      ),
   );
   f.ok("seal", "--report", f.report);
   f.ok("check", "--report", f.report, "--aspects", "all");
 });
 
-test("only empty downstream agent stages may be skipped, with explicit evidence", (t) => {
-  const f = fixture(t);
-  const skip = saveOutput(f, "skip", "Skipped: nothing to process\n");
-  assert.match(
-    f.command(
-      "finish",
-      "--job",
-      "code-reviewer",
-      "--status",
-      "skipped",
-      "--output",
-      skip,
-    ).stderr,
-    /Only relevance and slop-meta may be skipped/,
-  );
-  assert.match(
-    f.command(
-      "finish",
-      "--job",
-      "relevance",
-      "--status",
-      "skipped",
-      "--output",
-      skip,
-    ).stderr,
-    /Incomplete dependency/,
-  );
-  finishPrimaryAndIntegrity(f);
-  const vague = saveOutput(f, "vague", "nothing to see\n");
-  assert.match(
-    f.command(
-      "finish",
-      "--job",
-      "relevance",
-      "--status",
-      "skipped",
-      "--output",
-      vague,
-    ).stderr,
-    /must start with `Skipped:`/,
-  );
-  f.ok("finish", "--job", "relevance", "--status", "skipped", "--output", skip);
-  assert.match(
-    f.command("start", "--job", "slop-meta", "--agent-id", "deslop-1").stderr,
-    /skip it too/,
-  );
-  assert.equal(f.ledger().jobs["slop-meta"].status, "pending");
-  f.ok("finish", "--job", "slop-meta", "--status", "skipped", "--output", skip);
-});
-
-test("sealing rejects an older record that ran slop-meta after a skipped relevance stage", (t) => {
-  const f = fixture(t);
-  f.complete();
-  const ledger = f.ledger();
-  ledger.jobs.relevance.status = "skipped";
-  f.database("UPDATE run SET ledger = ?", JSON.stringify(ledger));
-  f.draft();
-  fs.appendFileSync(f.report, "Relevance validation: skipped (no findings)\n");
-  assert.match(f.command("seal", "--report", f.report).stderr, /skip it too/);
-});
-
-test("a running agent stage cannot be relabeled as skipped", (t) => {
+test("the filter stage cannot be skipped or recorded as free-form output", (t) => {
   const f = fixture(t);
   finishPrimaryAndIntegrity(f);
-  f.ok("start", "--job", "relevance", "--agent-id", "validator-1");
   const skip = saveOutput(f, "skip", "Skipped: nothing to process\n");
-  assert.notEqual(
-    f.command(
-      "finish",
-      "--job",
-      "relevance",
-      "--status",
-      "skipped",
-      "--output",
-      skip,
-    ).status,
-    0,
+  const manifest = path.join(f.temp, "manifest.json");
+  for (const status of ["skipped", "succeeded"]) {
+    assert.match(
+      f.command(
+        "finish",
+        "--job",
+        "filter",
+        "--status",
+        status,
+        "--output",
+        skip,
+      ).stderr,
+      /with the filter command/,
+    );
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify([{ job: "filter", status, output: skip }]),
+    );
+    assert.match(
+      f.command("record", "--manifest", manifest).stderr,
+      /with the filter command/,
+    );
+  }
+  assert.match(
+    f.command("start", "--job", "filter").stderr,
+    /with the filter command/,
   );
+  assert.equal(f.ledger().jobs.filter.status, "pending");
 });
 
-test("record applies a whole manifest in one call and seals", (t) => {
+test("a rejected judgement records nothing and can be corrected", (t) => {
+  const f = fixture(t);
+  finishPrimaryAndIntegrity(f);
+  assert.match(
+    f.command(
+      "filter",
+      ...f.filterArgs(FINDINGS, { relevance: {}, slop: { F1: "none" } }),
+    ).stderr,
+    /Missing relevance judgement: F2/,
+  );
+  assert.equal(f.ledger().jobs.filter.status, "pending");
+  f.filter(FINDINGS, { relevance: FILTER_F2, slop: { F1: "none" } });
+  assert.equal(f.ledger().jobs.filter.status, "succeeded");
+});
+
+test("a ledger from another plugin version needs a fresh review", (t) => {
+  const f = fixture(t);
+  f.database(
+    "UPDATE run SET ledger = ?",
+    JSON.stringify({ ...f.ledger(), version: 2 }),
+  );
+  assert.match(f.command("status").stderr, /another plugin version/);
+});
+
+test("record applies whole manifests around the filter stage and seals", (t) => {
   const f = fixture(t);
   const done = saveOutput(
     f,
     "done",
     "Completed: zero findings after full inspection\n",
-  );
-  const skip = saveOutput(
-    f,
-    "skip",
-    "Skipped: every primary reviewer returned zero findings\n",
   );
   const reviewers = Object.entries(f.ledger().jobs)
     .filter(([, job]) => job.kind === "reviewer")
@@ -675,8 +709,13 @@ test("record applies a whole manifest in one call and seals", (t) => {
     JSON.stringify([
       ...reviewers,
       { job: "integrity", status: "succeeded", output: done },
-      { job: "relevance", status: "skipped", output: skip },
-      { job: "slop-meta", status: "skipped", output: skip },
+    ]),
+  );
+  f.ok("record", "--manifest", manifest);
+  f.finish("filter");
+  fs.writeFileSync(
+    manifest,
+    JSON.stringify([
       { job: "previous-context", status: "succeeded", output: done },
       { job: "aggregation", status: "succeeded", output: done },
       { job: "final-check", status: "succeeded", output: done },
@@ -684,10 +723,6 @@ test("record applies a whole manifest in one call and seals", (t) => {
   );
   f.ok("record", "--manifest", manifest);
   f.draft();
-  fs.appendFileSync(
-    f.report,
-    "Relevance validation: skipped (no findings)\nSlop meta-review: skipped (no findings)\n",
-  );
   f.ok("seal", "--report", f.report);
   f.ok("check", "--report", f.report, "--aspects", "all");
 });
@@ -772,8 +807,7 @@ test("unavailable reviewer preserves failure evidence and partial validation wit
   assert.equal(f.ledger().jobs["silent-failure-hunter"].agentId, undefined);
   for (const id of [
     "integrity",
-    "relevance",
-    "slop-meta",
+    "filter",
     "previous-context",
     "aggregation",
     "final-check",
@@ -856,7 +890,7 @@ for (const change of [
       );
     if (change === "inventory") {
       const ledger = f.ledger();
-      delete ledger.jobs["slop-meta"];
+      delete ledger.jobs["filter"];
       f.database("UPDATE run SET ledger = ?", JSON.stringify(ledger));
     }
     assert.notEqual(
@@ -985,7 +1019,7 @@ test("report fields, required sections and consumer repository must match", (t) 
     { cwd: __dirname, encoding: "utf8" },
   );
   assert.match(result.stderr, /different repository/);
-  f.database("DELETE FROM outputs WHERE job = ?", "slop-meta");
+  f.database("DELETE FROM outputs WHERE job = ?", "filter");
   assert.notEqual(f.command("check", "--report", f.report).status, 0);
 });
 

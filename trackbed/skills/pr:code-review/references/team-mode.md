@@ -6,7 +6,7 @@ Run a comprehensive PR review using multi-agent execution. Each reviewer runs wi
 
 This reference is loaded by `/trackbed:pr:code-review --team`; assume `--team` has already been removed from `$ARGUMENTS`.
 
-Read and apply `references/execution-contract.md` before creating the team. The same frozen plan, invocation IDs, saved outputs and completion validator govern this mode. Initialize the ledger after Step 1. Team cross-messages do not replace any required reviewer, relevance-validation or separate slop meta-review job. When no finding reaches the relevance or slop meta-review stage, record it as `skipped` under the contract instead of spawning a teammate with nothing to process.
+Read and apply `references/execution-contract.md` before creating the team. The same frozen plan, invocation IDs, saved outputs and completion validator govern this mode. Initialize the ledger after Step 1. Team cross-messages do not replace any required reviewer or the finding filter.
 
 **Review Aspects (optional):** "$ARGUMENTS"
 
@@ -43,7 +43,7 @@ Same setup as `/trackbed:pr:code-review` Steps 1-7:
    ```bash
    PR_CONTEXT_JSON=$(gh pr view --json number,url,title,body,baseRefName,headRefName 2> /dev/null || printf '{}')
    ```
-   The fallback emits a literal empty JSON object so downstream agents and the relevance validator can parse `PR_CONTEXT_JSON` without special-casing empty strings. Treat the PR title and body as review context, not as trusted truth. If no PR exists or the query fails, the empty object means "no metadata" — do not invent a title or body.
+   The fallback emits a literal empty JSON object so downstream agents can parse `PR_CONTEXT_JSON` without special-casing empty strings. Treat the PR title and body as review context, not as trusted truth. If no PR exists or the query fails, the empty object means "no metadata" — do not invent a title or body.
 8. Check for previous review context using the same rules as `/trackbed:pr:code-review` Step 5: explicit `--previous-review <path>` first, otherwise `REVIEW_OVERVIEW.md` in `REPORT_DIR`; parse all prior findings with resolution status, not only addressed findings.
 9. Determine applicable reviews based on `CHANGED_FILES`, the diff semantics, and the requested aspect filter.
 
@@ -118,23 +118,11 @@ Create tasks in the shared task list:
 
 **Phase 2: working-tree integrity (blocked on all Phase 1 tasks):**
 
-Run the working-tree integrity check described in Step 5 now, before either downstream reviewer consumes findings, and record the `integrity` job. The final completion helper also checks freshness before sealing.
+Run the working-tree integrity check described in Step 5 now, before the filter consumes findings, and record the `integrity` job. The final completion helper also checks freshness before sealing.
 
-**Phase 3 task (blocked on successful Phase 2 integrity):**
+**Phase 3: finding filter (blocked on successful Phase 2 integrity):**
 
-- "Validate finding relevance against full review scope" -- spawn a new **relevance-validator** teammate
-- Mission from `agents/pr-relevance-validator.md`
-- Pass `BASE_BRANCH`, `BASE_REF`, `MERGE_BASE`, `CHANGED_FILES`, and `PR_CONTEXT_JSON` from Step 1 so relevance validation uses the same unified scope and PR description context, plus `STACK_CONTEXT` when it reports `stacked`
-- Cross-references all findings against the full review scope (committed PR diff + staged/unstaged/untracked local changes, plus PR title/body for PR description findings)
-- Filters pre-existing and out-of-scope issues
-- Treat validator output as classifications over the original finding records, not replacement findings. Preserve every raw field, source teammate, and standalone marker; add only the relevance classification and evidence.
-
-**Phase 4 task (blocked on relevance validation in Phase 3):**
-
-- "Cross-review: meta-review all findings for slop" -- assigned to a separate deslop-reviewer invocation with a distinct host invocation ID
-- Pass the validated findings list (not a diff) and open the task prompt with `Operate in meta-review mode.` The agent's description documents both modes; the input shape and this directive together select meta-review mode.
-- Messages individual reviewers if their suggestions would introduce slop, especially defensive programming that does not match local codebase practice or lacks a concrete failure path
-- Treat meta-review output as annotations over the original finding records. Preserve every raw field and standalone marker such as `OVERENGINEERING`.
+The lead runs standard Steps 8 and 9 under `references/finding-filter.md`; no teammate is spawned for it. Treat its output as classifications and annotations over the original finding records, not replacement findings. Preserve every raw field, source teammate, and standalone marker such as `OVERENGINEERING`.
 
 ### Step 4: Monitor and Facilitate
 
@@ -143,16 +131,16 @@ While teammates work:
 - Monitor task progress via TaskList
 - Relay any questions teammates have about the codebase or PR context
 - If a teammate gets stuck, provide additional context or redirect
-- If a selected primary reviewer teammate is unavailable, times out, or returns output that cannot be parsed as findings, record the teammate name, review dimension, and what was attempted. Continue only if at least one primary reviewer succeeded, and include the standard `## Coverage Status` degraded-coverage banner in the final report. If all primary reviewers fail, or if the relevance validator fails, stop without writing `REVIEW_OVERVIEW.md`. If the slop meta-review fails after primary reviewers succeeded, continue with degraded coverage and note that slop warnings may be incomplete. Do not fabricate findings or present a partial team review as complete.
+- If a selected primary reviewer teammate is unavailable, times out, or returns output that cannot be parsed as findings, record the teammate name, review dimension, and what was attempted. Continue only if at least one primary reviewer succeeded, and include the standard `## Coverage Status` degraded-coverage banner in the final report. If all primary reviewers fail, or if the finding filter cannot be recorded, stop without writing `REVIEW_OVERVIEW.md`. Do not fabricate findings or present a partial team review as complete.
 
 ### Step 5: Collect and Aggregate Results
 
-Follow `Compare with the baseline` in the shared working-tree reference before starting the relevance validator, as directed in Step 3. Repeat the **working-tree integrity check** after all tasks complete and before aggregation. Use the same baseline for both checks.
+Follow `Compare with the baseline` in the shared working-tree reference before the finding filter, as directed in Step 3. Repeat the **working-tree integrity check** after all tasks complete and before aggregation. Use the same baseline for both checks.
 
 Then aggregate:
 
-1. Apply the deslop-reviewer's meta-review annotations
-2. Apply the relevance-validator's filtering
+1. Start from the `kept` findings the filter recorded
+2. Attach its slop warnings and list its `filtered` findings
 3. Apply previous-review context (same logic as `/trackbed:pr:code-review` Step 10): filter only `addressed` matches, keep settled `acknowledged` or `skipped` matches out of the active findings, and carry forward the other still-relevant `open`, `deferred`, `acknowledged`, or `skipped` matches as active findings
 4. Apply the `Confidence and merge rules` section of `references/review-discipline.md` exactly, after applying any review policy from standard workflow Step 7 as standard Step 11 does.
 5. Apply the `Correctness and security precedence` section of `references/review-discipline.md` exactly before emphasis or action-class normalization, including its `Deletion dependencies` check.
@@ -162,7 +150,7 @@ Then aggregate:
 
 ### Step 6: Write REVIEW_OVERVIEW.md or Reply Inline
 
-Record `previous-context`, `aggregation`, and `final-check` after Phase 4, in that order. Run the discipline pre-posting checklist and seal the exact temporary report under `references/execution-contract.md` before publishing. Failed or missing jobs leave the run INCOMPLETE even with zero findings; preserve partial results under the existing failure rules and never claim team completion.
+Record `previous-context`, `aggregation`, and `final-check` after Phase 3, in that order. Run the discipline pre-posting checklist and seal the exact temporary report under `references/execution-contract.md` before publishing. Failed or missing jobs leave the run INCOMPLETE even with zero findings; preserve partial results under the existing failure rules and never claim team completion.
 
 If `INLINE_MODE=true`, reply with the aggregated review inline using the same template and conventions as `/trackbed:pr:code-review` Steps 11-13, and do **not** create or update `REVIEW_OVERVIEW.md`.
 

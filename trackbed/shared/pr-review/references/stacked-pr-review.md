@@ -1,6 +1,6 @@
 # Stacked Pull Request Review
 
-Read this reference when a review's stack context reports `"state": "stacked"`. The stack context is the JSON document from `scripts/resolve-stack-context.py`, returned as `STACK_CONTEXT` by `scripts/collect-review-diff.sh --stack-context`. The orchestrator applies `## Orchestrator rules` and passes `## Reviewer rules`, together with the stack context JSON, to every reviewer it launches and to the relevance validator.
+Read this reference when a review's stack context reports `"state": "stacked"`. The stack context is the JSON document from `scripts/resolve-stack-context.py`, returned as `STACK_CONTEXT` by `scripts/collect-review-diff.sh --stack-context`. The orchestrator applies `## Orchestrator rules` and passes `## Reviewer rules`, together with the stack context JSON, to every reviewer it launches and to the relevance validator, when the review launches one.
 
 A stack is an ordered chain of branches where each layer builds on the one below it and maps to one Pull Request whose base is the layer below. The context covers gh-stack stacks, native GitHub stacks, and manually chained Pull Requests.
 
@@ -26,5 +26,5 @@ Inspect other layers only with the read-only commands in rule 3. Never fetch, ch
 
 - **Report the stack.** Add `Stack: {summary}` to the report metadata when the stack context reports `stacked` or `unknown`; omit it for `unstacked`. For `unknown`, also say the review used the default base, so the diff may include other layers when the branch is in fact stacked, and that `--base <parent-branch>` scopes it to one layer.
 - **Explain a restack.** When `needs_restack` is true, the collector already pinned the review to this layer's own commits. If the layer has an open Pull Request, add that its diff on GitHub still shows the old commits of the layers below until `gh stack rebase --upstack` and `gh stack push`.
-- **Route downstack findings.** Pass the stack context to the relevance validator. A finding about code a downstack layer introduced is pre-existing for this review; report it as `NOTICED BUT NOT TOUCHING` with its owning layer, never as a finding to fix in this layer.
+- **Route downstack findings.** Pass the stack context to the relevance validator, or apply it yourself when the review judges relevance without one. A finding about code a downstack layer introduced is pre-existing for this review; report it as `NOTICED BUT NOT TOUCHING` with its owning layer, never as a finding to fix in this layer.
 - **Keep fixes on the right layer.** A workflow that commits fixes for this review commits them on this layer only, never edits downstack code to make a finding disappear, and reports that the upstack layers include the fix only after a restack.

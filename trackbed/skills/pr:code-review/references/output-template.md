@@ -13,7 +13,7 @@ Stack: {stack summary, per the stacked Pull Request reference; omit this line wh
 
 ## Relevance Filter
 
-- X findings validated as PR-caused
+- X findings kept as PR-caused: X on changed lines or about the change as a whole, X judged relevant
 - X findings filtered (pre-existing or out-of-scope)
 - X findings filtered (previously addressed in previous-review source)
 - X findings carried forward from a previous review
@@ -53,13 +53,7 @@ Execution evidence: self-attested; validated locally
 
 | Job | Agent invocation ID | Status | Saved output |
 | --- | --- | --- | --- |
-| {every required reviewer and downstream stage} | {actual ID, orchestrator, or none (skipped)} | {pending/running/succeeded/failed/skipped} | {recorded or none} |
-
-When no finding reached the relevance validator or the slop meta-review, include the matching line below for each stage recorded as `skipped`; the seal rejects a skipped stage the report does not state.
-
-Relevance validation: skipped (no findings)
-
-Slop meta-review: skipped (no findings)
+| {every required reviewer and downstream stage} | {actual ID or orchestrator} | {pending/running/succeeded/failed} | {recorded or none} |
 
 When coverage is degraded or the working tree changed during the review, include the applicable limitation lines below. Failed seal or missing execution evidence requires INCOMPLETE; never emit the candidate COMPLETE report.
 
@@ -130,7 +124,7 @@ Working tree mutated during review: {paths}; findings citing them were re-verifi
 ## Filtered (Pre-existing/Out-of-scope)
 
 <collapsed>
-- NOTICED BUT NOT TOUCHING: [location]: Brief description - Reason filtered
+- NOTICED BUT NOT TOUCHING: {location exactly as recorded; join several with `, `}: Brief description - Reason filtered; evidence
 </collapsed>
 
 ## Filtered (Previously Addressed)

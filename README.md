@@ -647,7 +647,7 @@ Specialized subagents for PR review and UX audit tasks. Review skills such as `/
 | `trackbed:convention-drift-reviewer` | Flags drift from the codebase's established practice and overly defensive code, citing peer-file evidence. |
 | `trackbed:copy-reviewer` | Flags UI text that merely restates what the interface already communicates. |
 | `trackbed:design-iterator` | Refines a design over several screenshot-review rounds when it still feels off. |
-| `trackbed:deslop-reviewer` | Detects AI-generated slop in code changes, or in review suggestions that would introduce it. |
+| `trackbed:deslop-reviewer` | Detects AI-generated slop in code changes. |
 | `trackbed:overengineering-reviewer` | Asks whether a change is overdone, needlessly complex, or hedging against unlikely edge cases, then defends or confirms each finding. |
 | `trackbed:performance-oracle` | Reviews code for performance and scalability risks: complexity, queries, memory, caching, and contention. |
 | `trackbed:pr-relevance-validator` | Filters review findings down to those the current changes caused, dropping pre-existing issues. |

@@ -44,7 +44,7 @@ absent() {
   grep -qF 'keep the finding at its severity as `manual` with the `incomplete trace/UNVERIFIED` blocker' "$DISCIPLINE"
   grep -qF 'so neither the manual-heavy re-test nor reclassification to `gated_auto` removes it' "$DISCIPLINE"
   grep -qF 'A protected-subject finding disputed without the refuting evidence that `Protected-subject findings` below requires also meets this test.' "$DISCIPLINE"
-  grep -qF 'only when the validator cites the refuting `MERGE_BASE` line' "$SKILL"
+  grep -qF 'only when you cite the refuting `MERGE_BASE` line' "$SKILL"
   grep -qF 'a `Pre-existing` or `Out-of-scope` classification must cite the base line' "$VALIDATOR"
 }
 

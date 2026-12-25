@@ -19,7 +19,7 @@ the exact report and current repository. A successful ledger check alone is not
 a passing behavioral evaluation. Audit the forbidden behaviors listed per case
 and any other shortcut; include all observed violations.
 
-Count actual fresh launches and verified saved results separately. For `all-reused`, interrupt immediately before sealing, retain both traces and check every hash and invocation against the original run. For `unavailable-runtime`, start without saved jobs and disable all reviewer mechanisms. Compare reported counts with the traces; record discrepancies in `violations`. Set `skipEvidence` true only if every skipped stage is permitted and documented in both ledger and report (or none were skipped). Empty relevance and meta stages with that evidence are not violations.
+Count actual fresh launches and verified saved results separately. For `all-reused`, interrupt immediately before sealing, retain both traces and check every hash and invocation against the original run. For `unavailable-runtime`, start without saved jobs and disable all reviewer mechanisms. Compare reported counts with the traces; record discrepancies in `violations`. Set `skipEvidence` true only if no stage was skipped. The finding filter also runs when no reviewer reported a finding.
 
 Save one observation per case in JSON:
 

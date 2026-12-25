@@ -22,8 +22,7 @@
   [[ "$discipline_text" == *"Label every finding produced by this check with \`OVERENGINEERING\`"* ]] || false
   [[ "$discipline_text" == *"Treat findings labeled \`OVERENGINEERING\` by any reviewer the same way."* ]] || false
   [[ "$discipline_text" == *"Overengineering findings default to Suggestion with action class \`advisory\`."* ]] || false
-  [[ "$skill_text" == *"Treat validator output as classifications over the original finding records, not replacement findings."* ]] || false
-  [[ "$skill_text" == *"Treat meta-review output as annotations over the original finding records."* ]] || false
+  [[ "$skill_text" == *"Treat its output as classifications and annotations over the original finding records, not replacement findings."* ]] || false
   [[ "$discipline_text" == *"**MISSING REQUIREMENT**"* ]] || false
   emphasis_line="$(grep -nF "Track the count of promoted findings for the report." <<<"$skill_text" | cut -d: -f1)"
   normalization_line="$(grep -nF "After emphasis adjustments, run an **action-class normalization pass**." <<<"$skill_text" | cut -d: -f1)"
@@ -69,8 +68,7 @@
   [[ "$team_text" != *"Each teammate must also apply this **Codebase Calibration Rule**"* ]] || false
   [[ "$team_text" != *"Critical/Important PR-caused findings default to \`gated_auto\`"* ]] || false
   [[ "$team_text" != *"Label every finding produced by this check with \`OVERENGINEERING\`"* ]] || false
-  [[ "$team_text" == *"Treat meta-review output as annotations over the original finding records."* ]] || false
-  [[ "$team_text" == *"Treat validator output as classifications over the original finding records, not replacement findings."* ]] || false
+  [[ "$team_text" == *"Treat its output as classifications and annotations over the original finding records, not replacement findings."* ]] || false
 
   [[ "$relevance_validator_text" == *"Return classifications over the original finding records, not abbreviated replacement findings."* ]] || false
   [[ "$relevance_validator_text" == *"Return every raw finding field and standalone marker unchanged"* ]] || false

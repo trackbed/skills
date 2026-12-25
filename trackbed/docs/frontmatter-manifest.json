@@ -111,10 +111,10 @@
       }
     },
     "agents/deslop-reviewer.md": {
-      "frontmatter_sha256": "5c2467af93d74a14e09af31a23df93cbe0b58e875240373befdbe2f8b53a92a5",
+      "frontmatter_sha256": "e599b3335b4b68a545bc01d0cd2b58a039ed9c8dac38af990d5a9dfb09c93515",
       "frontmatter": {
         "name": "deslop-reviewer",
-        "description": "Use this agent to detect AI-generated code slop in code changes or in review findings. Use it when reviewing a diff, where it flags unnecessary comments, defensive noise, weak typing, and style inconsistencies, or when vetting other reviewers' suggestions, where it flags suggestions that would introduce the same patterns; not for correctness or security review, or for drift measured against peer-file baselines (use trackbed:convention-drift-reviewer).",
+        "description": "Use this agent to detect AI-generated code slop in code changes, such as unnecessary comments, defensive noise, weak typing, and style inconsistencies. Use it when reviewing a diff; not for correctness or security review, or for drift measured against peer-file baselines (use trackbed:convention-drift-reviewer).",
         "model": "inherit",
         "color": "purple",
         "tools": "Read, Grep, Glob, Bash",
