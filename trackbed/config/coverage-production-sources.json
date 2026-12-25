@@ -447,7 +447,8 @@
       "trackbed/hooks/lib/hook_runtime/safety.py"
     ],
     "trackbed/tests/conductor-slash-command.bats": [
-      "trackbed/hooks/lib/hook_runtime/conductor_slash_command.py"
+      "trackbed/hooks/lib/hook_runtime/conductor_slash_command.py",
+      "trackbed/hooks/lib/hook_runtime/host.py"
     ],
     "trackbed/tests/confirm-review-responses.bats": [
       "trackbed/hooks/lib/command_safety/commit.py",
@@ -576,6 +577,7 @@
     "trackbed/tests/skill-usage-stats.bats": [
       "trackbed/hooks/lib/hook_runtime/cli.py",
       "trackbed/hooks/lib/hook_runtime/core.py",
+      "trackbed/hooks/lib/hook_runtime/host.py",
       "trackbed/hooks/lib/hook_runtime/skill_usage_stats.py",
       "trackbed/hooks/lib/run_hook.py"
     ],

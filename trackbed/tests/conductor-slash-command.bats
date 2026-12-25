@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
-# Tests for the conductor-slash-command.sh hook wrapper. The Node tests in
-# tests/node/conductor-slash-command.test.js cover parsing and skill lookup.
+# Tests for the conductor-slash-command.sh hook wrapper. ConductorSlashCommandTest
+# in tests/python/test_prompt_hooks.py covers parsing and skill lookup.
 
 load 'test_helper/common'
 
@@ -17,10 +17,6 @@ conductor_payload() {
 }
 
 @test "adds context for a command typed after Conductor's block" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for this hook"
-	fi
-
 	run bash -c 'printf "%s" "$1" | bash "$2"' _ "$(conductor_payload '/trackbed:pr:github-review 8704')" "$HOOK"
 	[ "$status" -eq 0 ]
 	[ "$(jq -r '.hookSpecificOutput.hookEventName' <<<"$output")" = "UserPromptSubmit" ]
@@ -36,10 +32,6 @@ conductor_payload() {
 }
 
 @test "prints an empty object for an unknown skill" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for this hook"
-	fi
-
 	run bash -c 'printf "%s" "$1" | bash "$2"' _ "$(conductor_payload '/trackbed:pr:missing')" "$HOOK"
 	[ "$status" -eq 0 ]
 	[ "$output" = "{}" ]
@@ -49,15 +41,6 @@ conductor_payload() {
 	printf '{"disabled":["conductor-slash-command"]}\n' >"$TRACKBED_HOOK_STATE_FILE"
 
 	run bash -c 'printf "%s" "$1" | bash "$2"' _ "$(conductor_payload '/trackbed:pr:github-review')" "$HOOK"
-	[ "$status" -eq 0 ]
-	[ "$output" = "{}" ]
-}
-
-@test "prints an empty object when Node.js is unavailable" {
-	run env PATH="/usr/bin:/bin" bash -c 'command -v node >/dev/null && exit 99; printf "%s" "$1" | bash "$2"' _ "$(conductor_payload '/trackbed:pr:github-review')" "$HOOK"
-	if [ "$status" -eq 99 ]; then
-		skip "node is on the system PATH"
-	fi
 	[ "$status" -eq 0 ]
 	[ "$output" = "{}" ]
 }

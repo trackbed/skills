@@ -11,13 +11,6 @@ const PLATFORM_CODEX = "codex";
 const PLATFORM_CLAUDE_CODE = "claude-code";
 // Skill and agent names recorded before 1.0.0 can carry the old plugin name.
 const LEGACY_PLUGIN_PREFIX = "kramme-cc-workflow:";
-// A Claude Code plugin root carries `.claude-plugin/`; the converted Codex
-// plugin carries `.codex-plugin/` instead.
-const PLUGIN_MANIFESTS = [
-  path.join(".claude-plugin", "plugin.json"),
-  path.join(".codex-plugin", "plugin.json"),
-];
-
 // Conductor prepends a `<system_instruction>` block to the user's own text.
 const CONDUCTOR_INSTRUCTION_CLOSE = "</system_instruction>";
 // Codex delivers repository instructions and environment details as user
@@ -26,7 +19,6 @@ const CODEX_INJECTED_CONTEXT_PREFIXES = [
   "# AGENTS.md instructions for",
   "<environment_context>",
 ];
-const CODEX_ROLLOUT_FILE_PATTERN = /^rollout-.+\.jsonl$/;
 
 /**
  * @typedef {{ text: string, recordedAt: string }} CodexPrompt
@@ -35,53 +27,6 @@ const CODEX_ROLLOUT_FILE_PATTERN = /^rollout-.+\.jsonl$/;
  * @property {string} sessionId
  * @property {(record: unknown) => CodexPrompt[]} prompts
  */
-
-/**
- * Resolves the host that produced a hook payload. Codex markers are checked
- * before `CLAUDECODE` because a Codex process started from a Claude Code shell
- * inherits `CLAUDECODE=1`.
- * @param {unknown} input
- * @param {NodeJS.ProcessEnv} env
- * @returns {string}
- */
-function detectPlatform(input, env) {
-  const payload = asRecord(input);
-  if (isNonEmptyString(payload.platform)) return payload.platform;
-  const override = trackbedSetting(env, "TRACKBED_AGENT_PLATFORM");
-  if (override) return override;
-  if (
-    isNonEmptyString(payload.turn_id) ||
-    (typeof payload.transcript_path === "string" &&
-      CODEX_ROLLOUT_FILE_PATTERN.test(path.basename(payload.transcript_path)))
-  ) {
-    return PLATFORM_CODEX;
-  }
-  if (env.CLAUDECODE === "1") return PLATFORM_CLAUDE_CODE;
-  return "";
-}
-
-/**
- * Returns the manifest version of the plugin copy at `pluginRoot`. An empty
- * string means no host manifest there was readable; reports show it as
- * `unknown`, like records written before versions were stamped.
- * @param {string} pluginRoot
- * @returns {string}
- */
-function readPluginVersion(pluginRoot) {
-  for (const manifest of PLUGIN_MANIFESTS) {
-    let parsed;
-    try {
-      parsed = JSON.parse(
-        fs.readFileSync(path.join(pluginRoot, manifest), "utf8"),
-      );
-    } catch {
-      continue;
-    }
-    const version = asRecord(parsed).version;
-    if (isNonEmptyString(version)) return version;
-  }
-  return "";
-}
 
 /**
  * @param {string} text
@@ -270,12 +215,10 @@ module.exports = {
   PLATFORM_CODEX,
   asRecord,
   createJsonlObjectReader,
-  detectPlatform,
   escapeControlCharacters,
   isRecord,
   openCodexRollout,
   parseJsonObject,
-  readPluginVersion,
   readSkillFolderResolver,
   stringValue,
   stripConductorInstructions,

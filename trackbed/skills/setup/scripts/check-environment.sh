@@ -719,7 +719,7 @@ report_row tool_status "bash" "Install Bash (Git Bash on Windows)" "bash --versi
 report_row tool_status "git" "Install Xcode Command Line Tools or git" "git --version" "" "git --version" "" "commit, review, and Pull Request skills cannot run"
 report_row tool_status "jq" "brew install jq (macOS) or apt install jq (Linux)" "jq --version" "" "jq --version" "" "workflow scripts that read JSON fail"
 report_row tool_status "python3" "Install Python 3.8+ for hooks" "python3 --version" "3.8" "$python_version_probe" "" "the safety hooks block every Bash command and the other hooks do nothing"
-report_row tool_status "node" "Install Node.js 20+: brew install node (macOS) or https://nodejs.org (Linux)" "node --version" "20" "node -p 'process.versions.node'" "" "code review cannot record that it completed, skill usage is not recorded, and a /trackbed command that starts a Conductor chat may not run"
+report_row tool_status "node" "Install Node.js 20+: brew install node (macOS) or https://nodejs.org (Linux)" "node --version" "20" "node -p 'process.versions.node'" "" "code review cannot record that it completed, and skill usage reports do not run"
 
 if [ "$REQUIRED_ONLY" = true ]; then
   if [ "$OUTPUT_FORMAT" = "json" ]; then

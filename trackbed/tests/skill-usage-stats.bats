@@ -18,16 +18,6 @@ run_usage_hook() {
 	printf '%s' "$1" | bash "$HOOK"
 }
 
-create_usage_plugin_root() {
-	local plugin_root="$1"
-	mkdir -p "$plugin_root/hooks/lib" "$plugin_root/scripts/lib"
-	cp "$HOOK" "$plugin_root/hooks/skill-usage-stats.sh"
-	cp -R "$BATS_TEST_DIRNAME/../hooks/lib/run_hook.py" "$BATS_TEST_DIRNAME/../hooks/lib/hook_runtime" "$plugin_root/hooks/lib/"
-	cp "$SCRIPT" "$plugin_root/scripts/skill-usage.js"
-	# This fixture includes only the recorder's runtime dependencies.
-	cp "$BATS_TEST_DIRNAME/../scripts/lib/trackbed-runtime.js" "$plugin_root/scripts/lib/trackbed-runtime.js"
-}
-
 @test "records explicit slash skill invocations from prompts" {
 	if ! command -v node >/dev/null 2>&1; then
 		skip "node is required for skill usage tests"
@@ -60,10 +50,6 @@ create_usage_plugin_root() {
 }
 
 @test "records a legacy skill name with a JSON Unicode escape" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for skill usage tests"
-	fi
-
 	run run_usage_hook '{"prompt":"Run /\u006bramme:review:legacy","session_id":"session-legacy"}'
 	[ "$status" -eq 0 ]
 	[ "$output" = "{}" ]
@@ -194,147 +180,46 @@ create_usage_plugin_root() {
 	[ "$(echo "$output" | jq -r '.[0].skill')" = "trackbed:pr:create" ]
 }
 
-@test "usage hook records only through the canonical scripts implementation" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for skill usage tests"
-	fi
+@test "usage hook names a write failure in diagnostics without event contents" {
+	touch "$BATS_TEST_TMPDIR/blocker"
+	export TRACKBED_SKILL_USAGE_FILE="$BATS_TEST_TMPDIR/blocker/skill-usage.jsonl"
 
-	PLUGIN_ROOT="$BATS_TEST_TMPDIR/plugin"
-	create_usage_plugin_root "$PLUGIN_ROOT"
-	printf '%s\n' '#!/usr/bin/env node' 'process.exit(64);' >"$PLUGIN_ROOT/hooks/skill-usage.js"
-
-	run bash -c 'printf "%s" "$1" | env CLAUDE_PLUGIN_ROOT="$2" TRACKBED_SKILL_USAGE_FILE="$3" bash "$2/hooks/skill-usage-stats.sh"' _ \
-		'{"prompt":"/trackbed:test:script-owner","session_id":"session-script"}' \
-		"$PLUGIN_ROOT" \
-		"$USAGE_FILE"
+	run run_usage_hook '{"prompt":"/trackbed:qa private words","session_id":"session-blocked"}'
 	[ "$status" -eq 0 ]
 	[ "$output" = "{}" ]
 
-	run node "$SCRIPT" report --file "$USAGE_FILE" --json
+	run grep -E "skill-usage-stats: record failed error=[A-Za-z]+ code=[A-Z]+ file=$BATS_TEST_TMPDIR/blocker" "$DIAGNOSTIC_FILE"
 	[ "$status" -eq 0 ]
-	[ "$(echo "$output" | jq -r '.[0].skill')" = "trackbed:test:script-owner" ]
-}
-
-@test "usage hook diagnoses a missing canonical recorder without using a legacy fallback" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for skill usage tests"
-	fi
-
-	PLUGIN_ROOT="$BATS_TEST_TMPDIR/plugin"
-	create_usage_plugin_root "$PLUGIN_ROOT"
-	rm "$PLUGIN_ROOT/scripts/skill-usage.js"
-	printf '%s\n' '#!/usr/bin/env node' 'process.exit(64);' >"$PLUGIN_ROOT/hooks/skill-usage.js"
-
-	run bash -c 'printf "%s" "$1" | env CLAUDE_PLUGIN_ROOT="$2" TRACKBED_SKILL_USAGE_FILE="$3" TRACKBED_SKILL_USAGE_DIAGNOSTIC_FILE="$4" bash "$2/hooks/skill-usage-stats.sh"' _ \
-		'{"prompt":"/kramme:missing-owner","session_id":"session-missing"}' \
-		"$PLUGIN_ROOT" \
-		"$USAGE_FILE" \
-		"$DIAGNOSTIC_FILE"
-	[ "$status" -eq 0 ]
-	[ "$output" = "{}" ]
-	[ ! -f "$USAGE_FILE" ]
-	run grep -F "skill-usage-stats: canonical recorder missing" "$DIAGNOSTIC_FILE"
-	[ "$status" -eq 0 ]
+	run grep -F "private" "$DIAGNOSTIC_FILE"
+	[ "$status" -eq 1 ]
 }
 
 @test "usage hook writes bounded diagnostics when recorder fails" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for skill usage tests"
-	fi
-
-	PLUGIN_ROOT="$BATS_TEST_TMPDIR/plugin"
-	create_usage_plugin_root "$PLUGIN_ROOT"
-	printf '%s\n' '#!/usr/bin/env node' 'process.exit(42);' >"$PLUGIN_ROOT/scripts/skill-usage.js"
+	touch "$BATS_TEST_TMPDIR/blocker"
+	export TRACKBED_SKILL_USAGE_FILE="$BATS_TEST_TMPDIR/blocker/skill-usage.jsonl"
 	export TRACKBED_SKILL_USAGE_DIAGNOSTIC_MAX_LINES=2
 
 	for skill in one two three; do
-		run bash -c 'printf "%s" "$1" | env CLAUDE_PLUGIN_ROOT="$2" TRACKBED_SKILL_USAGE_FILE="$3" TRACKBED_SKILL_USAGE_DIAGNOSTIC_FILE="$4" TRACKBED_SKILL_USAGE_DIAGNOSTIC_MAX_LINES="$5" bash "$2/hooks/skill-usage-stats.sh"' _ \
-			"{\"prompt\":\"/trackbed:$skill\",\"session_id\":\"session-diag\"}" \
-			"$PLUGIN_ROOT" \
-			"$USAGE_FILE" \
-			"$DIAGNOSTIC_FILE" \
-			"$TRACKBED_SKILL_USAGE_DIAGNOSTIC_MAX_LINES"
+		run run_usage_hook "{\"prompt\":\"/trackbed:$skill:run\",\"session_id\":\"session-diag\"}"
 		[ "$status" -eq 0 ]
 		[ "$output" = "{}" ]
 	done
 
 	[ ! -f "$USAGE_FILE" ]
 	[ "$(wc -l <"$DIAGNOSTIC_FILE" | tr -d ' ')" = "2" ]
-	run grep -F "skill-usage-stats: record failed status=42" "$DIAGNOSTIC_FILE"
+	run grep -F "skill-usage-stats: record failed error=" "$DIAGNOSTIC_FILE"
 	[ "$status" -eq 0 ]
-}
-
-@test "usage hook surfaces a sanitized recorder failure cause in diagnostics" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for skill usage tests"
-	fi
-
-	PLUGIN_ROOT="$BATS_TEST_TMPDIR/plugin"
-	create_usage_plugin_root "$PLUGIN_ROOT"
-	printf '%s\n' \
-		'#!/usr/bin/env node' \
-		'process.stderr.write("skill-usage: write usage file failed code=EACCES file=/blocked/skill-usage.jsonl\n");' \
-		'process.exit(1);' \
-		>"$PLUGIN_ROOT/scripts/skill-usage.js"
-
-	run bash -c 'printf "%s" "$1" | env CLAUDE_PLUGIN_ROOT="$2" TRACKBED_SKILL_USAGE_FILE="$3" TRACKBED_SKILL_USAGE_DIAGNOSTIC_FILE="$4" bash "$2/hooks/skill-usage-stats.sh"' _ \
-		'{"prompt":"/kramme:blocked","session_id":"session-eacces"}' \
-		"$PLUGIN_ROOT" \
-		"$USAGE_FILE" \
-		"$DIAGNOSTIC_FILE"
-	[ "$status" -eq 0 ]
-	[ "$output" = "{}" ]
-
-	run grep -F "skill-usage-stats: record failed status=1 cause=skill-usage: write usage file failed code=EACCES file=/blocked/skill-usage.jsonl" "$DIAGNOSTIC_FILE"
-	[ "$status" -eq 0 ]
-}
-
-@test "usage hook bounds an overlong recorder failure cause" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for skill usage tests"
-	fi
-
-	PLUGIN_ROOT="$BATS_TEST_TMPDIR/plugin"
-	create_usage_plugin_root "$PLUGIN_ROOT"
-	printf '%s\n' \
-		'#!/usr/bin/env node' \
-		'process.stderr.write("x".repeat(1000) + "\n");' \
-		'process.exit(1);' \
-		>"$PLUGIN_ROOT/scripts/skill-usage.js"
-
-	run bash -c 'printf "%s" "$1" | env CLAUDE_PLUGIN_ROOT="$2" TRACKBED_SKILL_USAGE_FILE="$3" TRACKBED_SKILL_USAGE_DIAGNOSTIC_FILE="$4" bash "$2/hooks/skill-usage-stats.sh"' _ \
-		'{"prompt":"/kramme:overlong-cause","session_id":"session-overlong"}' \
-		"$PLUGIN_ROOT" \
-		"$USAGE_FILE" \
-		"$DIAGNOSTIC_FILE"
-	[ "$status" -eq 0 ]
-	[ "$output" = "{}" ]
-
-	diagnostic_line="$(grep -F "record failed status=1 cause=" "$DIAGNOSTIC_FILE")"
-	[ -n "$diagnostic_line" ]
-	cause="${diagnostic_line#*cause=}"
-	[ "${#cause}" -le 200 ]
 }
 
 @test "usage hook preserves diagnostic file permissions when pruning" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for skill usage tests"
-	fi
-
-	PLUGIN_ROOT="$BATS_TEST_TMPDIR/plugin"
-	create_usage_plugin_root "$PLUGIN_ROOT"
-	printf '%s\n' '#!/usr/bin/env node' 'process.exit(42);' >"$PLUGIN_ROOT/scripts/skill-usage.js"
+	touch "$BATS_TEST_TMPDIR/blocker"
+	export TRACKBED_SKILL_USAGE_FILE="$BATS_TEST_TMPDIR/blocker/skill-usage.jsonl"
 	export TRACKBED_SKILL_USAGE_DIAGNOSTIC_MAX_LINES=2
 	printf 'existing\n' >"$DIAGNOSTIC_FILE"
 	chmod 600 "$DIAGNOSTIC_FILE"
 
 	for skill in one two three; do
-		run bash -c 'printf "%s" "$1" | env CLAUDE_PLUGIN_ROOT="$2" TRACKBED_SKILL_USAGE_FILE="$3" TRACKBED_SKILL_USAGE_DIAGNOSTIC_FILE="$4" TRACKBED_SKILL_USAGE_DIAGNOSTIC_MAX_LINES="$5" bash "$2/hooks/skill-usage-stats.sh"' _ \
-			"{\"prompt\":\"/trackbed:$skill\",\"session_id\":\"session-diag\"}" \
-			"$PLUGIN_ROOT" \
-			"$USAGE_FILE" \
-			"$DIAGNOSTIC_FILE" \
-			"$TRACKBED_SKILL_USAGE_DIAGNOSTIC_MAX_LINES"
+		run run_usage_hook "{\"prompt\":\"/trackbed:$skill:run\",\"session_id\":\"session-diag\"}"
 		[ "$status" -eq 0 ]
 		[ "$output" = "{}" ]
 	done
@@ -368,12 +253,7 @@ create_usage_plugin_root() {
 }
 
 @test "usage hook records Codex prompts after the Conductor block as codex" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for skill usage tests"
-	fi
-
-	PLUGIN_ROOT="$BATS_TEST_TMPDIR/plugin"
-	create_usage_plugin_root "$PLUGIN_ROOT"
+	PLUGIN_ROOT="$BATS_TEST_DIRNAME/.."
 	PAYLOAD="$(jq -cn '{hook_event_name: "UserPromptSubmit", session_id: "thread-1", turn_id: "turn-1", transcript_path: null, cwd: "/tmp/repo", model: "gpt-5", permission_mode: "default", prompt: "<system_instruction>\nRun /kramme:conductor:hidden\n</system_instruction>\n$trackbed:pr:create now"}')"
 
 	run bash -c 'printf "%s" "$1" | env -u CLAUDECODE -u TRACKBED_AGENT_PLATFORM CLAUDE_PLUGIN_ROOT="$2" TRACKBED_SKILL_USAGE_FILE="$3" bash "$2/hooks/skill-usage-stats.sh"' _ \
@@ -389,10 +269,6 @@ create_usage_plugin_root() {
 }
 
 @test "usage hook records Claude Code prompts as claude-code" {
-	if ! command -v node >/dev/null 2>&1; then
-		skip "node is required for skill usage tests"
-	fi
-
 	run bash -c 'printf "%s" "$1" | env -u TRACKBED_AGENT_PLATFORM CLAUDECODE=1 bash "$2"' _ \
 		'{"hook_event_name":"UserPromptSubmit","prompt":"Run /trackbed:qa","session_id":"session-1"}' \
 		"$HOOK"
