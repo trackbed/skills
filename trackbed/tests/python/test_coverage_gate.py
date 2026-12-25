@@ -248,7 +248,8 @@ class CoverageGateTests(unittest.TestCase):
         self.data["javascript"] = {"contract_only": [vendor], "excluded": {vendor: "vendored"}}
         with self.assertRaisesRegex(ValueError, "duplicate javascript production sources"):
             self.load()
-        for entries in ([], {SHELL: []}, {SHELL: [""]}, {"": [SUITE]}):
+        path_suites: tuple[object, ...] = ([], {SHELL: []}, {SHELL: [""]}, {"": [SUITE]})
+        for entries in path_suites:
             with self.subTest(path_suites=entries), self.assertRaisesRegex(ValueError, "invalid path_suites mappings"):
                 gate.load_path_suites({"path_suites": entries})
 
@@ -332,7 +333,8 @@ class CoverageGateTests(unittest.TestCase):
         }
         self.bats(
             False,
-            "path_suites entries name missing files (3): plugin/config/*.json, plugin/evals/*/gone.sh, plugin/tests/gone.bats",
+            "path_suites entries name missing files (3): "
+            "plugin/config/*.json, plugin/evals/*/gone.sh, plugin/tests/gone.bats",
             f"path_suites entries repeat a suite the scan finds; remove them (1): {SHELL} -> {SUITE}",
         )
 

@@ -254,6 +254,9 @@
     "trackbed/scripts/lint_skill_contracts/source_loads.py": [
       "trackbed/tests/python/test_changed_tests.py"
     ],
+    "trackbed/scripts/resolve-branch-roles.sh": [
+      "trackbed/tests/commit-conventions-guidance.bats"
+    ],
     "trackbed/scripts/schemas/skill-contracts.json": [
       "trackbed/tests/lint-skill-contracts-mechanical.bats",
       "trackbed/tests/lint-skill-contracts-readme.bats",

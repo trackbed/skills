@@ -52,39 +52,149 @@ REFERENCE = re.compile(
     r"""(?<![^\s"'`;()<>|&=])[^\s"'`;()<>|&=]*\$\{?\w+\}?[^\s"'`;()<>|&]*"""
     r"""|(?<![\w"'`/$}.-])(?:[\w.:-]+/)+[\w.-]+\.(?:sh|py|m?js)\b"""
 )
-QUOTED = re.compile(r"'[^']*'")
 INLINE_SHELL = re.compile(r"""(\s-\w*c\s+)'([^']*)'""")
-POSITIONAL = re.compile(r'"?\$(?:[1-9]|@)')
-COMMAND_START = re.compile(r"&&|\|\|?|;|[$<]\(|`|(?<!\$)[{(]\s")
+POSITIONAL = re.compile(r"\$(?:(\d)|\{(\d)\}|(@))")
+ARGUMENT = re.compile(r"""(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s"'])+\s+""")
+SEPARATOR = re.compile(r"&&|\|\|?|;|(?<![<>])&(?!>)|\{(?=\s)")
 # What can stand between the start of a command and the program it runs.
 PREFIX = re.compile(
     r"""(?:(?:run|env|command|exec|if|while|until|then|do|else|!)(?=\s)|-u\s+\w+|--?[\w-]+"""
     r"""|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s"']*))\s+"""
 )
-INTERPRETER = re.compile(r'"?(?:source|\.|[\w./${]*(?:sh|node|python3?)(?:[\d.]+|_\w+)?\}?)"?\s+', re.IGNORECASE)
+INTERPRETER = re.compile(r'"?(?:source|\.|[\w./${]*(sh|node|python3?)(?:[\d.]+|_\w+)?\}?)"?\s+', re.IGNORECASE)
 OPTIONS = re.compile(r"(?:(?:-O\s+\w+|--emulate\s+\w+|[-+][\w-]+)\s+)*")
-SYNTAX_CHECK = re.compile(r"(?:^|\s)(?:-n|--check)\s")
+SYNTAX_CHECK = {"sh": re.compile(r"(?:^|\s)-[a-z]*n[a-z]*\s", re.I), "node": re.compile(r"(?:^|\s)(?:-c|--check)\s")}
+# The words of an inline shell command up to its code. A wrapper such as a suite's own `run_with_env` can come first.
+INLINE_BODY = re.compile(r"""(?:^|\s)"?[\w./${]*sh(?:[\d.]+|_\w+)?\}?"?\s+(?:[-+][\w-]+\s+)*-\w*c\s+""", re.IGNORECASE)
+HEREDOC = re.compile(r"""(?<!<)<<(-?)\s*(["']?)([A-Za-z_]\w*)\2(?!\w)""")
+SUBSTITUTION = re.compile(r"(?<!\\)\$\((?:[^()]|\([^()]*\))*\)")
+
+
+def command_before(line: str) -> str | None:
+    """The start of the command that is still open where `line` ends, or None inside a comment or literal text.
+
+    A command that ends in an open quote has only that quote character after its last word.
+    """
+    # Each open `"`, `(`, or backtick, with the position where its text starts.
+    opened = [("", 0)]
+    index = 0
+    while index < len(line):
+        kind, start = opened[-1]
+        char = line[index]
+        width = 1
+        if char == "\\":
+            width = 2
+        elif char == '"':
+            if kind == '"':
+                opened.pop()
+            else:
+                opened.append(('"', index + 1))
+        elif char == "`":
+            if kind == "`":
+                opened.pop()
+            else:
+                opened.append(("`", index + 1))
+        elif line.startswith("$(", index):
+            opened.append(("(", index + 2))
+            width = 2
+        elif kind != '"':
+            separator = SEPARATOR.match(line, index)
+            if char == "'":
+                end = line.find("'", index + 1)
+                if end < 0:
+                    shell = inline_shell(line[start:index])
+                    return command_before(line[index + 1 :]) if shell is not None else None
+                width = end + 1 - index
+            elif char == "#" and (index == 0 or line[index - 1].isspace()):
+                return None
+            elif char == "(":
+                opened.append(("(", index + 1))
+            elif char == ")" and kind == "(":
+                opened.pop()
+            elif separator or char == ")":
+                width = len(separator[0]) if separator else 1
+                opened[-1] = (kind, index + width)
+        index += width
+    kind, start = opened[-1]
+    if kind != '"':
+        return line[start:].lstrip()
+    if start < len(line):
+        outer = line[opened[-2][1] : start - 1]
+        return command_before(line[start:]) if inline_shell(outer) is not None else None
+    return line[opened[-2][1] :].lstrip()
+
+
+def program(command: str) -> tuple[str, str] | None:
+    """The kind of interpreter that a command starts, and the text after its name."""
+    command = without_prefix(command.lstrip())
+    interpreter = INTERPRETER.match(command)
+    return ((interpreter[1] or "").lower(), command[interpreter.end() :]) if interpreter else None
+
+
+def without_prefix(command: str) -> str:
+    while (prefix := PREFIX.match(command)) is not None:
+        command = command[prefix.end() :]
+    return command
+
+
+def inline_shell(command: str) -> str | None:
+    """The text after `-c` in a command that gives a shell its code inline, such as `bash -c 'code' name`."""
+    start = INLINE_BODY.search(command)
+    return command[start.end() :] if start else None
 
 
 def runs_next(before: str) -> bool:
     """Whether the path that follows `before` on a line is run or sourced, instead of passed as data."""
-    inline = INLINE_SHELL.search(before)
-    if inline:
-        body = inline[2]
-        return any(runs_next(body[: argument.start()]) for argument in POSITIONAL.finditer(body))
-    command = COMMAND_START.split(QUOTED.sub("''", before))[-1].lstrip()
-    while (prefix := PREFIX.match(command)) is not None:
-        command = command[prefix.end() :]
-    if command in ("", '"'):
+    command = command_before(before)
+    if command is None:
+        return False
+    inline = inline_shell(command)
+    if inline and inline.startswith("'"):
+        body, _, arguments = inline[1:].partition("'")
+        position = len(ARGUMENT.findall(arguments.lstrip()))
+        # The first argument is `$0`. A `"$@"` in place of a program runs the argument after it.
+        return any(
+            int(argument[1] or argument[2] or 1) == position and runs_next(body[: argument.start()])
+            for argument in POSITIONAL.finditer(body)
+        )
+    if without_prefix(command) in ("", '"'):
         return True
-    interpreter = INTERPRETER.match(command)
-    options = command[interpreter.end() :].rstrip('"') if interpreter else ""
-    return bool(interpreter and OPTIONS.fullmatch(options) and not SYNTAX_CHECK.search(options))
+    found = program(command)
+    if found is None:
+        return False
+    kind, options = found[0], found[1].rstrip('"')
+    check = SYNTAX_CHECK.get(kind)
+    return bool(OPTIONS.fullmatch(options) and not (check and check.search(options)))
+
+
+def without_heredoc_data(text: str) -> str:
+    """The text without the lines that a heredoc passes as data. A shell runs its heredoc, so that one stays."""
+    kept: list[str] = []
+    rest = text.split("\n")
+    index = 0
+    while index < len(rest):
+        line = rest[index]
+        index += 1
+        kept.append(line)
+        for heredoc in HEREDOC.finditer(line):
+            command = command_before(line[: heredoc.start()])
+            remaining = [later.lstrip("\t") if heredoc[1] else later for later in rest[index:]]
+            end = index + remaining.index(heredoc[3]) if heredoc[3] in remaining else None
+            if command is None or end is None:
+                continue
+            found = program(f"{command} ")
+            body = rest[index:end]
+            if found and found[0] == "sh" and OPTIONS.fullmatch(found[1].lstrip()):
+                kept.extend(body)
+            elif not heredoc[2]:
+                kept.extend(match.replace("\n", ";") for match in SUBSTITUTION.findall("\n".join(body)))
+            index = end + 1
+    return "\n".join(kept)
 
 
 def shell_code(text: str, folder: Path) -> str:
-    """The text with one command per line, no comments, and directory lookups spelled as paths."""
-    code = CONTINUATION.sub(" ", COMMENT.sub("", text))
+    """The text with one command per line, no comments or heredoc data, and directory lookups spelled as paths."""
+    code = CONTINUATION.sub(" ", COMMENT.sub("", without_heredoc_data(text)))
     code = INLINE_SHELL.sub(lambda match: match[0].replace("\n", ";"), code)
     return DIRECTORY.sub(r"\1", OWN_FOLDER.sub(lambda _: str(folder), code))
 
@@ -98,9 +208,10 @@ class ShellFile:
         self.code = shell_code(text, path.parent)
         self.sourced = {(path.parent / name).resolve() for name in SOURCED.findall(text)}
         self.values: dict[str, list[str]] = {}
-        helpers = [path.parent / f"{name}.bash" for name in LOADED_HELPER.findall(text)]
         # A loaded helper gives the suite variables. What its functions run counts only for its own tests.
-        for code in (self.code, *(shell_code(file.read_text("utf-8"), path.parent) for file in helpers if file.is_file())):
+        helpers = [path.parent / f"{name}.bash" for name in LOADED_HELPER.findall(text)]
+        helper_code = [shell_code(file.read_text("utf-8"), path.parent) for file in helpers if file.is_file()]
+        for code in (self.code, *helper_code):
             for name, quoted, bare in ASSIGNMENT.findall(code):
                 self.values.setdefault(name, []).append(quoted or bare)
         for name, words in LOOP.findall(self.code):
