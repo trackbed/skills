@@ -52,7 +52,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    ```bash
    COLLECT_ARGS=(--strict --stack-context)
    [ -n "${BASE_BRANCH_OVERRIDE:-}" ] && COLLECT_ARGS+=(--base "$BASE_BRANCH_OVERRIDE")
-
+   
    source "${CLAUDE_PLUGIN_ROOT}/scripts/lib/review-scope.sh" || exit 1
    collect_review_scope "${COLLECT_ARGS[@]}" || exit 1
    ```
@@ -193,12 +193,10 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
 8. **Sort the Findings**
 
    Record the successful `integrity` job first. Then read `references/finding-filter.md` and follow it for this step and the next, also when every primary reviewer returned zero findings. The step launches no agent.
-
    - Save all primary findings and run the helper's `sort` command. It passes every finding on a line the review scope added or changed, and every finding about the `PR description` or the `review-scope`.
    - Passed findings stay. Do not judge their relevance.
 
 9. **Judge the Rest and Record the Filter**
-
    - Judge only the findings `sort` returned under `judge`. A defect in unchanged code stays in scope when the change makes it reachable, depends on it for correctness, or exposes it; neither an unmodified file nor distance from a hunk alone makes a finding pre-existing. When relevance is uncertain, keep the finding.
    - A protected-subject finding (see `Protected-subject findings` in `references/review-discipline.md`) may be filtered as pre-existing or out of scope only when you cite the refuting `MERGE_BASE` line or explain why the change cannot reach the code; otherwise keep it active.
    - In the same step, check whether following a kept finding's suggestion would introduce slop, especially defensive programming that does not match local codebase practice or lacks a concrete failure path. A slop warning annotates the suggestion and never removes it.
