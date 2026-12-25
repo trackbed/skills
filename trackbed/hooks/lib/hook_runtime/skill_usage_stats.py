@@ -76,16 +76,18 @@ class SkillNames:
         import json
         import re
 
+        from .host import WHITESPACE
+
         with open(os.path.join(root, "scripts", "lib", "skill-name-spellings.json"), encoding="utf-8") as handle:
             spellings = json.load(handle)["prefixes"]
         self._skills_root = os.path.join(root, "skills")
         self._prefixes = [(spelling["prefix"], spelling["names"]) for spelling in spellings]
         name = f"((?:{'|'.join(re.escape(prefix) for prefix, _ in self._prefixes)})[A-Za-z0-9:_-]+)"
         # Claude Code records typed commands inside `<command-name>` tags, so a `>` may precede the slash.
-        self._slash = re.compile(rf"(?:^|\s|>)/{name}")
+        self._slash = re.compile(rf"(?:^|[{WHITESPACE}>])/{name}")
         # Codex users invoke skills as `$trackbed:...`; the slash form also works there.
-        self._codex = re.compile(rf"(?:^|\s|>)[$/]{name}")
-        self._direct = re.compile(rf"/?{name}(?:\s|$)")
+        self._codex = re.compile(rf"(?:^|[{WHITESPACE}>])[$/]{name}")
+        self._direct = re.compile(rf"/?{name}(?:[{WHITESPACE}]|$)")
 
     def in_prompt(self, text: str, codex: bool) -> list[str]:
         pattern = self._codex if codex else self._slash

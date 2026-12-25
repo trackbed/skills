@@ -19,7 +19,7 @@ INSTRUCTION_END = b"</system_instruction>"
 COMMAND_PREFIX = b"/trackbed:"
 # Claude Code accepts both the frontmatter name (`pr:github-review`) and its
 # hyphenated id (`pr-github-review`) after the plugin name.
-COMMAND_PATTERN = r"/trackbed:([a-z0-9][a-z0-9:-]*)(?=\s|$)"
+COMMAND_PATTERN = r"/trackbed:([a-z0-9][a-z0-9:-]*)"
 
 
 def could_match(payload: bytes) -> bool:
@@ -36,13 +36,13 @@ def parse_leading_command(prompt: str) -> tuple[str, str, str] | None:
     """
     import re
 
-    from .host import CONDUCTOR_INSTRUCTION_CLOSE, strip_conductor_instructions
+    from .host import CONDUCTOR_INSTRUCTION_CLOSE, WHITESPACE, strip_conductor_instructions
 
-    if not prompt.lstrip().startswith(INSTRUCTION_OPEN) or CONDUCTOR_INSTRUCTION_CLOSE not in prompt:
+    if not prompt.lstrip(WHITESPACE).startswith(INSTRUCTION_OPEN) or CONDUCTOR_INSTRUCTION_CLOSE not in prompt:
         return None
-    text = strip_conductor_instructions(prompt).lstrip()
-    match = re.match(COMMAND_PATTERN, text)
-    return (match[0], match[1], text[match.end() :].strip()) if match else None
+    text = strip_conductor_instructions(prompt).lstrip(WHITESPACE)
+    match = re.match(rf"{COMMAND_PATTERN}(?=[{WHITESPACE}]|$)", text)
+    return (match[0], match[1], text[match.end() :].strip(WHITESPACE)) if match else None
 
 
 def find_skill(root: str, typed_name: str) -> str | None:

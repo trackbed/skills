@@ -842,6 +842,30 @@ test("scan maps every spelling like the skill-usage-stats hook", async (t) => {
   );
 });
 
+test("scan separates commands like the skill-usage-stats hook", async (t) => {
+  const transcript = path.join(await tempDir(t), "transcript.jsonl");
+  /** @type {{ name: string, separator: string, counted: boolean }[]} */
+  const cases = JSON.parse(
+    await fs.readFile(
+      path.resolve(__dirname, "../fixtures/skill-separator-cases.json"),
+      "utf8",
+    ),
+  );
+
+  for (const { name, separator, counted } of cases) {
+    await writeUsageLines(transcript, [
+      {
+        type: "user",
+        message: { content: `Run${separator}/trackbed:qa` },
+        session_id: "session-1",
+      },
+    ]);
+    const result = runUsage(["scan", transcript, "--json"]);
+    assert.deepEqual([result.status, result.stderr], [0, ""], name);
+    assert.equal(JSON.parse(result.stdout).length, counted ? 1 : 0, name);
+  }
+});
+
 test("scan counts Claude Code command-name transcript records", async (t) => {
   const transcript = path.join(await tempDir(t), "session.jsonl");
   const content =

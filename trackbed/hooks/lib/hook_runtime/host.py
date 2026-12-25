@@ -13,6 +13,12 @@ PLATFORM_CODEX = "codex"
 PLATFORM_CLAUDE_CODE = "claude-code"
 
 CONDUCTOR_INSTRUCTION_CLOSE = "</system_instruction>"
+# What JavaScript's `\s` and `trim()` match. Python's own versions differ on U+FEFF, U+0085, and
+# U+001C to U+001F, so the hooks would disagree with `scripts/skill-usage.js` about those.
+WHITESPACE = (
+    "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+    "\u2028\u2029\u202f\u205f\u3000\ufeff"
+)
 CODEX_ROLLOUT_FILE = re.compile(r"rollout-.+\.jsonl")
 
 

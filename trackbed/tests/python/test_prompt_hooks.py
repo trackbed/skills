@@ -109,6 +109,14 @@ class ConductorSlashCommandTest(unittest.TestCase):
             ("/trackbed:pr:github-review", "pr:github-review", "8704 --stack\nfocus on tests"),
         )
 
+    def test_separates_commands_by_javascript_whitespace(self) -> None:
+        parse = conductor_slash_command.parse_leading_command
+        self.assertEqual(parse(f"\ufeff{self.BLOCK}\ufeff/trackbed:qa\ufeff8704\ufeff"), ("/trackbed:qa", "qa", "8704"))
+        for separator in ("\x85", "\x1c"):
+            with self.subTest(separator=separator):
+                self.assertIsNone(parse(f"{self.BLOCK}{separator}/trackbed:qa"))
+                self.assertIsNone(parse(f"{self.BLOCK}/trackbed:qa{separator}8704"))
+
     def test_ignores_prompts_without_a_leading_command(self) -> None:
         for prompt in (
             "/trackbed:pr:create",
@@ -251,6 +259,15 @@ class SkillUsageStatsTest(unittest.TestCase):
                 recognized = [(record["skill"], record["kind"]) for record in records if "skill" in record]
                 expected = [(case["skill"], "explicit"), (case["skill"], "tool")] if case["skill"] else []
                 self.assertEqual(recognized, expected)
+
+    def test_finds_commands_after_the_whitespace_skill_usage_js_accepts(self) -> None:
+        cases = json.loads((PLUGIN_ROOT / "tests" / "fixtures" / "skill-separator-cases.json").read_text())
+        records = self.record(
+            *({"prompt": f"Run{case['separator']}/trackbed:qa", "session_id": case["name"]} for case in cases)
+        )
+        self.assertEqual(
+            [record["sessionId"] for record in records], [case["name"] for case in cases if case["counted"]]
+        )
 
     def test_keeps_skill_events_that_name_the_plugin_but_no_shipped_skill(self) -> None:
         inputs = (
