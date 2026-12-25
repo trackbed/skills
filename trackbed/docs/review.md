@@ -26,7 +26,7 @@ A run does this:
 
 1. It finds the base branch and collects what changed: committed, staged, unstaged, and untracked files.
 2. It measures the change's risk, then starts the reviewers that apply to those files at that [level](#review-levels), such as the ones for tests, error handling, types, security, and performance.
-3. It filters out findings your changes did not cause, and flags review suggestions that would themselves add clutter.
+3. It keeps every finding on a line you added or changed, judges whether your changes caused the rest, and flags review suggestions that would themselves add clutter. Findings it filters out stay listed in the report with the reason.
 4. It writes the report. Nothing in your code changes unless you pass `--loop`.
 
 `REVIEW_OVERVIEW.md` lists Critical issues, Important issues, and Suggestions. Each finding has an ID, a location, a confidence score, and its evidence, and the report closes with a recommended action. `/trackbed:pr:resolve-review` reads the same file to fix the findings it can fix safely.
@@ -55,7 +55,6 @@ A default review runs at `light`, `balanced`, or `full`, chosen from the determi
 
 - The execution plan retains default `all` scope with `noCleanup: true`, records the skipped dimensions, and can seal and pass convergence's `--aspects all` completion check.
 - Combining the flag with explicitly requested cleanup aspects or cleanup emphasis is rejected.
-- When every reviewer returns zero findings, the relevance validator and slop meta-review are recorded as skipped instead of launched, and the report states each skip.
 
 ### Closeout Loop and Re-Reviews
 

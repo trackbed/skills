@@ -7,8 +7,8 @@ Read this before selecting standard or Team Mode. It applies to default, filtere
 - Freeze normalized aspects and applicability before the first reviewer launch. Default is `["all"]`. Never invent an aspect filter to save time or tokens.
 - Run the selected specialized agents with their full missions and required references. A parent-only review or one agent impersonating several reviewers does not satisfy the selected jobs. The `lean`, `removal`, `refactor`, and `simplify` dimensions share one cleanup-reviewer invocation. The `security` dimension has one required reviewer selected below.
 - Wait for every selected reviewer. Do not cancel, omit, or replace a reviewer because the diff looks small, CI passes, enough findings exist, another reviewer found nothing, or elapsed time feels excessive. Capacity limits mean queueing.
-- Zero findings still require previous-context processing, aggregation, and the final checklist. Save explicit zero-result output; silence, a launch acknowledgement, or a progress message is not a completed review.
-- The two downstream agent stages are skipped only when nothing reaches them: record `relevance` as `skipped` when every primary reviewer returned zero findings, and `slop-meta` as `skipped` when relevance left no validated finding or suggestion (always when `relevance` was skipped; the helper then refuses to start `slop-meta`). A skip launches no agent, saves output that starts with `Skipped:` and says why, and adds `Relevance validation: skipped (no findings)` or `Slop meta-review: skipped (no findings)` to the report; the seal rejects a skip the report does not state. No other job may be skipped.
+- Zero findings still require the finding filter, previous-context processing, aggregation, and the final checklist. Save explicit zero-result output; silence, a launch acknowledgement, or a progress message is not a completed review.
+- No job may be skipped. A run that did not record the `filter` stage cannot be sealed, and neither can a report that leaves out a finding the filter removed.
 - Actual unavailability, timeout, cancellation, malformed output, or a missing stage makes the run `INCOMPLETE`. Preserve partial findings and failure evidence; never call it complete, clean, passed, approved, or converged. User cancellation stops work and stays incomplete. Do not wait indefinitely on a failed agent.
 - A changed review scope requires a fresh full run to claim completion. Existing mutation recovery may preserve useful findings, but cannot certify the new tree.
 
@@ -115,20 +115,19 @@ Record each primary reviewer as soon as its result is available, before waiting 
 node "$REVIEW_SKILL_DIR/scripts/review-execution.js" record "$REVIEW_RUN" --manifest "$MANIFEST"
 ```
 
-The manifest is a JSON array of `{"job", "status", "output", "agentId"}` objects in execution order; orchestrator jobs and skipped stages omit `agentId`. The helper applies every entry with the same checks as `start` and `finish`, and records nothing when any entry fails. Record each downstream stage the same way once it finishes, combining consecutive orchestrator stages in one manifest.
+The manifest is a JSON array of `{"job", "status", "output", "agentId"}` objects in execution order; orchestrator jobs omit `agentId`. The helper applies every entry with the same checks as `start` and `finish`, and records nothing when any entry fails. Record each downstream stage except `filter` the same way once it finishes, combining consecutive stages in one manifest. The `filter` command records its own stage.
 
-After all primary reviewers return, record these jobs in order using `record` or the same start/finish commands. Orchestrator jobs omit `--agent-id`. A pending job that cannot launch may be finished directly with `--status failed` and saved failure evidence; never invent a host ID. If at least one primary reviewer succeeded and all others have terminal states, downstream stages may process the partial batch, but the failed primary jobs still prevent sealing. All-primary or relevance failure stops downstream work under the existing no-report rule:
+After all primary reviewers return, record these orchestrator jobs in order. Use the `filter` command for `filter`, and `record` or the same start/finish commands without `--agent-id` for the others. A pending job that cannot launch may be finished directly with `--status failed` and saved failure evidence; never invent a host ID. If at least one primary reviewer succeeded and all others have terminal states, downstream stages may process the partial batch, but the failed primary jobs still prevent sealing. All-primary or filter failure stops downstream work under the existing no-report rule:
 
-| Job | Executor | Saved output |
-| --- | --- | --- |
-| `integrity` | orchestrator | Before/after manifest comparison and mutation disposition |
-| `relevance` | new relevance-validator invocation, or `skipped` when every primary reviewer returned zero findings | Classifications over all primary findings, or `Skipped:` evidence |
-| `slop-meta` | new deslop-reviewer invocation, or `skipped` when no validated finding or suggestion remains | Meta-review annotations over validated findings, or `Skipped:` evidence |
-| `previous-context` | orchestrator | Prior-source counts, revalidation, carry-forward and filtering decisions, or explicit none |
-| `aggregation` | orchestrator | Dedupe, precedence, deletion dependencies, emphasis, action-class normalization and stable IDs |
-| `final-check` | orchestrator | Completed discipline checklist and final report structure check |
+| Job | Saved output |
+| --- | --- |
+| `integrity` | Before/after manifest comparison and mutation disposition |
+| `filter` | Written by the helper: kept and filtered findings with reasons, evidence, and slop warnings. Follow `references/finding-filter.md` |
+| `previous-context` | Prior-source counts, revalidation, carry-forward and filtering decisions, or explicit none |
+| `aggregation` | Dedupe, precedence, deletion dependencies, emphasis, action-class normalization and stable IDs |
+| `final-check` | Completed discipline checklist and final report structure check |
 
-Each delegated job that runs needs a distinct invocation ID, including slop meta-review. Keep the existing shared-tree safety checks. If any required job fails, retain the run as incomplete; a retry uses a new full run with fresh scope and agents. A job the host cut off without a result has not failed; resume it under `Resume an interrupted run`. Optional diff-comment projection is outside the completion gate and cannot repair missing coverage.
+Each primary reviewer needs a distinct invocation ID. Keep the existing shared-tree safety checks. If any required job fails, retain the run as incomplete; a retry uses a new full run with fresh scope and agents. A job the host cut off without a result has not failed; resume it under `Resume an interrupted run`. Optional diff-comment projection is outside the completion gate and cannot repair missing coverage.
 
 ## Resume an interrupted run
 
@@ -175,7 +174,7 @@ Save the exact report draft to a temporary file even for inline output. Before p
 node "$REVIEW_SKILL_DIR/scripts/review-execution.js" seal "$REVIEW_RUN" --report "$REVIEW_DRAFT"
 ```
 
-Only exit zero authorizes publishing the exact sealed report bytes. For a file-backed review, publish them to `REVIEW_OVERVIEW.md` in `REPORT_DIR`, then run `node "$REVIEW_SKILL_DIR/scripts/review-execution.js" check "$REVIEW_RUN"`. With no `--report` argument, both `seal` and `check` read the path selected by the shared report-directory helper. Require the published file to pass this check before claiming completion. A failed seal means `Review status: INCOMPLETE`: name missing jobs, preserve partial results and do not overwrite a prior complete report with an apparently successful result. All-primary or relevance failure retains the existing no-report rule; report the failure inline with the run path. No findings is never proof of completion.
+Only exit zero authorizes publishing the exact sealed report bytes. For a file-backed review, publish them to `REVIEW_OVERVIEW.md` in `REPORT_DIR`, then run `node "$REVIEW_SKILL_DIR/scripts/review-execution.js" check "$REVIEW_RUN"`. With no `--report` argument, both `seal` and `check` read the path selected by the shared report-directory helper. Require the published file to pass this check before claiming completion. A failed seal means `Review status: INCOMPLETE`: name missing jobs, preserve partial results and do not overwrite a prior complete report with an apparently successful result. All-primary or filter failure retains the existing no-report rule; report the failure inline with the run path. No findings is never proof of completion.
 
 Consumers save exact canonical report content to a temporary file and rerun:
 

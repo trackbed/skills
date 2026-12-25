@@ -93,14 +93,13 @@ PY
     "Run the gate only in a full pass whose Gates 1–3 triage left nothing to change"
 }
 
-@test "delta rounds trim Gate 1 to correctness reviewers and skip an empty slop meta-review" {
+@test "delta rounds trim Gate 1 to correctness reviewers" {
   require_phrases "$POLICY" "--no-cleanup --base {pre-batch-commit}"
   require_phrases "$CODE_REVIEW" \
     "[--no-cleanup]" \
     "set \`NO_CLEANUP=true\`" \
     "exclude \`lean\`, \`refactor\`, and \`simplify\` from this default set" \
     "the flag never removes a dimension the user asked for by name" \
-    "Slop meta-review: skipped (no findings)" \
     "Always end the run with \`Reviewers launched: N\`"
 }
 
@@ -237,13 +236,13 @@ PY
     "is the budget before review convergence's one extra cycle"
 }
 
-@test "code review records empty downstream stages as skipped and batches ledger writes" {
+@test "code review filters findings without an agent and batches ledger writes" {
   require_phrases "$CODE_REVIEW" \
-    "If every primary reviewer returned zero findings, do not launch the validator" \
-    'record `slop-meta` as `skipped` with `Skipped:` evidence'
+    'read `references/finding-filter.md` and follow it for this step and the next, also when every primary reviewer returned zero findings' \
+    "The step launches no agent"
   require_phrases "$EXECUTION_CONTRACT" \
     'node "$REVIEW_SKILL_DIR/scripts/review-execution.js" record "$REVIEW_RUN" --manifest "$MANIFEST"' \
-    "No other job may be skipped."
+    "No job may be skipped."
   require_phrases "$POLICY" '`--entry` also takes a JSON array' 'none needs a `--help` lookup'
 }
 

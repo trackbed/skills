@@ -92,7 +92,7 @@ load 'test_helper/common'
 @test "execution helper usage lists the status and requeue commands" {
   run node "$BATS_TEST_DIRNAME/../skills/pr:code-review/scripts/review-execution.js" status
   [ "$status" -ne 0 ]
-  [[ "$output" == *'init|start|finish|record|requeue|status|seal|check'* ]] || false
+  [[ "$output" == *'init|start|finish|record|sort|filter|requeue|status|seal|check'* ]] || false
 }
 
 @test "SQLite review evidence is available through the execution helper" {

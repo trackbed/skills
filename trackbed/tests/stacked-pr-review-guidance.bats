@@ -30,9 +30,9 @@ setup() {
   done
 }
 
-@test "stacked layers hand reviewer rules to every reviewer and the relevance validator" {
+@test "stacked layers hand reviewer rules to every reviewer and to whoever judges relevance" {
   grep -qF "also pass every agent the stack context JSON and $RULES" skills/pr:code-review/SKILL.md
-  grep -qF '`PR_CONTEXT_JSON` if present, and `STACK_CONTEXT` when it reports `stacked`' skills/pr:code-review/SKILL.md
+  grep -qF 'when `STACK_CONTEXT` reports `stacked`, code from a layer below is `pre-existing`' "skills/pr:code-review/references/finding-filter.md"
   grep -qF "the stack context JSON and $RULES" skills/pr:code-review/references/team-mode.md
   grep -qF "the stack context JSON and $RULES" skills/pr:convention-review/SKILL.md
   grep -qF 'Add `STACK_CONTEXT` when it reports `stacked`.' skills/pr:convention-review/SKILL.md

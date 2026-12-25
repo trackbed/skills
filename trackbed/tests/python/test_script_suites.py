@@ -59,10 +59,10 @@ class ScriptSuitesTests(unittest.TestCase):
             f'{SETUP}[ -x "$SCRIPT" ]\n',
             f'{SETUP}bash -n "$SCRIPT"\n',
             f'{SETUP}node "$OTHER" "$SCRIPT"\n',
-            f'{SETUP}python3 - "$SCRIPT" << \'PY\'\n',
+            f"{SETUP}python3 - \"$SCRIPT\" << 'PY'\n",
             f'{SETUP}cp "$SCRIPT" "$FIXTURE/scripts/"\n',
-            f"{SETUP}bash -c 'grep -q usage \"$1\"' _ \"$SCRIPT\"\n",
-            "grep -qF '\"${CLAUDE_PLUGIN_ROOT}/scripts/check.sh\" --json' \"$SKILL\"\n",
+            f'{SETUP}bash -c \'grep -q usage "$1"\' _ "$SCRIPT"\n',
+            'grep -qF \'"${CLAUDE_PLUGIN_ROOT}/scripts/check.sh" --json\' "$SKILL"\n',
             'pin "scripts/check.sh" "$SKILL"\n',
             '[[ "$output" == *"run scripts/check.sh"* ]] || false\n',
             f'{SETUP}echo "first; $SCRIPT"\n',
@@ -82,31 +82,31 @@ class ScriptSuitesTests(unittest.TestCase):
     def test_heredoc_data_does_not_cover_a_script(self) -> None:
         self.assert_covers(
             False,
-            f"{SETUP}cat > \"$FIXTURE\" <<'SH'\n\"$SCRIPT\"\nSH\n",
-            f"{SETUP}cat > \"$FIXTURE\" <<'SH'\n$(\"$SCRIPT\")\nSH\n",
+            f'{SETUP}cat > "$FIXTURE" <<\'SH\'\n"$SCRIPT"\nSH\n',
+            f'{SETUP}cat > "$FIXTURE" <<\'SH\'\n$("$SCRIPT")\nSH\n',
             f'{SETUP}cat <<-EOF\n"$SCRIPT" \\$("$SCRIPT")\n\tEOF\n',
         )
         self.assert_covers(
             True,
             f'{SETUP}cat <<EOF\nresult: $("$SCRIPT")\nEOF\n',
             f'{SETUP}run bash -s <<EOF\n"$SCRIPT"\nEOF\n',
-            f"{SETUP}cat > \"$FIXTURE\" <<'SH'\ndata\nSH\nrun \"$SCRIPT\"\n",
+            f'{SETUP}cat > "$FIXTURE" <<\'SH\'\ndata\nSH\nrun "$SCRIPT"\n',
         )
 
     def test_an_inline_shell_command_covers_the_argument_it_runs(self) -> None:
         self.assert_covers(
             True,
-            f"{SETUP}run bash -c 'source \"$1\"; is_enabled \"$2\"' _ \"$SCRIPT\" hook\n",
+            f'{SETUP}run bash -c \'source "$1"; is_enabled "$2"\' _ "$SCRIPT" hook\n',
             f'{SETUP}run bash -c \'printf "%s" "$1" | bash "$2"\' _ "$payload" "$SCRIPT"\n',
-            f"{SETUP}bash -uc '\n  cd \"$1\"\n  \"$2\"\n' _ \"$WORK\" \"$SCRIPT\"\n",
-            f"{SETUP}bash -c '\"$@\"' _ \"$SCRIPT\" value\n",
-            f"{SETUP}run_with_env \"$@\" bash -c 'source \"$1\"' _ \"$SCRIPT\"\n",
+            f'{SETUP}bash -uc \'\n  cd "$1"\n  "$2"\n\' _ "$WORK" "$SCRIPT"\n',
+            f'{SETUP}bash -c \'"$@"\' _ "$SCRIPT" value\n',
+            f'{SETUP}run_with_env "$@" bash -c \'source "$1"\' _ "$SCRIPT"\n',
         )
         self.assert_covers(
             False,
-            f"{SETUP}run bash -c '\"$1\"; grep -q usage \"$2\"' _ \"$OTHER\" \"$SCRIPT\"\n",
-            f"{SETUP}bash -c '\"$@\"' _ grep \"$SCRIPT\"\n",
-            f"{SETUP}grep -c '\"$1\"' _ \"$SCRIPT\"\n",
+            f'{SETUP}run bash -c \'"$1"; grep -q usage "$2"\' _ "$OTHER" "$SCRIPT"\n',
+            f'{SETUP}bash -c \'"$@"\' _ grep "$SCRIPT"\n',
+            f'{SETUP}grep -c \'"$1"\' _ "$SCRIPT"\n',
         )
 
     def test_a_copy_counts_as_the_script_it_was_made_from(self) -> None:

@@ -71,6 +71,10 @@ When the remediation budget runs out with a required finding still open, review 
 
 The callers' default budget of two, the direct default of five, and the ceiling of five are unchanged. The extra cycle replaces one the user approved about four times in five, so the added cost is roughly the remaining fifth.
 
+## Proposed Amendment (2026-12-24, pending acceptance)
+
+The [single filter step record](2026-12-24-single-review-filter-step.md) replaces the relevance and slop meta-review stages with one filter step that launches no agent and always runs. The "Code-review bookkeeping" rule that lets those stages be recorded as `skipped` would no longer apply. `review-execution.js record --manifest` stays for the other stages.
+
 ## Adoption Review
 
 On 2027-01-20, re-measure the same two workflows with the same weighting and compare against the 2026-10-20 baseline: review-phase tokens and active minutes by profile, the profile distribution, cycles per run, how often the extra cycle ran and settled the open findings, validation-only cost, and how often human review or follow-up commits found defects on `light`-profile branches that a deeper profile would have caught.

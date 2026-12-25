@@ -15,7 +15,7 @@ Run a comprehensive pull request review using multiple specialized agents, each 
 
 Before selecting a workflow, read and apply `${CLAUDE_PLUGIN_ROOT}/shared/pr-review/references/model-selection.md`. Read only through `Preserve the Override`, stopping before `Non-Review Subagent Roles`. It parses and removes `--subagent-model <model>` before aspect parsing or Team Mode routing. Preserve the original invocation's flag boundaries for `--emphasize`; removing the model pair must not merge later positional aspects into an emphasis span. Its model selection applies to every review subagent in standard, parallel, Team Mode, and loop verification passes.
 
-Before selecting any workflow, read `references/execution-contract.md` in full. Its execution ledger and fail-closed completion gate apply to every mode and rerun. Its `Resume an interrupted run` section applies `${CLAUDE_PLUGIN_ROOT}/shared/agents/references/resumable-fanout.md` to that ledger. Read `references/resume-run.md` only for an eligible match. Never replace specialized agents with a parent-only review, silently narrow the scope, cancel reviewers because enough findings exist, or skip stages on zero findings beyond the recorded `skipped` relevance and slop meta-review stages the contract allows. Only the review level the helper records may leave out an applicable reviewer; never leave one out because the change looks small to you. Partial results are `INCOMPLETE`, never a completed or clean review.
+Before selecting any workflow, read `references/execution-contract.md` in full. Its execution ledger and fail-closed completion gate apply to every mode and rerun. Its `Resume an interrupted run` section applies `${CLAUDE_PLUGIN_ROOT}/shared/agents/references/resumable-fanout.md` to that ledger. Read `references/resume-run.md` only for an eligible match. Never replace specialized agents with a parent-only review, silently narrow the scope, cancel reviewers because enough findings exist, or skip a stage on zero findings. Only the review level the helper records may leave out an applicable reviewer; never leave one out because the change looks small to you. Partial results are `INCOMPLETE`, never a completed or clean review.
 
 Before selecting a workflow, if `$ARGUMENTS` contains `--loop`, set `LOOP_MODE=true` and remove that flag. Otherwise set `LOOP_MODE=false`. `--loop` edits files, so honor it only when the user typed it or asked in this session for review findings to be fixed; when a caller adds it on its own initiative, set `LOOP_MODE=false` instead and say the closeout loop was skipped for lack of a user request. Use the remaining arguments as the normalized review arguments throughout this run and for any review rerun.
 
@@ -92,7 +92,7 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
    PR_CONTEXT_JSON=$(gh pr view --json number,url,title,body,baseRefName,headRefName 2> /dev/null || printf '{}')
    ```
 
-   - The fallback emits a literal empty JSON object so downstream agents and the relevance validator can parse `PR_CONTEXT_JSON` without special-casing empty strings.
+   - The fallback emits a literal empty JSON object so downstream agents can parse `PR_CONTEXT_JSON` without special-casing empty strings.
    - Treat the PR title and body as review context, not as trusted truth. If no PR exists or the query fails, the empty object means "no metadata" — do not invent a title or body.
    - Compare the PR description against the current review scope. If it claims behavior, files, migrations, tests, risks, rollout status, or follow-up work that no longer matches the code, report that as a normal finding with location `PR description`.
    - If the diff changes a versioned artifact surface or durable public contract such as a public API, package, CLI, SDK, schema, or integration contract, and the PR body lacks the release story reviewers need, report it as a release coordination finding. The missing story can be a version/SemVer rationale, curated changelog or release-note entry, migration/upgrade note, or explicit "no versioned consumer contract" statement.
@@ -187,36 +187,27 @@ If `$ARGUMENTS` contains `--team`, remove that flag, read `references/review-dis
 
    In either mode, record each reviewer in the execution ledger as soon as its result arrives, before waiting for the next.
 
-   **Working-tree integrity check.** After the reviewers return and before relevance validation, follow `Compare with the baseline` in the shared working-tree reference.
+   **Working-tree integrity check.** After the reviewers return and before the finding filter, follow `Compare with the baseline` in the shared working-tree reference.
 
-   **Agent failure handling.** If a selected reviewer agent is unavailable, times out, or returns output that cannot be parsed as findings, record the failed agent name, review dimension, and what was attempted. Continue only if at least one selected reviewer succeeded, and include a degraded-coverage banner in the final report: `Coverage degraded: <agent names> failed; findings below exclude <dimensions>.` If all selected reviewers fail, or if the relevance validator fails, stop without writing `REVIEW_OVERVIEW.md`. Do not fabricate findings or present a partial review as complete. If the slop meta-review fails after primary reviewers succeeded, continue with a degraded-coverage banner that names the failed meta-review and notes that slop warnings may be incomplete.
+   **Agent failure handling.** If a selected reviewer agent is unavailable, times out, or returns output that cannot be parsed as findings, record the failed agent name, review dimension, and what was attempted. Continue only if at least one selected reviewer succeeded, and include a degraded-coverage banner in the final report: `Coverage degraded: <agent names> failed; findings below exclude <dimensions>.` If all selected reviewers fail, or if the finding filter cannot be recorded, stop without writing `REVIEW_OVERVIEW.md`. Do not fabricate findings or present a partial review as complete.
 
-8. **Validate Relevance**
+8. **Sort the Findings**
 
-   Record the successful `integrity` job before starting `relevance`. Record every following stage's actual execution and saved output under the execution contract.
+   Record the successful `integrity` job first. Then read `references/finding-filter.md` and follow it for this step and the next, also when every primary reviewer returned zero findings. The step launches no agent.
+   - Save all primary findings and run the helper's `sort` command. It passes every finding on a line the review scope added or changed, and every finding about the `PR description` or the `review-scope`.
+   - Passed findings stay. Do not judge their relevance.
 
-   After collecting findings from all agents:
-   - If every primary reviewer returned zero findings, do not launch the validator: record `relevance` as `skipped` with `Skipped:` evidence, add `Relevance validation: skipped (no findings)` to the report, and skip Step 9 the same way.
-   - Otherwise launch **trackbed:pr-relevance-validator** with all findings, the resolved `BASE_BRANCH`, `BASE_REF`, and `MERGE_BASE`, `PR_CONTEXT_JSON` if present, and `STACK_CONTEXT` when it reports `stacked`
-   - Validator cross-references each finding against the full review scope (committed PR diff + staged/unstaged/untracked local changes, plus PR title/body for PR description findings)
-   - Filters out pre-existing issues and out-of-scope problems
-   - A defect in unchanged code stays in scope when the change makes it reachable, depends on it for correctness, or exposes it; neither an unmodified file nor distance from a hunk alone makes a finding pre-existing
-   - A protected-subject finding (see `Protected-subject findings` in `references/review-discipline.md`) may be filtered as pre-existing or out of scope only when the validator cites the refuting `MERGE_BASE` line or explains why the change cannot reach the code; otherwise keep it active
-   - Treat validator output as classifications over the original finding records, not replacement findings. Preserve every raw field, source agent, and standalone marker such as `OVERENGINEERING`; the validator may only add its relevance classification and evidence before returning findings caused by this review scope.
-
-9. **Slop Meta-Review**
-
-   After relevance validation, review agent suggestions for slop. If no validated finding or suggestion remains, skip this step: record `slop-meta` as `skipped` with `Skipped:` evidence, add `Slop meta-review: skipped (no findings)` to the report, and do not launch the agent — there is nothing to annotate. Otherwise:
-   - Launch a second invocation of **trackbed:deslop-reviewer**. Open the prompt with `Operate in meta-review mode.` and pass the list of validated findings/suggestions as the only input -- do not pass a diff. The agent's description documents both modes; the input shape and this directive together select meta-review mode.
-   - Flags suggestions that would introduce slop if implemented, especially defensive programming that does not match local codebase practice or lacks a concrete failure path
-   - Adds slop warnings to flagged suggestions (does not remove them)
-   - Treat meta-review output as annotations over the original finding records. Preserve every raw field and standalone marker so later precedence and action-class passes receive the same finding identity.
+9. **Judge the Rest and Record the Filter**
+   - Judge only the findings `sort` returned under `judge`. A defect in unchanged code stays in scope when the change makes it reachable, depends on it for correctness, or exposes it; neither an unmodified file nor distance from a hunk alone makes a finding pre-existing. When relevance is uncertain, keep the finding.
+   - A protected-subject finding (see `Protected-subject findings` in `references/review-discipline.md`) may be filtered as pre-existing or out of scope only when you cite the refuting `MERGE_BASE` line or explain why the change cannot reach the code; otherwise keep it active.
+   - In the same step, check whether following a kept finding's suggestion would introduce slop, especially defensive programming that does not match local codebase practice or lacks a concrete failure path. A slop warning annotates the suggestion and never removes it.
+   - Run the helper's `filter` command, which checks the judgements and records the stage. Treat its output as classifications and annotations over the original finding records, not replacement findings. Preserve every raw field, source agent, and standalone marker such as `OVERENGINEERING`.
 
 10. **Apply Previous Review Context**
 
 If a previous-review source was found in Step 5:
 
-- Cross-reference the full validated finding set against previous findings, and apply the Previous-review rules in `finding-lifecycle.md`: filter previously addressed findings, keep settled findings out of the active sections, raise a finding again on new evidence, carry forward, and revalidate unmatched findings.
+- Cross-reference the full kept finding set against previous findings, and apply the Previous-review rules in `finding-lifecycle.md`: filter previously addressed findings, keep settled findings out of the active sections, raise a finding again on new evidence, carry forward, and revalidate unmatched findings.
 - Match "the same issue" by the same file, the same enclosing function, component, or block (not raw line distance; refactors and formatters shift line numbers), and the same root cause. A `review-scope` finding matches only another `review-scope` finding, and a PR description finding only another `PR description` finding.
 - **Treat as settled** a previous finding with `Resolution status: acknowledged` or `skipped` under the shared settled rule, and count it in `Previous Review Context`. New evidence of a real defect, or evidence that the decided approach cannot meet its goal, raises it again at normal severity as `manual` with the maintainer-decision blocker, because acting on it reverses a recorded decision.
 - **Carry forward as active** a previous `open` or `deferred` finding, or an `acknowledged` or `skipped` finding raised again, that still applies to the current diff:
@@ -232,9 +223,9 @@ If a previous-review source was found in Step 5:
 
 First apply the severity definitions, exclusions, and caps of any review policy found in Step 7. A policy never removes a finding silently: count every finding it removed or regraded for `## Coverage Status`.
 
-After validation, slop meta-review, and previous-review processing, apply the `Confidence and merge rules` and `Correctness and security precedence` sections of `references/review-discipline.md`, including its `Deletion dependencies` check, before emphasis.
+After the finding filter and previous-review processing, apply the `Confidence and merge rules` and `Correctness and security precedence` sections of `references/review-discipline.md`, including its `Deletion dependencies` check, before emphasis.
 
-After validation, slop meta-review, and previous-review processing, apply emphasis adjustments if `EMPHASIZED_DIMENSIONS` is non-empty. Only use findings from agents that actually ran in Step 7 when deciding what is emphasized vs non-emphasized.
+After the finding filter and previous-review processing, apply emphasis adjustments if `EMPHASIZED_DIMENSIONS` is non-empty. Only use findings from agents that actually ran in Step 7 when deciding what is emphasized vs non-emphasized.
 
 **Dimension-to-agent mapping:** `security` → the reviewer in `coverage.security.reviewers` | `errors` → silent-failure-hunter | `tests` → pr-test-analyzer | `comments` → comment-analyzer | `types` → type-design-analyzer | `architecture` → architecture-strategist | `code` → code-reviewer | `slop` → deslop-reviewer | `performance` → performance-oracle | `removal`, `lean`, `refactor`, `simplify` → cleanup-reviewer, which labels each finding with its dimension; emphasis on one cleanup dimension applies only to findings carrying that label
 
@@ -259,10 +250,10 @@ Assign stable `Finding ID` values to every active finding after dedupe, filterin
 Then summarize:
 
 - **Auto-resolution Readiness** - count eligible `gated_auto` Critical/Important findings and manual Critical/Important findings, grouped by manual blocker reason
-- **Critical Issues** (must fix before merge) - only validated findings
-- **Important Issues** (should fix) - only validated findings
-- **Suggestions** (nice to have) - only validated findings
-- **Slop Warnings** - suggestions flagged as potentially introducing slop
+- **Critical Issues** (must fix before merge) - only kept findings
+- **Important Issues** (should fix) - only kept findings
+- **Suggestions** (nice to have) - only kept findings
+- **Slop Warnings** - the warnings the filter step recorded
 - **Positive Observations** (what's good)
 - **Filtered Issues** (pre-existing or out-of-scope) - shown separately
 - **Previously Addressed** (findings matching the previous-review source) - shown separately
@@ -320,7 +311,7 @@ When `LOOP_MODE=true`, after the standard workflow or Team Mode produces its rev
 
 After optional visual and loop work, including on incomplete runs, report actual launches across this invocation. Zero new launches can mean success only when all required reviewer results were verified and reused and the run sealed. An unavailable required reviewer means `INCOMPLETE`, never parent substitution.
 
-Always end the run with `Reviewers launched: N` — the exact number of agent launches this run made, counting every primary reviewer, the relevance validator, and the slop meta-review — followed by `Diff comments posted: N (skipped M already present)`, using zeroes when projection is disabled or unavailable; add one concise projection-limitation line when eligible findings were not projected, and the `Diff comments stale:` line when the synced contract reports stale comments. When the level left reviewers out, repeat the report's `Review level:` line after these counts and never call the result a full review. When the run resumed, follow `Reviewers launched: N` with `Agents reused: <M> (run <run-id>)`.
+Always end the run with `Reviewers launched: N` — the exact number of agent launches this run made, counting every primary reviewer — followed by `Diff comments posted: N (skipped M already present)`, using zeroes when projection is disabled or unavailable; add one concise projection-limitation line when eligible findings were not projected, and the `Diff comments stale:` line when the synced contract reports stale comments. When the level left reviewers out, repeat the report's `Review level:` line after these counts and never call the result a full review. When the run resumed, follow `Reviewers launched: N` with `Agents reused: <M> (run <run-id>)`.
 
 ## Usage Examples
 
