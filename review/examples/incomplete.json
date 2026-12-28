@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "target": "example/store#12",
+  "mergeBase": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "test": {
+    "path": "tests/checkout.test.ts",
+    "text": "assert.equal(checkout(40, \"FREE\"), 0);\nassert.equal(checkout(40, \"\"), 40);"
+  },
+  "omittedFiles": ["src/checkout.ts"]
+}

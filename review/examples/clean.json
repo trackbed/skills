@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "target": "example/store#12",
+  "mergeBase": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head": "cccccccccccccccccccccccccccccccccccccccc",
+  "diff": [
+    {
+      "path": "src/checkout.ts",
+      "line": 3,
+      "before": "  return discounted ?? listPrice;",
+      "after": "  return discounted === null ? listPrice : discounted;"
+    }
+  ],
+  "source": {
+    "path": "src/checkout.ts",
+    "text": "export function checkout(listPrice: number, coupon: string) {\n  const discounted = coupon === \"FREE\" ? 0 : null;\n  return discounted === null ? listPrice : discounted;\n}"
+  },
+  "test": {
+    "path": "tests/checkout.test.ts",
+    "text": "assert.equal(checkout(40, \"FREE\"), 0);\nassert.equal(checkout(40, \"\"), 40);"
+  },
+  "omittedFiles": []
+}
