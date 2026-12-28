@@ -760,6 +760,8 @@ I maintain the release, security, CI, portability, and documentation systems as 
 make -C trackbed help
 ```
 
+For a local trial of the simulated reviewer, [replay a saved change offline](review/README.md). The standalone app runs without GitHub access or a model key.
+
 ## Plugin Structure
 
 The shared plugin source lives in `trackbed/`; this root README is the canonical entry point for both Claude Code and Codex. Claude Code source files are canonical, and Codex output is generated from them at build time.
