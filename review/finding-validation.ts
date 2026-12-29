@@ -27,9 +27,10 @@ function findingId({ location, symbol, cause }: ReviewCandidate) {
 // whole tokens so a URL inside a string cannot hide the following assertion.
 export function hasTestAssertion(text: string, assertion: string) {
   const tokens =
-    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|[\w$]+/g;
+    /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|(?<identifier>[A-Za-z_$][\w$]*)/g;
   for (const token of text.matchAll(tokens)) {
-    if (text.startsWith(assertion, token.index)) return true;
+    if (token.groups?.identifier && text.startsWith(assertion, token.index))
+      return true;
   }
   return false;
 }
@@ -70,6 +71,7 @@ function exclusionReason(
     evidence.some((path) => path !== source.path && path !== test.path) ||
     !before?.trim() ||
     !after?.trim() ||
+    !candidate.symbol?.trim() ||
     !assertion?.trim()
   ) {
     gaps.add("evidence");
@@ -86,25 +88,28 @@ function exclusionReason(
     suggestedFix,
   } = candidate;
   if (
-    ![
-      symbol,
-      cause,
-      trigger,
-      expected,
-      observed,
-      consequence,
-      suggestedFix,
-    ].every((field) => field?.trim())
+    ![cause, trigger, expected, observed, consequence, suggestedFix].every(
+      (field) => field?.trim(),
+    )
   ) {
     return "unsupported failure path";
   }
   if (change.before.trim() === change.after.trim()) return "pre-existing";
   if (
     before.trim() !== change.before.trim() ||
-    after.trim() !== change.after.trim() ||
+    after.trim() !== change.after.trim()
+  ) {
+    return "contradicted";
+  }
+  if (
     !source.text.split("\n").some((line) => line.trim() === after.trim()) ||
     !source.text.includes(symbol.trim()) ||
-    !hasTestAssertion(test.text, assertion.trim()) ||
+    !hasTestAssertion(test.text, assertion.trim())
+  ) {
+    gaps.add("evidence");
+    return "missing evidence";
+  }
+  if (
     !assertion.includes(trigger.trim()) ||
     expected.trim() === observed.trim()
   ) {

@@ -265,6 +265,9 @@ test("missing proof and invalid anchors leave gaps even alongside a valid duplic
     { evidence: [checkout.source.path] },
     { evidence: [...regression.evidence, "unknown.ts"] },
     { assertion: "" },
+    { assertion: "assert.fail();" },
+    { symbol: "missingSymbol" },
+    { symbol: " " },
   ]) {
     const invalid = { ...regression, ...patch };
     const result = validateReviewFindings(checkout, [regression, invalid]);
@@ -284,7 +287,6 @@ test("missing proof and invalid anchors leave gaps even alongside a valid duplic
 test("filtering cannot clear an existing gap or publish an unsupported claim", () => {
   for (const patch of [
     { assessment: "contradicted" as const },
-    { assertion: "assert.fail();" },
     { trigger: "checkout(0)" },
     { observed: regression.expected },
     { consequence: " " },
@@ -298,6 +300,42 @@ test("filtering cannot clear an existing gap or publish an unsupported claim", (
     assert.equal(result.exclusions.length, 1);
     assert.equal(result.coverage.status, "incomplete");
     assert.deepEqual(result.coverage.gaps, ["caller"]);
+  }
+});
+
+test("missing source lines and commented assertions leave evidence gaps", () => {
+  for (const patch of [
+    { source: { ...checkout.source, text: "function checkout() {}" } },
+    { test: { ...checkout.test, text: "// " + regression.assertion } },
+  ]) {
+    const result = validateReviewFindings({ ...checkout, ...patch }, [
+      regression,
+    ]);
+    assert.deepEqual(result.findings, []);
+    assert.equal(result.exclusions[0].reason, "missing evidence");
+    assert.deepEqual(result.coverage, {
+      status: "incomplete",
+      gaps: ["evidence"],
+    });
+  }
+});
+
+test("a citation cannot use a whole comment or string as an assertion", () => {
+  for (const assertion of [
+    "// " + regression.assertion,
+    "/* " + regression.assertion + " */",
+    "'" + regression.assertion + "'",
+    "`" + regression.assertion + "`",
+  ]) {
+    const snapshot = {
+      ...checkout,
+      test: { ...checkout.test, text: assertion },
+    };
+    const result = validateReviewFindings(snapshot, [
+      { ...regression, assertion },
+    ]);
+    assert.deepEqual(result.findings, []);
+    assert.deepEqual(result.coverage.gaps, ["evidence"]);
   }
 });
 
@@ -320,6 +358,8 @@ test("an assertion can have trailing text but cannot be commented out", () => {
     "// " + regression.assertion,
     "/* " + regression.assertion + " */",
     "const example = '" + regression.assertion + "';",
+    "const example = 'continued\\\n" + regression.assertion + "';",
+    "const example = `continued\\\r\n" + regression.assertion + "`;",
   ]) {
     const result = replay(text);
     assert.deepEqual(result.findings, []);
