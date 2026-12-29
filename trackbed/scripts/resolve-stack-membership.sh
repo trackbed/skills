@@ -70,10 +70,11 @@ stack_view_reports_untracked() {
   done
 }
 
-CURRENT_BRANCH=$(git symbolic-ref --quiet --short HEAD) || {
+# A same-named tag can make symbolic-ref --short return heads/<branch>.
+if ! CURRENT_BRANCH=$(git branch --show-current) || [ -z "$CURRENT_BRANCH" ]; then
   echo "Cannot resolve stack membership from a detached HEAD." >&2
   exit 1
-}
+fi
 
 STACK_MEMBERSHIP=""
 STACK_CLI_AVAILABLE=0

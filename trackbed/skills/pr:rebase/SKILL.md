@@ -67,7 +67,7 @@ If `$ARGUMENTS` contains `--shape-up`, first require the same-session delegation
 
 Ignore a leftover `--auto`: auto mode is already the default. It does not outrank `--manual` or `--force-push`. If both `--manual` and `--force-push` are present, stop with a usage error: `--manual` keeps the confirmation that `--force-push` skips.
 
-If `$ARGUMENTS` contains `--all-open`, set `ALL_OPEN_MODE=true`. Stop with a usage error when `--fix-ci` or `--base` accompanies it. Otherwise read `references/batch-mode.md` and follow it instead of Steps 1-7, with `{batch-script}` = `${CLAUDE_PLUGIN_ROOT}/skills/pr:rebase/scripts/batch-rebase.sh` and `{stack-resolver}` = `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-stack-membership.sh`.
+If `$ARGUMENTS` contains `--all-open`, set `ALL_OPEN_MODE=true`. Stop with a usage error when `--fix-ci` or `--base` accompanies it. Otherwise read `references/batch-mode.md` and follow it instead of Steps 1-7, with `{batch-script}` = `${CLAUDE_PLUGIN_ROOT}/skills/pr:rebase/scripts/batch-rebase.sh` and `{stack-resolver}` = `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-stack-membership.sh`. The script checks local worktrees with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/worktree_eligibility.py`.
 
 ### Step 1: Validate Prerequisites
 

@@ -189,10 +189,6 @@ find_worktree() {
   return 1
 }
 
-check_git_operations() {
-  python3 "$SCRIPT_LIB/git_operations.py" "$1"
-}
-
 rebase_in_progress() {
   local worktree="$1" marker path
   for marker in rebase-merge rebase-apply; do
@@ -202,57 +198,28 @@ rebase_in_progress() {
   return 1
 }
 
-# Prints the skip reason for an agent isolation worktree or a protected
-# branch, or nothing. Needs no network access.
+# Without a branch, check only the location before fetching candidate refs.
+local_worktree_reason() {
+  local reason
+  reason=$(python3 "$SCRIPT_LIB/worktree_eligibility.py" -- "$@") || reason=${reason:-worktree unavailable}
+  printf '%s' "$reason"
+}
+
 location_reason() {
-  case "$2" in
-    */.claude/worktrees/*) echo "agent isolation worktree" ;;
-    *) if branch_is_protected "$1"; then echo "protected branch"; fi ;;
-  esac
+  local reason
+  reason=$(local_worktree_reason "$2")
+  if [ -n "$reason" ]; then
+    echo "$reason"
+  elif branch_is_protected "$1"; then
+    echo "protected branch"
+  fi
 }
 
-# Prints every change, including untracked files and submodule changes that
-# status configuration would otherwise hide.
-clean_status() {
-  git -C "$1" status --porcelain --untracked-files=all --ignore-submodules=none 2> /dev/null
-}
-
-# Prints the skip reason for worktree state shared by plan and apply, or
-# nothing when the worktree is checked out on the branch, clean, and unstacked.
 worktree_reason() {
-  local branch="$1" worktree="$2" status membership output operation_check
-  if [ ! -d "$worktree" ] \
-    || [ "$(git -C "$worktree" symbolic-ref --quiet --short HEAD 2> /dev/null)" != "$branch" ]; then
-    echo "worktree unavailable"
-    return
-  fi
-  if operation_check=$(check_git_operations "$worktree" 2>&1); then
-    :
-  else
-    case "$?" in
-      3) echo "operation in progress" ;;
-      *)
-        printf '%s\n' "$operation_check" >&2
-        echo "operation check failed"
-        ;;
-    esac
-    return
-  fi
-  if ! status=$(clean_status "$worktree"); then
-    echo "worktree unavailable"
-    return
-  fi
-  if [ -n "$status" ]; then
-    echo "dirty worktree"
-    return
-  fi
-  if python3 "$SCRIPT_LIB/hidden_edits.py" "$worktree"; then
-    :
-  else
-    case "$?" in
-      3) echo "dirty worktree" ;;
-      *) echo "worktree unavailable" ;;
-    esac
+  local branch="$1" worktree="$2" reason membership output
+  reason=$(local_worktree_reason "$worktree" "$branch")
+  if [ -n "$reason" ]; then
+    echo "$reason"
     return
   fi
   if ! output=$(cd "$worktree" && "$STACK_RESOLVER"); then
@@ -444,14 +411,13 @@ revalidate() {
     echo "operation in progress"
     return
   fi
-  reason=$(location_reason "$branch" "$worktree")
-  [ -n "$reason" ] || reason=$(worktree_reason "$branch" "$worktree")
-  if [ -n "$reason" ]; then
-    echo "$reason"
+  if branch_is_protected "$branch"; then
+    echo "protected branch"
     return
   fi
-  if [ "$(git -C "$worktree" rev-parse --verify HEAD)" != "$head" ]; then
-    echo "head changed since plan"
+  reason=$(worktree_reason "$branch" "$worktree")
+  if [ -n "$reason" ]; then
+    echo "$reason"
     return
   fi
   if ! remote_head=$(git ls-remote --heads -- "$ORIGIN_PUSH_URL" "refs/heads/$branch" \
@@ -468,18 +434,25 @@ revalidate() {
     echo "origin unreadable"
     return
   fi
-  [ "$remote_base" = "$base_oid" ] || echo "base changed since plan"
+  if [ "$remote_base" != "$base_oid" ]; then
+    echo "base changed since plan"
+    return
+  fi
+  # Stack and remote queries can take time. Refuse a checkout that changed while they ran.
+  reason=$(local_worktree_reason "$worktree" "$branch")
+  if [ -n "$reason" ]; then
+    echo "$reason"
+  elif [ "$(git -C "$worktree" rev-parse --verify HEAD)" != "$head" ]; then
+    echo "head changed since plan"
+  fi
 }
 
 # True when the worktree is back on the branch at the planned head, with no
 # operation in progress and no changes.
 restored() {
-  local branch="$1" worktree="$2" head="$3" status
-  [ "$(git -C "$worktree" symbolic-ref --quiet --short HEAD 2> /dev/null)" = "$branch" ] || return 1
+  local branch="$1" worktree="$2" head="$3"
   [ "$(git -C "$worktree" rev-parse --verify HEAD 2> /dev/null)" = "$head" ] || return 1
-  check_git_operations "$worktree" > /dev/null || return 1
-  status=$(clean_status "$worktree") || return 1
-  [ -z "$status" ]
+  [ -z "$(local_worktree_reason "$worktree" "$branch")" ]
 }
 
 # Prints one result row for the plan row run_apply is processing.

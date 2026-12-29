@@ -33,6 +33,7 @@ scripts and hooks. Calling scripts own command behavior.
 | `review-artifacts.sh` | Loads protected report patterns, filters NUL-delimited paths for the review-response hook and review scopes, and excludes generated visual report pages from untracked path lists. |
 | `shell_segments.py` | Splits shell commands into argument lists, optionally omitting redirections, and skips heredoc bodies. |
 | `transcripts.py` | Reads agent JSONL events and identifies user text and tool calls. Discovers Claude Code and Codex sessions and re-exports `shell_segments` for installed consumers. |
+| `worktree_eligibility.py` | Checks worktree location, current branch, unfinished operations, and visible and hidden edits for the author queue and batch rebase. The CLI prints the skip reason or nothing when eligible. Inspection exceptions also produce a diagnostic on stderr and exit 2. |
 | `sources.yaml` | Records the upstream sources and revisions for the shared transcript code. |
 | `EveryInc-LICENSE` | Contains the MIT notice for adapted session code. |
 | `review-scope.sh` | Provides `collect_review_scope` to load repository scope and normalize the caller directory, and `review_untracked_paths` to emit the raw NUL-delimited untracked subset for content handoffs. |
