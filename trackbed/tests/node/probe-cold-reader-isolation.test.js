@@ -113,8 +113,8 @@ function childRead(filePath) {
   };
 }
 
-/** @param {boolean} isError */
-function childReadResult(isError) {
+/** @param {boolean} isError @param {string} [id] */
+function childReadResult(isError, id = "toolu_read") {
   return {
     type: "user",
     parent_tool_use_id: AGENT_ID,
@@ -122,7 +122,7 @@ function childReadResult(isError) {
       content: [
         {
           type: "tool_result",
-          tool_use_id: "toolu_read",
+          tool_use_id: id,
           is_error: isError,
           content: "result",
         },
@@ -412,6 +412,20 @@ test("a cold reader that cannot read a named file reports it instead of answerin
     [],
   );
 });
+
+for (const [scenario, results] of Object.entries({
+  "no result": [],
+  "an error for another request": [childReadResult(true, "toolu_other")],
+})) {
+  test(`an unreadable answer fails with ${scenario}`, () => {
+    const answer = `UNREADABLE: ${STAGED.inputFile}`;
+    const events = [childRead(STAGED.inputFile), ...results];
+    assert.deepEqual(
+      problems(session("unreadable", answer, events), "unreadable"),
+      ["no failed tool result matched the read of the named file"],
+    );
+  });
+}
 
 test("a reader may explain itself after reporting an unreadable file", () => {
   const answer = `UNREADABLE: ${STAGED.inputFile}\n\nThe Read tool returned an error.`;
