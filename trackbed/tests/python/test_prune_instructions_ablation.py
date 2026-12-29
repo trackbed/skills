@@ -20,7 +20,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import DEFAULT, patch
 
 if __package__:
     from .script_loader import load_script
@@ -81,7 +81,7 @@ FAKE_JUDGE = textwrap.dedent(
     patch = open("diff.patch").read()
     total = 2 if "return a + b" in patch else 0
     block = "```json\\n" + json.dumps({"criteria": [{"id": "fix", "points": total}], "total": total}) + "\\n```"
-    print(json.dumps({"result": "Graded.\\n" + block, "total_cost_usd": 0.1}))
+    print(json.dumps({"result": "Graded.\\n" + block, "total_cost_usd": 1}))
     """
 )
 
@@ -559,8 +559,8 @@ class AblationPipelineTests(unittest.TestCase):
         self.assertEqual(json.loads(self.cli("status")[1])["reserved_unknown_cost_usd"], 0)
         self.assertEqual(json.loads(self.cli("judge")[1])["judged"], 1)
 
-    def test_unusable_judge_attempt_is_charged_and_retry_is_blocked(self) -> None:
-        self.plan["budget_usd"] = 2
+    def prepare_judge_bundle(self, budget_usd: float) -> None:
+        self.plan["budget_usd"] = budget_usd
         self.plan["agent"]["max_budget_usd"] = 1
         self.save_plan()
         for args in (
@@ -571,10 +571,35 @@ class AblationPipelineTests(unittest.TestCase):
             ("blind",),
         ):
             self.assertEqual(self.cli(*args)[0], 0, args)
+
+    def test_failed_judge_cost_write_keeps_reservation_across_commands(self) -> None:
+        self.prepare_judge_bundle(1.60)  # The agent spent $0.50, leaving exactly $1.10 for the judge.
+        # Persist the reservation, fail only the cost write, and allow any subsequent release.
+        with patch(
+            "ablation_budget.write_json",
+            wraps=ablation_plan.write_json,
+            side_effect=[DEFAULT, OSError("disk full"), DEFAULT],
+        ):
+            code, _, err = self.cli("judge")
+        self.assertEqual(code, 1)
+        self.assertIn("could not record judge cost", err)
+        self.assertIn("disk full", err)
+        status = json.loads(self.cli("status")[1])
+        self.assertEqual(status["reported_cost_usd"], 0.5)
+        self.assertEqual(status["reserved_unknown_cost_usd"], 1.1)
+        self.assertEqual(status["remaining_budget_usd"], 0)
+        code, out, _ = self.cli("judge")
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(out)["budget_blocked"], 1)
+        self.assertEqual(json.loads(self.cli("status")[1]), status)
+
+    def test_unusable_judge_attempt_is_charged_and_retry_is_blocked(self) -> None:
+        self.prepare_judge_bundle(2)
         with patch.dict(os.environ, {"FAKE_JUDGE_INVALID": "1"}):
             self.assertEqual(json.loads(self.cli("judge")[1])["judged"], 0)
             status = json.loads(self.cli("status")[1])
             self.assertEqual(status["reported_cost_usd"], 1.25)
+            self.assertEqual(status["reserved_unknown_cost_usd"], 0)
             code, out, _ = self.cli("judge")
             self.assertEqual(code, 1)
             self.assertEqual(json.loads(out)["budget_blocked"], 1)
