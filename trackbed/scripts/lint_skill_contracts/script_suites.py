@@ -20,9 +20,10 @@ scripts/changed-tests.py to select suites.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
+from functools import cache
 from os.path import normpath
 from pathlib import Path
 
@@ -202,7 +203,7 @@ def shell_code(text: str, folder: Path) -> str:
 class ShellFile:
     """The variables and file copies of one suite or script, used to resolve the paths it runs."""
 
-    def __init__(self, path: Path, plugin_root: Path) -> None:
+    def __init__(self, path: Path, plugin_root: Path, helper_code: Callable[[Path, Path], str]) -> None:
         self.bases = (plugin_root, plugin_root.parent)
         text = path.read_text(encoding="utf-8", errors="replace")
         self.code = shell_code(text, path.parent)
@@ -210,8 +211,8 @@ class ShellFile:
         self.values: dict[str, list[str]] = {}
         # A loaded helper gives the suite variables. What its functions run counts only for its own tests.
         helpers = [path.parent / f"{name}.bash" for name in LOADED_HELPER.findall(text)]
-        helper_code = [shell_code(file.read_text("utf-8"), path.parent) for file in helpers if file.is_file()]
-        for code in (self.code, *helper_code):
+        loaded = [helper_code(file, path.parent) for file in helpers if file.is_file()]
+        for code in (self.code, *loaded):
             for name, quoted, bare in ASSIGNMENT.findall(code):
                 self.values.setdefault(name, []).append(quoted or bare)
         for name, words in LOOP.findall(self.code):
@@ -293,11 +294,15 @@ def script_suites(root: Path, plugin: str, loaders: dict[str, set[str]] | None =
     root = root.resolve()
     plugin_root = root / plugin
 
+    @cache
+    def helper_code(file: Path, folder: Path) -> str:
+        return shell_code(file.read_text("utf-8"), folder)
+
     def scan(files: Iterable[Path]) -> dict[str, set[str]]:
         return {
             path.relative_to(root).as_posix(): {
                 file.relative_to(root).as_posix()
-                for file in ShellFile(path, plugin_root).runs()
+                for file in ShellFile(path, plugin_root, helper_code).runs()
                 if file.is_relative_to(root)
             }
             for path in files

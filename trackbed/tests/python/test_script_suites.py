@@ -4,10 +4,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import call, patch
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+from lint_skill_contracts import script_suites as scanner  # noqa: E402
 from lint_skill_contracts.script_suites import matches, script_suites  # noqa: E402
 
 SCRIPT = "plugin/scripts/check.sh"
@@ -124,6 +126,39 @@ class ScriptSuitesTests(unittest.TestCase):
         self.write("plugin/tests/test_helper/common.bash", f'{SETUP}helper() {{\n  run "$SCRIPT"\n}}\n')
         self.assert_covers(False, "load 'test_helper/common'\n")
         self.assert_covers(True, "load 'test_helper/common'\nrun \"$SCRIPT\"\n")
+
+    def test_shared_helper_is_normalized_once_per_scan_with_separate_suite_variables(self) -> None:
+        helper = "plugin/tests/common.bash"
+        text = 'SCRIPT="$BATS_TEST_DIRNAME/../scripts/$NAME.sh"\n'
+        self.write(helper, text)
+        self.write(SCRIPT, "source scripts/step.sh\n")
+        self.write("plugin/scripts/step.sh")
+        self.write("plugin/scripts/other.sh")
+        for name in ("check", "other"):
+            self.write(f"plugin/tests/{name}.bats", f'load common\nNAME={name}\nrun "$SCRIPT"\n')
+
+        with patch.object(scanner, "cache", lambda function: function):
+            baseline = script_suites(self.root, "plugin")
+        with patch.object(scanner, "shell_code", wraps=scanner.shell_code) as normalize:
+            found = script_suites(self.root, "plugin")
+        self.assertEqual(normalize.call_args_list.count(call(text, self.root.resolve() / "plugin/tests")), 1)
+        self.assertEqual(found.direct, baseline.direct)
+        self.assertEqual(found.covering, baseline.covering)
+        self.assertEqual(found.direct[SCRIPT], [SUITE])
+        self.assertEqual(found.covering["plugin/scripts/step.sh"], [SUITE])
+
+        self.write(helper, SETUP)
+        self.assertEqual(self.suites(), [SUITE, "plugin/tests/other.bats"])
+
+    def test_shared_helper_uses_the_consuming_folder_for_directory_lookups(self) -> None:
+        self.write("plugin/common.bash", 'HERE="$(dirname "$0")"\n')
+        for name in ("one", "two"):
+            self.write(f"plugin/scripts/{name}/run.sh", 'load ../../common\n"$HERE/step.sh"\n')
+            self.write(f"plugin/scripts/{name}/step.sh")
+        self.write(SUITE, "run scripts/one/run.sh\nrun scripts/two/run.sh\n")
+        found = script_suites(self.root, "plugin")
+        for name in ("one", "two"):
+            self.assertEqual(found.covering[f"plugin/scripts/{name}/step.sh"], [SUITE])
 
     def test_variables_that_refer_to_each_other_do_not_stop_the_scan(self) -> None:
         self.assert_covers(False, 'A="$B/x"\nB="$A/y"\nPATH="$A:$PATH"\nrun "$A/scripts/check.sh"\n')
