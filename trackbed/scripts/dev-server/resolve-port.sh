@@ -61,14 +61,6 @@ if [ ! -d "$PROJECT_ROOT" ]; then
   exit 1
 fi
 
-is_port() {
-  local value="$1"
-  case "$value" in
-    '' | *[!0-9]*) return 1 ;;
-  esac
-  [ "$value" -ge 1 ] 2> /dev/null && [ "$value" -le 65535 ] 2> /dev/null
-}
-
 emit_if_port() {
   local value="$1"
   if is_port "$value"; then
@@ -215,10 +207,7 @@ parse_puma_port() {
 }
 
 if [ -n "$EXPLICIT_PORT" ]; then
-  if ! is_port "$EXPLICIT_PORT"; then
-    echo "ERROR: explicit port must be between 1 and 65535: $EXPLICIT_PORT" >&2
-    exit 1
-  fi
+  require_explicit_port "$EXPLICIT_PORT"
   echo "$EXPLICIT_PORT"
   exit 0
 fi
