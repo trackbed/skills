@@ -35,6 +35,22 @@ The result repeats `version`, `target`, `mergeBase` and `head`. Its `coverage` o
 
 Each proposal in `findings` gives the changed `location` (path and line), affected `symbol`, `cause`, triggering input in `trigger`, `expected` and `observed` behavior, source and test paths in `evidence`, `severity` and `suggestedFix`.
 
+## Optional OpenAI review
+
+For a paid review of a snapshot you are authorized to share with OpenAI, import the adapter in a trusted Node.js 24 process. Keep the API key outside the snapshot. The replay command and automated tests never make this call.
+
+```ts
+import { reviewWithOpenAI } from "./openai-review.ts";
+
+const result = await reviewWithOpenAI(snapshot, { apiKey });
+```
+
+Version 1 also accepts an optional nonempty `description` and one optional `caller` and `guard` excerpt each, with the same fields as `source`. The adapter sends the description, replacements and available roles to the [Responses API](https://developers.openai.com/api/docs/guides/structured-outputs). The model can read a role or search for literal text in the four supplied excerpts. Matches return the entire excerpt. Paths are labels. The adapter never opens them or runs code. It sends no other snapshot fields and disables response storage with `store: false`.
+
+The adapter pins [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) to `gpt-5.4-mini-2026-03-17` and adapts [Trackbed review guidance](../trackbed/skills/pr:code-review/references/review-discipline.md) at `d5c99a25`. The model decides whether a failure is reachable. The adapter discards candidates marked unsupported and maps accepted locations and evidence back to snapshot entries. These are proposals for review.
+
+Each run allows 60 seconds, eight requests and 64,000 combined tokens. Before each request the adapter reserves one token per serialized byte plus 1,024 for framing, which can reject a large input early. Output is limited to 4,096 tokens per request within the remaining budget. Exhaustion, unread excerpts, denied tools, provider errors and invalid replies leave coverage incomplete. The `run` field records model and guidance versions, elapsed milliseconds and the sum of reported input and output tokens. Failed requests may have no usage data. The adapter logs nothing. Keep results private because findings may quote code.
+
 ## Development
 
 From a source checkout, run `npm test` in `review/` without installing dependencies. Run `npm ci` here to install the optional development tools, then `npm run typecheck`. The private package sits outside the plugin source. Its `.npmignore` excludes this directory from the root installer, while its own package uses the `files` list in `package.json`.

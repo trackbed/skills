@@ -21,7 +21,7 @@ function excerpt(value: unknown, field: string) {
   };
 }
 
-function parseSnapshot(value: unknown) {
+export function parseSnapshot(value: unknown) {
   const input = object(value, "snapshot");
   if (input.version !== 1) throw new Error("Expected snapshot version 1");
   const diff = input.diff === undefined ? [] : input.diff;
@@ -29,7 +29,13 @@ function parseSnapshot(value: unknown) {
   if (!Array.isArray(input.omittedFiles))
     throw new Error("omittedFiles must be an array");
 
-  return {
+  const snapshot = {
+    caller: excerpt(input.caller, "caller"),
+    guard: excerpt(input.guard, "guard"),
+    description:
+      input.description === undefined
+        ? undefined
+        : text(input.description, "description"),
     target: text(input.target, "target"),
     mergeBase: text(input.mergeBase, "mergeBase"),
     head: text(input.head, "head"),
@@ -52,9 +58,14 @@ function parseSnapshot(value: unknown) {
       };
     }),
   };
+  const paths = new Set(snapshot.diff.map((change) => change.path));
+  if (snapshot.omittedFiles.some((path) => paths.has(path))) {
+    throw new Error("omittedFiles cannot include a path in diff");
+  }
+  return { ...snapshot, reviewedFiles: [...paths] };
 }
 
-type Snapshot = ReturnType<typeof parseSnapshot>;
+export type Snapshot = ReturnType<typeof parseSnapshot>;
 
 // A scripted proposal for the invented store. Never execute snapshot text.
 function simulateReview({ diff, source, test }: Snapshot) {
@@ -101,14 +112,24 @@ function simulateReview({ diff, source, test }: Snapshot) {
   };
 }
 
-export function replayReview(value: unknown) {
-  const snapshot = parseSnapshot(value);
-  const { target, mergeBase, head, diff, omittedFiles } = snapshot;
-  const reviewedFiles = new Set(diff.map((change) => change.path));
-  if (omittedFiles.some((path) => reviewedFiles.has(path))) {
-    throw new Error("omittedFiles cannot include a path in diff");
-  }
-  const { gaps, findings } = simulateReview(snapshot);
+type Finding = {
+  location: { path: string; line: number };
+  symbol: string;
+  severity: string;
+  cause: string;
+  trigger: string;
+  expected: string;
+  observed: string;
+  evidence: string[];
+  suggestedFix: string;
+};
+
+export function reviewResult(
+  snapshot: Snapshot,
+  gaps: string[],
+  findings: Finding[],
+) {
+  const { target, mergeBase, head, reviewedFiles, omittedFiles } = snapshot;
   if (omittedFiles.length) gaps.push("omittedFiles");
   return {
     version: 1,
@@ -117,10 +138,16 @@ export function replayReview(value: unknown) {
     head,
     coverage: {
       status: gaps.length ? "incomplete" : "complete",
-      reviewedFiles: [...reviewedFiles],
+      reviewedFiles,
       omittedFiles,
       gaps,
     },
     findings,
   };
+}
+
+export function replayReview(value: unknown) {
+  const snapshot = parseSnapshot(value);
+  const { gaps, findings } = simulateReview(snapshot);
+  return reviewResult(snapshot, gaps, findings);
 }
