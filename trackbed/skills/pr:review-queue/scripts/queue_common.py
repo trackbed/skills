@@ -117,7 +117,7 @@ def search(
             readable = [row for row in rows if isinstance(row, dict) and row.get("url")]
             prs.extend(readable)
             if len(readable) < len(rows):
-                problem = "GitHub returned an unreadable Pull Request"
+                problem = "GitHub returned an unreadable Pull Request (missing row or url)"
             if not more or len(prs) >= limit:
                 break
             after = info["endCursor"]

@@ -37,7 +37,9 @@ from queue_common import (  # noqa: E402
 )
 
 # isort: split
-from json_values import JsonShapeError, as_object, string_value  # noqa: E402
+from json_values import JsonShapeError, as_object, as_str, int_value, string_value  # noqa: E402
+from pr_checks import PR_URL_RE  # noqa: E402
+from review_process import object_id_pattern  # noqa: E402
 from review_queries import (  # noqa: E402
     PR_FRAGMENT,
     PR_QUERY,
@@ -55,6 +57,7 @@ SEARCH_PAGE = 25
 SEARCH_LIMIT = 100
 CI_ACTIVE_SECONDS = 2 * 60 * 60
 REF_RE = re.compile(rf"{SLUG_PATTERN}#[0-9]+")
+OID_RE = object_id_pattern()
 UNFINISHED_LABEL = re.compile(
     r"\b(wip|dnm|work[ -]in[ -]progress|not[ -]ready|do[ -]not[ -](merge|review)|don.?t[ -](merge|review))\b",
     re.IGNORECASE,
@@ -202,17 +205,34 @@ def review_requests(pr: PullRequestNode) -> list[ReviewRequest | None]:
     return readable_rows(pr, "reviewRequests", connection.get("nodes") if isinstance(connection, dict) else None)
 
 
+def validated_pr(pr: object) -> PullRequestNode:
+    """Check the fields used to index, order and group rows before summarizing them."""
+    if not isinstance(pr, dict):
+        raise QueueError("GitHub did not return the Pull Request")
+    slug = as_str(as_object(pr.get("repository")).get("nameWithOwner"))
+    if not SLUG_RE.fullmatch(slug):
+        raise QueueError("missing or invalid repository.nameWithOwner")
+    number = int_value(pr.get("number"), "number")
+    if number <= 0:
+        raise QueueError("invalid Pull Request number")
+    url = PR_URL_RE.fullmatch(as_str(pr.get("url")))
+    if not url or f"{url['owner']}/{url['name']}".lower() != slug.lower() or url["number"] != str(number):
+        raise QueueError("missing or mismatched Pull Request url")
+    if pr.get("state") not in ("OPEN", "CLOSED", "MERGED"):
+        raise QueueError("missing or invalid Pull Request state")
+    if not OID_RE.fullmatch(as_str(pr.get("headRefOid"))):
+        raise QueueError("missing or invalid headRefOid")
+    return cast(PullRequestNode, pr)
+
+
 def read_ref(ref: str, me: str, warnings: list[str]) -> PullRequestNode | None:
     """Read one named Pull Request; a failure becomes a warning, so the rest of the snapshot still prints."""
     repo, number = ref.rsplit("#", 1)
     owner, name = repo.split("/", 1)
     try:
         data = graphql(PR_QUERY, ref, owner=owner, name=name, number=int(number), me=me)
-        pr = as_object(data.get("repository")).get("pullRequest")
-        if isinstance(pr, dict) and pr.get("url"):
-            return cast(PullRequestNode, pr)
-        raise QueueError("GitHub did not return the Pull Request")
-    except QueueError as error:
+        return validated_pr(as_object(data.get("repository")).get("pullRequest"))
+    except (QueueError, JsonShapeError) as error:
         warnings.append(f"cannot read {ref} ({error})")
     return None
 
@@ -550,7 +570,7 @@ def search_prs(query: str, me: str, warnings: list[str]) -> list[PullRequestNode
         warnings.append(f"only the first {SEARCH_LIMIT} of {found.total} results for: {query}")
     if found.problem:
         raise QueueError(found.problem)
-    return [cast(PullRequestNode, pr) for pr in found.prs]
+    return [validated_pr(pr) for pr in found.prs]
 
 
 def snapshot(
@@ -583,7 +603,7 @@ def snapshot(
     by_url: dict[str, PullRequestNode] = {}
     for query in queries:
         for candidate in search_prs(query + scope, me, warnings):
-            by_url.setdefault(string_value(candidate.get("url"), "Pull Request URL"), candidate)
+            by_url.setdefault(candidate["url"], candidate)
     for ref in refs:
         if (resolved := read_ref(ref, me, warnings)) is not None:
             by_url.setdefault(resolved["url"], resolved)

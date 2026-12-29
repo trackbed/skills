@@ -455,6 +455,53 @@ EOF
   assert_stderr_contains "GitHub returned an unreadable Pull Request"
 }
 
+@test "invalid queue fields fail search but only warn for a named lookup" {
+  local field filter bad
+  while read -r field filter; do
+    bad=$(pr_node 102 | jq "$filter")
+    serve_search open "$(pr_node 103)" "$bad"
+
+    run_queue
+
+    [ "$status" -eq 1 ] || return 1
+    [ -z "$output" ] || return 1
+    assert_stderr_contains "$field" || return 1
+    [[ "$stderr" != *Traceback* ]] || return 1
+
+    serve_search open "$(pr_node 103)"
+    serve_pr acme/widgets#102 "$bad"
+    serve_pr acme/widgets#99 "$(pr_node 99)"
+
+    run_queue acme/widgets#102 acme/widgets#99
+
+    [ "$status" -eq 0 ] || return 1
+    assert_stderr_contains "warning: cannot read acme/widgets#102" || return 1
+    assert_stderr_contains "$field" || return 1
+    assert_json '[.prs[].pr]' '["acme/widgets#99","acme/widgets#103"]' || return 1
+  done << 'CASES'
+repository {url}
+repository .repository = null
+nameWithOwner del(.repository.nameWithOwner)
+nameWithOwner .repository.nameWithOwner = "widgets"
+url del(.url)
+url .url = {"bad":true}
+url .url = " "
+url .url = "bogus"
+url .url = "https://github.com/acme/widgets/pull/103"
+url .url = "https://github.com/acme/gadgets/pull/102"
+number del(.number)
+number .number = true
+number .number = 0
+state del(.state)
+state .state = "UNKNOWN"
+headRefOid del(.headRefOid)
+headRefOid .headRefOid = {}
+headRefOid .headRefOid = ""
+headRefOid .headRefOid = "bogus"
+headRefOid .headRefOid = "ab\u0000cd"
+CASES
+}
+
 @test "a search without a promised continuation fails instead of reporting a partial queue" {
   serve_search_page open "" 2 c1 "$(pr_node 101)"
   jq '.data.search.pageInfo.endCursor = null' "$GH_FIXTURES/search-open.json" > "$GH_FIXTURES/no-cursor.json"
