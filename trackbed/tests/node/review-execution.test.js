@@ -713,6 +713,7 @@ test("record applies whole manifests around the filter stage and seals", (t) => 
   );
   f.ok("record", "--manifest", manifest);
   f.finish("filter");
+  f.ok("start", "--job", "previous-context");
   fs.writeFileSync(
     manifest,
     JSON.stringify([
@@ -764,6 +765,76 @@ test("record writes nothing when any manifest entry is invalid", (t) => {
     f.command("record", "--manifest", manifest).stderr,
     /non-empty JSON array/,
   );
+});
+
+test("record rolls back a mixed manifest until the running reviewer ID matches", (t) => {
+  const f = fixture(t, ["code", "errors"]);
+  const job = "code-reviewer";
+  f.ok("start", "--job", job, "--agent-id", "retired");
+  f.ok("requeue", "--job", job, "--reason", "host restart");
+  f.ok("start", "--job", job, "--agent-id", "replacement");
+  const before = f.ledger();
+  const manifest = path.join(f.temp, "manifest.json");
+  const first = {
+    job: "silent-failure-hunter",
+    agentId: "hunter",
+    status: "succeeded",
+    output: saveOutput(f, "hunter", "No silent failures\n"),
+  };
+  const stale = saveOutput(f, "stale", "Retired findings\n");
+  for (const [agentId, status] of [
+    ["retired", "succeeded"],
+    [undefined, "succeeded"],
+    ["other", "failed"],
+  ]) {
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify([first, { job, agentId, status, output: stale }]),
+    );
+    assert.match(
+      f.command("record", "--manifest", manifest).stderr,
+      /running invocation.*code-reviewer/,
+    );
+    assert.deepEqual(f.ledger(), before);
+    assert.equal(f.outputFor(first.job), undefined);
+    assert.equal(f.outputFor(job), undefined);
+  }
+  f.draft();
+  assert.match(
+    f.command("seal", "--report", f.report).stderr,
+    /Incomplete job/,
+  );
+
+  const output = saveOutput(f, "current", "Replacement findings\n");
+  fs.writeFileSync(
+    manifest,
+    JSON.stringify([
+      first,
+      { job, agentId: "replacement", status: "succeeded", output },
+    ]),
+  );
+  f.ok("record", "--manifest", manifest);
+  assert.equal(f.ledger().jobs[job].status, "succeeded");
+  assert.equal(f.outputFor(job), "Replacement findings\n");
+  assert.equal(f.outputFor(first.job), "No silent failures\n");
+  for (const [id, stage] of Object.entries(f.ledger().jobs))
+    if (stage.status === "pending") f.finish(id);
+  f.ok("seal", "--report", f.report);
+});
+
+test("record preserves a failed launch without an invocation ID", (t) => {
+  const f = fixture(t, ["code"]);
+  const job = "code-reviewer";
+  const output = saveOutput(f, "failure", "Host could not launch reviewer\n");
+  const manifest = path.join(f.temp, "manifest.json");
+  fs.writeFileSync(
+    manifest,
+    JSON.stringify([{ job, status: "failed", output }]),
+  );
+  f.ok("record", "--manifest", manifest);
+  assert.equal(f.ledger().jobs[job].status, "failed");
+  assert.equal(f.ledger().jobs[job].agentId, undefined);
+  assert.equal(f.outputFor(job), "Host could not launch reviewer\n");
 });
 
 test("timeout leaves partial findings but blocks certification", (t) => {
