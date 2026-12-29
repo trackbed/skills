@@ -4,8 +4,8 @@
 An LLM report keeps only the findings the model confirmed or added. Pairing it
 with the static report shows what the model added and which static findings it
 dropped. The summary is Markdown on stdout; the exit code is 1 when a report
-cannot be trusted because it has no list of issues, the model was not used, or one
-of its calls failed.
+cannot be trusted because a report or log is missing or unreadable, a report
+has no list of issues, the model was not used, or one of its calls failed.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def load_report(path: Path) -> Report | None:
     """Return the parsed report, or None when it is missing or unreadable."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return None
     return cast(Report, data) if isinstance(data, dict) else None
 
@@ -105,9 +105,11 @@ def compare(static: list[Issue], semantic: list[Issue]) -> tuple[list[Issue], li
 
 def model_log_problems(log_path: Path) -> list[str]:
     try:
-        lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return []
+        if not log_path.is_file():
+            return ["the scan log is missing or is not a regular file."]
+        lines = log_path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return ["the scan log is unreadable."]
     return [ACCOUNT_TOKEN.sub("[redacted]", line.strip()) for line in lines if MODEL_LOG_LINE.match(line)]
 
 
@@ -117,12 +119,16 @@ def clean(text: object) -> str:
     return flat if len(flat) <= MAX_TEXT else flat[: MAX_TEXT - 1] + "…"
 
 
+def display_stem(stem: str) -> str:
+    return clean(ACCOUNT_TOKEN.sub("[redacted]", stem))
+
+
 def issue_line(stem: str, issue: Issue) -> str:
     file, line = issue_location(issue)
     place = f"{file}:{line}" if line is not None else file
     severity = str(issue.get("severity") or "UNKNOWN").upper()
     text = clean(issue.get("explanation") or issue.get("pattern") or issue.get("finding"))
-    return f"- **{severity}** `{issue.get('id') or '?'}` in `{stem}` at `{place}`: {text}"
+    return f"- **{severity}** `{issue.get('id') or '?'}` in `{display_stem(stem)}` at `{place}`: {text}"
 
 
 def sort_key(item: tuple[str, Issue]) -> tuple[int, str, str, int]:
@@ -162,14 +168,16 @@ def dropped_section(items: list[tuple[str, Issue]]) -> list[str]:
         )
         severity = str(issues[0].get("severity") or "UNKNOWN").upper()
         text = clean(issues[0].get("explanation") or issues[0].get("pattern") or issues[0].get("finding"))
-        entries.append(f"- **{severity}** `{rule}` in `{stem}`, {place}: {text}")
+        entries.append(f"- **{severity}** `{rule}` in `{display_stem(stem)}`, {place}: {text}")
     return capped("Static findings the model dropped", entries)
 
 
 def summarize(static_dir: Path, semantic_dir: Path, model: str) -> tuple[str, bool]:
     """Return the Markdown summary and whether every report can be trusted."""
     reports = sorted(semantic_dir.glob("*.json")) if semantic_dir.is_dir() else []
-    logs = sorted(semantic_dir.glob("*.log")) if semantic_dir.is_dir() else []
+    # Check expected logs even when absent, and keep logs from scans that wrote no report.
+    logs = {report.with_suffix(".log") for report in reports}
+    logs.update(semantic_dir.glob("*.log"))
     lines = ["## SkillSpector LLM scan", ""]
     problems: list[str] = []
     added_all: list[tuple[str, Issue]] = []
@@ -178,7 +186,7 @@ def summarize(static_dir: Path, semantic_dir: Path, model: str) -> tuple[str, bo
     unseen_findings = 0
 
     for report_path in reports:
-        stem = report_path.stem
+        stem = display_stem(report_path.stem)
         semantic = load_report(report_path)
         if semantic is None:
             problems.append(f"`{stem}`: the LLM report is not readable JSON.")
@@ -201,12 +209,12 @@ def summarize(static_dir: Path, semantic_dir: Path, model: str) -> tuple[str, bo
         unseen_findings += len(report_issues(static)) - len(static_issues)
         kept, added, dropped = compare(static_issues, report_issues(semantic))
         rows.append(f"| `{stem}` | {len(kept)} | {len(added)} | {len(dropped)} |")
-        added_all += [(stem, issue) for issue in added]
-        dropped_all += [(stem, issue) for issue in dropped]
+        added_all += [(report_path.stem, issue) for issue in added]
+        dropped_all += [(report_path.stem, issue) for issue in dropped]
 
-    for log_path in logs:
-        stem = log_path.stem
-        if not (semantic_dir / f"{stem}.json").is_file():
+    for log_path in sorted(logs):
+        stem = display_stem(log_path.stem)
+        if not log_path.with_suffix(".json").is_file():
             problems.append(f"`{stem}`: the scan wrote no report.")
         problems += [f"`{stem}`: {clean(line)}" for line in model_log_problems(log_path)]
 
