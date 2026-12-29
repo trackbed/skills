@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -50,8 +51,6 @@ from queue_common import (  # noqa: E402
 
 # isort: split
 from branch_roles import read_protected_branches  # noqa: E402
-from git_operations import git_operations  # noqa: E402
-from hidden_edits import has_hidden_edits  # noqa: E402
 from json_values import (  # noqa: E402
     JsonObject,
     JsonShapeError,
@@ -67,6 +66,7 @@ from review_threads import (  # noqa: E402
     login,
     read_review_threads,
 )
+from worktree_eligibility import local_worktree_reason, location_reason, on_branch  # noqa: E402
 
 SCHEMA_VERSION = 2
 LOCAL_TIMEOUT = 30
@@ -300,7 +300,7 @@ class Worktrees:
     def add(self, path: str, branch: str, unavailable: bool) -> None:
         """Record the worktree; a rebase in progress detaches it from the branch its head-name file records."""
         flag = "worktree unavailable" if unavailable or any(ord(ch) < 32 for ch in path) else None
-        if not branch and Path(path).is_dir():
+        if not branch and os.path.isdir(path):
             directory = git_dir(path)
             for marker in ("rebase-merge", "rebase-apply"):
                 try:
@@ -326,16 +326,16 @@ class Worktrees:
             reason = "worktree unavailable"
         elif found is None:
             reason = "not checked out in a local worktree"
-        elif found[1] == "worktree unavailable" or not Path(found[0]).is_dir():
+        elif found[1] == "worktree unavailable":
             reason = "worktree unavailable"
-        elif "/.claude/worktrees/" in found[0]:
-            reason = "agent isolation worktree"
+        elif location := location_reason(found[0]):
+            reason = location
         elif self.protected is None:
             reason = "protected branches unknown"
         elif branch in self.protected:
             reason = "protected branch"
         else:
-            reason = found[1] or worktree_reason(found[0], head)
+            reason = found[1] or worktree_reason(found[0], branch, head)
         if reason is not None or found is None:
             return {"path": None, "reason": reason}
         return {"path": found[0], "reason": None}
@@ -346,38 +346,30 @@ def git_dir(path: str) -> Path | None:
     return Path(result.stdout.decode("utf-8", "replace").strip()) if result.returncode == 0 else None
 
 
-def worktree_reason(path: str, head: str) -> str | None:
-    """Why a rebase must not use this worktree, or None when it is clean and at the published head."""
+def still_on_branch(path: str, branch: str) -> bool:
+    """A failed recheck also invalidates an earlier checkout recommendation."""
     try:
-        if git_operations(Path(path)):
-            return "operation in progress"
+        return on_branch(path, branch)
+    except ValueError:
+        return False
+
+
+def worktree_reason(path: str, branch: str, head: str) -> str | None:
+    """Require a clean checkout of the published branch and head outside any stack."""
+    try:
+        reason = local_worktree_reason(path, branch)
     except ValueError:
         return "worktree unavailable"
-    status = run(
-        ["git", "-C", path, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"],
-        LOCAL_TIMEOUT,
-    )
-    if status.returncode != 0:
-        return "worktree unavailable"
-    hidden = hidden_edits(path)
-    if hidden is None:
-        return "worktree unavailable"
-    if status.stdout.strip() or hidden:
-        return "dirty worktree"
+    if reason:
+        return reason
     local = run(["git", "-C", path, "rev-parse", "--verify", "HEAD"], LOCAL_TIMEOUT)
     if local.returncode != 0:
         return "worktree unavailable"
     if local.stdout.decode().strip() != head:
         return "local head differs from the published head"
-    return stack_reason(path)
-
-
-def hidden_edits(path: str) -> bool | None:
-    """Whether the worktree has edits that git status hides, or None when that cannot be checked."""
-    try:
-        return has_hidden_edits(Path(path))
-    except ValueError:
-        return None
+    # Stack resolution can make network calls. Check the branch again before recommending the path.
+    stack = stack_reason(path)
+    return stack if still_on_branch(path, branch) else "worktree unavailable"
 
 
 def stack_reason(path: str) -> str | None:
@@ -497,13 +489,6 @@ def snapshot(scope: str | None, all_repos: bool, since: str | None) -> AuthorSna
         nodes |= read_prs(unknown)
     worktrees = Worktrees(here, warnings)
     prs = [report(node, slug, default, worktrees, warnings) for (slug, _), (node, default) in nodes.items()]
-    prs.sort(
-        key=lambda pr: (
-            OWNERS.index(pr["next"]["owner"]),
-            STATES.index(pr["state"]),
-            pr_key(pr["pr"]),
-        )
-    )
     closed: list[ClosedPullRequest] = []
     if since:
         for node in search_prs(f"is:pr is:closed author:@me closed:>={since}{qualifier}", warnings):
@@ -516,6 +501,19 @@ def snapshot(scope: str | None, all_repos: bool, since: str | None) -> AuthorSna
                     "at": node.get("mergedAt") or node.get("closedAt"),
                 }
             )
+    # Later rows and the closed search can make network calls after an earlier row was built.
+    for row in prs:
+        path = row["worktree"]["path"]
+        if path is not None and not still_on_branch(path, str(row["headBranch"])):
+            row["worktree"] = {"path": None, "reason": "worktree unavailable"}
+            row["next"] = next_action(row["state"], row["worktree"])
+    prs.sort(
+        key=lambda pr: (
+            OWNERS.index(pr["next"]["owner"]),
+            STATES.index(pr["state"]),
+            pr_key(pr["pr"]),
+        )
+    )
     return {
         "schemaVersion": SCHEMA_VERSION,
         "status": "ok",
