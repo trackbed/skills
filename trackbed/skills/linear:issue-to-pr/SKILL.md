@@ -100,7 +100,7 @@ Before allowing the implementation workflow to mutate a branch, perform a read-o
 
    It re-validates the name with `git check-ref-format --branch`, proves that no Pull Request and no `origin` branch use it, and in continue mode requires the captured entry branch to equal `{issue-branch}`. In a fresh local Conductor run, when the target differs from the entry branch, it also checks that the target does not already exist in the repository's shared local refs. A failed, malformed, or ambiguous `gh` or `git` result is a blocker, never evidence of absence. Never switch, create, reset, or re-point a branch in continue mode.
 
-4. On `pull_request_open`, stop and route the later session to `trackbed:pr:fix-ci --no-consolidate`; this new-PR workflow does not offer cross-session Step 7 resumption. On `pull_request_closed`, a closed or merged Pull Request already used the branch: stop and require a new issue branch.
+4. On `pull_request_open`, stop and use the guarded `trackbed:pr:fix-ci --no-consolidate` recovery in `references/shipping-contract.md`. On `pull_request_closed`, a closed or merged Pull Request already used the branch: stop and require a new issue branch.
 5. On `remote_branch_exists`, stop before delegated branch setup and report the existing ref from `details`, as described under Error Handling. A later concurrent branch creation remains protected by the exact absence lease in `trackbed:pr:create`.
 
    On `local_branch_exists`, stop before the Linear state gate and report the existing local ref from `details`.
@@ -114,6 +114,7 @@ Before allowing the implementation workflow to mutate a branch, perform a read-o
     - Re-fetch `{issue-id}`, resolve its current state with the same immutable-ID-first procedure from Step 7, and require the same `{issue-update-id}`, team identifier, `{issue-branch}`, state ID, and state type shown at the gate.
     - If the title, requested work, or child relations changed, restart intake and the state gate before any mutation.
     - If any compared value changed, restart the read-only preflight and state gate; never carry an answer given at the gate to a newer issue state; the restarted gate checks `LAUNCH_CONFIRMED` again against the new state type.
+    - Reapply `references/issue-intake.md` after confirmation, even if all compared values match. Fetch fresh relations, comments and prerequisite evidence. Unless still `ready-to-start`, take the intake stop before workspace rename or delegation.
     - When `CONTINUE_MODE=true`, require the freshly verified state still to equal `{target-status-id}` with type `started`, issue no Linear write, prepare no status handoff, and treat the already-started transition as verified.
     - Otherwise capture `{issue-update-id}`, the team identifier, `{issue-branch}`, `{confirmed-state-id}`, `{confirmed-state-type}`, `{target-status-id}`, and `{target-status-name}` as the authoritative status handoff for the delegated transition.
     - This workflow does not write the status itself. `trackbed:linear:issue-implement --set-in-progress` owns the status-only update — `id: {issue-update-id}` and `state: {target-status-id}` and no other mutable field — repeats this race close immediately before writing, reads the issue back to require the resolved status ID to equal `{target-status-id}` with type `started`, and stops before its branch setup if the write or verification fails. Never issue a duplicate write here, and never delegate implementation without either that handoff or the continuation's already-started proof.
@@ -203,7 +204,7 @@ When the issue requires owner review, settle it here against the reviewed change
 - **Pending, and the named action is merging:** continue. This workflow never merges. Report the decision request, with the review and check evidence, under **Needs your attention** and say that the merge waits for the owner.
 - **Pending, and the named action is anything else:** stop before cleanup, publication or a success report, and show the decision request with the review and check evidence. After recorded acceptance, continue the same run. If the named action edits the branch, make only that edit, commit it and rerun Step 3 first. If the owner requests changes, make and commit them, rerun Step 3 and ask for fresh acceptance.
 
-If later review or CI fixes change accepted work, the acceptance no longer covers it. Stop for fresh acceptance before a success report, unless the named action is merging; then report the decision as pending.
+If review or CI fixes change accepted work, require fresh review and recorded acceptance before publishing the revision. Apply the `{fix-ci-guard}` in `references/shipping-contract.md` before CI remediation. When only merging waits, publication may proceed with the decision pending.
 
 If `SHIP_MODE=false`, stop without invoking artifact cleanup or `trackbed:pr:create`. Report that implementation, review, and verification are complete with the Step 5 report, whose review-ready status block carries the exact handoff commands on its `Next:` and `Then:` lines.
 
@@ -215,7 +216,7 @@ If `SHIP_MODE=true`, resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/refere
 4. Record the verified tree identity.
 5. Invoke `trackbed:pr:create --linear-issue {issue-id} --require-generated-description --no-artifacts` after starting the publish guard with `${CLAUDE_PLUGIN_ROOT}/scripts/pr-publish-guard.py`. Never run `gh pr create` yourself.
 6. Prove that the initial remote Pull Request head matches the verified tree and that `trackbed:pr:create` published it.
-7. Invoke `trackbed:pr:fix-ci --no-consolidate`, plus `{rebase-flag}` when set, until CI is green and review feedback is addressed.
+7. Invoke `trackbed:pr:fix-ci --no-consolidate`, with the Linear `{fix-ci-guard}` and `{rebase-flag}` when set, until CI is green and review feedback is addressed.
 8. Prove that the final remote Pull Request head matches the clean local result, and rerun project verification if CI remediation changed the tree.
 
 Never invoke `trackbed:pr:create` before `trackbed:pr:review-convergence` returns clean review and final-verification evidence for the current tree.
@@ -227,6 +228,8 @@ When `ADVERSARIAL_REVIEW=true`, append `--independent-review-line <line>` to the
 Read `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/final-report.md` and follow it. Draft the four prose parts from the sources under Report Sections, run the clarity pass, and post them with the status block for this result last, as one message. A run that stopped on a blocker or a question shows a decision request instead of either template.
 
 ### Status Block
+
+For a non-merge owner decision, replace the final fix-ci command below with the guarded recovery handoff from `references/shipping-contract.md`.
 
 For a review-ready result without `--ship`, end the report with:
 
@@ -321,6 +324,6 @@ Show each stop below that waits on the user as a decision request. Report its fa
 - **Implementation incomplete** — stop on the implementation blocker; do not review or ship partial work.
 - **Review convergence or verification incomplete** — keep `trackbed:pr:review-convergence`'s archive and cycle ledger unchanged. Ask its review question only as Step 3 describes, with a `State:` line that names the archive; after an answer that ends the run, report that choice and the `State:` line without asking again. Do not recreate its loop locally, reset its budget, or ship.
 - **Artifact cleanup unsafe or unavailable** — stop before history rewriting or push.
-- **Existing Pull Request found before implementation or shipping** — stop before further mutation and route a later session to `trackbed:pr:fix-ci --no-consolidate`. The new-Pull-Request workflow never adopts an existing Pull Request because it has no invocation-owned creation provenance at either preflight.
+- **Existing Pull Request found before implementation or shipping** — stop before further mutation and follow the guarded recovery in `references/shipping-contract.md`. The new-Pull-Request workflow never adopts an existing Pull Request because it has no invocation-owned creation provenance at either preflight.
 - **Initial shipped tree differs from the pre-PR verified tree** — report both tree identities and the Pull Request state, and do not start CI stabilization or claim verified completion.
-- **CI stabilization failure** — show the exact `trackbed:pr:fix-ci` blocker as a decision request whose `State:` line carries the Pull Request URL; do not claim that checks or review feedback are clear.
+- **CI stabilization failure** — include the guarded recovery handoff and show the exact `trackbed:pr:fix-ci` blocker as a decision request whose `State:` line carries the Pull Request URL; do not claim that checks or review feedback are clear.

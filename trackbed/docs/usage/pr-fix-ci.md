@@ -4,6 +4,8 @@ Repair failing checks and address review feedback on an open Pull Request. For r
 
 **What this changes:** Edits, commits, and pushes fixes. By default it may rebase and will consolidate fix commits and force-push with a lease. `--manual` restores rebase and consolidation prompts, not approval of each push.
 
+For a Linear handoff that requires owner acceptance before publication, keep the issue and acceptance evidence with the command. The run checks the accepted revision and stops before a fix or rebase. [Linear shipping](../shipping.md#linear-issue-to-pull-request) explains how to review and publish the revision.
+
 ## Before you run it
 
 - `gh` is installed and authenticated.

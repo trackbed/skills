@@ -49,6 +49,6 @@ Explore one Linear issue and choose how to proceed after seeing a technical plan
 
 If the issue requires owner review of the finished work, even `--auto` pauses before the specified action. You get the proposed change, check results and the decision the owner needs to make. The issue stays open. Starting work or approving the plan never counts as accepting the result. Resume with the recorded owner decision and verify any requested changes. If the decision only holds the merge, you can open the Pull Request while it is pending.
 
-If a prerequisite is unmet or cannot be verified, the skill stops before it moves the issue or creates a branch.
+The skill rechecks prerequisites after confirmation, including new comments and changes to linked evidence. If a prerequisite is unmet or cannot be verified, the skill stops before it moves the issue or creates a branch.
 
 When you are ready to publish, run `trackbed:pr:create`. The [shipping guide](../shipping.md#implementing-an-issue-directly) has more detail.

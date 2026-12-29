@@ -67,6 +67,8 @@ If no PR exists for the current branch, stop and inform the user. Keep `PR_NUMBE
 
 Under `--shape-up`, require the original `pr.url`, `pr.head`, and `pr.base` from the parent’s Step 1. Compare them with `url`, `headRefName`, and `baseRefName` from one fresh `gh pr view --json number,url,headRefName,baseRefName` response at Step 1, when setting `BASE` in Step 2, and immediately before rebase delegation. Use that same response for the number or base at each check in place of the separate field queries. If the handoff is missing, a read fails, or any field differs, stop with `MISSING REQUIREMENT` before proceeding. Keep the original identity across restarts.
 
+For a Linear shipping or recovery handoff, require the caller's `{fix-ci-guard}` and keep it across retries. If the owner must accept the revision before publication, verify the accepted tree and evidence before proceeding. Inspect checks and feedback, but stop with the caller's blocker before any rebase, edit, staging, commit or push that could change the accepted work.
+
 Resolve stack membership before the loop can create or rewrite commits:
 
 ```bash

@@ -49,6 +49,7 @@ Immediately before the Linear write, close the confirmation race:
 
 - Re-fetch `{ISSUE_ID}`, resolve its current state with the same immutable-ID-first procedure from section 2, and require the same `{issue-update-id}`, team identifier, `branchName`, state ID, and state type shown at the gate or supplied by the handoff.
 - If any compared value changed, stop without writing; never apply a confirmation to a newer issue state. In direct mode, restart this reference from section 2. In delegated mode, stop and report the change as a transition failure: the parent treats a delegated failure as a workflow failure, so the user re-runs the parent, whose fresh read-only preflight and state gate then re-resolve the issue.
+- In both direct and delegated runs, repeat Step 1.4 after confirmation, even when the state is unchanged. Use the refreshed description and relations, fetch comments again and recheck the referenced prerequisite evidence. Stop before writing or setting up the branch unless the issue is still `ready-to-start`. Use this fresh issue and comments for planning.
 - If the freshly verified issue is already in `{target-status-id}`, treat the transition as satisfied and do not issue a redundant write.
 - Otherwise use the available Linear issue-update operation (`save_issue` with `id`; Claude Code `mcp__linear__save_issue`) to update only its status: pass `id: {issue-update-id}` and `state: {target-status-id}` and no other mutable field. Do not resend or rewrite title, description, labels, assignee, project, or other fields.
 

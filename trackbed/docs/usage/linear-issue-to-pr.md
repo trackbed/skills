@@ -69,6 +69,8 @@ Use any of the four model and effort flags independently. Model flags accept `in
 
 If the issue requires owner acceptance, the run reviews the change first and then asks for the decision once. If the decision only holds the merge, `--ship` still opens the Pull Request and the report says the merge waits for the owner. Otherwise the decision must cover the reviewed change before publication. Neither `--launch-confirmed` nor `--ship` supplies that acceptance.
 
-If a prerequisite is unmet or cannot be verified, the run stops before it moves the issue or creates a branch.
+When acceptance is required before publication, CI can inspect the accepted revision. A fix or rebase that would change it needs fresh review and owner acceptance before another push. Keep the owner decision and evidence with the recovery instructions.
+
+After confirmation, the run checks prerequisites again. If a prerequisite is unmet or cannot be verified, the run stops before it renames the workspace, moves the issue or creates a branch.
 
 When the run cannot decide something safely, it stops and asks you one question with its recommendation. The [shipping guide](../shipping.md#linear-issue-to-pull-request) covers each step in full.

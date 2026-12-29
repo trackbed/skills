@@ -50,6 +50,19 @@ load 'test_helper/common'
   assert_concepts "$contract" "Owner review" 'merging the Pull Request' 'publication can finish first' 'any other action' 'publication waits'
 }
 
+@test "a confirmation cannot carry stale prerequisites into a status write or workspace rename" {
+  cd "$BATS_TEST_DIRNAME/.."
+  local transition=skills/linear:issue-implement/references/status-transition.md
+  local parent=skills/linear:issue-to-pr/SKILL.md
+
+  assert_concepts "$transition" "Close the confirmation race" 'Step 1.4' 'relations' 'comments' 'prerequisite evidence' 'stop' 'ready-to-start'
+  assert_text_order "$transition" 'Re-fetch `{ISSUE_ID}`' 'repeat Step 1.4'
+  assert_text_order "$transition" 'repeat Step 1.4' 'If the freshly verified issue is already'
+  assert_concepts "$parent" "Invoke Linear Implementation" 'after confirmation' 'issue-intake.md' 'relations' 'comments' 'prerequisite evidence' 'before workspace rename or delegation'
+  assert_text_order "$parent" '10. Immediately before delegation' 'Reapply `references/issue-intake.md` after confirmation'
+  assert_text_order "$parent" 'Reapply `references/issue-intake.md` after confirmation' 'read `references/conductor-workspace.md`'
+}
+
 @test "prerequisites are checked before Linear or Git changes" {
   cd "$BATS_TEST_DIRNAME/.."
   local skill=skills/linear:issue-implement/SKILL.md

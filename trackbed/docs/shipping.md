@@ -71,7 +71,7 @@ In [Conductor Cloud](review.md#conductor-cloud-coverage), both issue and plan wo
 
 The checked independent-review line also goes into the generated PR description. If CI remediation changes the tree, the final validation pass requests another provider review unless the full change's stable patch ID matches the completed review. A light-profile skip cannot be reused as a completed review.
 
-If the issue requires a specific owner decision on the completed change, the run finishes its code review first, then presents the reviewed change and its evidence. When the decision only holds the merge, the run can still open the Pull Request and reports that the merge waits for the owner. Otherwise it waits for recorded acceptance before publication. Neither launch confirmation nor `--ship` supplies that decision. If later fixes change the accepted work, the owner must accept the revision.
+If the issue requires a specific owner decision on the completed change, the run finishes its code review first, then presents the reviewed change and its evidence. When the decision only holds the merge, the run can still open the Pull Request and reports that the merge waits for the owner. Otherwise it waits for recorded acceptance before publication. Neither launch confirmation nor `--ship` supplies that decision. When acceptance is required before publication, the CI workflow stops before applying a fix or rebasing, even with `--rebase`. Prepare the revision locally, review and verify it, and record fresh acceptance before pushing. Carry the decision, accepted tree and evidence into any later recovery session.
 
 The run checks the issue's prerequisites before it changes Linear or creates a branch, and stops if one is unmet or cannot be verified.
 
