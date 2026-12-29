@@ -1,0 +1,37 @@
+name: Review Replay
+
+on:
+  pull_request:
+    paths:
+      - "review/**"
+      - ".github/workflows/review.yml"
+  push:
+    branches: [main]
+    paths:
+      - "review/**"
+      - ".github/workflows/review.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Test and type-check review replay
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: review
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: review/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
