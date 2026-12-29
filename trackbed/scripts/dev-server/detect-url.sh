@@ -77,14 +77,6 @@ if [ ! -d "$PROJECT_ROOT" ]; then
   exit 1
 fi
 
-is_port() {
-  local value="$1"
-  case "$value" in
-    '' | *[!0-9]*) return 1 ;;
-  esac
-  [ "$value" -ge 1 ] 2> /dev/null && [ "$value" -le 65535 ] 2> /dev/null
-}
-
 verify_url() {
   local url="$1"
   local response
@@ -246,10 +238,7 @@ if [ -n "$EXPLICIT_URL" ]; then
 fi
 
 if [ -n "$EXPLICIT_PORT" ]; then
-  if ! is_port "$EXPLICIT_PORT"; then
-    echo "ERROR: explicit port must be between 1 and 65535: $EXPLICIT_PORT" >&2
-    exit 1
-  fi
+  require_explicit_port "$EXPLICIT_PORT"
   resolved_url=$(try_port "$EXPLICIT_PORT" || true)
   if [ -n "$resolved_url" ]; then
     echo "$resolved_url"

@@ -366,14 +366,73 @@ SH
   [ "$output" = "__NO_RUNNING_SERVER__" ]
 }
 
-@test "explicit port flags reject invalid values" {
-  run "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR" --port not-a-port
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"explicit port must be between 1 and 65535"* ]] || false
+@test "explicit port flags accept the range boundaries" {
+  local port
+  mkdir -p "$MOCK_BIN"
+  cat > "$MOCK_BIN/curl" << 'SH'
+#!/usr/bin/env bash
+printf '200'
+SH
+  chmod +x "$MOCK_BIN/curl"
 
-  run "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --port not-a-port
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"explicit port must be between 1 and 65535"* ]] || false
+  for port in 1 65535; do
+    PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR" --port "$port"
+    [ "$status" -eq 0 ]
+    [ "$output" = "http://localhost:$port" ]
+    [ -z "$stderr" ]
+
+    run --separate-stderr "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --port "$port"
+    [ "$status" -eq 0 ]
+    [ "$output" = "$port" ]
+    [ -z "$stderr" ]
+  done
+}
+
+@test "explicit port flags reject invalid values with the same error" {
+  local command port
+
+  for port in 0 65536 not-a-port; do
+    for command in detect-url.sh resolve-port.sh; do
+      run --separate-stderr "$SCRIPT_DIR/$command" "$WORK_DIR" --port "$port"
+      [ "$status" -eq 1 ]
+      [ -z "$output" ]
+      [ "$stderr" = "ERROR: explicit port must be between 1 and 65535: $port" ]
+    done
+  done
+}
+
+@test "resolve-port skips invalid discovered ports and uses the next valid probe" {
+  printf 'export default { server: { port: 65536 } }\n' > "$WORK_DIR/vite.config.js"
+  printf 'web: vite --port 0\n' > "$WORK_DIR/Procfile.dev"
+  printf 'PORT=not-a-port\n' > "$WORK_DIR/.env.local"
+  printf 'PORT=4567\n' > "$WORK_DIR/.env"
+
+  run --separate-stderr "$SCRIPT_DIR/resolve-port.sh" "$WORK_DIR" --type vite
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "4567" ]
+  [ -z "$stderr" ]
+}
+
+@test "detect-url skips invalid discovered ports and uses the next valid probe" {
+  mkdir -p "$WORK_DIR/.claude" "$MOCK_BIN"
+  printf '{ "configurations": [{ "name": "web", "port": 65536 }] }\n' > "$WORK_DIR/.claude/launch.json"
+  printf 'export default { server: { port: 0 } }\n' > "$WORK_DIR/vite.config.js"
+  printf 'PORT=4567\n' > "$WORK_DIR/.env"
+  export CURL_LOG="$BATS_TEST_TMPDIR/curl.log"
+  cat > "$MOCK_BIN/curl" << 'SH'
+#!/usr/bin/env bash
+printf '%s\n' "${@: -1}" >> "$CURL_LOG"
+printf '200'
+SH
+  chmod +x "$MOCK_BIN/curl"
+
+  PATH="$MOCK_BIN:$PATH" run --separate-stderr "$SCRIPT_DIR/detect-url.sh" "$WORK_DIR"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "http://localhost:4567" ]
+  [ -z "$stderr" ]
+  [ "$(cat "$CURL_LOG")" = "http://localhost:4567" ]
 }
 
 @test "detect-url uses selected launch configuration port" {

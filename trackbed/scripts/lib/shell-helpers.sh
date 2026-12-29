@@ -61,6 +61,25 @@ require_value() {
   esac
 }
 
+# Check for a TCP port from 1 to 65535. Discovery probes use this to skip a bad
+# candidate and continue.
+is_port() {
+  local value="$1"
+  case "$value" in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  [ "$value" -ge 1 ] 2> /dev/null && [ "$value" -le 65535 ] 2> /dev/null
+}
+
+# Exit with an error when a port the caller supplied is invalid.
+require_explicit_port() {
+  local port="$1"
+  if ! is_port "$port"; then
+    echo "ERROR: explicit port must be between 1 and 65535: $port" >&2
+    exit 1
+  fi
+}
+
 quote_assignment() {
   local name="$1"
   local value="${2-}"

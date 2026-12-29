@@ -37,7 +37,7 @@ scripts and hooks. Calling scripts own command behavior.
 | `sources.yaml` | Records the upstream sources and revisions for the shared transcript code. |
 | `EveryInc-LICENSE` | Contains the MIT notice for adapted session code. |
 | `review-scope.sh` | Provides `collect_review_scope` to load repository scope and normalize the caller directory, and `review_untracked_paths` to emit the raw NUL-delimited untracked subset for content handoffs. |
-| `shell-helpers.sh` | Provides required-argument validation, shell assignment quoting, JSON object emit/decode with a single Python guard, bounded command execution, signal cleanup, and a noninteractive review command environment. |
+| `shell-helpers.sh` | Provides required-argument and port validation, shell assignment quoting, JSON object emit/decode with a single Python guard, bounded command execution, signal cleanup, and a noninteractive review command environment. |
 | `trackbed-paths.sh` | Provides `trackbed_setting` for `TRACKBED_*` settings and resolves state and configuration paths. Shared by every hook through `hooks/lib/check-enabled.sh` and by the setup checker. |
 | `skill-eval-scoring.js` | Summarizes graded runs and compares check pass rates to calculate the advisory verdict for `scripts/skill-eval-compare.js`. |
 | `skill-usage-cost.js` | Transcript indexing for `scripts/skill-usage.js cost` and `decisions`, and per-session cost and token summaries and rendering for `cost`. |
