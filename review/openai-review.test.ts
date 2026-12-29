@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { reviewWithOpenAI } from "./openai-review.ts";
+import { replayTrial, scoreTrial } from "./trial.ts";
 
 const checkout = JSON.parse(
   readFileSync(new URL("examples/checkout.json", import.meta.url), "utf8"),
@@ -65,6 +66,7 @@ function script(...responses: unknown[]) {
   };
   return {
     requests,
+    transport,
     urls,
     run: (snapshot = checkout) =>
       reviewWithOpenAI(snapshot, { apiKey: "fake", fetch: transport }),
@@ -327,4 +329,46 @@ test("malformed provider bytes cannot silently change a finding", async () => {
   const result = await script(response(context), new Response(bytes)).run();
   assert.deepEqual(result.coverage.gaps, ["invalidResponse"]);
   assert.deepEqual(result.findings, []);
+});
+
+test("blinded trials expose only review-time code and score validated proposals", async () => {
+  const inputs = Array.from({ length: 20 }, (_, i) => ({
+    ...checkout,
+    head: `hidden-${i}`,
+    description: "hidden later fix",
+    diff: [{ ...checkout.diff[0], answer: "hidden regression" }],
+    test: { ...checkout.test, rating: "hidden useful" },
+    humanComment: "hidden prior review",
+  }));
+  const { requests, transport } = script(
+    ...inputs.flatMap(() => [
+      response(context),
+      response(
+        answer({
+          candidates: [
+            proposal,
+            proposal,
+            { ...proposal, severity: "Suggestion" },
+          ],
+        }),
+      ),
+    ]),
+  );
+  const runs = await replayTrial(inputs, { apiKey: "fake", fetch: transport });
+  assert.equal(requests.length, 40);
+  const cases = runs.map(({ head }, i) =>
+    i < 10
+      ? { head, kind: "regression", caughtBy: null }
+      : { head, kind: "control" },
+  );
+  assert.equal(scoreTrial(runs, { cases }).cases[0].rulesVersion, "trial-v1");
+  for (const request of requests)
+    assert.doesNotMatch(String(request.body), /hidden/);
+  for (const result of runs) {
+    assert.equal(result.run.model, model);
+    assert.equal(result.run.rulesVersion, "trial-v1");
+    assert.equal(result.findings.length, 1);
+    assert.ok(result.findings[0].id);
+    assert.equal(result.coverage.status, "complete");
+  }
 });
