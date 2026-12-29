@@ -340,6 +340,7 @@ def _basename_no_unescape(token: str) -> str:
 
 
 def _is_assignment(token: str) -> bool:
+    """Identify assignment words so hook_runtime/report_absence.py can skip them before a command."""
     return ASSIGNMENT_WORD.match(token) is not None
 
 
@@ -387,6 +388,8 @@ def _redirection_token_count(tokens: list[str], idx: int) -> int:
     The target is attached (`2>/dev/null`, `<<EOF`, and `2>&1` once
     `normalize_shell_tokens` has rejoined it) or the next token (`2> err`).
     A bare operator with nothing after it spans only itself.
+    CommandSurvey.segment in hook_runtime/report_absence.py uses this count
+    to skip redirection targets when collecting command arguments.
     """
     match = REDIRECTION_OPERATOR.match(tokens[idx])
     if match is None:
