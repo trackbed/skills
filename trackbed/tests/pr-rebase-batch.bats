@@ -42,6 +42,14 @@ if [ "$1" = "repo" ] && [ "$2" = "view" ]; then
   printf 'owner/repo\n'
   exit 0
 fi
+if [ "$1 $2 $3" = "pr list --head" ]; then
+  if [ "$4" = "feature" ]; then echo 17; fi
+  exit 0
+fi
+if [ "$1 $2" = "api graphql" ]; then
+  echo 41
+  exit 0
+fi
 if [ "$1" = "pr" ] && [ "$2" = "list" ]; then
   [ "${MOCK_GH_STATUS:-0}" -eq 0 ] || {
     printf 'mock gh failure\n' >&2
@@ -77,6 +85,9 @@ GH
   cat > "$RESOLVER" << 'RESOLVER'
 #!/bin/sh
 branch=$(git symbolic-ref --quiet --short HEAD) || exit 1
+if [ "${SWITCH_DURING_STACK_CHECK:-}" = "$branch" ]; then
+  git switch -qc other || exit 1
+fi
 if [ -n "${MOCK_STACK_LOCAL_BRANCH:-}" ] && [ "$branch" = "$MOCK_STACK_LOCAL_BRANCH" ]; then
   printf 'STACK_MEMBERSHIP=local\n'
 else
@@ -104,6 +115,20 @@ advance_main() {
   printf 'base advanced\n' > "$MAIN/tracked.txt"
   git -C "$MAIN" commit -am "advance base" > /dev/null
   git -C "$MAIN" push origin main > /dev/null 2>&1
+}
+
+fail_git_query() {
+  REAL_GIT="$(command -v git)"
+  export REAL_GIT
+  export FAIL_QUERY="$1" FAIL_MESSAGE="$2"
+  cat > "$BIN_DIR/git" << 'GIT'
+#!/bin/sh
+case " $* " in
+  *" $FAIL_QUERY "*) echo "$FAIL_MESSAGE" >&2; exit 128 ;;
+esac
+exec "$REAL_GIT" "$@"
+GIT
+  chmod +x "$BIN_DIR/git"
 }
 
 pr_rows() {
@@ -159,6 +184,55 @@ run_apply() {
   ! grep -F "$REMOTE" "$GH_LOG" || false
 }
 
+@test "a tag named like the branch cannot hide its remote stack" {
+  add_pr_branch feature
+  advance_main
+  git tag feature
+  git remote add github https://github.com/owner/repo.git
+  pr_rows $'17\tfeature\tmain\tfalse'
+  RESOLVER="$REPO_ROOT/scripts/resolve-stack-membership.sh"
+
+  run_plan
+  [ "$(plan_field feature 8)" = "stack member" ]
+  grep -F 'pr list --head feature ' "$GH_LOG"
+}
+
+@test "apply skips a same-commit switch during stack resolution" {
+  add_pr_branch topic
+  advance_main
+  pr_rows $'17\ttopic\tmain\tfalse'
+  run_plan
+  [ "$(plan_field topic 7)" = "rebase" ]
+  local old_head
+  old_head=$(remote_head topic)
+  export SWITCH_DURING_STACK_CHECK=topic
+  run_apply
+  [ "$(result_field topic 4)" = "skipped" ]
+  [ "$(result_field topic 7)" = "worktree unavailable" ]
+  [ "$(git -C "$TMP_DIR/wt-topic" branch --show-current)" = "other" ]
+  [ "$(git -C "$TMP_DIR/wt-topic" rev-parse HEAD)" = "$old_head" ]
+  [ "$(git rev-parse refs/heads/topic)" = "$old_head" ]
+  [ "$(remote_head topic)" = "$old_head" ]
+}
+
+@test "apply leaves a new local commit on the planned branch unpublished" {
+  add_pr_branch topic
+  advance_main
+  pr_rows $'17\ttopic\tmain\tfalse'
+  run_plan
+  [ "$(plan_field topic 7)" = "rebase" ]
+  local planned local_head
+  planned=$(remote_head topic)
+  git -C "$TMP_DIR/wt-topic" commit --allow-empty -m "After planning"
+  local_head=$(git -C "$TMP_DIR/wt-topic" rev-parse HEAD)
+
+  run_apply
+  [ "$(result_field topic 4)" = "skipped" ]
+  [ "$(result_field topic 7)" = "head changed since plan" ]
+  [ "$(git -C "$TMP_DIR/wt-topic" rev-parse HEAD)" = "$local_head" ]
+  [ "$(remote_head topic)" = "$planned" ]
+}
+
 @test "counts untracked files as dirty even when status hides them" {
   add_pr_branch hidden
   advance_main
@@ -196,16 +270,7 @@ run_apply() {
   add_pr_branch unreadable
   advance_main
   pr_rows $'30\tunreadable\tmain\tfalse'
-  REAL_PYTHON="$(command -v python3)"
-  export REAL_PYTHON
-  cat > "$BIN_DIR/python3" << 'PYTHON'
-#!/bin/sh
-case "$1" in
-  */hidden_edits.py) echo "mock comparison failure" >&2; exit 1 ;;
-esac
-exec "$REAL_PYTHON" "$@"
-PYTHON
-  chmod +x "$BIN_DIR/python3"
+  fail_git_query "ls-files -v -z" "mock comparison failure"
 
   run run_plan
   [ "$status" -eq 0 ]
@@ -272,20 +337,25 @@ PYTHON
   [ -d "$marker" ]
 }
 
+@test "unexpected branch and status query failures return a diagnostic" {
+  add_pr_branch topic
+  fail_git_query "symbolic-ref" "mock query failure"
+  for FAIL_QUERY in "symbolic-ref" "status --porcelain"; do
+    run python3 "$REPO_ROOT/scripts/lib/worktree_eligibility.py" "$TMP_DIR/wt-topic" topic
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"mock query failure"* ]] || false
+    [[ "$output" == *"worktree unavailable"* ]] || false
+  done
+}
+
 @test "distinguishes a failed operation check from an unfinished operation" {
   add_pr_branch pending
   advance_main
   pr_rows $'19\tpending\tmain\tfalse'
-  REAL_PYTHON="$(command -v python3)"
-  export REAL_PYTHON
-  cat > "$BIN_DIR/python3" << 'PYTHON'
-#!/bin/sh
-case "$1" in
-  */git_operations.py) echo "mock checker failure" >&2; exit 1 ;;
-esac
-exec "$REAL_PYTHON" "$@"
-PYTHON
-  chmod +x "$BIN_DIR/python3"
+  fail_git_query "rev-parse --git-path" "mock checker failure"
+  run python3 "$REPO_ROOT/scripts/lib/worktree_eligibility.py" "$TMP_DIR/wt-pending" pending
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"operation check failed"* ]] || false
 
   run run_plan
   [ "$status" -eq 0 ]

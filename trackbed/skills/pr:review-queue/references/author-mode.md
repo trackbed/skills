@@ -102,7 +102,7 @@ A worktree is eligible when it belongs to the repository in the current director
 | `stacked on #N` | The base branch is the head of open Pull Request #N in the same repository, and it is not the default branch or a branch that branch protection or a ruleset covers, such as develop under a release Pull Request. The state is still computed; work the stack from its bottom Pull Request. |
 | `worktree unavailable` | The worktree list could not be read. |
 | `not checked out in a local worktree` | No worktree has the branch checked out. |
-| `worktree unavailable` | The worktree is locked, prunable, missing, or unreadable, or its path has control characters. |
+| `worktree unavailable` | The worktree is locked, prunable, missing, or unreadable, its path has control characters, or it switched branches or detached after the worktree list was read. |
 | `agent isolation worktree` | The worktree is under `.claude/worktrees/`. |
 | `protected branches unknown` | The protected branches could not be resolved, so no worktree is named. |
 | `protected branch` | The head branch is one the batch rebase protects: `main`, `master`, `develop`, the configured base branch, or the Conductor or remote default branch. |

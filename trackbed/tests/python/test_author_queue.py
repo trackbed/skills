@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -17,7 +18,7 @@ import sys
 import tempfile
 import unittest
 from collections.abc import Callable, Sequence
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import chdir, redirect_stderr, redirect_stdout
 from importlib import import_module
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,7 @@ with mock.patch.object(sys, "path", [str(SCRIPT_PATH.parent), *sys.path]):
     git_operations = import_module("git_operations")
     hidden_edits = import_module("hidden_edits")
     review_process = import_module("review_process")
+    worktree_eligibility = import_module("worktree_eligibility")
 
 ME = "ana-author"
 REPO = "acme/widgets"
@@ -208,6 +210,9 @@ class FakeHost:
                 return (
                     (1, "", "gh stack failed") if membership == "error" else (0, f"STACK_MEMBERSHIP={membership}\n", "")
                 )
+            case ["git", "-C", path, "symbolic-ref", "--quiet", "HEAD"]:
+                branch = next(branch for directory, branch, _ in self.worktrees if directory == path)
+                return (0, f"refs/heads/{branch}\n", "") if branch else (1, "", "")
             case ["git", "-C", path, "rev-parse", "--show-toplevel"]:
                 return 0, f"{path}\n", ""
             case ["git", "-C", path, "ls-files", "-v", "-z"]:
@@ -319,7 +324,7 @@ class QueueCase(unittest.TestCase):
         self.host = host = FakeHost(Path(directory.name))
         # Every command the helper ran must be one the host knows, so an unexpected write cannot pass as a warning.
         self.addCleanup(lambda: self.assertEqual(host.refused, []))
-        for module in (author_queue, branch_roles, hidden_edits, review_process):
+        for module in (author_queue, branch_roles, hidden_edits, review_process, worktree_eligibility):
             patcher = mock.patch.object(module, "run", self.host)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -742,6 +747,25 @@ class NextActionTests(QueueCase):
         self.assertEqual(row["next"], {"owner": "author", "action": "no-worktree", "skill": None})
         self.assertEqual(row["worktree"], {"path": None, "reason": "not checked out in a local worktree"})
 
+    def test_switch_during_closed_search_changes_the_action_and_order(self) -> None:
+        self.host.checkout("ana/wid-1")
+        path = self.host.checkout("ana/wid-2")
+        for number in (1, 2):
+            self.host.add(pr_node(number, mergeStateStatus="BEHIND"))
+        search = self.host.search
+
+        def switch_during_search(query: str) -> Json:
+            if "is:closed" in query:
+                self.host.worktrees[1] = (path, "other", [])
+            return search(query)
+
+        with mock.patch.object(self.host, "search", switch_during_search):
+            switched, clean = self.snapshot("--since", "2026-04-01T00:00:00Z")["prs"]
+        self.assertEqual(switched["pr"], f"{REPO}#2")
+        self.assertEqual(switched["worktree"], {"path": None, "reason": "worktree unavailable"})
+        self.assertEqual(switched["next"], {"owner": "author", "action": "no-worktree", "skill": None})
+        self.assertEqual(clean["next"]["action"], "shape-up")
+
     def test_rows_for_the_author_come_first(self) -> None:
         self.host.checkout("ana/wid-2")
         self.host.add(pr_node(1, isDraft=True))
@@ -869,6 +893,7 @@ class WorktreeTests(QueueCase):
     def test_a_worktree_that_cannot_be_inspected_is_unavailable(self) -> None:
         self.host.hidden["config.local"] = ("h", False)
         cases = [
+            "symbolic-ref",
             "--show-ref-format",
             "status --porcelain",
             "ls-files",
@@ -1188,7 +1213,11 @@ class ReadOnlyTests(QueueCase):
                         # gh api sends a POST when it is given fields, even without -X.
                         self.assertFalse({"-f", "-F", "--field", "--raw-field", "--input"} & set(call))
                 elif call[0] == "git":
-                    self.assertTrue(call[1:3] == ["worktree", "list"] or call[3] in ("rev-parse", "status", "ls-files"))
+                    self.assertTrue(
+                        call[1:3] == ["worktree", "list"]
+                        or call[3:] == ["symbolic-ref", "--quiet", "HEAD"]
+                        or call[3] in ("rev-parse", "status", "ls-files")
+                    )
                 elif call[0] == "env":
                     # Only a copy of the index outside the worktree is written, never the worktree's own index.
                     copy = Path(call[1].removeprefix("GIT_INDEX_FILE="))
@@ -1201,8 +1230,8 @@ class ReadOnlyTests(QueueCase):
                     )
 
 
-class HiddenEditGitTests(unittest.TestCase):
-    """The hidden-edit check against real git, since the fake host cannot show how git compares hidden paths."""
+class WorktreeGitTests(unittest.TestCase):
+    """Exercise the author queue with real Git worktrees and a fixed inventory."""
 
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
@@ -1216,24 +1245,63 @@ class HiddenEditGitTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.repo), "add", "."], check=True)
         subprocess.run(["git", "-C", str(self.repo), "commit", "-qm", "init"], check=True)
 
+        self.enterContext(chdir(self.repo))
+        self.enterContext(mock.patch.object(author_queue, "read_protected_branches", return_value=frozenset({"main"})))
+        self.enterContext(mock.patch.object(author_queue, "stack_reason", return_value=None))
+        self.git("switch", "-qc", "ana/wid-1")
+        self.node = pr_node(1, headRefOid=self.git("rev-parse", "HEAD"))
+        self.inventory = author_queue.Worktrees(REPO, [])
+
+    def git(self, *args: str) -> str:
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    def eligibility(self) -> Json:
+        result: Json = self.inventory.eligibility(REPO, self.node, None)
+        return result
+
+    def test_a_branch_switch_at_the_same_commit_invalidates_the_inventory(self) -> None:
+        self.assertEqual(self.eligibility(), {"path": str(self.repo.resolve()), "reason": None})
+        self.git("switch", "-qc", "other")
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.node["headRefOid"])
+        self.assertEqual(self.eligibility(), {"path": None, "reason": "worktree unavailable"})
+
+    def test_a_switch_during_stack_resolution_prevents_a_recommendation(self) -> None:
+        def detach(path: str) -> str | None:
+            self.git("switch", "-q", "--detach")
+            return stack
+
+        for stack in (None, "stack member", "stack membership unknown"):
+            with self.subTest(stack=stack), mock.patch.object(author_queue, "stack_reason", detach):
+                self.git("switch", "-q", "ana/wid-1")
+                self.assertEqual(self.eligibility(), {"path": None, "reason": "worktree unavailable"})
+
+    def test_unreadable_directory_after_inventory_is_unavailable(self) -> None:
+        with mock.patch.object(os, "stat", side_effect=PermissionError):
+            result = self.eligibility()
+        self.assertEqual(result, {"path": None, "reason": "worktree unavailable"})
+
+    def test_detaching_after_inventory_prevents_a_recommendation(self) -> None:
+        self.git("switch", "-q", "--detach")
+        self.assertEqual(self.eligibility(), {"path": None, "reason": "worktree unavailable"})
+
     def hide(self, flag: str, *paths: str) -> None:
         subprocess.run(["git", "-C", str(self.repo), "update-index", flag, "--", *paths], check=True)
 
     def test_hidden_paths_are_compared_like_the_batch_rebase(self) -> None:
         self.hide("--assume-unchanged", "settings.txt", "link")
-        self.assertIs(author_queue.hidden_edits(str(self.repo)), False)
+        self.assertEqual(self.eligibility()["path"], str(self.repo.resolve()))
         # Change the size: git compares stat data, and a same-size edit within a second of the commit can look clean.
         (self.repo / "settings.txt").write_text("two and more\n")
-        self.assertIs(author_queue.hidden_edits(str(self.repo)), True)
+        self.assertEqual(self.eligibility(), {"path": None, "reason": "dirty worktree"})
         (self.repo / "settings.txt").unlink()
-        self.assertIs(author_queue.hidden_edits(str(self.repo)), True)
+        self.assertEqual(self.eligibility(), {"path": None, "reason": "dirty worktree"})
 
     def test_skip_worktree_paths_count_only_when_present(self) -> None:
         self.hide("--skip-worktree", "sparse.txt")
         (self.repo / "sparse.txt").unlink()
-        self.assertIs(author_queue.hidden_edits(str(self.repo)), False)
+        self.assertEqual(self.eligibility()["path"], str(self.repo.resolve()))
         (self.repo / "sparse.txt").write_text("changed\n")
-        self.assertIs(author_queue.hidden_edits(str(self.repo)), True)
+        self.assertEqual(self.eligibility(), {"path": None, "reason": "dirty worktree"})
         self.assertEqual(
             subprocess.run(["git", "-C", str(self.repo), "status", "--porcelain"], capture_output=True).stdout, b""
         )
