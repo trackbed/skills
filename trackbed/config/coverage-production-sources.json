@@ -227,6 +227,9 @@
       "trackbed/tests/python/test_hook_runtime.py"
     ],
     "trackbed/scripts/changed-tests.py": ["trackbed/tests/makefile.bats"],
+    "trackbed/scripts/convert-plugin.js": [
+      "trackbed/tests/node/converter-integration.test.js"
+    ],
     "trackbed/scripts/install-codex.sh": ["trackbed/tests/convert-plugin.bats"],
     "trackbed/scripts/lib/review-artifacts.sh": [
       "trackbed/tests/confirm-review-responses.bats"

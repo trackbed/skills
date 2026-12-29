@@ -619,6 +619,7 @@ class RepositoryInventoryTests(unittest.TestCase):
 
     def test_module_rules_select_only_the_suites_that_run_the_module(self) -> None:
         expected = {
+            "scripts/convert-plugin.js": ["convert-plugin.bats", "node/converter-integration.test.js"],
             "scripts/convert-plugin/codex-transformer.js": [
                 "node/codex-hook-compat.test.js",
                 "node/converter-build.test.js",

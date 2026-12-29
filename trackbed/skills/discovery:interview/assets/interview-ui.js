@@ -290,6 +290,11 @@
     return typeof value === "string" ? value.slice(0, limit) : "";
   }
 
+  /** @param {unknown} value @returns {value is Value} */
+  function isRecord(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
   /**
    * Drafts read back from this browser's storage, kept only where they still
    * fit the round: storage is outside the page's control, so nothing in it is
@@ -300,14 +305,12 @@
   function restoreDrafts(catalog, stored) {
     /** @type {Drafts} */
     const drafts = {};
-    const source = /** @type {{ [id: string]: any }} */ (
-      stored && typeof stored === "object" ? stored : {}
-    );
+    const source = isRecord(stored) ? stored : {};
     for (const question of catalog.questions) {
       const draft = emptyDraft(question);
       const saved = source[question.id];
       drafts[question.id] = draft;
-      if (!saved || typeof saved !== "object") continue;
+      if (!isRecord(saved)) continue;
       draft.unsure = saved.unsure === true;
       draft.note = asText(saved.note, MAX_NOTE);
       draft.otherOn = saved.otherOn === true && question.other === true;
@@ -316,47 +319,58 @@
       draft.text = asText(saved.text, MAX_TEXT);
       if (saved.verdict === "confirm" || saved.verdict === "correct")
         draft.verdict = saved.verdict;
-      if (Array.isArray(saved.selected)) {
+      const {
+        selected: choices,
+        order,
+        stop,
+        amounts: allocation,
+        cells,
+      } = saved;
+      if (Array.isArray(choices)) {
         const selected = (question.options ?? []).filter((id) =>
-          saved.selected.includes(id),
+          choices.includes(id),
         );
         draft.selected = question.multiple ? selected : selected.slice(0, 1);
       }
       const items = question.items ?? [];
       if (
-        Array.isArray(saved.order) &&
-        saved.order.length === items.length &&
-        items.every((id) => saved.order.includes(id))
+        Array.isArray(order) &&
+        order.length === items.length &&
+        items.every((id) => order.includes(id))
       ) {
-        draft.order = saved.order.map(String);
+        draft.order = order.map(String);
         draft.confirmed = saved.confirmed === true;
       }
       if (
-        Number.isInteger(saved.stop) &&
-        saved.stop >= 1 &&
-        saved.stop <= (question.steps ?? 0)
+        typeof stop === "number" &&
+        Number.isInteger(stop) &&
+        stop >= 1 &&
+        stop <= (question.steps ?? 0)
       )
-        draft.stop = saved.stop;
-      if (saved.amounts && typeof saved.amounts === "object") {
+        draft.stop = stop;
+      if (isRecord(allocation)) {
         // All of an allocation or none of it: a part that was cut to fit is not what the person entered.
         const step = question.step ?? 1;
-        const amounts = items.map((id) => saved.amounts[id] ?? 0);
-        const fits =
+        const amounts = items.map((id) => allocation[id] ?? 0);
+        if (
+          amounts.every((amount) => typeof amount === "number") &&
           amounts.every(
             (amount) =>
               Number.isInteger(amount) && amount >= 0 && amount % step === 0,
           ) &&
           amounts.reduce((sum, amount) => sum + amount, 0) <=
-            (question.total ?? 0);
-        if (fits)
+            (question.total ?? 0)
+        )
           items.forEach((id, index) => {
             draft.amounts[id] = amounts[index];
           });
       }
-      if (saved.cells && typeof saved.cells === "object")
-        for (const row of question.rows ?? [])
-          if ((question.columns ?? []).includes(saved.cells[row]))
-            draft.cells[row] = saved.cells[row];
+      if (isRecord(cells))
+        for (const row of question.rows ?? []) {
+          const column = cells[row];
+          if (typeof column === "string" && question.columns?.includes(column))
+            draft.cells[row] = column;
+        }
     }
     return drafts;
   }
@@ -464,8 +478,9 @@
     }
     let storageWorks = true;
     try {
+      /** @type {unknown} */
       const stored = JSON.parse(draftStorage().getItem(storageKey) ?? "null");
-      if (stored && typeof stored === "object") {
+      if (isRecord(stored)) {
         drafts = restoreDrafts(catalog, stored.drafts);
         roundNote.value = asText(stored.note, MAX_TEXT);
         wrapUp.checked = stored.wrapUp === true;

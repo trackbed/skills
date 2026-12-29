@@ -201,6 +201,19 @@ test("an amount is a multiple of the step and never takes more than is left", ()
   assert.equal(runtime.fitAmount(allocate, current, "flow", Number.NaN), 0);
 });
 
+test("restoring a draft keeps valid choices and cells but rejects a mixed allocation", () => {
+  const drafts = runtime.restoreDrafts(catalog, {
+    "code-step": { selected: [null, "inline", "second-screen", "gone"] },
+    scope: { cells: { sms: "now", "backup-codes": ["later"], unknown: "now" } },
+    effort: { amounts: { flow: 40, recovery: "30" } },
+    friction: { stop: "3" },
+  });
+  assert.deepEqual(drafts["code-step"].selected, ["inline"]);
+  assert.deepEqual(drafts.scope.cells, { sms: "now" });
+  assert.deepEqual(drafts.effort.amounts, draft("effort").amounts);
+  assert.equal(drafts.friction.stop, 0);
+});
+
 test("what comes back out of storage is trusted for nothing", () => {
   for (const stored of [null, "drafts", 7, [], { "code-step": "inline" }]) {
     const drafts = runtime.restoreDrafts(catalog, stored);
