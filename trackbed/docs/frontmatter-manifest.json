@@ -711,10 +711,10 @@
       }
     },
     "skills/linear:backlog-refine/SKILL.md": {
-      "frontmatter_sha256": "a961976a74d37a40cd53303d7884eecf9ed15d9d9ee998f6e136c5a134190862",
+      "frontmatter_sha256": "ff1f17d76fcff59dbc2150e9e642ce70efb4e966f06f9ccc0cc7acfb0119c8fe",
       "frontmatter": {
         "name": "linear:backlog-refine",
-        "description": "Requires Linear MCP. Grades a Linear team's open backlog for clarity, scope, agent-readiness, freshness, and resolution evidence; clusters related work and flags conflicting issues; and proposes complete, cancel, merge, split, rewrite, ask, or keep. Read-only unless --apply is passed and each write batch is approved. Use for backlog grooming or pre-planning cleanup. Not for selecting, defining, or implementing an issue; use trackbed:linear:next or trackbed:linear:issue-define instead.",
+        "description": "Requires Linear MCP. Grades a team's backlog for clarity, scope, agent-readiness, freshness and resolution evidence. Groups related work, flags conflicts and proposes completions, cancellations, merges, splits, rewrites or questions. Read-only unless --apply and each batch is approved. Use for backlog grooming. For work selection use trackbed:linear:next, for one issue use trackbed:linear:issue-define and for blockers use trackbed:linear:dependency-map.",
         "trackbed-summary": "Grade a Linear team's open backlog and propose completing, cancelling, merging, splitting, or rewriting issues. Read-only unless `--apply`.",
         "argument-hint": "[team] [--project <name>] [--label <name>] [--stale-days <n>] [--limit <n>|--all] [--apply]",
         "disable-model-invocation": true,
@@ -730,6 +730,21 @@
         "argument-hint": "[--auto] [--ask] [--review-each] [--dry-run] [--resume <partial-report-path>] [--team <team>] [--project <project>] [--label <label>] [--] [source ...]",
         "disable-model-invocation": true,
         "user-invocable": true
+      }
+    },
+    "skills/linear:dependency-map/SKILL.md": {
+      "frontmatter_sha256": "f60d2ef231c06bbdb83bce5b174d4163fe67e2ae92b7af19a404db22dbf8848d",
+      "frontmatter": {
+        "name": "linear:dependency-map",
+        "description": "Maps a Linear team's open issues in an interactive offline diagram. Use to trace dependencies, find which issues block the most work, spot cycles, or see which blockers an agent can tackle and what would be ready afterward. Requires Linear MCP. Excludes backlog edits, work assignment, and implementation.",
+        "trackbed-summary": "Map a team's Linear dependencies, rank blockers by downstream impact, and see which ones an agent can start and which issues they would free.",
+        "argument-hint": "[team]",
+        "disable-model-invocation": true,
+        "user-invocable": true,
+        "permissions": [
+          "file_read",
+          "file_write"
+        ]
       }
     },
     "skills/linear:issue-define/SKILL.md": {
@@ -771,10 +786,10 @@
       }
     },
     "skills/linear:next/SKILL.md": {
-      "frontmatter_sha256": "1ae348015ca06152608dd49003b5816dda66b5d0552f15112795ad0a6a9fb790",
+      "frontmatter_sha256": "bd200c38b76f245ec9194da1078d4a24833efafe133bfd29f365b7194aebcef2",
       "frontmatter": {
         "name": "linear:next",
-        "description": "Requires Linear MCP. Finds up to 10 valuable, unstarted, ready-to-start issues from a Linear team by default, using structured flags or a free-form query, including explicit states and autonomous agent-readiness. Actively finds a strong parallel set and gives every reported issue a plain-language summary. In a Conductor workspace, offers to start confirmed issues in new cloud or local workspaces. Use when deciding what to pick up next. Not for creating, editing, or closing Linear issues.",
+        "description": "Requires Linear MCP. Picks up to 10 valuable, ready-to-start issues from a team by default. Accepts flags or a free-form query, including states and agent-readiness. Finds parallel work and summarizes each issue in plain language. In Conductor, offers to start confirmed issues in new cloud or local workspaces. Use to pick unstarted work. Excludes issue edits. For team dependencies, use trackbed:linear:dependency-map.",
         "trackbed-summary": "Find up to 10 valuable, unstarted Linear issues by default, with plain-language summaries, when deciding what to pick up next.",
         "argument-hint": "[team or selection query] [--state <name>] [--agent-ready] [--interest <preference>] [--mine|--unassigned|--both] [--project <name>] [--label <name>] [--count <n>] [--limit <n>|--all]",
         "disable-model-invocation": true,

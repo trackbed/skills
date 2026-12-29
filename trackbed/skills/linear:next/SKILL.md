@@ -1,6 +1,6 @@
 ---
 name: linear:next
-description: "Requires Linear MCP. Finds up to 10 valuable, unstarted, ready-to-start issues from a Linear team by default, using structured flags or a free-form query, including explicit states and autonomous agent-readiness. Actively finds a strong parallel set and gives every reported issue a plain-language summary. In a Conductor workspace, offers to start confirmed issues in new cloud or local workspaces. Use when deciding what to pick up next. Not for creating, editing, or closing Linear issues."
+description: "Requires Linear MCP. Picks up to 10 valuable, ready-to-start issues from a team by default. Accepts flags or a free-form query, including states and agent-readiness. Finds parallel work and summarizes each issue in plain language. In Conductor, offers to start confirmed issues in new cloud or local workspaces. Use to pick unstarted work. Excludes issue edits. For team dependencies, use trackbed:linear:dependency-map."
 trackbed-summary: "Find up to 10 valuable, unstarted Linear issues by default, with plain-language summaries, when deciding what to pick up next."
 argument-hint: "[team or selection query] [--state <name>] [--agent-ready] [--interest <preference>] [--mine|--unassigned|--both] [--project <name>] [--label <name>] [--count <n>] [--limit <n>|--all]"
 disable-model-invocation: true
@@ -16,6 +16,7 @@ Find the most valuable ready-to-start issues in a Linear team, optionally constr
 
 ## Boundaries
 
+- **Team dependencies:** For a map of blockers across all open issues, point to `trackbed:linear:dependency-map`.
 - **Do:** inspect available team issues, compare assigned-to-me and unassigned work, account for blockers/readiness/value, assess autonomous agent-readiness when requested, rank up to `--count` ready issues, and identify independent issues that can run in parallel.
 - **Do not:** create branches, change assignees, move statuses, add comments, create issues, or start implementation in this workspace.
 - **Workspace launch:** only Step 10 may start work, and only by creating new Conductor workspaces, in the cloud or on this Mac, for issues the user confirms in this run. Each workspace runs `trackbed:linear:issue-to-pr {ISSUE-ID} --ship`. For an issue whose state type is `unstarted`, such as To-do, the launch message also carries the user's confirmation, which the run uses to move the issue to its started status.

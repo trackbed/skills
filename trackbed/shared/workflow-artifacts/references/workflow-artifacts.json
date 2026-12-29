@@ -868,6 +868,17 @@
       }
     },
     {
+      "id": "linear-dependency-map",
+      "path": ".context/linear-dependency-map-*.html",
+      "producer": "trackbed:linear:dependency-map",
+      "protect_basename": true,
+      "cleanup": {
+        "type": "glob",
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
       "id": "github-review-replies",
       "path": ".context/github-review-replies/",
       "producer": "trackbed:pr:github-review-reply",
