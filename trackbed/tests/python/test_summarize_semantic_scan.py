@@ -112,6 +112,7 @@ class SummarizeTests(unittest.TestCase):
         }
         (self.static_dir / "one.json").write_text(json.dumps(static))
         (self.semantic_dir / "one.json").write_text(json.dumps(semantic))
+        (self.semantic_dir / "one.log").touch()
 
         summary, trusted = self.summarize()
 
@@ -234,23 +235,65 @@ class SummarizeTests(unittest.TestCase):
         self.assertTrue(trusted)
         self.assertIn("No skill directories were scanned.", summary)
 
+    def run_summary(self, expected_status: int, *extra: str) -> str:
+        arguments = ["--static-dir", str(self.static_dir), "--semantic-dir", str(self.semantic_dir)]
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = summarize_semantic_scan.main([*arguments, *extra])
+        self.assertEqual(status, expected_status, output.getvalue())
+        return output.getvalue()
+
+    def test_clean_report_requires_its_own_readable_log(self) -> None:
+        self.write_static("one", [])
+        self.write_semantic("one", [])
+        log = self.semantic_dir / "one.log"
+        log.unlink()
+        self.assertIn("`one`: the scan log", self.run_summary(1).split("### Problems")[1])
+
+        log.mkdir()
+        self.assertIn("`one`: the scan log", self.run_summary(1).split("### Problems")[1])
+
+    def test_unreadable_log_diagnostic_is_sanitized(self) -> None:
+        stem = "scan.org-abc123DEF456"
+        self.write_static(stem, [])
+        self.write_semantic(stem, [])
+        (self.semantic_dir / f"{stem}.log").write_bytes(b"sk-private123\xff")
+        summary = self.run_summary(1)
+        self.assertIn("`scan.[redacted]`: the scan log is unreadable.", summary.split("### Problems")[1])
+        self.assertNotIn("org-abc123DEF456", summary)
+        self.assertNotIn("sk-private123", summary)
+
+    def test_orphan_log_is_not_an_empty_scan(self) -> None:
+        self.assertIn("No skill directories were scanned.", self.run_summary(0))
+        (self.semantic_dir / "orphan.log").touch()
+        self.assertIn("`orphan`: the scan wrote no report.", self.run_summary(1).split("### Problems")[1])
+
+    def test_invalid_report_bytes_do_not_hide_redacted_warnings(self) -> None:
+        self.write_static("one", [])
+        self.write_semantic("one", [], log="WARNING [skillspector.model_info] failed for org-abc123DEF456")
+        (self.semantic_dir / "one.json").write_bytes(b"sk-private123\xff")
+
+        summary = self.run_summary(1)
+        problems = summary.split("### Problems")[1]
+        self.assertIn("`one`: the LLM report is not readable JSON.", problems)
+        self.assertIn("failed for [redacted]", problems)
+        self.assertNotIn("org-abc123DEF456", summary)
+        self.assertNotIn("sk-private123", summary)
+
+    def test_invalid_static_report_bytes_fail_without_exposing_content(self) -> None:
+        self.write_semantic("one", [])
+        (self.static_dir / "one.json").write_bytes(b"sk-private123\xff")
+        summary = self.run_summary(1)
+        self.assertIn("`one`: no static report to compare with", summary.split("### Problems")[1])
+        self.assertNotIn("sk-private123", summary)
+
     def test_the_command_prints_the_summary_and_fails_on_problems(self) -> None:
         self.write_static("one", [])
         self.write_semantic("one", [])
-        arguments = ["--static-dir", str(self.static_dir), "--semantic-dir", str(self.semantic_dir)]
-
-        output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            status = summarize_semantic_scan.main([*arguments, "--model", "gpt-6.1-terra"])
-        self.assertEqual(status, 0)
-        self.assertIn("Model `gpt-6.1-terra` scanned 1 directory.", output.getvalue())
+        self.assertIn("Model `gpt-6.1-terra` scanned 1 directory.", self.run_summary(0, "--model", "gpt-6.1-terra"))
 
         self.write_semantic("two", [], used_model=False)
-        output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            status = summarize_semantic_scan.main(arguments)
-        self.assertEqual(status, 1)
-        self.assertIn("The model scanned 2 directories.", output.getvalue())
+        self.assertIn("The model scanned 2 directories.", self.run_summary(1))
 
 
 if __name__ == "__main__":
