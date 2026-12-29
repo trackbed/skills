@@ -115,11 +115,6 @@ def read_input(*, discard: bool = False) -> bytes:
     return b""
 
 
-def strip_trailing_newlines(data: bytes) -> bytes:
-    """Drop trailing newlines, as Bash command substitution does."""
-    return data.rstrip(b"\n")
-
-
 def emit(text: str) -> None:
     """Print one hook response line as UTF-8, whatever the locale."""
     try:
