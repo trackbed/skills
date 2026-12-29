@@ -185,5 +185,8 @@ PY
   assert_concepts "$drafts" "Close Each Item" "inference" "approve" "Inferred" "Open Decisions"
   assert_concepts "$drafts" "Close Each Item" "infer only" "outcome" "leave out"
   assert_concepts "$drafts" "Report the Grade" "never write" "grade" "Linear"
+  assert_concepts "$drafts" "Close Each Item" "completed work" "owner or role" "decision" "evidence" "pause point" "Verification" "never grants acceptance"
+  assert_concepts "$drafts" "Report the Grade" "agent-ready-with-owner-review"
+  assert_concepts "$drafts" "Report the Grade" "Startability" "both ready grades"
   assert_concepts references/auto-create.md "Structured Breakdown Handoff" "never add the grade" "result block" "action"
 }

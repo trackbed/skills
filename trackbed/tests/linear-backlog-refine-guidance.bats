@@ -135,7 +135,7 @@ load test_helper/common
     contract="shared/linear/references/agent-readiness.md"
 
     pin "an autonomous agent (for example \`trackbed:linear:issue-to-pr\`) can pick them up and deliver quality work" "$skill"
-    pin "\`agent-readiness\`: \`agent-ready\`, \`needs-refinement\`, or \`human-only\`" "$skill"
+    pin "\`agent-readiness\`: \`agent-ready\`, \`agent-ready-with-owner-review\`, \`needs-refinement\`, or \`human-only\`" "$skill"
     pin "Agent-ready now (verified specifications): {a} | projected after applying validated drafts: {b} | human-only: {c}" "$skill"
     pin "missing decisions are an \`ask\`, not a guess" "$skill"
     pin "## Agent-Readiness" "$rubric"
@@ -155,6 +155,15 @@ load test_helper/common
   }
 }
 
+@test "Linear backlog refine counts owner review separately and checks acceptance before completion" {
+  cd "$BATS_TEST_DIRNAME/../skills/linear:backlog-refine"
+  assert_concepts SKILL.md "Workflow" 'either ready grade' 'keep' 'human-only'
+  assert_concepts SKILL.md "Workflow" 'each ready grade' 'startability totals separately' 'linear:next {team}` for both ready grades' '--autonomous-only' 'autonomous work only'
+  assert_concepts SKILL.md "Workflow" 'owner review' 'without evidence' 'never' 'delivered' 'complete'
+  assert_concepts SKILL.md "Workflow" 'complete' 'before changing state' 're-verify' 'owner acceptance'
+  assert_concepts references/refinement-rubric.md "Agent-Readiness" 'rewrite' 'split child' 'pause point' 'duplicate merges'
+}
+
 @test "Linear backlog refine explicitly searches for conflicting issues and reports them" {
   run bash -c '
     set -e
@@ -167,7 +176,7 @@ load test_helper/common
     pin "Treat an issue graded \`delivered\` as current behavior" "$skill"
     pin "Before calling a conflict unresolved, read the comments of every issue it involves" "$skill"
     pin "every unresolved \`contradiction\` as a failing \`Decisions are made\` item on each issue whose outcome it contests" "$skill"
-    pin "An \`agent-ready\` issue it contests becomes \`needs-refinement\`, and its startability becomes \`n/a\`." "$skill"
+    pin "Either ready grade becomes \`needs-refinement\` and startability becomes \`n/a\` when contested." "$skill"
     pin "settle a conflict between issues on the owner'"'"'s behalf" "$skill"
     pin "Canceling one side of an unresolved conflict because of the conflict." "$skill"
     pin "A competing approach to the same outcome is unique detail; carry it over as an open decision." "$skill"
