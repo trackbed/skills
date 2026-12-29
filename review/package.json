@@ -10,11 +10,13 @@
     "finding-validation.ts",
     "openai-review.ts",
     "replay.ts",
-    "review.ts"
+    "review.ts",
+    "trial.ts"
   ],
   "scripts": {
     "replay": "node replay.ts",
     "test": "node --test *.test.ts",
+    "trial": "node trial.ts",
     "typecheck": "tsc"
   },
   "devDependencies": {
