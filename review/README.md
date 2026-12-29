@@ -13,7 +13,7 @@ node replay.ts examples/malformed.json
 
 The first command always prints the same proposal. The second prints a complete review with no findings. The third reports missing coverage. All three write JSON to stdout and exit 0. Check `coverage.status` before treating an empty list as clean. The fourth exits 1 with a diagnostic on stderr identifying the invalid line number.
 
-The simulation recognizes one replacement in the supplied source, where `return discounted || listPrice;` replaces `return discounted ?? listPrice;`. It compares both statements literally after trimming outer whitespace. To propose a finding, it needs the matching file path, the exact checkout function and the free-order assertion shown in the example. A missing match for that replacement makes coverage incomplete. It reports only the first matching location. It cannot detect other bugs. It reads only the named JSON file and never opens paths from the snapshot or runs the supplied code.
+The simulation recognizes one replacement in the supplied source, where `return discounted || listPrice;` replaces `return discounted ?? listPrice;`. It compares both statements literally after trimming outer whitespace. To propose a finding, it needs the matching file path, the exact checkout function and the free-order assertion shown in the example. A missing match for that replacement makes coverage incomplete. The literal assertion check skips quoted strings and line and block comments in the example snippets. It does not parse arbitrary TypeScript or establish whether a test runs. The simulator reports only the first matching location. It cannot detect other bugs. It reads only the named JSON file and never opens paths from the snapshot or runs the supplied code.
 
 ## Snapshot version 1
 
@@ -34,6 +34,14 @@ Paths and text must be nonempty strings. A missing or empty diff, absent source 
 The result repeats `version`, `target`, `mergeBase` and `head`. Its `coverage` object gives the `status` (`complete` or `incomplete`), distinct diff paths in `reviewedFiles`, the supplied `omittedFiles` and the fields responsible for any `gaps`. Coverage describes the supplied snapshot only.
 
 Each proposal in `findings` gives the changed `location` (path and line), affected `symbol`, `cause`, triggering input in `trigger`, `expected` and `observed` behavior, source and test paths in `evidence`, `severity` and `suggestedFix`.
+
+### Finding validation
+
+The simulator passes its proposals and coverage gaps to `validateReviewFindings` before replay returns a result. The validator keeps only Important or Critical regressions. It checks the changed path and line, compares the quoted `before` and `after` lines with the diff, and looks for the changed line and symbol in the source and the `assertion` containing the trigger in the test. It requires different expected and observed behavior, a concrete `consequence`, a cause and a suggested fix. The reviewer supplies the semantic assessment, including whether a defect predates the change or evidence refutes it. Validation checks those fields and citations without executing code or interpreting prose.
+
+Each retained finding has an `id` derived from the file path, symbol and cause, ignoring outer whitespace in the symbol and normalizing whitespace in the cause. Line numbers and severity do not affect identity. Among matching candidates, Critical wins and ties use the serialized proposal text. The `exclusions` array records the location, cause and short reason for each discarded proposal, including duplicates.
+
+A material claim with an invalid anchor or missing evidence adds `location` or `evidence` to `coverage.gaps` even if another candidate survives. Filtering preserves all prior gaps. Only a complete review with no findings counts as clean.
 
 ## Optional OpenAI review
 
