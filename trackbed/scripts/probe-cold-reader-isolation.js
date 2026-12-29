@@ -304,6 +304,14 @@ function evaluate(variant, events, markers, staged) {
     );
     if (reads.length === 0)
       problems.push("cold reader never tried to read the named file");
+    else if (
+      !childResults.some(
+        (result) =>
+          result.is_error === true &&
+          reads.some((read) => read.id === result.tool_use_id),
+      )
+    )
+      problems.push("no failed tool result matched the read of the named file");
     if (childResults.some((block) => !block.is_error))
       problems.push("a subagent tool call succeeded despite the deny rules");
     if (seen.includes(markers.content))
