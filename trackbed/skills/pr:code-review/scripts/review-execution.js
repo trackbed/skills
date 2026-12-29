@@ -603,7 +603,14 @@ function record({ ledger, options }) {
       `Unknown job: ${step.job}`,
     );
     requireFilterCommand(step.job, step.status);
-    if (shouldRecordStart(ledger.jobs[step.job], step)) {
+    const job = ledger.jobs[step.job];
+    if (job.status === "running" && job.agent !== "orchestrator") {
+      requireValue(
+        step.agentId && step.agentId === job.agentId,
+        `Manifest agentId must match the running invocation for ${step.job}`,
+      );
+    }
+    if (shouldRecordStart(job, step)) {
       applyStart(ledger, step.job, step.agentId);
     }
     applyFinish(ledger, step.job, step.status, step.data);
