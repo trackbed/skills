@@ -67,4 +67,8 @@ Use any of the four model and effort flags independently. Model flags accept `in
 - A [final report](../shipping.md#final-reports) that starts with the outcome and what needs your attention: open questions, choices the run made on its own, and limitations. What was built and what review found and fixed come after, and the status block comes last.
 - With `--ship`, an open Pull Request whose checks pass. Before publishing, `trackbed:workflow:cleanup-artifacts` removes the project's disposable reports and plans, including ones from other work, and keeps specifications and shared diagrams; the branch's commits are rewritten into a narrative history, with a backup.
 
+If the issue requires owner acceptance, the run reviews the change first and then asks for the decision once. If the decision only holds the merge, `--ship` still opens the Pull Request and the report says the merge waits for the owner. Otherwise the decision must cover the reviewed change before publication. Neither `--launch-confirmed` nor `--ship` supplies that acceptance.
+
+If a prerequisite is unmet or cannot be verified, the run stops before it moves the issue or creates a branch.
+
 When the run cannot decide something safely, it stops and asks you one question with its recommendation. The [shipping guide](../shipping.md#linear-issue-to-pull-request) covers each step in full.

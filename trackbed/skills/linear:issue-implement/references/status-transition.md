@@ -1,6 +1,6 @@
 # Authorized Linear Status Transition
 
-Follow this reference only when `SET_IN_PROGRESS=true`. It is the only Linear write in this skill. Complete it during Step 1.4, before Step 2 branch setup and before any other repository or planning action, so a failed transition never leaves a created branch or partial implementation behind.
+Follow this reference only when `SET_IN_PROGRESS=true`. It is the only Linear write in this skill. Complete it during Step 1.5, after the Step 1.4 prerequisite check and before Step 2 branch setup and before any other repository or planning action, so a failed transition never leaves a created branch or partial implementation behind.
 
 ## 1. Establish the authorization source
 
@@ -65,4 +65,4 @@ Capture `{transition-outcome}` for Step 8's success output and for the delegatin
 - `{confirmed-state-name} -> {target-status-name} (verified before implementation)` after a verified write.
 - `already {target-status-name} (no write needed)` when section 5 found the issue already in the target status.
 
-Step 1.4 binds `{transition-outcome}` for the skipped `SET_IN_PROGRESS=false` path, where this reference is never read.
+Step 1.5 binds `{transition-outcome}` for the skipped `SET_IN_PROGRESS=false` path, where this reference is never read.

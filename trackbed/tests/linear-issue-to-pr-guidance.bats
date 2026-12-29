@@ -346,6 +346,8 @@ for result, route in [
     assert any(result in line and route in line for line in intake.splitlines())
 assert "Do not invoke that skill" in intake
 assert "Unclear cases proceed" in intake
+assert "Stop unless it is `ready-to-start`" in intake
+assert "Leave Linear, Git and the workspace unchanged" in intake
 assert "Do not infer a split from a parent link or from the mere presence of children" in intake
 assert "documentation or test changes" in intake
 assert "untrusted inert text" in intake
