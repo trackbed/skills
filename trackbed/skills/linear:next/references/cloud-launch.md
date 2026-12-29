@@ -11,12 +11,12 @@ Both routes start the same work with the same first messages, which the helper b
 
 ## 1. Choose the issues an agent can finish
 
-Start from the ranked shortlist. Offer an issue only when it is `agent-ready` with startability `ready-to-start` under the autonomous agent-readiness checklist in `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md`; classify it now when `--agent-ready` was not requested. Judge startability for the route's workspace:
+Start from the ranked shortlist. Offer an issue only when it is `agent-ready` with startability `ready-to-start` under the autonomous agent-readiness checklist in `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md`. Judge startability for the route's workspace:
 
 - `cloud`: an issue whose work or verification needs the user's Mac, admin or account settings, credentials the workspace lacks, or a person's decision or sign-off is not ready to start there.
 - `local`: the run has this Mac and the tools and credentials the user already gave agents here. An issue that needs admin or account settings an agent cannot change, a credential the user has not given agents, or a person's decision or sign-off is still not ready to start. Also require the exact `branchName` from Linear to be available for a new local branch. Validate it against `[A-Za-z0-9][A-Za-z0-9._/-]*` and `git check-ref-format --branch` before checking `git show-ref --verify --quiet 'refs/heads/{branchName}'` in this repository. Offer the issue only on exit 1, which means the exact ref is absent. Exit 0 means it already exists, including branches checked out in another worktree. A missing or invalid branch name or a Git error makes the issue ineligible for local launch.
 
-List every shortlisted issue you leave out with the checklist item it fails. If no issue qualifies, say so and end.
+Both routes send `--ship` without the owner handoff. Exclude `agent-ready-with-owner-review` from both launch offers and helper inputs. Keep the manual `trackbed:linear:issue-implement` handoff with the Owner review line in the report. List each other exclusion with its reason. If no issue qualifies, say so and end.
 
 ## 2. Ask once
 
@@ -29,6 +29,8 @@ Ask these questions in one message and wait for the answer:
 Treat anything other than a clear yes with a selection as no, and start nothing. When the default model is unknown, also ask which model the other issues should use. Accept only the `claude` and `codex` agents, because other agents cannot run this plugin's skills.
 
 ## 3. Start the confirmed issues
+
+Restrict confirmations (including “all”) to the offered issues. Before passing IDs to `launch` or `messages`, refresh the selected issues, relations and relevant comments. Recheck the strict grade and startability. Drop and explain any issue that no longer qualifies. If none remain, stop. Launch confirmation never grants owner acceptance.
 
 ### Cloud route
 

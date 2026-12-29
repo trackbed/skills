@@ -786,12 +786,12 @@
       }
     },
     "skills/linear:next/SKILL.md": {
-      "frontmatter_sha256": "bd200c38b76f245ec9194da1078d4a24833efafe133bfd29f365b7194aebcef2",
+      "frontmatter_sha256": "8cd29ebdaa51d55640f1aefd4287cb9ee96035a97de6695bad741b1125cb56aa",
       "frontmatter": {
         "name": "linear:next",
-        "description": "Requires Linear MCP. Picks up to 10 valuable, ready-to-start issues from a team by default. Accepts flags or a free-form query, including states and agent-readiness. Finds parallel work and summarizes each issue in plain language. In Conductor, offers to start confirmed issues in new cloud or local workspaces. Use to pick unstarted work. Excludes issue edits. For team dependencies, use trackbed:linear:dependency-map.",
-        "trackbed-summary": "Find up to 10 valuable, unstarted Linear issues by default, with plain-language summaries, when deciding what to pick up next.",
-        "argument-hint": "[team or selection query] [--state <name>] [--agent-ready] [--interest <preference>] [--mine|--unassigned|--both] [--project <name>] [--label <name>] [--count <n>] [--limit <n>|--all]",
+        "description": "Requires Linear MCP. Ranks up to 10 valuable, unstarted issues by default and finds parallel work. Accepts flags or a free-form query for states and agent-readiness. Includes autonomous work and work needing owner review. In Conductor, offers to start confirmed autonomous work in new cloud or local workspaces. Use to pick unstarted work. Excludes issue edits. For team dependencies, use trackbed:linear:dependency-map.",
+        "trackbed-summary": "Find up to 10 unstarted Linear issues by default, including both autonomous work and work that needs owner review.",
+        "argument-hint": "[team or selection query] [--state <name>] [--agent-ready] [--autonomous-only] [--interest <preference>] [--mine|--unassigned|--both] [--project <name>] [--label <name>] [--count <n>] [--limit <n>|--all]",
         "disable-model-invocation": true,
         "user-invocable": true,
         "permissions": [

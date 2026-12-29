@@ -14,7 +14,7 @@ load 'test_helper/common'
     pin "Accept either structured flags, a bare team name/key/ID, a free-form selection query, or a combination of them." "$skill"
     pin "Please identify Linear issues that are in Backlog or To-do state that are ready for autonomous agent-driven implementation" "$skill"
     pin "do not interpret the sentence as a team name" "$skill"
-    pin "enable agent-ready filtering" "$skill"
+    pin "apply \`--autonomous-only\`" "$skill"
     pin "Explicit flags override constraints inferred from free-form text." "$skill"
     pin "when it begins with a selection request such as \`find\`, \`identify\`, \`list\`, \`show\`, \`recommend\`, or \`select\`" "$skill"
     pin "otherwise ask one short clarification question" "$skill"
@@ -68,7 +68,7 @@ load 'test_helper/common'
     contract="shared/linear/references/agent-readiness.md"
 
     test -f "$rubric"
-    pin "\`--agent-ready\`: return only issues" "$skill"
+    pin "\`--autonomous-only\`: return only issues graded \`agent-ready\`" "$skill"
     pin "Never classify an issue as agent-ready from title keywords alone." "$skill"
     pin "Ordinary \`ready\` means work can begin; \`agent-ready\` is stricter" "$skill"
     pin "If no issue passes, say so; do not weaken the filter." "$skill"
@@ -81,7 +81,7 @@ load 'test_helper/common'
     pin "| Dependencies are clear |" "$contract"
     pin "| Done is detectable |" "$contract"
     pin "every applicable checklist item has concrete evidence" "$skill"
-    pin "If required evidence is still unavailable, classify the issue as `needs-refinement`" "$skill"
+    pin "If required specification evidence is still unavailable, classify the issue as \`needs-refinement\`" "$skill"
     pin "these classes are a hard eligibility gate rather than a score adjustment" "$rubric"
   '
 
@@ -89,6 +89,33 @@ load 'test_helper/common'
     echo "$output"
     false
   }
+}
+
+@test "Linear readiness separates finished-work acceptance from missing inputs and prerequisites" {
+  cd "$BATS_TEST_DIRNAME/.."
+  local contract="shared/linear/references/agent-readiness.md"
+  assert_concepts "$contract" "Grades" '`agent-ready`' 'independently' 'every issue-specific criterion'
+  assert_concepts "$contract" "Grades" 'agent-ready-with-owner-review' 'objective check' 'owner or role' 'decision' 'evidence' 'pause point'
+  assert_concepts "$contract" "Grades" 'needs-refinement' 'change what to build' 'input' 'review details'
+  assert_concepts "$contract" "Grades" 'human-only' 'work itself' 'venue hardware'
+  assert_concepts "$contract" "Grades" 'routine reviewer approval' 'never' 'owner-review'
+  assert_concepts "$contract" "Startability" 'both ready grades' 'Linear relations' 'description' 'external checks'
+  assert_concepts "$contract" "Startability" 'awaiting-prerequisite' 'telemetry check' 'verified'
+}
+
+@test "Linear next includes both grades by default and keeps both launch routes strict" {
+  cd "$BATS_TEST_DIRNAME/.."
+  local skill=skills/linear:next/SKILL.md
+  local launch=skills/linear:next/references/cloud-launch.md
+  assert_required_text "$skill" '[--agent-ready] [--autonomous-only]'
+  assert_concepts "$skill" "Arguments" '--agent-ready' 'default selection' 'both' '`agent-ready`' 'agent-ready-with-owner-review'
+  assert_concepts "$skill" "Arguments" 'both flags' '`--autonomous-only` takes precedence'
+  assert_concepts "$skill" "Arguments" '`agent-ready` issues' 'both grades' 'autonomous work' '--autonomous-only'
+  assert_concepts "$skill" "Workflow" 'ready-to-start' 'recommendation' 'parallel candidates' 'ranked shortlist' 'by default and with `--agent-ready`' 'agent-ready-with-owner-review' 'together' 'with `--autonomous-only`' 'exact grade `agent-ready`'
+  assert_concepts "$skill" "Workflow" 'never include' 'needs-refinement' 'human-only' 'awaiting-prerequisite' 'unknown'
+  assert_concepts "$skill" "Workflow" 'label every result' 'Owner review line' 'issue ID' 'issue-implement' 'manual handoff'
+  assert_concepts "$launch" "Choose the issues" 'both routes' 'exclude' 'agent-ready-with-owner-review' 'launch offers' 'helper inputs' 'manual'
+  assert_concepts "$launch" "Start the confirmed" 'offered issues' 'launch' 'messages' 'refresh' 'never grants owner acceptance'
 }
 
 @test "Linear next keeps its own workspace read-only" {
@@ -260,7 +287,7 @@ load 'test_helper/common'
   }
 }
 
-@test "Linear next parses a leading team deterministically and reports agent-readiness only on request" {
+@test "Linear next parses a leading team deterministically and reports readiness on every run" {
   run bash -c '
     set -e
     cd "'"$BATS_TEST_DIRNAME"'/.."
@@ -269,8 +296,11 @@ load 'test_helper/common'
     pin "match the longest exact leading substring against available Linear team names, keys, and IDs" "$skill"
     pin "If one matches, consume it as the team and parse the remainder as the query" "$skill"
     pin "Do not invent quoting or delimiter syntax." "$skill"
-    pin "Otherwise do not perform or report the stricter autonomous classification." "$skill"
-    pin "Omit the Agent-readiness field and columns when autonomous readiness was not requested." "$skill"
+    pin "assess agent-readiness and startability for every candidate" "$skill"
+    pin "Label every result with its exact grade." "$skill"
+    pin "| UI/UX work | Agent-readiness | Preference fit |" "$skill"
+    pin "| Why independent | Caveat | Agent-readiness |" "$skill"
+    pin_absent "Agent-readiness (when requested)" "$skill"
   '
 
   [ "$status" -eq 0 ] || {
@@ -279,14 +309,14 @@ load 'test_helper/common'
   }
 }
 
-@test "Linear workflows share one autonomous readiness contract" {
+@test "Linear workflows share one readiness contract" {
   cd "$BATS_TEST_DIRNAME/.."
   local contract="shared/linear/references/agent-readiness.md"
   local header="| Item | Test |"
   local skill copies
 
   assert_required_text "$contract" "$header"
-  for skill in linear:next linear:backlog-refine linear:issue-define; do
+  for skill in linear:next linear:backlog-refine linear:issue-define linear:issue-implement linear:issue-to-pr; do
     assert_required_text "skills/$skill/SKILL.md" "\${CLAUDE_PLUGIN_ROOT}/$contract"
   done
   copies=$(grep -rlF "$header" skills || true)
