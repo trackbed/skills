@@ -198,6 +198,11 @@
       "path": "trackbed/skills/linear:breakdown-findings/SKILL.md"
     },
     {
+      "name": "trackbed:linear:dependency-map",
+      "invocation": "User",
+      "path": "trackbed/skills/linear:dependency-map/SKILL.md"
+    },
+    {
       "name": "trackbed:linear:issue-define",
       "invocation": "User, Auto",
       "path": "trackbed/skills/linear:issue-define/SKILL.md"

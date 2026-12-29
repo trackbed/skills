@@ -1,6 +1,6 @@
 # linear:backlog-refine
 
-Prepare a team's backlog for planning. Check clarity, size, freshness, and readiness for unattended work. To pick work use `trackbed:linear:next`; to refine one issue use `trackbed:linear:issue-define`.
+Prepare a team's backlog for planning. Check clarity, size, freshness, and readiness for unattended work. To pick work use `trackbed:linear:next`; to refine one issue use `trackbed:linear:issue-define`. To see which issues block the most work across the team, use `trackbed:linear:dependency-map`.
 
 **What this changes:** Drafts changes first. Only updates Linear with `--apply` and approval of each batch.
 

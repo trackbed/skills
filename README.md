@@ -78,6 +78,7 @@ Choose a task to see examples and **what the command changes**. Commands start w
 ### I have a task
 
 - Create or refine a Linear issue: [`/trackbed:linear:issue-define`](trackbed/docs/usage/linear-issue-define.md)
+- See which Linear issues block the most work and which an agent can start — [`/trackbed:linear:dependency-map`](trackbed/docs/usage/linear-dependency-map.md)
 - Pick the next Linear issue: [`/trackbed:linear:next`](trackbed/docs/usage/linear-next.md)
 - Find started work that has stalled: [`/trackbed:linear:stalled-work`](trackbed/docs/usage/linear-stalled-work.md)
 - See an implementation plan before coding: [`/trackbed:linear:issue-implement <ISSUE-ID>`](trackbed/docs/usage/linear-issue-implement.md)
@@ -474,6 +475,7 @@ Linear issue tracking. These skills need an authenticated Linear MCP server; `is
 | --- | --- | --- | --- |
 | `/trackbed:linear:backlog-refine` | User | `[team] [--project <name>] [--label <name>] [--stale-days <n>] [--limit <n>\|--all] [--apply]` | Grade a Linear team's open backlog and propose completing, cancelling, merging, splitting, or rewriting issues. Read-only unless `--apply`. |
 | `/trackbed:linear:breakdown-findings` | User | `[--auto] [--ask] [--review-each] [--dry-run] [--resume <partial-report-path>] [--team <team>] [--project <project>] [--label <label>] [--] [source ...]` | Turn reviewed audit, review, scan, or QA findings into coordinated, PR-sized Linear issues. |
+| `/trackbed:linear:dependency-map` | User | `[team]` | Map a team's Linear dependencies, rank blockers by downstream impact, and see which ones an agent can start and which issues they would free. |
 | `/trackbed:linear:issue-define` | User, Auto | `[--auto [--ask] [--no-draft-approval]] [--] [issue-id or description and/or file paths for context]` | Create or improve a Linear issue that fits one PR; larger work becomes a parent with sub-issues. `--auto` drafts from rough input. |
 | `/trackbed:linear:issue-implement` | User, Auto | `<ISSUE-ID> [--auto] [--set-in-progress]` | Implement one Linear issue: branch setup, reference mapping, planning, coding, and fast verification. |
 | `/trackbed:linear:issue-to-pr` | User | `<ISSUE-ID> [--continue] [--strict] [--cycles <1-5>] [--depth <balanced\|full>] [--adversarial-review] [--launch-confirmed] [--ship] [--rebase\|--no-rebase] [--implementation-model <model>] [--implementation-effort <level>] [--review-model <model>] [--review-effort <level>]` | Take one Linear issue through implementation, review convergence, and verification; `--ship` also opens the PR and fixes CI. |

@@ -10,6 +10,7 @@
       "trackbed/scripts/skill-usage.js",
       "trackbed/shared/visual/assets/report-runtime.js",
       "trackbed/skills/discovery:interview/assets/interview-ui.js",
+      "trackbed/skills/linear:dependency-map/assets/map.js",
       "trackbed/skills/pr:code-review/scripts/review-execution.js",
       "trackbed/skills/pr:walkthrough/assets/walkthrough-runtime.js",
       "trackbed/skills/visual:decisions/assets/decisions.js"
@@ -309,6 +310,10 @@
     ],
     "trackbed/skills/discovery:interview/assets/interview-ui.js": [
       "trackbed/tests/interview-ui-guidance.bats"
+    ],
+    "trackbed/skills/linear:dependency-map/assets/map.js": [
+      "trackbed/tests/linear-dependency-map-guidance.bats",
+      "trackbed/tests/python/test_linear_dependency_map.py"
     ],
     "trackbed/skills/pr:code-review/scripts/review-ledger.py": [
       "trackbed/tests/review-execution-guidance.bats"

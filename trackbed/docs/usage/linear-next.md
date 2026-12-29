@@ -1,6 +1,6 @@
 # linear:next
 
-Rank unstarted issues assigned to you or unassigned by value, blockers, and readiness. To clean up the backlog first, use `trackbed:linear:backlog-refine`.
+Rank unstarted issues assigned to you or unassigned by value, blockers, and readiness. To clean up the backlog first, use `trackbed:linear:backlog-refine`. To see which issues block the most work across the team, use `trackbed:linear:dependency-map`.
 
 **What this changes:** Reports a shortlist. Confirming a Conductor launch starts a new workspace running `trackbed:linear:issue-to-pr` with `--ship`, including publication.
 

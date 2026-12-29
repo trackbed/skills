@@ -1,6 +1,6 @@
 ---
 name: linear:backlog-refine
-description: "Requires Linear MCP. Grades a Linear team's open backlog for clarity, scope, agent-readiness, freshness, and resolution evidence; clusters related work and flags conflicting issues; and proposes complete, cancel, merge, split, rewrite, ask, or keep. Read-only unless --apply is passed and each write batch is approved. Use for backlog grooming or pre-planning cleanup. Not for selecting, defining, or implementing an issue; use trackbed:linear:next or trackbed:linear:issue-define instead."
+description: "Requires Linear MCP. Grades a team's backlog for clarity, scope, agent-readiness, freshness and resolution evidence. Groups related work, flags conflicts and proposes completions, cancellations, merges, splits, rewrites or questions. Read-only unless --apply and each batch is approved. Use for backlog grooming. For work selection use trackbed:linear:next, for one issue use trackbed:linear:issue-define and for blockers use trackbed:linear:dependency-map."
 trackbed-summary: "Grade a Linear team's open backlog and propose completing, cancelling, merging, splitting, or rewriting issues. Read-only unless `--apply`."
 argument-hint: "[team] [--project <name>] [--label <name>] [--stale-days <n>] [--limit <n>|--all] [--apply]"
 disable-model-invocation: true
@@ -15,6 +15,7 @@ A grade is where the work on an issue starts. For every issue that falls short o
 
 ## Boundaries
 
+- **Team dependencies:** For a map of blockers across all open issues, point to `trackbed:linear:dependency-map`.
 - **Do:** inspect backlog issues, grade clarity, scope, and agent-readiness, detect duplicates, conflicting issues, oversized items, and stale issues, close agent-readiness gaps from Linear and repository evidence, and produce a refinement plan with a concrete action per issue.
 - **Do not:** implement issues, change assignees or priorities without an approved `--apply` batch, delete issues, create issues from scratch, answer a product question on the owner's behalf, or settle a conflict between issues on the owner's behalf.
 - **Handoff:** for a `rewrite` that needs a full interview, point to `trackbed:linear:issue-define {IDENTIFIER}`; for picking work after refinement, point to `trackbed:linear:next`.

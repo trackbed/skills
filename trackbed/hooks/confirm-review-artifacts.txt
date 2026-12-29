@@ -51,3 +51,4 @@ STRATEGIC_INQUIRY.html
 PR_PLAN_INDEX.html
 DEPRECATION_PLAN_*.html
 SPEC_STRENGTHENING_PLAN.html
+linear-dependency-map-*.html
