@@ -43,7 +43,7 @@ const SCAN_PRUNED_DIRS = new Set([
 ]);
 
 /**
- * @typedef {import("../skill-usage").UsageRecord} UsageRecord
+ * @typedef {import("./skill-usage-input").UsageRecord} UsageRecord
  * @typedef {import("./skill-usage-input").BoundedLine} BoundedLine
  * @typedef {import("./skill-usage-input").UsageDiagnostics} UsageDiagnostics
  * @typedef {import("./skill-usage-report").UsageAccumulator} UsageAccumulator

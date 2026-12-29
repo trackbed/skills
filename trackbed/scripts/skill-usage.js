@@ -93,20 +93,6 @@ const COMMANDS = {
  * @property {string} [limit]
  * @property {string} [projects]
  * @property {boolean} [strict]
- *
- * @typedef {Object} UsageRecord
- * @property {1} schemaVersion
- * @property {string} recordedAt
- * @property {string} sessionId
- * @property {string} cwd
- * @property {string} platform
- * @property {string} pluginVersion
- * @property {string} event
- * @property {string} skill
- * @property {"explicit" | "tool"} kind
- * @property {"prompt" | "tool_input"} source
- *
- * @typedef {Omit<UsageRecord, "skill"> & { unrecognizedSkill: string }} UnrecognizedUsageRecord
  */
 
 async function main() {
@@ -445,9 +431,9 @@ function applyStrictMode(strict, diagnostics) {
 /**
  * @param {string} file
  * @param {import("./lib/skill-usage-input").UsageDiagnostics} diagnostics
- * @param {(record: UsageRecord) => void} onRecord
+ * @param {(record: import("./lib/skill-usage-input").UsageRecord) => void} onRecord
  * @param {boolean} ignoreMissing
- * @param {(record: UnrecognizedUsageRecord) => void} [onUnrecognized] Without it, unrecognized-skill records are ignored.
+ * @param {(record: import("./lib/skill-usage-input").UnrecognizedUsageRecord) => void} [onUnrecognized] Without it, unrecognized-skill records are ignored.
  */
 async function readUsageRecords(
   file,

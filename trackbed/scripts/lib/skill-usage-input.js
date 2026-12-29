@@ -11,8 +11,20 @@ const {
 const MAX_JSONL_LINE_BYTES = 1024 * 1024;
 
 /**
- * @typedef {import("../skill-usage").UsageRecord} UsageRecord
- * @typedef {import("../skill-usage").UnrecognizedUsageRecord} UnrecognizedUsageRecord
+ * @typedef {Object} UsageRecord
+ * @property {1} schemaVersion
+ * @property {string} recordedAt
+ * @property {string} sessionId
+ * @property {string} cwd
+ * @property {string} platform
+ * @property {string} pluginVersion
+ * @property {string} event
+ * @property {string} skill
+ * @property {"explicit" | "tool"} kind
+ * @property {"prompt" | "tool_input"} source
+ *
+ * @typedef {Omit<UsageRecord, "skill"> & { unrecognizedSkill: string }} UnrecognizedUsageRecord
+ *
  * @typedef {{ line: string | null, byteLength: number, overlong: boolean, firstNonWhitespaceByte: number | null }} BoundedLine
  * @typedef {{ skippedLines: number, readFailures: number }} UsageDiagnostics
  * @typedef {Object} TranscriptDeps

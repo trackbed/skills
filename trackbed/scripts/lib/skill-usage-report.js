@@ -15,8 +15,8 @@ const {
 } = require("./skill-usage-input");
 
 /**
- * @typedef {import("../skill-usage").UsageRecord} UsageRecord
- * @typedef {import("../skill-usage").UnrecognizedUsageRecord} UnrecognizedUsageRecord
+ * @typedef {import("./skill-usage-input").UsageRecord} UsageRecord
+ * @typedef {import("./skill-usage-input").UnrecognizedUsageRecord} UnrecognizedUsageRecord
  * @typedef {import("./skill-usage-input").UsageDiagnostics} UsageDiagnostics
  */
 
