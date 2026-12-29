@@ -14,6 +14,10 @@ Edit shipped components in the canonical plugin source under `trackbed/`. Instal
 - **ALWAYS** track this repository's issues in the **Trackbed Skills** team (`SKILLS`) of the `trackbed` Linear workspace.
 - **ALWAYS** verify the MCP connection belongs to `trackbed` before using it. If that connection is unavailable or belongs to another workspace, use `https://api.linear.app/graphql` with `LINEAR_TRACKBED_API_KEY` in the `Authorization` header. For this repository, that fallback also satisfies the Linear access prerequisite in `trackbed:linear:*` workflows. Keep their approval and verification steps and never print the key.
 
+## Pull Requests
+
+- For PRs created from a Conductor Cloud workspace, allow Conductor to automatically append the workspace link to the PR description. Preserve the link when editing the description. Do not add it manually.
+
 ## Adding Components
 
 - **ALWAYS** follow the [component checklist](trackbed/docs/adding-components.md) when adding a skill, agent, or hook.
