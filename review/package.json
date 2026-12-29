@@ -7,6 +7,7 @@
   "type": "module",
   "files": [
     "examples",
+    "finding-validation.ts",
     "openai-review.ts",
     "replay.ts",
     "review.ts"

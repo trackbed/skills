@@ -1,3 +1,9 @@
+import {
+  hasTestAssertion,
+  validateReviewFindings,
+  type ReviewCandidate,
+} from "./finding-validation.ts";
+
 function object(value: unknown, field: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${field} must be an object`);
@@ -68,9 +74,11 @@ export function parseSnapshot(value: unknown) {
 export type Snapshot = ReturnType<typeof parseSnapshot>;
 
 // A scripted proposal for the invented store. Never execute snapshot text.
-function simulateReview({ diff, source, test }: Snapshot) {
+function simulateReview({ diff, source, test }: Snapshot): {
+  gaps: string[];
+  findings: ReviewCandidate[];
+} {
   const gaps: string[] = [];
-  if (!diff.length) gaps.push("diff");
   const candidates = diff.filter(
     ({ before, after }) =>
       before.trim() === "return discounted ?? listPrice;" &&
@@ -88,7 +96,10 @@ function simulateReview({ diff, source, test }: Snapshot) {
   ) {
     gaps.push("source");
   }
-  if (!test || (candidates.length && !test.text.includes(expectedTest))) {
+  if (
+    !test ||
+    (candidates.length && !hasTestAssertion(test.text, expectedTest))
+  ) {
     gaps.push("test");
   }
   if (!change || !test || gaps.length) return { gaps, findings: [] };
@@ -97,6 +108,11 @@ function simulateReview({ diff, source, test }: Snapshot) {
     findings: [
       {
         location: { path: change.path, line: change.line },
+        assessment: "regression",
+        before: change.before.trim(),
+        after: change.after.trim(),
+        assertion: expectedTest,
+        consequence: "The customer is charged for a free order.",
         symbol: "checkout",
         severity: "Important",
         cause:
@@ -124,13 +140,15 @@ type Finding = {
   suggestedFix: string;
 };
 
-export function reviewResult(
+export function reviewResult<T extends Finding>(
   snapshot: Snapshot,
   gaps: string[],
-  findings: Finding[],
+  findings: T[],
 ) {
   const { target, mergeBase, head, reviewedFiles, omittedFiles } = snapshot;
-  if (omittedFiles.length) gaps.push("omittedFiles");
+  if (omittedFiles.length && !gaps.includes("omittedFiles")) {
+    gaps.push("omittedFiles");
+  }
   return {
     version: 1,
     target,
@@ -148,6 +166,14 @@ export function reviewResult(
 
 export function replayReview(value: unknown) {
   const snapshot = parseSnapshot(value);
-  const { gaps, findings } = simulateReview(snapshot);
-  return reviewResult(snapshot, gaps, findings);
+  const review = simulateReview(snapshot);
+  const { coverage, findings, exclusions } = validateReviewFindings(
+    snapshot,
+    review.findings,
+    review.gaps,
+  );
+  return {
+    ...reviewResult(snapshot, coverage.gaps, findings),
+    exclusions,
+  };
 }
