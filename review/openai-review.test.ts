@@ -9,6 +9,10 @@ const checkout = JSON.parse(
 const model = "gpt-5.4-mini-2026-03-17";
 const proposal = {
   change: 0,
+  assertion: 'assert.equal(checkout(40, "FREE"), 0);',
+  consequence: "The customer pays for a free order.",
+  before: checkout.diff[0].before,
+  after: checkout.diff[0].after,
   supported: true,
   symbol: "checkout",
   severity: "Important",

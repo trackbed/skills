@@ -11,7 +11,9 @@ Mark a candidate supported only if the evidence proves a reachable failure.
 Mark refuted claims unsupported. Return an empty candidates array if clean.
 For each candidate identify the zero-based diff index in change, affected symbol,
 cause introduced by the edit, triggering input, expected and observed user impact,
-evidence roles and the smallest fix. Cite both source and test for supported candidates.`;
+evidence roles and the smallest fix. For supported candidates cite only source and
+test as evidence. Quote the before and after lines and the literal test assertion
+containing the trigger. Explain the user consequence. Use empty quotes for unavailable citations.`;
 
 const roles = ["source", "test", "caller", "guard"] as const;
 type Role = (typeof roles)[number];
@@ -40,10 +42,14 @@ const tools = [
     parameters: schema({ query: string }),
   },
 ];
-const severity = ["Critical", "Important", "Suggestion"];
+const severity = ["Critical", "Important", "Suggestion"] as const;
 const candidate = schema({
   change: { type: "integer" },
   supported: { type: "boolean" },
+  assertion: string,
+  consequence: string,
+  before: string,
+  after: string,
   symbol: string,
   severity: { ...string, enum: severity },
   cause: string,
@@ -75,13 +81,17 @@ function parseFindings(raw: string, snapshot: Snapshot, seen: Set<Role>) {
     const {
       change,
       supported,
+      assertion,
+      consequence,
+      before,
+      after,
       symbol,
       cause,
       trigger,
       expected,
       observed,
       evidence,
-      severity: level,
+      severity: proposedSeverity,
       suggestedFix,
     } = item;
     valid(
@@ -89,10 +99,13 @@ function parseFindings(raw: string, snapshot: Snapshot, seen: Set<Role>) {
         Number.isInteger(change) &&
         snapshot.diff[change],
     );
+    const level = severity.find((value) => value === proposedSeverity);
+    valid(typeof supported === "boolean" && level);
     valid(
-      typeof supported === "boolean" &&
-        nonempty(level) &&
-        severity.includes(level),
+      typeof assertion === "string" &&
+        typeof consequence === "string" &&
+        typeof before === "string" &&
+        typeof after === "string",
     );
     valid(
       nonempty(symbol) &&
@@ -116,6 +129,11 @@ function parseFindings(raw: string, snapshot: Snapshot, seen: Set<Role>) {
             location: { path, line },
             symbol,
             severity: level,
+            assessment: "regression" as const,
+            before,
+            after,
+            assertion,
+            consequence,
             cause,
             trigger,
             expected,
