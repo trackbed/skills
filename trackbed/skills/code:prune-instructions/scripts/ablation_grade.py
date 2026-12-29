@@ -382,7 +382,7 @@ def judge(plan: Plan, sandbox: Path, budget: Budget) -> JudgeSummary:
     """Judge each unjudged bundle of a valid run, in random order.
 
     An unusable reply is reported and left for the next `judge` run. A bundle the budget cannot cover is counted in
-    `budget_blocked`.
+    `budget_blocked`. If recording a returned cost fails, stop with the reservation still in place.
     """
     key = cast("dict[str, str]", read_object(plan.eval_dir / "sealed" / "key.json"))
     valid = valid_run_keys(plan)
@@ -409,6 +409,13 @@ def judge(plan: Plan, sandbox: Path, budget: Budget) -> JudgeSummary:
                 timeout=int(plan.data["judge"].get("timeout_s", 900)),
                 check=False,
             )
+        except OSError as error:
+            budget.release(attempt)
+            fail(f"could not start judge for bundle {bundle_id}: {error}")
+        except subprocess.TimeoutExpired as error:
+            eprint(f"bundle {bundle_id}: judge reply unusable ({error}); rerun `judge` to retry")
+            continue
+        try:
             reply = json.loads(completed.stdout.decode("utf-8", "replace") or "{}")
             if not isinstance(reply, dict):
                 raise ValueError("reply must be a JSON object")
@@ -416,12 +423,11 @@ def judge(plan: Plan, sandbox: Path, budget: Budget) -> JudgeSummary:
             if completed.returncode != 0 or reply.get("is_error"):
                 raise ValueError(f"judge failed (exit {completed.returncode})")
             judgment = parse_judgment(str(reply.get("result", "")), limits)
-        except (ValueError, subprocess.TimeoutExpired) as error:
+        except ValueError as error:
             eprint(f"bundle {bundle_id}: judge reply unusable ({error}); rerun `judge` to retry")
             continue
         except OSError as error:
-            budget.release(attempt)
-            fail(f"could not start judge for bundle {bundle_id}: {error}")
+            fail(f"could not record judge cost for bundle {bundle_id}: {error}")
         write_json(out_dir / f"{bundle_id}.json", {**judgment, "cost_usd": reply.get("total_cost_usd")})
     return {
         "judged": sum((out_dir / f"{b}.json").exists() for b in bundles),
