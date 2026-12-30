@@ -37,7 +37,7 @@ Each proposal in `findings` gives the changed `location` (path and line), affect
 
 ### Finding validation
 
-The simulator passes its proposals and coverage gaps to `validateReviewFindings` before replay returns a result. The validator keeps only Important or Critical regressions. It checks the changed path and line, compares the quoted `before` and `after` lines with the diff, and looks for the changed line and symbol in the source and the `assertion` containing the trigger in the test. It requires different expected and observed behavior, a concrete `consequence`, a cause and a suggested fix. The reviewer supplies the semantic assessment, including whether a defect predates the change or evidence refutes it. Validation checks those fields and citations without executing code or interpreting prose.
+The simulator passes its proposals and coverage gaps to `validateReviewFindings` before replay returns a result. The validator keeps only Important or Critical regressions. It checks the changed path and line, compares the quoted `before` and `after` lines with the diff, and looks for the changed line and symbol in the source and the literal `assertion` in the test. Quote the trigger verbatim inside the assertion or as the right-hand expression in a separate `setup` citation. The latter must be an immediately preceding `const` or `let` assignment whose variable is the first assertion argument. A missing link leaves an evidence gap. It requires different expected and observed behavior, a concrete `consequence`, a cause and a suggested fix. The reviewer supplies the semantic assessment, including whether a defect predates the change or evidence refutes it. Validation checks those fields and citations without executing code or interpreting prose.
 
 Each retained finding has an `id` derived from the file path, symbol and cause, ignoring outer whitespace in the symbol and normalizing whitespace in the cause. Line numbers and severity do not affect identity. Among matching candidates, Critical wins and ties use the serialized proposal text. The `exclusions` array records the location, cause and short reason for each discarded proposal, including duplicates.
 
@@ -70,23 +70,28 @@ node trial.ts score runs.json grades.json
 
 For a paid trial, first confirm permission to send each excerpt to OpenAI. Set `OPENAI_API_KEY` outside the files and use `node trial.ts replay snapshots.json --openai > runs.json`. This runs the pinned adapter sequentially. The adapter asks for the original lines, test assertion and consequence so the trial can apply the same finding validation as the simulator.
 
+Each paid result is saved before the next request in a private file beside the input (`snapshots.json.checkpoint`). After an interruption, run `node trial.ts replay snapshots.json --openai --resume > resumed.json` with the same snapshots and reviewer versions. This reuses all saved cases, including incomplete reviews. A request interrupted before saving may be billed again. Run only one process per checkpoint. To start fresh, move the checkpoint aside or use another input filename. Keep the checkpoint as private as the runs.
+
+A supported response with a blank consequence produces an `invalidResponse` gap. Paid trials also report a `source:<path>` gap for each changed path without a matching source excerpt, even when the model proposes nothing.
+
 ### Prepare the inputs
 
 Put 20 version 1 snapshots with distinct `head` revisions in a JSON array. Choose ten known regressions and ten controls. Include only code, tests and paths available at review time. Check the excerpts yourself for later fixes, answer keys, human comments and ratings. The command cannot distinguish them inside code. It drops descriptions and unknown fields before review. The model sees only the diff, available roles and requested excerpts. Replay never opens the grading file.
 
-Keep the original runs file. Each entry identifies the change, base and head, model, guidance revision, trial rules version (`rulesVersion` covers the prompt, response schema and finding validation), duration in milliseconds, coverage and retained proposals. In a separate grading file, give each revision one row in `cases`. This example shows two of the twenty rows. Replace the example ID with a finding's full `id` from that revision.
+Keep the original runs file. Each entry identifies the change, base and head, model, guidance revision, trial rules version (`rulesVersion` covers the prompt, response schema and finding validation), duration in milliseconds, coverage and retained proposals. In a separate grading file, give each revision one row in `cases`. This example shows two of the twenty rows. Copy each run's `gradeKey` into its row, including controls. The key binds the target, merge base, head and exact saved proposals. Regrade changed proposals even if their finding IDs match. Replace the example ID with a finding's full `id` from that revision.
 
 ```json
 {
   "cases": [
     {
       "head": "revision-1",
+      "gradeKey": "first-run-key",
       "kind": "regression",
       "caughtBy": "finding-id",
       "priorCaught": false,
       "ratings": { "finding-id": true }
     },
-    { "head": "revision-2", "kind": "control", "ratings": {} }
+    { "head": "revision-2", "gradeKey": "second-run-key", "kind": "control", "ratings": {} }
   ],
   "costUsd": 4
 }

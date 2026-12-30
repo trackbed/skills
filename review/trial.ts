@@ -1,7 +1,8 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { lstatSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { validateReviewFindings } from "./finding-validation.ts";
-import { reviewWithOpenAI } from "./openai-review.ts";
+import { guidance, model, reviewWithOpenAI } from "./openai-review.ts";
 import { parseSnapshot, replayReview } from "./review.ts";
 
 function check(ok: unknown, message: string): asserts ok {
@@ -13,7 +14,7 @@ function label(value: unknown): value is string {
 }
 
 // Bump when the trial prompt, response schema or validation rules change.
-const rulesVersion = "trial-v1";
+const rulesVersion = "trial-v2";
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -25,7 +26,7 @@ function batch<T>(
 ) {
   check(Array.isArray(input) && input.length === 20, "Expected 20 cases");
   const heads = new Set<string>();
-  return input.map((row, index) => {
+  return Array.from(input, (row, index) => {
     try {
       check(
         label(row?.head) && !heads.has(row.head),
@@ -42,42 +43,123 @@ function batch<T>(
   });
 }
 
+function digest(value: unknown) {
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+type PaidOptions = Parameters<typeof reviewWithOpenAI>[1];
+
+async function reviewCase(
+  snapshot: ReturnType<typeof parseSnapshot>,
+  options?: PaidOptions,
+) {
+  const value = { ...snapshot, version: 1, description: undefined };
+  if (!options) {
+    const start = performance.now();
+    const result = replayReview(value);
+    return {
+      ...result,
+      run: {
+        rulesVersion,
+        model: "checkout-simulator-v1",
+        guidance: "checkout-rules-v1",
+        durationMs: Math.ceil(performance.now() - start),
+      },
+    };
+  }
+  const result = await reviewWithOpenAI(value, options);
+  const { coverage, findings, exclusions } = validateReviewFindings(
+    snapshot,
+    result.findings,
+    [
+      ...result.coverage.gaps,
+      ...snapshot.reviewedFiles
+        .filter((path) => path !== snapshot.source?.path)
+        .map((path) => "source:" + path),
+    ],
+  );
+  return {
+    ...result,
+    coverage: { ...result.coverage, ...coverage },
+    findings,
+    exclusions,
+    run: { ...result.run, rulesVersion },
+  };
+}
+
+type TrialResult = Awaited<ReturnType<typeof reviewCase>> & {
+  gradeKey: string;
+};
+
+function gradeKey({
+  target,
+  mergeBase,
+  head,
+  findings,
+}: {
+  target: unknown;
+  mergeBase: unknown;
+  head: unknown;
+  findings: unknown;
+}) {
+  return digest([target, mergeBase, head, findings]);
+}
+
+function checkpoint(path: string, resume: boolean, inputKey: string) {
+  function serialize() {
+    return JSON.stringify({ signature: digest([inputKey, results]), results });
+  }
+  const results: TrialResult[] = [];
+  if (resume) {
+    const stat = lstatSync(path);
+    check(
+      stat.isFile() && !(stat.mode & 0o077),
+      "Expected a private checkpoint file",
+    );
+    const saved = read(path);
+    check(
+      record(saved) &&
+        saved.signature === digest([inputKey, saved.results]) &&
+        Array.isArray(saved.results) &&
+        saved.results.length <= 20,
+      "Checkpoint does not match these snapshots or reviewer",
+    );
+    for (const result of saved.results) {
+      check(result?.gradeKey === gradeKey(result), "Invalid checkpoint result");
+      results.push(result);
+    }
+  } else {
+    writeFileSync(path, serialize(), { flag: "wx", mode: 0o600 });
+  }
+  return {
+    results,
+    save() {
+      const temp = path + "." + randomUUID();
+      writeFileSync(temp, serialize(), { flag: "wx", mode: 0o600 });
+      renameSync(temp, path);
+    },
+  };
+}
+
 export async function replayTrial(
   input: unknown,
-  options?: Parameters<typeof reviewWithOpenAI>[1],
+  options?: PaidOptions,
+  progress?: { path: string; resume: boolean },
 ) {
-  // Validate the entire batch before the first paid request.
   const snapshots = batch(input, parseSnapshot);
-  const results = [];
-  for (const snapshot of snapshots) {
-    const value = { ...snapshot, version: 1, description: undefined };
-    if (!options) {
-      const start = performance.now();
-      const result = replayReview(value);
-      results.push({
-        ...result,
-        run: {
-          rulesVersion,
-          model: "checkout-simulator-v1",
-          guidance: "checkout-rules-v1",
-          durationMs: Math.ceil(performance.now() - start),
-        },
-      });
-      continue;
-    }
-    const result = await reviewWithOpenAI(value, options);
-    const { coverage, findings, exclusions } = validateReviewFindings(
-      snapshot,
-      result.findings,
-      result.coverage.gaps,
-    );
-    results.push({
-      ...result,
-      coverage: { ...result.coverage, ...coverage },
-      findings,
-      exclusions,
-      run: { ...result.run, rulesVersion },
-    });
+  const saved =
+    options && progress
+      ? checkpoint(
+          progress.path,
+          progress.resume,
+          digest([model, guidance, rulesVersion, snapshots]),
+        )
+      : undefined;
+  const results: TrialResult[] = saved?.results ?? [];
+  for (const snapshot of snapshots.slice(results.length)) {
+    const result = await reviewCase(snapshot, options);
+    results.push({ ...result, gradeKey: gradeKey(result) });
+    saved?.save();
   }
   return results;
 }
@@ -130,6 +212,10 @@ export function scoreTrial(input: unknown, key: unknown) {
         "Invalid coverage",
       );
       check(Array.isArray(findings), "Expected findings");
+      check(
+        grade.gradeKey === gradeKey({ head, mergeBase, target, findings }),
+        "Grade does not match saved change or proposals",
+      );
       const ids = new Set<string>();
       for (const finding of findings) {
         check(
@@ -233,19 +319,23 @@ if (
       mode === "replay" &&
       file &&
       (!arg || arg === "--openai") &&
-      !extra.length
+      (!extra.length ||
+        (arg === "--openai" && extra.length === 1 && extra[0] === "--resume"))
     ) {
       const apiKey = process.env.OPENAI_API_KEY;
       if (arg) check(label(apiKey), "--openai requires OPENAI_API_KEY");
       result = await replayTrial(
         read(file),
         arg ? { apiKey: apiKey! } : undefined,
+        arg
+          ? { path: file + ".checkpoint", resume: extra.length === 1 }
+          : undefined,
       );
     } else if (mode === "score" && file && arg && !extra.length) {
       result = scoreTrial(read(file), read(arg));
     } else
       throw new Error(
-        "Usage: node trial.ts replay <snapshots.json> [--openai] | score <runs.json> <grades.json>",
+        "Usage: node trial.ts replay <snapshots.json> [--openai [--resume]] | score <runs.json> <grades.json>",
       );
     writeFileSync(1, JSON.stringify(result, null, 2) + "\n");
   } catch (error) {

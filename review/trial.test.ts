@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -27,7 +33,8 @@ function snapshots() {
 }
 
 function grades(runs: Awaited<ReturnType<typeof replayTrial>>) {
-  return runs.map(({ head, findings }, i) => ({
+  return runs.map(({ head, findings, gradeKey }, i) => ({
+    gradeKey,
     head,
     kind: i < 10 ? "regression" : "control",
     ...(i < 10 && { caughtBy: findings.at(0)?.id ?? null }),
@@ -146,4 +153,62 @@ test("score the saved CLI output without rerunning the reviewer", (t) => {
   assert.equal(report.detection, "7/10");
   assert.equal(report.usefulness, "80%");
   assert.equal(report.costUsd, "unknown");
+});
+
+test("grades cannot follow a stable finding ID to a different change or fix", async () => {
+  const runs = await replayTrial(snapshots());
+  const key = { cases: grades(runs) };
+  for (const field of ["mergeBase", "target"] as const) {
+    const changed = structuredClone(runs);
+    changed[0][field] += "-changed";
+    assert.throws(() => scoreTrial(changed, key), /Grade does not match/);
+  }
+  runs[0].findings[0].suggestedFix += " changed";
+  assert.throws(() => scoreTrial(runs, key), /Grade does not match/);
+});
+
+test("paid CLI resumes only the unsaved suffix of a matching private checkpoint", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "trial-resume-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const inputs = snapshots().map(({ head }) => ({ ...example("clean"), head }));
+  const file = join(cwd, "snapshots.json");
+  writeFileSync(file, JSON.stringify(inputs));
+  // Stop the process during the second review. A mocked provider error
+  // still counts as a saved, incomplete result.
+  writeFileSync(
+    join(cwd, "mock.mjs"),
+    `
+    let calls = 0;
+    globalThis.fetch = async () => {
+      if (++calls > Number(process.env.LIMIT)) process.exit(17);
+      return new Response("", {status:503});
+    };
+  `,
+  );
+  const cli = fileURLToPath(new URL("trial.ts", import.meta.url));
+  function run(limit: number, ...flags: string[]) {
+    return execFileSync(
+      process.execPath,
+      ["--import", "./mock.mjs", cli, "replay", file, "--openai", ...flags],
+      {
+        cwd,
+        env: { OPENAI_API_KEY: "fake", LIMIT: String(limit) },
+        encoding: "utf8",
+        stdio: "pipe",
+      },
+    );
+  }
+  assert.throws(() => run(1), { status: 17 });
+  const path = file + ".checkpoint";
+  assert.equal(statSync(path).mode & 0o077, 0);
+  const saved = JSON.parse(readFileSync(path, "utf8")).results;
+  assert.equal(saved.length, 1);
+  assert.throws(() => run(0), /EEXIST/);
+  const results = JSON.parse(run(19, "--resume"));
+  assert.equal(results.length, 20);
+  assert.deepEqual(results[0], saved[0]);
+  assert.deepEqual(results[0].coverage.gaps, ["provider"]);
+  assert.deepEqual(JSON.parse(run(0, "--resume")), results);
+  writeFileSync(file, JSON.stringify(inputs.reverse()));
+  assert.throws(() => run(0, "--resume"), /Checkpoint does not match/);
 });
