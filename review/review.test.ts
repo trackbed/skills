@@ -266,6 +266,7 @@ test("missing proof and invalid anchors leave gaps even alongside a valid duplic
     { evidence: [...regression.evidence, "unknown.ts"] },
     { assertion: "" },
     { assertion: "assert.fail();" },
+    { trigger: "checkout(0)" },
     { symbol: "missingSymbol" },
     { symbol: " " },
   ]) {
@@ -287,7 +288,7 @@ test("missing proof and invalid anchors leave gaps even alongside a valid duplic
 test("filtering cannot clear an existing gap or publish an unsupported claim", () => {
   for (const patch of [
     { assessment: "contradicted" as const },
-    { trigger: "checkout(0)" },
+
     { observed: regression.expected },
     { consequence: " " },
   ]) {
@@ -397,4 +398,20 @@ test("one cause on two lines retains one stable identity", () => {
     result.exclusions.map((e) => e.reason),
     ["duplicate"],
   );
+});
+
+test("a setup citation must assign the asserted variable immediately before use", () => {
+  const setup = 'const total = checkout(40, "FREE");';
+  for (const text of [
+    setup + "\nassert.equal(other, 0);",
+    "// " + setup + "\nassert.equal(total, 0);",
+    setup + "\nother();\nassert.equal(total, 0);",
+  ]) {
+    const result = validateReviewFindings(
+      { ...checkout, test: { ...checkout.test, text } },
+      [{ ...regression, setup, assertion: text.split("\n").at(-1)! }],
+    );
+    assert.deepEqual(result.coverage.gaps, ["evidence"]);
+    assert.equal(result.findings.length, 0);
+  }
 });

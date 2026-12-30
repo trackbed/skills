@@ -15,6 +15,7 @@ export type ReviewCandidate = {
   before: string;
   after: string;
   assertion: string;
+  setup?: string;
   consequence: string;
 };
 
@@ -30,6 +31,40 @@ export function hasTestAssertion(text: string, assertion: string) {
     /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|(?<identifier>[A-Za-z_$][\w$]*)/g;
   for (const token of text.matchAll(tokens)) {
     if (token.groups?.identifier && text.startsWith(assertion, token.index))
+      return true;
+  }
+  return false;
+}
+
+// Accept only a local binding immediately followed by an assertion on its result.
+function citesTrigger(
+  text: string,
+  assertion: string,
+  trigger: string,
+  setup = "",
+) {
+  if (!setup.trim()) return assertion.includes(trigger);
+  const assignment =
+    /^(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]+?)\s*;?$/.exec(
+      setup.trim(),
+    );
+  if (!assignment || assignment[2] !== trigger) return false;
+  const argument = /^[\w$.]+\(\s*([\w$]+)\s*[,)]/.exec(assertion);
+  if (argument?.[1] !== assignment[1]) return false;
+  for (
+    let start = text.indexOf(setup);
+    start !== -1;
+    start = text.indexOf(setup, start + 1)
+  ) {
+    const end = start + setup.length;
+    const rest = text.slice(end).trimStart();
+    if (
+      rest.startsWith(assertion) &&
+      hasTestAssertion(
+        text,
+        text.slice(start, text.length - rest.length + assertion.length),
+      )
+    )
       return true;
   }
   return false;
@@ -110,11 +145,17 @@ function exclusionReason(
     return "missing evidence";
   }
   if (
-    !assertion.includes(trigger.trim()) ||
-    expected.trim() === observed.trim()
+    !citesTrigger(
+      test.text,
+      assertion.trim(),
+      trigger.trim(),
+      candidate.setup?.trim(),
+    )
   ) {
-    return "contradicted";
+    gaps.add("evidence");
+    return "missing evidence";
   }
+  if (expected.trim() === observed.trim()) return "contradicted";
 }
 
 export function validateReviewFindings(
