@@ -251,6 +251,8 @@ class PostTest(FinishedReviewsCase):
             ("Post the prepared reviews to PRs 13, 12", [12, 13]),
             ("publish https://github.com/acme/demo/pull/13 as a comment", [13]),
             ("post Acme/demo#12", [12]),
+            ('"post 12, 13."', [12, 13]),
+            ("post 12, 13...", [12, 13]),
             ("Submit PR12 as comment only", [12]),
             ("post review 12", [12]),
             ("Post the prepared review to Pull Request 12", [12]),
@@ -261,6 +263,27 @@ class PostTest(FinishedReviewsCase):
         ):
             with self.subTest(reply=reply):
                 self.assertEqual(finished_reviews.picked(reply, "acme/demo", [12, 13]), expected)
+
+    def test_dotted_ranges_stop_before_looking_up_saved_reviews(self) -> None:
+        offers = {pr: f"{pr:016x}" for pr in (12, 13, 14)}
+        with mock.patch.object(finished_reviews, "saved_reviews") as lookup:
+            for reply in ("post 12..14", "post #12...#14", "post 12 .. #14", "post acme/demo#12..14"):
+                with self.subTest(reply=reply):
+                    (result,) = self.reply(reply, offers)
+                    self.assertIs(result["accepted"], False)
+            lookup.assert_not_called()
+        self.assertEqual(self.log.read_text(encoding="utf-8"), "")
+
+    def test_explicit_list_with_url_and_final_period_posts_only_named_comments(self) -> None:
+        for pr in (12, 13, 14):
+            self.review(pr)
+        reply = "post Acme/demo#14, https://github.com/acme/demo/pull/12."
+        first, *_ = self.reply(reply, self.offers(12, 13, 14))
+        self.assertEqual(first, {"accepted": True, "prs": [12, 14]})
+        self.assertEqual(
+            [(call, data["event"]) for call, data in self.writes()],
+            [(post_call(12), "COMMENT"), (post_call(14), "COMMENT")],
+        )
 
     def test_refuses_every_other_reply_and_posts_nothing(self) -> None:
         self.review(12)
@@ -285,6 +308,8 @@ class PostTest(FinishedReviewsCase):
             "post 12 and approve 13",
             "post 12 as request changes",
             "post 12-13",
+            "post 12#13",
+            "post https://github.com/acme/demo/pull/12/13",
             "post 12 to 13",
             "post PRs 12 to PR 13",
             "post 12 and review 13",

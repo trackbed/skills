@@ -44,18 +44,12 @@ from github_review import REPO_RE, Blocked, check_postable, pattern, positive, s
 from json_values import JsonObject  # noqa: E402
 from prepared_review import PreparedReview  # noqa: E402
 from review_process import git, run  # noqa: E402
+from review_reply import SEPARATORS, parse_review_reply  # noqa: E402
 
 GIT_TIMEOUT = 30
 WORKERS = 8
 OFFER_RE = re.compile(r"([1-9][0-9]*):([0-9a-f]{16})")
 EXAMPLE = 'reply "post all as comments", or name them, such as "post {pr} as comment"'
-REPLY_TOKEN = re.compile(
-    r"https?://github\.com/(?P<url_repo>[\w.-]+/[\w.-]+)/pull/(?P<url_pr>\d+)(?![\w/?#-])"
-    r"|(?P<ref_repo>[\w.-]+/[\w.-]+)#(?P<ref_pr>\d+)\b"
-    r"|#?(?P<pr>\d+)(?![\w-])"
-    r"|(?P<word>[^\W\d_]+)"
-    r"|[\s,.;:&+!\"()]+"
-)
 # The whole reply must match, with each Pull Request number written as "#" and punctuation dropped. Checking words one
 # by one would accept a second action or a different target, as in "post 12 only; comment on 13".
 PULL_REQUESTS = r"(?:prs?|pull requests?)"
@@ -75,24 +69,12 @@ POST_REQUEST = re.compile(
 
 def picked(reply: str, repo: str, offered: Sequence[int]) -> list[int]:
     """The offered Pull Requests the reply asks to post, in offered order; raise Blocked when it is anything else."""
-    words: list[str] = []
-    named: set[int] = set()
-    position = 0
-    while position < len(reply):
-        token = REPLY_TOKEN.match(reply, position)
-        if token is None:
-            raise Blocked(f"cannot read the reply at {reply[position : position + 20]!r}")
-        position = token.end()
-        other = token["url_repo"] or token["ref_repo"]
-        if other and other.casefold() != repo.casefold():
-            raise Blocked(f"the reply names another repository ({other})")
-        number = token["url_pr"] or token["ref_pr"] or token["pr"]
-        if number:
-            named.add(int(number))
-            words.append("#")
-        elif token["word"]:
-            words.append(token["word"].casefold())
-    request = POST_REQUEST.fullmatch(" ".join(words))
+    try:
+        words, numbers = parse_review_reply(reply, repo)
+        named = {int(number) for number in numbers}
+    except ValueError as error:
+        raise Blocked(str(error)) from error
+    request = POST_REQUEST.fullmatch(SEPARATORS.sub(" ", words).strip().casefold())
     if request is None:
         raise Blocked("the reply is not one plain request to post finished reviews as comments")
     if request["all"]:
