@@ -1,6 +1,6 @@
 # Agent-Ready Drafts
 
-How to bring a draft to `agent-ready`, and what to do when it cannot get there. The checklist, grades, and startability rules are in `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md`.
+How to prepare and grade a complete issue. The checklist, grades, and startability rules are in `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md`.
 
 The implementer may be a coding agent that sees only the issue, what it links to, and the repository. It never sees this interview.
 
@@ -18,6 +18,8 @@ Check the evidence before asking the user, then put the answer where the impleme
 | Inputs are reachable | Each link, opened; the repository, for the sample data, contract, or design the work needs | References: a link that opens, or the content itself |
 | Dependencies are clear | The relations found in Phase 3 and the state of each blocker | Dependencies, plus the native relation |
 | Done is detectable | The tests and commands the project already uses for the area | Verification |
+
+When the only human step is acceptance of completed work, put the owner or role, decision, evidence and pause point under Verification in each affected draft. Keep the objective checks in Acceptance Criteria. Preserve this review requirement even if another item fails. Missing review details are gaps. A fully specified review is a verification step and stays out of Open Decisions. Approving the issue draft never grants acceptance of the work.
 
 ### Decisions worth settling
 
@@ -54,10 +56,11 @@ The grade never blocks filing. The user can approve a draft with open gaps.
 Show this next to the draft, outside the issue body, once per graded issue:
 
 ```text
-Agent-readiness: {agent-ready | needs-refinement | human-only: the work that needs a person}
+Agent-readiness: {agent-ready | agent-ready-with-owner-review | needs-refinement | human-only: the work that needs a person}
+{Owner review line when required}
 Startability: {ready-to-start | awaiting-prerequisite: identifiers | unknown: missing evidence}
 Inferred: {each decision worth settling that you chose, and what it rests on}
 Gaps: {checklist item: what is missing and what would close it}
 ```
 
-Include `Startability` only for `agent-ready`, `Inferred` only when you chose something, and `Gaps` only for `needs-refinement`. Never write the grade into Linear, as text or as a label: it goes stale, and the skills that pick work grade the live issue again.
+Include `Startability` for both ready grades only, `Inferred` only when you chose something, and `Gaps` only for `needs-refinement`. Never write the grade into Linear, as text or as a label: it goes stale, and the skills that pick work grade the live issue again.

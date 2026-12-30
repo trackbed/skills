@@ -4,6 +4,8 @@ Three workflow options based on user's selected approach.
 
 During Guided or Autonomous implementation, read `{forward-progress-reference}` before applying the convention when resuming prior work, retrying a failed step, after a context reset or compaction, when drift symptoms appear (repeated wrong file paths or API signatures, or lost decisions), or when stale workflow state would repeat proven work: continue from the latest proven work and rerun only the smallest dependency cone affected by a meaningful change or demonstrated defect. Branch identity, Linear requirements, user confirmations, resume proofs, acceptance criteria, and verification remain substantive controls and must never be bypassed under that convention. Context Setup Only performs no implementation, so it only reports the prepared starting point.
 
+For all approaches, apply Step 7's owner pause before any gated action. An outstanding owner decision stays unchecked. Use the decision request in place of the completion template, and withhold publication commands unless the named action is merging.
+
 ## Guided Implementation (Option 1)
 
 **Goal:** Create detailed plan, implement with user verification at each step.

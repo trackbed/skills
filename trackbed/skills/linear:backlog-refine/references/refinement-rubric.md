@@ -2,7 +2,7 @@
 
 Grade every backlog issue on five dimensions, report startability as a separate axis, check the backlog for conflicts between issues, close the gaps that evidence can close, and then map the grades to one action. Grades are a thinking aid; the report must cite the concrete evidence, not just the label.
 
-The target state is `agent-ready`: the specification gives an autonomous agent enough information to implement and verify the issue once its declared prerequisites are satisfied. Report whether work can start separately. Every `rewrite`, `split`, and `ask` exists to move an issue toward that state or to establish that it cannot get there. A grade below `agent-ready` starts that work: close each gap from evidence where evidence exists, and ask a person only for what evidence cannot settle.
+Aim for a complete specification. Both `agent-ready` and `agent-ready-with-owner-review` meet that bar. Report whether work can start separately. Close gaps from evidence and ask only what evidence cannot settle.
 
 ## Clarity
 
@@ -51,6 +51,8 @@ Age alone, partial progress, a closed parent, similar code, or a completed dupli
 ## Agent-Readiness
 
 Grade each issue with the checklist, grades, and startability rules in `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md`.
+
+Preserve a specified decision on finished work in the verification section of every affected rewrite or split child. Carry the owner, decision, evidence and pause point through duplicate merges too. Do not treat that review as an open question or remove it to improve the grade. Missing review details are a gap.
 
 Typical gaps and the action that closes them:
 
@@ -146,7 +148,7 @@ Apply the first matching row:
 | `agent-readiness = needs-refinement` with no item closed and every open item still unknown | `keep`, and name what a rerun must reach |
 | `clarity = vague` and enough context in Linear or the repository to draft a better description | `rewrite` |
 | `clarity = vague` or `empty` and the missing information exists only with a person | `ask` |
-| `clarity = clear` and `scope = pr-sized` and `freshness = active` and `agent-readiness = agent-ready` or `human-only` | `keep` |
+| `clarity = clear` and `scope = pr-sized` and `freshness = active` and either ready grade or `human-only` | `keep` |
 | `clarity = clear` and `scope = pr-sized` and `freshness = stale` with any value signal | `keep`, and note the staleness |
 | `clarity = empty` and `freshness = stale` with no value signal and no owner after relations and comments are checked | `cancel` |
 

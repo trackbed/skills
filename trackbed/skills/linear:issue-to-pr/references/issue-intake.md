@@ -15,6 +15,7 @@ Apply after the issue lookup, before the state gate or any Linear write, branch 
 
    Report the issue identifier and title, the concrete mismatch, and the suggested skill by name. Do not invoke that skill, move the issue, create or switch branches, or rename the workspace. Return through the parent's intake-stop error handling, which removes its temporary preflight state.
 
-4. Unclear cases proceed to the existing gates and delegated implementation. A fix that needs investigation first, documentation or test changes, and a parent with its own unsplit repository work can still fit one PR. Intake does not replace the implementation skill's reference mapping, planning, ambiguity, or scope gates.
+4. Unless item 3 stopped the run, fetch its comments and assess startability under `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md`. Stop unless it is `ready-to-start`: report each unmet or unverified prerequisite and what would settle it, with no suggested skill. Leave Linear, Git and the workspace unchanged, and return through the parent's intake-stop error handling.
+5. Unclear cases proceed to the existing gates and delegated implementation. A fix that needs investigation first, documentation or test changes, and a parent with its own unsplit repository work can still fit one PR. Intake does not replace the implementation skill's reference mapping, planning, ambiguity, or scope gates.
 
 Reapply this check on the refreshed issue before the state gate. Use the refreshed title in any non-backlog confirmation; display alone never replaces that confirmation. Under Step 2 item 9, `--launch-confirmed` supplies it for an `unstarted` issue, and the displayed line only reports it.

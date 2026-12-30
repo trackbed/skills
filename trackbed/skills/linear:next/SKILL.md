@@ -1,8 +1,8 @@
 ---
 name: linear:next
-description: "Requires Linear MCP. Picks up to 10 valuable, ready-to-start issues from a team by default. Accepts flags or a free-form query, including states and agent-readiness. Finds parallel work and summarizes each issue in plain language. In Conductor, offers to start confirmed issues in new cloud or local workspaces. Use to pick unstarted work. Excludes issue edits. For team dependencies, use trackbed:linear:dependency-map."
-trackbed-summary: "Find up to 10 valuable, unstarted Linear issues by default, with plain-language summaries, when deciding what to pick up next."
-argument-hint: "[team or selection query] [--state <name>] [--agent-ready] [--interest <preference>] [--mine|--unassigned|--both] [--project <name>] [--label <name>] [--count <n>] [--limit <n>|--all]"
+description: "Requires Linear MCP. Ranks up to 10 valuable, unstarted issues by default and finds parallel work. Accepts flags or a free-form query for states and agent-readiness. Includes autonomous work and work needing owner review. In Conductor, offers to start confirmed autonomous work in new cloud or local workspaces. Use to pick unstarted work. Excludes issue edits. For team dependencies, use trackbed:linear:dependency-map."
+trackbed-summary: "Find up to 10 unstarted Linear issues by default, including both autonomous work and work that needs owner review."
+argument-hint: "[team or selection query] [--state <name>] [--agent-ready] [--autonomous-only] [--interest <preference>] [--mine|--unassigned|--both] [--project <name>] [--label <name>] [--count <n>] [--limit <n>|--all]"
 disable-model-invocation: true
 user-invocable: true
 permissions:
@@ -12,12 +12,12 @@ permissions:
 
 # Select Next Linear Issue
 
-Find the most valuable ready-to-start issues in a Linear team, optionally constrained by workflow state, autonomous agent-readiness, and the type of work the user wants to do. By default, select only unstarted work, including Backlog and To-do; exclude in-progress issues even when assigned to the logged-in user. The skill tries to find 10 ready issues by default, recommends the best one, and actively searches for 2-4 additional good issues that can be implemented in parallel with it, explaining every reported issue in plain language. It is read-only: it gathers Linear context, ranks candidates, explains the recommendation, and points to `trackbed:linear:issue-implement` for follow-up. The one exception is Step 10: in a Conductor workspace that can start other workspaces, it offers to start the shortlisted issues, each in its own new workspace, and starts only the ones the user confirms.
+Find the most valuable ready-to-start issues in a Linear team, optionally constrained by workflow state, autonomous agent-readiness, and the type of work the user wants to do. By default, select only unstarted work, including Backlog and To-do; exclude in-progress issues even when assigned to the logged-in user. The skill tries to find 10 ready issues by default, recommends the best one, and actively searches for 2-4 additional good issues that can be implemented in parallel with it, explaining every reported issue in plain language. It is read-only: it gathers Linear context, ranks candidates, explains the recommendation, and points to `trackbed:linear:issue-implement` for follow-up. In Step 10, Conductor can start confirmed autonomous issues in separate workspaces. Work requiring owner review gets a manual handoff.
 
 ## Boundaries
 
 - **Team dependencies:** For a map of blockers across all open issues, point to `trackbed:linear:dependency-map`.
-- **Do:** inspect available team issues, compare assigned-to-me and unassigned work, account for blockers/readiness/value, assess autonomous agent-readiness when requested, rank up to `--count` ready issues, and identify independent issues that can run in parallel.
+- **Do:** inspect available team issues, compare assigned-to-me and unassigned work, account for blockers/readiness/value, assess agent-readiness and startability for each candidate, rank up to `--count` ready issues, and identify independent issues that can run in parallel.
 - **Do not:** create branches, change assignees, move statuses, add comments, create issues, or start implementation in this workspace.
 - **Workspace launch:** only Step 10 may start work, and only by creating new Conductor workspaces, in the cloud or on this Mac, for issues the user confirms in this run. Each workspace runs `trackbed:linear:issue-to-pr {ISSUE-ID} --ship`. For an issue whose state type is `unstarted`, such as To-do, the launch message also carries the user's confirmation, which the run uses to move the issue to its started status.
 - **Handoff:** once the user picks an issue, suggest `trackbed:linear:issue-implement {ISSUE-ID}`.
@@ -29,7 +29,8 @@ Parse `$ARGUMENTS` before Step 1.
 - Accept either structured flags, a bare team name/key/ID, a free-form selection query, or a combination of them. When unflagged input may contain both a team and a query, match the longest exact leading substring against available Linear team names, keys, and IDs. If one matches, consume it as the team and parse the remainder as the query; if none matches, apply the whole-input rules below. Do not invent quoting or delimiter syntax.
 - Parse flags and their values first. Explicit flags override constraints inferred from free-form text.
 - `--state <name>`: include only a named workflow state. The flag is repeatable; repeated values are alternatives, so `--state Backlog --state "To Do"` includes either state. Match state names case-insensitively after normalizing spaces and hyphens.
-- `--agent-ready`: return only issues that pass the autonomous agent-readiness checklist in `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md`.
+- `--agent-ready`: explicitly request the default selection. Include both `agent-ready` and `agent-ready-with-owner-review`.
+- `--autonomous-only`: return only issues graded `agent-ready`. If both flags are present, `--autonomous-only` takes precedence.
 - `--mine`: include only issues assigned to the logged-in user.
 - `--unassigned`: include only unassigned issues.
 - `--both`: include assigned-to-me and unassigned issues. This is the default.
@@ -37,19 +38,19 @@ Parse `$ARGUMENTS` before Step 1.
 - `--label <name>`: filter to a label.
 - `--count <n>`: number of ready issues to try to find and rank. Default 10, maximum 25.
 - `--limit <n>`: cap collected candidates per pool after priority-ordered pagination. Default 150, maximum 250.
-- `--all`: check the full backlog. Collect every candidate that matches the other filters, with no per-pool cap, and enrich and assess every one of them before ranking instead of stopping once `--count` ready issues and a parallel set are found. It widens coverage only: state, assignee pool, project, label, and agent-ready filters still apply, and `--count` still sizes the ranked shortlist. Cannot be combined with `--limit`.
+- `--all`: check the full backlog. Collect every candidate that matches the other filters, with no per-pool cap, and enrich and assess every one of them before ranking instead of stopping once `--count` ready issues and a parallel set are found. It widens coverage only: state, assignee pool, project, label, and readiness filters still apply, and `--count` still sizes the ranked shortlist. Cannot be combined with `--limit`.
 - `--interest <description>`: describe the kind of work the user wants to do, such as `frontend polish`, `small bug fixes`, `backend architecture`, `high customer impact`, `low coordination`, or `docs and cleanup`. Treat this as a ranking preference, not a hard filter, unless the user explicitly says `only`.
 
 Treat unflagged input as a free-form selection query when it begins with a selection request such as `find`, `identify`, `list`, `show`, `recommend`, or `select`, or when it contains an explicit constraint about state, assignee, readiness, project, label, count, or work preference. Extract only constraints stated by the user; do not invent filters from descriptive filler. In particular:
 
 - Resolve state phrases such as `in Backlog or To-do state` to team workflow states in Step 3.
 - Map `assigned to me`, `unassigned`, or an explicit request for both to the corresponding candidate pool.
-- Map phrases such as `ready for autonomous agent-driven implementation`, `agent-ready`, or `can be implemented autonomously` to `--agent-ready` semantics.
+- Map general requests for `agent-ready` issues to both grades. Map explicit requests for autonomous work, such as `ready for autonomous agent-driven implementation` or `can be implemented autonomously`, to `--autonomous-only`.
 - Map a requested number of issues, such as `find 5 issues`, to `--count`.
 - Map a request to check the whole backlog, such as `look through the full backlog` or `check every issue`, to `--all`.
 - Preserve other work-type language as the interest preference, and preserve `only` as a hard preference filter.
 
-For example, `Please identify Linear issues that are in Backlog or To-do state that are ready for autonomous agent-driven implementation` means: infer the team in Step 2, include only workflow states matching `Backlog` or `To-do`, enable agent-ready filtering, and do not interpret the sentence as a team name.
+For example, `Please identify Linear issues that are in Backlog or To-do state that are ready for autonomous agent-driven implementation` means: infer the team in Step 2, include only workflow states matching `Backlog` or `To-do`, apply `--autonomous-only`, and do not interpret the sentence as a team name.
 
 When unflagged input has no selection-query signal and no leading team match was found, first try the whole value as the team name/key/ID. If it resolves, use it as the team. If it does not resolve and the text contains additional words, treat it as a selection query only when its constraints can be parsed unambiguously; otherwise ask one short clarification question. If a team resolves and extra unflagged text remains, treat that remainder as selection-query text.
 
@@ -90,24 +91,24 @@ If mutually exclusive assignee flags are combined, stop and ask the user to choo
    - If there are no candidates, report that no available assigned/unassigned issues were found for the team and filters.
    - Enrich candidates in batches of up to 25, ordered by Linear priority, due date, project metadata, blocker/unblock hints, customer-impact hints, and match against the `--interest` terms when present. For each candidate, call Linear MCP `get_issue` with `includeRelations: true`, `includeCustomerNeeds: true`, and `includeReleases: true` when supported.
    - After each batch, apply Steps 6-8 provisionally. Continue through further batches until `--count` issues pass every readiness and hard-filter requirement and the best recommendation has four good parallel candidates, or every candidate collected in Step 4 has been enriched and assessed. Reaching the collection cap bounds the candidate set but is not by itself a reason to stop enriching it. With `--all`, skip the early stop: enrich and assess every candidate collected in Step 4, so the ranked shortlist and parallel set are chosen from the full backlog. A good parallel candidate must pass all readiness and hard-filter requirements and be independent of both the recommendation and every other issue in the proposed parallel set.
-   - With `--agent-ready`, every issue in the recommendation, parallel set and ranked shortlist must also be `agent-ready`. Never classify an issue as agent-ready from title keywords alone. A candidate may pass provisionally only when every applicable checklist item has concrete evidence from its description, fetched relations and metadata, reachable linked inputs, or relevant comments.
-   - Call Linear MCP `list_comments` only when a high-value candidate's description and fetched relations do not establish a required decision or dependency, or when recent comments may have superseded that evidence. If required evidence is still unavailable, classify the issue as `needs-refinement` under `--agent-ready`; without that hard filter, disclose the evidence gap and lower confidence rather than claiming it is `agent-ready`.
+   - Apply the grade and startability filters in Step 6 before counting any recommendation, parallel candidate or ranked issue toward the batch stopping rule. Never classify an issue as agent-ready from title keywords alone. A candidate may pass provisionally only when every applicable checklist item has concrete evidence from its description, fetched relations and metadata, reachable linked inputs, or relevant comments.
+   - Call Linear MCP `list_comments` when assessing either ready grade or when a decision or prerequisite is unclear or may have changed. If required specification evidence is still unavailable, classify the issue as `needs-refinement`. Missing proof that a declared prerequisite is satisfied affects startability separately. Never recommend work with unverified prerequisites.
    - Do not stop after the first batch merely because it contains one strong recommendation. Finding up to `--count` ready issues and a defensible parallel set is part of the required result.
    - Keep the analysis read-only even if the best next action appears to be "assign this to me" or "ask for clarification".
 
 6. **Score value and readiness.** Read `references/scoring-rubric.md` and apply it. Use the rubric to classify each issue as:
    - `ready`: clear enough and unblocked enough to begin.
-   - `clarify-first`: valuable, but missing acceptance criteria, owner decision, design detail, or technical boundary.
-   - `blocked`: blocked by another issue, external dependency, approval, or explicit blocked/waiting state/label.
+   - `clarify-first`: valuable, but missing acceptance criteria, a decision about what to build, design detail, or technical boundary.
+   - `blocked`: blocked by another issue, external dependency, approval required to start, or explicit blocked/waiting state/label.
    - `not-now`: low value, stale without evidence, duplicate-looking, or outside the current team/project focus.
-   - When `--agent-ready` or equivalent autonomous-implementation intent was requested, read `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md` and separately classify `agent-readiness` as `agent-ready`, `needs-refinement`, or `human-only`. Ordinary `ready` means work can begin; `agent-ready` is stricter and means an implementation agent can complete and verify the issue without obtaining a human decision, unavailable design, privileged access, or subjective sign-off. Otherwise do not perform or report the stricter autonomous classification. Step 10 makes the same assessment for the issues it offers to start in Conductor.
-   - With `--agent-ready`, exclude `needs-refinement` and `human-only` issues from the recommendation, parallel candidates, and ranked shortlist. Retain valuable excluded issues in `High-value but not agent-ready` with their specific gaps. If no issue passes, say so; do not weaken the filter.
+   - Read `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md` and separately assess agent-readiness and startability for every candidate. Ordinary `ready` means work can begin; `agent-ready` is stricter and requires independent verification of every issue-specific criterion.
+   - Check both Linear relations and prerequisites in the description. Require `ready-to-start` for the recommendation, parallel candidates and ranked shortlist. By default and with `--agent-ready`, rank `agent-ready` and `agent-ready-with-owner-review` together in all three. With `--autonomous-only`, restrict all three to the exact grade `agent-ready`. Never include `needs-refinement`, `human-only`, `awaiting-prerequisite` or `unknown` there. Retain valuable exclusions with their grade, blocker or evidence gap in the last section of the report. If no issue passes, say so; do not weaken the filter.
    - If `--interest` was provided, add a `preference fit` assessment based on title, description, labels, project, customer needs, comments, and likely implementation area. Preference fit can break ties or surface a close alternative, but it must not outrank a materially higher-value ready issue unless the user explicitly asked for `only` that work type.
    - Write a `plain-language summary` for every issue that will appear in the report. Use one or two concise sentences that explain the problem to solve or the outcome that will change and why it matters. Prefer familiar words and direct phrasing. Never summarize an issue with internal jargon, unexplained acronyms, implementation details, or a restatement of its title.
    - Estimate `UI/UX work` as `None`, `Low`, `Medium` or `High` for every issue in the ranked shortlist, using the UI/UX work levels in `references/scoring-rubric.md`.
 
 7. **Select the next issue and rank the ready issues.**
-   - Prefer the highest-value `ready` issue that passes every hard argument constraint, including `agent-ready` when requested.
+   - Prefer the highest-value `ready` issue that passes every hard argument constraint, including the selected readiness filter.
    - If a `clarify-first` or `blocked` issue has materially higher value than all ready issues, mention it as the highest-value non-ready issue, but do not present it as the next issue to start.
    - Break close ties using: strong preference fit, assigned-to-me ownership, urgent/high priority, unblocks more work, clearer acceptance criteria, smaller coordination cost, older age only when otherwise ready.
    - If the selected issue does not match the user's stated interest well, explain why value/readiness outweighed preference and name the best matching ready alternative.
@@ -125,36 +126,38 @@ If mutually exclusive assignee flags are combined, stop and ask the user to choo
 9. **Report the recommendation.** Use this structure:
 
    ```text
-   Applied criteria: {team, states, assignee pool, project/label, agent-ready, interest, count, coverage}
+   Applied criteria: {team, states, assignee pool, project/label, eligible readiness grades, interest, count, coverage}
    Recommended next issue: {IDENTIFIER} - {title}
    Plain-language summary: {one or two concise sentences explaining the problem or outcome and why it matters}
    Why this one: {3-5 bullets on value, readiness, urgency, unblock impact}
    Preference fit: {strong|partial|weak|not provided} - {one-line evidence}
    Readiness: {ready|clarify-first|blocked} - {one-line reason}
-   Agent-readiness: {agent-ready|needs-refinement|human-only} - {one-line evidence; include only when autonomous readiness was requested}
+   Agent-readiness: {agent-ready|agent-ready-with-owner-review} - {one-line evidence}
    Handoff: /trackbed:linear:issue-implement {IDENTIFIER}
 
    Parallel candidates:
-   | Issue | Plain-language summary | Why independent | Caveat |
-   | --- | --- | --- | --- |
-   | ... | ... | ... | ... |
+   | Issue | Plain-language summary | Why independent | Caveat | Agent-readiness |
+   | --- | --- | --- | --- | --- |
+   | ... | ... | ... | ... | ... |
 
    Ranked shortlist ({found} of {count} ready issues):
-   | Rank | Issue | Plain-language summary | State | Pool | UI/UX work | Agent-readiness (when requested) | Preference fit | Why |
+   | Rank | Issue | Plain-language summary | State | Pool | UI/UX work | Agent-readiness | Preference fit | Why |
    | --- | --- | --- | --- | --- | --- | --- | --- | --- |
    | ... | ... | ... | ... | ... | ... | ... | ... | ... |
 
-   High-value but not ready or not agent-ready (include agent-readiness only when requested):
+   High-value issues excluded from the shortlist:
    | Issue | Plain-language summary | Readiness | Agent-readiness | What is needed |
    | --- | --- | --- | --- | --- |
    | ... | ... | ... | ... | ... |
    ```
 
+   Label every result with its exact grade. For each `agent-ready-with-owner-review` issue, give the shared Owner review line once, keyed by issue ID. For qualifying owner-review issues, pair it with `/trackbed:linear:issue-implement {IDENTIFIER}` as a manual handoff. Keep the line as context outside the command, so the implementer can compare it with the live issue. Never suggest starting an excluded issue.
+
    Report `coverage` as `full backlog ({assessed} of {collected} candidates assessed)` with `--all`, and otherwise as the per-pool cap and whether any pool reached it.
 
-   Every issue shown anywhere in the report must include its plain-language summary. Omit the Agent-readiness field and columns when autonomous readiness was not requested. Omit empty sections except `Parallel candidates`; when fewer than two good parallel candidates exist, preserve that section and explain the exhausted search rather than silently omitting it.
+   Every issue shown anywhere in the report must include its plain-language summary. Omit empty sections except `Parallel candidates`; when fewer than two good parallel candidates exist, preserve that section and explain the exhausted search rather than silently omitting it.
 
-10. **Offer to start the work in new Conductor workspaces.** Skip this step when the ranked shortlist is empty.
+10. **Offer to start the work in new Conductor workspaces.** Skip this step when the ranked shortlist is empty or contains only manual handoffs. Never offer `agent-ready-with-owner-review` issues for automatic shipping.
     - `{cloud-launch-helper}` is `${CLAUDE_PLUGIN_ROOT}/skills/linear:next/scripts/cloud-launch.py`. Run `python3 "${CLAUDE_PLUGIN_ROOT}/skills/linear:next/scripts/cloud-launch.py" detect` and parse its JSON. The helper reports an invalid invocation through `${CLAUDE_PLUGIN_ROOT}/scripts/lib/command_gates.py`. A cloud workspace is one where `CONDUCTOR_IS_LOCAL` is `0`, and a local workspace one where it is `1`.
     - On `not_cloud`, end without mentioning Conductor.
     - On `local`, continue only when a Conductor tool named `CreateWorkspace`, under whatever MCP prefix the host gives it (`mcp__conductor_app__` or the older `mcp__conductor__`), is already present in the current tool set. Detect it by presence; never call it to probe. Without it, end without mentioning Conductor, because this host or Conductor version cannot start local workspaces from a chat.

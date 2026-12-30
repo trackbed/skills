@@ -47,6 +47,7 @@ Create an issue from a description or refine an existing issue by ID. Larger cha
 - For a new issue, likely duplicates and related issues first, so you can continue, link them, or improve the existing issue instead.
 - A draft to approve, refine, or cancel: title, description, and metadata. For an existing issue, the draft shows what changed.
 - Next to the draft, whether an agent could implement it as written, and what is missing if not. You can approve it anyway. A question only a person can answer is filed in the issue under `Open Decisions`, never guessed. The grade itself is not written to Linear.
+- When the only human step is accepting the finished work, the draft names the owner, decision, evidence and pause point under Verification. The report shows `agent-ready-with-owner-review` and whether work can start. Approving the draft leaves that later decision open.
 - If the work needs more than one Pull Request, the choice to split it into a parent with sub-issues, to narrow it to the first slice, or to cancel.
 - After approval, the issue created or updated in Linear with its relations, and its URL. A split returns the parent and every sub-issue.
 - If you cancel or Linear rejects the write, the full draft is printed so the work is not lost.

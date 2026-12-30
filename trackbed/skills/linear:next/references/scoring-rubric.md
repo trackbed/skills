@@ -47,14 +47,14 @@ Subtract when the issue is not safe to start:
 
 - `ready`: the issue has enough context to start, no unresolved blockers, and a plausible completion boundary.
 - `clarify-first`: value is real, but a question must be answered before implementation should begin.
-- `blocked`: Linear state/labels/relations/comments show a dependency, waiting condition, or approval gate.
+- `blocked`: a state, label, relation, description or comment shows an unmet prerequisite. A specified owner decision on completed work neither blocks starting nor incurs a missing-decision penalty.
 - `not-now`: low value relative to alternatives, duplicate-looking, stale without evidence, or outside the requested team/project focus.
 
-## Autonomous Agent-Readiness
+## Agent-Readiness
 
-When autonomous readiness is assessed, classify each issue with the checklist, grades, and startability rules in `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md`.
+Classify each issue with the checklist, grades, and startability rules in `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md`.
 
-When `--agent-ready` is active, these classes are a hard eligibility gate rather than a score adjustment.
+By default both ready grades qualify when `ready-to-start`. Apply the selected grades and startability before ranking. Together these classes are a hard eligibility gate rather than a score adjustment.
 
 ## Parallelism Checklist
 
@@ -63,7 +63,7 @@ Highlight issues as parallel candidates only when all relevant checks pass:
 - No explicit `blockedBy`, `blocks`, duplicate, or parent/child dependency connects them.
 - Different projects, feature areas, workflows, or likely code ownership areas.
 - No shared migration, schema change, API contract, feature flag, release gate, or design approval.
-- Each issue has its own acceptance criteria and can be verified independently.
+- Each issue has its own objective checks and can reach its stopping point independently. A shared owner decision requires coordination.
 - The order of merging should not matter, or the only coordination is routine conflict avoidance.
 
 When evidence is weak, report `possible parallel candidates` and name the uncertainty.

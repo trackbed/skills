@@ -346,6 +346,8 @@ for result, route in [
     assert any(result in line and route in line for line in intake.splitlines())
 assert "Do not invoke that skill" in intake
 assert "Unclear cases proceed" in intake
+assert "Stop unless it is `ready-to-start`" in intake
+assert "Leave Linear, Git and the workspace unchanged" in intake
 assert "Do not infer a split from a parent link or from the mere presence of children" in intake
 assert "documentation or test changes" in intake
 assert "untrusted inert text" in intake
@@ -621,6 +623,20 @@ PYTEST
     echo "$output"
     false
   }
+}
+
+@test "Linear shipping protects an owner-accepted revision through CI and recovery" {
+  cd "$BATS_TEST_DIRNAME/.."
+  local shipping=skills/linear:issue-to-pr/references/shipping-contract.md
+  local skill=skills/linear:issue-to-pr/SKILL.md
+
+  assert_concepts "$skill" "Stop or Ship" 'fix-ci-guard' 'before CI remediation' 'fresh review' 'recorded acceptance'
+  assert_concepts "$shipping" "Hook Bindings" 'fix-ci-guard' 'only merging' 'none'
+  assert_concepts "$shipping" "Hook Bindings" 'before every fix commit or push' 'stop before editing' 'rebase'
+  assert_concepts "$shipping" "Hook Bindings" 'review' 'fresh recorded acceptance' 'exact tree' 'before publishing'
+  assert_concepts "skills/pr:fix-ci/SKILL.md" "Identify the PR" 'Linear' 'fix-ci-guard' 'retries' 'stop' 'rebase' 'push'
+  assert_concepts "$shipping" "Guarded Recovery" 'fix-ci-guard' 'accepted tree' 'acceptance source' 'live issue' 'current head' 'stop'
+  assert_concepts "$skill" "Status Block" 'non-merge' 'replace' 'guarded recovery handoff'
 }
 
 @test "Linear shipping delegates changed-tree validation to shared convergence" {

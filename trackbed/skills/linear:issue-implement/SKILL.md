@@ -22,7 +22,7 @@ Implement one Linear issue on its verified branch. Plan before editing and tie e
 
 Parse `$ARGUMENTS` before Step 1. If `--auto` is present, set `AUTO_MODE=true` and remove the flag before extracting the Linear issue id. `--auto` skips plan and approach confirmation when the technical path is clear, then chooses Autonomous Implementation. It does not bypass dirty-worktree handling, branch verification, missing Linear metadata, or genuinely blocking product/technical ambiguities. Accept the internal `--resume-current-branch` flag only when `AUTO_MODE=true` and the invoking `trackbed:linear:issue-to-pr --continue` workflow supplies its validated issue ID, exact branch, base commit, entry `HEAD`, remote-absence proof, committed paths, and dirty paths as a parent-owned resume handoff. Set `RESUME_CURRENT_BRANCH=true` and remove the flag before issue-ID extraction. Reject direct, incomplete, mismatched, or duplicate use; this internal adapter is not a standalone dirty-tree bypass.
 
-If `--set-in-progress` is present, set `SET_IN_PROGRESS=true` and remove the flag before issue-ID extraction. It is explicit authorization to move the issue to its team's resolved `started` status in Step 1.4 before any branch or code work, and it authorizes no other Linear write. Reject a duplicate `--set-in-progress`, and reject it together with `--resume-current-branch` because a resumed issue is already started. Default `SET_IN_PROGRESS=false`, which leaves every Linear workflow status untouched.
+If `--set-in-progress` is present, set `SET_IN_PROGRESS=true` and remove the flag before issue-ID extraction. It is explicit authorization to move the issue to its team's resolved `started` status in Step 1.5 before any branch or code work, and it authorizes no other Linear write. Reject a duplicate `--set-in-progress`, and reject it together with `--resume-current-branch` because a resumed issue is already started. Default `SET_IN_PROGRESS=false`, which leaves every Linear workflow status untouched.
 
 **Interaction contract.** With `AUTO_MODE=true`, keep the issue analysis, exploration and plan as working context. Continue directly from a clear plan to Autonomous Implementation. Still identify the issue before mutation, verify the branch, honor the status gate and ask about genuine blockers. In a delegated run, relay decisions through the parent and return one implementation handoff, not a series of user reports. Otherwise use the interactive checkpoints below.
 
@@ -77,7 +77,7 @@ Codex: get_issue with id: {ISSUE_ID}, includeRelations: true
 - Issue relationships - blocking, blocked by, related, duplicate, parent, or child issues when returned
 - Linked resources - attachments, links, documents, or other assets when returned
 
-**Show the issue before changing anything.** As soon as the fetch succeeds, display `Linear issue: {identifier} — {title}`. Do this before the Step 1.4 status write and before any Step 2 branch change, so a mistyped issue ID is visible before Linear or the repository changes.
+**Show the issue before changing anything.** As soon as the fetch succeeds, display `Linear issue: {identifier} — {title}`. Do this before the Step 1.5 status write and before any Step 2 branch change, so a mistyped issue ID is visible before Linear or the repository changes.
 
 ### 1.3 Handle Missing Issue
 
@@ -96,7 +96,18 @@ Try again with /trackbed:linear:issue-implement <correct-issue-id>
 
 **Action:** Abort.
 
-### 1.4 Apply the Authorized Status Transition
+### 1.4 Check Prerequisites Before Any Change
+
+Fetch the comments with the captured `{issueUuid}`:
+
+```
+Claude Code: mcp__linear__list_comments with issueId: {issueUuid}
+Codex: list_comments with issueId: {issueUuid}
+```
+
+Read `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md` and assess startability from the live description, relations, comments and any reference they name as a prerequisite. Continue only when the issue is `ready-to-start`. Otherwise stop before the status transition and branch setup, and report each unmet or unverified prerequisite and what would settle it. This check runs in every mode, including delegated and resumed runs.
+
+### 1.5 Apply the Authorized Status Transition
 
 When `SET_IN_PROGRESS=false`, skip this section entirely: set `{transition-outcome}` to `not requested (--set-in-progress was not supplied)`, make no Linear write, never read or resolve a workflow status, and proceed to Step 2.
 
@@ -106,7 +117,7 @@ Complete it here, before branch setup, so a declined confirmation or failed writ
 
 ## Step 2: Branch Setup
 
-Complete this step before any other step, so issue parsing, planning, and every edit happen on the issue branch. Only the Step 1.4 status transition may precede it, and only because it touches Linear rather than the repository; a declined or failed transition stops the run before this step rather than creating a branch.
+Complete this step before any other step, so issue parsing, planning, and every edit happen on the issue branch. Only the Step 1.4 prerequisite check and the Step 1.5 status transition may precede it, because neither touches Linear rather than the repository; a declined or failed transition stops the run before this step rather than creating a branch.
 
 Read `references/branch-setup.md` and follow it completely. Extract or generate `branchName`, handle dirty-worktree state, resolve the base with `${CLAUDE_PLUGIN_ROOT}/scripts/lib/resolve-base.sh`, create or switch to the branch, verify `git branch --show-current` matches, and display the branch confirmation. Only after this confirmation may you proceed to Step 3.
 
@@ -114,14 +125,9 @@ Read `references/branch-setup.md` and follow it completely. Extract or generate 
 
 ## Step 3: Parse and Present Issue Context
 
-### 3.1 Fetch Issue Comments
+### 3.1 Review Issue Comments
 
-Fetch comments for additional context, using the UUID captured in Step 1.2:
-
-```
-Claude Code: mcp__linear__list_comments with issueId: {issueUuid}
-Codex: list_comments with issueId: {issueUuid}
-```
+Use the comments fetched in Step 1.4 as additional context.
 
 ### 3.2 Map Referenced Linear Context
 
@@ -137,34 +143,20 @@ For every reference, record: `reference`, `type`, `source location`, `access res
 
 ### 3.3 Parse Issue Description
 
-Analyze the issue description to extract:
+Extract the following from the description and `REFERENCE_MAP`.
 
-**Requirements:**
+- **Requirements:** include lists, tasks, user stories and explicit requirements.
+- **Acceptance Criteria:** collect explicit criteria, "Done when..." statements and verification checkpoints. Separate objective checks from any decision reserved for the owner.
+- **Technical Notes:** capture implementation hints, API specifications, database changes and related files or components.
+- **Referenced Context:** identify related Linear issues and documents, details that change requirements, dependencies or sequencing, and inaccessible documents or assets requiring follow-up.
 
-- Look for bullet points, numbered lists
-- Sections labeled "Requirements", "Acceptance Criteria", "Tasks"
-- User story format ("As a... I want... So that...")
+### 3.4 Recheck prerequisites and identify owner review
 
-**Acceptance Criteria:**
+Apply the shared contract read in Step 1.4. Stop before implementation if the mapped references reveal an unmet or unverified prerequisite that Step 1.4 could not see. On fresh and resumed runs, identify any issue-specific owner review even without a selection handoff. Compare any supplied Owner review line with the live evidence for this issue. Resolve missing or conflicting details as blockers in Step 5, never as permission to proceed.
 
-- Explicit criteria sections
-- "Done when..." statements
-- Verification checkpoints
+Carry the Owner review line into the plan and every handoff. Schedule the objective checks and review evidence before the pause point. A decision about what to build belongs in Step 5. Acceptance of finished work waits until Step 7.
 
-**Technical Notes:**
-
-- Implementation hints
-- API specifications
-- Database changes mentioned
-- Related files or components
-
-**Referenced Context:**
-
-- Related Linear issues and documents from `REFERENCE_MAP`
-- Accessible details that change requirements, dependencies, or sequencing
-- Inaccessible referenced documents or assets that may require user follow-up
-
-### 3.4 Issue summary
+### 3.5 Issue summary
 
 Only in interactive mode, summarize the requirements, acceptance criteria and linked context that changes them, including inaccessible references. Do not echo the issue description.
 
@@ -258,9 +250,15 @@ options:
 
 Read the implementation workflow for the selected approach from `references/implementation-workflows.md`. Follow the Guided, Context Setup, or Autonomous workflow selected in Step 5 or 6. Resolve `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/forward-progress.md` as `{forward-progress-reference}`, then read it before applying the convention in that workflow.
 
+For owner review in Guided or Autonomous Implementation, including `--auto`, follow the shared Owner review rules throughout Step 7. Keep the gated action out of the implementation tasks. Run all issue-specific objective checks alongside fast verification. If a check fails or cannot run, report the blocker. Otherwise present the change and evidence using the Step 5.2 decision request format. Neither a finished implementation nor a start confirmation proves acceptance.
+
+In Context Setup Only, list any pause point and checks still to run. While owner review is pending, omit publication commands unless the named action is merging.
+
 ---
 
 ## Step 8: Success Output
+
+While awaiting owner acceptance of the change, replace success output with the decision request and keep the issue open. Withhold publication suggestions too, unless the named action is merging; then suggest `/trackbed:pr:create` and say that the merge waits for the owner. For a delegated run, return the normal parent handoff with `Owner review: pending`, the Owner review line and the decision request. A pending decision is not an implementation blocker: the parent reviews the change and asks the owner. On resumption, verify the recorded decision covers the current change and rerun checks for requested changes before proceeding. Include the decision source in the handoff when accepted. In delegated runs, report `Owner review: accepted` with its source, or `Owner review: none` without this requirement.
 
 For Autonomous Implementation, return Step 7’s verified results once, including `{transition-outcome}`. For a delegated run this is the parent handoff: include the exact branch, transition proof or continuation, implementation status, accepted resume paths, assumptions and open decisions, inaccessible context and impact, changed files, per-criterion evidence, fast checks with tree ID and remaining blockers. Do not suggest publication or wait for acknowledgment. A blocker is not success.
 
@@ -278,11 +276,11 @@ Before creating any commit, read `${CLAUDE_PLUGIN_ROOT}/shared/git/references/co
 
 ### Linear Writes
 
-The Step 1.4 status transition is the only Linear write in this skill, and it runs only under `--set-in-progress`. Never change an issue's title, description, labels, assignee, project, or comments, and never transition an issue this invocation was not given.
+The Step 1.5 status transition is the only Linear write in this skill, and it runs only under `--set-in-progress`. Never change an issue's title, description, labels, assignee, project, or comments, and never transition an issue this invocation was not given.
 
 ### Linear Issue Linking
 
-When creating commits, **PREFER** including issue reference:
+While owner review is pending, use a plain issue reference and avoid closing keywords. Otherwise, when creating commits, **PREFER** including issue reference:
 
 - `WAN-123: Add platform picker guard`
 - `Fixes WAN-123`
