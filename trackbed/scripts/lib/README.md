@@ -24,6 +24,7 @@ scripts and hooks. Calling scripts own command behavior.
 | `prepared_review.py` | Saves, loads, and identifies the finished review that `pr:github-review` leaves in a worktree's Git directory for the review queue. |
 | `push_endpoint.py` | Resolves the one push URL of a remote for the helpers that publish or force-push, and refuses a remote with several. Strict mode also refuses embedded credentials, unknown transports, and remote-helper syntax. Error messages never contain the URL. The CLI prints the URL, or exits 1 when it refuses. |
 | `review_process.py` | Runs bounded Python review commands with noninteractive environments and process-group cleanup, and provides the `run`, `tail`, `git`, `gh_json`, `is_ancestor`, and `valid_branch` helpers; callers supply deadlines, and `git` and `gh_json` raise the caller's exception type. |
+| `review_reply.py` | Reads the targets in a GitHub review confirmation for both direct submission and the review queue. |
 | `review_threads.py` | Reads GitHub review threads and their comment pages for shape-up, showtime, and the author queue. Classifies unresolved threads with an option to count replies to people as answered. |
 | `risk_classification.py` | Classifies paths for risk triage, stack review, and Showtime. Loads the risk policy from a caller-supplied trusted revision. |
 | `risk_patterns.py` | Defines the path and content patterns used by risk triage and the secret patterns used by PR artifact staging. |
