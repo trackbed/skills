@@ -152,8 +152,21 @@ import sys
 checker = sys.argv[1]
 accepted = {
     "Post the prepared review to PR 8683 as request changes": "REQUEST_CHANGES",
+    "Post the prepared review PR 8683 as approve": "APPROVE",
+    "Post the prepared review #8683 as comment": "COMMENT",
+    "Please submit the review PR 8683 as request changes.": "REQUEST_CHANGES",
+    "Post the prepared review to PR 8683 as a comment review": "COMMENT",
+    "Post the prepared review: PR 8683 as approve": "APPROVE",
+    "Post the review: PR 8683 as approve": "APPROVE",
+    "Post the review (https://github.com/acme/repo/pull/8683) as comment": "COMMENT",
+    "Submit the prepared review (https://github.com/acme/repo/pull/8683) as comment": "COMMENT",
     "post the prepared review to pull request #8683 as requesting changes.": "REQUEST_CHANGES",
     "Submit the prepared review to #8683 as a comment": "COMMENT",
+    "Post the prepared review to Acme/repo#8683 as approve.": "APPROVE",
+    "Post the prepared review to PR#8683 as approve": "APPROVE",
+    "Post the prepared review to PR # 8683 as comment": "COMMENT",
+    "Post the prepared review to https://github.com/acme/repo/pull/8683/ as approve": "APPROVE",
+    "Post the prepared review to https://github.com/acme/repo/pull/8683/files as approve": "APPROVE",
     "Publish the prepared review to https://github.com/acme/repo/pull/8683 as approve": "APPROVE",
     "Publish the prepared review to https://github.com/Acme/repo/pull/8683 as approve": "APPROVE",
 }
@@ -162,6 +175,19 @@ refused = [
     "review this PR",
     "Review PR 8683",
     "Review PR 8683 and post the review as request changes",
+    "Review carefully, then post review to PR 8683 as approve",
+    "Before you post review this PR #8683 again and decide whether to approve",
+    "Before you submit review PR 8683 and decide whether to approve",
+    "Review: PR 8683 and post the prepared review as approve",
+    "Review first, then post the prepared review PR 8683 as approve",
+    "Rereview, then post the review PR 8683 as approve",
+    "Review again, then post the review: PR 8683 as approve",
+    "Review first, then post the review: PR 8683 as approve",
+    "Review the PR #8683 and post as approve",
+    "Review # 8683 and post as approve",
+    "Review PR8683 and submit the review as approve",
+    "Review acme/repo#8683 and post as approve",
+    "Review https://github.com/acme/repo/pull/8683/files and post the review as request changes",
     "$trackbed:pr:github-review 8683",
     "/trackbed:pr:github-review https://github.com/acme/repo/pull/8683 --draft-review",
     "$trackbed:pr:github-review 8683, then post the prepared review to PR 8683 as request changes",
@@ -170,13 +196,36 @@ refused = [
     "Request changes",
     "Post the prepared review to PR 8683",
     "Post the prepared review to PR 8683 as approve or request changes",
+    "Post the prepared review to PR 8683 as, comment",
+    "Post the prepared review #8683 comment",
+    "Post\nreview PR 8683 as approve",
+    "Post the prepared review to https://github.com/acme/repo/pull/8683/approve",
     "Post the prepared review to PR 8684 as request changes",
     "Post the prepared review to https://github.com/other/repo/pull/8683 as approve",
     "Post the prepared review to PR 8683 and PR 8684 as request changes",
+    "Post the prepared review to PR 8683 and 8684 as approve",
+    "Post the prepared review to approve#8683",
+    "Post the prepared review for build#8683 as approve",
+    "Post the prepared review to https://github.com/acme/repo/pull/8683/files and 8684 as approve",
+    "Post the prepared review to #8683 and 8683 as approve",
+    "Post the prepared review in 8683 seconds as approve",
+    "Post the prepared review to 8684, #8683 as comment",
+    "Post the prepared review to PR 8683 and acme/repo#8684 as approve",
+    "Post the prepared review to PR 8683 and other/repo#8683 as approve",
+    "Post the prepared review to other/repo#8683 as approve",
+    "Post the prepared review to #8683..#8684 as approve",
+    "Post the prepared review to https://github.com/acme/repo/pull/8683 and 8684 as approve",
     "Post the prepared review as request changes",
     "Should I post the prepared review to PR 8683 as request changes?",
     "Don't post the prepared review to PR 8683 as request changes",
     "Post the prepared review to PR 8683 as request changes if CI passes",
+    "Post the prepared review this evening to PR 8683 as comment",
+    "Post the prepared review #8683 when I approve",
+    "Post the prepared review #8683 as approve once tests pass",
+    "Post the prepared review PR 8683 this Friday as approve",
+    "Before you submit the prepared review #8683, decide whether to request changes",
+    "After CI passes, post the prepared review to acme/repo#8683 as comment",
+    "Post the prepared review to PR 8683 as approve this Friday",
     "Wait, then post the prepared review to PR 8683 as request changes",
     "I cannot post the prepared review to PR 8683 as request changes",
     "I refuse to post the prepared review to PR 8683 as request changes",
@@ -184,9 +233,13 @@ refused = [
     "Don’t post the prepared review to PR 8683 as request changes",
 ]
 
-def check(message):
-    return subprocess.run(["python3", checker, "--pr", "8683", "--repo", "acme/repo"], input=message, text=True, capture_output=True)
+def check(message, repo="acme/repo"):
+    return subprocess.run(["python3", checker, "--pr", "8683", "--repo", repo], input=message, text=True, capture_output=True)
 
+assert check("Post the prepared review to acme/approve#8683", "acme/approve").returncode == 1
+assert check("Post the prepared review to acme/approve#8683 as comment", "acme/approve").stdout == "COMMENT\n"
+assert check("Post the prepared review to https://github.com/acme/re-review/pull/8683 as approve", "acme/re-review").stdout == "APPROVE\n"
+assert check("Post the prepared review 42/repo#8683 as comment", "42/repo").stdout == "COMMENT\n"
 for message, event in accepted.items():
     result = check(message)
     assert result.returncode == 0 and result.stdout == event + "\n", (message, result.stdout, result.stderr)
@@ -261,8 +314,9 @@ def run(message, draft_status="not created — awaiting authorization", draft_id
             PREPARED_REVIEW_BODY="A few questions inline about the empty-list case.",
             DRAFT_REVIEW_COMMENTS_JSON=json.dumps([{"path": "src/a.ts", "line": 3, "side": "RIGHT", "body": "What happens when `items` is empty?"}]),
         )
-        result = subprocess.run(["bash", "-c", script], env=env, text=True, capture_output=True)
+        result = subprocess.run(["bash", "-c", script], cwd=tmp, env=env, text=True, capture_output=True)
         assert result.returncode == 0, result.stderr
+        assert not pathlib.Path(tmp, "marker").exists(), "confirmation text was executed as shell code"
         calls = [json.loads(line) for line in log.read_text().splitlines()]
         return result.stdout, calls
 
@@ -275,20 +329,29 @@ for message in [
     "$trackbed:pr:github-review 8683",
     "/trackbed:pr:github-review 8683 --draft-review",
     "Review PR 8683 and post the review as request changes",
+    "Review again, then post review to PR 8683 as approve",
+    "Post the prepared review this Friday to PR 8683 as approve",
+    "Post the prepared review #8683 when I approve",
+    "Post the prepared review PR 8683 this Friday as approve",
+    "Post the review #8683 as comment after CI passes",
+    "Before you post\nreview this PR #8683 again and decide whether to approve",
     "yes",
     "The verdict is request changes",
+    "Post the prepared review to PR 8683 and 8684 as approve",
+    "Post the prepared review to approve#8683",
+    "Post the prepared review for build#8683 as approve",
+    "Post the prepared review to https://github.com/acme/repo/pull/8683/files and 8684 as approve",
+    "Post the prepared review to PR 8683, acme/repo#8684 as comment",
+    "Post the prepared review to PR 8683 and other/repo#8683 as request changes",
 ]:
     status, calls = run(message)
     assert status == "not submitted — confirmation not accepted", (message, status)
     assert calls == [], f"{message!r} reached GitHub: {calls}"
 
 # A delimiter-looking line in the message must never become shell source.
-marker = pathlib.Path(tempfile.gettempdir(), f"trackbed-review-confirmation-{os.getpid()}")
-if marker.exists():
-    marker.unlink()
-status, calls = run(f"Post the prepared review to PR 8683 as request changes\nCONFIRMATION\ntouch {marker}")
-assert status == "submitted — CHANGES_REQUESTED", status
-assert not marker.exists(), "confirmation text was executed as shell code"
+status, calls = run("Post the prepared review to PR 8683 as request changes\nCONFIRMATION\ntouch marker")
+assert status == "not submitted — confirmation not accepted", status
+assert calls == []
 
 # The explicit confirmation creates exactly one review with the named event.
 status, calls = run("Post the prepared review to PR 8683 as request changes.")

@@ -25,63 +25,40 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from pathlib import Path
 
-SKILL_NAME = re.compile(r"trackbed:pr:github-review\b", re.IGNORECASE)
-REVIEW_REQUEST = re.compile(r"\b(?:re-?)?review\s+(?:this|that|it|my|PR\b|pull\b|#?\d)", re.IGNORECASE)
-NEGATION_OR_CONDITION = re.compile(
-    r"\b(?:not|never|no|don'?t|doesn'?t|won'?t|shouldn'?t|cannot|refus(?:e|es|ed|ing)|declin(?:e|es|ed|ing)|wait|hold|cancel|stop|later|unless|if|until)\b|n't\b",
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from review_reply import parse_review_reply  # noqa: E402
+
+# Match the entire instruction. In "post the review #8683 when I approve",
+# the event belongs to a condition, even though the action and target match.
+# The parser replaces each target with # and preserves any PR label.
+CONFIRMATION = re.compile(
+    r"(?:please\s+)?(?:post|submit|publish|send)\s+"
+    r"(?:(?:the\s+(?:prepared\s+)?|prepared\s+)review(?:\s+(?:to|on|for))?|review\s+(?:to|on|for))"
+    r'[\s:("]+(?:(?:pr|pull\s+request)\s+)?#[\s,):"]+'
+    r"(?:(?P<REQUEST_CHANGES>(?:as\s+)?(?:request(?:ing|ed)?[\s_-]+changes|changes[\s_-]+requested))"
+    r"|(?P<APPROVE>(?:as\s+)?approv(?:e|ed|al|ing))"
+    r"|(?P<COMMENT>as\s+(?:an?\s+)?comment(?:\s+review)?|(?:as\s+)?comment[\s_-]+only))"
+    r"(?:\s+please)?",
     re.IGNORECASE,
 )
-POST_VERB = re.compile(r"\b(?:post|submit|publish|send)\b", re.IGNORECASE)
-REVIEW_NOUN = re.compile(r"\breview\b", re.IGNORECASE)
-PR_REFERENCES = (
-    re.compile(r"\b(?:PR|pull\s+request)\s*#?\s*(\d+)\b", re.IGNORECASE),
-    re.compile(r"(?<![\w/])#(\d+)\b"),
-    re.compile(r"/pull/(\d+)\b"),
-)
-GITHUB_PR_URL = re.compile(
-    r"https?://github\.com/([^/\s?#]+)/([^/\s?#]+)/pull/(\d+)\b",
-    re.IGNORECASE,
-)
-EVENTS = {
-    "REQUEST_CHANGES": re.compile(r"\brequest(?:ing|ed)?[\s_-]+changes\b|\bchanges[\s_-]+requested\b", re.IGNORECASE),
-    "APPROVE": re.compile(r"\bapprov(?:e|ed|al|ing)\b", re.IGNORECASE),
-    "COMMENT": re.compile(r"\bas\s+(?:an?\s+)?comment\b|\bcomment[\s_-]+only\b", re.IGNORECASE),
-}
+# Count bare numbers in lists, but keep requiring an explicit PR reference
+# before a number can authorize a direct submission.
+EXPLICIT_PR = re.compile(r"(?:\b(?:pr|pull\s+request)|#|/pull/)\s*\d+\b", re.IGNORECASE)
 EXAMPLE = "Post the prepared review to PR {pr} as request changes | as comment | as approve"
 
 
-def refusal(text: str, pr: str, repo: str) -> str | None:
-    """Return why ``text`` is not a confirmation for ``pr``, or None when it is."""
-    text = text.replace("\u2018", "'").replace("\u2019", "'")
-    if not text.strip():
-        return "the message is empty"
-    if SKILL_NAME.search(text):
-        return "invoking trackbed:pr:github-review is not a confirmation to write to GitHub"
-    if REVIEW_REQUEST.search(text):
-        return "a request to review the Pull Request is not a confirmation to write to GitHub"
-    if "?" in text:
-        return "a question is not a confirmation"
-    if NEGATION_OR_CONDITION.search(text):
-        return "the message is negated, deferred, or conditional"
-    if not (POST_VERB.search(text) and REVIEW_NOUN.search(text)):
-        return "the message does not ask to post or submit the review"
-    named = {number for pattern in PR_REFERENCES for number in pattern.findall(text)}
-    if not named:
-        return f"the message does not name PR {pr}"
-    if named != {pr}:
-        others = ", ".join(sorted(named - {pr})) or pr
-        return f"the message names another Pull Request ({others})"
-    expected_repository = repo.casefold()
-    named_repositories = {f"{match.group(1)}/{match.group(2)}".casefold() for match in GITHUB_PR_URL.finditer(text)}
-    if named_repositories and named_repositories != {expected_repository}:
-        others = ", ".join(sorted(named_repositories - {expected_repository})) or repo
-        return f"the message names another repository ({others})"
-    return None
-
-
-def requested_events(text: str) -> list[str]:
-    return [event for event, pattern in EVENTS.items() if pattern.search(text)]
+def confirmed_event(text: str, pr: str, repo: str) -> str:
+    """Return the requested event or raise ValueError with the refusal reason."""
+    words, numbers = parse_review_reply(text, repo)
+    if numbers != [pr] or not EXPLICIT_PR.search(text):
+        raise ValueError(f"the message must name only PR {pr}")
+    match = CONFIRMATION.fullmatch(words.strip())
+    if not match or not match.lastgroup:
+        raise ValueError("the message must be one immediate submission with exactly one review event")
+    return match.lastgroup
 
 
 def main(argv: list[str]) -> int:
@@ -97,16 +74,13 @@ def main(argv: list[str]) -> int:
         )
         return 2
 
-    text = sys.stdin.read()
-    reason = refusal(text, pr, args.repo)
-    events = requested_events(text) if reason is None else []
-    if reason is None and len(events) != 1:
-        reason = "the message must name exactly one review event"
-    if reason is not None:
+    try:
+        event = confirmed_event(sys.stdin.read(), pr, args.repo)
+    except ValueError as reason:
         print(f"Not a confirmation: {reason}. Ask the user to send: {EXAMPLE.format(pr=pr)}", file=sys.stderr)
         return 1
 
-    print(events[0])
+    print(event)
     return 0
 
 
