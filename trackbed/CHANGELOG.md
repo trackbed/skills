@@ -8,6 +8,39 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 ## Unreleased
 
+## [1.7.0] - 2026-12-30
+
+### Added
+
+- Replay and score blinded review trials (#1475)
+- **BREAKING:** Include issues that need owner review (#1474)
+- Filter unsupported and duplicate findings (#1465)
+- Add read-only OpenAI review for saved changes (#1467)
+- Map blockers and show what agents can start (#1469)
+- Replay saved code changes offline (#1458)
+- Filter findings in one step without agents (#1456)
+
+### Changed
+
+- Share port validation across both commands (#1473)
+- Remove unused newline trimming helper (#1472)
+- Define record types in the input decoder (#1471)
+- Allow Conductor Cloud workspace links in PRs (#1470)
+- Normalize shared Bats helpers once per scan and folder (#1466)
+- Derive script coverage and README summaries (#1457)
+
+### Fixed
+
+- Reject ambiguous submission replies (#1476)
+- Keep judge funds reserved on cost write failure (#1462)
+- Isolate malformed named lookups (#1464)
+- Require a matching read error in the isolation probe (#1460)
+- Reject incomplete semantic scans (#1461)
+- Stop recommending worktrees on the wrong branch (#1468)
+- Reject stale results after reviewer restarts (#1463)
+- Validate drafts and run converter and replay tests (#1459)
+- Record skill use and run chat commands without Node (#1455)
+
 ## [1.6.1] - 2026-12-24
 
 ### Added
@@ -1659,6 +1692,7 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 - Preserve skill resources in conversion (#222)
 
+[1.7.0]: https://github.com/trackbed/skills/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/trackbed/skills/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/trackbed/skills/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/trackbed/skills/compare/v1.4.0...v1.5.0
