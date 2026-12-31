@@ -1,0 +1,314 @@
+# Adapted from EveryInc compound-engineering-plugin, ce-sessions scripts.
+# Upstream repository: https://github.com/EveryInc/compound-engineering-plugin
+# Upstream commit reviewed: 6f9ab03a031c054a8046659926251fb6c149269f
+# License: MIT, Copyright (c) 2025 Every.
+# Full notice: EveryInc-LICENSE. Exact upstream paths: sources.yaml.
+#
+"""Read local agent transcripts and identify shell command segments."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shlex
+import stat
+import sys
+import time
+from collections.abc import Iterable, Iterator, Sequence
+from pathlib import Path
+from typing import Literal, NamedTuple, cast
+
+from json_values import (
+    JsonObject as JsonObject,
+)
+from json_values import (
+    JsonShapeError,
+)
+from json_values import (
+    as_list as as_list,
+)
+from json_values import (
+    as_object as as_object,
+)
+from json_values import (
+    as_str as as_str,
+)
+from json_values import (
+    object_field as object_field,
+)
+from json_values import (
+    object_list_field as object_list_field,
+)
+from json_values import (
+    object_list_value as object_list_value,
+)
+from json_values import (
+    object_value as object_value,
+)
+from json_values import (
+    string_field as string_field,
+)
+from json_values import (
+    string_list_field as string_list_field,
+)
+from json_values import (
+    string_value as string_value,
+)
+from shell_segments import shell_segments as shell_segments
+
+TranscriptShapeError = JsonShapeError
+DiscoveryPlatform = Literal["claude", "codex"]
+Platform = Literal[DiscoveryPlatform, "cursor"]
+
+
+class TranscriptDiagnostics:
+    """Count failed parse and read attempts across extraction passes."""
+
+    def __init__(self) -> None:
+        self.lines = 0
+        self.parse_errors = 0
+        self.read_errors = 0
+
+    def add(self, other: TranscriptDiagnostics) -> None:
+        self.lines += other.lines
+        self.parse_errors += other.parse_errors
+        self.read_errors += other.read_errors
+
+    def record_parse_error(self) -> None:
+        self.parse_errors += 1
+
+    def record_read_error(self) -> None:
+        self.read_errors += 1
+
+    @property
+    def partial_errors(self) -> int:
+        """All failures that make extraction coverage incomplete."""
+        return self.parse_errors + self.read_errors
+
+
+def decode_json_object(line: str) -> JsonObject:
+    """Decode one JSONL line and require a top-level object."""
+    try:
+        value: object = json.loads(line)
+    except ValueError as error:
+        raise TranscriptShapeError("invalid JSON") from error
+    return object_value(value, "top-level JSON value")
+
+
+def iter_json_objects(
+    lines: Iterable[str],
+    diagnostics: TranscriptDiagnostics,
+) -> Iterator[JsonObject]:
+    """Yield checked JSON objects while counting malformed non-empty lines."""
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line:
+            continue
+        diagnostics.lines += 1
+        try:
+            yield decode_json_object(line)
+        except TranscriptShapeError:
+            diagnostics.record_parse_error()
+
+
+def detect_platform(obj: JsonObject) -> Platform | None:
+    """Detect a supported transcript platform from one checked event object."""
+    event_type = obj.get("type")
+    if event_type in ("user", "assistant"):
+        return "claude"
+    if event_type in ("session_meta", "turn_context", "response_item", "event_msg"):
+        return "codex"
+    if obj.get("role") in ("user", "assistant") and "type" not in obj:
+        return "cursor"
+    return None
+
+
+def iter_events(
+    lines: Iterable[str],
+    diagnostics: TranscriptDiagnostics,
+    platform: Platform | None = None,
+) -> Iterator[tuple[Platform, JsonObject]]:
+    """Yield JSONL events for a known platform or detect it from the first recognizable event."""
+    for event in iter_json_objects(lines, diagnostics):
+        if platform is None:
+            platform = detect_platform(event)
+            if platform is None:
+                continue
+        yield platform, event
+
+
+def shell_command(value: object) -> str:
+    """Keep shell strings and preserve argument boundaries in command arrays."""
+    if isinstance(value, list):
+        return shlex.join([part for part in value if isinstance(part, str)])
+    return as_str(value)
+
+
+def codex_command(payload: JsonObject) -> str:
+    try:
+        arguments = decode_json_object(as_str(payload.get("arguments")) or "{}")
+    except TranscriptShapeError:
+        arguments = {}
+    command = arguments.get("command", arguments.get("cmd", as_object(payload.get("action")).get("command")))
+    parts = [as_str(part) for part in as_list(command)[:3]]
+    if len(parts) >= 3 and os.path.basename(parts[0]) in ("bash", "sh", "zsh") and parts[1] in ("-c", "-lc"):
+        return parts[2]
+    return shell_command(command)
+
+
+def text_blocks(content: object, *, strict: bool = True) -> list[str]:
+    """Read text blocks while excluding tool results and other non-text blocks."""
+    if isinstance(content, str):
+        return [content]
+    blocks = object_list_value(content, "content") if strict else list(map(as_object, as_list(content)))
+    return [
+        string_field(block, "text") if strict else as_str(block.get("text"))
+        for block in blocks
+        if block.get("type") in ("text", "input_text") or (not strict and "type" not in block and "text" in block)
+    ]
+
+
+def message_payload(event: JsonObject, platform: Platform, *, strict: bool = True) -> JsonObject:
+    key = "payload" if platform == "codex" else "message"
+    return object_field(event, key) if strict else as_object(event.get(key))
+
+
+def user_text(event: JsonObject, platform: Platform, *, strict: bool = True) -> list[str]:
+    """Read the user text in a Claude Code, Codex, or Cursor event."""
+    if platform == "codex":
+        kind = event.get("type")
+        if kind not in ("event_msg", "response_item"):
+            return []
+        payload = message_payload(event, platform, strict=strict)
+        if kind == "event_msg":
+            if payload.get("type") == "user_message":
+                return [string_field(payload, "message") if strict else as_str(payload.get("message"))]
+            return []
+        if payload.get("type") == "message" and payload.get("role") == "user":
+            return text_blocks(payload.get("content", []), strict=strict)
+        return []
+
+    role = event.get("type" if platform == "claude" else "role")
+    if role != "user":
+        return []
+    return text_blocks(
+        message_payload(event, platform, strict=strict).get("content", ""),
+        strict=strict,
+    )
+
+
+class ToolCall(NamedTuple):
+    name: str
+    input: object
+    call_id: str
+
+
+def tool_calls(event: JsonObject, platform: Platform, *, strict: bool = True) -> list[ToolCall]:
+    """Identify calls and keep raw inputs for consumer-specific interpretation."""
+    if platform == "codex":
+        if event.get("type") != "response_item":
+            return []
+        payload = message_payload(event, platform, strict=strict)
+        kind = payload.get("type")
+        if kind not in ("function_call", "custom_tool_call", "local_shell_call"):
+            return []
+        name = string_field(payload, "name", str(kind)) if strict else as_str(payload.get("name")) or "local_shell"
+        return [
+            ToolCall(
+                name,
+                payload.get("arguments", payload.get("input", {})),
+                as_str(payload.get("call_id")),
+            )
+        ]
+
+    if event.get("type" if platform == "claude" else "role") != "assistant":
+        return []
+    message = message_payload(event, platform, strict=strict)
+    blocks: Iterable[JsonObject] = (
+        object_list_field(message, "content") if strict else map(as_object, as_list(message.get("content")))
+    )
+    return [
+        ToolCall(
+            string_field(block, "name", "unknown") if strict else as_str(block.get("name")),
+            block.get("input", {}),
+            as_str(block.get("id")),
+        )
+        for block in blocks
+        if block.get("type") == "tool_use"
+    ]
+
+
+def discover(
+    prefixes: Sequence[str],
+    cutoff: float,
+    *,
+    platform: DiscoveryPlatform | None = None,
+    claude_root: Path | None = None,
+    codex_root: Path | None = None,
+) -> list[tuple[float, DiscoveryPlatform, Path]]:
+    """List recent Claude Code and Codex transcripts, newest first."""
+    home = Path.home()
+    if claude_root is None:
+        claude_root = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude") / "projects"
+    codex_roots = (
+        (codex_root,)
+        if codex_root is not None
+        else (
+            Path(os.environ.get("CODEX_HOME") or home / ".codex") / "sessions",
+            home / ".agents" / "sessions",
+        )
+    )
+
+    candidates: list[tuple[float, DiscoveryPlatform, Path]] = []
+    if platform in (None, "claude") and claude_root.is_dir():
+        encoded = tuple(re.sub(r"[^A-Za-z0-9]", "-", prefix) for prefix in prefixes)
+        for project in claude_root.glob("*"):
+            if project.is_dir() and (not encoded or project.name.startswith(encoded)):
+                candidates.extend(_recent(project.glob("*.jsonl"), "claude", cutoff))
+    if platform in (None, "codex"):
+        seen = set()
+        for root in codex_roots:
+            if not root.is_dir():
+                continue
+            resolved = root.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            candidates.extend(_recent(root.rglob("*.jsonl"), "codex", cutoff))
+    return sorted(candidates, key=lambda candidate: candidate[0], reverse=True)
+
+
+def _recent(
+    paths: Iterable[Path], platform: DiscoveryPlatform, cutoff: float
+) -> Iterator[tuple[float, DiscoveryPlatform, Path]]:
+    for path in paths:
+        try:
+            info = path.stat()
+            if stat.S_ISREG(info.st_mode) and info.st_mtime >= cutoff:
+                yield info.st_mtime, platform, path
+        except OSError:
+            continue
+
+
+def main() -> None:
+    """Provide the Claude Code and Codex discovery backend for discover-sessions.sh."""
+    platform, days, *raw_prefixes = sys.argv[1:]
+    if platform not in ("claude", "codex"):
+        raise SystemExit(f"Unknown platform: {platform}")
+    prefixes = []
+    for raw in raw_prefixes:
+        prefix = raw.rstrip("/") or "/"
+        prefixes.append(prefix)
+        if Path(prefix).is_dir():
+            prefixes.append(str(Path(prefix).resolve()))
+    for _, _, path in discover(
+        prefixes,
+        time.time() - int(days) * 86400,
+        platform=cast(DiscoveryPlatform, platform),
+    ):
+        print(path)
+
+
+if __name__ == "__main__":
+    main()

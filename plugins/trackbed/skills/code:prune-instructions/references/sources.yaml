@@ -1,0 +1,29 @@
+sources:
+  - id: claude-code-hook-settings
+    url: https://code.claude.com/docs/en/hooks
+    title: "Claude Code Docs - Hooks reference"
+    rationale: "Documents the session settings override that disables project hooks while preserving instruction and skill discovery."
+    usage: inspiration
+    last_reviewed_at: 2026-12-06
+    baseline_hash: ""
+  - id: claude-code-cli-budget
+    url: https://code.claude.com/docs/en/cli-reference
+    title: "Claude Code Docs - CLI reference"
+    rationale: "Documents the estimated per-call budget cutoff and possible overshoot."
+    usage: inspiration
+    last_reviewed_at: 2026-12-06
+    baseline_hash: ""
+  - id: claude-code-project-memory
+    url: https://code.claude.com/docs/en/memory
+    title: "Claude Code Docs - Project memory"
+    rationale: "Documents local instructions, scoped rules, and root instruction precedence."
+    usage: inspiration
+    last_reviewed_at: 2026-12-06
+    baseline_hash: ""
+  - id: claude-code-skill-names
+    url: https://code.claude.com/docs/en/skills
+    title: "Claude Code Docs - Extend Claude with skills"
+    rationale: "Documents declared names and their directory-name fallback."
+    usage: inspiration
+    last_reviewed_at: 2026-12-06
+    baseline_hash: ""

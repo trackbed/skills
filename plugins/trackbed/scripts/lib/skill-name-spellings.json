@@ -1,0 +1,11 @@
+{
+  "description": "Every prefix a host or user puts before a skill name; the first matching row wins. `names` says how the rest maps to `trackbed:<name>`: `typed` keeps it, `shipped` keeps a name with a colon and matches a hyphenated id to a shipped skill folder, and `none` is not a skill. The kramme rows are names from before 1.0.0. scripts/skill-usage.js and hooks/lib/hook_runtime/skill_usage_stats.py both apply these rows; tests/fixtures/skill-name-cases.json checks that they agree.",
+  "prefixes": [
+    { "prefix": "trackbed:", "names": "shipped" },
+    { "prefix": "kramme-cc-workflow:kramme:", "names": "typed" },
+    { "prefix": "kramme-cc-workflow:kramme-", "names": "shipped" },
+    { "prefix": "kramme-cc-workflow:", "names": "none" },
+    { "prefix": "kramme:", "names": "typed" },
+    { "prefix": "kramme-", "names": "shipped" }
+  ]
+}

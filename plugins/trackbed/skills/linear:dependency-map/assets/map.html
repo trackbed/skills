@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  {{policy}}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Linear dependency map</title>
+  <style>{{style}}</style>
+</head>
+<body>
+  <header>
+    <div class="meta">
+      <svg aria-hidden="true" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M7 12h4c6 0 4-8 10-8h4M7 12h4c6 0 4 8 10 8h4"/>
+        <circle cx="4" cy="12" r="3"/><circle cx="28" cy="4" r="3"/><circle cx="28" cy="20" r="3"/>
+      </svg>
+      <strong id="team"></strong><span id="time"></span>
+    </div>
+    <div class="headline">
+      <h1>Dependency map</h1>
+      <div id="metrics"></div>
+    </div>
+  </header>
+  <noscript>Enable JavaScript to explore this offline map.</noscript>
+  <div id="gaps" hidden></div>
+  <div id="action"></div>
+  <main>
+    <aside>
+      <label for="order">Rank issues by</label>
+      <select id="order" aria-describedby="measure">
+        <option value="reach">Downstream reach</option>
+        <option value="direct">Direct dependents</option>
+        <option value="frees">Ready after</option>
+      </select>
+      <p id="measure"></p>
+      <div class="controls">
+        <input id="search" type="search" aria-label="Find by ID, title or owner" placeholder="Find an issue">
+        <select id="filter" aria-label="Filter issues">
+          <option value="all">All issues</option>
+          <option value="blockers">Blockers</option>
+          <option value="startable">Startable blockers</option>
+          <option value="agent-ready">Agent-ready</option>
+          <option value="needs-refinement">Needs refinement</option>
+          <option value="human-only">Human-only</option>
+          <option value="cycle">In a cycle</option>
+        </select>
+      </div>
+      <nav id="ranking" aria-label="Ranked issues"></nav>
+    </aside>
+    <article aria-labelledby="title">
+      <div id="detail" aria-live="polite"></div>
+      <div class="canvas">
+        <div class="legend">
+          <select id="view" aria-label="Relationship view">
+            <option value="blocking">Dependencies</option>
+            <option value="context">Other links</option>
+          </select>
+          <span id="key">Arrows point to work waiting on a blocker</span>
+          <span id="last" class="last">Last blocker for an agent-ready issue</span>
+        </div>
+        <div id="graph">
+          <svg id="edges" aria-hidden="true">
+            <defs>
+              <marker id="tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                <path d="M0 0 6 3 0 6Z" fill="var(--text-dim)"/>
+              </marker>
+              <marker id="ready" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                <path d="M0 0 6 3 0 6Z" fill="var(--accent)"/>
+              </marker>
+            </defs>
+            <g id="lines"></g>
+          </svg>
+          <div id="layers"></div>
+        </div>
+        <p id="hint"></p>
+      </div>
+      <div id="context"></div>
+    </article>
+  </main>
+  <footer>Reach counts open team issues only. A complete specification may still be waiting on prerequisites. Select any issue to trace its links.</footer>
+  <script type="application/json" id="snapshot">{{data}}</script>
+  <script>{{script}}</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+sources:
+  - id: marekkirejczyk-baby-sitting-watch
+    url: https://raw.githubusercontent.com/marekkirejczyk/skills/daf174de8ff6f9e3d71c6b2034cd0b7f05e65310/skills/baby-sitting/scripts/watch.sh
+    title: "marekkirejczyk/skills - baby-sitting watch.sh"
+    rationale: "Waiting between rounds for AI reviewers with the shared Pull Request watcher, its event vocabulary, grace period, and the one CodeRabbit review request on an unreviewed head are adapted from this script and its skill."
+    usage: inspiration
+    last_reviewed_at: 2026-12-20
+    baseline_commit: "daf174de8ff6f9e3d71c6b2034cd0b7f05e65310"
+    baseline_hash: "sha256:1d5a90e96f3d588773e1610861aa07538e364bbfea4bb5e9cfe6cbaca5e7c743"

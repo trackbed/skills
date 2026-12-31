@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "notes": [
+    "Investigations trackbed:workflow:plan-investigations can offer. scripts/investigations.py reads this table and builds every command from it.",
+    "args is appended to every command. With a path, path_args replaces full_args, and {path} becomes the validated path. An entry without path_args covers the whole repository.",
+    "full_args matters in a new workspace: code:copy-review without --all reviews only the branch diff there.",
+    "report is the file the skill writes, or null when it only replies in chat. yields says whether its results are findings to merge or decisions to list apart.",
+    "cost is an estimate from the agents each skill launches. Update it, with args and report, when that skill changes."
+  ],
+  "investigations": [
+    {
+      "id": "bug-hunt",
+      "title": "Bug hunt",
+      "brief": "bug-hunt-brief.md",
+      "path_args": "{path}",
+      "report": "INVESTIGATION_REPORT.md",
+      "yields": "findings",
+      "cost": "Medium: one agent, deep reading of one area",
+      "finds": "Behavior bugs and reliability faults in one area, each traced from trigger to wrong result"
+    },
+    {
+      "id": "refactor",
+      "title": "Refactoring candidates",
+      "skill": "code:refactor-opportunities",
+      "full_args": "full",
+      "path_args": "path {path}",
+      "report": "REFACTOR_OPPORTUNITIES_OVERVIEW.md",
+      "yields": "findings",
+      "cost": "High: five scan agents",
+      "finds": "Duplication, dead code, coupling, and implicit state machines"
+    },
+    {
+      "id": "weaknesses",
+      "title": "Ranked weaknesses",
+      "skill": "code:refactor-opportunities",
+      "args": "--ranked",
+      "full_args": "full",
+      "path_args": "path {path}",
+      "report": "CODEBASE_WEAKNESS_REPORT.md",
+      "yields": "findings",
+      "cost": "Very high: up to nine research agents and a challenge agent",
+      "finds": "The biggest maintainability, readability, and correctness weaknesses, ranked",
+      "note": "By far the most expensive entry; one run can use a large share of a usage limit."
+    },
+    {
+      "id": "tests",
+      "title": "Test suite quality",
+      "skill": "test:audit",
+      "full_args": "full",
+      "path_args": "path {path}",
+      "report": null,
+      "yields": "findings",
+      "cost": "Medium: one agent, reads the tests and what they cover",
+      "finds": "Low-value, brittle, obsolete, or duplicated tests"
+    },
+    {
+      "id": "security",
+      "title": "Security posture",
+      "skill": "code:audit-security",
+      "report": null,
+      "yields": "findings",
+      "cost": "Medium: one agent, whole repository",
+      "finds": "Attack surfaces, trust boundaries, and evidenced security risks"
+    },
+    {
+      "id": "dependencies",
+      "title": "Dependencies",
+      "skill": "deps:audit",
+      "args": "--auto",
+      "report": "DEPENDENCY_AUDIT.md",
+      "yields": "findings",
+      "cost": "Low: one agent, mostly package-manager output",
+      "finds": "Vulnerable, outdated, and stale packages",
+      "note": "Contacts the package registries."
+    },
+    {
+      "id": "agent-readiness",
+      "title": "Agent readiness",
+      "skill": "code:agent-readiness",
+      "args": "--auto",
+      "report": "AGENT_NATIVE_AUDIT.md",
+      "yields": "findings",
+      "cost": "Medium: three scan agents",
+      "finds": "What makes the codebase hard for coding agents to work in"
+    },
+    {
+      "id": "agent-config",
+      "title": "Agent configuration",
+      "skill": "code:audit-agent-config",
+      "path_args": "{path}",
+      "report": null,
+      "yields": "findings",
+      "cost": "Low: one agent, configuration files only",
+      "finds": "Redundant, outdated, or conflicting agent instructions, skills, and hooks"
+    },
+    {
+      "id": "ui-copy",
+      "title": "UI text",
+      "skill": "code:copy-review",
+      "full_args": "--all",
+      "path_args": "{path}",
+      "report": "COPY_REVIEW_OVERVIEW.md",
+      "yields": "findings",
+      "cost": "Medium: reviewers over every UI file",
+      "finds": "Redundant or duplicated UI text"
+    },
+    {
+      "id": "outside-view",
+      "title": "Outside view",
+      "skill": "code:outside-view",
+      "report": "OUTSIDE_VIEW_REPORT.md",
+      "yields": "findings",
+      "cost": "High: four independent raters",
+      "finds": "Quality problems a structured audit does not look for"
+    },
+    {
+      "id": "fix-lessons",
+      "title": "Lessons from recent fixes",
+      "skill": "code:learn-from-fixes",
+      "args": "--since {fix_window}",
+      "path_args": "--path {path}",
+      "report": null,
+      "yields": "decisions",
+      "cost": "Medium: one agent, reads up to 40 merged changes",
+      "finds": "Design decisions that would have prevented recent bugs"
+    },
+    {
+      "id": "rebuild",
+      "title": "Keep, refactor, or rebuild",
+      "skill": "code:rebuild-assessment",
+      "path_args": "{path}",
+      "report": "REBUILD_ASSESSMENT.md",
+      "yields": "decisions",
+      "cost": "High: web research on every major decision",
+      "finds": "Whether the product would be built the same way today",
+      "note": "Searches the public web in generic terms."
+    }
+  ]
+}

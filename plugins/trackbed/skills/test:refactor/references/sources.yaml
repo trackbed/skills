@@ -1,0 +1,33 @@
+sources:
+  - id: marekkirejczyk-refactor-tests
+    url: https://github.com/marekkirejczyk/skills/tree/daf174de8ff6f9e3d71c6b2034cd0b7f05e65310/skills/refactor-tests
+    title: "marekkirejczyk/skills - refactor-tests"
+    rationale: "SKILL.md's workflow follows this skill's ideas in local words: push each test down to the fastest level that proves it with a written verdict, prove every move or removal by breaking the behavior, pin bugs before skipping the correct test, finish only when tests pass shuffled and alone, and price, measure, and budget test speed. The upstream skill is TypeScript, Vitest, and pnpm specific; runner detection, runners.md, the JUnit timing source, the missing-harness rule, the audit hand-off, and the no-commit boundary are local."
+    usage: inspiration
+    last_reviewed_at: 2026-12-20
+    baseline_commit: "daf174de8ff6f9e3d71c6b2034cd0b7f05e65310"
+    baseline_hash: ""
+  - id: marekkirejczyk-refactor-tests-references
+    url: https://github.com/marekkirejczyk/skills/tree/daf174de8ff6f9e3d71c6b2034cd0b7f05e65310/skills/refactor-tests
+    title: "marekkirejczyk/skills - refactor-tests test-type files and SKILL.md sections"
+    rationale: "references/pure-functions.md, services.md, route-handlers.md, round-trips.md, and browser.md adapt the upstream type files of the same names, and push-down.md, refactoring.md, and speed.md adapt the Push down, Assertions, Refactoring, and Speed sections of the upstream SKILL.md. They keep the upstream rules, cases, budgets, and examples, reworded for any test runner; each file's header records the source, and the complete notice ships beside them."
+    usage: copied
+    license: "MIT"
+    notice: references/marekkirejczyk-skills-LICENSE
+    upstream_path: skills/refactor-tests
+    upstream_commit: daf174de8ff6f9e3d71c6b2034cd0b7f05e65310
+    last_reviewed_at: 2026-12-20
+    baseline_commit: "daf174de8ff6f9e3d71c6b2034cd0b7f05e65310"
+    baseline_hash: ""
+  - id: marekkirejczyk-refactor-tests-scripts
+    url: https://github.com/marekkirejczyk/skills/tree/daf174de8ff6f9e3d71c6b2034cd0b7f05e65310/skills/refactor-tests/scripts
+    title: "marekkirejczyk/skills - refactor-tests speed scripts"
+    rationale: "scripts/vitest-speed-reporter.mjs and scripts/playwright-speed-reporter.mjs adapt speed-reporter.mjs and playwright-speed-reporter.mjs. scripts/speed-table.py ports speed-table.mjs to Python and adds JUnit XML input, --files, and --slowest. Each script's header records the upstream path, commit, and MIT license."
+    usage: copied
+    license: "MIT"
+    notice: references/marekkirejczyk-skills-LICENSE
+    upstream_path: skills/refactor-tests/scripts
+    upstream_commit: daf174de8ff6f9e3d71c6b2034cd0b7f05e65310
+    last_reviewed_at: 2026-12-20
+    baseline_commit: "daf174de8ff6f9e3d71c6b2034cd0b7f05e65310"
+    baseline_hash: ""
