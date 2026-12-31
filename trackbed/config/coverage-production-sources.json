@@ -263,6 +263,9 @@
     "trackbed/scripts/resolve-branch-roles.sh": [
       "trackbed/tests/commit-conventions-guidance.bats"
     ],
+    "trackbed/scripts/risk-signals.py": [
+      "trackbed/tests/node/converter-integration.test.js"
+    ],
     "trackbed/scripts/schemas/skill-contracts.json": [
       "trackbed/tests/lint-skill-contracts-mechanical.bats",
       "trackbed/tests/lint-skill-contracts-readme.bats",
@@ -308,6 +311,9 @@
     "trackbed/shared/visual/references/css-patterns.md": [
       "trackbed/tests/python/test_shared_visual_accessibility.py"
     ],
+    "trackbed/shared/visual/references/visual-report.md": [
+      "trackbed/tests/node/converter-integration.test.js"
+    ],
     "trackbed/skills/discovery:interview/assets/interview-ui.js": [
       "trackbed/tests/interview-ui-guidance.bats"
     ],
@@ -320,6 +326,9 @@
     ],
     "trackbed/skills/pr:github-review/scripts/check-submit-confirmation.py": [
       "trackbed/tests/github-review-submit-guidance.bats"
+    ],
+    "trackbed/skills/pr:triage-risk/SKILL.md": [
+      "trackbed/tests/node/converter-integration.test.js"
     ],
     "trackbed/skills/pr:walkthrough/assets/walkthrough-runtime.js": [
       "trackbed/tests/pr-walkthrough.bats"
@@ -349,6 +358,9 @@
     ],
     "trackbed/tests/test_helper/mocks/skillspector": [
       "trackbed/tests/skillspector-runner.bats"
+    ],
+    "trackbed/tests/test_helper/risk_signal_imports.py": [
+      "trackbed/tests/node/converter-integration.test.js"
     ],
     "trackbed/tests/test_helper/traced_unittest.py": [
       "trackbed/tests/makefile.bats"

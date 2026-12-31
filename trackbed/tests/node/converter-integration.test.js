@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
-const { stat } = require("node:fs/promises");
+const { access, constants, lstat, stat } = require("node:fs/promises");
 const path = require("path");
 const test = require("node:test");
 
@@ -160,6 +160,116 @@ async function runtimeDirectoryFiles(root) {
   return (await listRelativeFiles(root)).filter(
     (file) => !file.split("/").includes("__pycache__"),
   );
+}
+
+/** @param {string} sourceRoot @param {string} builtRoot */
+function missingRiskImports(sourceRoot, builtRoot) {
+  const result = spawnSync(
+    "python3",
+    [
+      "-I",
+      path.resolve(__dirname, "../test_helper/risk_signal_imports.py"),
+      sourceRoot,
+      builtRoot,
+    ],
+    { encoding: "utf8" },
+  );
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.split(/\r?\n/).filter(Boolean);
+}
+
+test("risk signal imports distinguish required local files from optional or ambiguous names", async () => {
+  await withTempDir(async (root) => {
+    const source = path.join(root, "plugin source");
+    const built = path.join(root, "built plugin");
+    const script = "scripts/risk-signals.py";
+    const body = [
+      "import json, new_rules as rules",
+      "from changelog import CommitParser",
+      "import missing_lib",
+      "from shipped import Policy",
+      "import ambiguous",
+      "# import optional",
+      "if enabled:",
+      "    import optional",
+      "raise RuntimeError('never execute the script')",
+    ].join("\n");
+    for (const dir of [source, built]) {
+      await writeFile(path.join(dir, script), body);
+      await writeFile(path.join(dir, "scripts/lib/shipped.py"), "");
+    }
+    for (const name of [
+      "new_rules",
+      "changelog",
+      "lib/missing_lib",
+      "optional",
+      "ambiguous",
+      "lib/ambiguous",
+    ]) {
+      await writeFile(path.join(source, "scripts", `${name}.py`), "");
+    }
+    assert.deepEqual(missingRiskImports(source, built), [
+      "scripts/changelog.py",
+      "scripts/lib/missing_lib.py",
+      "scripts/new_rules.py",
+    ]);
+  });
+});
+
+for (const hooks of [true, false]) {
+  test(`Codex skill dependencies resolve ${hooks ? "with" : "without"} hook controls`, async () => {
+    await withTempDir(async (root) => {
+      const plugin = await loadClaudePlugin(path.resolve(__dirname, "../.."));
+      const bundle = convertClaudeToCodex({
+        ...plugin,
+        skills: plugin.skills.filter(
+          (skill) => hooks || skill.name !== "hooks:toggle",
+        ),
+      });
+      const { pluginRoot } = await buildCodexMarketplace(
+        path.join(root, "scratch marketplace"),
+        bundle,
+      );
+      assert.equal(
+        await pathExists(path.join(pluginRoot, "hooks/hooks.json")),
+        hooks,
+      );
+
+      const cache = `\${CODEX_HOME:-$HOME/.codex}/plugins/cache/trackbed/trackbed/${plugin.manifest.version}`;
+      for (const [consumer, target] of [
+        ["skills/pr:triage-risk/SKILL.md", "scripts/risk-signals.py"],
+        [
+          "shared/visual/references/visual-report.md",
+          "scripts/visual-report.py",
+        ],
+        [
+          "skills/verify:run/SKILL.md",
+          "skills/verify:run/scripts/discovery-cache.sh",
+        ],
+      ]) {
+        const markdown = await readText(path.join(pluginRoot, consumer));
+        assert.ok(
+          markdown.includes(`"${cache}/${target}"`),
+          `${consumer} must reference ${cache}/${target}`,
+        );
+        const targetPath = path.join(pluginRoot, target);
+        const file = await lstat(targetPath);
+        assert.ok(
+          file.isFile(),
+          `${consumer} needs a regular file at ${target}`,
+        );
+        if (target.endsWith(".sh")) {
+          await access(targetPath, constants.X_OK);
+        }
+      }
+      assert.deepEqual(
+        missingRiskImports(plugin.root, pluginRoot),
+        [],
+        "pr:triage-risk → scripts/risk-signals.py is missing packaged imports",
+      );
+    });
+  });
 }
 
 test("canonical plugin build preserves runtime path dependency closure", async () => {
