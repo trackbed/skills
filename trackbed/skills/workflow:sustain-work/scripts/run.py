@@ -55,7 +55,22 @@ def text(value: str, name: str, limit: int = 1000) -> str:
 
 
 def sessions() -> list[str]:
-    return [os.environ[name] for name in library.SESSION_VARIABLES if os.environ.get(name)]
+    """Return the ID of the session that runs this script, or nothing when its host sets none.
+
+    A host started from the other one's shell inherits that session's variable too. Only the converted Codex plugin
+    has a Codex manifest, so this copy's own files tell which of the two IDs is current.
+    """
+    codex = (PLUGIN / ".codex-plugin" / "plugin.json").is_file()
+    session = os.environ.get(library.CODEX_SESSION if codex else library.CLAUDE_SESSION)
+    return [session] if session else []
+
+
+def refuse_second_run(directory: str, chosen: str | None = None) -> None:
+    """Refuse when this session owns an active run other than the chosen one."""
+    mine = set(sessions())
+    for path, state in library.list_runs(directory):
+        if path != chosen and state["status"] == "active" and mine & set(state["sessions"]):
+            raise RunError(f"this session already owns the active run {os.path.basename(path)}")
 
 
 def project_root() -> Path:
@@ -173,17 +188,16 @@ def start(args: argparse.Namespace, now: float) -> tuple[str, library.State]:
         raise RunError("--name takes lowercase letters, digits, and hyphens")
     task = text(args.task, "--task", 4000)
     limits = text(args.limits, "--limits") if args.limits else "none stated"
-    mine = sessions()
     context = project_root() / ".context"
     directory = context / "sustained-runs"
-    if context.is_symlink() or directory.is_symlink():
-        raise RunError(f"{directory} must not be a symbolic link")
+    ignore = directory / ".gitignore"
+    for target in (context, directory, ignore):
+        if target.is_symlink():
+            raise RunError(f"{target} must not be a symbolic link")
     directory.mkdir(parents=True, exist_ok=True)
-    for other, owned in library.list_runs(str(directory)):
-        if owned["status"] == "active" and set(mine) & set(owned["sessions"]):
-            raise RunError(f"this session already owns the active run {os.path.basename(other)}")
+    refuse_second_run(str(directory))
     # The ledger can hold private task details, so Git must ignore it in every repository.
-    (directory / ".gitignore").write_text("*\n", encoding="utf-8")
+    ignore.write_text("*\n", encoding="utf-8")
     path = directory / f"{time.strftime('%Y%m%d-%H%M%S', time.localtime(now))}-{slug}"
     path.mkdir(mode=0o700)
     state: library.State = {
@@ -192,7 +206,7 @@ def start(args: argparse.Namespace, now: float) -> tuple[str, library.State]:
         "outcome": None,
         "task": task,
         "limits": limits,
-        "sessions": mine,
+        "sessions": sessions(),
         "started_at": now,
         "updated_at": now,
         "finished_at": None,
@@ -208,6 +222,7 @@ def start(args: argparse.Namespace, now: float) -> tuple[str, library.State]:
 
 
 def resume(path: str, state: library.State, now: float) -> None:
+    refuse_second_run(os.path.dirname(path), path)
     wait = library.open_wait(state)
     hook = library.read_counters(path)
     since = library.last_activity(state, hook)

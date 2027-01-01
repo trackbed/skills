@@ -26,7 +26,7 @@ Agents asked for hours of work tend to stop at the first plausible deliverable. 
 
 - **`<duration> <assignment>`:** start at Step 1. Without a duration, ask for one. When the path to an assignment is given, read the file.
 - **`--resume [run]`:** run `RUN resume` (`RUN --run <run> resume` for a named run), reread `NOTES.md` in the run's directory and the open items, then continue at Step 2. The helper takes the gap out of the worked time. If it still shows an open `automated` wait, check the job, and close the wait with `RUN wait-end` once the job is done. For a finished run, report its outcome and stop.
-- **`--status [run]`:** run `RUN status`, summarize it, and stop.
+- **`--status [run]`:** run `RUN status` (`RUN --run <run> status` for a named run), summarize it, and stop.
 
 ## 1. Start the clock
 

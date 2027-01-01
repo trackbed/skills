@@ -23,9 +23,9 @@ MAX_STATE_BYTES = 4 * 1024 * 1024
 FINISH_TOLERANCE = 0.05
 # Longer silence after the end of a turn is time the session was not running.
 RESUME_GAP = 10 * 60
-# Session variables each host sets for the commands it runs. A host started from
-# the other one's shell inherits both, so a run records every value it sees.
-SESSION_VARIABLES = ("CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID")
+# The session variable each host sets for the commands it runs.
+CLAUDE_SESSION = "CLAUDE_CODE_SESSION_ID"
+CODEX_SESSION = "CODEX_THREAD_ID"
 
 
 class Item(TypedDict):

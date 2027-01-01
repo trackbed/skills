@@ -266,6 +266,27 @@ class LedgerTest(SustainedRunCase):
         (self.root / ".context").symlink_to(self.root / "elsewhere")
         self.refuse("symbolic link", "start", "--budget", "1h", "--name", "x", "--task", "t")
 
+    def test_a_linked_ignore_file_is_refused_and_its_target_kept(self) -> None:
+        outside = self.root / "notes.txt"
+        outside.write_text("keep", encoding="utf-8")
+        runs = self.root / ".context" / "sustained-runs"
+        runs.mkdir(parents=True)
+        (runs / ".gitignore").symlink_to(outside)
+        self.refuse("symbolic link", "start", "--budget", "1h", "--name", "x", "--task", "t")
+        self.assertEqual(outside.read_text(encoding="utf-8"), "keep")
+
+    def test_a_session_cannot_resume_a_second_active_run(self) -> None:
+        first = self.begin()["run"]
+        self.now += 60
+        with mock.patch.dict(os.environ, CLAUDE_CODE_SESSION_ID="second"):
+            second = self.begin()["run"]
+        self.refuse(f"already owns the active run {first}", "--run", second, "resume")
+        self.assertEqual(self.stop("second")["decision"], "block")
+        self.assertEqual(self.run_helper("resume")["run"], first)
+        self.assertEqual(self.run_helper("--run", second, "status")["run"], second)
+        self.run_helper("finish", "--early", "user", "--summary", "Stopped")
+        self.assertEqual(self.run_helper("--run", second, "resume")["run"], second)
+
 
 class StopHookTest(SustainedRunCase):
     def test_blocks_only_the_owning_session_of_an_active_run(self) -> None:
@@ -280,6 +301,23 @@ class StopHookTest(SustainedRunCase):
         self.assertIn("11h 34m of 12h 00m remain", response["reason"])
         self.run_helper("finish", "--early", "user", "--summary", "The user asked to stop")
         self.assertEqual(self.stop(), {})
+
+    def test_an_inherited_session_of_the_other_host_owns_nothing(self) -> None:
+        os.environ["CODEX_THREAD_ID"] = "thread"
+        self.begin()
+        self.assertEqual(self.stop("thread"), {})
+        self.assertEqual(self.stop("owner")["decision"], "block")
+        plugin = self.root / "codex-copy"
+        (plugin / ".codex-plugin").mkdir(parents=True)
+        (plugin / ".codex-plugin" / "plugin.json").write_text("{}", encoding="utf-8")
+        self.now += 60
+        with mock.patch.object(helper, "PLUGIN", plugin):
+            self.begin()
+            self.assertEqual(self.stop("thread")["decision"], "block")
+            self.run_helper("finish", "--early", "user", "--summary", "Stopped")
+            self.assertEqual(self.stop("thread"), {})
+            del os.environ["CODEX_THREAD_ID"]
+            self.assertEqual(helper.sessions(), [])
 
     def test_finds_the_run_when_the_shell_left_the_project(self) -> None:
         self.begin()
