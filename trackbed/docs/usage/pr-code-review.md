@@ -65,12 +65,12 @@ A lighter review says so in its first line and names each reviewer it skipped. F
 
 ## What you get
 
-The final counts distinguish new reviewer launches from verified reused results. If a required reviewer cannot run and has no valid result to reuse, the review is incomplete, even for a tiny change.
+Read `COMPLETE` alongside the [coverage line](../review.md#completion-evidence). It shows the level, aspects, security coverage, new launches, verified reuse, recorded results and completed stages. This evidence is self-attested. If a required reviewer cannot run and has no valid result to reuse, the review is incomplete, even for a tiny change.
 
 - `REVIEW_OVERVIEW.md` in the repository root, or in Git-ignored `.context/` in a Conductor workspace: Critical issues, Important issues, and Suggestions, each finding with an ID, a location, a confidence score, and its evidence, followed by a recommended action. With `--inline` the same content arrives as a reply and no file is written.
-- A closing line with the number of review agents that ran.
+- Closing counts for this invocation. Zero new launches can mean that every required result was verified and reused.
 - With `--loop`, the fixes in your working tree.
 
-An interrupted review can resume from its SQLite ledger when the scope and arguments still match. If the existing run was started by an older plugin version, start a fresh full review.
+An interrupted review can resume from its SQLite ledger within 24 hours if the scope and inputs still match and no job failed. If the existing run was started by an older plugin version, start a fresh full review.
 
 Next, fix the findings with `/trackbed:pr:resolve-review`. The [review guide](../review.md#code-review) explains how findings are ordered and how to steer a review with your repository's own standards.

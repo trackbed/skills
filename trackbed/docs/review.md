@@ -79,7 +79,9 @@ A review counts as finished only when every reviewer it planned has reported. To
 - Review convergence and the closeout loop recheck the seal before accepting the review.
 - The helper requires Node.js 20+, Git, and Python 3 with the standard `sqlite3` module. On Windows, run it under WSL.
 - The plan, job state, and saved outputs live in one SQLite database outside the worktree. Keep it until consumers finish.
-- To continue after upgrading from a version 1 ledger, start a fresh full review. The helper leaves the old evidence directory intact.
+- Each return must match its active invocation ID. A resume checks the new inputs and verifies saved results before requeueing interrupted jobs. Start a fresh review for ledgers older than version 4. The helper leaves the old evidence directory intact.
+- Read the coverage line alongside `COMPLETE`. It gives the level, aspects, security scope and separate counts for launches and reuse. Zero launches can be valid when every result was verified and reused.
+- Each finding kept by the filter links to a final finding or gives a reason for its later disposition. Merged findings can share one final ID.
 - This evidence is self-attested and does not independently prove host execution.
 
 The [development guide](development.md#review-completion-checks) lists the regression checks and live evaluation cases for this evidence.

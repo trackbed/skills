@@ -17,6 +17,7 @@ Stack: {stack summary, per the stacked Pull Request reference; omit this line wh
 - X findings filtered (pre-existing or out-of-scope)
 - X findings filtered (previously addressed in previous-review source)
 - X findings carried forward from a previous review
+- Filter disposition: {each kept filter ID} -> {final Finding ID or disposition with reason per references/finding-filter.md, omit when none}
 
 ## Previous Review Context
 
@@ -44,7 +45,9 @@ Review run: {run ID}
 
 Execution evidence: self-attested; validated locally
 
-{For a completed requirements-reviewer job, insert the exact Conductor Cloud coverage line from references/execution-contract.md. Otherwise omit this line.}
+{Review coverage line}
+
+{Copy the remaining receipt.lines entries for a completed requirements-reviewer job and any resumed review. Omit absent entries. For INCOMPLETE, report the limitation instead of claiming validation.}
 
 - Normalized aspects: {aspects}
 - Review level: {light | balanced | full}, with the helper's reason

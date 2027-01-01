@@ -239,7 +239,7 @@ Track the count of promoted findings for the report.
 
 After emphasis adjustments, run an **action-class normalization pass**. Apply the `Action classes`, `Severity and action-class compatibility`, and `Manual blocker tests` sections of `references/review-discipline.md`; the reference owns the final field requirements, tiebreaker, and manual-heavy re-test.
 
-Assign stable `Finding ID` values to every active finding after dedupe, filtering, and emphasis are complete:
+Assign stable `Finding ID` values after dedupe, filtering and emphasis. Map kept IDs per `references/finding-filter.md`.
 
 - Use `CR-001`, `CR-002`, etc. in final report order, starting with Critical, then Important, then Suggestions.
 - Preserve an existing ID if a finding is carried forward from the previous-review source and still describes the same root cause.
@@ -309,9 +309,9 @@ When `LOOP_MODE=true`, after the standard workflow or Team Mode produces its rev
 
 ## Final counts
 
-After optional visual and loop work, including on incomplete runs, report actual launches across this invocation. Zero new launches can mean success only when all required reviewer results were verified and reused and the run sealed. An unavailable required reviewer means `INCOMPLETE`, never parent substitution.
+After visual or loop work, report actual launches even on incomplete runs. Zero launches can succeed only with all results verified and reused and a successful seal. An unavailable required reviewer means `INCOMPLETE`.
 
-Always end the run with `Reviewers launched: N` — the exact number of agent launches this run made, counting every primary reviewer — followed by `Diff comments posted: N (skipped M already present)`, using zeroes when projection is disabled or unavailable; add one concise projection-limitation line when eligible findings were not projected, and the `Diff comments stale:` line when the synced contract reports stale comments. When the level left reviewers out, repeat the report's `Review level:` line after these counts and never call the result a full review. When the run resumed, follow `Reviewers launched: N` with `Agents reused: <M> (run <run-id>)`.
+Always end the run with `Reviewers launched: N`, counting this invocation's primary launches. On resume add `Agents reused: <M> (run <run-id>)` next. Then print `Diff comments posted: N (skipped M already present)` with zeroes when disabled or unavailable. Add a projection limitation for eligible findings left unposted and the `Diff comments stale:` line when the synced contract reports stale comments. For reduced coverage repeat the report's `Review level:` line and never call it a full review.
 
 ## Usage Examples
 

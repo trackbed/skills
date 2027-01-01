@@ -100,3 +100,16 @@ load 'test_helper/common'
   [ "$status" -eq 0 ]
   [[ "$output" == *'status can read exact committed output and rejects tampered output'* ]] || false
 }
+
+@test "review producers and convergence use the same invocation counts and coverage disclosure" {
+  local references="$BATS_TEST_DIRNAME/../skills/pr:code-review/references"
+  local gate
+  gate="$(review_convergence_policy)"
+  assert_required_text "$references/execution-contract.md" '--agent-id "$RETURNED_AGENT_ID"'
+  assert_required_text "$references/resume-run.md" 'resume "$REVIEW_RUN" --plan "$REVIEW_PLAN" --base "$BASE_REF"'
+  assert_required_text "$references/execution-contract.md" 'receipt.lines'
+  assert_required_text "$references/output-template.md" 'Filter disposition:'
+  assert_required_text "$gate" '--launched "$LAUNCHED"'
+  assert_required_text "$gate" '--reused "$REUSED"'
+  assert_required_text "$gate" 'Review coverage:'
+}
