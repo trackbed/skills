@@ -272,6 +272,9 @@
       "trackbed/tests/lint-skill-contracts-repository.bats",
       "trackbed/tests/node/converter-core.test.js"
     ],
+    "trackbed/scripts/visual-report.py": [
+      "trackbed/tests/node/converter-integration.test.js"
+    ],
     "trackbed/shared/visual/assets/architecture.html": [
       "trackbed/tests/python/test_shared_visual_accessibility.py"
     ],

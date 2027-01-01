@@ -188,6 +188,7 @@ test("risk signal imports distinguish required local files from optional or ambi
       "import json, new_rules as rules",
       "from changelog import CommitParser",
       "import missing_lib",
+      "from lib.packaging_probe import VALUE",
       "from shipped import Policy",
       "import ambiguous",
       "# import optional",
@@ -203,6 +204,8 @@ test("risk signal imports distinguish required local files from optional or ambi
       "new_rules",
       "changelog",
       "lib/missing_lib",
+      "lib/packaging_probe",
+      "packaging_probe",
       "optional",
       "ambiguous",
       "lib/ambiguous",
@@ -211,6 +214,7 @@ test("risk signal imports distinguish required local files from optional or ambi
     }
     assert.deepEqual(missingRiskImports(source, built), [
       "scripts/changelog.py",
+      "scripts/lib/packaging_probe.py",
       "scripts/lib/missing_lib.py",
       "scripts/new_rules.py",
     ]);

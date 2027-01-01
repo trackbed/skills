@@ -21,11 +21,14 @@ def missing_imports(source: Path, built: Path) -> list[str]:
     scripts = source / "scripts"
     missing = []
     for name in sorted(required_modules(scripts / "risk-signals.py")):
-        if "." in name:
+        package, _, module = name.partition(".")
+        if package == "lib" and module and "." not in module:
+            candidates = [scripts / "lib" / f"{module}.py"]
+        elif not module:
+            # The entry point also adds scripts/lib to the import path.
+            candidates = [folder / f"{name}.py" for folder in (scripts / "lib", scripts)]
+        else:
             continue
-        # The entry point adds scripts/lib to its own script directory.
-        # Only a unique source file establishes a packaging obligation.
-        candidates = [folder / f"{name}.py" for folder in (scripts / "lib", scripts)]
         matches = [file for file in candidates if file.is_file()]
         if len(matches) != 1:
             continue
