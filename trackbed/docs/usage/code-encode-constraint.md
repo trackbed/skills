@@ -1,6 +1,6 @@
 # code:encode-constraint
 
-Turn a recurring agent mistake or review comment into a type, lint rule, test, or check with a useful failure message. To find other instances first, use `trackbed:debug:find-sibling-bugs`.
+Turn a recurring agent mistake or review comment into a type, lint rule, test, or check with a useful failure message. To find other instances first, use `trackbed:debug:find-sibling-bugs`. For one known behavior fix and proof of earlier detection, use [debug:shift-left](debug-shift-left.md).
 
 **What this changes:** Edits files and leaves the changes uncommitted. Does not push or open a Pull Request.
 

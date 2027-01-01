@@ -1,0 +1,41 @@
+sources:
+  - id: addy-shift-left
+    url: https://x.com/addyosmani/status/2137071457217786299
+    title: "Addy Osmani on shifting agent feedback left"
+    rationale: "Choose a check for the class of mistake, distinguish policy from behavior and demonstrate the failure without the fix."
+    usage: inspiration
+    last_reviewed_at: 2026-12-31
+    fetch_mode: availability
+    baseline_hash: "sha256:7058299627365fc7a3dd7840fd3d56f29306cd30c0f2c13cb500fe79617290ff"
+  - id: poteto-shift-left
+    url: https://x.com/poteto/status/2134680206749352047
+    title: "Lauren (@poteto) on correcting agents"
+    rationale: "Use a correction in the current conversation as the starting point for earlier detection."
+    usage: inspiration
+    last_reviewed_at: 2026-12-31
+    fetch_mode: availability
+    baseline_hash: "sha256:7058299627365fc7a3dd7840fd3d56f29306cd30c0f2c13cb500fe79617290ff"
+  - id: sei-shift-left
+    url: https://www.sei.cmu.edu/blog/four-types-of-shift-left-testing/
+    title: "Donald Firesmith, CMU SEI – Four Types of Shift Left Testing"
+    rationale: "Consider executable design models and the earliest practical stage that can reliably expose a fault."
+    usage: inspiration
+    last_reviewed_at: 2026-12-31
+    fetch_mode: curl-html
+    baseline_hash: "sha256:a895d25bc1a5a8866577586f9cfc26114193203e473668826f5e3bce2bd61493"
+  - id: dora-test-automation
+    url: https://dora.dev/capabilities/test-automation/
+    title: "DORA – Test automation"
+    rationale: "Move defects found in a later test to a faster layer while preserving the original failure mechanism."
+    usage: inspiration
+    last_reviewed_at: 2026-12-31
+    fetch_mode: curl-html
+    baseline_hash: "sha256:068547c17a9d8af09c76d91b4a00e17d37974bb55f8f73e23d59aefbc3a90b5c"
+  - id: dora-continuous-integration
+    url: https://dora.dev/capabilities/continuous-integration/
+    title: "DORA – Continuous integration"
+    rationale: "Run the failing check before implementation and verify the result through routine feedback commands."
+    usage: inspiration
+    last_reviewed_at: 2026-12-31
+    fetch_mode: curl-html
+    baseline_hash: "sha256:46ea1b76e50d42d5632731320dcfba909ea784d602d829703e1f12c4889d09ad"

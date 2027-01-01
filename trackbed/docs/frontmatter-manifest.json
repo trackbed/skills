@@ -373,10 +373,10 @@
       }
     },
     "skills/code:encode-constraint/SKILL.md": {
-      "frontmatter_sha256": "e1976bfdc3939c70c2c8303e27fe0fa798c6c563008bbbad18f9b75819ab2c67",
+      "frontmatter_sha256": "938eead8a90476ec10e45687e57a7e69a3bfd1e6823dd1d334bedf6a356b1015",
       "frontmatter": {
         "name": "code:encode-constraint",
-        "description": "Turn one observed agent mistake, review nit, or recurring bad pattern into a constraint the repository enforces: a type or API change that makes it unrepresentable, a compiler or lint rule, or a test or check script, with a diagnostic that tells the next agent the fix. Proves the check rejects the mistake and passes on the repository. Not for finding sibling bugs, auditing agent instructions, or broad refactors.",
+        "description": "Turns an agent mistake, review nit or recurring pattern into a repository-wide type, API, compiler or lint rule, test or check script. Proves rejection, explains the fix and baselines existing violations when needed. For one known behavior fix and earlier detection, use trackbed:debug:shift-left.",
         "trackbed-summary": "Turn an observed agent mistake or review nit into a type, lint rule, or check that rejects it, proven to fail on the mistake and pass on the repository.",
         "argument-hint": "[mistake description | path:line example | review comment]",
         "disable-model-invocation": true,
@@ -534,12 +534,23 @@
       }
     },
     "skills/debug:investigate/SKILL.md": {
-      "frontmatter_sha256": "93e78fa0eb40184fb4096cc7537c91ffa87a6dd41bfa82b3b063d1fe3122b6a1",
+      "frontmatter_sha256": "7fbd03cb22e4b5b165ac4002e2b38881e6309344dc24f2c45dad70198505fef9",
       "frontmatter": {
         "name": "debug:investigate",
-        "description": "Structured bug investigation workflow: reproduce, isolate, trace root cause, and fix. Use when debugging a bug, investigating an error, or tracking down a regression.",
+        "description": "Reproduces a bug, isolates it, traces the root cause and offers a fix. Use for unexplained errors and regressions. For a known defect that needs earlier detection, use trackbed:debug:shift-left.",
         "trackbed-summary": "Investigate a bug step by step: reproduce it, isolate it, trace the root cause, and fix it.",
         "argument-hint": "[bug description, error message, or issue reference] [--auto]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
+    "skills/debug:shift-left/SKILL.md": {
+      "frontmatter_sha256": "3e74018f41fca5a147c13743498334127005b582640c158d109912af26ebb95f",
+      "frontmatter": {
+        "name": "debug:shift-left",
+        "description": "Fixes one known defect and moves detection ahead of the review, CI failure, or incident that exposed it. Use after correcting an agent or when asked to shift left and show the failure without the fix. Excludes open-ended diagnosis and repository-wide rule adoption.",
+        "trackbed-summary": "Fix one known defect and show an earlier check failing without the fix and passing with it.",
+        "argument-hint": "[correction or known defect]",
         "disable-model-invocation": true,
         "user-invocable": true
       }

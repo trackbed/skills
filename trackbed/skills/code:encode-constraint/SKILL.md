@@ -1,6 +1,6 @@
 ---
 name: code:encode-constraint
-description: "Turn one observed agent mistake, review nit, or recurring bad pattern into a constraint the repository enforces: a type or API change that makes it unrepresentable, a compiler or lint rule, or a test or check script, with a diagnostic that tells the next agent the fix. Proves the check rejects the mistake and passes on the repository. Not for finding sibling bugs, auditing agent instructions, or broad refactors."
+description: "Turns an agent mistake, review nit or recurring pattern into a repository-wide type, API, compiler or lint rule, test or check script. Proves rejection, explains the fix and baselines existing violations when needed. For one known behavior fix and earlier detection, use trackbed:debug:shift-left."
 trackbed-summary: "Turn an observed agent mistake or review nit into a type, lint rule, or check that rejects it, proven to fail on the mistake and pass on the repository."
 argument-hint: "[mistake description | path:line example | review comment]"
 disable-model-invocation: true
@@ -10,6 +10,8 @@ user-invocable: true
 # Encode Constraint
 
 ## Goal
+
+Use this workflow to roll out one rule across the repository. To repair one known behavior defect and prove it would surface earlier, use `/trackbed:debug:shift-left`.
 
 Agents extend what already exists, so the codebase is their memory: a mistake that nothing rejects comes back in the next session. Convert one observed mistake into the strongest check the repository can enforce, so the next agent, with no memory of this session, either cannot express the mistake or gets a failure that names the fix. A prose rule is the fallback, not the goal.
 

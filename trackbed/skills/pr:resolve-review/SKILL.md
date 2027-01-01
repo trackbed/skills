@@ -241,7 +241,7 @@ Either way, Step 4 applies the exact owned stash object recorded in `CHECKPOINT_
 
 ### Step 3: Implement fixes
 
-Work through each finding in priority order, applying the guidelines below.
+Work in priority order. For an accepted behavior defect with a deterministic check in scope, follow `${CLAUDE_PLUGIN_ROOT}/shared/debug/references/shift-left.md` around the fix. Record proof or gaps with the action. Keep Step 4 validation separate.
 
 Process each dependency-connected component sequentially in topological order before any of its dependents; independent findings may proceed separately after file ownership is established. After implementing a dependency, run the smallest relevant verification needed to establish its outcome; Step 4 still runs the full affected verification set. Then evaluate each dependent against the dependency's recorded earlier-run status or its verified outcome from this run:
 
@@ -347,11 +347,9 @@ Record the files each fix changes; Step 4 stages from these lists. The run's cha
 ### General principles
 
 - **Choose fixes across UX/DX/AX** — For eligible in-scope findings, consider user experience (clear, reliable task completion), developer experience (understanding, maintenance, testing, and debugging), and agent experience (context discovery, predictable execution, recovery, and verification). Prefer fixes that improve all three while preserving established behavior and contracts outside the intended change; when a finding requires an intentional behavior or contract change, make it explicit. Unchanged or inapplicable dimensions are acceptable. Explain material tradeoffs and verify relevant regressions. Apply the same reasoning to manual proposals without bypassing action-class eligibility or expanding scope.
-- **Write clear, maintainable code** — prioritize readability and simplicity; prefer straightforward solutions over clever ones.
-- **Add comments where needed** — if a fix involves non-obvious logic or trade-offs, include concise comments explaining the reasoning.
+- Prefer simple, readable code. Comment on non-obvious logic or trade-offs.
 - **Ask questions if unsure** — if any aspect of the fix or the related business logic is unclear, seek clarification before proceeding; under `--implement-only`, return `deferred` with the question as the decision needed.
-- **Follow project conventions** — ensure fixes align with the best practices outlined in the target project's AGENTS.md (when present).
-- **Stay focused** — limit changes to what's necessary for the fix; avoid unrelated refactors or improvements.
+- Follow project conventions and AGENTS.md. Avoid unrelated changes.
 
 ### For each fix
 

@@ -118,6 +118,11 @@
       "path": "trackbed/skills/debug:investigate/SKILL.md"
     },
     {
+      "name": "trackbed:debug:shift-left",
+      "invocation": "User",
+      "path": "trackbed/skills/debug:shift-left/SKILL.md"
+    },
+    {
       "name": "trackbed:debug:triage-to-issue",
       "invocation": "User",
       "path": "trackbed/skills/debug:triage-to-issue/SKILL.md"

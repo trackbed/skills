@@ -1,6 +1,6 @@
 ---
 name: debug:investigate
-description: "Structured bug investigation workflow: reproduce, isolate, trace root cause, and fix. Use when debugging a bug, investigating an error, or tracking down a regression."
+description: "Reproduces a bug, isolates it, traces the root cause and offers a fix. Use for unexplained errors and regressions. For a known defect that needs earlier detection, use trackbed:debug:shift-left."
 trackbed-summary: "Investigate a bug step by step: reproduce it, isolate it, trace the root cause, and fix it."
 argument-hint: "[bug description, error message, or issue reference] [--auto]"
 disable-model-invocation: true
@@ -13,7 +13,7 @@ Structured debugging workflow: reproduce, isolate, trace root cause, and fix. Ma
 
 Trace the root cause before proposing a fix; a fix without a traced cause usually treats a symptom.
 
-**Not for:** performance profiling, greenfield feature work, or changes whose cause is already known — go straight to the change in those cases.
+For a known cause, use `/trackbed:debug:shift-left` to fix the defect and catch it earlier. Leave performance profiling and greenfield feature work outside this investigation.
 
 Parse `$ARGUMENTS` before Step 1. If `--auto` is present, set `AUTO_MODE=true` and remove the flag from the bug description. `--auto` chooses conservative debugging defaults and continues without strategy prompts when evidence is sufficient. It does not bypass required bug input, low-confidence stops, reproduction gaps that make a fix speculative, or verification failure handling.
 
@@ -97,22 +97,22 @@ If **Report only**: skip to Step 8.
 
 ## Step 7: Implement and Verify
 
-### 7a. Apply the Fix
+### 7a. Prepare the Regression Test
+
+When Step 6 selected a regression test, use `${CLAUDE_PLUGIN_ROOT}/shared/debug/references/shift-left.md` to choose and run it before the fix. Place it near the affected module's tests. Log `[TEST] Regression test at {test_file}` with the command and result. For **Implement fix only** or a skipped test, go straight to 7b.
+
+When a test was selected and neither it nor the original steps reproduce the defect, remove only your speculative test edits, skip the fix and report the gap in Step 8.
+
+### 7b. Apply the Fix
 
 - Make the **minimal code change** that addresses the root cause.
 - Avoid unrelated refactoring — fix only the bug.
 - Log: `[FIX] Applied at {file}:{line}`
 
-### 7b. Write Regression Test (if requested)
-
-- Write a test that **fails without the fix** and **passes with it** (red-green).
-- Place near existing tests for the affected module.
-- Log: `[TEST] Regression test at {test_file}`
-
 ### 7c. Verify
 
 - Run verification: reference `/trackbed:verify:run` if available.
-- Check: regression test passes, no existing tests broken, build succeeds.
+- Rerun the same regression command when selected. Log the result and any missing proof. Check that existing tests and the build pass.
 - Re-run the reproduction behind the `[REPRODUCE]` marker: the failing test, the user's command, or the manual steps. Record whether the original failure is gone. The new regression test and the default suite may not cover the reported scenario, for example after **Implement fix only**, so passing them does not prove it. If reproduction was never confirmed, record `not rechecked` and keep the gap under `POTENTIAL CONCERNS`.
 
 ### 7d. Iterate if Needed
