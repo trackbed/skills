@@ -318,6 +318,51 @@ test("a passed finding cannot be filtered and no judgement may be missing", () =
   );
 });
 
+test("an unchanged caller can expose a regression while an old defect on a touched line passes", () => {
+  const files = changedLines(
+    [
+      "--- a/cart.js",
+      "+++ b/cart.js",
+      "@@ -1,2 +1,2 @@",
+      "-const restore = saved => saved.qty;",
+      "-const price = cents => cents | 0;",
+      "+const restore = saved => 1;",
+      "+const price = cents => (cents | 0);",
+    ].join("\n"),
+  );
+  const caller = {
+    ...finding("C01A", "cart.js:3"),
+    summary: "display(restore(saved)) shows one mug after saving three",
+    suggestion: "Add a quantity adapter just for this display",
+  };
+  const overflow = {
+    ...finding("C01C", "cart.js:2"),
+    summary: "Prices at 2^31 cents still wrap to a negative value",
+    marker: "NOTICED BUT NOT TOUCHING",
+  };
+  const sorting = sortFindings([caller, overflow], files, "/");
+  assert.deepEqual(sorting, {
+    passed: [{ ...overflow, why: "changed line" }],
+    judge: [{ ...caller, why: "unchanged line" }],
+  });
+
+  const reason = "cart.js:1 now discards saved.qty before display reads it";
+  for (const warning of [undefined, "A single-use adapter adds indirection"]) {
+    const { kept, filtered } = applyJudgements(sorting, {
+      relevance: { C01A: { verdict: "keep", reason } },
+      slop: { C01A: warning ?? "none", C01C: "none" },
+    });
+    assert.deepEqual(filtered, []);
+    assert.deepEqual(
+      kept.map(({ id, why, slop }) => [id, why, slop]),
+      [
+        ["C01C", "changed line", undefined],
+        ["C01A", reason, warning],
+      ],
+    );
+  }
+});
+
 test("a slop warning annotates a finding and never removes it", () => {
   const { kept, counts } = applyJudgements(SORTING, {
     relevance: { J: { verdict: "keep", reason: "The change calls it" } },
