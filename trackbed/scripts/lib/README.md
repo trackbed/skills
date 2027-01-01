@@ -33,6 +33,7 @@ scripts and hooks. Calling scripts own command behavior.
 | `resolve-base.sh` | Provides `resolve_base` for skills. It passes optional overrides to the base resolver, uses strict mode by default, and sets `BASE_REF`, `BASE_BRANCH`, and `MERGE_BASE` from JSON in the calling Bash shell. |
 | `review-artifacts.sh` | Loads protected report patterns, filters NUL-delimited paths for the review-response hook and review scopes, and excludes generated visual report pages from untracked path lists. |
 | `shell_segments.py` | Splits shell commands into argument lists, optionally omitting redirections, and skips heredoc bodies. |
+| `sustained_run.py` | Reads and writes the state of a sustained run and splits its elapsed time. Shared by the `workflow:sustain-work` helper and the `sustained-run` hook, so it runs on Python 3.8. |
 | `transcripts.py` | Reads agent JSONL events and identifies user text and tool calls. Discovers Claude Code and Codex sessions and re-exports `shell_segments` for installed consumers. |
 | `worktree_eligibility.py` | Checks worktree location, current branch, unfinished operations, and visible and hidden edits for the author queue and batch rebase. The CLI prints the skip reason or nothing when eligible. Inspection exceptions also produce a diagnostic on stderr and exit 2. |
 | `sources.yaml` | Records the upstream sources and revisions for the shared transcript code. |

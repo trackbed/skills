@@ -549,9 +549,9 @@ if not os.path.isfile(note):
     errors.append("auto wrongly deleted a saved solution note")
 if not c.remaining(visual_diagram, work, home):
     errors.append("auto wrongly deleted shared visual diagrams")
-media_paths = {".context/browse/", ".trackbed/copy-review/", ".trackbed/pr-evidence/"}
-if {entry["path"] for entry in kept if entry.get("keep_in_auto") is True} != media_paths:
-    errors.append("auto must preserve the reusable PR media directories")
+kept_paths = {".context/browse/", ".context/sustained-runs/", ".trackbed/copy-review/", ".trackbed/pr-evidence/"}
+if {entry["path"] for entry in kept if entry.get("keep_in_auto") is True} != kept_paths:
+    errors.append("auto must preserve the reusable PR media directories and sustained runs")
 for entry in auto:
     if c.remaining(entry, work, home):
         errors.append(f"auto disposable survived: {entry['id']} ({entry['path']})")

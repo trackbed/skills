@@ -815,6 +815,17 @@
       }
     },
     {
+      "id": "sustained-runs",
+      "path": ".context/sustained-runs/",
+      "producer": "trackbed:workflow:sustain-work",
+      "cleanup": {
+        "type": "dir",
+        "keep_in_auto": true,
+        "category": "working-dir",
+        "retention": "disposable"
+      }
+    },
+    {
       "id": "browse-screenshots",
       "path": ".context/browse/",
       "producer": "trackbed:browse",

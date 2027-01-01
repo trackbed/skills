@@ -61,6 +61,7 @@ where a hook first needs them, because two of these hooks run on every prompt.
 | `guard_pr_create.py` | During a `--ship` run's publish guard, blocks a Pull Request creation command unless the description receipt from [`scripts/pr-publish-guard.py`](../../scripts/pr-publish-guard.py) matches `HEAD`. Matches command text and resolves the worktree from the payload's `cwd` and any leading literal `cd`. |
 | `commit_selection.py` | Replays commit selections in a private index and object store with Git hooks and external filters guarded. |
 | `report_absence.py` | When a commit cannot be replayed, checks that no new or changed protected report can be part of it. Refuses to answer for a command that runs anything outside its short list. |
+| `sustained_run.py` | The `sustained-run` hook: refuses to end the turn of a session that owns an active sustained run with budget left, a limited number of times. Reads the run through [`scripts/lib/sustained_run.py`](../../scripts/lib/sustained_run.py). |
 | `tool_check.py` | The `tool-check` hook: runs the setup skill's `check-environment.sh --required --json` at most once a day and reports unusable tools. Uses the lock and state writer in `update_check.py`. |
 | `update_check.py` | The `update-check` hook: daily manifest fetch through `curl`, the installed-version notice, and the `fcntl` lock around the state read, check, and write. |
 | `skill_usage_stats.py` | The `skill-usage-stats` hook: appends one JSONL record per skill the event invokes and keeps a bounded diagnostic log when that fails. Maps names with [`skill-name-spellings.json`](../../scripts/lib/skill-name-spellings.json), which [`scripts/skill-usage.js`](../../scripts/skill-usage.js) also reads. |
@@ -148,7 +149,8 @@ hooks it runs:
 ```bash
 make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_hook_runtime.py
 make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_prompt_hooks.py
-bats trackbed/tests/auto-format.bats trackbed/tests/tool-check.bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
+make -C trackbed test-python-file PYTHON_TEST_FILE=tests/python/test_sustained_run.py
+bats trackbed/tests/auto-format.bats trackbed/tests/sustained-run.bats trackbed/tests/tool-check.bats trackbed/tests/update-check.bats trackbed/tests/skill-usage-stats.bats trackbed/tests/conductor-slash-command.bats
 ```
 
 For parser or safety-hook contract changes, run the parser
