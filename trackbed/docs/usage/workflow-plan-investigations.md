@@ -4,6 +4,8 @@ Find out which audits and bug hunts are worth running in this repository, start 
 
 **What this changes:** Planning is read-only. After you pick entries, it creates one Conductor workspace per pick and starts an investigation there; without Conductor it only prints the commands. `--collect` writes `INVESTIGATION_FINDINGS.md`. It never changes your code.
 
+To write standalone prompts for a product question, use [product:investigation-prompts](product-investigation-prompts.md).
+
 ## Before you run it
 
 - Run it inside a Git repository. The ranking uses file names and the last 90 days of history on the default branch, so unmerged work is not covered.

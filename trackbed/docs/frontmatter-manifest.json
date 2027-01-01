@@ -1095,6 +1095,17 @@
         "user-invocable": true
       }
     },
+    "skills/product:investigation-prompts/SKILL.md": {
+      "frontmatter_sha256": "86d88e3869adbb968af5892f4040098491be550d35a0a757797b73bf1c51be48",
+      "frontmatter": {
+        "name": "product:investigation-prompts",
+        "description": "Turns an open product question into a prioritized collection of independent agent prompts for parallel investigation. Use to start a set, add topics, review overlap, revise decisions or export numbered Markdown and a ZIP. Excludes running investigations, choosing repository audits and answering a research question directly.",
+        "trackbed-summary": "Write, review and export ranked product investigation prompts that agents can use independently or in parallel.",
+        "argument-hint": "[question or collection request] [--deep] [--zip]",
+        "disable-model-invocation": true,
+        "user-invocable": true
+      }
+    },
     "skills/product:prd/SKILL.md": {
       "frontmatter_sha256": "76459ba8eb3d79cb7655c5acb8bdb4dea86598ac3af9745ae75b6962ee197237",
       "frontmatter": {
@@ -1370,10 +1381,10 @@
       }
     },
     "skills/workflow:plan-investigations/SKILL.md": {
-      "frontmatter_sha256": "54f22d1eee05ad57513d3b950858e8e38ebe01c93ff3943ae4a2977d69bfa69c",
+      "frontmatter_sha256": "6818eac3539d84c51090987a356acd1a0c1f585a617a756ce87b2186d52a61de",
       "frontmatter": {
         "name": "workflow:plan-investigations",
-        "description": "Suggests which codebase-wide investigations fit this repository, ranked with the reason, rough cost, and skill for each. Starts the user's picks in their own Conductor workspaces, or prints the commands; --collect merges the finished reports into one findings list for the breakdown skills. Use for 'what should we investigate or audit here?'. Not for the next step of current work (trackbed:workflow:suggest-next), strategic questions (trackbed:discovery:strategic-inquiry), or PR review.",
+        "description": "Ranks codebase-wide investigations for this repository by fit, with reasons, costs and skills. Starts the user's picks in their own Conductor workspaces, or prints the commands; --collect merges the finished reports into one findings list for the breakdown skills. Use for 'what should we investigate or audit here?'. Excludes product prompt collections, the next step of current work (trackbed:workflow:suggest-next), strategic questions (trackbed:discovery:strategic-inquiry), or PR review.",
         "trackbed-summary": "Rank which audits and bug hunts fit your repo, start your picks in Conductor workspaces, and merge their findings with `--collect`.",
         "argument-hint": "[focus or budget] | --collect [<report-path> ...]",
         "disable-model-invocation": true,
@@ -1392,6 +1403,17 @@
         "permissions": [
           "file_read"
         ]
+      }
+    },
+    "skills/workflow:sustain-work/SKILL.md": {
+      "frontmatter_sha256": "d7497de683b40becdd9498f30f6e2716326ea8ae3f40828c5b129e45b2e38476",
+      "frontmatter": {
+        "name": "workflow:sustain-work",
+        "description": "Works on one assignment for a set time budget, from 10 minutes to 24 hours, without finishing early. Keeps a clock, backlog, and evidence ledger on disk, deepens the work in stages, and closes only when the budget is used or a checked reason to stop is recorded. Use for investigations or improvements that should run for hours. Not for tasks with a clear finish line, recurring checks, or starting other agents.",
+        "trackbed-summary": "Work on one assignment for up to 24 hours: a clock, backlog, and Stop hook keep the agent from finishing after the first draft.",
+        "argument-hint": "<duration> <assignment or path> | --resume [run] | --status [run]",
+        "disable-model-invocation": true,
+        "user-invocable": true
       }
     }
   }

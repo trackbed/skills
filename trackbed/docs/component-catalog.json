@@ -343,6 +343,11 @@
       "path": "trackbed/skills/product:describe-behavior/SKILL.md"
     },
     {
+      "name": "trackbed:product:investigation-prompts",
+      "invocation": "User",
+      "path": "trackbed/skills/product:investigation-prompts/SKILL.md"
+    },
+    {
       "name": "trackbed:product:prd",
       "invocation": "User",
       "path": "trackbed/skills/product:prd/SKILL.md"
@@ -466,6 +471,11 @@
       "name": "trackbed:workflow:suggest-next",
       "invocation": "User, Auto",
       "path": "trackbed/skills/workflow:suggest-next/SKILL.md"
+    },
+    {
+      "name": "trackbed:workflow:sustain-work",
+      "invocation": "User",
+      "path": "trackbed/skills/workflow:sustain-work/SKILL.md"
     }
   ],
   "agents": [
@@ -588,6 +598,11 @@
       "name": "skill-usage-stats",
       "event": "PreToolUse (Skill), UserPromptSubmit",
       "path": "trackbed/hooks/skill-usage-stats.sh"
+    },
+    {
+      "name": "sustained-run",
+      "event": "Stop",
+      "path": "trackbed/hooks/sustained-run.sh"
     },
     {
       "name": "tool-check",
