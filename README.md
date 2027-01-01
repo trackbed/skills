@@ -98,6 +98,7 @@ Choose a task to see examples and **what the command changes**. Commands start w
 - Does this change work for users, including those using assistive technology? [`/trackbed:pr:product-review`](trackbed/docs/usage/pr-product-review.md)
 - Which project checks pass? [`/trackbed:verify:run`](trackbed/docs/usage/verify-run.md)
 - Can I reproduce a bug? [`/trackbed:debug:investigate`](trackbed/docs/usage/debug-investigate.md)
+- How can I fix this bug and catch it earlier next time? [`/trackbed:debug:shift-left`](trackbed/docs/usage/debug-shift-left.md)
 - What breaks in the running app? [`/trackbed:qa`](trackbed/docs/usage/qa.md)
 - How do I review someone else's change? [`/trackbed:pr:github-review`](trackbed/docs/usage/pr-github-review.md)
 
@@ -564,6 +565,7 @@ Bug investigation and root cause analysis.
 | --- | --- | --- | --- |
 | `/trackbed:debug:find-sibling-bugs` | User, Auto | `[--base <branch>] [--intent <text>]` | Use a bug-fix branch as a worked example and search the codebase for other places with the same flaw. |
 | `/trackbed:debug:investigate` | User | `[bug description, error message, or issue reference] [--auto]` | Investigate a bug step by step: reproduce it, isolate it, trace the root cause, and fix it. |
+| `/trackbed:debug:shift-left` | User | `[correction or known defect]` | Fix one known defect and show an earlier check failing without the fix and passing with it. |
 | `/trackbed:debug:triage-to-issue` | User | `[bug description, error message, or Linear/SIW issue ref] [--yes \| --auto]` | (experimental) Turn a bug into an implementation-ready Linear or SIW issue with root-cause evidence and a red-green TDD fix plan. |
 
 #### Browser & QA

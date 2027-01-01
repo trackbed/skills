@@ -1,6 +1,6 @@
 # debug:investigate
 
-Reproduce a bug and trace it to its cause. To file a ticket for later instead, use `trackbed:debug:triage-to-issue`.
+Reproduce a bug and trace it to its cause. For a known cause, [debug:shift-left](debug-shift-left.md) fixes the defect and moves detection earlier. To file a ticket for later, use `trackbed:debug:triage-to-issue`.
 
 **What this changes:** Asks whether to report only or edit the working tree to fix the bug, with or without a regression test.
 
@@ -37,6 +37,7 @@ Reproduce a bug and trace it to its cause. To file a ticket for later instead, u
 
 - A summary headed `Bug Investigation Complete`: the root cause, its location, a confidence rating of High, Medium, or Low, and the investigation log with the evidence.
 - If you chose a fix: the smallest code change that addresses the cause, a regression test when you asked for one, and the result of the project's checks and of re-running the original failure. A fix that fails is adjusted up to three times, then the failures are shown to you.
+- When you request a regression test, the log shows what happened when it ran before and after the fix. If neither the original steps nor the test can reproduce the bug, the skill stops before changing production code.
 - A list of things it noticed but left alone, and a list of concerns such as a reproduction that could not be confirmed.
 
 Once the bug is fixed, `trackbed:debug:find-sibling-bugs` searches for the same flaw elsewhere.

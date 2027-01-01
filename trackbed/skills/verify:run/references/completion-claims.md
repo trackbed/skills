@@ -14,7 +14,15 @@ Read this before claiming that a regression test protects a fix, that a delegate
 
 ## Red-green check for a regression test
 
-A regression test earns trust only if it fails without the fix. Take the fix out with a uniquely tagged stash entry and restore it by commit ID. Every worktree of a repository shares one stash list, including parallel Conductor workspaces and other agent sessions, so never run a bare `git stash pop` or assume the entry is still `stash@{0}`.
+A regression test earns trust only if it fails without the fix.
+
+Take the first route that applies:
+
+- **Failure already recorded:** if the same test and command failed because of the defect before the fix went in, use that run as the failing half. Confirm that the test passes now, and leave the fix in place.
+- **Working under `${CLAUDE_PLUGIN_ROOT}/shared/debug/references/shift-left.md`:** replay the failure in an isolated copy as that procedure describes. Never stash the fix. If a safe replay is impossible, report the missing evidence.
+- **Otherwise:** use the stash steps below.
+
+Take the fix out with a uniquely tagged stash entry and restore it by commit ID. Every worktree of a repository shares one stash list, including parallel Conductor workspaces and other agent sessions, so never run a bare `git stash pop` or assume the entry is still `stash@{0}`.
 
 ```bash
 RG_TAG="trackbed-red-green-$(date +%s)-$$"
