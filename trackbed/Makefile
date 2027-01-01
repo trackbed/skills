@@ -224,6 +224,7 @@ test-python38-compatibility: ## Run the Python 3.8 compatibility tests; PYTHON38
 	@"$(PYTHON38)" tests/python/test_codex_events.py
 	@"$(PYTHON38)" tests/python/test_hook_runtime.py
 	@"$(PYTHON38)" tests/python/test_prompt_hooks.py
+	@"$(PYTHON38)" tests/python/test_sustained_run.py
 
 # Verbose output (shows each test name)
 test-verbose: ## Run every Bats suite and show each test name

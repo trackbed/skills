@@ -72,6 +72,8 @@ Choose a task to see examples and **what the command changes**. Commands start w
 - Get a cited answer from primary sources: [`/trackbed:research`](trackbed/docs/usage/research.md)
 - Write a one-page feature spec: [`/trackbed:docs:feature-spec`](trackbed/docs/usage/docs-feature-spec.md)
 - Plan a spec and a set of issues before transferring to Linear: [`/trackbed:siw:init`](trackbed/docs/usage/siw-init.md)
+- Prepare parallel product investigation prompts with [`/trackbed:product:investigation-prompts`](trackbed/docs/usage/product-investigation-prompts.md)
+- Keep an agent working on one question for hours: [`/trackbed:workflow:sustain-work 12h`](trackbed/docs/usage/workflow-sustain-work.md)
 - Document which prototype to ship and why: [`/trackbed:product:prd`](trackbed/docs/usage/product-prd.md)
 - Record an architecture decision: [`/trackbed:docs:adr`](trackbed/docs/usage/docs-adr.md)
 
@@ -463,6 +465,7 @@ Product direction, demand validation, post-prototype PRDs, behavior documentatio
 | Skill | Invocation | Arguments | Description |
 | --- | --- | --- | --- |
 | `/trackbed:product:strategy` | User | `[optional: section or notes to revisit, e.g. 'metrics', 'active tracks']` | Create or update `STRATEGY.md`, a concise product anchor covering problem, users, metrics, active tracks, and non-goals. |
+| `/trackbed:product:investigation-prompts` | User | `[question or collection request] [--deep] [--zip]` | Write, review and export ranked product investigation prompts that agents can use independently or in parallel. |
 | `/trackbed:product:validate-demand` | User, Auto | `[idea or evidence] [--output <repo-relative-path>]` | Judge whether a product idea has enough demand evidence to justify more work: GO, PIVOT, KILL, or INSUFFICIENT EVIDENCE. |
 | `/trackbed:product:prd` | User | `[feature name or path to an existing PRD]` | Write a PRD after prototyping that records which candidate ships and why, how success is measured, and when to roll back; log results after launch. |
 | `/trackbed:product:describe-behavior` | User | `[product or surface] [--source <path>] [--output <path>] [--resume]` | Document how an existing product behaves from the user's perspective, grounded in code, tests, and the running app. |
@@ -620,6 +623,7 @@ Environment checks, verification, next-skill suggestions, investigation planning
 | `/trackbed:workflow:cleanup-artifacts` | User, Auto | `[--auto \| --siw]` | Delete disposable workflow artifacts such as review, audit, and QA reports, plans, and diagrams; `--siw` retires the `siw/` workspace. |
 | `/trackbed:workflow:plan-investigations` | User | `[focus or budget] \| --collect [<report-path> ...]` | Rank which audits and bug hunts fit your repo, start your picks in Conductor workspaces, and merge their findings with `--collect`. |
 | `/trackbed:workflow:suggest-next` | User, Auto | `[question]` | Suggest at most three trackbed commands for a task or for the artifacts in your workspace, read from the installed skills. Read-only. |
+| `/trackbed:workflow:sustain-work` | User | `<duration> <assignment or path> \| --resume [run] \| --status [run]` | Work on one assignment for up to 24 hours: a clock, backlog, and Stop hook keep the agent from finishing after the first draft. |
 | `/trackbed:hooks:toggle` | User | `<status\|reset\|hook-name> [enable\|disable]` | Enable, disable, list, or reset this plugin's hooks. |
 | `/trackbed:session:automate-repeats` | User | `[session-paths or --recent N] [--effectiveness] [--create\|--auto]` | Review recent agent sessions for repeated work and friction, and suggest skill improvements or new automation. |
 
@@ -682,6 +686,7 @@ Event handlers defined once in the plugin source and packaged for both hosts. Ea
 | `auto-format` | PostToolUse (Write\|Edit) | Auto-formats code after file modifications using detected project formatter. |
 | `update-check` | SessionStart (startup) | Checks GitHub at most once a day and shows a notice when a newer plugin version is available, then names the new version once after an update. |
 | `tool-check` | SessionStart (startup) | Checks the required tools at most once a day at session start and warns when one is missing, too old, or broken. Installs nothing. |
+| `sustained-run` | Stop | Sends the agent back to work when it ends a `trackbed:workflow:sustain-work` run before its time budget is used. |
 <!-- END SOURCE-SYNCED HOOK ROWS -->
 <!-- prettier-ignore-end -->
 

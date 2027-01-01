@@ -24,12 +24,20 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 HOOK_LIB = PLUGIN_ROOT / "hooks" / "lib"
 PATHS_LIB = PLUGIN_ROOT / "scripts" / "lib" / "trackbed-paths.sh"
 CHECK_ENABLED_LIB = HOOK_LIB / "check-enabled.sh"
-RUNTIME_HOOKS = ("auto-format", "tool-check", "update-check", "skill-usage-stats", "conductor-slash-command")
+RUNTIME_HOOKS = (
+    "auto-format",
+    "tool-check",
+    "update-check",
+    "skill-usage-stats",
+    "conductor-slash-command",
+    "sustained-run",
+)
 HOOK_PAYLOADS = {
     "auto-format": {"tool_input": {"file_path": "test.xyz"}},
     "tool-check": {"hook_event_name": "SessionStart", "source": "startup"},
     "update-check": {"hook_event_name": "SessionStart", "source": "startup"},
     "skill-usage-stats": {"hook_event_name": "UserPromptSubmit", "prompt": "Run /trackbed:qa", "session_id": "s"},
+    "sustained-run": {"hook_event_name": "Stop", "session_id": "s"},
     "conductor-slash-command": {
         "hook_event_name": "UserPromptSubmit",
         "prompt": "<system_instruction>\nConductor\n</system_instruction>\n\n/trackbed:pr:create",

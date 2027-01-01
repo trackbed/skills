@@ -1,6 +1,6 @@
 # Hook Reference
 
-Hooks run on their own around the host's work: before a shell command, after a file edit, when a session starts. The [hook table](../../README.md#hooks) lists all eight with the event each one listens to. This page covers how to switch a hook off and what each one does in detail.
+Hooks run on their own around the host's work: before a shell command, after a file edit, when a session starts, when a turn ends. The [hook table](../../README.md#hooks) lists all nine with the event each one listens to. This page covers how to switch a hook off and what each one does in detail.
 
 | Hook | What it does for you |
 | --- | --- |
@@ -10,6 +10,7 @@ Hooks run on their own around the host's work: before a shell command, after a f
 | [`auto-format`](#auto-format) | Formats a file after the agent edits it, with your project's formatter. |
 | [`tool-check`](#tool-check) | Warns you when a tool the plugin requires is missing or too old. |
 | [`update-check`](#update-check) | Tells you when a newer plugin version is out. |
+| [`sustained-run`](#sustained-run) | Keeps a `trackbed:workflow:sustain-work` run going until its time budget is used. |
 | [`skill-usage-stats`](#skill-usage-stats) | Records which skills you use, locally. |
 | [`conductor-slash-command`](#conductor-slash-command) | Runs a `/trackbed:*` command you type at the start of a new Conductor chat. |
 
@@ -256,6 +257,25 @@ The check runs synchronously because Claude Code never shows a background (`asyn
 Claude Code's own auto-update is off by default for this marketplace. Turning it on under `/plugin` → Marketplaces → `trackbed` makes the available-version notice rare, because Claude Code then updates the plugin in the background and shows its own `Plugin updated` message. Codex has no auto-update; it shows `systemMessage` as a warning and asks you to review and trust a new or changed plugin hook before it runs.
 
 See [the decision record](decisions/2026-10-28-plugin-update-notices.md) for the alternatives that were rejected.
+
+## sustained-run
+
+`sustained-run` keeps an agent from finishing a [`trackbed:workflow:sustain-work`](usage/workflow-sustain-work.md) run early. When the agent ends its turn with budget left, the hook refuses and tells it how much time and how many backlog items remain. It does nothing in any session that does not own an active run.
+
+It lets the turn end when:
+
+- the run is finished, or the agent recorded that it is blocked;
+- the run waits for an automated job and the host reports a background task or scheduled prompt that will wake the session. Codex reports neither, so there the agent has to keep working or poll the job;
+- three refusals in a row brought no progress in the ledger. New progress arms the hook again. Once the budget is used, it refuses at most three more times;
+- Python is missing, or the run's files cannot be read or written.
+
+After a long silence, such as a usage limit or a closed app, it asks the agent to run the helper's `resume` first, so that the gap does not use up the budget.
+
+Hosts do not run the hook after an interrupt, an API error, or a usage limit. Codex runs it only after you review and trust it. Claude Code also ends a turn after eight refusals without a tool call, which this hook never reaches.
+
+The hook reads `.context/sustained-runs/<run>/state.json` and keeps its counters in `hook.json` beside it. The message it sends holds only fixed text, the helper's path, and numbers, because Codex passes it to the model as a user message. To stop a run, tell the agent to stop, interrupt it, or run `/trackbed:hooks:toggle sustained-run disable`.
+
+See [the decision record](decisions/2026-12-31-sustained-runs.md) for the alternatives.
 
 ## skill-usage-stats
 

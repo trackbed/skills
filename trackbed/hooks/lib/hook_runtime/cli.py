@@ -20,6 +20,7 @@ HOOK_MODULES = {
     "auto-format": "auto_format",
     "conductor-slash-command": "conductor_slash_command",
     "skill-usage-stats": "skill_usage_stats",
+    "sustained-run": "sustained_run",
     "tool-check": "tool_check",
     "update-check": "update_check",
 }

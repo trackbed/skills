@@ -30,6 +30,7 @@ Enable or disable hooks in the trackbed plugin.
 | `skill-usage-stats` | UserPromptSubmit, PreToolUse | Records local skill usage statistics for slash invocations and Skill tool calls |
 | `auto-format` | PostToolUse | Auto-formats code after Write/Edit operations |
 | `conductor-slash-command` | UserPromptSubmit | Runs a `/trackbed:*` command typed at the start of a Conductor chat's first message, which Claude Code does not expand there |
+| `sustained-run` | Stop | Keeps a `trackbed:workflow:sustain-work` run from finishing before its time budget is used |
 | `tool-check` | SessionStart | Warns when a required tool is missing, too old, or broken (checks at most once a day) |
 | `update-check` | SessionStart | Shows a notice when a newer plugin version is available (checks GitHub at most once a day) and names the new version once after an update |
 
