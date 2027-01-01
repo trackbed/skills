@@ -1,0 +1,49 @@
+{
+  "agent": "claude",
+  "question": "Can the fictional Lantern tool library open its pickup pilot?",
+  "context": "Lantern is a pre-launch reservation kiosk for volunteer librarians. Reduce wasted trips without changing the agreed hold policy. A hold reserves one item until its deadline.",
+  "permissions": "Internal only. Read the supplied fictional brief and use a local browser with synthetic records. No live integrations or participant contact.",
+  "baseline": "Synthetic brief L4, rule R2. Show ready only after inspection and release expired holds even with the kiosk closed. Case H7 is a held, uninspected drill at 09:59 with expiry at 10:00. H8 is identical but inspected.",
+  "changes": "Initial collection. Shared H7 and H8 check opposite directions. Defer visual polish until the policy is settled.",
+  "retired": [],
+  "prompts": [
+    {
+      "id": 1,
+      "round": 1,
+      "title": "Pickup promise",
+      "priority": "A wrong promise costs a trip. Uncertain wording blocks the pilot.",
+      "role": "a service designer",
+      "decision": "Keep the proposed Ready label for all holds or gate it on inspection?",
+      "scope": "Trace visible claims to R2. Exclude release jobs.",
+      "sources": "Use the embedded L4 brief and this synthetic kiosk copy for H7 and H8 at 09:59, ‘Ready for pickup’.",
+      "fallback": "Draw the two cards from the embedded copy if no kiosk is available. Judge consistency only.",
+      "minutes": 60,
+      "phases": [5, 20, 10, 10, 15],
+      "method": "List each assertion in the copy, map it to R2 and compare current and conditional wording for both cards.",
+      "challenge": "Check H8 as a control. If inspection is guaranteed before any hold, seek a verified invariant before recommending another gate.",
+      "acceptance": "Show each claim and supporting rule or gap. Recompute the two states directly from R2.",
+      "limits": "Copy review cannot predict comprehension.",
+      "demo": "Toggle inspection on the pickup card and compare both labels. Verify the gated label loses Ready on H7.",
+      "followup": "Which label would volunteers understand in a future supervised test?"
+    },
+    {
+      "id": 2,
+      "round": 1,
+      "title": "Expiry coverage",
+      "priority": "Unattended holds could exhaust inventory. Ownership is unclear and independent of copy.",
+      "role": "a delivery analyst",
+      "decision": "Can release depend on the kiosk or does it need an independent timer?",
+      "scope": "Trace R2 to UI and background responsibilities. Exclude copy changes.",
+      "sources": "Use embedded L4 and a proposed kiosk-only on-open expiry check. Compare an independent timer.",
+      "fallback": "Simulate both designs with H7 and H8 on paper if a browser is missing. Leave actual runtime behavior unknown.",
+      "minutes": 60,
+      "phases": [5, 20, 10, 10, 15],
+      "method": "Map each R2 clause to an owner. Advance both cases past 10:00 with the kiosk open and closed. Record release events.",
+      "challenge": "A verified existing inventory expiry service could cover closed hours without another timer. Check for evidence of that alternative.",
+      "acceptance": "Account for both clauses including silent work. Replay the clock boundary against the event log.",
+      "limits": "A simulated timer cannot establish delivery reliability.",
+      "demo": "Scrub the clock with the kiosk closed. Verify that only the timer model releases the drill at expiry.",
+      "followup": "What evidence would confirm release during an outage?"
+    }
+  ]
+}
