@@ -2,6 +2,23 @@
 
 Update saved prompts and automation before upgrading; the old names no longer resolve. [CHANGELOG.md](../CHANGELOG.md) has the release-by-release detail.
 
+## Saved commands
+
+### Keep a Linear shortlist autonomous
+
+**1.6.1 → unreleased.** In 1.6.1, `linear:next` without flags could recommend any ready issue, including work only a person could do. After upgrading, the shortlist requires verified prerequisites and work an agent can complete independently or prepare for owner approval. If you used the default to plan human work, check the Linear backlog separately for tasks such as testing on venue hardware.
+
+In 1.6.1, `--agent-ready` selected only autonomous work. After upgrading, it returns the same shortlist as the new default. Issues that need owner approval require a manual handoff. Confirming an eligible Conductor launch starts a separate workspace with `--ship`. It can move an unstarted issue to its started status and publish changes.
+
+After upgrading, check that your version supports `--autonomous-only` before switching to the commands below. This flag takes precedence if both flags are present.
+
+| Host        | Autonomous work only                      |
+| ----------- | ----------------------------------------- |
+| Claude Code | `/trackbed:linear:next --autonomous-only` |
+| Codex       | `$trackbed:linear:next --autonomous-only` |
+
+If automation forwards the shortlist, test it with launches disabled. For example, give it two otherwise eligible issues, one graded `agent-ready` and one graded `agent-ready-with-owner-review`. Only the first should reach the autonomous queue. Neither should start without confirmation.
+
 ## Renamed
 
 | Old → new | What to change |

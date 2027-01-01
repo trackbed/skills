@@ -13,7 +13,7 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 ### Added
 
 - Replay and score blinded review trials (#1475)
-- **BREAKING:** Include issues that need owner review (#1474)
+- **BREAKING:** The default `linear:next` shortlist now excludes human-only work and issues with unverified prerequisites. Check the Linear backlog separately for human-only work. `--agent-ready` now matches the default and includes issues needing owner review, which require a manual handoff. Conductor can launch autonomous work with `--ship` only after confirmation. To keep the strict filter that `--agent-ready` provided in 1.6.1, use `/trackbed:linear:next --autonomous-only` in Claude Code or `$trackbed:linear:next --autonomous-only` in Codex after upgrading. (#1474)
 - Filter unsupported and duplicate findings (#1465)
 - Add read-only OpenAI review for saved changes (#1467)
 - Map blockers and show what agents can start (#1469)
