@@ -12,6 +12,30 @@ load 'test_helper/common'
   assert_required_text "$resolver/references/team-mode.md" 'Parse location labels and select findings using the standard Step 1 rules'
 }
 
+@test "conditional cleanup previews partial groups before either summary-only exit" {
+  local resolver="$BATS_TEST_DIRNAME/../skills/pr:resolve-review"
+  local policy="$resolver/references/conditional-cleanup.md"
+
+  assert_text_order "$resolver/SKILL.md" 'read `references/conditional-cleanup.md`' 'If neither implementation candidates'
+  assert_text_order "$resolver/references/team-mode.md" 'Step 2d dependency preview' 'If neither resolver-eligible'
+  assert_required_text "$resolver/SKILL.md" 'follow **Step 3** in `references/conditional-cleanup.md`'
+  assert_concepts "$policy" "Step 2d · Count pending work and preview partial groups" \
+    "read-only line in chat" "before any summary-only exit" "recorded status" "blocked reasons"
+  assert_concepts "$policy" "preview partial groups" \
+    "never persist the preview" "skip the preview for" "implement-only" "parent keeps commit authority"
+}
+
+@test "an interruption or a partial reopen cannot supply a deletion outcome" {
+  local policy="$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/conditional-cleanup.md"
+
+  assert_concepts "$policy" "preview partial groups" \
+    "unsaved focused pass" "cannot activate" "open deletion" "summary-only" "reconcile surviving changes"
+  assert_concepts "$policy" "Validate dependencies" \
+    "reopen" "filter excludes" "required reset" "unchanged" "exclude it from pending work"
+  assert_concepts "$policy" "Resolve in dependency order" \
+    "only when this run attempted" "blocked implementation" "without leaving unvalidated mutations"
+}
+
 @test "pr resolve review consumes the resolver readiness contract" {
   local resolver_text
   local resolver_conductor_text
@@ -19,7 +43,7 @@ load 'test_helper/common'
   local resolver_output_text
   local dependency_adr_text
 
-  resolver_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/"{SKILL.md,references/review-discovery.md,references/validated-publication.md})"
+  resolver_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/"{SKILL.md,references/review-discovery.md,references/conditional-cleanup.md,references/validated-publication.md})"
   resolver_conductor_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/conductor-source.md")"
   resolver_team_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/team-mode.md")"
   resolver_output_text="$(cat "$BATS_TEST_DIRNAME/../skills/pr:resolve-review/references/resolution-output.md")"

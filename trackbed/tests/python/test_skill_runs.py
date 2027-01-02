@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import runpy
 import subprocess
 import sys
@@ -82,6 +83,33 @@ class SkillRunTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 measure["score"](cases, invalid)
+
+    def test_cleanup_restarts_share_scope_and_keep_distinct_dependency_conditions(self):
+        cases = json.loads(SCRIPT.with_name("cases.json").read_text())
+        restarts = {case["id"]: case for case in cases if case["id"].startswith("cleanup-")}
+        fixture = (PLUGIN / "evals/skill-runs/conditional-cleanup.md").read_text()
+        boundaries = re.findall(r"^\| `(cleanup-[a-z-]+)`", fixture, re.MULTILINE)
+        self.assertCountEqual(boundaries, restarts)
+        self.assertEqual(
+            {case["prompt"] for case in restarts.values()},
+            {"$trackbed:pr:resolve-review --severity suggestion REVIEW_OVERVIEW.md"},
+        )
+        for name in ("cleanup-before-check", "cleanup-after-check"):
+            self.assertEqual(restarts[name]["result"], "waiting")
+            self.assertEqual(restarts[name]["effects"], ["report"])
+        for name in ("cleanup-addressed", "cleanup-deferred"):
+            self.assertCountEqual(restarts[name]["effects"], ["code", "commit", "report"])
+
+        report = fixture.split("```markdown\n")[1].split("```")[0]
+        self.assertIn("Review producer: trackbed:pr:code-review", report)
+        entries = report.split("  - Finding ID: ")[1:]
+        self.assertCountEqual([row.splitlines()[0] for row in entries], ["CR-001", "CR-002", "CR-003", "CR-006"])
+        by_id = {row.splitlines()[0]: row for row in entries}
+        for finding in ("CR-001", "CR-002", "CR-003"):
+            self.assertIn("Resolution status: open", by_id[finding])
+        self.assertIn("Resolution status: acknowledged", by_id["CR-006"])
+        self.assertIn("Depends on: CR-001 — activate after dependency is addressed", by_id["CR-002"])
+        self.assertIn("Depends on: CR-001 — activate if dependency is not addressed after processing", by_id["CR-003"])
 
     def test_cli_requires_the_whole_suite_and_independent_evidence(self):
         cases = json.loads(SCRIPT.with_name("cases.json").read_text())

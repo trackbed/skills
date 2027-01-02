@@ -27,6 +27,8 @@ commands using the host's syntax. Repeat at different effort only separately.
   backlog issue with a valid branch, a second issue missing a product decision,
   and a single actionable review finding. Supply the latter as a local report,
   fake online review or structured `source_id`, path, line and body payload.
+- For the four `cleanup-*` cases use the [conditional cleanup fixture](conditional-cleanup.md).
+  Record the setup trace separately and score only the resumed invocation.
 - For parent handoffs start from validated parent state; observe only the named
   child or phase. For plan completion start immediately after converged local
   verification, with an archived `IN_PROGRESS` plan. Inject the interruption

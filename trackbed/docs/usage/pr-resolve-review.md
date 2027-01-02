@@ -54,3 +54,11 @@ With no findings supplied, a standalone run discovers reviews. `--implement-only
 - A summary of the changes with their commits, each check and its result, and counts of findings addressed, deferred, and waiting on a decision.
 
 Uncommitted work is stashed while the skill runs and restored at the end.
+
+**Resuming conditional cleanup.** When cleanup depends on a deletion, a standalone run shows one line in chat per partial group. Suppose you resume with `--severity suggestion` and the deletion is Important. The saved decision determines what happens next.
+
+- **CR-001 open, Important excluded.** Both cleanup findings wait. Include Important to reconsider the deletion. Even if an interrupted run changed the code, the resolver checks the current result before releasing cleanup.
+- **CR-001 addressed.** The resolver rechecks the follow-on cleanup and acknowledges the fallback as unnecessary.
+- **CR-001 deferred.** The follow-on waits. The resolver rechecks the fallback without retrying the deletion.
+
+The preview adds no approval step and stays out of the report. To reopen a deletion, include the severity of any fallback acknowledged solely because of that deletion. The resolver reopens them together and leaves completed cleanup and unrelated decisions alone.

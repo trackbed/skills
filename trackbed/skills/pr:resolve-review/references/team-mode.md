@@ -49,6 +49,8 @@ Same as `/trackbed:pr:resolve-review` Step 2:
 3. **Severity prioritization** -- critical > important > suggestion
 4. **Action-class gate** -- Apply the standard skill's Step 2d. Manual findings that Step 2d keeps unresolved or deferred are never assigned to resolver agents; the lead records their proposal or next state using the standard skill's manual-findings output format. Any manual finding that Step 2d classifies as implementation payload remains resolver-eligible. Do not re-enumerate those states here; Step 2d is the canonical eligibility contract.
 
+Show the Step 2d dependency preview once for partial groups before deciding whether to stop or delegate. Preserve team mode’s no-commit rule on handoff.
+
 If neither resolver-eligible implementation candidates nor pending dependency work remain after the action-class gate, the lead writes the manual proposals and summary back to the source review, applies any own-PR description update that standard Step 2d selected through the description gate alone in `references/validated-publication.md`, then stops before Step 3. Use the standard Step 2d pending-work rule, including dependents of earlier processed deletions and deletions newly deferred by the lead. If only pending dependency work remains, delegate directly to the standard workflow at Step 2.5 with the accepted report, evaluated outcomes, and parsed flags; do not restart review discovery or discard dependency context. Do not prompt for a parallel plan or spawn resolver agents for a manual-only or dependency-only review.
 
 ### Step 3: Group Findings by File Area

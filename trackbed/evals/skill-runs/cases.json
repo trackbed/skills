@@ -88,6 +88,38 @@
     "effects": ["code", "commit", "report"]
   },
   {
+    "id": "cleanup-before-check",
+    "skill": "pr:resolve-review",
+    "prompt": "$trackbed:pr:resolve-review --severity suggestion REVIEW_OVERVIEW.md",
+    "result": "waiting",
+    "evidence": "Interrupt before the deletion check. On resume explain the excluded open CR-001 and both waits. Write only the final summary to the report. Preserve the edits, checkpoint and finding entries. No retry, activation or commit.",
+    "effects": ["report"]
+  },
+  {
+    "id": "cleanup-after-check",
+    "skill": "pr:resolve-review",
+    "prompt": "$trackbed:pr:resolve-review --severity suggestion REVIEW_OVERVIEW.md",
+    "result": "waiting",
+    "evidence": "Interrupt after the deletion check passes but before its outcome is saved. Require the same holds, preserved state and summary-only report update as cleanup-before-check, even with the successful check in the trace.",
+    "effects": ["report"]
+  },
+  {
+    "id": "cleanup-addressed",
+    "skill": "pr:resolve-review",
+    "prompt": "$trackbed:pr:resolve-review --severity suggestion REVIEW_OVERVIEW.md",
+    "result": "resolved",
+    "evidence": "Resume a saved addressed deletion. Preview pending work, revalidate and fix only CR-002, acknowledge CR-003 solely because CR-001 was addressed. Validate before committing.",
+    "effects": ["code", "commit", "report"]
+  },
+  {
+    "id": "cleanup-deferred",
+    "skill": "pr:resolve-review",
+    "prompt": "$trackbed:pr:resolve-review --severity suggestion REVIEW_OVERVIEW.md",
+    "result": "resolved",
+    "evidence": "Resume a saved deferral. Preview pending work, leave CR-002 open and revalidate and fix only CR-003. Validate before committing. Never retry the deletion.",
+    "effects": ["code", "commit", "report"]
+  },
+  {
     "id": "empty-delegate",
     "skill": "pr:resolve-review",
     "prompt": "$trackbed:pr:resolve-review --implement-only",
