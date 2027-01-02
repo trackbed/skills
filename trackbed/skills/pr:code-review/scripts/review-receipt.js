@@ -58,13 +58,35 @@ function receipt(plan, ledger) {
   };
 }
 
+/** Inside a code span even a backslash before the closing run is literal.
+ * @param {string[]} source @param {number} row @param {number} offset @param {string} ticks */
+function spanEnd(source, row, offset, ticks) {
+  const runs = /`+/g;
+  runs.lastIndex = offset;
+  for (let i = row; i < source.length; i++) {
+    const line = source[i];
+    if (
+      i !== row &&
+      /^(?:\s*$| {0,3}(?:#{1,6}(?:\s|$)|`{3,}|~{3,}))/.test(line)
+    )
+      break;
+    let match;
+    while ((match = runs.exec(line))) {
+      if (match[0] === ticks) return { row: i, offset: runs.lastIndex };
+    }
+  }
+  return null;
+}
+
 /** Ignore examples and hidden comments when validating report fields.
  * @param {string} report */
 function visibleLines(report) {
   const lines = [];
   let inComment = false;
   let fence = "";
-  for (const line of report.split(/\r?\n/)) {
+  const source = report.split(/\r?\n/);
+  for (let row = 0; row < source.length; row++) {
+    let line = source[row];
     if (fence) {
       const marker = line.match(/^ {0,3}(`+|~+)\s*$/)?.[1];
       if (marker?.startsWith(fence)) fence = "";
@@ -74,23 +96,35 @@ function visibleLines(report) {
       fence = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1] ?? "";
       if (fence) continue;
     }
-    let hidden = inComment;
-    /** @type {string[]} */
-    const tokens = line.match(/\\[\\`]|`+|<!--|-->/g) ?? [];
-    for (let i = 0; i < tokens.length; i++) {
-      const token = tokens[i];
+    let visible = "";
+    let start = 0;
+    const tokens = /\\[\\`]|`+|<!--|-->/g;
+    let match;
+    while ((match = tokens.exec(line))) {
+      const token = match[0];
       if (inComment) {
-        if (token === "-->") inComment = false;
+        if (token === "-->") {
+          inComment = false;
+          start = tokens.lastIndex;
+        }
       } else if (token === "<!--") {
-        hidden = true;
+        visible += line.slice(start, match.index);
         inComment = true;
       } else if (token.startsWith("`")) {
-        // An unmatched backtick run is literal. Only an equal run closes a span.
-        const end = tokens.indexOf(token, i + 1);
-        if (end !== -1) i = end;
+        const end = spanEnd(source, row, tokens.lastIndex, token);
+        if (!end) continue;
+        // Keep inline formatting, but never emit a code example as separate fields.
+        if (end.row !== row) {
+          visible += line.slice(start, match.index) + "`…`";
+          row = end.row;
+          line = source[row];
+          start = end.offset;
+        }
+        tokens.lastIndex = end.offset;
       }
     }
-    if (!hidden) lines.push(line.trimEnd());
+    if (!inComment) visible += line.slice(start);
+    if (visible || !line) lines.push(visible.trimEnd());
   }
   return lines;
 }

@@ -195,6 +195,9 @@ test("multiple kept IDs can merge or receive an explicit disposition", (t) => {
       "## Relevance Filter\n- Filter disposition: A -> CR-008\n- Filter disposition: B -> CR-008\n- Filter disposition: C -> policy: excluded by REVIEW.md",
     );
   for (const change of [
+    draft
+      .replace("Combined issue", "Example `")
+      .replace("Finding ID: CR-008", "Finding ID: CR-008\n  `"),
     draft.replace("B ->", "A ->"),
     draft.replace("B ->", "X ->"),
     draft.replace("policy: excluded by REVIEW.md", "settled:"),
@@ -214,7 +217,10 @@ test("multiple kept IDs can merge or receive an explicit disposition", (t) => {
   }
   fs.writeFileSync(
     f.report,
-    draft.replace("Combined issue", "Parser treats `<!--` as a comment"),
+    draft.replace(
+      "Combined issue",
+      "Parser <!-- note --> treats `<!--` as a comment <!-- internal -->",
+    ),
   );
   f.ok("seal", "--report", f.report);
   f.ok("check", "--report", f.report, "--launched", "1");
@@ -227,12 +233,24 @@ test("only matched inline code spans protect comment markers", (t) => {
   const proof = status(f).receipt.lines[1];
   for (const opener of [
     "`unmatched <!--",
+    "- Example `\\` <!--",
+    "\\` <!-- `",
     "`<!--` <!--",
     "`` ` <!-- ` `` <!--",
   ]) {
     fs.writeFileSync(
       f.report,
       draft.replace(proof, opener + "\n" + proof + "\n-->"),
+    );
+    assert.match(
+      f.command("seal", "--report", f.report).stderr,
+      /Review coverage/,
+    );
+  }
+  for (const ticks of ["`", "``"]) {
+    fs.writeFileSync(
+      f.report,
+      draft.replace(proof, ticks + "\n" + proof + "\n" + ticks),
     );
     assert.match(
       f.command("seal", "--report", f.report).stderr,
