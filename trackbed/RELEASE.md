@@ -179,7 +179,9 @@ The last command deploys the documentation site, which only the `release-tag.yml
 
 ## After Release
 
-Once the release Pull Request merges, the version on `main` changes. Within a day, users with the `update-check` hook enabled see a notice at the start of a session, and Claude Code users who turned on auto-update for the marketplace receive the release in the background. See [the hook reference](docs/hooks.md#update-check).
+Once the release Pull Request merges, the version on `main` changes. Claude Code users who enabled marketplace auto-update can receive the release in the background. The [update-check hook](docs/hooks.md#update-check) checks for a newer version at session startup at most once a day. It links to the changelog on `main`. Claude Code can show a count of marked entries after an update. Codex packages omit the changelog, so they omit the count.
+
+GitHub generates its release notes separately. For a breaking change, check that readers can reach the versioned migration from those notes.
 
 Users update inside a Claude Code session via:
 
