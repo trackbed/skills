@@ -40,7 +40,8 @@ Run your project's checks on affected code before calling work done. It discover
 - A first-line verdict naming any failed checks and the first error to investigate. When a required check was skipped, the verdict says what remains unverified.
 - A `Verification Summary` with the tier, the ID of the working tree it covers, and the base it compared against.
 - A result per check: `PASS`, `FAIL`, or `SKIPPED`. Failed checks quote their errors with file paths and line numbers.
-- `REUSED` instead of a new run when a passing run from this session already covers the same working tree, base, and tier.
-- A saved copy of the discovered commands under `.context/verify-run/`, when Git ignores that folder, so later runs start faster.
+- `REUSED` when a passing run from this session still covers the requested tier, tree, scope and applicable base. If an ignored input such as a generated client changed or its state is unknown, the checks run again.
+- Ask for per-check evidence to see which attempt ran each check, the tree it covered and how relevant inputs were compared. After a fix, a caller can carry an earlier pass only when it explains why the fix cannot affect that check.
+- A saved copy of the discovered commands under `.context/verify-run/` when Git ignores that folder. Check results stay in the session.
 
 Integration and end-to-end suites can change databases or need running services, so the skill skips them when the environment is not prepared and asks you when in doubt. One optional check does touch your files: to prove that a regression test fails without its fix, the skill stashes the fix, restores it, and leaves the stash entry for you to remove. See [Verification](../shipping.md#verification).

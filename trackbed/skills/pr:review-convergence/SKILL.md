@@ -112,11 +112,10 @@ When `ADVERSARIAL_REVIEW=true`, also read `${CLAUDE_PLUGIN_ROOT}/shared/implemen
 
 Skip this step when `VALIDATION_ONLY=true`; the shipping caller owns fresh verification after a changed-tree validation pass.
 
-Invoke `trackbed:verify:run --full`. Let that skill resolve the current base and evaluate reuse: a matching tree alone is insufficient for base-scoped checks. Require the same resolved `BASE_REF` commit OID and `MERGE_BASE` used by the earlier run, unchanged ignored inputs, and full-tier coverage before accepting `REUSED`. Record `Verification: reused (<tree ID>)` with the earlier summary and base evidence when it reuses a run; otherwise retain its fresh result. Never bypass the delegate's reuse checks locally.
+Invoke `trackbed:verify:run --full`. Only that skill decides reuse after resolving the base. Accept `REUSED` only for full coverage with unchanged ignored inputs and, for base-scoped checks, the same resolved `BASE_REF` commit OID and `MERGE_BASE`. Record `Verification: reused (<tree ID>)` with the earlier summary and base evidence or retain the fresh result.
 
-- Require every applicable check to pass.
-- Report missing tools and skipped destructive integration/E2E checks instead of claiming they ran.
-- If verification exposes an in-scope defect and remediation budget remains, consume one cycle, fix it, cross the remediation commit boundary in `references/remediation.md`, and return through Step 4. Then follow `trackbed:verify:run`'s Narrowed Retry by the Caller procedure: rerun recorded failed commands directly, invoke `trackbed:verify:run --fast`, and rerun any previously passing check affected by all intervening fixes, including further Step 4 remediation. Require full coverage after retry; if coverage cannot be proven, invoke `trackbed:verify:run --full`. Preserve each carried check's original tree and independence proof in the handoff.
+- Every required check must pass. If context is missing, request per-check evidence from `trackbed:verify:run`. If still unproved, rerun with `--full --force` or block. Report missing tools and skipped integration/E2E checks.
+- For an in-scope defect with budget left, spend one cycle, fix it, follow the commit boundary in `references/remediation.md` and repeat Step 4. Follow `trackbed:verify:run`'s Narrowed Retry by the Caller procedure. Rerun failed commands directly, invoke `trackbed:verify:run --fast`, then rerun checks affected by any intervening fix including Step 4. Preserve each carried check's original tree and independence proof in the handoff. If full coverage after retry is uncertain, invoke `trackbed:verify:run --full`.
 - If verification fails after diminishing returns or budget exhaustion, do not reset the budget, edit again, or return a clean handoff without explicit user approval to resume.
 - Stop on missing dependencies, external services, or required user decisions.
 
