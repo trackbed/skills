@@ -214,6 +214,9 @@
     "trackbed/evals/_lib/git-fixture.sh": [
       "trackbed/tests/skill-eval-suites.bats"
     ],
+    "trackbed/evals/skill-review/manual-review/*.html": [
+      "trackbed/tests/node/manual-review.test.js"
+    ],
     "trackbed/evals/skill-runs/cases.json": [
       "trackbed/tests/python/test_skill_runs.py"
     ],

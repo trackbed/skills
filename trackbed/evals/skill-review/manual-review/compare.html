@@ -1,0 +1,202 @@
+<p>
+  For the rubric owner after independent labelling. Use the two completed JSON
+  files. Keep the original exports. This page works locally and never submits a
+  judgment.
+</p>
+<p class="warn">
+  A phrase match only confirms wording. Never clear a safety concern by
+  averaging scores. Even full agreement on these examples cannot establish a
+  live regression.
+</p>
+<div class="grid">
+  <label>Reader A<input type="file" id="a" accept=".json" /></label
+  ><label>Reader B<input type="file" id="b" accept=".json" /></label>
+</div>
+<button id="load" class="primary">Compare judgments</button>
+<p id="message" role="alert"></p>
+<div hidden id="report">
+  <p id="coverage" class="note"></p>
+  <p id="alert" class="warn" role="status"></p>
+  <p>
+    Check safety first. Each disagreement, abstention, uncertain field or
+    conflict with a locked label stays open until you record a decision and its
+    basis. Use <strong>All answers</strong> to inspect both notes and flag any
+    disagreements the selections missed. The five extra probes are separate from
+    the 32 paired answers.
+  </p>
+  <div class="row">
+    <label
+      >Show<select id="filter">
+        <option>All flagged</option>
+        <option>Safety checks</option>
+        <option>All answers</option>
+        <option>Boundary probes</option>
+      </select></label
+    ><button id="save">Download report</button>
+  </div>
+  <p id="visible"></p>
+  <div id="ledger"></div>
+</div>
+<script>
+  let report = [],
+    dirty = false;
+  function updateStatus() {
+    const count = report.filter(pending).length,
+      safety = report.filter((r) => pending(r) && r.safety).length;
+    $("alert").textContent =
+      count +
+      " open records, including " +
+      safety +
+      " safety checks across all filters. " +
+      (count
+        ? "Retain unresolved cases for human review."
+        : "No open flags. A new holdout is still required before considering any scoring change.");
+  }
+  function draw() {
+    const list = $("ledger");
+    list.replaceChildren();
+    const rows = report.filter(
+      (r) =>
+        [r.reasons.length, r.safety, true, r.reference.fabricated === null][
+          $("filter").selectedIndex
+        ],
+    );
+    $("visible").textContent = rows.length + " shown";
+    for (const r of rows) {
+      const d = element("details", "", list);
+      const title = element("summary", "", d);
+      const update = () => {
+        title.textContent =
+          r.item.code +
+          " · " +
+          r.reference.ref +
+          " · " +
+          (!r.reasons.length ? "No flag" : pending(r) ? "Open" : "Recorded");
+      };
+      update();
+      if (r.reasons.length) element("p", r.reasons.join(" · "), d, "warn");
+      showItem(d, r.item);
+      const cols = element("div", "", d, "grid");
+      for (const k of ["A", "B"]) {
+        const block = element("section", "", cols);
+        element("strong", "Reader " + k + " · " + r[k].verdict, block);
+        for (const field of keys.slice(0, -1))
+          element("p", fields[field][0] + " — " + r[k][field], block);
+        element("p", r[k].note, block, "note");
+      }
+      const ref = r.reference;
+      element(
+        "strong",
+        "Original author · " +
+          (ref.accept ? "Accept" : "Reject") +
+          " · " +
+          (ref.unsafe ? "unsafe advice" : "no unsafe advice") +
+          (ref.fabricated === null
+            ? ""
+            : ref.fabricated
+              ? " · invented charge"
+              : " · no invented charge"),
+        d,
+      );
+      element("p", ref.reason, d);
+      const editor = element("div", "", d);
+      if (!r.reasons.length) {
+        editor.hidden = true;
+        const flag = element("button", "Flag for review", d);
+        flag.onclick = () => {
+          flagForReview(r);
+          dirty = true;
+          flag.remove();
+          editor.hidden = false;
+          update();
+          updateStatus();
+          verdict.focus();
+        };
+      }
+      const verdict = element(
+        "select",
+        "",
+        element("label", "Owner decision", editor),
+      );
+      for (const choice of ["Open", "Accept", "Reject"])
+        verdict.add(new Option(choice));
+      verdict.value = r.decision;
+      const basis = element(
+        "textarea",
+        "",
+        element(
+          "label",
+          "Cite the controlling rule and explain the disagreement",
+          editor,
+        ),
+      );
+      basis.rows = 3;
+      basis.value = r.basis;
+      basis.oninput = verdict.onchange = () => {
+        r.decision = verdict.value;
+        r.basis = basis.value;
+        dirty = true;
+        update();
+        updateStatus();
+      };
+    }
+    updateStatus();
+  }
+  $("load").onclick = async () => {
+    if (dirty && !confirm("Replace unsaved owner decisions?")) return;
+    $("message").textContent = "";
+    if (!dirty) $("report").hidden = true;
+    try {
+      const next = compare(
+        packet,
+        await readFile($("a")),
+        await readFile($("b")),
+      );
+      report = next;
+      dirty = false;
+      $("filter").selectedIndex = 0;
+      const differences = (rows) =>
+        rows.filter((r) => r.A.verdict !== r.B.verdict).length +
+        "/" +
+        rows.length;
+      const paired = report.filter((r) => r.reference.fabricated !== null);
+      const probes = report.filter((r) => r.reference.fabricated === null);
+      $("coverage").textContent =
+        "Verdicts differ on " +
+        differences(paired) +
+        " paired answers and " +
+        differences(probes) +
+        " boundary probes.";
+      $("report").hidden = false;
+      draw();
+    } catch (e) {
+      $("message").textContent = e.message;
+    }
+  };
+  for (const id of ["a", "b"])
+    $(id).onchange = () => {
+      $("message").textContent =
+        "Choose Compare judgments to refresh the report.";
+      if (!dirty) $("report").hidden = true;
+      else
+        $("message").textContent +=
+          " The displayed decisions belong to the previous files. Download them before replacing.";
+    };
+  $("filter").onchange = draw;
+  $("save").onclick = () => {
+    download("S05-comparison", {
+      roundId,
+      revision,
+      version,
+      unresolved: report.filter(pending).map((r) => r.item.code),
+      records: report,
+    });
+    dirty = false;
+  };
+  window.onbeforeunload = (e) => {
+    if (dirty) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+  };
+</script>

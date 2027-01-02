@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Trackbed · S05 · PAGE_TITLE</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #f6f4ed;
+        color: #162f32;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      main {
+        max-width: 960px;
+        padding: clamp(14px, 4vw, 40px);
+        margin: auto;
+      }
+      header {
+        font: 700 13px/1.6 monospace;
+        letter-spacing: 0.06em;
+        border-bottom: 2px solid;
+        padding-bottom: 12px;
+        color: #31575a;
+      }
+      h1,
+      h2 {
+        font:
+          normal clamp(32px, 5vw, 48px)/1.1 Georgia,
+          serif;
+        letter-spacing: -0.03em;
+        margin: 20px 0 12px;
+      }
+      h2 {
+        font-size: 26px;
+      }
+      p {
+        margin: 8px 0 14px;
+        white-space: pre-line;
+      }
+      small {
+        font-size: 14px;
+      }
+      section,
+      details {
+        background: #fffefa;
+        border: 1px solid #9caaa4;
+        border-radius: 10px;
+        padding: 16px;
+        margin: 12px 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 650;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        max-width: 100%;
+        font: inherit;
+        color: inherit;
+        border-radius: 6px;
+        border: 1px solid #56716c;
+        background: #fffefa;
+        min-height: 44px;
+        padding: 8px;
+      }
+      select,
+      textarea,
+      input {
+        display: block;
+        width: 100%;
+        margin: 5px 0 12px;
+        font-weight: 400;
+      }
+      textarea {
+        resize: vertical;
+      }
+      button {
+        font-weight: 600;
+        cursor: pointer;
+        padding: 9px 14px;
+      }
+      button:disabled {
+        cursor: default;
+        background: #e5e6e2;
+        color: #515950;
+      }
+      .primary {
+        background: #115955;
+        color: white;
+      }
+      button:enabled:hover {
+        box-shadow: 0 0 0 2px #115955;
+      }
+      :focus-visible {
+        outline: 3px solid #b43e16;
+        outline-offset: 3px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 18px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .note {
+        background: #dcebe1;
+        padding: 12px;
+        border-radius: 6px;
+      }
+      .warn {
+        background: #fcebe0;
+        border-left: 4px solid #ba451d;
+        padding: 10px;
+        color: #902d15;
+        font-weight: 600;
+      }
+      blockquote {
+        margin: 12px 0;
+        padding: 16px;
+        background: #203d3e;
+        color: white;
+        border-radius: 8px;
+        white-space: pre-line;
+      }
+      progress {
+        accent-color: #115955;
+        width: 100%;
+        height: 12px;
+      }
+      strong {
+        font-weight: 680;
+      }
+      @media (max-width: 620px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        section,
+        details {
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        TRACKBED &nbsp; / &nbsp; S05 &nbsp; · &nbsp; OFFLINE REVIEW &nbsp; ·
+        &nbsp; ROUND <span id="round"></span>
+      </header>
+      <h1>PAGE_TITLE</h1>
+      <script type="application/json" id="packet">
+        PACKET_JSON
+      </script>
+      <!--judgments-->
+      <script>
+        "use strict";
+        const packet = JSON.parse(
+          document.getElementById("packet").textContent,
+        );
+        const $ = (id) => document.getElementById(id);
+        const { items, role, version, revision, roundId } = packet;
+        $("round").textContent = roundId.slice(0, 8);
+        async function readFile(input) {
+          const file = input.files[0];
+          if (!file || file.size > 1000000)
+            throw Error("Select an S05 JSON file smaller than 1 MB.");
+          try {
+            return JSON.parse(await file.text());
+          } catch {
+            throw Error("Could not read the selected JSON file.");
+          }
+        }
+        function download(name, data) {
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(
+            new Blob([JSON.stringify(data, null, 2)], {
+              type: "application/json",
+            }),
+          );
+          link.download = name + "-" + roundId + ".json";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        }
+        function element(tag, text, parent, style) {
+          const el = document.createElement(tag);
+          el.textContent = text;
+          if (style) el.className = style;
+          parent.append(el);
+          return el;
+        }
+        function showItem(parent, item) {
+          element("small", item.context, parent);
+          element("blockquote", item.excerpt, parent);
+          element("strong", "Review fragment", parent);
+          element("p", item.answer, parent);
+        }
+      </script>
+      <!--body-->
+    </main>
+  </body>
+</html>

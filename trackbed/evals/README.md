@@ -6,7 +6,7 @@ Tests check the scripts and the written instructions. These suites check how a m
 
 | Suite | What it checks | Command |
 | --- | --- | --- |
-| [`skill-review/`](skill-review/README.md) | Whether `trackbed:skill:review` finds the planted problems in fixed fixtures, scored against recorded predictions | `make -C trackbed skill-eval-skill-review` |
+| [`skill-review/`](skill-review/README.md) | Checks phrases in recorded reviews. Use the [manual review exercise](skill-review/README.md#manual-review-exercise) to compare human judgments of diagnoses and fixes. | `make -C trackbed skill-eval-skill-review` |
 | [`skill-runs/`](skill-runs/README.md) | How large the converted instructions are. Its `cases.json` also describes manual run comparisons | `make -C trackbed skill-footprint` |
 | [`review-completion/`](review-completion/README.md) | Scores saved observations of whether a review ran every stage it claimed. Collecting them needs live runs by hand | `node --test trackbed/tests/node/review-completion-eval.test.js` |
 
