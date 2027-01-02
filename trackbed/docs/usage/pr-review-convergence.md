@@ -51,6 +51,7 @@ Review a committed branch against fixed requirements, fix accepted findings, and
 
 - New commits on your branch with the fixes for the findings the run accepted. Nothing is pushed.
 - A closing report that starts with `Review convergence: passed` or `blocked`. It gives the review profile, the reviews that ran or were skipped, the fix rounds used, how many findings were fixed, rejected, deferred, or blocked, each issue it did not fix, and the verification result.
+- For each pass carried through a retry, the original tree and the reason the fixes could not affect that check. If a required pass cannot be verified, convergence reruns verification or stops.
 - The review reports in `.context/pr-review-convergence/reviews/`.
 - In a Conductor workspace, code-review findings posted as comments on the diff.
 - In [Conductor Cloud](../review.md#conductor-cloud-coverage), a note when the requirements check fulfilled the security aspect. Convergence accepts the check in full without a security assessment.

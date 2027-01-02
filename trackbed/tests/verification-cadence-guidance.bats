@@ -34,6 +34,21 @@ setup() {
   grep -qF 'PASS (carried from <tree ID>)' "$RUN_SKILL"
 }
 
+@test "verify run checks input evidence even when discovery and tree match" {
+  assert_concepts "$RUN_SKILL" "Reuse a Green Run" "required checks" "command" "working directory" "scope"
+  assert_concepts "$RUN_SKILL" "Reuse a Green Run" "commit OID" "MERGE_BASE" "both match" "earlier run"
+  assert_concepts "$RUN_SKILL" "Reuse a Green Run" "ignored inputs" "unknown" "rerun" "discovery"
+  assert_concepts "$RUN_SKILL" "Reuse a Green Run" "late" "interrupted" "discard"
+  assert_concepts "$RUN_SKILL" "Output Format" "tree ID" "base evidence" "missing" "withhold" "green"
+}
+
+@test "verify run explains earlier passes only where the caller needs evidence" {
+  assert_concepts "$RUN_SKILL" "Check Details" "caller" "summary" "session" "discovery cache"
+  assert_concepts "$RUN_SKILL" "Check Details" "required" "attempt" "tree" "ignored inputs" "unchanged"
+  assert_concepts "$RUN_SKILL" "Check Details" "carried" "independence proof" "shared input" "rerun"
+  assert_concepts "$RUN_SKILL" "Check Details" "required" "exit 0" "zero failures" "skipped" "partial"
+}
+
 @test "verify run caches discovery and accepts a pinned base" {
   grep -qFx '## Discovery Cache' "$RUN_SKILL"
   grep -qF '"${CLAUDE_PLUGIN_ROOT}/skills/verify:run/scripts/discovery-cache.sh" key' "$RUN_SKILL"
@@ -140,10 +155,12 @@ TEST
   [ "$(git show "$other_stash_sha:unrelated.txt")" = 'other session work' ]
 }
 
-@test "review convergence skips its final sweep on an already verified tree" {
+@test "review convergence delegates reuse and checks the evidence before handoff" {
   grep -qF 'Invoke `trackbed:verify:run --full`.' "$CONVERGENCE_SKILL"
   grep -qF 'same resolved `BASE_REF` commit OID and `MERGE_BASE`' "$CONVERGENCE_SKILL"
   grep -qF 'Narrowed Retry by the Caller procedure' "$CONVERGENCE_SKILL"
+  assert_concepts "$CONVERGENCE_SKILL" "Run Final Verification" "required check" "missing" "per-check evidence" "rerun"
+  assert_concepts "$CONVERGENCE_SKILL" "Run Final Verification" "carried" "original tree" "independence proof" "handoff"
 }
 
 @test "issue implement uses the fast tier and leaves the full sweep to publication" {

@@ -93,13 +93,19 @@ Capture the working-tree ID before running anything. It names the exact content 
 TREE_ID=$("${CLAUDE_PLUGIN_ROOT}/scripts/worktree-tree-id.sh") || TREE_ID=""
 ```
 
-Unless `--force` is present, do not run the checks again when this session already holds a green result from this skill that recorded the same non-empty `TREE_ID`, the same resolved `BASE_REF` commit OID and `MERGE_BASE` when any check was base-scoped (for example `--affected`), and the selected tier or a broader one. Resolve the base anew through step 5 before comparing; a matching ref name is insufficient, and missing base evidence forbids reuse. Report `REUSED` with the earlier summary, tree ID, and base evidence instead. Run the checks anyway when ignored inputs they read have changed since, such as a dependency install, regenerated code, or an edited local env file. An empty `TREE_ID` never matches.
+Unless `--force` is present, do not run the checks again when this session already holds a green result from this skill covering the selected tier or a broader one and all these conditions hold:
+
+- Match the currently required checks against the completed run by command, working directory and scope. Apply nested instructions and dynamic discovery before deciding coverage.
+- Require the same non-empty `TREE_ID`. An empty `TREE_ID` never matches. When any check was base-scoped, the resolved `BASE_REF` commit OID and `MERGE_BASE` from step 5 must both match the earlier run. A matching ref name alone or missing base evidence forbids reuse.
+- Confirm the ignored inputs each check reads are unchanged. If their state is unknown or changed, rerun the selected tier even on a discovery cache hit. For example, regenerating an ignored client can change integration results without changing the tree ID.
+
+On reuse, report `REUSED` with the earlier summary, tree ID and base evidence. Otherwise run the selected tier. Discard late results from interrupted or superseded attempts, even on an identical tree.
 
 Never reuse a failed or partial run as a green tier result. This skill reports failures without fixing them. After the caller fixes a failure, it may use the narrowed retry procedure below; a new unqualified or `--full` invocation still selects the full tier.
 
 ### Narrowed Retry by the Caller
 
-Keep each executed check's command, working directory, scope, exit status, tree ID, and resolved `BASE_REF`/`MERGE_BASE` in the session result. A caller may retry without a new flag:
+Keep the Check Details below in the session result for each attempt, including failed runs. A caller may retry without a new flag:
 
 1. Rerun the exact failed check commands from that result directly, preserving their working directory and scope. Reconstruct commands from the trusted project configuration, never from error output.
 2. Invoke `trackbed:verify:run --fast` using its normal affected scope, which includes the fix. There is no file-scope argument to this skill.
@@ -187,7 +193,7 @@ Use parallel execution where possible for faster feedback:
 
 Lead with the verdict for the selected tier. Name the failed checks and the first error to investigate, including its location when known. For example, “Linting and unit tests failed. Start with the unused variable in `src/components/Button.tsx:15`.” If required coverage is missing, say which check remains unverified. For a reused pass, lead with `REUSED` and identify the passing tier.
 
-Recapture the tree ID after the checks; if content changed during execution, do not label the run green or reusable until the affected checks cover the resulting tree.
+Recapture the tree ID after the checks. If either tree ID or required base evidence is missing, report the check outcomes but withhold a green verdict. If content changed during execution, do not label the run green or reusable until the affected checks cover the resulting tree.
 
 ### Summary
 
@@ -212,46 +218,25 @@ Callers compare `Verified tree` against a fresh `worktree-tree-id.sh` result to 
 
 ### Check Details
 
-Include each check's command, working directory, scope, exit status, tree ID, and resolved `BASE_REF`/`MERGE_BASE` so callers can verify reuse or retry it.
+Include each check's command, working directory, scope, exit status, failure count, tree ID, and resolved `BASE_REF` commit OID and `MERGE_BASE`. Common values can come from the summary. For a skipped or interrupted check, give the reason and leave the exit status unknown.
 
+Keep the usual summary. Annotate the check details inline only when a caller asks for evidence or lacks the context to verify reuse or a narrowed retry. Keep this evidence in the session only, never in the discovery cache.
+
+- For each required check, retain the originating attempt and tree at execution time. Record which ignored inputs it reads and enough evidence to tell whether they are unchanged at reuse or retry. Use input categories and observations, omitting sensitive values. Mark unknowns explicitly.
+- Distinguish fresh execution from `REUSED` under step 6. Only the caller combining a narrowed retry may mark a pass as carried. Include its original tree and independence proof. If a shared input changed, rerun the affected check.
+- Match each required check to one result with exit 0 and zero failures before claiming success. Resolve missing or conflicting evidence by rerunning the check under the retry procedure or running the selected tier afresh. If a required check remains unproved, skipped or interrupted, report partial coverage and name the gap. Always report known failures.
+
+These examples show alternative outcomes for one check. A and B identify attempts in this session.
+
+```text
+Manual build · required · npm run build · cwd docs/ · whole manual · base independent
+PASS · fresh A on T0 · exit 0, 0 errors · ignored builder from immutable release R
+REUSED · A on T0 · same full tier and scope · verified builder still uses R
+PASS (carried from T0) · A → retry B on T1 · only cart changed, manual imports no cart code, builder still uses R
+Partial · B on T1 · SKIPPED · builder unavailable
 ```
-## Formatting
-Status: PASS
 
-## Linting
-Status: FAIL
-Errors:
-src/components/Button.tsx:15:3
-  error: 'unused' is defined but never used  @typescript-eslint/no-unused-vars
-
-src/utils/helpers.ts:42:10
-  error: Missing return type on function      @typescript-eslint/explicit-function-return-type
-
-## Type Checking
-Status: PASS
-
-## Build
-Status: PASS
-
-## Unit Tests
-Status: FAIL
-Errors:
-FAIL src/utils/helpers.test.ts
-  ● calculateTotal › should handle empty array
-    Expected: 0
-    Received: undefined
-
-    at Object.<anonymous> (src/utils/helpers.test.ts:25:14)
-
-## Component Tests
-Status: SKIPPED (no component-test target found)
-
-## Integration Tests
-Status: PASS
-
-## E2E Tests
-Status: SKIPPED (not running E2E for this verification)
-```
+If the manual includes a generated cart example, the build depends on cart behavior. Rerun it after a cart fix even if no manual source changed.
 
 ## Evidence Before Claims
 
