@@ -7,7 +7,7 @@
   "code-encode-constraint-guidance.bats": 94,
   "code-migrate-guidance.bats": 61,
   "codebase-audit-guidance.bats": 84,
-  "cold-reader-guidance.bats": 34,
+  "cold-reader-guidance.bats": 29,
   "commit-conventions-guidance.bats": 10,
   "commit-message-guidance.bats": 18,
   "comprehension-read-guidance.bats": 24,

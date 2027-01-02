@@ -64,5 +64,5 @@ Judge each item as the reader named in the fixed reader contract in Part 1 of `r
 
 ## Cold read
 
-- [ ] The cold read ran once in a fresh agent and its findings were applied, or `When to Skip the Cold Read` in `references/readability-pass.md` allowed the skip. Running non-interactively is not by itself a reason to skip.
-- [ ] The run output, outside the PR body, has exactly one line starting `Cold read:`, either the outcome or `Cold read: skipped (<reason>)`, followed by at most three open questions.
+- [ ] The cold read ran once in a fresh agent unless `When to Skip the Cold Read` in `references/readability-pass.md` allowed the skip. Apply usable findings once and record any failure. Running non-interactively is not by itself a reason to skip.
+- [ ] The run output, outside the PR body, has exactly one line starting `Cold read:`, giving the outcome with any reduced-isolation caveat, `Cold read: failed (<reason>)`, or `Cold read: skipped (<reason>)`, followed by at most three open questions.

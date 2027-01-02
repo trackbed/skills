@@ -358,13 +358,15 @@ The [completion evaluation guide](../evals/review-completion/README.md) provides
 
 ### Cold Reader Isolation Probe
 
-`trackbed:cold-reader` promises to start without the project's instruction files. The offline tests check the probe's logic; only a live run checks the promise, so run it after a Claude Code or Agent SDK upgrade that touches subagent startup. It runs the `claude` on your `PATH`, uses your Claude login or `ANTHROPIC_API_KEY`, and spends a few short sessions of model usage:
+`trackbed:cold-reader` requests omission of project instructions on Claude Code 2.1.271 or later. Offline tests check the probe's logic. Use the live check after a Claude Code or Agent SDK upgrade that touches subagent startup. It runs the `claude` on your `PATH`, uses your Claude login or `ANTHROPIC_API_KEY`, and spends a few short sessions of model usage:
 
 ```bash
 node trackbed/scripts/probe-cold-reader-isolation.js
 ```
 
 Pass `--model <model>` to change the default `sonnet`, `--variant isolated`, `control`, or `unreadable` to run one variant, or `--claude-path <path>` to test another binary. It prints a JSON report naming the Claude Code version it tested and exits `0` when every variant passes. The `isolated` variant needs the `control` variant to mean anything: if a normal agent cannot see the planted markers either, the setup is broken and the cold reader's result proves nothing. See the [decision](decisions/2026-11-02-cold-reader-isolation.md).
+
+Before attributing exposure to a failed control, check the executable version, registered plugin agent and effective omission setting. An unsupported or stripped field means the control was absent. If the field was applied, repeated exposure with a passing control suggests a failure on that configuration. Require both control markers, unchanged prompts, no parent marker and no child tool reads in the startup checks. Missing evidence leaves the cause open. The separate denied-read check needs a failed result matching the named read's request ID. Passing that check still means the reader could not access the file.
 
 #### Probe Run Record
 
