@@ -50,11 +50,20 @@ Run a non-mutating environment check and report what is ready, missing, or only 
 
 6. For integrations that are not reliably inspectable from the shell, report them as `manual-check` instead of inventing a status. This includes authenticated app connectors such as Linear and Figma, plus Conductor MCP tool availability, unless their local configuration is directly visible. In the readable report, give one concrete action the user can take to check each integration and the visible result that confirms it. Keep credentials in the provider's own UI. Never ask for secrets in chat.
 
-7. Open the human-readable reply with the readiness status and its reason. If blocked, name the first required tool to fix. Follow with the grouped results and guidance. For `--json` and `--help`, return the requested output directly.
+7. For `--json` and `--help`, return the requested output directly. Open the human-readable reply with the overall readiness status and its reason. If blocked, name the first required tool to fix.
    - `Ready` when all tool checks pass.
    - `Ready with optional gaps` when all required tool checks pass and a recommended or optional tool check fails.
    - `Blocked`: at least one required tool is missing, below its documented minimum version, or unable to complete its runtime probe.
-   - List any step 5 findings after the tool results as cleanup notes. They never change the status.
+
+   If the user has already named a task in this conversation, add one line below the verdict explaining what to check or retry. Otherwise skip the line without asking. Keep the verdict unchanged. Use only the report and facts already supplied. Never run the task or probe a service. Preserve the user's flags and leave unrelated install hints in the grouped results.
+   - If the code review used `--inline`, point the user to the original conversation. That mode neither creates nor updates `REVIEW_OVERVIEW.md`.
+   - For a saved code review, point the user to `REVIEW_OVERVIEW.md` in the original checkout's root or its Git-ignored Conductor `.context/`. Reading it needs no new review.
+   - For any workflow with a `Blocked` verdict, tell the user to fix the first required failure and rerun `/trackbed:setup` before retrying the workflow. This takes priority over task advice below.
+   - For a branch review without posted comments, suggest `/trackbed:pr:code-review --no-diff-comments`. Missing `gh` alone need not stop a local review. If the user reported a failed base lookup, suggest verifying the target branch and retrying with `--base <branch>`.
+   - For live product review with `Conductor mode: cloud`, explain that review here is code-only. For browser evidence, suggest retrying `/trackbed:pr:product-review <app-url>` in a local session with browser tools and the running app's URL.
+   - If access is uncertain, name the manual check before retrying. For example, confirm the intended Linear workspace in the provider UI or check the session's command list for a missing skill. A listed connector cannot confirm access, and a cached plugin cannot confirm activation.
+
+   Follow with the grouped results and guidance. List any step 5 findings after the tool results as cleanup notes. They never change the status.
 
 ## Safety Rules
 
