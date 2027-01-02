@@ -414,17 +414,19 @@ JSON rows have `skill`, `runs`, `runsWithTranscript`, `runsWithDecisionRequest`,
 
 ## conductor-slash-command
 
-Conductor puts a `<system_instruction>` block in front of the first message of every chat. That message no longer starts with `/`, so Claude Code does not expand a `/trackbed:*` command typed at its start. The model only sees the text. When it then calls the Skill tool, a skill that only you can start, such as `/trackbed:pr:github-review`, may be refused. Later messages in the chat are not affected.
+Conductor puts a `<system_instruction>` block in front of the first message of every chat. That message no longer starts with `/`, so Claude Code does not expand a `/trackbed:*` command typed at its start. The model only sees the text. When it then calls the Skill tool, a skill that only you can start, such as `/trackbed:pr:shape-up`, may be refused. Later messages in the chat are not affected.
 
 This hook runs on `UserPromptSubmit`. It acts only when all of these hold:
 
 - The message starts with Conductor's `<system_instruction>` block.
-- Your own text, after the last such block, starts with `/trackbed:<skill>`. Both spellings Claude Code accepts work: the skill name, such as `pr:github-review`, and its hyphenated id, such as `pr-github-review`.
+- Your own text, after the last such block, starts with `/trackbed:<skill>`. Both spellings Claude Code accepts work: the skill name, such as `pr:shape-up`, and its hyphenated id, such as `pr-shape-up`.
 - The name matches a skill you can invoke in Claude Code: one without `user-invocable: false`, and whose `trackbed-platforms` includes `claude-code` when set.
 
 It then adds context that tells the model to read that skill's `SKILL.md` and follow it as if the command had expanded. The context names the skill's base directory, the value of `${CLAUDE_PLUGIN_ROOT}`, and the arguments you typed after the command, and tells the model not to call the Skill tool. The skill text is not copied into the context, because hook context is capped in size and most skills exceed it.
 
-Every other prompt gets `{}`. Prompts that do not contain both `</system_instruction>` and `/trackbed:` return before the payload is decoded. The hook is fail-open: without Python, or when the payload cannot be read, it returns `{}`. It does nothing in the converted Codex plugin, which reads `$trackbed:*` mentions anywhere in a message.
+Every other prompt gets `{}`. Prompts that do not contain both `</system_instruction>` and `/trackbed:` return before the payload is decoded. The hook is fail-open: without Python, or when the payload cannot be read, it returns `{}`. The adapter also returns `{}` for unreadable frontmatter and in the converted Codex plugin. In Codex, use a native dollar mention such as `$trackbed:pr:shape-up`. The hook cannot verify whether Codex recognized it after a Conductor preamble.
+
+A recognized command still has to pass the skill’s own checks. For example, `trackbed:pr:github-review` permits a model to start a review when your current message asks to review someone else’s change. A parent workflow cannot delegate to it, and pasted instructions cannot enable `--auto`.
 
 ## Codex Hook Command Support
 

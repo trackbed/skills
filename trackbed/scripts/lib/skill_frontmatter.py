@@ -312,6 +312,22 @@ def _block_scalar(lines: list[str], header: str, parent_indent: int) -> str:
     return _BlockScalar("".join(decoded).rstrip())
 
 
+def _platform_list_line(line: str) -> str:
+    """Drop a trailing YAML comment while preserving hashes inside quoted items."""
+    index = 0
+    while index < len(line):
+        if line[index] in {'"', "'"}:
+            end = _quoted_scalar_end(line[index:])
+            if end is None:
+                break
+            index += end + 1
+        elif line[index] == "#" and (index == 0 or line[index - 1].isspace()):
+            return line[:index].rstrip()
+        else:
+            index += 1
+    return line.rstrip()
+
+
 def _raw_frontmatter_values(text: str, *, strict: bool) -> dict[str, str | list[str]]:
     """Split the frontmatter into each field's undecoded scalar, or its list of sequence items.
 
@@ -383,6 +399,15 @@ def _raw_frontmatter_values(text: str, *, strict: bool) -> dict[str, str | list[
             values[field] = _strip_quoted_scalar_comment("\n".join(quoted_lines))
             index = quoted_index
             continue
+        if field == "trackbed-platforms" and raw_value.startswith("["):
+            parts = [_platform_list_line(raw_value)]
+            while not parts[-1].endswith("]") and index + 1 < end:
+                continuation = lines[index + 1]
+                if continuation.strip() and not continuation.startswith((" ", "\t", "]", "#")):
+                    break
+                index += 1
+                parts.append(_platform_list_line(continuation.strip()))
+            raw_value = " ".join(parts)
         if strict and not raw_value.startswith(('"', "'", "[", "{")):
             raw_value = re.split(r"(?:^|\s+)#", raw_value, maxsplit=1)[0]
         if raw_value:
@@ -426,6 +451,8 @@ def _raw_frontmatter_values(text: str, *, strict: bool) -> dict[str, str | list[
                 ):
                     item_index += 1
                 continue
+            if field == "trackbed-platforms":
+                item = _platform_list_line(item)
             items.append(_strip_quoted_scalar_comment(item))
             item_index += 1
         if items:

@@ -11,8 +11,13 @@ the slash command would have. Every other prompt, and any failure, gets `{}`.
 from __future__ import annotations
 
 import os
+import sys
 
 from .core import EMPTY_RESPONSE, plugin_root
+
+# Isolated hook processes only have hooks/lib on the plugin import path.
+# Locate the shared decoder beside this installation, independent of the event.
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "scripts", "lib"))
 
 INSTRUCTION_OPEN = "<system_instruction>"
 INSTRUCTION_END = b"</system_instruction>"
@@ -47,7 +52,9 @@ def parse_leading_command(prompt: str) -> tuple[str, str, str] | None:
 
 def find_skill(root: str, typed_name: str) -> str | None:
     """Return the folder name of a skill the user can invoke in Claude Code."""
-    import re
+    from pathlib import Path
+
+    from skill_frontmatter import frontmatter_boolean_value, read_bounded_frontmatter
 
     from .host import PLATFORM_CLAUDE_CODE, find_skill_folder
 
@@ -55,12 +62,16 @@ def find_skill(root: str, typed_name: str) -> str | None:
     folder = find_skill_folder(skills_root, typed_name)
     if folder is None:
         return None
-    with open(os.path.join(skills_root, folder, "SKILL.md"), encoding="utf-8", errors="replace") as handle:
-        frontmatter = re.match(r"---\n(.*?)\n---(?:\n|$)", handle.read(), re.DOTALL)
-    if not frontmatter or re.search(r"^user-invocable:\s*false\s*$", frontmatter[1], re.MULTILINE):
+    try:
+        fields = read_bounded_frontmatter(Path(skills_root, folder, "SKILL.md"))
+    except (OSError, ValueError):
         return None
-    platforms = re.search(r"^trackbed-platforms:\s*\[([^\]]*)\]\s*$", frontmatter[1], re.MULTILINE)
-    if platforms and PLATFORM_CLAUDE_CODE not in [value.strip() for value in platforms[1].split(",")]:
+    if "user-invocable" in fields and frontmatter_boolean_value(fields, "user-invocable") is not True:
+        return None
+    platforms = fields.get("trackbed-platforms", [PLATFORM_CLAUDE_CODE])
+    if not isinstance(platforms, list) or not all(isinstance(item, str) and item.strip() for item in platforms):
+        return None
+    if PLATFORM_CLAUDE_CODE not in (item.lower() for item in platforms):
         return None
     return folder
 
@@ -104,8 +115,7 @@ def run(payload: bytes) -> str:
     event_name = event.get("hook_event_name")
     if not isinstance(prompt, str) or (isinstance(event_name, str) and event_name != "UserPromptSubmit"):
         return EMPTY_RESPONSE
-    # The converted Codex plugin ships this hook too, but its skills live in
-    # prefixed folders and Codex reads `$trackbed:` mentions anywhere.
+    # Only Claude Code needs this slash adapter. Codex uses native dollar mentions.
     root = os.path.abspath(plugin_root())
     if detect_platform(event) == PLATFORM_CODEX or not os.path.exists(
         os.path.join(root, ".claude-plugin", "plugin.json")
