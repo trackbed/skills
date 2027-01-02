@@ -44,7 +44,7 @@ Packaged shell excerpts use `${1}` for literal positional parameters and awk `$(
 
 ## Converter Contract
 
-The loader reads each skill's, agent's, and legacy command's frontmatter from the plugin's generated `docs/frontmatter-manifest.json`, which `scripts/generate-frontmatter-manifest.py` writes with the contract linter's parser; the converter parses no source frontmatter itself. Each entry records the SHA-256 of its frontmatter text. When the manifest is missing or an entry no longer matches its file, the loader regenerates every entry through `python3`, so a clean `trackbed` checkout or `npx` install needs no Python.
+The loader reads each skill's, agent's, and legacy command's frontmatter from the plugin's generated `docs/frontmatter-manifest.json`, which `scripts/generate-frontmatter-manifest.py` writes with the contract linter's parser; the converter parses no source frontmatter itself. Each entry records the SHA-256 of its frontmatter text. When the manifest is missing or an entry no longer matches its file, the loader regenerates the missing or stale entries in memory through `python3`, so a clean `trackbed` checkout or `npx` install needs no Python.
 
 `convertClaudeToCodex` produces one `CodexBundle` with these generated surfaces:
 
@@ -56,6 +56,12 @@ The loader reads each skill's, agent's, and legacy command's frontmatter from th
 - `rewriteMarkdown` converts instructions in source skill bodies and copied Markdown resources. It resolves plugin-root references in all Markdown the builder writes, including command and agent skills whose instructions were converted when the bundle was created.
 
 `buildCodexMarketplace` writes that bundle as `<out>/.agents/plugins/marketplace.json` plus `<out>/plugins/<name>/` with `.codex-plugin/plugin.json`, `skills/`, `scripts/`, and optionally `hooks/`. Entries in `skillDirs` and `generatedSkills` whose source sets `disable-model-invocation: true` carry `allowImplicitInvocation: false`, and the builder writes `skills/<skill>/agents/openai.yaml` with `policy.allow_implicit_invocation: false` for each of them. `install` builds the marketplace under the Codex home, registers it with `codex plugin marketplace add`, installs with `codex plugin add`, and fails if Codex reports an install path other than `cacheRelativePath`. The release workflow publishes the same build to the `codex-plugin` branch so `codex plugin marketplace add trackbed/skills --ref codex-plugin` installs without a checkout.
+
+### Invocation checks
+
+The installer and publication workflows check the source manifest, then [compare the built plugin](../scripts/convert-plugin/README.md#verification) with its decoded entries. A missing explicit-only policy fails the check even if the skill count is unchanged. Claude Code’s optional [Conductor adapter](hooks.md#conductor-slash-command) handles leading slash commands after the preamble. Codex relies on native dollar mentions. Neither path grants permission to bypass caller, argument or write gates.
+
+The converted plugin retains `user-invocable: false` on background skills. Codex menu visibility and first-message recognition require host verification. Converted agents are skills in Codex, so their presence alone cannot establish Claude-style delegation behavior.
 
 Installed output under the Codex plugin cache, the generated marketplace, or the published branch is not source behavior. Repository-local `./.agents/skills/` remains the local-only source for maintenance skills. Change canonical source or converter modules, then rebuild.
 

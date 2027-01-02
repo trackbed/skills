@@ -11,6 +11,7 @@ This directory contains the implementation behind `scripts/convert-plugin.js`. T
 | `codex-transformer.js` | Converts Claude components into a Codex bundle, describes the native plugin package, and supplies the Markdown rewrite used during the build. |
 | `ask-user-question-parser.js` | Parses and rewrites structured `AskUserQuestion` prompt blocks into direct-chat instructions. |
 | `codex-runtime.json` | Lists the shared runtime files and directories to package. `executableFiles` and `dereferenceFiles` are relative to their listed directory. The converter follows symlinks at `dereferenceFiles` paths. |
+| `check-invocation.js` | Checks the staged Trackbed plugin against the verified source manifest before installation tests and publication. |
 | `codex-plugin-builder.js` | Writes the marketplace tree and verifies ownership of nonempty directories before the CLI replaces or removes them. |
 | `codex-shared-scripts.js` | Builds the plugin cache root expression and rewrites `CLAUDE_PLUGIN_ROOT` references in converted Markdown. |
 | `codex-markdown-resources.js` | Walks source directories and applies the bundle's rewrite to the corresponding copied Markdown files. |
@@ -46,6 +47,17 @@ agent_skills=<integer>
 `--json` returns the same ordered fields in one JSON object. `codex_skills` counts converted skill directories plus generated command skills; `agent_skills` counts generated Codex agent skills. `stats` never loads the builder or Codex CLI. The root [README](../../../README.md#codex) owns command syntax and the public field contract.
 
 ## Verification
+
+From the repository root, check a fresh build in an empty output directory. The installer and publication workflows use the same checks.
+
+```bash
+OUT_DIR="$(mktemp -d)"
+python3 trackbed/scripts/generate-frontmatter-manifest.py --check
+node trackbed/scripts/convert-plugin.js build trackbed --out "$OUT_DIR"
+node trackbed/scripts/convert-plugin/check-invocation.js "$OUT_DIR/plugins/trackbed"
+```
+
+The last step reads the checked manifest independently of the conversion bundle. It verifies the plugin name, platform-filtered folders, frontmatter names, invocation flags and explicit-only policies. Ambiguous names fail the release check. Only a host can confirm actual command recognition.
 
 Run the CLI smoke tests after changing the entry point or its public contract; they drive the fake `codex` in `tests/test_helper/mocks`:
 

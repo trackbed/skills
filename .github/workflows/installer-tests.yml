@@ -34,10 +34,12 @@ jobs:
           OUT_DIR="$RUNNER_TEMP/${plugin}-marketplace"
           rm -rf "$OUT_DIR"
 
+          python3 trackbed/scripts/generate-frontmatter-manifest.py --check
           node ./trackbed/scripts/convert-plugin.js build "$plugin" --out "$OUT_DIR"
           eval "$(node ./trackbed/scripts/convert-plugin.js stats "$plugin" | sed 's/^/EXPECTED_/')"
 
           PLUGIN_ROOT="$OUT_DIR/plugins/$plugin"
+          node trackbed/scripts/convert-plugin/check-invocation.js "$PLUGIN_ROOT"
           test -f "$OUT_DIR/.agents/plugins/marketplace.json"
           test -f "$PLUGIN_ROOT/.codex-plugin/plugin.json"
           test -f "$PLUGIN_ROOT/hooks/hooks.json"

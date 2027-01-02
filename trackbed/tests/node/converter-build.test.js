@@ -809,3 +809,126 @@ test("build refuses non-empty output roots and duplicate skill names", async () 
     );
   });
 });
+
+test("release check rejects invocation drift in a staged plugin", async () => {
+  const {
+    checkInvocation,
+  } = require("../../scripts/convert-plugin/check-invocation");
+  await withTempDir(async (root) => {
+    const components = {
+      "commands/local.md": { frontmatter: { name: "kit:local" } },
+      "skills/kit:write/SKILL.md": {
+        frontmatter: {
+          name: "kit:write",
+          "user-invocable": true,
+          "disable-model-invocation": "true",
+        },
+      },
+      "skills/kit:read/SKILL.md": {
+        frontmatter: {
+          name: "kit:read",
+          "user-invocable": false,
+          "disable-model-invocation": false,
+        },
+      },
+      "skills/kit:local/SKILL.md": {
+        frontmatter: {
+          name: "kit:local",
+          "trackbed-platforms": ["claude-code"],
+        },
+      },
+      "agents/reviewer.md": { frontmatter: { name: "reviewer" } },
+      "commands/legacy.md": {
+        frontmatter: {
+          name: "Legacy Command",
+          "disable-model-invocation": true,
+        },
+      },
+    };
+    await writeJson(path.join(root, ".codex-plugin/plugin.json"), {
+      name: "trackbed",
+      skills: "./skills/",
+    });
+    /** @param {string} name */
+    const folder = (name) => path.join(root, "skills", name);
+    const policy = path.join(folder("kit:write"), "agents/openai.yaml");
+    const deny = "policy:\n  allow_implicit_invocation: false\n";
+    const workflow = path.join(folder("kit:write"), "SKILL.md");
+    const markdown =
+      "---\ndescription: Test skill\nname: kit:write\nuser-invocable: true\ndisable-model-invocation: true\n---\n";
+    await writeFile(workflow, markdown);
+    await writeFile(
+      path.join(folder("kit:read"), "SKILL.md"),
+      "---\ndescription: Test skill\nname: kit:read\nuser-invocable: false\ndisable-model-invocation: false\n---\n",
+    );
+    await writeFile(
+      path.join(folder("reviewer"), "SKILL.md"),
+      "---\ndescription: Test skill\nname: reviewer\n---\n",
+    );
+    await writeFile(
+      path.join(folder("legacy-command"), "SKILL.md"),
+      markdown.replace("kit:write", "legacy-command"),
+    );
+    const check = () => checkInvocation(root, components);
+    await writeFile(policy, deny);
+    await assert.rejects(check, /legacy-command.*openai.yaml/);
+    await writeFile(
+      path.join(folder("legacy-command"), "agents/openai.yaml"),
+      deny,
+    );
+    await check();
+    for (const replacement of [
+      "",
+      'description: "  "\n',
+      "description: false\n",
+    ]) {
+      await writeFile(
+        workflow,
+        markdown.replace("description: Test skill\n", replacement),
+      );
+      await assert.rejects(check, /expected a nonblank description/);
+    }
+    await writeFile(workflow, markdown);
+    await fs.unlink(policy);
+    await assert.rejects(check, /kit:write.*openai.yaml/);
+    for (const invalid of [
+      deny.replace("false", "true"),
+      deny.replace("false", '"false"'),
+      deny + "interface: invalid\n",
+      deny + deny,
+      "policy: [",
+      "policy: {}",
+    ]) {
+      await writeFile(policy, invalid);
+      await assert.rejects(check, /kit:write.*openai.yaml/);
+    }
+    await writeFile(policy, deny);
+    await writeFile(
+      workflow,
+      markdown.replace("kit:write", "trackbed:kit:write"),
+    );
+    await assert.rejects(check, /expected name kit:write/);
+    await writeFile(
+      workflow,
+      markdown.replace("user-invocable: true", "user-invocable: false"),
+    );
+    await assert.rejects(check, /expected user-invocable true/);
+    await writeFile(
+      workflow,
+      markdown.replace(
+        "disable-model-invocation: true",
+        "disable-model-invocation: false",
+      ),
+    );
+    await assert.rejects(check, /expected disable-model-invocation true/);
+    await writeFile(workflow, markdown);
+    await fs.rename(folder("kit:write"), folder("renamed"));
+    await assert.rejects(check, /Unexpected Codex skill folder: renamed/);
+    await fs.rename(folder("renamed"), folder("kit:write"));
+    await writeFile(path.join(folder("kit:read"), "agents/openai.yaml"), deny);
+    await assert.rejects(
+      check,
+      /kit:read.*expected allow_implicit_invocation unset/,
+    );
+  });
+});

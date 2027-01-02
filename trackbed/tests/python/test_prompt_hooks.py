@@ -19,6 +19,9 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 EMPTY_RESPONSE = "{}"
 SPELLINGS = PLUGIN_ROOT / "scripts" / "lib" / "skill-name-spellings.json"
 
+sys.path.insert(0, str(PLUGIN_ROOT / "scripts" / "lib"))
+from skill_frontmatter import frontmatter_boolean_value, frontmatter_values  # noqa: E402
+
 sys.path.insert(0, str(PLUGIN_ROOT / "hooks" / "lib"))
 from hook_runtime import conductor_slash_command, host, skill_usage_stats  # noqa: E402
 
@@ -142,10 +145,40 @@ class ConductorSlashCommandTest(unittest.TestCase):
         self.assertIsNone(conductor_slash_command.find_skill(str(root), "domain:codex-only"))
         self.assertEqual(conductor_slash_command.find_skill(str(root), "domain:both"), "domain:both")
 
+    def test_decodes_visibility_and_platforms_before_adding_context(self) -> None:
+        cases = (
+            ("user-invocable: false", False),
+            ('user-invocable: "false"', False),
+            ("trackbed-platforms: [codex]", False),
+            ("trackbed-platforms:\n  - codex", False),
+            ("trackbed-platforms: [claude-code, codex]", True),
+            ("trackbed-platforms: [codex,\n  claude-code\n]", True),
+            ("trackbed-platforms: [claude-code] # enabled", True),
+            ("trackbed-platforms:\n  - claude-code # enabled", True),
+            ('trackbed-platforms: ["codex # comment", claude-code]', True),
+            ('trackbed-platforms:\n  - "claude-code # quoted"', False),
+            ('trackbed-platforms: ["claude-code", "codex"]', True),
+            ('user-invocable: "TRUE"\ntrackbed-platforms:\n  - Claude-Code', True),
+            ("user-invocable: maybe", False),
+            ("user-invocable: true\nuser-invocable: false", False),
+            ("trackbed-platforms: claude-code", False),
+            ("trackbed-platforms: [claude-code, false]", False),
+        )
+        for fields, visible in cases:
+            with self.subTest(fields=fields):
+                root = plugin_root_with(self, {"kit:read": fields + "\n"})
+                response = self.respond(root, f"{self.BLOCK}/trackbed:kit:read")
+                self.assertEqual("additionalContext" in response, visible)
+
     def test_resolves_every_shipped_user_invocable_skill_by_both_spellings(self) -> None:
         for skill in (PLUGIN_ROOT / "skills").iterdir():
             source = (skill / "SKILL.md").read_text(encoding="utf-8")
-            hidden = "\nuser-invocable: false\n" in source or "\ntrackbed-platforms: [codex]\n" in source
+            fields = frontmatter_values(source)
+            platforms = fields.get("trackbed-platforms", ["claude-code"])
+            assert isinstance(platforms, list)
+            hidden = frontmatter_boolean_value(fields, "user-invocable") is False or "claude-code" not in [
+                platform.lower() for platform in platforms
+            ]
             for typed in (skill.name, skill.name.replace(":", "-")):
                 with self.subTest(typed=typed):
                     self.assertEqual(
