@@ -167,6 +167,9 @@
       "trackbed/scripts/lint_skill_contracts/*.py"
     ],
     "trackbed/tests/python/test_pr_checks.py": ["trackbed/scripts/pr-watch.py"],
+    "trackbed/tests/python/test_routing_trial.py": [
+      "trackbed/evals/skill-runs/prepare_routing.py"
+    ],
     "trackbed/tests/python/test_skill_runs.py": [
       "trackbed/evals/skill-runs/measure.py"
     ],
@@ -216,6 +219,9 @@
     ],
     "trackbed/evals/skill-runs/cases.json": [
       "trackbed/tests/python/test_skill_runs.py"
+    ],
+    "trackbed/evals/skill-runs/routing.json": [
+      "trackbed/tests/python/test_routing_trial.py"
     ],
     "trackbed/evals/skillopt/scripts/review-candidate.sh": [
       "trackbed/tests/skillopt-candidate-review.bats"
