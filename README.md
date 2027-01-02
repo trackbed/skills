@@ -42,7 +42,7 @@ Restart your host (or run `/reload-plugins` in Claude Code). Enter the commands 
 
 ### Get a review without editing code
 
-1. **Check your setup.** `/trackbed:setup` or `$trackbed:setup` installs nothing. Expect `Ready`, `Ready with optional gaps` (check whether you need the missing tool), or `Blocked` (fix the first [required tool](#core-tools) and retry). [Command missing?](trackbed/docs/troubleshooting.md#a-command-is-missing)
+1. **Check your setup.** `/trackbed:setup` or `$trackbed:setup` installs nothing. Expect `Ready`, `Ready with optional gaps`, or `Blocked` (fix the first [required tool](#core-tools) and retry). If you've already described your task, [setup](trackbed/docs/usage/setup.md) suggests what to check or retry next. [Command missing?](trackbed/docs/troubleshooting.md#a-command-is-missing)
 2. **Review the branch.** To write a local report without editing code or posting Conductor diff comments, run `/trackbed:pr:code-review --no-diff-comments` or `$trackbed:pr:code-review --no-diff-comments`.
 3. **Read the evidence.** Open `REVIEW_OVERVIEW.md` in the project root, or in `.context/` in Conductor when Git ignores that folder. Check coverage first, then the most severe finding. Here's a sample from a saved-cart feature:
 

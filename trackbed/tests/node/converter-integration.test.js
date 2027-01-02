@@ -276,6 +276,23 @@ for (const hooks of [true, false]) {
   });
 }
 
+test("setup retry commands use the host prefix and preserve review arguments", async () => {
+  const plugin = await loadClaudePlugin(path.resolve(__dirname, "../.."));
+  const bundle = convertClaudeToCodex(plugin);
+  const setup = bundle.skillDirs.find((skill) => skill.name === "setup");
+  assert.ok(setup);
+
+  const codex = bundle.rewriteMarkdown(setup);
+  for (const command of [
+    "trackbed:setup",
+    "trackbed:pr:code-review --no-diff-comments",
+    "trackbed:pr:product-review <app-url>",
+  ]) {
+    assert.ok(setup.body.includes("`/" + command + "`"), command);
+    assert.ok(codex.includes("`$" + command + "`"), command);
+  }
+});
+
 test("canonical plugin build preserves runtime path dependency closure", async () => {
   await withTempDir(async (root) => {
     const pluginRoot = path.resolve(__dirname, "../..");
