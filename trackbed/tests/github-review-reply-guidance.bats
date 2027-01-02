@@ -8,6 +8,19 @@ setup() {
   REPLY_SKILL="$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md"
 }
 
+@test "resolve-review separates a direct request to fix findings from delegated implementation" {
+  local resolver="$PLUGIN_ROOT/skills/pr:resolve-review/SKILL.md"
+  local decision="$PLUGIN_ROOT/docs/decisions/2026-08-29-model-invocable-orchestration-children.md"
+
+  assert_concepts "$resolver" "Model Invocation Contract" "user clearly asked" "this session" "resolve review findings"
+  assert_concepts "$resolver" "Model Invocation Contract" "do not infer authorization" "review report"
+  assert_concepts "$resolver" "Model Invocation Contract" "direct user request" "flag" "discovery mode"
+  assert_concepts "$decision" "Hand-off repair exceptions" "trackbed:pr:resolve-review" "user clearly asks" "this session" "fix review findings"
+  assert_concepts "$decision" "Hand-off repair exceptions" "summary request" "attached review" "does not authorize fixes"
+  assert_concepts "$decision" "Hand-off repair exceptions" "only two parents" "trackbed:pr:resolve-review" "--implement-only" "scoped structured findings"
+  assert_concepts "$decision" "Hand-off repair exceptions" "delegating parent never passes" "--source" "without findings"
+}
+
 @test "github review reply hands resolve-review only its guarded implement-only payload" {
   run python3 - "$PLUGIN_ROOT/skills/pr:github-review-reply/SKILL.md" "$PLUGIN_ROOT/skills/pr:resolve-review/SKILL.md" << 'PY'
 import pathlib
