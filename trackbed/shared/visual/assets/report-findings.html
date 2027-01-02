@@ -50,6 +50,16 @@
         </p>
       </header>
 
+      <div class="tr-kpis">
+        <div class="tr-kpi"><b>3</b><span>findings from this branch</span></div>
+        <div class="tr-kpi"><b>2</b><span>block merge</span></div>
+        <div class="tr-kpi"><b>1</b><span>filtered as pre-existing</span></div>
+        <div class="tr-kpi"><b>9 of 9</b><span>reviewers finished</span></div>
+      </div>
+
+      <!-- If the record qualifies coverage, repeat its warning here in a tr-callout
+           with data-tone="warn". Keep the full coverage record in About this review. -->
+
       <!-- Explain the labels this report uses, in its own terms. Closed by default. -->
       <details class="tr-legend">
         <summary>How to read this report</summary>
@@ -67,14 +77,7 @@
         </dl>
       </details>
 
-      <div class="tr-kpis">
-        <div class="tr-kpi"><b>3</b><span>findings from this branch</span></div>
-        <div class="tr-kpi"><b>2</b><span>block merge</span></div>
-        <div class="tr-kpi"><b>1</b><span>filtered as pre-existing</span></div>
-        <div class="tr-kpi"><b>9 of 9</b><span>reviewers finished</span></div>
-      </div>
-
-      <!-- Sections the reader decides on come first, most severe first. -->
+      <!-- Keep findings expanded, most severe first. Fold only the reference sections. -->
       <section data-section id="critical">
         <h2>Critical issues</h2>
         <article

@@ -28,6 +28,7 @@
    *   text: string,
    *   order: number,
    *   triageable: boolean,
+   *   reference: boolean,
    * }} EntryData
    * @typedef {{
    *   acceptLabel: string,
@@ -746,6 +747,11 @@
     return node;
   }
 
+  /** @param {string} text @param {Record<string, string>} [attrs] */
+  function button(text, attrs) {
+    return el("button", { type: "button", class: "tr-btn", text, ...attrs });
+  }
+
   /**
    * @param {string} key
    * @param {unknown} value
@@ -833,6 +839,10 @@
   /** @param {HTMLElement} main @returns {ReportMeta} */
   function readMeta(main) {
     const shape = (main.dataset.shape ?? "").trim();
+    const nouns =
+      main.dataset.noun ??
+      (shape === "findings" ? "finding findings" : "entry entries");
+    const [nounOne, nounMany] = nouns.trim().split(/\s+/);
     return {
       shape,
       runId: main.dataset.runId,
@@ -852,8 +862,8 @@
         main.dataset.acceptLabel,
         main.dataset.dismissLabel,
       ),
-      nounOne: (main.dataset.noun ?? "").trim().split(/\s+/)[0] || "entry",
-      nounMany: (main.dataset.noun ?? "").trim().split(/\s+/)[1] || "entries",
+      nounOne,
+      nounMany,
     };
   }
 
@@ -917,13 +927,34 @@
       );
       fact("Generated", meta.generated.replace("T", " "));
       if (meta.commit) fact("Commit", meta.commit.slice(0, 12));
-      header.append(
+      const snapshot = el("p", {
+        class: "tr-snapshot",
+        text: `Snapshot of ${meta.source}, which stays the record. Later changes to that file do not appear here, and triage decisions are saved only in this browser.`,
+      });
+      if (meta.shape !== "findings") {
+        header.append(provenance, snapshot);
+        return;
+      }
+      const details = el("details", { class: "tr-source" }, [
+        el("summary", { text: "Snapshot · source and date" }),
         provenance,
-        el("p", {
-          class: "tr-snapshot",
-          text: `Snapshot of ${meta.source}, which stays the record. Later changes to that file do not appear here, and triage decisions are saved only in this browser.`,
-        }),
-      );
+        snapshot,
+      ]);
+      const legend = main.querySelector(":scope > .tr-legend");
+      const summary =
+        main.querySelector(":scope > .tr-callout") ??
+        main.querySelector(":scope > .tr-kpis");
+      (summary ?? header).after(details);
+      if (legend) details.after(legend);
+      window.addEventListener("beforeprint", () => {
+        if (details.open) return;
+        details.open = true;
+        window.addEventListener(
+          "afterprint",
+          () => details.removeAttribute("open"),
+          { once: true },
+        );
+      });
     }
   }
 
@@ -956,9 +987,23 @@
       // The severity label is shown on the badge the runtime adds later, so it is not in textContent yet.
       const text =
         `${id} ${Object.values(facets).join(" ")} ${node.dataset.severityLabel ?? ""} ${node.textContent ?? ""}`.toLowerCase();
+      // Only the authored section marks a reference. A finding may itself be read-only or folded.
+      const reference =
+        meta.shape === "findings" &&
+        !!node.closest("[data-section][data-collapsed]");
       const triageable = !node.closest('[data-triage="off"]');
       const removes = (node.dataset.removes ?? "").split(/\s+/).filter(Boolean);
-      return { id, title, facets, location, removes, text, order, triageable };
+      return {
+        id,
+        title,
+        facets,
+        location,
+        removes,
+        text,
+        order,
+        triageable,
+        reference,
+      };
     });
     const triageable = entries.filter((entry) => entry.triageable);
     // Filters and the summary use the report's own word for a severity level.
@@ -969,7 +1014,8 @@
       if (value && !severityLabels[value])
         severityLabels[value] = node.dataset.severityLabel || value;
     }
-    return { entryNodes, entries, triageable, severityLabels };
+    const references = entries.filter((entry) => entry.reference);
+    return { entryNodes, entries, triageable, severityLabels, references };
   }
 
   /**
@@ -1009,17 +1055,19 @@
     const items = [];
     /** @type {{ location: ReportLocation | null, link: HTMLAnchorElement }[]} */
     const openLinks = [];
+    const inventory = readEntries(inputs);
+    const mixed = inventory.references.length > 0;
     return {
       ...inputs,
-      ...readEntries(inputs),
+      ...inventory,
       triageWords,
       view,
       navigation,
       sections,
       items,
       openLinks,
-      filters: createFilterControls(inputs.meta),
-      bottomBar: createBottomBarControls(inputs.meta),
+      filters: createFilterControls(inputs.meta, mixed),
+      bottomBar: createBottomBarControls(mixed ? "entry" : inputs.meta.nounOne),
     };
   }
 
@@ -1135,7 +1183,10 @@
       const count = el("span", { class: "tr-section-count" });
       const empty = el("p", {
         class: "tr-section-empty",
-        text: `No ${meta.nounMany} match the current filters.`,
+        text:
+          meta.shape === "findings"
+            ? "No matches in this section."
+            : `No ${meta.nounMany} match the current filters.`,
       });
       empty.hidden = true;
       /** @type {HTMLElement | null} */
@@ -1262,6 +1313,7 @@
         setOpen(Boolean(body.hidden));
       });
       node.addEventListener("click", () => {
+        if (node.hidden) return;
         page.navigation.pinned = index;
         setCurrent(page, index);
       });
@@ -1280,6 +1332,7 @@
         navLink.setAttribute("data-severity", data.facets.severity);
       navLink.addEventListener("click", (event) => {
         event.preventDefault();
+        if (meta.shape === "findings") setOpen(true);
         go(page, index);
       });
       const section =
@@ -1312,17 +1365,8 @@
     const { data, node, navLink, setOpen } = item;
     const { acceptLabel, dismissLabel, acceptedLabel, dismissedLabel } =
       page.meta;
-    const accept = el("button", {
-      type: "button",
-      class: "tr-btn",
-      text: acceptLabel,
-    });
-    const dismiss = el("button", {
-      type: "button",
-      class: "tr-btn",
-      "data-tone": "dismiss",
-      text: dismissLabel,
-    });
+    const accept = button(acceptLabel);
+    const dismiss = button(dismissLabel, { "data-tone": "dismiss" });
     const note = el("input", {
       type: "text",
       "aria-label": `Note for ${data.id}`,
@@ -1405,32 +1449,37 @@
     }
   }
 
-  /** @param {ReportMeta} meta */
-  function createFilterControls(meta) {
+  /** @param {ReportMeta} meta @param {boolean} mixed */
+  function createFilterControls(meta, mixed) {
     /** @type {{ facet: string, value: string, chip: HTMLButtonElement, count: HTMLElement }[]} */
     const chips = [];
     const search = el("input", {
       type: "search",
-      placeholder: `Search ${meta.nounMany} (press /)`,
-      "aria-label": `Search ${meta.nounMany}`,
+      placeholder: mixed ? "Search (/)" : `Search ${meta.nounMany} (press /)`,
+      "aria-label": `Search ${meta.nounMany}${mixed ? " and references" : ""}`,
     });
-    const moreButton = el("button", {
-      type: "button",
-      class: "tr-btn",
+    const moreButton = button("", {
       "aria-controls": "tr-deck-more",
       "aria-expanded": "false",
     });
     const resultText = el("span");
-    const clearFilters = el("button", {
-      type: "button",
-      class: "tr-btn",
-      text: "Clear filters",
-    });
+    const clearFilters = button("Clear filters");
     const result = el("p", { class: "tr-result", role: "status" }, [
       resultText,
       clearFilters,
     ]);
     return { chips, search, moreButton, resultText, clearFilters, result };
+  }
+
+  /** @param {PageContext} page @param {EntryData[]} [matches] */
+  function entryTotals({ entries, references, meta }, matches) {
+    const findings = entries.length - references.length;
+    const refs = references.length;
+    const shownRefs = matches?.filter((entry) => entry.reference).length ?? 0;
+    const prefix = matches ? `${matches.length - shownRefs} of ` : "";
+    const total = `${prefix}${findings} ${noun(meta, findings)}`;
+    if (!refs) return total;
+    return `${total}, ${matches ? `${shownRefs} of ` : ""}${refs} ${refs === 1 ? "reference" : "references"}`;
   }
 
   /** @param {PageContext} page */
@@ -1446,18 +1495,21 @@
       class: "tr-deck",
       "aria-label": "Summary and filters",
     });
-    const reference = entries.length - triageable.length;
+    const readOnly = entries.length - triageable.length;
     const total =
-      triageable.length > 0 && reference > 0
-        ? `${triageable.length} ${noun(meta, triageable.length)} to decide, ${reference} for reference`
-        : `${entries.length} ${noun(meta, entries.length)}`;
+      meta.shape !== "findings" && triageable.length && readOnly
+        ? `${triageable.length} ${noun(meta, triageable.length)} to decide, ${readOnly} for reference`
+        : entryTotals(page);
     const deckTop = el("div", { class: "tr-deck-top" }, [
       el("span", { class: "tr-total", text: total }),
     ]);
     const more = el("div", { class: "tr-deck-more", id: "tr-deck-more" });
     more.hidden = true;
 
-    const severityCounts = countBy(entries, "severity");
+    const severityCounts = countBy(
+      entries.filter((entry) => !entry.reference),
+      "severity",
+    );
     if (meta.facets.includes("severity") && severityCounts.length > 0) {
       const summary = severityCounts
         .map(
@@ -1498,8 +1550,13 @@
         },
         [el("span", { class: "tr-facet-name", text: titleCase(facet) })],
       );
+      const refs = new Map(countBy(page.references, facet));
       for (const [value, count] of values) {
-        const counter = el("b", { text: String(count) });
+        const ref = refs.get(value) ?? 0;
+        const text = ref
+          ? `${count > ref ? `${count - ref} + ` : ""}${ref} ref`
+          : String(count);
+        const counter = el("b", { text });
         const chip = el(
           "button",
           { type: "button", class: "tr-chip", "aria-pressed": "false" },
@@ -1554,7 +1611,10 @@
     deckFind.append(moreButton);
     deck.append(deckFind, more);
 
-    clearFilters.addEventListener("click", () => resetFilters(page));
+    clearFilters.addEventListener("click", () => {
+      resetFilters(page);
+      if (meta.shape === "findings") search.focus();
+    });
     const slot = main.querySelector("[data-controls]");
     if (slot) slot.append(deck, result);
     else if (sections[0]) sections[0].node.before(deck, result);
@@ -1585,20 +1645,12 @@
       sortEntries(page);
     });
 
-    const expandAll = el("button", {
-      type: "button",
-      class: "tr-btn",
-      text: "Expand all",
-    });
+    const expandAll = button("Expand all");
     expandAll.addEventListener("click", () => {
       for (const section of sections) setFolded(section, false);
       for (const item of items) item.setOpen(true);
     });
-    const collapseAll = el("button", {
-      type: "button",
-      class: "tr-btn",
-      text: "Collapse all",
-    });
+    const collapseAll = button("Collapse all");
     collapseAll.addEventListener("click", () => {
       for (const item of items) item.setOpen(false);
     });
@@ -1686,7 +1738,7 @@
   }
 
   /** @param {PageContext} page */
-  function mountOutline({ sections, entries }) {
+  function mountOutline({ sections, entries, meta, main }) {
     const nav = el("nav", { class: "tr-nav", "aria-label": "Report outline" }, [
       el("p", { class: "tr-nav-title", text: "In this report" }),
     ]);
@@ -1712,43 +1764,31 @@
     }
     if (sections.length > 1 || entries.length > 1) {
       document.body.prepend(nav);
+      if (meta.shape === "findings") {
+        const skip = button("Skip outline", { class: "tr-skip" });
+        main.tabIndex = -1;
+        skip.addEventListener("click", () => main.focus());
+        nav.before(skip);
+      }
       document.body.classList.add("tr-has-nav");
     }
   }
 
-  /** @param {ReportMeta} meta */
-  function createBottomBarControls(meta) {
-    const previous = el("button", {
-      type: "button",
-      class: "tr-btn",
-      "aria-label": `Previous ${meta.nounOne}`,
-      text: "\u2191 Previous",
+  /** @param {string | undefined} unit */
+  function createBottomBarControls(unit) {
+    const previous = button("\u2191 Previous", {
+      "aria-label": `Previous ${unit}`,
     });
-    const next = el("button", {
-      type: "button",
-      class: "tr-btn",
-      "aria-label": `Next ${meta.nounOne}`,
-      text: "\u2193 Next",
+    const next = button("\u2193 Next", {
+      "aria-label": `Next ${unit}`,
     });
-    const nextWaiting = el("button", {
-      type: "button",
-      class: "tr-btn",
-      text: "Next undecided",
-    });
+    const nextWaiting = button("Next undecided");
     const position = el("span", { class: "tr-position", role: "status" });
     const triageCounts = el("span", { class: "tr-triage-counts" });
     const status = el("span", { class: "tr-status", role: "status" });
     const unsaved = el("span", { class: "tr-unsaved", role: "status" });
-    const copyPrompt = el("button", {
-      type: "button",
-      class: "tr-btn tr-primary",
-      text: "Copy prompt",
-    });
-    const clearTriage = el("button", {
-      type: "button",
-      class: "tr-btn",
-      text: "Clear triage",
-    });
+    const copyPrompt = button("Copy prompt", { class: "tr-btn tr-primary" });
+    const clearTriage = button("Clear triage");
     return {
       previous,
       next,
@@ -1814,6 +1854,25 @@
         help,
       );
       document.body.append(bar);
+      if (meta.shape === "findings") {
+        // Reserve the actual toolbar height, including wrapped controls and storage notices.
+        let barHeight = 0;
+        new ResizeObserver(() => {
+          const previousTop = window.innerHeight - barHeight;
+          const { height, top } = bar.getBoundingClientRect();
+          barHeight = height;
+          document.documentElement.style.setProperty(
+            "--bar-space",
+            `${height}px`,
+          );
+          // The reader may have scrolled away from the focused entry.
+          const active = document.activeElement;
+          if (!active || !page.main.contains(active)) return;
+          const rect = active.getBoundingClientRect();
+          if (rect.top >= 0 && rect.bottom <= previousTop && rect.bottom > top)
+            active.scrollIntoView({ block: "nearest", behavior: "instant" });
+        }).observe(bar);
+      }
     }
   }
 
@@ -1879,10 +1938,11 @@
       settings.keys = keysToggle.checked;
       writeStore(SETTINGS_KEY, settings);
     });
+    const unit = page.references.length ? "entry" : meta.nounOne;
     const helpKeys = el("dl", { class: "tr-keys" }, [
-      shortcut("j", `Next ${meta.nounOne}`),
-      shortcut("k", `Previous ${meta.nounOne}`),
-      shortcut("o", `Open or close the ${meta.nounOne}`),
+      shortcut("j", `Next ${unit}`),
+      shortcut("k", `Previous ${unit}`),
+      shortcut("o", `Open or close the ${unit}`),
       shortcut("/", "Search"),
       shortcut("?", "Show or hide this help"),
     ]);
@@ -1901,12 +1961,9 @@
       ]),
     ]);
     help.hidden = true;
-    const helpButton = el("button", {
-      type: "button",
-      class: "tr-btn",
+    const helpButton = button("Shortcuts", {
       "aria-controls": "tr-help",
       "aria-expanded": "false",
-      text: "Shortcuts",
     });
     const toggleHelp = () => {
       help.hidden = !help.hidden;
@@ -1965,10 +2022,13 @@
     const { position, previous, next } = bottomBar;
     const order = pageOrder(page).filter((index) => !items[index].node.hidden);
     const place = order.indexOf(navigation.current);
+    const count = order.length;
+    const mixed = page.references.length > 0;
+    const unit = noun(mixed ? {} : meta, count);
     position.textContent =
-      place === -1
-        ? `${order.length} ${noun(meta, order.length)}`
-        : `${place + 1} of ${order.length}`;
+      place < 0
+        ? `${count} ${unit}`
+        : `${place + 1} of ${count}${mixed ? ` ${unit}` : ""}`;
     previous.disabled = order.length === 0;
     next.disabled = order.length === 0;
   }
@@ -2045,7 +2105,7 @@
     });
     const target = nextWaitingIndex(waiting, order.indexOf(navigation.current));
     if (target === -1) {
-      bottomBar.status.textContent = "Every shown entry has a decision.";
+      bottomBar.status.textContent = "No undecided entries are shown.";
       return;
     }
     go(page, order[target]);
@@ -2176,7 +2236,6 @@
       items,
       view,
       navigation,
-      entries,
       meta,
       triageable,
       triageWords,
@@ -2188,7 +2247,9 @@
     const { resultText, clearFilters, result, moreButton, chips } = filters;
     const { triageCounts, unsaved, copyPrompt, clearTriage, nextWaiting } =
       bottomBar;
-    let visibleCount = 0;
+    const active = document.activeElement;
+    const visibleEntries = [];
+    let hiddenFocus = -1;
     for (const item of items) {
       const visible = matches(
         item.data,
@@ -2196,18 +2257,24 @@
         view.query,
         decisions[item.data.id],
       );
+      if (
+        !visible &&
+        meta.shape === "findings" &&
+        (item.node.contains(active) || item.navLink === active)
+      )
+        hiddenFocus = item.data.order;
       item.node.hidden = !visible;
       const row = item.navLink.parentElement;
       if (row) row.hidden = !visible;
-      if (visible) visibleCount += 1;
+      if (visible) visibleEntries.push(item.data);
     }
     // When a filter hides the entry being read, the shortcuts move to the
     // entry that took its place, never act on one the reader cannot see.
-    if (items[navigation.current]?.node.hidden) {
+    if (hiddenFocus !== -1 || items[navigation.current]?.node.hidden) {
       const order = pageOrder(page);
       const place = nearestShownIndex(
         order.map((index) => !items[index].node.hidden),
-        order.indexOf(navigation.current),
+        order.indexOf(hiddenFocus !== -1 ? hiddenFocus : navigation.current),
       );
       const next = place === -1 ? -1 : order[place];
       navigation.pinned = next;
@@ -2217,7 +2284,7 @@
       view.query.trim() !== "" ||
       Object.values(view.filters).some((values) => values.length > 0);
     resultText.textContent = filtered
-      ? `Showing ${visibleCount} of ${entries.length} ${noun(meta, entries.length)}`
+      ? `Showing ${entryTotals(page, visibleEntries)}`
       : "";
     clearFilters.hidden = !filtered;
     result.hidden = !filtered;
@@ -2268,6 +2335,10 @@
       if (filtered && visible > 0) setFolded(section, false);
     }
     showPosition(page);
+    if (hiddenFocus !== -1) {
+      if (navigation.current >= 0) go(page, navigation.current);
+      else filters.search.focus();
+    }
   }
 
   function boot() {
