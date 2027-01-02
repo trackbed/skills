@@ -25,22 +25,30 @@
   <noscript>Enable JavaScript to explore this offline map.</noscript>
   <div id="gaps" hidden></div>
   <div id="action"></div>
+  <div id="manual" hidden></div>
   <main>
     <aside>
       <label for="order">Rank issues by</label>
       <select id="order" aria-describedby="measure">
         <option value="reach">Downstream reach</option>
         <option value="direct">Direct dependents</option>
-        <option value="frees">Ready after</option>
+        <option value="frees">Autonomous after</option>
       </select>
       <p id="measure"></p>
       <div class="controls">
-        <input id="search" type="search" aria-label="Find by ID, title or owner" placeholder="Find an issue">
+        <input id="search" type="search" aria-label="Find by ID, title or assignee" placeholder="Find an issue">
+        <select id="lane" aria-label="Preparation lane">
+          <option value="all">All lanes</option>
+          <option value="autonomous">Autonomous</option>
+          <option value="manual">Owner review · manual only</option>
+          <option value="waiting">Waiting / no new start</option>
+        </select>
         <select id="filter" aria-label="Filter issues">
-          <option value="all">All issues</option>
+          <option value="all">All grades and links</option>
           <option value="blockers">Blockers</option>
-          <option value="startable">Startable blockers</option>
+          <option value="startable">Autonomous blockers</option>
           <option value="agent-ready">Agent-ready</option>
+          <option value="agent-ready-with-owner-review">Owner review grade</option>
           <option value="needs-refinement">Needs refinement</option>
           <option value="human-only">Human-only</option>
           <option value="cycle">In a cycle</option>
@@ -49,6 +57,7 @@
       <nav id="ranking" aria-label="Ranked issues"></nav>
     </aside>
     <article aria-labelledby="title">
+      <p id="outside" role="status" hidden>The selected issue is outside the filtered list. Its links still show the full dependencies.</p>
       <div id="detail" aria-live="polite"></div>
       <div class="canvas">
         <div class="legend">
@@ -57,7 +66,7 @@
             <option value="context">Other links</option>
           </select>
           <span id="key">Arrows point to work waiting on a blocker</span>
-          <span id="last" class="last">Last blocker for an agent-ready issue</span>
+          <span id="last" class="last">Last blocker for autonomous work</span>
         </div>
         <div id="graph">
           <svg id="edges" aria-hidden="true">
@@ -78,7 +87,7 @@
       <div id="context"></div>
     </article>
   </main>
-  <footer>Reach counts open team issues only. A complete specification may still be waiting on prerequisites. Select any issue to trace its links.</footer>
+  <footer>Reach counts open team issues only. Lanes show preparation status across all assignees. Check with the assignee before starting work. This map never launches work.</footer>
   <script type="application/json" id="snapshot">{{data}}</script>
   <script>{{script}}</script>
 </body>

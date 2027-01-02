@@ -6,6 +6,8 @@
    *   id:string, title:string, state:string, status:string, owner:string,
    *   url:string, grade:string, evidence:string, checks:string, start:string,
    *   blocks:string[], blockers:string[], frees:string[], reach:number,
+   *   lane:"autonomous"|"manual"|"waiting", frees_manual:string[],
+   *   owner_line:string, review_revision:string,
    *   cycle:boolean, context:Record<string, string[]>
    * }} Issue
    */
@@ -26,7 +28,7 @@
   }
 
   /** @type {{issues: Issue[], team:string, time:string, gaps:string[], blocking:number,
-   * cycles:string[], startable:string[], first:string|null, frees:string[]}} */
+   * cycles:string[], startable:string[], manual:string[], first:string|null}} */
   const data = JSON.parse(byId("snapshot").textContent || "");
   const { issues, first, startable } = data;
   const index = new Map(issues.map((issue) => [issue.id, issue]));
@@ -37,6 +39,7 @@
   const detail = byId("detail");
   const search = /** @type {HTMLInputElement} */ (byId("search"));
   const filter = /** @type {HTMLSelectElement} */ (byId("filter"));
+  const lane = /** @type {HTMLSelectElement} */ (byId("lane"));
   const graph = byId("graph");
   const layers = byId("layers");
   const narrow = matchMedia("(max-width: 670px)");
@@ -62,7 +65,8 @@
   for (const [label, value] of Object.entries({
     "Open issues": issues.length,
     Blockers: data.blocking,
-    "Startable blockers": data.gaps.length ? "—" : startable.length,
+    "Autonomous blockers": data.gaps.length ? "—" : startable.length,
+    "Manual blockers": data.gaps.length ? "—" : data.manual.length,
     "In cycles": data.cycles.length,
   })) {
     const metric = el("div");
@@ -81,22 +85,47 @@
   }
   const action = byId("action");
   if (first) {
+    const issue = issueFor(first);
     action.append(
-      el("strong", "Agent starting point"),
-      link(first, first + " · " + issueFor(first).title),
-      el("b", issueFor(first).owner),
+      el("strong", "Suggested autonomous blocker"),
+      link(first, first + " · " + issue.title),
+      el("b", issue.owner),
+      issue.owner === "Unassigned" ? "" : "Confirm ownership first",
       el(
         "span",
         "Last blocker for " +
-          data.frees.length +
+          issue.frees.length +
           " agent-ready " +
-          (data.frees.length === 1 ? "issue" : "issues"),
+          (issue.frees.length === 1 ? "issue" : "issues") +
+          " · " +
+          issue.frees_manual.length +
+          " manual",
       ),
     );
   } else {
     action.textContent = data.blocking
-      ? "No verified blocker for an agent to start. Check the prerequisites and readiness evidence below."
+      ? "No verified autonomous blocker to start."
       : "No active blocking links found between the mapped issues.";
+  }
+  if (data.manual.length) {
+    const manual = byId("manual");
+    const issue = issueFor(data.manual[0]);
+    manual.hidden = false;
+    manual.append(
+      el("strong", "Top blocker ready for manual preparation"),
+      link(issue.id, issue.id + " · " + issue.title),
+      el("span", "Owner review required · inspect the pause"),
+    );
+  }
+
+  /** @param {Issue} issue */
+  function preparation(issue) {
+    if (issue.lane === "manual") return "Manual only";
+    if (issue.lane === "autonomous") return "Autonomous";
+    if (issue.state === "started") return "Already underway";
+    if (issue.state === "triage") return "In triage";
+    if (issue.start === "unknown") return "Prerequisites unknown";
+    return issue.start === "awaiting-prerequisite" ? "Waiting" : "No new start";
   }
 
   /** @param {Issue} issue */
@@ -120,7 +149,7 @@
       order.value === "direct"
         ? "Open team issues blocked directly."
         : order.value === "frees"
-          ? "Agent-ready issues with only this blocker left."
+          ? "Autonomous issues with only this blocker left. Manual work is counted separately."
           : "Distinct downstream issues, including direct links.";
     // Stable sorting keeps the builder's impact order for ties, even when filtering.
     const ranked = [...issues].sort((a, b) => score(b) - score(a));
@@ -129,6 +158,7 @@
     const list = document.createDocumentFragment();
     for (const issue of ranked) {
       const { id, title, owner, blocks, cycle } = issue;
+      if (lane.value !== "all" && issue.lane !== lane.value) continue;
       if (!(id + " " + title + " " + owner).toLowerCase().includes(query))
         continue;
       const matches = [
@@ -142,7 +172,15 @@
       const row = link(id, "");
       row.setAttribute("aria-current", String(id === selected.id));
       const label = el("div", "", "meta");
-      label.append(el("b", id), grade(issue));
+      label.append(el("b", id), el("small", preparation(issue), issue.lane));
+      if (issue.lane === "waiting")
+        label.append(
+          el(
+            "small",
+            issue.owner_line ? "Owner review" : issue.grade,
+            issue.grade,
+          ),
+        );
       row.append(label, el("strong", String(score(issue))), el("span", title));
       const bar = el("div", "", "bar");
       bar.style.width = (100 * score(issue)) / max + "%";
@@ -151,6 +189,9 @@
     }
     ranking.replaceChildren(
       list.childNodes.length ? list : el("p", "No matching issues."),
+    );
+    byId("outside").hidden = Boolean(
+      ranking.querySelector('[aria-current="true"]'),
     );
   }
 
@@ -176,7 +217,11 @@
     title.id = "title";
     title.tabIndex = -1;
     const meta = el("div", "", "meta");
-    meta.append(el("b", i.id), el("span", i.status), el("span", i.owner));
+    meta.append(
+      el("b", i.id),
+      el("span", i.status),
+      el("span", "Assignee · " + i.owner),
+    );
     if (i.url) {
       const linear = el("a", "Open in Linear ↗");
       linear.href = i.url;
@@ -185,7 +230,7 @@
       meta.append(linear);
     }
     const facts = el("div", "", "facts");
-    facts.append(grade(i));
+    facts.append(grade(i), el("strong", preparation(i), i.lane));
     if (
       i.start === "ready-to-start" &&
       ["triage", "started"].includes(i.state)
@@ -202,12 +247,29 @@
         "b",
         data.gaps.length
           ? "Ready after unknown"
-          : i.frees.length + " ready after",
+          : i.frees.length +
+              " autonomous after · " +
+              i.frees_manual.length +
+              " manual after",
       ),
     );
     const evidence = el("details");
     evidence.append(el("summary", "Readiness evidence"), el("p", i.evidence));
-    detail.replaceChildren(meta, title, facts, evidence);
+    detail.replaceChildren(meta, title, facts);
+    if (i.owner_line) {
+      const review = el("div", "", "review");
+      review.append(
+        el("strong", i.owner_line),
+        el(
+          "p",
+          "Revision · " +
+            i.review_revision +
+            " · Recheck current evidence before handoff.",
+        ),
+      );
+      detail.append(review);
+    }
+    detail.append(evidence);
     byId("context").replaceChildren();
     contextLinks(
       i,
@@ -215,7 +277,8 @@
       i.blockers.filter((id) => index.has(id)),
     );
     contextLinks(i, "Blocks", i.blocks);
-    contextLinks(i, "Ready after", i.frees);
+    contextLinks(i, "Autonomous after", i.frees);
+    contextLinks(i, "Manual after", i.frees_manual);
     for (const [label, keys] of Object.entries(i.context))
       contextLinks(i, label, keys);
   }
@@ -318,7 +381,12 @@
           );
           top.append(el("span", labels.join(" · "), "relation"));
         }
-        card.append(top, el("span", item.title), grade(item));
+        card.append(
+          top,
+          el("span", item.title),
+          grade(item),
+          el("small", preparation(item), item.lane),
+        );
         col.append(card);
       }
       layers.append(col);
@@ -349,6 +417,7 @@
   view.addEventListener("change", diagram);
   order.addEventListener("change", rank);
   filter.addEventListener("change", rank);
+  lane.addEventListener("change", rank);
   window.addEventListener("hashchange", focusIssue);
   narrow.addEventListener("change", diagram);
   new ResizeObserver(draw).observe(layers);

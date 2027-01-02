@@ -23,6 +23,10 @@ setup() {
   assert_concepts "$skill" 'Check agent-readiness' 'comments' 'inputs' 'repository' 'evidence'
   assert_concepts "$skill" 'Check agent-readiness' 'missing' 'needs-refinement' 'human-only'
   assert_concepts "$skill" 'Check agent-readiness' 'startability' 'agent-ready' 'ready-to-start' 'unstarted'
+  assert_concepts "$skill" 'Check agent-readiness' 'agent-ready-with-owner-review' 'ownerReview' 'assignee' 'manual handoff'
+  assert_concepts "$skill" 'Check agent-readiness' 'already prepared' 'owner acceptance' '"checks": "waiting"'
+  assert_concepts "skills/linear:dependency-map/references/snapshot.md" 'Snapshot format' 'already prepared' '"checks": "waiting"' 'backlog' 'unstarted'
+  assert_concepts "$skill" 'Build and deliver' 'autonomous and manual dependents separately' 'Owner review line' 'even when waiting'
   assert_concepts "$skill" 'Build and deliver' 'cycles' 'direct' 'downstream' 'startable blocker'
 }
 
@@ -39,9 +43,12 @@ setup() {
   python3 - "$root/assets/map.js" "$output" << 'PY'
 import json, pathlib, sys
 summary = json.loads(sys.argv[2])
-assert summary["open"] == 2 and summary["blocking"] == 1
+assert summary["open"] == 3 and summary["blocking"] == 2
 assert summary["first"] is None and summary["top"][0]["frees"] == []
+assert summary["top"][1]["frees_manual"] == ["ENG-11"]
+assert summary["manual"] == []
 page = pathlib.Path(summary["path"]).read_text()
+assert "Owner review (ENG-11): Data owner must accept the proposed record" in page
 runtime = pathlib.Path(sys.argv[1]).read_text()
 assert f"<script>{runtime}</script>" in page
 assert "default-src 'none'" in page and "script-src 'sha256-" in page

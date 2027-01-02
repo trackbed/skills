@@ -22,6 +22,14 @@ else:
 
 PLUGIN = Path(__file__).resolve().parents[2]
 builder = load_script("dependency_map", PLUGIN / "skills/linear:dependency-map/scripts/build-map.py")
+MANUAL = "agent-ready-with-owner-review"
+REVIEW = {
+    "role": "Product owner",
+    "decision": "accept the export format",
+    "evidence": "the preview and test results",
+    "pause": "merging",
+    "revision": "issue update 2026-12-30T14:15Z",
+}
 
 
 def issue(n: int, **fields: object) -> dict[str, object]:
@@ -45,6 +53,90 @@ class DependencyMapTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.enterContext(contextlib.chdir(tmp.name))
+
+    def test_owner_review_preserves_reach_but_never_becomes_an_autonomous_start(self) -> None:
+        root = issue(1, blocks=["ENG-3", "ENG-4", "ENG-5"], owner="Unassigned")
+        rows = [
+            issue(2, blocks=["ENG-3"], owner="Alice"),
+            issue(3),
+            issue(4),
+            issue(5, grade=MANUAL, ownerReview=REVIEW),
+        ]
+        control = builder.build(snapshot(root, *rows))
+        result = builder.build(snapshot({**root, "grade": MANUAL, "ownerReview": REVIEW}, *rows))
+        self.assertEqual(control["first"], "ENG-1")
+        self.assertEqual(result["first"], "ENG-2")
+        self.assertEqual(result["startable"], ["ENG-2"])
+        self.assertEqual(result["manual"], ["ENG-1"])
+        leader = result["top"][0]
+        self.assertEqual((leader["id"], leader["reach"], leader["start"]), ("ENG-1", 3, "ready-to-start"))
+        self.assertEqual(leader["frees"], ["ENG-4"])
+        self.assertEqual(leader["frees_manual"], ["ENG-5"])
+        self.assertIn("Pause before merging.", leader["owner_line"])
+
+    def test_manual_dependents_never_break_an_autonomous_tie(self) -> None:
+        data = snapshot(
+            issue(1, blocks=["ENG-3"]),
+            issue(2, blocks=["ENG-4"]),
+            issue(3, grade="human-only"),
+            issue(4, grade=MANUAL, ownerReview=REVIEW),
+        )
+        result = builder.build(data)
+        self.assertEqual(result["startable"], ["ENG-1", "ENG-2"])
+        self.assertEqual(result["first"], "ENG-1")
+        self.assertEqual(result["top"][1]["frees_manual"], ["ENG-4"])
+
+    def test_prepared_work_awaiting_acceptance_is_not_a_new_manual_start(self) -> None:
+        for state in ("backlog", "unstarted"):
+            with self.subTest(state=state):
+                prepared = issue(
+                    2,
+                    state=state,
+                    grade=MANUAL,
+                    ownerReview=REVIEW,
+                    checks="waiting",
+                    evidence="Export and tests complete. Product owner acceptance pending.",
+                    blocks=["ENG-3"],
+                )
+                result = builder.build(snapshot(prepared, issue(3)))
+                self.assertEqual(result["manual"], [])
+                self.assertEqual(result["top"][0]["lane"], "waiting")
+                self.assertIn("Pause before merging.", result["top"][0]["owner_line"])
+                blocked = builder.build(snapshot(issue(1, blocks=["ENG-2"]), prepared, issue(3)))
+                self.assertEqual(blocked["frees_manual"], [])
+
+    def test_manual_work_respects_state_dependencies_and_partial_coverage(self) -> None:
+        for extra in ({"checks": "unknown"}, {"state": "started"}, {"state": "triage"}):
+            with self.subTest(extra=extra):
+                child = issue(2, grade=MANUAL, ownerReview=REVIEW, blocks=["ENG-3"], **extra)
+                _, _, ranked = builder.analyze(snapshot(issue(1, blocks=["ENG-2"]), child, issue(3)))
+                self.assertFalse(ranked[0].frees_manual)
+                self.assertEqual(ranked[1].lane, "waiting")
+                self.assertEqual(ranked[1].start, "awaiting-prerequisite")
+                self.assertTrue(ranked[1].owner_line)
+                _, _, unblocked = builder.analyze(snapshot(child, issue(3)))
+                self.assertEqual(unblocked[0].lane, "waiting")
+        root = issue(1, grade=MANUAL, ownerReview=REVIEW, blocks=["ENG-2"])
+        child = issue(2, grade=MANUAL, ownerReview=REVIEW)
+        result = builder.build(snapshot(root, child, gaps=["Missing page"]))
+        self.assertEqual(result["top"][0]["start"], "unknown")
+        self.assertFalse(result["manual"] or result["top"][0]["frees_manual"])
+        self.assertIsNone(result["first"])
+
+    def test_owner_review_fields_are_required_only_for_the_manual_grade(self) -> None:
+        for key in REVIEW:
+            for value in (None, "", "  ", 1):
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    builder.build(snapshot(issue(1, grade=MANUAL, ownerReview={**REVIEW, key: value})))
+        for row in (
+            issue(1, grade=MANUAL),
+            issue(1, grade=MANUAL, ownerReview="Alice"),
+            issue(1, grade=MANUAL, ownerReview={**REVIEW, "accepted": True}),
+            issue(1, ownerReview=REVIEW),
+        ):
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                builder.build(snapshot(row))
+        self.assertFalse(Path(".context").exists())
 
     def test_diamond_deduplicates_paths_inverse_reads_and_repeated_edges(self) -> None:
         data = snapshot(
@@ -197,6 +289,52 @@ class DependencyMapTest(unittest.TestCase):
         self.assertEqual(dom.count('class="context"'), 2)
         self.assertIn('<span class="relation">Parent</span>', dom)
         self.assertIn('<span class="relation">Related</span>', dom)
+
+    def test_browser_keeps_manual_grade_distinct_from_preparation_lane(self) -> None:
+        data = snapshot(
+            issue(1, grade=MANUAL, ownerReview=REVIEW, owner="Alice", blocks=["ENG-2", "ENG-3"]),
+            issue(2, grade=MANUAL, ownerReview={**REVIEW, "pause": "closing the issue"}),
+            issue(3),
+            issue(4),
+        )
+        result = builder.build(data)
+        self.assertIsNone(result["first"])
+        page = Path(result["path"]).read_text()
+        checks = """
+        <script>
+        window.addEventListener("load", () => {
+          const doc = document.querySelector("iframe").contentDocument;
+          function select(id, value) {
+            const input = doc.getElementById(id);
+            input.value = value;
+            input.dispatchEvent(new Event("change"));
+            return [...doc.querySelectorAll("nav a")].map(row => row.hash).join(",");
+          }
+          const results = [
+            doc.querySelector("#manual a").hash,
+            doc.querySelector("#detail").innerText,
+            select("lane", "autonomous"),
+            doc.querySelector("#outside").hidden,
+            select("lane", "manual"),
+            doc.querySelector("#outside").hidden,
+            select("lane", "waiting"),
+            select("filter", "agent-ready-with-owner-review"),
+            select("lane", "all"),
+            select("filter", "startable"),
+          ];
+          document.body.textContent = results.join("|");
+        });
+        </script>
+        """
+        dom = render(self, f'<iframe width="390" srcdoc="{escape(page)}"></iframe>{checks}')
+        self.assertIn("#ENG-1|", dom)
+        self.assertIn("Assignee · Alice", dom)
+        self.assertIn("Manual only", dom)
+        self.assertIn("Owner review (ENG-1): Product owner must accept the export format", dom)
+        self.assertIn("after reviewing the preview and test results. Pause before merging.", dom)
+        self.assertIn(REVIEW["revision"], dom)
+        self.assertIn("1 autonomous after · 1 manual after", dom)
+        self.assertIn("|#ENG-4|false|#ENG-1|true|#ENG-2,#ENG-3|#ENG-2|#ENG-1,#ENG-2|</body>", dom)
 
     def test_reranking_and_filtering_do_not_recompute_dependencies(self) -> None:
         data = snapshot(

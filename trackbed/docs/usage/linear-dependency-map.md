@@ -26,17 +26,23 @@ Connect [Linear MCP](../mcp-servers.md#linear) and have Python 3.9 or later avai
 
 ## What you get
 
-Open the linked page to explore the map. Select an issue to follow its arrows, inspect the readiness evidence and see all its direct links. Search by title, key or owner. Filter the list to startable blockers, any readiness grade or issues in a cycle. The filters leave the counts unchanged. Switch the ranking between three measures.
+Open the linked page to explore the map. Select an issue to follow its arrows, inspect the readiness evidence and see all its direct links. Search by title, key or assignee. Filter by preparation lane, grade or blocking relationships. Filters preserve the team’s counts and ranking order.
+
+- **Autonomous** includes unstarted or backlog work an agent can independently verify once all prerequisites are satisfied.
+- **Owner review · manual only** includes work ready to prepare by handoff. The issue shows who must decide, what they review and where to pause. The assignee and decision-maker can differ.
+- **Waiting / no new start** keeps blockers, unknowns, triage, work in progress and tasks needing refinement or a person visible. Work already prepared and awaiting owner acceptance appears here even if Linear still shows Backlog or To-do. A blocked issue keeps its grade and any owner pause.
+
+Switch the ranking between three measures.
 
 | Measure | What it tells you |
 | --- | --- |
 | Direct dependents | How many open team issues this issue explicitly blocks. Arrows point toward the waiting work. |
 | Downstream reach | How many distinct open team issues depend on it, directly or through a chain. This is the default ranking. A shared dependent counts once, and a cycle never adds the issue itself. |
-| Ready after | How many agent-ready backlog or unstarted issues have this as their final prerequisite. Work with other blockers must still wait. |
+| Autonomous after | How many autonomous backlog or unstarted issues have this as their final prerequisite. The detail shows manual dependents separately. |
 
-For example, if A blocks B and C and both block D, A has two direct dependents and reaches three issues. If only B is agent-ready and has no other prerequisites, completing A would free one issue for an agent.
+For example, if A blocks B and C and both block D, A has two direct dependents and reaches three issues. If B is autonomous and C needs owner acceptance before merge, with no other prerequisites, completing A would free one autonomous and one manual issue. D would still wait for both.
 
-The suggested starting point is the startable blocker with the most agent-ready issues to free, breaking ties by rank. Unassigned blockers come first. If every startable blocker has an owner or its owner is unknown, the map still suggests one and shows the owner so you can check before starting an agent. A specification can be `agent-ready` and still be waiting. The map also shows `needs-refinement` and `human-only` work, so a missing decision remains visible even if it blocks the entire team.
+The autonomous suggestion prefers unassigned blockers, then the most autonomous issues freed, breaking ties by rank. Check with the assignee or confirm ownership before starting. The map also highlights the highest-ranked blocker ready for manual preparation. Even at rank one, it requires a manual handoff.
 
 Choose **Other links** to see parents, children, related issues and duplicates as dashed lines. These links provide context. The diagram shows up to six issues per column. The complete list of direct links is underneath.
 
