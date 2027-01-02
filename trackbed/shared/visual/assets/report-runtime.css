@@ -1196,7 +1196,7 @@ textarea {
   .tr-nav {
     position: fixed;
     top: 0;
-    bottom: var(--bar-height);
+    bottom: var(--bar-space, var(--bar-height));
     left: 0;
     width: var(--nav-width);
     flex-direction: column;
@@ -1441,6 +1441,127 @@ textarea {
   }
 }
 
+/* Findings keep the verdict, totals and scope together before the reading aids. */
+main[data-shape="findings"] {
+  padding-top: 12px;
+  padding-bottom: calc(var(--bar-space, var(--bar-height)) + 32px);
+}
+
+[data-shape="findings"] [data-report-header] {
+  padding-bottom: 0;
+  margin-bottom: 10px;
+  border: 0;
+}
+
+[data-shape="findings"] .tr-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+[data-shape="findings"] .tr-kpi {
+  gap: 6px;
+  padding: 4px 8px;
+}
+
+[data-shape="findings"] .tr-callout {
+  padding: 6px 10px;
+  margin-bottom: 8px;
+}
+
+.tr-source {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.tr-source summary {
+  cursor: pointer;
+}
+
+[data-shape="findings"] .tr-legend {
+  margin-bottom: 10px;
+}
+
+[data-shape="findings"] .tr-deck > :not(.tr-bar) {
+  margin: 8px 10px;
+}
+
+[data-shape="findings"] .tr-result + [data-section] {
+  margin-top: 18px;
+}
+
+[data-shape="findings"] .tr-loc {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tr-skip {
+  position: fixed;
+  left: 8px;
+  top: 8px;
+  z-index: 11;
+  background: var(--surface);
+  color: var(--text);
+  padding: 8px;
+  font: inherit;
+}
+
+.tr-skip:not(:focus) {
+  transform: translateY(-150%);
+}
+
+html:has(main[data-shape="findings"]) {
+  scroll-padding-bottom: calc(var(--bar-space, 0px) + 8px);
+}
+
+main[data-shape="findings"] ~ .tr-triage-bar {
+  max-height: 50dvh;
+  overflow: auto;
+  padding: 8px 12px;
+}
+
+@media (max-width: 640px) {
+  body:has(main[data-shape="findings"]) .tr-nav {
+    padding-block: 2px;
+  }
+
+  [data-shape="findings"] .tr-kpis {
+    gap: 4px 12px;
+  }
+
+  [data-shape="findings"] .tr-kpi {
+    gap: 4px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+
+  [data-shape="findings"] .tr-kpi > b {
+    font-size: 1.25rem;
+  }
+
+  [data-shape="findings"] .tr-deck-find input {
+    flex-basis: 130px;
+  }
+
+  main[data-shape="findings"] ~ .tr-triage-bar {
+    gap: 4px 6px;
+    padding-inline: 8px;
+    font-size: 0.82rem;
+  }
+
+  main[data-shape="findings"] ~ .tr-triage-bar .tr-btn {
+    padding: 3px 4px;
+  }
+
+  main[data-shape="findings"] ~ .tr-triage-bar .tr-bar-group:not(.tr-bar-end) {
+    display: contents;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -1457,6 +1578,8 @@ textarea {
     color-scheme: light;
   }
 
+  .tr-skip,
+  .tr-source > summary,
   .tr-nav,
   .tr-triage-bar,
   .tr-toolbar,

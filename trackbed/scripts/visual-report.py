@@ -415,6 +415,12 @@ class PageParser(HTMLParser):
         elif entry_id in self._entry_ids:
             self._problem(f'entry id "{entry_id}" is used more than once')
         self._entry_ids.add(entry_id)
+        if self._shape == "findings" and self._decided(attrs):
+            if any("data-section" in node.attrs and "data-collapsed" in node.attrs for node in self._stack):
+                self._problem(
+                    f'entry {entry_id} is in a folded reference section; set data-triage="off" on the section '
+                    "or remove data-collapsed to count its findings"
+                )
         if self._shape == "fixes":
             self._check_removes(entry_id or "?", attrs)
         severity = attrs.get("data-severity")

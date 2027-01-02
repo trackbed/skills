@@ -191,6 +191,13 @@ class ContractTests(unittest.TestCase):
                 found = problems(page(body=body))
                 self.assertTrue(any(expected in problem for problem in found), found)
 
+    def test_folded_findings_sections_cannot_mix_reference_and_decision_entries(self) -> None:
+        source = page().replace("<section data-section", "<section data-section data-collapsed")
+        self.assertIn("folded reference section", " ".join(problems(source)))
+        self.assertEqual(problems(source.replace("<main ", '<main data-triage="off" ')), [])
+        self.assertEqual(problems(source.replace('data-shape="findings"', 'data-shape="plan"')), [])
+        self.assertEqual(problems(page(ENTRY.replace("<article ", "<article data-collapsed "))), [])
+
     def test_an_entry_opens_with_prose_and_sits_in_a_section(self) -> None:
         fields_only = (
             '<article data-entry data-id="E-01"><h3>T</h3><p data-where><code data-loc>a.ts:1</code></p>'
@@ -493,6 +500,188 @@ window.addEventListener("load", () => {
         rendered = render(self, "".join(frames) + checks)
         failed_shapes = [shape for shape in SHAPES if f'data-passed="{shape}"' not in rendered]
         self.assertEqual(failed_shapes, [])
+
+    def test_findings_count_authored_references_separately_even_without_triage(self) -> None:
+        reference = ENTRY.replace("E-01", "REF-1").replace("Body", "Excluded")
+        refs = f'<section data-section data-triage="off" data-collapsed><h2>Filtered</h2>{reference}</section>'
+        frames = []
+        for name, body, flags in (("mixed", ENTRY, ""), ("readonly", ENTRY, 'data-triage="off"'), ("empty", "", "")):
+            source = page(body, main=f'data-facets="severity" {flags}')
+            source = source.replace("</main>", refs + "</main>")
+            frames.append(f'<iframe id="{name}" srcdoc="{escape(self.finalize(source))}"></iframe>')
+
+        checks = """
+<script>
+window.addEventListener("load", () => {
+  for (const frame of document.querySelectorAll("iframe")) {
+    const doc = frame.contentDocument;
+    const get = selector => doc.querySelector(selector);
+    const record = value => document.body.append(Object.assign(document.createElement("output"), {textContent:value}));
+    record(get(".tr-total").textContent);
+    record(get(".tr-chip b").textContent);
+    record(get(".tr-bar")?.getAttribute("aria-label") ?? "no severity bar");
+    const search = get("input[type=search]");
+    search.value = "excluded";
+    search.dispatchEvent(new Event("input"));
+    record(get(".tr-result span").textContent);
+    record(get(".tr-position").textContent);
+    record(get("#entry-REF-1").getClientRects().length > 0 && !get("#entry-REF-1 .tr-triage"));
+    search.value = "no matches";
+    search.dispatchEvent(new Event("input"));
+    record(get(".tr-result span").textContent);
+    get(".tr-result button").focus();
+    get(".tr-result button").click();
+    record(doc.activeElement === search && !search.value);
+  }
+});
+</script>
+"""
+        rendered = render(self, "".join(frames) + checks)
+        self.assertEqual(
+            re.findall(r"<output>(.*?)</output>", rendered),
+            [
+                value
+                for count in (1, 1, 0)
+                for value in (
+                    f"{count} finding{'' if count else 's'}, 1 reference",
+                    "1 + 1 ref" if count else "1 ref",
+                    "Severity: 1 high" if count else "no severity bar",
+                    f"Showing 0 of {count} finding{'' if count else 's'}, 1 of 1 reference",
+                    "1 entry",
+                    "true",
+                    f"Showing 0 of {count} finding{'' if count else 's'}, 0 of 1 reference",
+                    "true",
+                )
+            ],
+        )
+
+    def test_findings_keep_evidence_reachable_on_narrow_screens(self) -> None:
+        location = "tutorial/" + "persisted" * 12 + "/restore.ts:42"
+        entry = ENTRY.replace("<p>Body", f"<p data-where><code data-loc>{location}</code></p><p>Body")
+        source = page(entry + ENTRY.replace("E-01", "E-02")).replace(
+            "</header>", '</header><p class="tr-callout" data-tone="warn">Partial coverage.</p>'
+        )
+        checks = """
+<script>
+window.addEventListener("load", () => {
+  const doc = document.querySelector("iframe").contentDocument;
+  const get = selector => doc.querySelector(selector);
+  const check = (name, ok) => {
+    if (!ok) document.body.append(Object.assign(document.createElement("output"), {textContent: name}));
+  };
+  check("wrapped location", doc.documentElement.scrollWidth <= doc.documentElement.clientWidth);
+  check("expanded evidence", !get(".tr-entry-body").hidden);
+  check("snapshot after coverage", get(".tr-callout + details.tr-source:not([open]) .tr-provenance"));
+  check("shortcuts hidden", get(".tr-bar-end button").getClientRects().length === 0);
+  get(".tr-skip").click();
+  check("skip outline", doc.activeElement === get("main"));
+  const sectionLink = get(".tr-nav-section");
+  check("section link visible", sectionLink.getClientRects().length > 0);
+  get(".tr-fold").click();
+  check("section folded", get(".tr-section-body").hidden);
+  sectionLink.click();
+  check("section reopened", get(".tr-entry-body").getClientRects().length > 0);
+  get(".tr-deck-find button").click();
+  const undecided = [...doc.querySelectorAll(".tr-chip")].find(chip => chip.textContent.startsWith("Undecided"));
+  undecided.click();
+  const accept = get(".tr-triage button");
+  accept.focus();
+  accept.click();
+  check("next match focused", doc.activeElement === get("#entry-E-02.tr-current"));
+  check("scope stays visible", get(".tr-callout").innerText === "Partial coverage.");
+  get("#entry-E-02 .tr-triage button").focus();
+  get("#entry-E-02 .tr-triage button").click();
+  check("no matches focus", doc.activeElement === get("input[type=search]"));
+  document.body.append(Object.assign(document.createElement("output"), {textContent:"finished"}));
+});
+</script>
+"""
+        rendered = render(
+            self, f'<iframe width="320" height="450" srcdoc="{escape(self.finalize(source))}"></iframe>{checks}'
+        )
+        self.assertEqual(re.findall(r"<output>(.*?)</output>", rendered), ["finished"])
+
+    def test_desktop_outline_reopens_and_focuses_a_collapsed_finding(self) -> None:
+        source = page(ENTRY + ENTRY.replace("E-01", "E-02"))
+        checks = """
+<script>
+window.addEventListener("load", () => {
+  const doc = document.querySelector("iframe").contentDocument;
+  const link = doc.querySelector(".tr-nav-entry");
+  const article = doc.querySelector("article");
+  const body = article.querySelector(".tr-entry-body");
+  article.querySelector(".tr-toggle").click();
+  if (!body.hidden || !link.getClientRects().length) return;
+  link.click();
+  if (body.getClientRects().length && doc.activeElement === article)
+    document.body.dataset.passed = "outline";
+});
+</script>
+"""
+        rendered = render(
+            self, f'<iframe width="1280" height="800" srcdoc="{escape(self.finalize(source))}"></iframe>{checks}'
+        )
+        self.assertIn('data-passed="outline"', rendered)
+
+    def test_growing_toolbar_only_scrolls_newly_obscured_focus_into_view(self) -> None:
+        # Drive resize notifications synchronously because Chrome can dump the DOM between frames.
+        self.script = (
+            """
+window.ResizeObserver = class {
+  constructor(notify) { this.notify = notify; }
+  observe(target) { target.notifyResize = this.notify; }
+};
+"""
+            + self.script
+        )
+        source = page(ENTRY + "<p>" + "Evidence " * 300 + "</p>" + ENTRY.replace("E-01", "E-02"))
+        checks = """
+<script>
+window.addEventListener("load", () => {
+  const view = document.querySelector("iframe").contentWindow;
+  const bar = view.document.querySelector(".tr-triage-bar");
+  const button = view.document.querySelector("#entry-E-02 .tr-triage button");
+  const resize = height => {
+    bar.style.height = height + "px";
+    bar.notifyResize();
+  };
+  resize(100);
+  button.focus({preventScroll: true});
+  if (button.getBoundingClientRect().top < view.innerHeight) return;
+  resize(160);
+  if (view.scrollY !== 0) return;
+  const gap = () => bar.getBoundingClientRect().top - button.getBoundingClientRect().bottom;
+  view.scrollBy({top: 15 - gap(), behavior: "instant"});
+  if (gap() < 0 || gap() > 30) return;
+  resize(220);
+  if (gap() >= 0 && view.document.activeElement === button) document.body.dataset.passed = "resize";
+});
+</script>
+"""
+        rendered = render(
+            self, f'<iframe width="1280" height="600" srcdoc="{escape(self.finalize(source))}"></iframe>{checks}'
+        )
+        self.assertIn('data-passed="resize"', rendered)
+
+    def test_printing_findings_shows_snapshot_and_restores_disclosure_state(self) -> None:
+        checks = """
+<script>
+window.addEventListener("load", () => {
+  const view = document.querySelector("iframe").contentWindow;
+  const source = view.document.querySelector(".tr-source");
+  for (const open of [false, true]) {
+    source.open = open;
+    view.dispatchEvent(new Event("beforeprint"));
+    if (!source.innerText.includes("QA_REPORT.md") || !source.innerText.includes("Snapshot of")) return;
+    view.dispatchEvent(new Event("afterprint"));
+    if (source.open !== open) return;
+  }
+  document.body.dataset.passed = "snapshot";
+});
+</script>
+"""
+        rendered = render(self, f'<iframe srcdoc="{escape(self.finalize(page()))}"></iframe>{checks}')
+        self.assertIn('data-passed="snapshot"', rendered)
 
     def test_a_page_says_when_the_browser_does_not_keep_decisions(self) -> None:
         checks = """

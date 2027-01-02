@@ -7,7 +7,7 @@ Shared contract for the `--visual` report style. The skill that sent you here ha
 The page has one job: help a person understand the report and find their way through its findings. Judge every choice below by that, and reread your page as that person before you finalize it.
 
 - **Verdict first.** The header paragraph gives the outcome, what stands in the way, and the next step, in two or three short sentences of about fifty words in all. Someone who reads nothing else should still leave with the right conclusion. Name only the entries that decide the outcome, each by what it is, linked to its entry. Commands, caveats, and method notes do not belong there: put each where it applies on the page.
-- **Findings on the first screen.** The entries the reader has to decide on come directly after the header and summary cards, most severe first. Coverage, filtered items, provenance, and other reference material come last, in folded sections.
+- **Findings on the first screen.** The entries the reader has to decide on come directly after the header and summary cards, most severe first. Coverage, filtered items, provenance, and other reference material come last, in folded sections. On findings pages, repeat any coverage warning that affects the decision beside the totals.
 - **A short outline.** The reader navigates by the outline of sections and entries beside the text, so every section in it should be worth a line there. Give each group of findings its own section and gather the reference material into as few sections as read well.
 - **Each entry reads in the same order:** what it is, where, why it matters, then the blocks its shape calls for, and last the quiet details. [Shapes](#shapes) and [Entries](#entries) give the structure.
 - **The page fits its purpose.** A review, a plan, a test run, a set of open questions, a scored audit, a set of fixes, and a set of changes already made answer different questions, so each has its own shape: what it leads with, how it is grouped, and what an entry holds.
@@ -36,6 +36,12 @@ The skill names the shape of its page, the template for that shape, and who the 
 - **An open section with nothing to decide** is part of the answer, such as what was tested or what to do first: give it `data-triage="off"` and leave `data-collapsed` off.
 - **A note the reader needs before the entries,** such as what kind of claims these are, goes in one `tr-callout` between the summary and the first section.
 - **When the report does not fit its shape's blocks,** keep the reading order and use the report's own names for the blocks. Never invent content to fill a block.
+
+### Findings pages
+
+- After the verdict, put the report’s finding, blocker and filtered counts in the summary cards when stated. If the record qualifies coverage, repeat that warning verbatim in a `tr-callout` with `data-tone="warn"` directly after the cards. Keep it visible even with zero findings. Never infer complete coverage from an empty list. If a necessary qualification is missing from the record, flag the gap to the user without inventing text for the page.
+- Keep findings expanded at every size. The reader can fold individual entries or use the bulk controls. Keep the full coverage record and filtered candidates in folded reference sections at the end.
+- Only entries in sections marked `data-collapsed` count as references. Turn off triage there. An open section still contains findings even when the whole page is read-only. Search includes references and reports their matches separately. The runtime adds a folded snapshot disclosure before the legend.
 
 ## What the page is
 
@@ -79,7 +85,7 @@ The page is one self-contained `.html` file: no `<script>` of its own, no `<link
 | `<meta name="trackbed-followup" content="…">` | One per command the reader can paste the triage prompt into, written as this host invokes it. The skill names the commands. Omit when the skill names none. |
 | `<main data-report>` | Exactly one. Required: `data-shape` (the shape the skill named), `data-producer` (the skill name plus the flags that shaped the run, leaving out `--visual`), `data-source` (the Markdown file name), `data-generated` (as `date +%Y-%m-%dT%H:%M:%S%z` prints it). Optional: `data-noun`, `data-commit` (`git rev-parse HEAD`), `data-root` (the absolute project root, which enables the open-in-editor links), `data-facets`, `data-accept-label`, and `data-dismiss-label`. |
 | `<header data-report-header>` | The `<h1>` title and the verdict paragraph, which carries what the report's verdict, approval, or recommended-action sections say, so those need no section of their own. The runtime adds the producer, source, time, commit, and the snapshot notice. |
-| `<details class="tr-legend">` | Optional, directly after the header: a `<summary>How to read this report</summary>` and a `dl.tr-fields` that defines, in one line each, the labels this report uses that a newcomer would not know. Define a label as the skill that produced the report defines it, or as the report itself explains it; leave out a label you would have to guess at. A facet you list is a label too. |
+| `<details class="tr-legend">` | Optional, after the summary and coverage warning for findings or directly after the header for other shapes: a `<summary>How to read this report</summary>` and a `dl.tr-fields` that defines, in one line each, the labels this report uses that a newcomer would not know. Define a label as the skill that produced the report defines it, or as the report itself explains it; leave out a label you would have to guess at. A facet you list is a label too. |
 | `<div class="tr-kpis">` | Optional, before the first section: at most four `tr-kpi` cards, each a count the report states in `<b>` and a label of a few plain words in `<span>`. |
 | `<section data-section id="…">` | Each with an `<h2>`. First, the sections the shape calls for, holding the entries the reader decides on. Then the reference material with `data-collapsed`, which starts a section folded, and `data-triage="off"`: one section for reference entries such as filtered findings, and one more, named for what it holds (`About this review`), that gathers the remaining reference sections of the report as `<h4>`-labeled blocks. Only a folded section counts as reference in the outline. Leave a count such as `(3 found)` out of a heading, because the runtime shows counts. Do not give a section the report left empty a heading: say in one sentence of the reference section which ones found nothing. |
 | `<article data-entry data-id="…">` | One per entry, inside a section. Entries are never nested. |
@@ -105,7 +111,7 @@ Attributes on the entry:
 - **Links to entries.** Refer to an entry from the header or from another entry with `<a href="#entry-CR-001">`, using its `data-id`; the link opens the entry and moves the outline to it.
 - **Copyable text.** Besides a suggested fix, put `data-copy="<what it is>"` on an element that holds a command or replacement the reader would run or paste, such as `<code data-copy="command">`. Mark a command once, where the reader acts on it, and never nest one `data-copy` in another. The page's follow-up command needs no mark: the bar at the bottom copies it together with the triage. Every `<pre>` gets a copy button without it.
 - **Not a decision.** Put `data-triage="off"` on an entry, or on a section, when there is nothing for the reader to accept or dismiss: filtered findings, strengths, coverage, provenance.
-- **Starts closed.** Put `data-collapsed` on an entry the reader rarely needs open.
+- **Starts closed.** Outside the findings shape, put `data-collapsed` on an entry the reader rarely needs open.
 
 ### What the runtime adds
 
