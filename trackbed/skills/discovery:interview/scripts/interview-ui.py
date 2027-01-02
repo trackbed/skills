@@ -188,7 +188,8 @@ def cmd_answers(args: argparse.Namespace) -> int:
         print("interview-ui: these answers cannot be used; ask for them again.", file=sys.stderr)
         return 1
     directory = session_dir(args.session_dir, round_["session"]["id"])
-    answers_path = directory / f"round-{round_['number']}.answers.json"
+    # A still-listening browser retry can save its result after this paste.
+    answers_path = directory / f"round-{round_['number']}.pasted.answers.json"
     record_answers(answers_path, answers)
     emit(
         {
