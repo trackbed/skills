@@ -43,14 +43,14 @@ Restart your host (or run `/reload-plugins` in Claude Code). Enter the commands 
 ### Get a review without editing code
 
 1. **Check your setup.** `/trackbed:setup` or `$trackbed:setup` installs nothing. Expect `Ready`, `Ready with optional gaps` (check whether you need the missing tool), or `Blocked` (fix the first [required tool](#core-tools) and retry). [Command missing?](trackbed/docs/troubleshooting.md#a-command-is-missing)
-2. **Review the branch.** `/trackbed:pr:code-review` or `$trackbed:pr:code-review` writes a report, not code. In Conductor it can also post diff comments; add `--no-diff-comments` to skip those.
+2. **Review the branch.** To write a local report without editing code or posting Conductor diff comments, run `/trackbed:pr:code-review --no-diff-comments` or `$trackbed:pr:code-review --no-diff-comments`.
 3. **Read the evidence.** Open `REVIEW_OVERVIEW.md` in the project root, or in `.context/` in Conductor when Git ignores that folder. Check coverage first, then the most severe finding. Here's a sample from a saved-cart feature:
 
 > **Important · CR-001** — Restoring a cart drops the quantity. Save three mugs, reload, and only one returns. The restore function copies the product ID but ignores `quantity`.
 
 ### Choose whether to fix it
 
-4. **Optional: apply fixes.** This edits files and commits validated fixes on your branch. It does not push. Run `/trackbed:pr:resolve-review --source local` or `$trackbed:pr:resolve-review --source local`. Example result: `CR-001 addressed · review: preserve saved quantities`.
+4. **Optional: apply fixes.** This edits files and commits validated fixes on your branch. It does not push. If a finding asks only for a change to your own open PR's description, the command updates it on GitHub without asking. Run `/trackbed:pr:resolve-review --source local` or `$trackbed:pr:resolve-review --source local`. Example result: `CR-001 addressed · review: preserve saved quantities`.
 5. **Verify.** `/trackbed:verify:run` or `$trackbed:verify:run` runs your project's checks. Look for results like `Lint: PASS · Unit tests: PASS`. A required `SKIPPED` check is still unverified.
 
 [Follow the saved-cart example](trackbed/docs/tutorial-review.md) · [Find another task](#find-a-skill-by-task) · [Other installation methods and updates](#installation--updating) · [Install both hosts with an agent](#install-or-upgrade-with-an-agent)
@@ -93,7 +93,7 @@ Choose a task to see examples and **what the command changes**. Commands start w
 **Which review should I run?** Start with code review for general feedback. Pick a narrower question when you already know what matters.
 
 - How much review does this change need? [`/trackbed:pr:triage-risk`](trackbed/docs/usage/pr-triage-risk.md)
-- What bugs or missing tests did I introduce? [`/trackbed:pr:code-review`](trackbed/docs/usage/pr-code-review.md)
+- What bugs or missing tests did I introduce? [`/trackbed:pr:code-review`](trackbed/docs/usage/pr-code-review.md) · [Review without diff comments or read a saved report](trackbed/docs/tutorial-review.md#2-review-without-edits)
 - Is this more complex than the task needs? [`/trackbed:pr:overengineering-review`](trackbed/docs/usage/pr-overengineering-review.md)
 - Does it follow this repository's conventions? [`/trackbed:pr:convention-review`](trackbed/docs/usage/pr-convention-review.md)
 - Want an independent review? This sends tracked files and the diff to another model provider: [`/trackbed:pr:adversarial-review`](trackbed/docs/usage/pr-adversarial-review.md)
