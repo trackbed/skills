@@ -1041,6 +1041,28 @@ class Command(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(output.stat().st_mode & 0o777, 0o600)
 
+    def test_late_browser_submission_preserves_checked_paste(self) -> None:
+        pasted = {**CASES["cases"][0]["payload"], "note": "Correction from the original tab"}
+        code, out, err = run(
+            "answers",
+            "--round",
+            str(ROUND_FIXTURE),
+            "--answers",
+            "-",
+            "--session-dir",
+            str(self.session),
+            stdin=json.dumps(pasted),
+        )
+        self.assertEqual(code, 0, err)
+        checked = Path(json.loads(out)["answersFile"])
+        saved = checked.read_bytes()
+        self.assertEqual(json.loads(saved)["note"], pasted["note"])
+
+        code, out, err, _ = self.ask("--wait", "5")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(checked.read_bytes(), saved)
+        self.assertNotEqual(Path(json.loads(out)["answersFile"]), checked)
+
     def test_pasted_answers_are_checked_against_their_round(self) -> None:
         payload = CASES["cases"][0]["payload"]
         pasted = "Here are my answers:\n```json\n" + json.dumps(payload, indent=2) + "\n```\n"
@@ -1050,7 +1072,8 @@ class Command(unittest.TestCase):
         self.assertEqual(code, 0, err)
         result = json.loads(out)
         self.assertEqual((result["status"], result["round"]), ("answered", 2))
-        self.assertTrue((self.session / "round-2.answers.json").is_file())
+        self.assertEqual(result["answersFile"], str(self.session / "round-2.pasted.answers.json"))
+        self.assertEqual(Path(result["answersFile"]).stat().st_mode & 0o777, 0o600)
 
         stale = self.directory / "stale.json"
         stale.write_text(json.dumps({**payload, "fingerprint": "0" * 16}), encoding="utf-8")
