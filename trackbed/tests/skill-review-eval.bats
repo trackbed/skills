@@ -2,6 +2,19 @@
 
 load 'test_helper/common'
 
+@test "skill review text output distinguishes fixture replay from a fresh prediction" {
+  runner="$BATS_TEST_DIRNAME/../evals/skill-review/run-eval.js"
+  run node "$runner" --split test
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Replayed recorded answers"* ]] || false
+  [[ "$output" == *"Scores measure phrase matches"* ]] || false
+
+  run node "$runner" --split test --prediction-command 'printf "Synthetic response"'
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"Replayed recorded answers"* ]] || false
+  [[ "$output" == *"Scores measure phrase matches"* ]] || false
+}
+
 @test "skill review eval runner emits parseable aggregate JSON" {
   run bash -c '
     set -euo pipefail

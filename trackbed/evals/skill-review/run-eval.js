@@ -75,7 +75,7 @@ exit(($status >> 8) & 255);
  * @property {number} hard
  * @property {number} soft
  * @property {string[]} diagnostics
- * @property {Array<Record<string, unknown> & { id: string, hard: number, soft: number }>} items
+ * @property {Array<ReturnType<typeof scoreItem> & { split: string, input_skill_dir: string | null, difficulty: string | null }>} items
  *
  * @typedef {Object} AdapterOptions
  * @property {string} [evalRoot]
@@ -520,18 +520,23 @@ function printHuman(result) {
   for (const item of result.items) {
     console.log(`- ${item.id}: hard=${item.hard} soft=${item.soft.toFixed(4)}`);
   }
+  if (
+    result.items.every(
+      (item) => item.prediction.source === "fixture_review_output",
+    )
+  ) {
+    console.log(
+      "Replayed recorded answers. This run did not exercise the reviewer.",
+    );
+  }
+  console.log(
+    "Scores measure phrase matches. Check diagnoses and proposed fixes by hand before calling a regression.",
+  );
 }
 
 /** @param {string[]} argv */
 function main(argv) {
-  /** @type {EvalCliOptions} */
-  let options = {
-    split: "all",
-    json: argv.includes("--json"),
-    skill: null,
-    predictionCommand: null,
-  };
-
+  let options;
   try {
     options = parseArgs(argv);
     if (options.help) {
@@ -547,19 +552,12 @@ function main(argv) {
     }
     return 0;
   } catch (error) {
-    if (options.json) {
-      console.log(
-        JSON.stringify(
-          {
-            error: errorMessage(error),
-            diagnostics: [errorMessage(error)],
-          },
-          null,
-          2,
-        ),
-      );
+    const message = errorMessage(error);
+    if (options?.json ?? argv.includes("--json")) {
+      const failure = { error: message, diagnostics: [message] };
+      console.log(JSON.stringify(failure, null, 2));
     } else {
-      console.error(errorMessage(error));
+      console.error(message);
       console.error(usage());
     }
     return 1;
