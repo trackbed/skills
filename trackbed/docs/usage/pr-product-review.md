@@ -1,14 +1,23 @@
 # pr:product-review
 
-Review the branch's impact on product value, flows, and copy, plus usability, visuals, and accessibility for UI changes. For code quality use `trackbed:pr:code-review`.
+Review how your changes affect product value, flows, and copy. Even with an app URL, the review filters out pre-existing problems. To audit the running app across flows, use [`trackbed:product:review`](product-review.md). For code quality, use `trackbed:pr:code-review`.
 
-**What this changes:** Writes a report and can post Conductor diff comments. Does not edit code. Use `--no-diff-comments` to skip comments.
+**What this changes:** Writes `PRODUCT_REVIEW_OVERVIEW.md` by default and can post Conductor diff comments. Leaves code untouched. Use `--inline` to skip the report file and `--no-diff-comments` to skip comments.
+
+## Before you run it
+
+- The review compares your branch with its base and includes staged, unstaged, and untracked changes. It stops if fetching the base fails or there are no changes.
+- The product reviewer checks every changed file. Usability, visual, and accessibility reviews require UI changes. If you exclude `product` and no UI files changed, the review stops.
 
 ## Arguments
 
 | Argument | Meaning |
 | --- | --- |
-| `[app-url\|auto]` | The URL of the running app, or `auto` to detect your local dev server. The run then opens the app in a browser, captures the screens your change affects, and gives that evidence to the reviewers. This needs a browser MCP server such as [Claude in Chrome](../mcp-servers.md#claude-in-chrome); without one the review reads the code only. |
+| `[app-url\|auto]` | Supply a URL or use `auto` to capture the screens your changes affect. Omit it for a code-only review. |
+
+In an interactive session, `auto` asks you to confirm the detected URL. If no server answers, you can enter a URL or continue with code alone. A noninteractive run falls back to code alone if detection fails.
+
+In Conductor Cloud or without a browser MCP server such as [Claude in Chrome](../mcp-servers.md#claude-in-chrome), the review uses code alone. The report says `Visual + Code` only if a reviewer examined the captured evidence and finished the review.
 
 ## Options
 
@@ -19,9 +28,9 @@ Review the branch's impact on product value, flows, and copy, plus usability, vi
 | `--threshold 0-100` | Report only findings with at least this confidence. The defaults are 90 for accessibility and 70 for the other categories. |
 | `--base <branch>` | Compare against `<branch>` instead of the detected base branch. |
 | `--parallel` | Launch the reviewers at the same time instead of one after another. |
-| `--team` | Run the reviewers as a team that checks each other's findings. In Claude Code this needs Agent Teams enabled. |
-| `--inline` | Reply with the report in the conversation and write no file. Cannot be combined with `--visual`. |
-| `--visual` | Also write `PRODUCT_REVIEW_OVERVIEW.html`, an interactive page of the same report. See [Visual Reports](../visual-reports.md). |
+| `--team` | Run the reviewers as a team that checks each other's findings. Enable Agent Teams in Claude Code or `multi_agent` in Codex. |
+| `--inline` | Reply in the conversation without creating or updating the report file. Diff comments remain enabled unless you pass `--no-diff-comments`. Cannot be combined with `--visual`. |
+| `--visual` | Also write `PRODUCT_REVIEW_OVERVIEW.html`, an interactive page of the same report. This works even for a code-only review. See [Visual Reports](../visual-reports.md). |
 | `--no-diff-comments` | In a Conductor workspace, do not post the findings as comments on the diff. |
 
 ## Examples
@@ -29,6 +38,9 @@ Review the branch's impact on product value, flows, and copy, plus usability, vi
 ```text
 # Review the product and UI changes on the current branch
 /trackbed:pr:product-review
+
+# Reply in chat without saving a report or posting diff comments
+/trackbed:pr:product-review --inline --no-diff-comments
 
 # Also inspect the running app in a browser, detecting the dev server
 /trackbed:pr:product-review auto
@@ -42,9 +54,10 @@ Review the branch's impact on product value, flows, and copy, plus usability, vi
 
 ## What you get
 
-- `PRODUCT_REVIEW_OVERVIEW.md` in the workspace’s Git-ignored `.context/` in Conductor or in the project root otherwise: findings with `PROD-NNN` IDs, grouped as critical, important, and suggestions. Each has its file, confidence, user impact, and a recommended fix. It also lists what is done well and, when the product reviewer ran, open questions for the product owner. With `--inline` the same report arrives as a reply and no file is written.
+- Find `PRODUCT_REVIEW_OVERVIEW.md` in the workspace’s Git-ignored `.context/` in Conductor or in the project root elsewhere. With `--inline`, the report arrives in chat instead.
+- The report groups `PROD-NNN` findings as critical, important, and suggestions. Each has its file, confidence, user impact, and a recommended fix. The report also lists strengths and, when the product reviewer ran, open questions for the product owner.
 - When a previous report is available, reruns keep the same IDs for matched findings. The report records acknowledged or skipped findings as settled until new evidence warrants reopening them.
-- In a Conductor workspace, findings that point at a file and line are also posted as comments on the diff: critical and important ones always, and suggestions when fewer than 10 such findings exist.
+- In Conductor, critical and important findings with a file and line are eligible for diff comments. Suggestions qualify when fewer than 10 active findings across all three groups have a file and line. The review skips duplicates and any comments it cannot safely check or post.
 - The report is a working file. Do not commit it; `trackbed:workflow:cleanup-artifacts` removes it.
 
 Next, fix the findings with `trackbed:pr:resolve-review`.
