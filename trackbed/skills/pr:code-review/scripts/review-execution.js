@@ -7,8 +7,9 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFileSync, spawn } = require("node:child_process");
 const { createInterface } = require("node:readline");
+const { isDeepStrictEqual } = require("node:util");
+const reports = require("./review-receipt.js");
 const {
-  LEVELS,
   chooseLevel,
   levelDisclosure,
   skippedAtLevel,
@@ -16,7 +17,6 @@ const {
 } = require("./review-level.js");
 const {
   applyJudgements,
-  requireFilteredListed,
   scopeChanges,
   sortFindings,
 } = require("./review-filter.js");
@@ -30,7 +30,7 @@ const {
  * @typedef {{head: string, baseOid: string, index: string, files: string}} Scope
  * @typedef {{version: number, runId: string, created: string, evidence: string, root: string,
  * base: string, scope: Scope, planHash: string, coverage: Record<string, import("./review-level.js").Coverage>, level?: ReviewLevel,
- * sequence: number, jobs: Record<string, Job>, reportHash?: string}} Ledger
+ * sequence: number, resumedAt?: number, jobs: Record<string, Job>, reportHash?: string}} Ledger
  */
 /** @type {Record<string, string[]>} */
 const REVIEWERS = {
@@ -58,9 +58,6 @@ const CONDITIONAL = [
   "security",
 ];
 const ADVISORY_CLEANUP = ["lean", "refactor", "simplify"];
-const CLOUD_REVIEWER = "requirements-reviewer";
-const CLOUD_COVERAGE =
-  "Security aspect: documented requirements only (Conductor Cloud). No security assessment performed.";
 const STAGES = [
   "integrity",
   "filter",
@@ -69,7 +66,7 @@ const STAGES = [
   "final-check",
 ];
 const FILTER = "filter";
-const LEDGER_VERSION = 3;
+const LEDGER_VERSION = 4;
 // This review's untracked root report is its output, not its scope. So are the untracked root and siw/ visual pages in
 // the plugin's protected-report list, which collect-review-diff.sh drops from the reviewed scope by default.
 // Other untracked reports stay in that scope, so they stay in the snapshot too.
@@ -227,7 +224,7 @@ function jobsFor(plan, level) {
       active &&
       dimension === "security" &&
       process.env.CONDUCTOR_IS_LOCAL === "0"
-        ? [CLOUD_REVIEWER]
+        ? [reports.CLOUD_REVIEWER]
         : defaults;
     coverage[dimension] = { active, reason, reviewers };
     if (active && skippedAtLevel(dimension, plan, level)) {
@@ -271,6 +268,13 @@ function validatePlan(plan, ledger, root) {
     "Ledger from another plugin version; start a fresh full review",
   );
   requireValue(ledger.planHash === jsonHash(plan), "Plan changed");
+  if (ledger.resumedAt !== undefined)
+    requireValue(
+      Number.isSafeInteger(ledger.resumedAt) &&
+        ledger.resumedAt >= 0 &&
+        ledger.resumedAt <= ledger.sequence,
+      "Invalid resume boundary",
+    );
   const derived = jobsFor(plan, ledger.level);
   requireValue(
     JSON.stringify(ledger.coverage) === JSON.stringify(derived.coverage),
@@ -384,6 +388,10 @@ function applyRequeue(ledger, id, reason) {
     "Only a running job can be requeued; failed jobs need a fresh run",
   );
   requireValue(reason?.trim(), "requeue needs --reason");
+  requireValue(
+    (job.started ?? Infinity) <= (ledger.resumedAt ?? 0),
+    "Run resume with the current plan before requeue",
+  );
   job.interrupted = [
     ...(job.interrupted ?? []),
     { agentId: job.agentId, started: job.started, reason },
@@ -413,8 +421,8 @@ function applyStart(ledger, id, agentId) {
   job.status = "running";
   job.started = ++ledger.sequence;
 }
-/** @param {Ledger} ledger @param {string} id @param {string} status @param {Buffer} output */
-function applyFinish(ledger, id, status, output) {
+/** @param {Ledger} ledger @param {string} id @param {string} status @param {Buffer} output @param {string} [agentId] */
+function applyFinish(ledger, id, status, output, agentId) {
   const job = ledger.jobs[id];
   requireValue(Object.hasOwn(ledger.jobs, id), `Unknown job: ${id}`);
   requireValue(
@@ -422,6 +430,18 @@ function applyFinish(ledger, id, status, output) {
       (job.status === "pending" && status === "failed"),
     "finish needs running job, --status succeeded|failed and --output (or a pending job with --status failed)",
   );
+  if (job.status === "running") {
+    requireValue(
+      (job.started ?? 0) > (ledger.resumedAt ?? 0),
+      "Requeue the interrupted job before recording a result",
+    );
+    if (job.kind === "reviewer")
+      requireValue(
+        agentId && agentId === job.agentId,
+        "Return ID must match the running invocation for " + id,
+      );
+  } else
+    requireValue(agentId === undefined, "A failed launch has no invocation ID");
   requireValue(
     output.toString().trim(),
     "Empty output is not evidence; save an explicit zero-findings result",
@@ -523,33 +543,36 @@ function status({ plan, ledger, options, outputs }) {
     scopeFresh = false;
   }
   return {
-    result: JSON.stringify({
-      runId: ledger.runId,
-      root: ledger.root,
-      base: ledger.base,
-      created: ledger.created ?? null,
-      sealed: Boolean(ledger.reportHash),
-      scopeFresh,
-      aspects: plan.aspects,
-      noCleanup: plan.noCleanup ?? false,
-      depth: plan.depth ?? null,
-      level: ledger.level ?? null,
-      levelDisclosure: levelDisclosure(ledger.coverage, ledger.level),
-      emphasizedDimensions: plan.emphasizedDimensions ?? [],
-      resume: plan.resume ?? null,
-      coverage: ledger.coverage,
-      jobs: Object.fromEntries(
-        Object.entries(ledger.jobs).map(([id, job]) => [
-          id,
-          {
-            status: job.status,
-            ...(job.agentId ? { agentId: job.agentId } : {}),
-            interrupted: job.interrupted?.length ?? 0,
-          },
-        ]),
-      ),
-    }),
+    result: JSON.stringify(reports.statusSummary(plan, ledger, scopeFresh)),
   };
+}
+
+/** Mark the last sequence of the interrupted invocation before any requeues.
+ * @param {Transaction} transaction */
+function resume({ plan, ledger, outputs, options }) {
+  const age = Date.now() - Date.parse(ledger.created);
+  requireValue(
+    age >= 0 && age < 24 * 60 * 60 * 1000,
+    "Resume requires a run under 24 hours old",
+  );
+  requireValue(
+    options.plan &&
+      options.base === ledger.base &&
+      isDeepStrictEqual(
+        reports.resumeInputs(plan),
+        reports.resumeInputs(readJson(options.plan)),
+      ),
+    "Resume inputs or base changed",
+  );
+  for (const [id, job] of Object.entries(ledger.jobs)) {
+    requireValue(
+      job.status !== "failed",
+      "Failed job requires a fresh review: " + id,
+    );
+    if (job.status === "succeeded") verifiedOutput(outputs, job, id);
+  }
+  ledger.resumedAt = ledger.sequence;
+  return { result: JSON.stringify(reports.receipt(plan, ledger)) };
 }
 
 /** @param {Transaction} transaction */
@@ -579,7 +602,7 @@ function finish({ ledger, options }) {
   );
   requireFilterCommand(options.job, options.status);
   const data = fs.readFileSync(options.output);
-  applyFinish(ledger, options.job, options.status, data);
+  applyFinish(ledger, options.job, options.status, data, options["agent-id"]);
   return { outputs: { [options.job]: data.toString("base64") } };
 }
 
@@ -604,16 +627,10 @@ function record({ ledger, options }) {
     );
     requireFilterCommand(step.job, step.status);
     const job = ledger.jobs[step.job];
-    if (job.status === "running" && job.agent !== "orchestrator") {
-      requireValue(
-        step.agentId && step.agentId === job.agentId,
-        `Manifest agentId must match the running invocation for ${step.job}`,
-      );
-    }
     if (shouldRecordStart(job, step)) {
       applyStart(ledger, step.job, step.agentId);
     }
-    applyFinish(ledger, step.job, step.status, step.data);
+    applyFinish(ledger, step.job, step.status, step.data, step.agentId);
   }
   return {
     outputs: Object.fromEntries(
@@ -663,115 +680,17 @@ function defaultReport(root) {
   return path.join(directory, OWN_REPORT);
 }
 
-/** @param {string} report */
-function hasCloudDisclosure(report) {
-  let inCoverage = false;
-  let inComment = false;
-  let fence = "";
-  for (const line of report.split(/\r?\n/)) {
-    // Neither example headings nor example disclosures count as report fields.
-    if (fence) {
-      const marker = line.match(/^ {0,3}(`+|~+)\s*$/)?.[1];
-      if (marker?.startsWith(fence)) fence = "";
-      continue;
-    }
-    if (!inComment) {
-      fence = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1] ?? "";
-      if (fence) continue;
-      if (/^ {0,3}#{1,2}(?:\s|$)/.test(line))
-        inCoverage = /^## Coverage Status(?:$| \()/.test(line);
-      if (inCoverage && line.trimEnd() === CLOUD_COVERAGE) return true;
-    }
-    for (const token of line.matchAll(/<!--|-->/g))
-      inComment = token[0] === "<!--";
-  }
-  return false;
-}
-
-/** @param {string} report @param {string} disclosure */
-function opensWithDisclosure(report, disclosure) {
-  const [title, first] = report
-    .split(/\r?\n/)
-    .map((line) => line.trimEnd())
-    .filter(Boolean);
-  return title === "# PR Review Summary" && first === disclosure;
-}
-
 /** @param {Transaction} transaction */
-function reportHash({ requestedDirectory, root, ledger, options, outputs }) {
+function reportHash(transaction) {
+  const { ledger, outputs, root, options } = transaction;
   validate(outputs, ledger, root);
   const report = fs.readFileSync(options.report ?? defaultReport(root));
-  const reportText = report.toString();
-  for (const heading of [
-    "Relevance Filter",
-    "Previous Review Context",
-    "Auto-resolution Readiness",
-    "Coverage Status",
-    "Critical Issues",
-    "Important Issues",
-    "Suggestions",
-    "Slop Warnings",
-    "Filtered (Pre-existing/Out-of-scope)",
-    "Filtered (Previously Addressed)",
-    "Strengths",
-    "Approval Standard",
-    "Recommended Action",
-  ]) {
-    requireValue(
-      reportText
-        .split("\n")
-        .some(
-          (line) =>
-            line === `## ${heading}` || line.startsWith(`## ${heading} (`),
-        ),
-      `Missing report section: ${heading}`,
-    );
-  }
-  for (const prefix of ["Review status:", "Review execution:", "Review run:"])
-    requireValue(
-      reportText.split("\n").filter((line) => line.startsWith(prefix))
-        .length === 1,
-      `Ambiguous report field: ${prefix}`,
-    );
-  requireValue(
-    reportText.split("\n").includes(`Review execution: ${requestedDirectory}`),
-    "Report must name this execution directory",
-  );
-  requireValue(
-    reportText.split("\n").includes(`Review run: ${ledger.runId}`),
-    "Report run ID missing",
-  );
-  requireValue(
-    reportText.split("\n").includes("Review status: COMPLETE"),
-    "Report status must be COMPLETE",
-  );
-  if (ledger.jobs[CLOUD_REVIEWER])
-    requireValue(
-      hasCloudDisclosure(reportText),
-      `Report must state under ## Coverage Status as plain text: ${CLOUD_COVERAGE}`,
-    );
-  const reduced = levelDisclosure(ledger.coverage, ledger.level);
-  requireValue(
-    !reduced || opensWithDisclosure(reportText, reduced),
-    `Report must open with # PR Review Summary and state directly under it as plain text: ${reduced}`,
-  );
-  requireFilteredListed(
-    reportText,
+  reports.checkReport(
+    report.toString(),
+    transaction,
     JSON.parse(verifiedOutput(outputs, ledger.jobs[FILTER], FILTER).toString()),
   );
   return hash(report);
-}
-
-/** @param {Ledger} ledger */
-function complete(ledger) {
-  return JSON.stringify({
-    status: "COMPLETE",
-    runId: ledger.runId,
-    evidence: ledger.evidence,
-    scope: ledger.scope,
-    coverage: ledger.coverage,
-    jobs: ledger.jobs,
-  });
 }
 
 /** @param {Transaction} transaction */
@@ -780,7 +699,7 @@ function seal(transaction) {
   const report = reportHash(transaction);
   requireValue(!ledger.reportHash, "Run already sealed");
   ledger.reportHash = report;
-  return { result: complete(ledger) };
+  return { result: reports.complete(transaction) };
 }
 
 /** @param {Transaction} transaction */
@@ -790,30 +709,20 @@ function check(transaction) {
     ledger.reportHash === reportHash(transaction),
     "Missing seal or changed report",
   );
-  if (options.aspects)
-    requireValue(
-      JSON.stringify(plan.aspects) ===
-        JSON.stringify(options.aspects.split(",")),
-      "Review aspect scope does not match consumer requirement",
-    );
-  // A consumer that expects the full set must name a lower level before it can accept one.
-  const accepted = options.depth ?? (options.aspects ? "full" : "light");
-  requireValue(
-    LEVELS.includes(accepted),
-    "check --depth must be light, balanced, or full",
-  );
-  const reduced = levelDisclosure(ledger.coverage, ledger.level);
-  requireValue(
-    !reduced ||
-      LEVELS.indexOf(ledger.level?.level ?? "full") >= LEVELS.indexOf(accepted),
-    `Consumer requires level ${accepted}. ${reduced}`,
-  );
-  return { result: complete(ledger) };
+  reports.checkConsumer(plan, ledger, options);
+  return { result: reports.complete(transaction) };
 }
 
 const COMMANDS = /** @type {const} */ ({
   init: { options: ["plan", "base"], mode: "init" },
   status: { options: ["job"], mode: "read", run: status },
+  resume: {
+    options: ["plan", "base"],
+    mode: "write",
+    evidence: "all",
+    run: resume,
+    mutation: true,
+  },
   requeue: {
     options: ["job", "reason"],
     mode: "write",
@@ -827,7 +736,7 @@ const COMMANDS = /** @type {const} */ ({
     mutation: true,
   },
   finish: {
-    options: ["job", "output", "status"],
+    options: ["job", "output", "status", "agent-id"],
     mode: "write",
     run: finish,
     mutation: true,
@@ -842,7 +751,7 @@ const COMMANDS = /** @type {const} */ ({
   },
   seal: { options: ["report"], mode: "write", evidence: "all", run: seal },
   check: {
-    options: ["report", "aspects", "depth"],
+    options: ["report", "aspects", "depth", "launched", "reused"],
     mode: "read",
     evidence: "all",
     run: check,
@@ -920,7 +829,7 @@ async function main(argv) {
   const [command, directoryArg, ...rest] = argv;
   requireValue(
     Object.hasOwn(COMMANDS, command) && directoryArg,
-    "Usage: review-execution.js init|start|finish|record|sort|filter|requeue|status|seal|check RUN_DIR [--key value]",
+    "Usage: review-execution.js init|start|finish|record|sort|filter|requeue|status|seal|check|resume RUN_DIR [--key value]",
   );
   const name = /** @type {keyof typeof COMMANDS} */ (command);
   requireValue(rest.length % 2 === 0, "Options require values");

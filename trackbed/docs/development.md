@@ -349,10 +349,10 @@ The contract linter also warns about any skill, reference, shared file, or agent
 `/trackbed:pr:code-review` seals each run with local completion evidence; the [review guide](review.md#completion-evidence) describes the contract. Run the completion regression checks with:
 
 ```bash
-node --test trackbed/tests/node/review-execution.test.js trackbed/tests/node/review-filter.test.js trackbed/tests/node/review-level.test.js trackbed/tests/node/review-completion-eval.test.js
+node --test trackbed/tests/node/review-execution.test.js trackbed/tests/node/review-receipt.test.js trackbed/tests/node/review-filter.test.js trackbed/tests/node/review-level.test.js trackbed/tests/node/review-completion-eval.test.js
 ```
 
-The execution helper's `record --manifest` command records a batch of reviewer jobs in one call.
+The execution helper checks the invocation ID on both `finish` and `record --manifest`. Its `resume` command verifies saved output hashes and marks the boundary between launches and reuse. The receipt tests cover that boundary, report disclosures and the counts a consumer supplies to `check`.
 
 The [completion evaluation guide](../evals/review-completion/README.md) provides nine early-stop and control cases for live model checks. Passing fixture tests is not a claim that Astra passed those live cases.
 

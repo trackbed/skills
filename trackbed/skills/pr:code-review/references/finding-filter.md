@@ -4,7 +4,7 @@ One step between the primary reviewers and aggregation. A script passes the find
 
 ## 1. Write the findings
 
-Save every primary finding to a JSON array outside the working tree. Use `[]` when every reviewer returned zero findings. Do not merge, drop, or reword findings here; aggregation does that later.
+Use short unique IDs such as `F1` and `F2`. Save every primary finding to a JSON array outside the working tree. Use `[]` when every reviewer returned zero findings. Do not merge, drop, or reword findings here; aggregation does that later.
 
 ```json
 [
@@ -86,3 +86,13 @@ Run `node "$REVIEW_SKILL_DIR/scripts/review-execution.js" filter "$REVIEW_RUN" -
 The helper sorts the findings again, checks the judgements, and records the `filter` stage. It refuses a missing judgement, a filtered finding without evidence, and any attempt to filter a passed finding. A refusal records nothing, so correct the file and run the command again.
 
 Continue with the `kept` list it returns. List every entry in `filtered` under `## Filtered (Pre-existing/Out-of-scope)` on its own line, also when two share a location: `- NOTICED BUT NOT TOUCHING: <location>: <description> - <reason>; <evidence> [<id>]`. Copy the location and `id` exactly as recorded, and join several with `, `. The seal rejects a report that leaves one out.
+
+## 6. Account for kept findings
+
+After aggregation, include one line per kept filter ID under `## Relevance Filter`. Link each active finding to its final Finding ID. Merged duplicates can share a destination. A finding removed later needs one explicit disposition with a concrete reason. Use `addressed`, `settled`, `policy`, `refuted` or `redundant` only when the existing review rules justify it. Keep the previous-review and policy reporting too. Omit these lines for an empty kept list.
+
+```text
+- Filter disposition: F1 -> CR-001
+- Filter disposition: F2 -> CR-001
+- Filter disposition: F3 -> addressed: previous CR-012 was fixed in restore.js:42
+```

@@ -219,7 +219,7 @@ test("a light report must disclose its level and cannot stand in for a full revi
   const draft = (top, bottom = "", before = "") =>
     fs.writeFileSync(
       report,
-      `${before}# PR Review Summary\n${top}\nReview status: COMPLETE\nReview execution: ${run}\nReview run: ${state.runId}\n${[
+      `${before}# PR Review Summary\n${top}\n${[
         "Relevance Filter",
         "Previous Review Context",
         "Auto-resolution Readiness",
@@ -234,7 +234,11 @@ test("a light report must disclose its level and cannot stand in for a full revi
         "Approval Standard",
         "Recommended Action",
       ]
-        .map((title) => `## ${title}\n(0 found)`)
+        .map((title) =>
+          title === "Coverage Status"
+            ? `## Coverage Status\nReview status: COMPLETE\nReview execution: ${run}\nReview run: ${state.runId}\n${status.receipt.lines.join("\n")}`
+            : `## ${title}\n(0 found)`,
+        )
         .join("\n")}\n${bottom}\n`,
     );
   const line = state.levelDisclosure;

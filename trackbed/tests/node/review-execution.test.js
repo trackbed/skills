@@ -2,202 +2,17 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
-const { execFile, execFileSync, spawnSync } = require("node:child_process");
+const { execFile, spawnSync } = require("node:child_process");
 const { promisify } = require("node:util");
 const execFileAsync = promisify(execFile);
-const helper = path.resolve(
-  __dirname,
-  "../../skills/pr:code-review/scripts/review-execution.js",
-);
+const {
+  fixture,
+  helper,
+  saveOutput,
+  status,
+} = require("./review-execution-fixture.js");
 const { jobsFor } = require(helper);
-
-/** @param {import('node:test').TestContext} t @param {string[]} aspects @param {string[]} active @param {{noCleanup?: boolean, emphasizedDimensions?: string[]}} options @param {NodeJS.ProcessEnv} env */
-function fixture(
-  t,
-  aspects = ["all"],
-  active = [],
-  options = {},
-  env = process.env,
-) {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "review-execution-test-"));
-  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
-  const root = path.join(temp, "repo");
-  fs.mkdirSync(root);
-  /** @param {...string} args */
-  const git = (...args) =>
-    execFileSync(
-      "git",
-      [
-        "-C",
-        root,
-        "-c",
-        "commit.gpgsign=false",
-        "-c",
-        "core.hooksPath=/dev/null",
-        ...args,
-      ],
-      { stdio: "pipe", timeout: 10000 },
-    )
-      .toString()
-      .trim();
-  git("init", "-b", "main");
-  git("config", "user.name", "Review Test");
-  git("config", "user.email", "test@example.invalid");
-  fs.writeFileSync(path.join(root, "source.txt"), "original\n");
-  git("add", ".");
-  git("commit", "-m", "Initial source");
-  git("branch", "base");
-  fs.writeFileSync(path.join(root, "source.txt"), "changed\n");
-  /** @type {{aspects: string[], context: string, applicability: Record<string, {applicable: boolean, reason: string}>}} */
-  const plan = {
-    aspects,
-    ...options,
-    context:
-      "Révision: source.txt changed; no PR metadata; no previous findings",
-    applicability: {},
-  };
-  for (const dimension of [
-    "tests",
-    "comments",
-    "types",
-    "architecture",
-    "removal",
-    "performance",
-    "security",
-  ]) {
-    plan.applicability[dimension] = {
-      applicable: active.includes(dimension),
-      reason: `${dimension} inspected in source.txt`,
-    };
-  }
-  const planFile = path.join(temp, "input.json");
-  fs.writeFileSync(planFile, JSON.stringify(plan));
-  const run = path.join(temp, "run");
-  /** @param {string} action @param {...string} args */
-  function command(action, ...args) {
-    return spawnSync(process.execPath, [helper, action, run, ...args], {
-      cwd: root,
-      env,
-      encoding: "utf8",
-      // The convergence check can exceed ten seconds on shared macOS runners.
-      timeout: 30000,
-    });
-  }
-  /** @param {string} action @param {...string} args */
-  function ok(action, ...args) {
-    const result = command(action, ...args);
-    assert.equal(result.status, 0, result.stderr);
-    return result;
-  }
-  ok("init", "--plan", planFile, "--base", "base");
-  /** @param {string} sql @param {...string} params */
-  function database(sql, ...params) {
-    return execFileSync(
-      "python3",
-      [
-        "-I",
-        "-c",
-        `import json, sqlite3, sys
-with sqlite3.connect(sys.argv[1], timeout=30) as connection:
-    rows = connection.execute(sys.argv[2], sys.argv[3:]).fetchall()
-    print(json.dumps(rows))`,
-        path.join(run, "ledger.sqlite3"),
-        sql,
-        ...params,
-      ],
-      { encoding: "utf8", timeout: 30000 },
-    );
-  }
-  const ledger = () =>
-    JSON.parse(JSON.parse(database("SELECT ledger FROM run"))[0][0]);
-  /** @param {string} id */
-  const outputFor = (id) =>
-    JSON.parse(
-      database("SELECT hex(content) FROM outputs WHERE job = ?", id),
-    ).map((/** @type {string[]} */ [hex]) =>
-      Buffer.from(hex, "hex").toString(),
-    )[0];
-  /** @param {string} id */
-  function finish(id, status = "succeeded") {
-    if (id === "filter" && status === "succeeded") {
-      filter([], { relevance: {}, slop: {} });
-      return;
-    }
-    const job = ledger().jobs[id];
-    ok(
-      "start",
-      "--job",
-      id,
-      ...(job.agent === "orchestrator" ? [] : ["--agent-id", `host-${id}`]),
-    );
-    const output = path.join(temp, "result.txt");
-    fs.writeFileSync(
-      output,
-      status === "succeeded"
-        ? `Completed ${id}: zero findings after full inspection\n`
-        : "Host timeout after attempted review\n",
-    );
-    ok("finish", "--job", id, "--status", status, "--output", output);
-  }
-  /** @param {unknown} findings @param {unknown} judgements */
-  function filterArgs(findings, judgements) {
-    const files = ["findings", "judgements"].map((name) =>
-      path.join(temp, `${name}.json`),
-    );
-    fs.writeFileSync(files[0], JSON.stringify(findings));
-    fs.writeFileSync(files[1], JSON.stringify(judgements));
-    return ["--findings", files[0], "--judgements", files[1]];
-  }
-  /** @param {unknown} findings @param {unknown} judgements */
-  const filter = (findings, judgements) =>
-    ok("filter", ...filterArgs(findings, judgements));
-  function complete() {
-    for (const id of Object.keys(ledger().jobs)) finish(id);
-  }
-  const report = path.join(temp, "report.md");
-  function draft() {
-    const sections = [
-      "Relevance Filter",
-      "Previous Review Context",
-      "Auto-resolution Readiness",
-      "Coverage Status",
-      "Critical Issues",
-      "Important Issues",
-      "Suggestions",
-      "Slop Warnings",
-      "Filtered (Pre-existing/Out-of-scope)",
-      "Filtered (Previously Addressed)",
-      "Strengths",
-      "Approval Standard",
-      "Recommended Action",
-    ];
-    fs.writeFileSync(
-      report,
-      `# PR Review Summary\nReview status: COMPLETE\nReview execution: ${run}\nReview run: ${ledger().runId}\n${sections.map((title) => `## ${title}\n(0 found)`).join("\n")}\n`,
-    );
-    return report;
-  }
-  return {
-    temp,
-    root,
-    run,
-    command,
-    ok,
-    ledger,
-    database,
-    outputFor,
-    planFile,
-    finish,
-    filter,
-    filterArgs,
-    complete,
-    draft,
-    report,
-    git,
-  };
-}
 
 test("default inventory cannot omit always-on and cleanup reviewers; one job per merged reviewer", () => {
   /** @type {{aspects: string[], applicability: Record<string, {applicable: boolean, reason: string}>}} */
@@ -264,6 +79,8 @@ test("Cloud requirements review seals and passes convergence only with its discl
   f.draft();
   const disclosure =
     "Security aspect: documented requirements only (Conductor Cloud). No security assessment performed.";
+  const valid = fs.readFileSync(f.report, "utf8");
+  fs.writeFileSync(f.report, valid.replace(disclosure, ""));
   assert.ok(
     f.command("seal", "--report", f.report).stderr.includes(disclosure),
   );
@@ -282,7 +99,7 @@ test("Cloud requirements review seals and passes convergence only with its discl
       f.command("seal", "--report", f.report).stderr.includes(disclosure),
     );
   }
-  fs.writeFileSync(f.report, withCoverage(disclosure));
+  fs.writeFileSync(f.report, valid);
   f.ok("seal", "--report", f.report);
   const check = ["--report", f.report, "--aspects", "all"];
   const receipt = JSON.parse(f.ok("check", ...check).stdout);
@@ -522,7 +339,9 @@ test("shipped report template seals and passes consumer validation", (t) => {
   const report = block[1]
     .replace("COMPLETE | INCOMPLETE", "COMPLETE")
     .replace("{absolute run directory}", f.run)
-    .replace("{run ID}", f.ledger().runId);
+    .replace("{run ID}", f.ledger().runId)
+    .replace("{Review coverage line}", status(f).receipt.lines[1])
+    .replace(/^- Filter disposition: .*$/m, "");
   fs.writeFileSync(f.report, report);
   f.ok("seal", "--report", f.report);
   f.ok("check", "--report", f.report, "--aspects", "all");
@@ -549,13 +368,6 @@ test("unfinished downstream stages block sealing", (t) => {
     /Incomplete job: filter/,
   );
 });
-
-/** @param {ReturnType<typeof fixture>} f @param {string} name @param {string} text */
-function saveOutput(f, name, text) {
-  const file = path.join(f.temp, `${name}.txt`);
-  fs.writeFileSync(file, text);
-  return file;
-}
 
 /** @param {ReturnType<typeof fixture>} f */
 function finishPrimaryAndIntegrity(f) {
@@ -625,6 +437,28 @@ test("the filter stage passes changed lines, records judgements, and keeps filte
         "## Filtered (Pre-existing/Out-of-scope)\n",
         "$&- NOTICED BUT NOT TOUCHING: other.txt:4: older problem [F2]\n",
       ),
+  );
+  assert.match(
+    f.command("seal", "--report", f.report).stderr,
+    /Missing filter disposition: F1/,
+  );
+  const mapped = fs
+    .readFileSync(f.report, "utf8")
+    .replace(
+      "## Relevance Filter",
+      "## Relevance Filter\n- Filter disposition: F1 -> CR-001",
+    );
+  fs.writeFileSync(f.report, mapped);
+  assert.match(
+    f.command("seal", "--report", f.report).stderr,
+    /Missing or ambiguous final finding/,
+  );
+  fs.writeFileSync(
+    f.report,
+    mapped.replace(
+      "## Important Issues",
+      "## Important Issues\n- Changed value\n  - Finding ID: CR-001",
+    ),
   );
   f.ok("seal", "--report", f.report);
   f.ok("check", "--report", f.report, "--aspects", "all");
@@ -771,6 +605,7 @@ test("record rolls back a mixed manifest until the running reviewer ID matches",
   const f = fixture(t, ["code", "errors"]);
   const job = "code-reviewer";
   f.ok("start", "--job", job, "--agent-id", "retired");
+  f.resume();
   f.ok("requeue", "--job", job, "--reason", "host restart");
   f.ok("start", "--job", job, "--agent-id", "replacement");
   const before = f.ledger();
@@ -819,7 +654,11 @@ test("record rolls back a mixed manifest until the running reviewer ID matches",
   assert.equal(f.outputFor(first.job), "No silent failures\n");
   for (const [id, stage] of Object.entries(f.ledger().jobs))
     if (stage.status === "pending") f.finish(id);
-  f.ok("seal", "--report", f.report);
+  assert.match(
+    f.command("seal", "--report", f.report).stderr,
+    /Execution evidence/,
+  );
+  f.ok("seal", "--report", f.draft());
 });
 
 test("record preserves a failed launch without an invocation ID", (t) => {
@@ -910,6 +749,8 @@ test("missing ID, duplicate ID and empty results do not count as execution", (t)
       "finish",
       "--job",
       "silent-failure-hunter",
+      "--agent-id",
+      "unique",
       "--status",
       "succeeded",
       "--output",
@@ -1087,17 +928,12 @@ test("report fields, required sections and consumer repository must match", (t) 
   const result = spawnSync(
     process.execPath,
     [helper, "check", f.run, "--report", f.report],
-    { cwd: __dirname, encoding: "utf8" },
+    { cwd: fixture(t, ["code"]).root, encoding: "utf8" },
   );
   assert.match(result.stderr, /different repository/);
   f.database("DELETE FROM outputs WHERE job = ?", "filter");
   assert.notEqual(f.command("check", "--report", f.report).status, 0);
 });
-
-/** @param {ReturnType<typeof fixture>} f */
-function status(f) {
-  return JSON.parse(f.ok("status").stdout);
-}
 
 test("status reports pending jobs and scope freshness without writing", (t) => {
   const f = fixture(t);
@@ -1129,6 +965,7 @@ test("status reports a sealed run", (t) => {
 test("requeued interrupted reviewer relaunches with a new ID, seals and passes check", (t) => {
   const f = fixture(t);
   f.ok("start", "--job", "code-reviewer", "--agent-id", "host-old");
+  f.resume();
   f.ok("requeue", "--job", "code-reviewer", "--reason", "session limit");
   const job = f.ledger().jobs["code-reviewer"];
   assert.equal(job.status, "pending");
@@ -1152,6 +989,7 @@ test("requeued interrupted reviewer relaunches with a new ID, seals and passes c
 test("completion rejects a final agent ID equal to an interrupted one", (t) => {
   const f = fixture(t);
   f.ok("start", "--job", "code-reviewer", "--agent-id", "host-old");
+  f.resume();
   f.ok("requeue", "--job", "code-reviewer", "--reason", "host restart");
   f.complete();
   const ledger = f.ledger();
@@ -1333,7 +1171,16 @@ for (const phase of ["before", "after"]) {
     const f = fixture(t, ["code"]);
     const job = "code-reviewer";
     const output = saveOutput(f, "output", "Reviewer output\n");
-    const args = ["--job", job, "--status", "succeeded", "--output", output];
+    const args = [
+      "--job",
+      job,
+      "--status",
+      "succeeded",
+      "--output",
+      output,
+      "--agent-id",
+      "first-attempt",
+    ];
     f.ok("start", "--job", job, "--agent-id", "first-attempt");
 
     const interruptWriter = `
@@ -1386,9 +1233,10 @@ runpy.run_path(script, run_name="__main__")
       phase === "before" ? undefined : "Reviewer output\n",
     );
     if (phase === "before") {
+      f.resume();
       f.ok("requeue", "--job", job, "--reason", "process interrupted");
       f.ok("start", "--job", job, "--agent-id", "retry");
-      f.ok("finish", ...args);
+      f.ok("finish", ...args.slice(0, -1), "retry");
     }
     assert.deepEqual(fs.readdirSync(f.run), ["ledger.sqlite3"]);
     assert.equal(f.outputFor(job), "Reviewer output\n");
@@ -1454,6 +1302,8 @@ test("overlapping finish calls commit both reviewer outputs", async (t) => {
           f.run,
           "--job",
           job,
+          "--agent-id",
+          "host-" + job,
           "--status",
           "succeeded",
           "--output",
