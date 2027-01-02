@@ -8,7 +8,7 @@ This is a one-way migration. No machine-readable rerun marker is added to Linear
 
 These rules are the single source of truth for matching planned records against existing Linear records. Other sections and `SKILL.md` reference them rather than restating them.
 
-**Normalized match**: two titles or names match when they are equal exactly, or after normalizing case, spaces, and punctuation. Exactly one match → reuse the existing record (`skip-existing` for documents and issues, `update`/`reuse` for milestones). Multiple matches → `needs decision`. No match → `create`.
+**Normalized match**: two titles or names match when they are equal exactly, or after normalizing case, spaces, and punctuation. A single match is a candidate. Multiple matches → `needs decision`. No match → `create` only with a complete lookup and no uncertain prior write (see `resume.md`).
 
 **Documents** (every run, when the target project already exists): match each planned document against existing project documents by normalized title. Also treat the ` ({filename})` suffix as optional during matching, so documents created before the filename-suffix convention still match.
 
@@ -16,8 +16,15 @@ These rules are the single source of truth for matching planned records against 
 
 **Issues**:
 
-- A source issue with a populated `## Linear Transfer` marker is always `skip-existing`, on every run, using the recorded identifier/URL — no title query needed.
+- Reserve marked targets first on every run, including claims by skipped issues. Resolve each marker by ID/URL and verify its workspace, team, project, current issue and source correspondence. Use `skip-existing` only for verified in-scope rows. Missing, unreadable, inconsistent or multiply claimed targets require a decision. Never fall back to a title or create for a broken marker.
 - Title fallback applies only when `--skip-existing` or `--retry` is set, and only to unmarked source issues whose normalized planned Linear title is unique among unmarked source issues. If multiple unmarked source issues share a normalized title, mark each `needs decision` even when exactly one Linear issue carries that title — otherwise a retry can collapse distinct SIW issues onto one Linear record. For a unique source title, apply the normalized-match rule against existing Linear issues, treating a trailing decision citation like `(D-052)` / `(OD-003)` as optional on either side — planned titles strip citations, but issues created by earlier runs may still carry them.
+- A title hit alone requires a decision. Reuse only after verifying a receipt or an explicit user mapping against the current issue. Without the flag, report same-title risks before creation but do not infer an issue mapping from a title.
+
+**One-to-one check** (all runs, including user resolutions): group proposed matches by record type and canonical target ID across the full plan. Resolve aliases before counting. Keep a verified marker reserved and hold any competing title match. For conflicting markers, competing name matches or other disputed claims, hold all conflicting rows. Never silently share a target, discard a claimed candidate and create instead, or use a held row in a rewrite or relation. Recheck returned IDs during execution.
+
+For Documents and milestones, compare the single candidate's current content and scope with the source. Propose `skip-existing` for a corroborated Document and `update` or `reuse` for a corroborated milestone. Flag name-only or conflicting evidence as `needs decision`.
+
+For example, two source paths matching one older unsuffixed Document title both need decisions. If P1-001 reserves ENG-48 and unmarked P1-002 matches ENG-48 after removing a citation, hold P1-002 even though its title is unique among unmarked issues.
 
 **Duplicate content preflight**:
 
@@ -36,7 +43,7 @@ Run this check for issue actions on every migration, before any Linear issue is 
 
 ## Project Mapping
 
-Create or update one Linear project for the SIW project. A project requires at least one team.
+Use one Linear project for the SIW project. Apply the mapping below only to approved creates and updates. A project requires at least one team.
 
 **Name:**
 
@@ -94,7 +101,7 @@ Create one Linear Document under the project for:
 
 **Initial body:** create the Document with the file's markdown content preserved semantically. The rewrite passes below may update the body after Document URLs and issue identifiers are known. Linear normalizes markdown on save (bullet style, table dashes, bold spans, auto-linked bare domains), so verify round-trips by normalized content, not bytes.
 
-If the Linear MCP cannot create Documents, fall back to embedding the main spec summary in the project description and record which supporting specs, selected contract specs, and other document sources could not be captured. In that case the migration is not "clean", so removal of `siw/` must not be prompted (see SKILL.md Phase 7).
+If the Linear MCP cannot create Documents, propose embedding the main spec summary in the project description for approval in the plan. Report uncaptured sources and withhold the removal prompt (see SKILL.md Phase 7).
 
 Existing-document reuse follows Duplicate Detection and Retry Matching above.
 
@@ -200,7 +207,7 @@ When an unresolved reference appears in required implementation content, the mig
 
 ## Milestone Mapping
 
-Create or update Linear project milestones from SIW phase candidates.
+Map SIW phases to project milestones. Apply the fields below only to approved creates and updates.
 
 **Name:**
 
@@ -223,7 +230,7 @@ Set `targetDate` only when a concrete date exists in the SIW artifacts. Do not i
 
 **Duplicate detection:**
 
-Existing-milestone matching follows Duplicate Detection and Retry Matching above (normalized name; one match → update/reuse, multiple → `needs decision`, none → create).
+Apply Duplicate Detection and Retry Matching above, including the one-to-one check.
 
 **Skip rules:**
 
@@ -350,7 +357,8 @@ Related links, driven by each issue's `Related:` metadata value:
 
 For both parts:
 
-- Relation parameters are append-only when no `unrelatedTo` entry is sent — re-running the pass cannot remove or corrupt existing relations, so it is retry-safe.
+- In Phase 4, follow Reconcile relations in `resume.md` before counting writes. Compare blocking direction and unordered related pairs separately.
+- In Phase 6, recheck the pairs against the resolved endpoints. Keep verified pairs and append only missing ones within the approved plan. Never remove unrelated relations.
 - Report edges and links that reference SIW IDs absent from the ledger (for example, dependencies on issues excluded by `--skip-done`) instead of failing.
 
 **Text-only fallback:** when an edge type has no relation parameter, the issue text is its only record. An identifier mentioned in a description creates no Linear relation, though Linear may show the mention as a backlink on the named issue. The rewritten `{LINEAR-ID} ({SIW-ID})` text therefore links nothing natively, and the Phase 7 read-back expects no relations from text alone. Relations can be added later via raw GraphQL (`issueRelationCreate`, requiring a separate Linear API key); that enum is `blocks` / `related` / `similar` / `duplicate` — there is no `blockedBy` (invert a `blocks` relation) and no `relatedTo` (use `related`).

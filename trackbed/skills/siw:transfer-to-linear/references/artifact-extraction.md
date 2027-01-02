@@ -120,7 +120,7 @@ Normalize SIW IDs to short form (`G-001`, `P1-002`) for mapping. Preserve the fu
 
 Build a duplicate-title set from the normalized planned Linear issue titles for source issues that do not already have a `## Linear Transfer` marker, and preserve duplicate groups in the transfer report. The title-fallback rules in `references/linear-mapping.md` consume this set.
 
-Treat a populated `## Linear Transfer` section as evidence that the source issue was already transferred. The retry plan can use the recorded Linear issue identifier/URL for `skip-existing` actions without querying by title first.
+Preserve marker claims even for issues excluded by `--skip-done`. Flag partial, contradictory or repeated markers for review. Resolve the recorded target directly before considering any title fallback. Never treat a broken marker as an unmarked issue.
 
 ## Tracker Extraction
 
