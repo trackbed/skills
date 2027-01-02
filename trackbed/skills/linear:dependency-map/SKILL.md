@@ -1,7 +1,7 @@
 ---
 name: linear:dependency-map
 description: "Maps a Linear team's open issues in an interactive offline diagram. Use to trace dependencies, find which issues block the most work, spot cycles, or see which blockers an agent can tackle and what would be ready afterward. Requires Linear MCP. Excludes backlog edits, work assignment, and implementation."
-trackbed-summary: "Map a team's Linear dependencies, rank blockers by downstream impact, and see which ones an agent can start and which issues they would free."
+trackbed-summary: "Rank Linear blockers by downstream reach and see which work is autonomous, needs owner review or must wait."
 argument-hint: "[team]"
 disable-model-invocation: true
 user-invocable: true
@@ -32,8 +32,9 @@ Read `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/mcp-operations.md` and matc
 
 Read `${CLAUDE_PLUGIN_ROOT}/shared/linear/references/agent-readiness.md` and apply all eight checks to each open issue. Read relevant recent comments with `list_comments` and verify required inputs and repository evidence before passing an issue. Record short, sourced evidence for each pass and the specific gap or human action for each failure. Never infer readiness from labels, priority or titles.
 
-- Grade the specification as `agent-ready`, `needs-refinement` or `human-only`. Missing required evidence means `needs-refinement`. A known, documented prerequisite can coexist with a complete specification. If the task itself is to make a human decision, grade it `human-only` and check only its own prerequisites for `checks`.
-- Check startability separately. Verify all prerequisites beyond the mapped edges, including blockers in prose, unresolved decisions, access and waiting states. Name outstanding prerequisites and missing checks. The builder combines this evidence with incoming edges. Only `agent-ready`, `ready-to-start` backlog or unstarted blockers qualify as new agent work. Respect current ownership and call out work in progress.
+- Use all four shared grades. Reserve `agent-ready-with-owner-review` for explicit acceptance of completed work. This grade always requires a manual handoff. Record the role, decision, evidence, pause and current revision in `ownerReview`, separately from the assignee. Missing specification evidence or incomplete review details mean `needs-refinement`. If the task itself requires a person, grade it `human-only` and check only its own prerequisites for `checks`.
+- Check startability separately for both ready grades. Verify prerequisites beyond the mapped edges, including blockers in prose, access and waiting states. Name outstanding prerequisites and missing checks. The builder combines these checks with incoming edges. Only `ready-to-start` backlog or unstarted work qualifies for a new start. Only `agent-ready` qualifies for the autonomous suggestion. Respect current ownership and call out work in progress.
+- Future owner review does not block preparation. If the work is already prepared and awaits owner acceptance, set `"checks": "waiting"` and report the pending decision even if Linear still shows Backlog or To-do.
 
 ## 3. Build and deliver
 
@@ -41,4 +42,6 @@ Write the snapshot as JSON data to a fresh private temporary file using the refe
 
 Check the reported counts against the collected team and trace the leading blocker's arrows back to Linear. If the snapshot is partial, label the ranking provisional and explain the gaps. When no active blocking links were found, say so and point out any context links.
 
-Link the local HTML page and summarize the team, UTC snapshot time, coverage, cycles and top blockers with linked identifiers, direct counts, distinct downstream counts and readiness. Give one concrete first move. Name its owner, and when it is not `Unassigned`, say to check with that person, or confirm who owns it, before starting an agent. Distinguish the largest reach from the best startable blocker and name the agent-ready issues for which it is the last blocker. If none qualifies, name the clarification, human decision or prerequisite to address first. Suggest `trackbed:linear:next` for work selection or `trackbed:linear:backlog-refine` for refinement only when useful. Stop without acting.
+Link the local HTML page and summarize the team, UTC snapshot time, coverage, cycles and top blockers with linked identifiers, direct counts, distinct downstream counts, grade and startability. Distinguish the largest reach from the best startable blocker for autonomous work. For each last blocker, name its autonomous and manual dependents separately. For each owner-review issue mentioned, include its shared Owner review line once, even when waiting. Never imply that confirmation grants acceptance.
+
+Give one concrete first move. Name the assignee and, unless `Unassigned`, say to check with them or confirm ownership before starting work. If no autonomous blocker qualifies, identify work ready for manual preparation or the clarification, human decision or prerequisite to address first. Suggest `trackbed:linear:next` for work selection or `trackbed:linear:backlog-refine` for refinement only when useful. Stop without acting.

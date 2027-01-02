@@ -744,11 +744,11 @@
       }
     },
     "skills/linear:dependency-map/SKILL.md": {
-      "frontmatter_sha256": "f60d2ef231c06bbdb83bce5b174d4163fe67e2ae92b7af19a404db22dbf8848d",
+      "frontmatter_sha256": "34d39e615d319eaa5b3e1f7f6af7921af099a1d8b3c285cf32b4f64acae3e38b",
       "frontmatter": {
         "name": "linear:dependency-map",
         "description": "Maps a Linear team's open issues in an interactive offline diagram. Use to trace dependencies, find which issues block the most work, spot cycles, or see which blockers an agent can tackle and what would be ready afterward. Requires Linear MCP. Excludes backlog edits, work assignment, and implementation.",
-        "trackbed-summary": "Map a team's Linear dependencies, rank blockers by downstream impact, and see which ones an agent can start and which issues they would free.",
+        "trackbed-summary": "Rank Linear blockers by downstream reach and see which work is autonomous, needs owner review or must wait.",
         "argument-hint": "[team]",
         "disable-model-invocation": true,
         "user-invocable": true,

@@ -24,6 +24,9 @@ from inline_page import (  # noqa: E402
     write_page,
 )
 
+OWNER_GRADE = "agent-ready-with-owner-review"
+READY_GRADES = ("agent-ready", OWNER_GRADE)
+
 
 @dataclass
 class Issue:
@@ -36,13 +39,17 @@ class Issue:
     grade: str
     evidence: str
     checks: str
+    owner_line: str
+    review_revision: str
     blocks: list[str] = field(default_factory=list)
     blockers: list[str] = field(default_factory=list)
     context: dict[str, list[str]] = field(default_factory=dict)
     reach: int = 0
     cycle: bool = False
     start: str = "n/a"
+    lane: str = "waiting"
     frees: list[str] = field(default_factory=list)
+    frees_manual: list[str] = field(default_factory=list)
 
     def link(self, label: str, key: str) -> None:
         keys = self.context.setdefault(label, [])
@@ -50,8 +57,8 @@ class Issue:
             keys.append(key)
 
     @property
-    def candidate(self) -> bool:
-        return self.grade == "agent-ready" and self.state in ("backlog", "unstarted")
+    def new_work(self) -> bool:
+        return self.grade in READY_GRADES and self.state in ("backlog", "unstarted")
 
 
 def text(value: object, name: str, choices: tuple[str, ...] = ()) -> str:
@@ -66,14 +73,30 @@ def identifier(value: object) -> str:
     return value
 
 
+def owner_review(row: dict[str, object], key: str, grade: str) -> tuple[str, str]:
+    if grade != OWNER_GRADE:
+        if "ownerReview" in row:
+            raise ValueError(f"{key} ownerReview requires grade {OWNER_GRADE}")
+        return "", ""
+    review = row.get("ownerReview")
+    fields = ("role", "decision", "evidence", "pause", "revision")
+    if not isinstance(review, dict) or review.keys() != set(fields):
+        raise ValueError(f"{key} ownerReview requires exactly {', '.join(fields)}")
+    role, decision, evidence, pause, revision = (text(review[k], f"{key} ownerReview.{k}") for k in fields)
+    line = f"Owner review ({key}): {role} must {decision} after reviewing {evidence}. Pause before {pause}."
+    return line, revision
+
+
 def read_issue(row: dict[str, object]) -> Issue:
     key = identifier(row.get("id"))
     # A misspelled relation field would silently turn a blocked issue into a starting point.
     fields = {"id", "title", "state", "status", "owner", "url", "grade", "evidence", "checks"}
-    extra = row.keys() - fields - {"blocks", "blockedBy", *CONTEXT}
+    extra = row.keys() - fields - {"blocks", "blockedBy", "ownerReview", *CONTEXT}
     if extra:
         raise ValueError(f"{key} has unexpected fields: {', '.join(sorted(extra))}")
     state = text(row.get("state"), f"{key} state", ("triage", "backlog", "unstarted", "started"))
+    grade = text(row.get("grade"), f"{key} grade", (*READY_GRADES, "needs-refinement", "human-only"))
+    line, revision = owner_review(row, key, grade)
     url = row.get("url", "")
     if not isinstance(url, str) or (url and not re.fullmatch(r"https://linear\.app/[^\s?#]+", url)):
         raise ValueError(f"{key} requires a Linear HTTPS URL or no url field")
@@ -84,9 +107,11 @@ def read_issue(row: dict[str, object]) -> Issue:
         text(row.get("status", state), f"{key} status"),
         text(row.get("owner", "Owner unknown"), f"{key} owner"),
         url,
-        text(row.get("grade"), f"{key} grade", ("agent-ready", "needs-refinement", "human-only")),
+        grade,
         text(row.get("evidence"), f"{key} evidence"),
         text(row.get("checks"), f"{key} checks", ("verified", "waiting", "unknown")),
+        line,
+        revision,
     )
 
 
@@ -145,7 +170,7 @@ def measure(issues: dict[str, Issue], partial: bool) -> list[Issue]:
         issue.cycle = issue.cycle or issue.id in reached
         reached.discard(issue.id)
         issue.reach = len(reached)
-        if issue.grade != "agent-ready":
+        if issue.grade not in READY_GRADES:
             continue
         if issue.blockers or issue.checks == "waiting":
             issue.start = "awaiting-prerequisite"
@@ -153,14 +178,17 @@ def measure(issues: dict[str, Issue], partial: bool) -> list[Issue]:
             issue.start = "unknown"
         else:
             issue.start = "ready-to-start"
+            if issue.new_work:
+                issue.lane = "manual" if issue.grade == OWNER_GRADE else "autonomous"
 
     for issue in issues.values():
         if partial or issue.cycle:
             continue
         for key in issue.blocks:
             child = issues[key]
-            if child.candidate and child.checks == "verified" and child.blockers == [issue.id]:
-                issue.frees.append(key)
+            if child.new_work and child.checks == "verified" and child.blockers == [issue.id]:
+                freed = issue.frees_manual if child.grade == OWNER_GRADE else issue.frees
+                freed.append(key)
     return sorted(issues.values(), key=lambda i: (-i.reach, -len(i.blocks), -len(i.frees), i.id))
 
 
@@ -209,7 +237,7 @@ def analyze(data: object) -> tuple[str, list[str], list[Issue]]:
 def build(data: object) -> dict[str, object]:
     team, gaps, ranked = analyze(data)
     blockers = [issue for issue in ranked if issue.blocks]
-    candidates = [i for i in blockers if i.candidate and i.start == "ready-to-start"]
+    candidates = [i for i in blockers if i.lane == "autonomous"]
     # Prefer work nobody holds. An unconfirmed owner counts as assigned.
     first = max(candidates, key=lambda i: (i.owner == "Unassigned", len(i.frees)), default=None)
     now = datetime.now(timezone.utc)
@@ -221,9 +249,11 @@ def build(data: object) -> dict[str, object]:
         "blocking": len(blockers),
         "cycles": [i.id for i in ranked if i.cycle],
         "startable": [i.id for i in candidates],
+        "manual": [i.id for i in blockers if i.lane == "manual"],
         "first": first.id if first else None,
         "owner": first.owner if first else None,
         "frees": first.frees if first else [],
+        "frees_manual": first.frees_manual if first else [],
     }
     model = {**summary, "issues": [asdict(issue) for issue in ranked]}
     script = read_inline_asset(ASSETS / "map.js", "</script")
@@ -240,7 +270,19 @@ def build(data: object) -> dict[str, object]:
     path = Path.cwd() / ".context" / f"linear-dependency-map-{now:%Y%m%d-%H%M%S-%f}.html"
     write_page(path, page, mode=0o600, parent_mode=0o700)
     top = [
-        dict(id=i.id, owner=i.owner, direct=len(i.blocks), reach=i.reach, grade=i.grade, start=i.start, frees=i.frees)
+        dict(
+            id=i.id,
+            owner=i.owner,
+            direct=len(i.blocks),
+            reach=i.reach,
+            grade=i.grade,
+            start=i.start,
+            lane=i.lane,
+            owner_line=i.owner_line,
+            review_revision=i.review_revision,
+            frees=i.frees,
+            frees_manual=i.frees_manual,
+        )
         for i in blockers[:5]
     ]
     return {"path": str(path), **summary, "top": top}
