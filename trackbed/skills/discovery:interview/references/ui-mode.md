@@ -38,9 +38,9 @@ For each round:
    - **Where the host resumes you when a background command ends** (Claude Code): run it in the background with `--wait 3000` and a command timeout longer than that. Check the startup output. Once the helper prints the live round URL, tell the user in one or two lines that the round is open in their browser, then end your turn.
    - **Where it does not** (Codex): run it in the foreground with the longest timeout the host allows and a `--wait` a little under it.
 
-   Each invocation opens a fresh tab with a new round key, including a retry of the same round. After sending, the user can close that tab.
+   Each invocation opens a fresh tab with a new round key, including a retry of the same round. The user can close the tab once the page says **Answers sent**.
 
-3. **Read the result.** On exit code `0` the command prints one JSON object. For every question it gives a `status`, the `answer` in the words the user saw, the raw `value`, the user's `note`, and `matchesRecommendation` where you recommended something. Read them as follows:
+3. **Read the result.** On exit code `0` the command prints one JSON object. If the user has already replied or the interview has moved on, follow the late reply rule below before using the result. For every question it gives a `status`, the `answer` in the words the user saw, the raw `value`, the user's `note`, and `matchesRecommendation` where you recommended something. Read them as follows:
    - `answered`: the user's answer. An answer of their own (`their own answer: …`) or a `corrected: …` is free text: unpack it the way the profile treats an "Other" answer.
    - `unsure`: the user handed the question back. Count it as a deferred judgment, not an answer: offer the Unfamiliar Territory Map when they lack the background, ask it another way, or decide it yourself and mark that decision `UNVERIFIED:` in the output.
    - `open`: not answered. Ask again only if the plan still needs it. Never fill it in from your recommendation.
@@ -55,13 +55,24 @@ When the interview ends, give the user the output location in chat.
 
 ## When the wait ends, or the user answers elsewhere
 
-- **Exit code `3`: no answers yet.** Run the same `ask` again once. A fresh tab opens. If the user already entered answers in the earlier tab, they can use **Copy answers** there and paste them into chat. If the second wait ends, continue by paste or in chat.
+- **Exit code `3`: no answers yet.** Run the same `ask` again once if the round is still waiting for an answer. Before retrying, tell the user “Keep the original tab open. The retry starts empty. If you started answering in the original tab, finish any partial answer or put the details in its note. Use **Copy answers** there and paste here.” If the second wait ends, continue by paste or in chat.
 - **The user answers in chat while a round is waiting.** Their message is the answer. Stop the waiting command if the host lets you, and ask whether to go on in the browser or in chat.
-- **The user pastes answers.** Save the pasted text to a file in the session folder and check it against its round. Use the checked output, never the pasted text itself:
+- **Late reply.** A retry can match the same round even after a correction in chat. Keep the chat answer. Ignore late results for a settled round, including a late `wrap-up`. Do not run `answers` for a settled round because it replaces the checked paste. If only part of the round was answered in chat, ask whether to use the page for the remaining questions before checking a paste or using a late result. Use only the entries the user agrees to recover. Never merge conflicting answers automatically.
+- **The user pastes answers.** Save the paste separately in the session folder and check it against the current outstanding round file. Use the checked output, never the pasted text itself:
 
   ```bash
   python3 <helper> answers --round <round-file> --answers <pasted-file>
   ```
+
+  If the check fails, leave progress and prior answers unchanged. Ask for a fresh copy from the current round or continue in chat.
+
+  The helper saves checked pastes in `round-<n>.pasted.answers.json` and live submissions in `round-<n>.answers.json`. A late browser submission cannot overwrite a checked paste. If you need the saved answers, use the `answersFile` from the result you accepted.
+
+**When resuming**, use the usual chat acknowledgment to distinguish what you received, what the user deferred, and what remains open. Use only direct replies and checked results. Keep question and round notes. A partial table arrives as `open` without its rows. In that case, mention a row only if the user supplied it in a note or in chat.
+
+> I have your choice of layout. You’re unsure about timing. Scope is still open. Your note says to include backup codes.
+
+Ask only about gaps that still matter, keeping the original rationale and recommendation. On `wrap-up`, go straight to synthesis.
 
 ## When the page cannot be used
 
@@ -70,7 +81,9 @@ When the interview ends, give the user the output location in chat.
 - **Exit code `2` with "no browser could be opened here".** The helper stopped waiting and printed the offline page path. Give the user that path and take the answers by paste. Continue in chat if they cannot open the page.
 - **The agent runs on another computer than the user's browser** (a cloud or SSH session). The page cannot reach it. Say so and interview in chat.
 
-When the page fails twice in a row, or the user asks, go back to AskUserQuestion for the rest of the interview and say so once. Nothing collected so far is lost.
+When the page fails twice in a row, or the user asks, go back to AskUserQuestion for the rest of the interview and say so once. Keep everything already received.
+
+If the user closed an offline page without copying, offer to reopen the same HTML file in the same browser profile. The browser may have saved the draft. If it returns, have the user review it and **Copy answers** into chat for checking. A live tab keeps its draft only for that tab, so opening the offline file cannot recover a live draft. Explain that unsent details are unavailable only if no tab, copy, or restored draft remains.
 
 ## Limits the helper keeps
 
