@@ -7,7 +7,7 @@ This repository ships the `trackbed` Claude Code plugin from `trackbed/`. The ro
 Before changing files, read the narrowest docs that match the work:
 
 - [AGENTS.md](AGENTS.md) for component conventions.
-- [trackbed/docs/adding-components.md](trackbed/docs/adding-components.md) for the ordered steps to add a skill, agent, or hook.
+- [Component checklist](trackbed/docs/adding-components.md#before-you-edit) for new components, edits, and renames, even if you already have a draft.
 - [trackbed/docs/architecture.md](trackbed/docs/architecture.md) for subsystem boundaries.
 - [trackbed/docs/code-map.md](trackbed/docs/code-map.md) for source-to-test mapping.
 - [trackbed/docs/decisions/README.md](trackbed/docs/decisions/README.md) for settled repository decisions.
