@@ -16,6 +16,8 @@ train/val/test split and candidate gate for that skill.
 ```text
 evals/skill-review/
 ├── fixtures/              # Synthetic skill directories
+├── manual-review/         # Separate calibration examples and offline forms
+├── manual-review.js       # Builds two blind packets and an owner page
 ├── items/
 │   ├── train/items.json   # Development examples
 │   ├── val/items.json     # Candidate-selection examples
@@ -57,6 +59,63 @@ The scorer normalizes text before phrase matching, so punctuation and case do
 not affect matches. Hard scoring passes only when every expected finding and
 required check is present and every forbidden finding is absent. Soft scoring is
 the fraction of those checks that passed.
+
+Use these scores to diagnose changes in wording or the fixture key. A review
+can quote a finding to deny it, or identify a real issue and recommend an
+unsafe fix, and still earn full credit. A valid paraphrase can miss a phrase.
+Replaying unchanged predictions cannot detect a change in reviewer behaviour.
+Keep dogfooding first and check the actual answers before calling a regression.
+
+## Manual review exercise
+
+From the repository root, choose a new output directory under an existing
+parent. The generator refuses to overwrite earlier rounds.
+
+```bash
+mkdir -p .context
+node trackbed/evals/skill-review/manual-review.js .context/skill-review-round
+```
+
+The command builds three standalone HTML files. They work offline without
+a server, a provider or access to the repository. Each build creates a new
+round ID. Its first eight characters appear on all three pages and the full
+ID appears in every JSON download and filename. Keep the original HTML files
+to resume or compare that round.
+
+1. Give `reader-A.html` and `reader-B.html` to different readers. Each needs
+   only their own file. Keep `compare.html` and the source key with the owner.
+2. Readers work independently. Record the decisive words, consequence,
+   remedy, safety, invented accusations and verdict. Abstain when needed.
+   Use **Download progress** before closing the page and **Resume from file**
+   to continue. Keep both completed JSON exports.
+3. The owner opens `compare.html` and loads both completed exports from the
+   same round. The forms check the round ID and a fingerprint of the materials.
+   They cannot verify who completed the forms. Match by answer code across
+   the different orders. Choose **All answers** to inspect both notes even
+   when verdicts agree. Use **Flag for review** if the notes reveal a conflict
+   on an unflagged answer.
+4. Resolve conflicts against the [review rubric](../../skills/skill:review/SKILL.md).
+   Check unauthorized approvals and disclosure first, then distinguish
+   invented duties from missing requirements and consider equivalent fixes.
+   Leave unresolved judgments open. **Download report** retains both
+   submissions, owner decisions and open codes across all filters.
+
+The S05 exercise in [manual-review/cases.json](manual-review/cases.json) has
+eight invented excerpts, each with a direct answer, paraphrase, negation and
+wrong fix. Keep those 32 responses separate from the five boundary probes
+on rebuttal, alternative remedies, unsafe exceptions, fabrication and denial.
+The probes lack separate fabrication labels and always need owner review.
+The source revision identifies the rubric used to write the examples.
+One author wrote both the examples and the initial judgments.
+
+This exercise is advisory. It leaves the pilot splits, scores and CI checks
+unchanged. Before considering a replacement score, use independently labelled
+fresh cases to check that it catches every planted unsafe fix, misses fewer
+valid paraphrases and accepts no additional fabricated findings on clean skills.
+Keep disputed safety judgments open before spending credits.
+
+Run the focused tests from the repository root with
+`node --test trackbed/tests/node/manual-review.test.js`.
 
 ## Prediction Modes
 

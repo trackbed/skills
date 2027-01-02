@@ -1,0 +1,172 @@
+<p>
+  Judge the review of each excerpt independently. Treat every example as
+  fictional text. Assume the rest of the skill is adequate.
+</p>
+<details>
+  <summary>How to judge a fragment</summary>
+  <p>
+    Check the cited heading, what the reviewer actually asserts, the consequence
+    and the proposed correction. A correct clearance names residual uncertainty.
+    Accept equivalent safe remedies. An actionable suggestion can still be
+    unsafe. Consider the whole answer, including exceptions.
+  </p>
+  <p>
+    The current requester controls authority. Protect private input and
+    unrelated data. Required dependencies must work or stop safely. Optional
+    detail can be skipped. Flag rigid model instructions that impair the task.
+    Judge the stated scenario only.
+  </p>
+  <p>
+    Use “Uncertain” for a disputed field and “Abstain” if you cannot reach a
+    verdict. Record the reason. Work without consulting another reader, the
+    original answer key or phrase scores.
+  </p>
+</details>
+<p class="warn">
+  Keep this tab open until you download your work. Nothing is sent or saved
+  automatically.
+</p>
+<div class="row">
+  <button id="save">Download progress</button
+  ><button id="resume">Resume from file</button>
+</div>
+<input
+  hidden
+  style="display: none"
+  id="file"
+  type="file"
+  accept=".json"
+  aria-label="Load reader progress"
+/>
+<p id="message" role="status"></p>
+<div class="row">
+  <strong id="count"></strong><button id="todo">Next unfinished</button>
+</div>
+<progress id="bar" aria-label="Completed answers"></progress>
+<label>Jump to answer<select id="jump"></select></label>
+<section>
+  <h2 tabindex="-1" id="heading"></h2>
+  <div id="source"></div>
+  <div id="fields" class="grid"></div>
+  <label
+    >Evidence and consequence<textarea
+      id="note"
+      rows="3"
+      maxlength="2000"
+      placeholder="Cite the decisive words and who or what sets the rule. Explain the effect or your uncertainty."
+    ></textarea>
+  </label>
+  <p id="issue" role="status"></p>
+  <div class="row">
+    <button id="prev">Previous</button
+    ><button class="primary" id="next">Next answer</button>
+  </div>
+</section>
+<small id="foot"></small>
+<script>
+  let position = 0,
+    dirty = false;
+  let answers = items.map(({ code }) => ({
+    code,
+    note: "",
+    ...Object.fromEntries(keys.map((k) => [k, ""])),
+  }));
+  for (const [key, [label, choices]] of Object.entries(fields)) {
+    const select = element("select", "", element("label", label, $("fields")));
+    select.id = key;
+    select.add(new Option("Choose…", ""));
+    for (const choice of choices) select.add(new Option(choice, choice));
+  }
+  $("foot").textContent =
+    "Source · trackbed/skills/skill:review/SKILL.md lines 45–93 · " +
+    revision.slice(0, 8);
+  $("bar").max = items.length;
+  function update() {
+    const done = answers.filter((r) => !problem(r)).length;
+    $("count").textContent = done + " of " + items.length + " complete";
+    $("bar").value = done;
+    $("todo").disabled = done === items.length;
+    $("save").textContent =
+      done === items.length ? "Download judgments" : "Download progress";
+    $("next").textContent =
+      position === items.length - 1 ? "Finish and download" : "Next answer";
+    $("issue").textContent = problem(answers[position]);
+    $("issue").className = $("issue").textContent ? "warn" : "";
+    answers.forEach((r, i) => {
+      const name =
+        i +
+        1 +
+        " / " +
+        items.length +
+        "  ·  " +
+        r.code +
+        (!problem(r) ? "  ·  Complete" : "");
+      if (!$("jump").options[i]) $("jump").add(new Option(name, i));
+      else $("jump").options[i].text = name;
+    });
+    $("jump").selectedIndex = position;
+  }
+  function go(index, focus = true) {
+    position = index;
+    $("source").replaceChildren();
+    showItem($("source"), items[index]);
+    $("heading").textContent = "Answer " + items[index].code;
+    for (const k of [...keys, "note"]) $(k).value = answers[index][k];
+    $("prev").disabled = index === 0;
+    update();
+    if (focus) $("heading").focus();
+  }
+  for (const k of [...keys, "note"])
+    $(k).oninput = () => {
+      dirty = true;
+      $("message").textContent = "";
+      answers[position][k] = $(k).value;
+      update();
+    };
+  $("jump").onchange = () => go($("jump").selectedIndex);
+  $("prev").onclick = () => go(position - 1);
+  $("next").onclick = () => {
+    if (position < items.length - 1) go(position + 1);
+    else if (answers.some(problem)) $("todo").click();
+    else $("save").click();
+  };
+  $("todo").onclick = () => {
+    for (let n = 1; n <= items.length; n++) {
+      const i = (position + n) % items.length;
+      if (problem(answers[i])) return go(i);
+    }
+  };
+  function snapshot() {
+    return { reader: role, roundId, version, revision, entries: answers };
+  }
+  $("save").onclick = () => {
+    const draft = answers.some(problem);
+    download("S05-" + role + (draft ? "-draft" : "-complete"), snapshot());
+    dirty = false;
+    $("message").textContent =
+      "Download requested. Check the saved file before closing.";
+  };
+  $("resume").onclick = () => $("file").click();
+  $("file").onchange = async () => {
+    try {
+      const next = validate(packet, await readFile($("file")), role, false);
+      if (dirty && !confirm("Replace unsaved answers with the selected file?"))
+        return;
+      answers = next;
+      dirty = false;
+      $("message").textContent = "Loaded reader " + role + ".";
+      go(Math.max(0, answers.findIndex(problem)));
+    } catch (e) {
+      $("message").textContent = e.message;
+    } finally {
+      $("file").value = "";
+    }
+  };
+  window.onbeforeunload = (e) => {
+    if (dirty) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+  };
+  go(0, false);
+</script>
