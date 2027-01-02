@@ -214,6 +214,25 @@ test("restoring a draft keeps valid choices and cells but rejects a mixed alloca
   assert.equal(drafts.friction.stop, 0);
 });
 
+test("a partial table keeps its note in the copy and its rows in the draft", () => {
+  const scope = draft("scope", {
+    cells: { sms: "never" },
+    note: "Leave SMS out.",
+  });
+  const payload = runtime.buildPayload(
+    { ...catalog, questions: [question("scope")] },
+    { scope },
+    fixture.cases[0].meta,
+  );
+  assert.deepEqual(payload.answers[0], {
+    id: "scope",
+    status: "open",
+    value: null,
+    note: "Leave SMS out.",
+  });
+  assert.deepEqual(scope.cells, { sms: "never" });
+});
+
 test("what comes back out of storage is trusted for nothing", () => {
   for (const stored of [null, "drafts", 7, [], { "code-step": "inline" }]) {
     const drafts = runtime.restoreDrafts(catalog, stored);
@@ -255,7 +274,11 @@ function idOf(entry) {
 }
 
 // Boot the real listeners with just an allocation question and the send panel.
-function roundPage(mode = "live", expiresAt = Date.now() + 60000) {
+function roundPage(
+  mode = "live",
+  expiresAt = Date.now() + 60000,
+  local = new Map(),
+) {
   class Control {
     value = "";
     checked = false;
@@ -277,14 +300,24 @@ function roundPage(mode = "live", expiresAt = Date.now() + 60000) {
     }
     /** @param {string} selector @returns {Control[]} */
     querySelectorAll(selector) {
-      return ["[data-question]", "[data-view]", "[data-copy]"].includes(
-        selector,
-      )
+      return [
+        "[data-question]",
+        "[data-view]",
+        "[data-copy]",
+        "[data-count]",
+        "[data-unsure]",
+      ].includes(selector)
         ? [field(selector)]
         : [];
     }
+    /** @param {Control} control */
+    contains(control) {
+      return control === field("[data-count]");
+    }
     /** @param {string} selector @returns {Control | null} */
     closest(selector) {
+      if (selector === "[data-question]" && this === field("[data-unsure]"))
+        return field(selector);
       if (!this.dataset.step) return null;
       return selector === "[data-move], [data-step]" ? this : field(selector);
     }
@@ -309,12 +342,15 @@ function roundPage(mode = "live", expiresAt = Date.now() + 60000) {
   field("[data-item]").dataset.item = "flow";
   field("[data-step]").dataset.step = "1";
   field("[data-view]").dataset.view = "ask";
-  const storage = new Map();
-  const store = {
-    getItem: storage.get.bind(storage),
-    setItem: storage.set.bind(storage),
-    removeItem: storage.delete.bind(storage),
-  };
+  const session = new Map();
+  /** @param {Map<string, string>} entries */
+  function store(entries) {
+    return {
+      getItem: entries.get.bind(entries),
+      setItem: entries.set.bind(entries),
+      removeItem: entries.delete.bind(entries),
+    };
+  }
   /** @type {string[]} */
   const copies = [];
   /** @type {string[]} */
@@ -333,8 +369,8 @@ function roundPage(mode = "live", expiresAt = Date.now() + 60000) {
     HTMLTextAreaElement: Control,
     HTMLButtonElement: Control,
     HTMLDialogElement: Control,
-    sessionStorage: store,
-    localStorage: store,
+    sessionStorage: store(session),
+    localStorage: store(local),
     navigator: { clipboard: { writeText: copies.push.bind(copies) } },
     /** @param {string} url @param {{body: string}} options */
     fetch(url, options) {
@@ -347,15 +383,13 @@ function roundPage(mode = "live", expiresAt = Date.now() + 60000) {
   });
   const form = field("[data-form]").listeners;
   const note = field("[data-round-note]");
-  note.value = "first";
-  form.input({ target: note });
   return {
     section,
     note,
     wrap: field("[data-wrap-up]"),
     send: field("[data-send]"),
     field,
-    storage,
+    storage: mode === "live" ? session : local,
     copies,
     requests,
     form,
@@ -368,9 +402,32 @@ function roundPage(mode = "live", expiresAt = Date.now() + 60000) {
   };
 }
 
+test("reopening an offline page restores its draft without sharing it with live tabs", () => {
+  const local = new Map();
+  const original = roundPage("offline", undefined, local);
+  original.note.value = "Keep the first allocation";
+  original.form.input({ target: original.note });
+  original.form.click({ target: original.field("[data-step]") });
+
+  const live = roundPage("live", undefined, local);
+  assert.equal(live.note.value, "");
+  live.note.value = "Live tab only";
+  live.form.input({ target: live.note });
+  assert.equal(roundPage("live", undefined, local).note.value, "");
+
+  const reopened = roundPage("offline", undefined, local);
+  assert.equal(reopened.note.value, original.note.value);
+  assert.equal(
+    reopened.field("[data-left]").textContent,
+    "95 of 100 points left to place",
+  );
+});
+
 test("a delayed success freezes the submitted answers and clears only that draft", async () => {
   for (const replace of [false, true]) {
     const page = roundPage();
+    page.note.value = "first";
+    page.form.input({ target: page.note });
     const [[key, original]] = page.storage;
     page.submit();
     page.submit();
@@ -396,6 +453,20 @@ test("a delayed success freezes the submitted answers and clears only that draft
   }
 });
 
+test("the send panel distinguishes deferred answers and explains how to keep details", () => {
+  const page = roundPage("offline");
+  const count = page.field("[data-count]");
+  page.form.click({ target: page.field("[data-step]") });
+  assert.match(count.textContent, /1 open/);
+  assert.match(count.textContent, /note before sending or copying/);
+  const unsure = page.field("[data-unsure]");
+  unsure.checked = true;
+  page.form.input({ target: unsure });
+  assert.match(count.textContent, /0 answered · 1 not sure · 0 open/);
+  page.submit();
+  assert.equal(JSON.parse(page.copies[0]).answers[0].status, "unsure");
+});
+
 test("rejection allows retry, expiry and unknown delivery leave an editable copy, offline only copies", async () => {
   for (const outcome of ["rejected", "expired", "unknown", "offline"]) {
     const offline = outcome === "offline";
@@ -415,6 +486,11 @@ test("rejection allows retry, expiry and unknown delivery leave an editable copy
       page.send.disabled,
       outcome === "expired" || outcome === "unknown",
     );
+    if (outcome === "expired" || outcome === "unknown") {
+      const help = page.field("[data-send-help]").textContent;
+      assert.match(help, /Keep this tab open.*Copy answers.*paste into chat/);
+      assert.equal(page.field("[data-notice-text]").textContent, help);
+    }
     assert.ok(
       !page.section.inert && !page.note.disabled && !page.wrap.disabled,
     );

@@ -699,15 +699,14 @@
     }
 
     function count() {
-      const counts = tally(catalog, drafts);
-      const total = catalog.questions.length;
-      const done = counts.answered + counts.unsure;
-      const text =
-        done === total
-          ? `All ${total} answered`
-          : `${done} of ${total} answered. You can send with some left open.`;
-      for (const line of all(document, "[data-count]", HTMLElement))
+      const { answered, unsure, open } = tally(catalog, drafts);
+      const text = `${answered} answered · ${unsure} not sure · ${open} open`;
+      for (const line of all(document, "[data-count]", HTMLElement)) {
         line.textContent = text;
+        if ((open || unsure) && form.contains(line))
+          line.textContent +=
+            ". You can leave questions open. To keep details from partial or unsure answers, put them in a note before sending or copying.";
+      }
     }
 
     /** @param {string} id */
@@ -740,7 +739,9 @@
       const text = JSON.stringify(payload(), null, 2);
       try {
         await navigator.clipboard.writeText(text);
-        say("Answers copied. Paste them into the chat with the agent.");
+        say(
+          "Answers copied. Paste into chat and keep this tab open until the agent confirms what arrived.",
+        );
       } catch {
         const box = need(form, "[data-copy-box]", HTMLElement);
         const field = need(box, "[data-copy-text]", HTMLTextAreaElement);
@@ -748,7 +749,9 @@
         box.hidden = false;
         field.focus();
         field.select();
-        say("Copy the text below and paste it into the chat with the agent.");
+        say(
+          "Copy the text below into chat. Keep this tab open until the agent confirms what arrived.",
+        );
       }
     }
 
@@ -764,13 +767,18 @@
       sendButton.disabled = state !== "editing";
     }
 
+    /** @param {string} reason */
+    function copyOnly(reason) {
+      setSubmissionState("copy-only");
+      const message = `${reason} Keep this tab open. Use Copy answers here and paste into chat.`;
+      need(form, "[data-send-help]", HTMLElement).textContent = message;
+      warn(message);
+    }
+
     async function send() {
       if (sendButton.disabled) return;
       if (Date.now() >= config.expiresAt) {
-        setSubmissionState("copy-only");
-        warn(
-          "The wait for this round has ended. Copy your answers and paste them into the chat.",
-        );
+        copyOnly("The wait for this round has ended.");
         return;
       }
       setSubmissionState("sending");
@@ -791,10 +799,7 @@
         response = null;
       }
       if (!response) {
-        setSubmissionState("copy-only");
-        warn(
-          "Delivery could not be confirmed. Copy your answers and return to the chat.",
-        );
+        copyOnly("Delivery could not be confirmed.");
         return;
       }
       if (response.ok) {
