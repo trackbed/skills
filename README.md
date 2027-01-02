@@ -544,7 +544,7 @@ Codebase, dependency, test-suite, bug-fix history, and agent-practice audits tha
 | `/trackbed:code:refactor-opportunities` | User, Auto | `[--subagent-model <model>] [full \| pr \| path <file-or-folder> \| feature <name>] [--for <spec-file \| description>] [--ranked [--solo] [--output <path>] [--max-findings N] [--base <ref>]] [--visual]` | Find refactoring candidates, tech debt, and implicit state machines in a repo, PR, path, or feature, or before a change (`--for`); `--ranked` ranks weaknesses. |
 | `/trackbed:code:learn-from-fixes` | User, Auto | `[--since <duration\|date\|ref>] [--path <dir>]` | Read a window of merged bug fixes and name the from-scratch architecture decisions or feature adjustments that would have prevented them. Read-only. |
 | `/trackbed:code:rebuild-assessment` | User | `[focus, e.g. 'billing', services/api, or omit for the whole product] [--output <path>]` | Ask whether the product would be built the same way today: research each implementation decision on the web and get a keep, refactor, or rebuild verdict. |
-| `/trackbed:code:outside-view` | User | `[--subagent-model <model>] [--raters N] [--output <path>] [--visual] [--compare <report-path>] [--cross-model]` | Rate a codebase with unprimed raters to surface unknown-unknown quality problems, especially in AI-engineered code. |
+| `/trackbed:code:outside-view` | User | `[--subagent-model <model>] [--raters N] [--output <path>] [--visual] [--compare <report-path>] [--cross-model]` | Collect first impressions of a codebase to surface quality problems a structured audit may miss. |
 | `/trackbed:code:agent-readiness` | User | `[--subagent-model <model>] [--auto] [--visual]` | Score how well a codebase suits AI coding agents across five dimensions and get a prioritized refactoring plan. |
 | `/trackbed:code:audit-agent-config` | User, Auto | `[scope-path]` | Audit the repository's agent instructions, skills, hooks, MCP servers, and permissions for redundant, outdated, or conflicting entries. Read-only. |
 | `/trackbed:code:audit-practice` | User | `[--recent N] [--no-sessions]` | Check how you work with coding agents against 18 common mistakes, from effort and alignment to review and steering, and get the fixes to make first. |
@@ -652,7 +652,7 @@ Specialized subagents for PR review and UX audit tasks. Review skills such as `/
 | `trackbed:cleanup-reviewer` | Reviews changes for code to delete, replace with existing tools, reuse, or simplify, and checks that removals are safe. |
 | `trackbed:code-reviewer` | Reviews recent code against project guidelines, CLAUDE.md conventions, and established patterns. |
 | `trackbed:codebase-pattern-reviewer` | Checks a spec or design for new patterns or dependencies without rationale, and for statements about today's code that the code contradicts. |
-| `trackbed:cold-reader` | Reads material as an outsider, without the conversation or project instructions, for cold reads, comprehension reads, and unprimed ratings. |
+| `trackbed:cold-reader` | Reads drafts, specs, or code in a fresh conversation to show what a first reader understands. |
 | `trackbed:comment-analyzer` | Reviews code comments for accuracy, necessity, completeness, and long-term maintainability. |
 | `trackbed:convention-drift-reviewer` | Flags drift from the codebase's established practice and overly defensive code, citing peer-file evidence. |
 | `trackbed:copy-reviewer` | Flags UI text that merely restates what the interface already communicates. |

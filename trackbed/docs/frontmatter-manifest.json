@@ -62,11 +62,11 @@
       }
     },
     "agents/cold-reader.md": {
-      "frontmatter_sha256": "c87f9f63116d8902389cab55479ccfcbc498c01a2c71759d40a227b02dfc4cdc",
+      "frontmatter_sha256": "deeefe6e45f9556bf74680ac04c6e5d5c5f8c80526442c3083cfc163f956c384",
       "frontmatter": {
         "name": "cold-reader",
-        "description": "Use this agent when a workflow needs a first reader who knows neither the conversation nor the project's instruction files, such as the cold read of a PR description, the comprehension read of a spec or document, or an unprimed outside-view rating. It answers only the prompt it receives and returns exactly the format that prompt asks for. Not for reviews that should apply project conventions; launch the matching reviewer for those.",
-        "trackbed-summary": "Reads material as an outsider, without the conversation or project instructions, for cold reads, comprehension reads, and unprimed ratings.",
+        "description": "Use this agent when a workflow needs a first reader outside the current conversation, such as the cold read of a PR description, the comprehension read of a spec or document, or an outside-view rating. It answers only the prompt it receives and returns exactly the format that prompt asks for. Not for reviews that should apply project conventions; launch the matching reviewer for those.",
+        "trackbed-summary": "Reads drafts, specs, or code in a fresh conversation to show what a first reader understands.",
         "model": "inherit",
         "color": "blue",
         "tools": "Read, Grep, Glob",
@@ -416,11 +416,11 @@
       }
     },
     "skills/code:outside-view/SKILL.md": {
-      "frontmatter_sha256": "9b3a65911bb2fbd2e5bd3b1dc9a6572c440e161e5ff27d56867168f460bc0dc5",
+      "frontmatter_sha256": "920f2196bc015b9c952ffa21702ec4336c6dfb219a77c36e0ac7bcf6eda7197c",
       "frontmatter": {
         "name": "code:outside-view",
-        "description": "Rate a codebase with unprimed raters; cluster complaints, compare with CODEBASE_WEAKNESS_REPORT.md, and track gestalt in OUTSIDE_VIEW_REPORT.md. Cross-model is opt-in and isolated. Use for unknown-unknown quality issues, especially in AI-engineered code. Not for evidence-ranked findings (trackbed:code:refactor-opportunities --ranked), PR review, or implementation.",
-        "trackbed-summary": "Rate a codebase with unprimed raters to surface unknown-unknown quality problems, especially in AI-engineered code.",
+        "description": "Collect first impressions of a codebase, cluster complaints, compare with CODEBASE_WEAKNESS_REPORT.md, and track comparable runs in OUTSIDE_VIEW_REPORT.md. Cross-model is opt-in and isolated. Use for unknown-unknown quality issues, especially in AI-engineered code. Not for evidence-ranked findings (trackbed:code:refactor-opportunities --ranked), PR review, or implementation.",
+        "trackbed-summary": "Collect first impressions of a codebase to surface quality problems a structured audit may miss.",
         "argument-hint": "[--subagent-model <model>] [--raters N] [--output <path>] [--visual] [--compare <report-path>] [--cross-model]",
         "disable-model-invocation": true,
         "user-invocable": true,

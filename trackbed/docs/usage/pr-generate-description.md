@@ -43,6 +43,7 @@ Draft a title and body from the diff, commits, and linked Linear issue. Use `--c
 ## What you get
 
 - A Conventional Commits title and a description that follows your repository's Pull Request template when it has one.
+- A `Cold read:` line outside the description gives the outcome, any reduced-isolation caveat or the reason the read was skipped or failed.
 - A `Risk:` line with the committed diff's deterministic risk level and signal IDs, using the repository's default-branch policy. If the assessment is unavailable, the skill explains why and leaves the line out. Check mode flags stale lines and accepts older descriptions without one.
 - For a change a reviewer can see, verified existing screenshots or recordings or fresh captures, saved under `.trackbed/pr-evidence/`. A standalone run lists the files for manual upload. `trackbed:pr:create` uploads them for you. See [Screenshots](../shipping.md#screenshots).
 - With an open Pull Request, its title and body updated on GitHub. With `--manual`, `--no-update`, or no Pull Request, the text in the conversation to copy.

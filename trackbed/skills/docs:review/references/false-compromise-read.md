@@ -1,6 +1,6 @@
 # False-Compromise Read
 
-A false-compromise read asks whether a trade-off the document accepts as unavoidable could be removed instead. Reviewers check the chosen design against its stated rationale; this read questions the rationale's premise that one quality must be paid for with another. `SKILL.md` step 7 runs it only under `--trade-offs`, through the cold-reader launch contract it names, so the framing that accepted the compromise does not reach the reader.
+A false-compromise read asks whether a trade-off the document accepts as unavoidable could be removed instead. Reviewers check the chosen design against its stated rationale; this read questions the rationale's premise that one quality must be paid for with another. `SKILL.md` step 7 runs it only under `--trade-offs`, through the cold-reader launch contract it names, in a fresh conversation.
 
 The read is a trial. Its findings are options for the author to weigh, not defects.
 
@@ -64,4 +64,4 @@ When the reply's `RESULT` is `no false compromise found`, or every item is dropp
 
 ## Recording the Run
 
-Record one status in the report's Coverage section: `ran`, `ran with project instructions loaded` for a reader that could not exclude them, `skipped (<reason>)` when the document type is out of scope or no reader could start, or `failed (<reason>)` when the reader returned `UNREADABLE` or no usable reply. A failed or skipped read is not a clean read: omit the False Compromises section rather than writing "No false compromise found." Never write the reply yourself to fill the gap.
+Use the same status rules as the comprehension read, assessed separately for this reader. Record its status in Coverage and repeat the successful status and any reduced-isolation reason beside the result. Record `skipped (<reason>)` for an out-of-scope document type. A failed or skipped read is not a clean read: omit the False Compromises section rather than writing "No false compromise found." Never write the reply yourself to fill the gap.

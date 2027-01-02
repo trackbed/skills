@@ -5,7 +5,7 @@ Use this structure when writing `OUTSIDE_VIEW_REPORT.md` or a custom `--output` 
 ```markdown
 # Outside View Report
 
-**Date:** {YYYY-MM-DD} **Project:** {project} **Raters:** {N successful in-repo + cross-model?} **Model diversity:** {alternative model id | none + reason} **Output:** {path}
+**Date:** {YYYY-MM-DD} **Project:** {project} **Raters:** {successful / planned in-repo} **Model diversity:** {alternative model id | none + reason} **Output:** {path}
 
 ## Report Provenance
 
@@ -19,18 +19,22 @@ Use this structure when writing `OUTSIDE_VIEW_REPORT.md` or a custom `--output` 
 
 ## Scorecard
 
+**Quorum:** {documented controls / qualified quorum} — {D} documented, {R} reduced. {Reasons by affected rater.}
+
 | Rater | Frame        | Model   |  Score | One sentence to the owner |
 | ----- | ------------ | ------- | -----: | ------------------------- |
 | 1     | bare probe   | {model} | {n}/10 | {sentence}                |
 | 2     | {persona id} | {model} | {n}/10 | {sentence}                |
 
-**Mean:** {mean}/10 **Spread:** {min}–{max} **Trend:** {vs previous run, or first recorded run}
+**Mean:** {mean}/10 **Spread:** {min}–{max} **Trend:** {vs matching previous run, or no comparable trend and reason}
+
+**Cross-model observation:** {separate score and notes or skip reason, excluded from in-repo totals}
 
 ## Complaint Clusters
 
 ### OV-001: {Cluster title}
 
-- **Support:** {k} of {N successful raters} ({consensus | split | single-voice})
+- **Support:** {k} of {N successful in-repo raters} ({consensus | split | single-voice | cross-model only})
 - **Fingerprint:** {durable normalized root-cause fingerprint}
 - **Raters:** {rater numbers / persona ids}
 - **Representative quotes:** {one or two verbatim complaint excerpts}
@@ -52,9 +56,9 @@ Use this structure when writing `OUTSIDE_VIEW_REPORT.md` or a custom `--output` 
 
 ## Rubric Blind Spot Candidates
 
-{Clusters absent from the structured audit, with recurrence counts from Run History.}
+{Show all blind spots. Give a streak only for eligible in-repo observations. Otherwise explain why no promotion applies.}
 
-- **OV-00N ({title})** — seen in {k} consecutive runs. {Promotion candidate: name the concrete target — a ranked-audit rubric signal in `trackbed:code:refactor-opportunities`, a deslop pattern, a lint or CI gate, or a documentation fix — or "watch: first appearance, no promotion yet".}
+- **OV-00N ({title})** — {seen in k consecutive comparable runs / no streak and reason}. {Promotion candidate: name the concrete target — a ranked-audit rubric signal in `trackbed:code:refactor-opportunities`, a deslop pattern, a lint or CI gate, or a documentation fix — or "watch: first appearance, no promotion yet".}
 
 ## Breakdown-Ready Finding Data
 
@@ -72,8 +76,8 @@ Use this structure when writing `OUTSIDE_VIEW_REPORT.md` or a custom `--output` 
 ## Coverage Notes
 
 - **Elicitation mode:** {concurrent subagents | sequential}
-- **Rater isolation:** {cold readers without project instructions | project instructions loaded (reduced isolation): {host or reason}}
-- **Failed raters:** {none | which and why}
+- **Rater isolation:** {documented controls or reduced isolation with each affected rater and reason}
+- **Failed or skipped raters:** {none | which and why}
 - **Cross-model rater:** {ran via {cli} | unavailable | failed: reason}
 - **Rater footprints (self-reported):**
   - Rater 1 ({frame}): {directories, files, and docs it reported examining}
@@ -86,6 +90,11 @@ Use this structure when writing `OUTSIDE_VIEW_REPORT.md` or a custom `--output` 
 | Date | Mean | Scores | Top clusters | Blind spots | Personas | Model diversity |
 | --- | --: | --- | --- | --- | --- | --- |
 | {YYYY-MM-DD} | {mean} | {comma-separated} | {top 3 cluster titles} | {every `fingerprint: title`, or none} | {persona ids} | {model \| none + reason} |
+
+### Comparison records
+
+- v1 — row {1-based history data row}, run {run ID}, revision {commit and tree state}, group {host, version, model, history mode, instruction setting, tool limits, protocol, success count / ineligible and reason}, audit {available / missing}
+  - {slot ID} — {host and version}, {history basis}, {instruction exposure}, {tool limits}, {documented / reduced / skipped / failed and reason}
 ```
 
-Keep `Run History` append-only: earlier rows are carried forward unchanged. The complete `Blind spots` cell, not the top-three summary, is the source for recurrence counting; persona ids remain the source for rotation.
+Append one comparison record per new history row with one detail line per in-repo slot. Use the fan-out run ID or a unique local ID when resume is off. Keep earlier rows and records unchanged. Never infer a legacy row's group from today's host. The complete `Blind spots` cell is the source for recurrence counting across comparable rows. Mark external-only fingerprints explicitly. Persona ids remain the source for rotation.

@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
   cd "$BATS_TEST_DIRNAME/.."
   AGENT="agents/cold-reader.md"
@@ -7,23 +9,23 @@ setup() {
   CONTRACT_PATH='${CLAUDE_PLUGIN_ROOT}/shared/agents/references/cold-reader.md'
 }
 
-@test "cold reader agent starts without project instructions and stays read-only" {
+@test "cold reader requests instruction omission and declares file-only tools" {
   local frontmatter
   frontmatter="$(awk 'NR == 1 { next } /^---$/ { exit } { print }' "$AGENT")"
 
-  grep -qxF 'name: cold-reader' <<<"$frontmatter"
-  grep -qxF 'omitClaudeMd: true' <<<"$frontmatter"
-  grep -qxF 'tools: Read, Grep, Glob' <<<"$frontmatter"
-  grep -qxF 'disallowedTools: Write, Edit, NotebookEdit' <<<"$frontmatter"
+  grep -qxF 'name: cold-reader' <<< "$frontmatter"
+  grep -qxF 'omitClaudeMd: true' <<< "$frontmatter"
+  grep -qxF 'tools: Read, Grep, Glob' <<< "$frontmatter"
+  grep -qxF 'disallowedTools: Write, Edit, NotebookEdit' <<< "$frontmatter"
   grep -qF '**Read-only agent.**' "$AGENT"
 }
 
 @test "cold reader reads for itself and ignores memory and earlier sessions" {
   grep -qF '**Do all reading yourself.** Never launch, delegate to, or ask another agent' "$AGENT"
-  grep -qF 'A new agent starts with the project'"'"'s instruction files loaded' "$AGENT"
+  assert_concepts "$AGENT" "" "another agent may receive" "project instructions" "summary"
   grep -qF 'prior reports, memory stores, earlier sessions, or anything else' "$AGENT"
   grep -qF 'Its `tools: Read, Grep, Glob` allowlist leaves it no shell, web, connector, or agent-launch tool' "$CONTRACT"
-  grep -qF 'only the agent'"'"'s written rules keep it from delegating and tell it to ignore those files' "$CONTRACT"
+  assert_concepts "$CONTRACT" "^Launch" "written rules" "forbid delegation" "ignore those files"
 }
 
 @test "cold reader ignores instruction files its host loaded anyway" {
@@ -42,11 +44,19 @@ setup() {
   grep -qF 'The field needs Claude Code 2.1.271 or later' "$CONTRACT"
   grep -qF 'never fork the conversation or resume an earlier reader' "$CONTRACT"
   grep -qF 'spawn a new agent with `fork_turns="none"`, or with `fork_context: false` when the spawn tool exposes that field instead' "$CONTRACT"
-  grep -qF 'Record that as reduced isolation wherever the adopting skill reports isolation.' "$CONTRACT"
+  assert_concepts "$CONTRACT" '^Launch' 'Codex' 'reduced isolation' 'written rules'
   grep -qF 'and user-level ones such as `~/.codex/AGENTS.md`' "$CONTRACT"
   grep -qF 'Never simulate a cold reader in your own context.' "$CONTRACT"
   grep -qF 'no conversation history, no notes about what the author meant, no prior reports, and no expected findings' "$CONTRACT"
   grep -qF 'Apart from that Codex skill reference' "$CONTRACT"
+}
+
+@test "unknown history blocks a read while uncertain instruction exposure qualifies one" {
+  assert_concepts "$CONTRACT" "When a Reader Cannot Run" "launch mode" "unknown" "skip" "record the reason"
+  assert_concepts "$CONTRACT" "When a Reader Cannot Run" "reject" "fork with history" "resumed" "delegated" "extra framing"
+  assert_concepts "$CONTRACT" "When a Reader Cannot Run" "unrelated tool error" "neither access nor denial"
+  assert_concepts "$CONTRACT" "Record Isolation" "documented controls" "supported version" "omission" "allowlist" "cannot certify independence"
+  assert_concepts "$CONTRACT" "Record Isolation" "reduced isolation" "Codex" "unknown versions" "unconfirmed tool limits" "may have loaded" "evidence of loading" "written rules"
 }
 
 @test "skills that want an outsider name the launch contract in SKILL.md" {
@@ -68,8 +78,8 @@ setup() {
   local template="skills/code:outside-view/assets/report-template.md"
 
   grep -qF 'Launch each in-repo rater as a cold reader' "$skill"
-  grep -qF 'record `project instructions loaded` as reduced isolation in the report' "$skill"
-  grep -qF 'raters with project instructions loaded' "$skill"
+  assert_concepts "$skill" 'Elicit' 'reduced isolation' 'qualified quorum' 'reasons' 'summary' 'visual report'
+  assert_concepts "$skill" 'Summarize' 'reduced isolation' 'reasons' 'skipped'
   grep -qF 'otherwise launch them one at a time, each as a new agent' "$skill"
   grep -qF '**Rater isolation:**' "$template"
 }
@@ -77,6 +87,7 @@ setup() {
 @test "the PR description cold read uses the agent and both Codex spawn fields" {
   local pass="skills/pr:generate-description/references/readability-pass.md"
 
+  assert_concepts "$pass" 'Result Line' 'reduced isolation' 'same outcome line' 'outside the description'
   grep -qF 'On Claude Code that is the `trackbed:cold-reader` agent' "$pass"
   grep -qF 'On Codex, spawn it with `fork_turns="none"`, or `fork_context: false` when the spawn tool exposes that field instead' "$pass"
 }

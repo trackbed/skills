@@ -40,11 +40,13 @@ Do not suggest wording or judge whether the idea is good.
 
 Judge the reply against the document, not against what you know about the work. You may have written the document, and wanting the reader to be wrong is not evidence that it is.
 
-- **Restatements:** Keep `THE PROPOSAL` and `THE SYSTEM TODAY` verbatim in the report, even when nothing else is reported, so the author can compare them with what they meant. A restatement that contradicts the document's stated goal or another of its sections is a Major finding: the document misleads its first reader.
+- **Restatements:** Keep `THE PROPOSAL` and `THE SYSTEM TODAY` verbatim in the report, even when nothing else is reported, so the author can compare them with what they meant. A restatement that contradicts the document's stated goal or another of its sections is a Major finding. Cite the conflicting text. With reduced isolation, leave open whether project framing contributed.
 - **Could not restate:** Each section listed is a finding, because a reader who cannot say what a section means cannot act on it. Rate it Critical when readers must act on that section, and Major otherwise. Drop it only when project vocabulary, under the rule below, is all that stopped the reader.
 - **Undefined terms, assumed knowledge, and hand-waving:** Search the rest of the document and the documents it links first, and drop an item only when one of them answers it. Knowing the answer yourself does not close the gap. Rate a kept item Major when the gap would lead a reader to the wrong action or avoidable work, and Minor otherwise.
-- **Project vocabulary:** The reader does not know the project, so expect it to flag terms a teammate knows. Keep a term only when this document introduces it or uses it in a special sense, or when the people this document is written for would not already know it. Do not recommend added context that only this reader needs.
+- **Project vocabulary:** The reader may flag terms a teammate knows. Keep a term only when this document introduces it or uses it in a special sense, or when the people this document is written for would not already know it. Do not recommend added context that only this reader needs.
 
 ## Recording the Run
 
-Record one status where the adopting skill reports coverage: `ran`, `ran with project instructions loaded` for a reader that could not exclude them, `skipped (<reason>)` when no reader could start, or `failed (<reason>)` when the reader returned `UNREADABLE` or no usable reply. A failed or skipped read is not a clean read. Never write the restatements yourself to fill the gap.
+Use the launch contract's isolation assessment. Record `ran (documented controls)` or `ran (reduced isolation — <specific reason>)` in coverage and repeat it beside the verbatim restatements. A reduced read describes this reader's interpretation only. Keep that caveat with any summary or visual that relies on it.
+
+Record `skipped (<reason>)` when no eligible reader could start or `failed (<reason>)` for an invalid read, `UNREADABLE` (include the path) or no usable reply. Omit the restatements in both cases. A failed or skipped read is not a clean read. Never write the restatements yourself to fill the gap.

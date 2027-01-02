@@ -102,7 +102,7 @@ Discovery and audits move specifications toward `planning-ready`. `generate-phas
 
 Two passes go beyond reading the spec against those dimensions:
 
-- A comprehension read has a cold reader, who knows neither the conversation nor the project, restate the spec in its own words. The report shows that restatement so you can compare it with what you meant.
+- A comprehension read asks a reader in a fresh conversation to restate the spec. The report flags reduced isolation beside the restatement and explains skipped or failed reads.
 - When the spec names existing code, a bounded check confirms that what it says about today's code is true. A statement the code contradicts is Critical, because every later reader inherits it.
 
 These flags change what runs:

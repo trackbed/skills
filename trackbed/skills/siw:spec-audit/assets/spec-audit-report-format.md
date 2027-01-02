@@ -49,19 +49,21 @@
 
 **Overall Assessment:** {Ready for implementation / Needs revision / Significant gaps}
 
-**Comprehension read:** {ran / ran with project instructions loaded / skipped (reason) / failed (reason)}
+**Comprehension read:** {status and reason from the comprehension read reference}
 
 **Current-state claims:** {checked / checked, {N} unverified: {the claims} / skipped (spec names no existing code) / not run (reason)}
 
 ## Comprehension Read
 
-{Include this section only when the read ran. Copy the reader's two restatements verbatim, even when it reported nothing else.}
+{Include this section only when the read succeeded. Copy the reader's two restatements verbatim, even when it reported nothing else.}
+
+**Reader context:** {repeat the comprehension status and any reduced-isolation reason}
 
 **The proposal, as a first reader understood it:** {THE PROPOSAL}
 
 **The system today, as a first reader understood it:** {THE SYSTEM TODAY}
 
-Compare these with what the spec is meant to say. A wrong restatement means the spec misleads its first reader, even if every section reads well on its own.
+Compare these with what the spec is meant to say. Check any discrepancy against the spec.
 
 ## Critical Findings
 
