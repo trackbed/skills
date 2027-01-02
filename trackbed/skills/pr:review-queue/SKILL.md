@@ -13,7 +13,7 @@ permissions:
 
 # Review Queue
 
-Answer "what is waiting on my review, where does each PR stand, and is it ready for me?" from live GitHub state. In Conductor, also say which PRs already have a review workspace, and offer to start one for the rest. When reviews have finished, show their verdicts and offer to post them.
+Answer "what is waiting on my review, where does each PR stand, and is it ready for me?" from live GitHub state. In Conductor, also say which PRs already have a review workspace, and offer to start one for the rest. Show finished reviews and offer to post only complete ones.
 
 - **One write on GitHub.** Step 8 may post finished reviews as comment reviews, only through its script, and only the ones the user picks in reply to its offer. Never approve, request changes, dismiss a review, comment any other way, resolve a thread, re-run a job, update a branch, or merge. Report, and let the user pick the next step.
 - **One write outside GitHub.** In Conductor, Step 7 may start review workspaces, and only for the PRs the user confirms in this run. Never message, cancel, or archive a chat or a workspace.
@@ -174,4 +174,4 @@ When neither this step nor Step 8 makes an offer, close by offering `/trackbed:p
 
 ## Step 8: Offer to Post Finished Reviews
 
-Run this step when the report lists open PRs of the current directory's repository. It does not need Conductor's tools. Before the report ends, read `references/post-finished-reviews.md` and follow it, with `{finished-script}` = `${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/finished-reviews.py`. It lists the finished reviews saved in this repository's worktrees with their verdicts and comment counts, offers to post them, and posts the ones the user's reply picks as comment reviews.
+Run this step when the report lists open PRs of the current directory's repository. It does not need Conductor's tools. Before the report ends, read `references/post-finished-reviews.md` and follow it, with `{finished-script}` = `${CLAUDE_PLUGIN_ROOT}/skills/pr:review-queue/scripts/finished-reviews.py`. Preview the account, verdict, body and inline comments. When any preview is incomplete, require the user to name complete reviews and direct incomplete ones to their own workspaces. Otherwise the user may pick all. A reply that also asks to start workspaces authorizes neither action.

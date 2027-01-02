@@ -2,15 +2,15 @@
 """List the finished reviews in this repository's worktrees, and post the ones the user picks as comments.
 
   python3 finished-reviews.py list --repo <owner/name> <number>...
-  python3 finished-reviews.py post --repo <owner/name> --offer <number>:<id>... < reply.txt
+  python3 finished-reviews.py post --repo <owner/name> --offer <offer> < reply.txt
 
 trackbed:pr:github-review saves each finished review in the Git directory of the worktree it ran in. `list` finds
 those records in every worktree of the current repository and checks each one against GitHub. It writes nothing and
-prints one JSON document: `reviews`, one entry per number, with `state` `ready` or `skipped` and the `reason`.
+prints the reviewer, reviews (ready, incomplete or skipped), and a single frozen offer, null if none is ready.
 
-`post` takes the `id` of every review that was offered, and the user's reply verbatim on stdin. The reply decides
-which of them are posted: as a whole it must be one plain request to post, naming offered Pull Requests or saying
-"all". Anything else, such as a second action or a range, refuses the whole reply. Each picked review is read and
+`post` takes that offer unchanged and the user's reply verbatim on stdin. The whole reply must be one plain
+request to post, naming ready reviews or saying "all" when every preview was complete. Selecting an incomplete
+review, a second action or a range refuses the whole reply. Each picked review is read and
 checked again, then submitted once. A review whose saved text differs from the offered `id` is skipped, so nothing is
 posted that the user was not shown.
 
@@ -25,6 +25,7 @@ Exit 0 means an outcome was reached, 1 that nothing could be read or posted, 2 a
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -48,7 +49,7 @@ from review_reply import SEPARATORS, parse_review_reply  # noqa: E402
 
 GIT_TIMEOUT = 30
 WORKERS = 8
-OFFER_RE = re.compile(r"([1-9][0-9]*):([0-9a-f]{16})")
+OFFER_RE = re.compile(r"([1-9][0-9]*):([0-9a-f]{16}):(ready|incomplete)")
 EXAMPLE = 'reply "post all as comments", or name them, such as "post {pr} as comment"'
 # The whole reply must match, with each Pull Request number written as "#" and punctuation dropped. Checking words one
 # by one would accept a second action or a different target, as in "post 12 only; comment on 13".
@@ -74,6 +75,9 @@ def picked(reply: str, repo: str, offered: Sequence[int]) -> list[int]:
         named = {int(number) for number in numbers}
     except ValueError as error:
         raise Blocked(str(error)) from error
+    # Qualified URLs have already become a single #. Don't turn "12:14" into a list.
+    if len(numbers) > 1 and re.search(r'[;:&+!"()]', words[words.index("#") : words.rindex("#")]):
+        raise Blocked('separate review numbers with commas or "and"')
     request = POST_REQUEST.fullmatch(SEPARATORS.sub(" ", words).strip().casefold())
     if request is None:
         raise Blocked("the reply is not one plain request to post finished reviews as comments")
@@ -130,6 +134,7 @@ def describe(pr: int, saved: tuple[Path, PreparedReview] | None) -> JsonObject:
         "id": review.id,
         "verdict": review.verdict,
         "comments": len(review.comments),
+        "inline": review.comments,
         "omitted": review.omitted,
         "incomplete": review.incomplete,
         "body": review.body,
@@ -142,6 +147,8 @@ def describe(pr: int, saved: tuple[Path, PreparedReview] | None) -> JsonObject:
         check(review)
     except Blocked as reason:
         return {**entry, "state": "skipped", "reason": str(reason)}
+    if review.incomplete:
+        return {**entry, "state": "incomplete", "reason": "inspect this review in its own workspace"}
     return {**entry, "state": "ready", "reason": None}
 
 
@@ -149,6 +156,8 @@ def post(saved: tuple[Path, PreparedReview] | None, offered_id: str) -> JsonObje
     if saved is None or saved[1].id != offered_id:
         return {"submit_status": "not submitted — the saved review changed after it was offered"}
     review = saved[1]
+    if review.incomplete:
+        return {"submit_status": "not submitted — incomplete review"}
     try:
         check(review)
     except Blocked as reason:
@@ -162,11 +171,37 @@ def post(saved: tuple[Path, PreparedReview] | None, offered_id: str) -> JsonObje
     return submit_review(review.repo, review.pr, payload, "COMMENTED")
 
 
-def offer(value: str) -> tuple[int, str]:
-    match = OFFER_RE.fullmatch(value)
-    if not match:
-        raise argparse.ArgumentTypeError(f"expected <number>:<id>: {value!r}")
-    return int(match[1]), match[2]
+def offer_checksum(repo: str, entries: str) -> str:
+    """Detect a miscopied or partial offer. The caller still owns reply provenance."""
+    return hashlib.sha256(f"{repo.casefold()}:{entries}".encode()).hexdigest()[:16]
+
+
+def make_offer(repo: str, reviews: Sequence[JsonObject]) -> str | None:
+    if not any(row["state"] == "ready" for row in reviews):
+        return None
+    entries = ",".join(
+        f"{row['pr']}:{row['id']}:{row['state']}" for row in reviews if row["state"] in ("ready", "incomplete")
+    )
+    return f"{offer_checksum(repo, entries)}.{entries}"
+
+
+def read_offer(repo: str, value: str) -> tuple[dict[int, str], set[int]]:
+    checksum, _, entries = value.partition(".")
+    if checksum != offer_checksum(repo, entries):
+        raise ValueError("the offer changed or belongs to another repository")
+    offers: dict[int, str] = {}
+    incomplete: set[int] = set()
+    for entry in entries.split(","):
+        match = OFFER_RE.fullmatch(entry)
+        if not match or int(match[1]) in offers:
+            raise ValueError("invalid or duplicate review in offer")
+        pr = int(match[1])
+        offers[pr] = match[2]
+        if match[3] == "incomplete":
+            incomplete.add(pr)
+    if len(incomplete) == len(offers):
+        raise ValueError("no complete reviews to post")
+    return offers, incomplete
 
 
 def emit(document: JsonObject) -> None:
@@ -174,18 +209,28 @@ def emit(document: JsonObject) -> None:
 
 
 def list_command(repo: str, numbers: Sequence[int]) -> None:
-    saved, warnings = saved_reviews(repo, github_login())
+    login = github_login()
+    saved, warnings = saved_reviews(repo, login)
     for warning in warnings:
         print(f"warning: {warning}", file=sys.stderr)
     with ThreadPoolExecutor(WORKERS) as pool:
-        emit({"repo": repo, "reviews": list(pool.map(lambda pr: describe(pr, saved.get(pr)), dict.fromkeys(numbers)))})
+        reviews = list(pool.map(lambda pr: describe(pr, saved.get(pr)), dict.fromkeys(numbers)))
+    emit({"repo": repo, "reviewer": login, "reviews": reviews, "offer": make_offer(repo, reviews)})
 
 
-def post_command(repo: str, offers: dict[int, str]) -> None:
+def post_command(repo: str, offers: dict[int, str], incomplete: set[int]) -> None:
     try:
         prs = picked(sys.stdin.buffer.read().decode("utf-8", "replace"), repo, list(offers))
+        held = [str(pr) for pr in prs if pr in incomplete]
+        if held:
+            raise Blocked(f"inspect incomplete reviews ({', '.join(held)}) in their own workspaces")
     except Blocked as reason:
-        example = EXAMPLE.format(pr=next(iter(offers)))
+        ready = next(pr for pr in offers if pr not in incomplete)
+        example = (
+            f'reply with complete reviews by number, such as "post {ready} as comment"'
+            if incomplete
+            else EXAMPLE.format(pr=ready)
+        )
         emit({"accepted": False, "reason": str(reason), "example": example})
         return
     saved, _ = saved_reviews(repo, github_login())
@@ -202,15 +247,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     listing = commands.add_parser("list", parents=[target], help="say which finished reviews can be posted now")
     listing.add_argument("prs", nargs="+", type=positive)
     posting = commands.add_parser("post", parents=[target], help="post the reviews the reply on stdin picks")
-    posting.add_argument("--offer", required=True, action="append", type=offer, metavar="NUMBER:ID")
+    posting.add_argument("--offer", required=True, action="append", help="the single offer returned by list")
     args = parser.parse_args(argv)
     try:
         if args.command == "list":
             list_command(args.repo, args.prs)
         else:
-            if len(dict(args.offer)) != len(args.offer):
-                parser.error("--offer names a Pull Request twice")
-            post_command(args.repo, dict(args.offer))
+            if len(args.offer) != 1:
+                parser.error("pass exactly one offer")
+            try:
+                offers, incomplete = read_offer(args.repo, args.offer[0])
+            except ValueError as error:
+                parser.error(str(error))
+            post_command(args.repo, offers, incomplete)
     except (Blocked, QueueError) as error:
         print(error, file=sys.stderr)
         return 1

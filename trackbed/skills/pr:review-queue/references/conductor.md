@@ -99,7 +99,7 @@ Left out: {count} not ready, {count} that already have a workspace. The table sh
 - The user may name another agent and model. Accept only the `claude` and `codex` agents, because other agents cannot run this plugin's skills, and check a named model against `ListModels` when that tool is present.
 - Leave a part of the last line out when its count is zero.
 
-Treat anything other than a clear yes with a selection as no, and start nothing. A user who names a PR you left out as not ready has decided to review it anyway, so start it. For a named PR that already has a workspace, point to that workspace instead.
+Treat anything other than a clear yes with a selection as no, and start nothing. If the reply also asks to post reviews, do neither and ask for separate requests. A user who names a PR you left out as not ready has decided to review it anyway, so start it. For a named PR that already has a workspace, point to that workspace instead.
 
 ### 3. Start the confirmed PRs
 

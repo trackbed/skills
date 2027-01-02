@@ -78,6 +78,8 @@ class FinishedReviewsCase(unittest.TestCase):
         self.log.touch()
         self.responses_file = self.tmp / "responses.json"
         environment = {
+            # The invalid-root fixture must stay outside Git even with TMPDIR inside the checkout.
+            "GIT_CEILING_DIRECTORIES": str(self.tmp.parent),
             "PATH": f"{self.tmp}{os.pathsep}{os.environ.get('PATH', '')}",
             "FAKE_GH_LOG": str(self.log),
             "FAKE_GH_RESPONSES": str(self.responses_file),
@@ -134,23 +136,27 @@ class FinishedReviewsCase(unittest.TestCase):
             code = module.main(argv)
         return code, output.getvalue(), errors.getvalue()
 
-    def listed(self, *prs: int) -> dict[int, dict[str, Any]]:
+    def listing(self, *prs: int) -> dict[str, Any]:
         code, output, self.errors = self.run_main(
             finished_reviews, ["list", "--repo", "acme/demo", *[str(pr) for pr in prs]]
         )
         self.assertEqual(code, 0, self.errors)
-        return {entry["pr"]: entry for entry in json.loads(output)["reviews"]}
+        document: dict[str, Any] = json.loads(output)
+        return document
 
-    def reply(self, text: str, offers: dict[int, str]) -> list[dict[str, Any]]:
-        argv = ["post", "--repo", "acme/demo"]
-        for pr, identity in offers.items():
-            argv += ["--offer", f"{pr}:{identity}"]
+    def listed(self, *prs: int) -> dict[int, dict[str, Any]]:
+        return {entry["pr"]: entry for entry in self.listing(*prs)["reviews"]}
+
+    def reply(self, text: str, offer: str) -> list[dict[str, Any]]:
+        argv = ["post", "--repo", "acme/demo", "--offer", offer]
         code, output, errors = self.run_main(finished_reviews, argv, text)
         self.assertEqual(code, 0, errors)
         return [json.loads(line) for line in output.splitlines()]
 
-    def offers(self, *prs: int) -> dict[int, str]:
-        return {pr: entry["id"] for pr, entry in self.listed(*prs).items()}
+    def offer(self, *prs: int) -> str:
+        offer = self.listing(*prs)["offer"]
+        assert isinstance(offer, str)
+        return offer
 
     def writes(self) -> list[tuple[str, dict[str, Any]]]:
         calls = [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
@@ -160,8 +166,13 @@ class FinishedReviewsCase(unittest.TestCase):
 class ListTest(FinishedReviewsCase):
     def test_shows_the_verdict_and_counts_of_each_finished_review_without_writing(self) -> None:
         root = self.review(12, "--verdict", "request-changes", "--omitted", "2", "--incomplete")
-        entry = self.listed(12)[12]
-        self.assertEqual((entry["state"], entry["reason"]), ("ready", None))
+        document = self.listing(12)
+        self.assertIsNone(document["offer"])
+        self.assertEqual(document["reviewer"], "octocat")
+        (entry,) = document["reviews"]
+        self.assertEqual(entry["state"], "incomplete")
+        self.assertIn("own workspace", entry["reason"])
+        self.assertEqual(entry["inline"], [COMMENT])
         self.assertEqual((entry["verdict"], entry["comments"], entry["omitted"]), ("request-changes", 1, 2))
         self.assertIs(entry["incomplete"], True)
         self.assertEqual((entry["body"], entry["worktree"]), (BODY, str(root)))
@@ -237,7 +248,7 @@ class PostTest(FinishedReviewsCase):
     def test_posts_only_the_picked_reviews_as_comments_whatever_their_verdict(self) -> None:
         for pr, verdict in ((12, "approve"), (13, "request-changes"), (14, "comment")):
             self.review(pr, "--verdict", verdict)
-        first, *results = self.reply("post 12 and #13 as comments", self.offers(12, 13, 14))
+        first, *results = self.reply("post 12 and #13 as comments", self.offer(12, 13, 14))
         self.assertEqual(first, {"accepted": True, "prs": [12, 13]})
         self.assertEqual([item["submit_status"] for item in results], ["submitted — COMMENTED"] * 2)
         self.assertEqual(results[0]["url"], "https://github.com/acme/demo/pull/12#pullrequestreview-9")
@@ -264,12 +275,26 @@ class PostTest(FinishedReviewsCase):
             with self.subTest(reply=reply):
                 self.assertEqual(finished_reviews.picked(reply, "acme/demo", [12, 13]), expected)
 
-    def test_dotted_ranges_stop_before_looking_up_saved_reviews(self) -> None:
-        offers = {pr: f"{pr:016x}" for pr in (12, 13, 14)}
+    def test_ambiguous_ranges_stop_before_looking_up_saved_reviews(self) -> None:
+        offer = finished_reviews.make_offer(
+            "acme/demo", [{"pr": pr, "id": f"{pr:016x}", "state": "ready"} for pr in (12, 13, 14)]
+        )
+        self.assertEqual(finished_reviews.picked("post 12,14 as comments", "acme/demo", [12, 13, 14]), [12, 14])
         with mock.patch.object(finished_reviews, "saved_reviews") as lookup:
-            for reply in ("post 12..14", "post #12...#14", "post 12 .. #14", "post acme/demo#12..14"):
+            for reply in (
+                "post 12..14",
+                "post #12...#14",
+                "post 12 .. #14",
+                "post acme/demo#12..14",
+                "post 12:14 as comments",
+                "post #12 : #14",
+                "post acme/demo#12:PR14",
+                "post https://github.com/acme/demo/pull/12:14",
+                "post 12;14",
+                "post 12+14",
+            ):
                 with self.subTest(reply=reply):
-                    (result,) = self.reply(reply, offers)
+                    (result,) = self.reply(reply, offer)
                     self.assertIs(result["accepted"], False)
             lookup.assert_not_called()
         self.assertEqual(self.log.read_text(encoding="utf-8"), "")
@@ -278,7 +303,7 @@ class PostTest(FinishedReviewsCase):
         for pr in (12, 13, 14):
             self.review(pr)
         reply = "post Acme/demo#14, https://github.com/acme/demo/pull/12."
-        first, *_ = self.reply(reply, self.offers(12, 13, 14))
+        first, *_ = self.reply(reply, self.offer(12, 13, 14))
         self.assertEqual(first, {"accepted": True, "prs": [12, 14]})
         self.assertEqual(
             [(call, data["event"]) for call, data in self.writes()],
@@ -288,7 +313,7 @@ class PostTest(FinishedReviewsCase):
     def test_refuses_every_other_reply_and_posts_nothing(self) -> None:
         self.review(12)
         self.review(13)
-        offers = self.offers(12, 13)
+        offer = self.offer(12, 13)
         for reply in (
             "",
             "yes",
@@ -324,6 +349,7 @@ class PostTest(FinishedReviewsCase):
             "post https://github.com/other/demo/pull/12",
             "/trackbed:pr:review-queue post all",
             "start 12 and post 13",
+            "post 12 as comment and start a workspace for 13",
             "post 12 only; comment on 13",
             "post 12. Comment on 13.",
             "post the review of 12 on 13 as a comment",
@@ -332,38 +358,100 @@ class PostTest(FinishedReviewsCase):
             "post all reviews for 12",
         ):
             with self.subTest(reply=reply):
-                (result,) = self.reply(reply, offers)
+                (result,) = self.reply(reply, offer)
                 self.assertIs(result["accepted"], False)
                 self.assertIn('"post all as comments"', result["example"])
         self.assertEqual(self.writes(), [])
 
+    def test_mixed_offer_requires_complete_names_even_after_the_incomplete_review_is_replaced(self) -> None:
+        self.review(12, "--incomplete")
+        self.review(13, "--omitted", "2")
+        self.review(14)
+        offer = self.offer(12, 13, 14)
+        self.review(12)
+        with mock.patch.object(finished_reviews, "saved_reviews") as lookup:
+            for text in ("post all", "publish them all as comments", "post 12", "post 14 and 12", "yes"):
+                with self.subTest(text=text):
+                    (result,) = self.reply(text, offer)
+                    self.assertIs(result["accepted"], False)
+                    self.assertNotIn("all", result["example"])
+                    self.assertIn("post 13 as comment", result["example"])
+            lookup.assert_not_called()
+        self.assertEqual(self.writes(), [])
+        first, *_ = self.reply("post 14, 13 as comments", offer)
+        self.assertEqual(first, {"accepted": True, "prs": [13, 14]})
+        self.assertEqual([call for call, _ in self.writes()], [post_call(13), post_call(14)])
+
+    def test_complete_offer_still_allows_all_when_a_finding_cannot_be_anchored(self) -> None:
+        self.review(12, "--omitted", "2")
+        self.review(13)
+        first, *_ = self.reply("post all as comments", self.offer(12, 13, 14))
+        self.assertEqual(first, {"accepted": True, "prs": [12, 13]})
+        self.assertEqual([payload["comments"] for _, payload in self.writes()], [[COMMENT], [COMMENT]])
+
+    def test_a_complete_review_that_loses_coverage_is_skipped(self) -> None:
+        self.review(12)
+        self.review(13)
+        offer = self.offer(12, 13)
+        self.review(13, "--incomplete")
+        _, posted, changed = self.reply("post all", offer)
+        self.assertTrue(posted["submit_status"].startswith("submitted"))
+        self.assertIn("changed", changed["submit_status"])
+        self.assertEqual([call for call, _ in self.writes()], [post_call(12)])
+
     def test_a_review_that_changed_after_the_offer_is_not_posted(self) -> None:
         self.review(12)
         self.review(13)
-        offers = self.offers(12, 13)
+        offer = self.offer(12, 13)
         self.review(12, comments=[{**COMMENT, "body": "Something the user was not shown."}])
-        _, changed, unchanged = self.reply("post all", offers)
+        _, changed, unchanged = self.reply("post all", offer)
         self.assertEqual(changed["submit_status"], "not submitted — the saved review changed after it was offered")
         self.assertEqual(unchanged["submit_status"], "submitted — COMMENTED")
         self.assertEqual([call for call, _ in self.writes()], [post_call(13)])
 
     def test_a_refreshed_report_with_the_same_review_can_still_be_posted(self) -> None:
         root = self.review(12)
-        offers = self.offers(12)
+        offer = self.offer(12)
         (root / "GITHUB_PR_REVIEW_OVERVIEW.md").write_text("declined", encoding="utf-8")
         self.review(12)
-        self.assertEqual(self.reply("post 12", offers)[1]["submit_status"], "submitted — COMMENTED")
+        self.assertEqual(self.reply("post 12", offer)[1]["submit_status"], "submitted — COMMENTED")
 
     def test_checks_each_pull_request_again_before_posting(self) -> None:
         self.review(12)
         self.review(13)
-        offers = self.offers(12, 13)
+        offer = self.offer(12, 13)
         self.pull_request(12, head=OTHER)
         self.pull_request(13, {"state": "PENDING", "user": {"login": "octocat"}})
-        _, moved, pending = self.reply("post all", offers)
+        _, moved, pending = self.reply("post all", offer)
         self.assertEqual(moved["submit_status"], "not submitted — PR head moved")
         self.assertEqual(pending["submit_status"], "not submitted — pending review already exists")
         self.assertEqual(self.writes(), [])
+
+    def test_switching_accounts_cannot_post_an_identical_review_from_another_login(self) -> None:
+        self.review(12)
+        offer = self.offer(12)
+        self.review(12, login="someone-else", name="second-reviewer")
+        self.responses["api user"] = {"stdout": '{"login": "someone-else"}'}
+        _, result = self.reply("post 12", offer)
+        self.assertTrue(result["submit_status"].startswith("not submitted"))
+        self.assertEqual(self.writes(), [])
+
+    def test_lost_receipt_for_a_subset_is_reconciled_without_repeating_the_write(self) -> None:
+        self.review(7, "--verdict", "request-changes")
+        self.review(8)
+        offer = self.offer(7, 8)
+        self.pull_request(8, head=OTHER)
+        self.responses[post_call(7)] = {"stderr": "timeout (HTTP 408)", "exit": 1}
+        first, result = self.reply("post 7 as comment", offer)
+        self.assertEqual(first, {"accepted": True, "prs": [7]})
+        self.assertTrue(result["submit_status"].startswith("write outcome unknown"))
+        self.pull_request(7, {"state": "COMMENTED", "user": {"login": "octocat"}, "commit_id": HEAD, "body": BODY})
+        document = self.listing(7, 8)
+        self.assertIsNone(document["offer"])
+        self.assertEqual(
+            [row["reason"] for row in document["reviews"]], ["you already reviewed this head", "PR head moved"]
+        )
+        self.assertEqual([(key, payload["event"]) for key, payload in self.writes()], [(post_call(7), "COMMENT")])
 
     def test_a_failed_post_is_reported_and_not_retried(self) -> None:
         for pr in (12, 13, 14):
@@ -371,7 +459,7 @@ class PostTest(FinishedReviewsCase):
         self.responses[post_call(12)] = {"stderr": "gh: Bad Gateway (HTTP 502)", "exit": 1}
         rejected = {"stdout": '{"errors": ["line is outside the diff"]}', "stderr": "gh: No (HTTP 422)", "exit": 1}
         self.responses[post_call(13)] = rejected
-        _, unknown, refused, posted = self.reply("post all", self.offers(12, 13, 14))
+        _, unknown, refused, posted = self.reply("post all", self.offer(12, 13, 14))
         self.assertTrue(unknown["submit_status"].startswith("write outcome unknown"))
         self.assertTrue(refused["submit_status"].startswith("not submitted — GitHub rejected the review"))
         self.assertIn("line is outside the diff", refused["submit_status"])
@@ -392,6 +480,22 @@ class InvocationTest(FinishedReviewsCase):
             with self.subTest(argv=argv), self.assertRaises(SystemExit) as stopped:
                 self.run_main(finished_reviews, argv)
             self.assertEqual(stopped.exception.code, 2)
+
+    def test_incomplete_or_relabelled_offer_is_rejected_before_lookup(self) -> None:
+        self.review(12)
+        self.review(13, "--incomplete")
+        offer = self.offer(12, 13)
+        with mock.patch.object(finished_reviews, "saved_reviews") as lookup:
+            for repo, value in (
+                ("acme/demo", offer.split(",")[0]),
+                ("acme/demo", offer.replace("incomplete", "ready")),
+                ("other/demo", offer),
+            ):
+                with self.subTest(repo=repo, value=value), self.assertRaises(SystemExit) as stopped:
+                    self.run_main(finished_reviews, ["post", "--repo", repo, "--offer", value], "post all")
+                self.assertEqual(stopped.exception.code, 2)
+            lookup.assert_not_called()
+        self.assertEqual(self.writes(), [])
 
     def test_stops_when_the_login_cannot_be_read(self) -> None:
         self.responses["api user"] = {"stderr": "not logged in", "exit": 1}
