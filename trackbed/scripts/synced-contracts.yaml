@@ -1399,6 +1399,14 @@
         "Before interpolating `{issue-branch}` into any shell command",
         "stop before delegated branch setup",
         "If `SHIP_MODE=false`, stop without invoking artifact cleanup or `trackbed:pr:create`.",
+        "references/review-ready-status.md",
+        "references/shipped-status.md"
+      ]
+    },
+    {
+      "name": "linear-issue-to-pr-review-ready-commands",
+      "path": "trackbed/skills/linear:issue-to-pr/references/review-ready-status.md",
+      "contains": [
         "Next: $trackbed:workflow:cleanup-artifacts --auto",
         "Then: $trackbed:pr:create --linear-issue {issue-id} --require-generated-description",
         "Then: $trackbed:pr:fix-ci --no-consolidate"
