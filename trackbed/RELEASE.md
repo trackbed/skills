@@ -10,6 +10,17 @@ Run the commands in this document from the plugin root (`trackbed/`). In this fi
 - **Minor** (0.2.0 → 0.3.0): New commands, agents, skills, or hooks
 - **Major** (0.2.0 → 1.0.0): Breaking changes
 
+## Saved command checklist
+
+Before choosing a version, compare the last plugin tag with the candidate. A saved command can still parse and do different work.
+
+1. **Check the old invocation.** Compare the same arguments on both versions, including omitted flags. Check defaults and flag precedence on both hosts for direct requests and delegated calls separately.
+2. **Compare effects.** Which issues or files qualify? Who confirms edits, deletion, launch or publication? Check referenced inventories too. Which reviewers still run, and can a downstream reader find the same report, headings and finding IDs?
+3. **Classify the change.** Mark a removed spelling or an incompatible change in scope, approval, side effects, promised coverage or output as breaking. An opt-in addition that leaves existing calls unchanged needs only an ordinary note.
+4. **Show how to preserve intent.** Give the affected versions, old behavior, new effect and a [saved command example](docs/renamed-and-removed-commands.md#saved-commands) for Claude Code and Codex. Include any reader changes and a way to check the result. If the user must choose a scope or authorize new work, explain where to stop.
+
+Before merging, check the target section of [CHANGELOG.md](CHANGELOG.md). The generator uses commit text and leaves `Unreleased` in place. Move applicable drafts into the numbered section, merging each with its generated entry. Start each breaking entry with `- **BREAKING:**` so the startup hook can count it once. Replace the corresponding “unreleased” labels in the guide with the verified plugin version.
+
 ## Release Preflight
 
 Both script-driven paths — the GitHub Actions workflow and `scripts/release.py` — run the same read-only preflight before editing any file, and refuse when:
@@ -115,9 +126,9 @@ git pull
 make test
 ```
 
-### 2. Update Changelog (Optional)
+### 2. Update Changelog and Migration Guide
 
-Add the release's user-facing changes to `CHANGELOG.md` in Keep a Changelog format.
+For incompatible changes, follow the [saved command checklist](#saved-command-checklist). Update the numbered section in `CHANGELOG.md` and replace the corresponding “unreleased” labels in `docs/renamed-and-removed-commands.md`. For other changes, changelog entries are optional.
 
 ### 3. Create Release Branch
 
@@ -138,7 +149,7 @@ Update the plugin manifest `.claude-plugin/plugin.json` and plugin package `pack
 ### 5. Commit and Push
 
 ```bash
-git add .claude-plugin/plugin.json package.json CHANGELOG.md
+git add .claude-plugin/plugin.json package.json CHANGELOG.md docs/renamed-and-removed-commands.md
 git commit -m "Release vX.Y.Z"
 git push origin release/vX.Y.Z
 ```
@@ -168,7 +179,9 @@ The last command deploys the documentation site, which only the `release-tag.yml
 
 ## After Release
 
-Once the release Pull Request merges, the version on `main` changes. Within a day, users with the `update-check` hook enabled see a notice at the start of a session, and Claude Code users who turned on auto-update for the marketplace receive the release in the background. See [the hook reference](docs/hooks.md#update-check).
+Once the release Pull Request merges, the version on `main` changes. Claude Code users who enabled marketplace auto-update can receive the release in the background. The [update-check hook](docs/hooks.md#update-check) checks for a newer version at session startup at most once a day. It links to the changelog on `main`. Claude Code can show a count of marked entries after an update. Codex packages omit the changelog, so they omit the count.
+
+GitHub generates its release notes separately. For a breaking change, check that readers can reach the versioned migration from those notes.
 
 Users update inside a Claude Code session via:
 

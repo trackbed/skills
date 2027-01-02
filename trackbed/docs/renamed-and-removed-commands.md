@@ -1,8 +1,40 @@
 # Renamed and Removed Commands
 
-Update saved prompts and automation before upgrading; the old names no longer resolve. [CHANGELOG.md](../CHANGELOG.md) has the release-by-release detail.
+## Saved commands
+
+Check the **plugin versions** you are moving between. The npm installer has its own version. If you skipped releases, check each change in the [changelog](../CHANGELOG.md). If the old version is unknown or you're rolling back, verify the flags, permissions and outputs on the target version before resuming automation.
+
+### Keep a Linear shortlist autonomous
+
+**1.6.1 → 1.7.0.** In 1.6.1, `linear:next` without flags could recommend any ready issue, including work only a person could do. After upgrading, the shortlist requires verified prerequisites and work an agent can complete independently or prepare for owner approval. If you used the default to plan human work, check the Linear backlog separately for tasks such as testing on venue hardware.
+
+In 1.6.1, `--agent-ready` selected only autonomous work. After upgrading, it returns the same shortlist as the new default. Issues that need owner approval require a manual handoff. Confirming an eligible Conductor launch starts a separate workspace with `--ship`. It can move an unstarted issue to its started status and publish changes.
+
+After upgrading, check that your version supports `--autonomous-only` before switching to the commands below. This flag takes precedence if both flags are present.
+
+| Host        | Autonomous work only                      |
+| ----------- | ----------------------------------------- |
+| Claude Code | `/trackbed:linear:next --autonomous-only` |
+| Codex       | `$trackbed:linear:next --autonomous-only` |
+
+If automation forwards the shortlist, test it with launches disabled. For example, give it two otherwise eligible issues, one graded `agent-ready` and one graded `agent-ready-with-owner-review`. Only the first should reach the autonomous queue. Neither should start without confirmation.
+
+### Keep a local review report without posting comments
+
+**1.2.1 → 1.2.2.** Code review moved `REVIEW_OVERVIEW.md` from the project root to `.context/REVIEW_OVERVIEW.md` when the checkout is the Conductor workspace itself and Git ignores `.context/`. Other checkouts still use the project root. Update any reader that assumes a fixed path. Check that the report belongs to this run before using it. An old root copy can survive the move.
+
+These commands save the report without editing code or posting diff comments. For chat only, add `--inline` to skip writing the report.
+
+| Host        | Save a local report                           |
+| ----------- | --------------------------------------------- |
+| Claude Code | `/trackbed:pr:code-review --no-diff-comments` |
+| Codex       | `$trackbed:pr:code-review --no-diff-comments` |
+
+**1.6.0 → 1.6.1.** The same command now scales review depth to risk. Check the summary for omitted reviewers. Add `--depth full` to run every applicable reviewer. In [Conductor Cloud](review.md#conductor-cloud-coverage), the security aspect still checks documented requirements and test evidence only.
 
 ## Renamed
+
+The old names no longer resolve. The table abbreviates pre-1.0.0 Claude Code commands as `/kramme:…`. Search saved prompts for `/kramme-cc-workflow:kramme:…` in Claude Code or `$kramme:…` in Codex. Check the arguments and effects before changing the prefix. Use `$trackbed:` in Codex wherever the table shows `/trackbed:`.
 
 | Old → new | What to change |
 | --- | --- |
@@ -21,9 +53,9 @@ Update saved prompts and automation before upgrading; the old names no longer re
 | `/kramme:text:humanize` → `/trackbed:text:clarify --humanize` | Takes one file or one text block per run, and treats a single-line argument that merely contains a slash, such as `Fixed in src/api/orders.ts`, as text. The pattern catalog, opt-in voice pass, and confirm-before-write flow are kept. `/trackbed:pr:github-review` keeps its humanize pass, and `/trackbed:pr:github-review-reply` now humanizes drafted replies only with `--humanize`. |
 | `/kramme:pr:plan-split` → `/trackbed:code:breakdown-findings --split` | Keeps `--base <branch>`, `--auto`, the seam strategies, and the SPLIT or KEEP AS ONE decision. It now writes the `PR_PLAN_*.md` set itself instead of printing a handoff. Split plans still carry the worktree Implementation Setup; implement them by hand, then reconcile with `--reconcile`. |
 | `/kramme:pr:update-split-plans` → `/trackbed:code:breakdown-findings --reconcile` | Pass the same plan paths, `--all`, `--worktree`, `--source`, `--base`, and `--auto` options. Former no-scope calls must add `--all` to preserve the removed command's active-plan-only default; zero-scope reconcile intentionally retains `trackbed:code:breakdown-findings`'s existing all-indexed behavior. |
-| `/kramme:workflow-artifacts:cleanup` → `/trackbed:workflow:cleanup-artifacts` | Nothing; every argument, mode, and safety gate is unchanged. |
-| `/kramme:linear:select-next` → `/trackbed:linear:next` | Use `--autonomous-only` for the strict filter previously provided by `--agent-ready-only` or `--agent-ready`. The default and `--agent-ready` now include work that needs owner review. |
-| `--auto` → default on `/trackbed:git:recreate-commits`, `/trackbed:pr:create`, `/trackbed:pr:fix-ci`, `/trackbed:pr:generate-description`, and `/trackbed:pr:rebase` | Typed commands, and requests that name one of these skills, now run unattended. Add `--manual` wherever you relied on the prompts; a leftover `--auto` is ignored. `/trackbed:pr:rebase` now skips its safety gates unless you pass `--manual` or `--force-push`. See [Unattended by Default](shipping.md#unattended-by-default). |
+| `/kramme:workflow-artifacts:cleanup` → `/trackbed:workflow:cleanup-artifacts` | From 0.89.0 to 0.90.0 the flags and safety gates stayed the same, but the deletion list grew to include `DEPENDENCY_AUDIT.md` and five more directories under `.context/`. Pause saved `--auto` calls. Run without `--auto` to inspect the list and cancel if anything needs to stay. |
+| `/kramme:linear:select-next` → `/trackbed:linear:next` | In 0.90.0, `select-next --agent-ready-only` became `next --agent-ready`. That filter stayed strict through 1.6.1. Check [which flag keeps the shortlist autonomous](#keep-a-linear-shortlist-autonomous) before upgrading further. |
+| `--auto` → default on `/trackbed:git:recreate-commits`, `/trackbed:pr:create`, `/trackbed:pr:fix-ci`, `/trackbed:pr:generate-description`, and `/trackbed:pr:rebase` | Since 0.91.0, direct requests run unattended. A saved prompt sent as your current request counts. A bare rebase can skip verification and force-push with a lease. Description generation can edit an open PR directly. Add `--manual` to restore prompts. A leftover `--auto` is ignored. For rebase, `--force-push` still skips the final confirmation. See [Unattended by Default](shipping.md#unattended-by-default) for delegation rules. |
 
 ## Removed
 

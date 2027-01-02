@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+Before upgrading, check the [saved command examples and renamed or removed commands](docs/renamed-and-removed-commands.md) for changes to flags, approvals and report locations.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -13,7 +13,7 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 ### Added
 
 - Replay and score blinded review trials (#1475)
-- **BREAKING:** Include issues that need owner review (#1474)
+- **BREAKING:** The default `linear:next` shortlist now excludes human-only work and issues with unverified prerequisites. Check the Linear backlog separately for human-only work. `--agent-ready` now matches the default and includes issues needing owner review, which require a manual handoff. Conductor can launch autonomous work with `--ship` only after confirmation. To keep the strict filter that `--agent-ready` provided in 1.6.1, use `/trackbed:linear:next --autonomous-only` in Claude Code or `$trackbed:linear:next --autonomous-only` in Codex after upgrading. (#1474)
 - Filter unsupported and duplicate findings (#1465)
 - Add read-only OpenAI review for saved changes (#1467)
 - Map blockers and show what agents can start (#1469)
@@ -45,7 +45,7 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 
 ### Added
 
-- Scale code review to the change's risk (#1452)
+- Scale code review to the change's risk (#1452). A default review can now omit advisory reviewers. Check the report for omissions or add `--depth full` to run every applicable reviewer.
 - Post finished reviews from the review queue (#1450)
 - Plan, start, and merge investigations (#1443)
 - Warn at session start about missing tools (#1446)
@@ -227,7 +227,7 @@ This changelog is maintained from v0.38.0 onward. For earlier releases, see the 
 - Store remaining PR reports in Conductor .context (#1302)
 - Keep QA and audit reports in Conductor .context (#1301)
 - Add a shared Python runtime (#1294)
-- Store code review reports in Conductor .context (#1297)
+- Store code review reports in Conductor `.context/` (#1297). In the owning workspace with a Git-ignored `.context/`, update readers to use `.context/REVIEW_OVERVIEW.md`. A root copy may be stale. Other checkouts still use the project root.
 - Cap inline shell blocks in skills (#1295)
 - Edit your own PR description without asking (#1288)
 - Write the reply plan to .context in Conductor (#1286)

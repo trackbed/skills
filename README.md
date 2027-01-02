@@ -299,7 +299,9 @@ node trackbed/scripts/convert-plugin.js uninstall trackbed
 
 ### Updating
 
-When a new release is out, the `update-check` hook tells you at the start of a session and gives the update commands for your host. It checks at most once a day, so the notice can arrive up to a day after the release. After you update, the next session names the new version and, in Claude Code, how many breaking changes it includes. To turn the hook off or keep it offline, see [update-check](trackbed/docs/hooks.md#update-check).
+Before reusing a [saved command](trackbed/docs/renamed-and-removed-commands.md#saved-commands), check what it will do on the new plugin version. The same flags can select more work, skip a confirmation or save a report elsewhere.
+
+The [update-check hook](trackbed/docs/hooks.md#update-check) checks for releases at session startup at most once a day and gives update instructions for your host. After an update, Claude Code can show a count of changelog entries marked breaking. Codex omits the count.
 
 | Install | How to update |
 | --- | --- |
