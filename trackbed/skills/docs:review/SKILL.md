@@ -78,7 +78,7 @@ This skill reviews document quality only.
    - Apply `reader-success` to README/docs documents, runbooks, tutorials, API docs, onboarding docs, and documents intended to help someone complete a task.
 
 7. **Run the comprehension read**
-   - Read `${CLAUDE_PLUGIN_ROOT}/shared/writing/references/comprehension-read.md` and launch one cold reader as `${CLAUDE_PLUGIN_ROOT}/shared/agents/references/cold-reader.md` describes, with the document's absolute path as `{document-paths}`. The rest of this review shares your context, so this reader is the only part that shows what the document gets across without it.
+   - Read `${CLAUDE_PLUGIN_ROOT}/shared/writing/references/comprehension-read.md` and launch one cold reader as `${CLAUDE_PLUGIN_ROOT}/shared/agents/references/cold-reader.md` describes, with the document's absolute path as `{document-paths}`.
    - You may continue with step 8 while it runs. Add its findings with the `comprehension` lens before step 9, using the rules in that reference, and record its status for the report.
    - When `TRADE_OFFS=true`, also run the false-compromise read. Read `references/false-compromise-read.md`. When the primary type from step 5 is `implementation-plan` or `proposal-decision`, launch a second, separate cold reader the same way with that reference's prompt, the document's absolute path as `{document-path}`, and nothing else. For any other type, record `skipped (<type> is not a proposal, decision draft, or implementation plan)`. Turn the reply into false-compromise findings and record the read's status under that reference's rules, before step 9.
 
@@ -123,18 +123,20 @@ This skill reviews document quality only.
    Concrete fix: <specific edit or decision that would resolve it>
    ```
 
-   - After findings, include the following. Omit the Comprehension Read section when the read did not run. Omit the False Compromises section and its Coverage line when `TRADE_OFFS=false`, and omit only the section when the false-compromise read was skipped or failed:
+   - After findings, include the following. Omit the Comprehension Read section when the read was skipped or failed. Omit the False Compromises section and its Coverage line when `TRADE_OFFS=false`, and omit only the section when the false-compromise read was skipped or failed:
 
    ```text
    ## Comprehension Read
 
+   **Reader context:** <successful comprehension status and reason from Coverage>
    **The proposal, as a first reader understood it:** <THE PROPOSAL, verbatim>
    **The system today, as a first reader understood it:** <THE SYSTEM TODAY, verbatim>
 
-   Compare these with what you meant. A wrong restatement means the document misleads its first reader.
+   Compare these with what you meant and check any discrepancy against the document.
 
    ## False Compromises
 
+   **Reader context:** <successful false-compromise status and reason from Coverage>
    <Include only when TRADE_OFFS=true and the false-compromise read ran: "No false compromise found." or its findings, each in this form:>
 
    ### FC-001: <short trade-off title> [Minor]
@@ -159,13 +161,15 @@ This skill reviews document quality only.
 
    ## Comprehension Read
 
+   **Reader context:** <successful comprehension status and reason from Coverage>
    **The proposal, as a first reader understood it:** <THE PROPOSAL, verbatim>
    **The system today, as a first reader understood it:** <THE SYSTEM TODAY, verbatim>
 
-   Compare these with what you meant. A wrong restatement means the document misleads its first reader.
+   Compare these with what you meant and check any discrepancy against the document.
 
    ## False Compromises
 
+   **Reader context:** <successful false-compromise status and reason from Coverage>
    <Include only when TRADE_OFFS=true and the false-compromise read ran: "No false compromise found." or its findings, each in this form:>
 
    ### FC-001: <short trade-off title> [Minor]

@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load 'test_helper/common'
+
 setup() {
   cd "$BATS_TEST_DIRNAME/.."
   REFERENCE="shared/writing/references/comprehension-read.md"
@@ -42,6 +44,16 @@ setup() {
   grep -qF 'A failed or skipped read is not a clean read.' "$REFERENCE"
   grep -qF 'Never write the restatements yourself to fill the gap.' "$REFERENCE"
   grep -qF 'Never write the restatements yourself.' "$DOCS_REVIEW"
+}
+
+@test "successful reads carry their own qualification even in no-findings reports" {
+  assert_concepts "$REFERENCE" "Recording the Run" "reduced isolation" "specific reason" "coverage" "beside" "verbatim restatements"
+  assert_concepts "$REFERENCE" "Recording the Run" "skipped" "failed" "path" "omit" "restatements"
+  assert_concepts "$SPEC_REPORT" "^Comprehension Read" "reader context" "reduced-isolation reason"
+  assert_concepts "skills/docs:review/references/false-compromise-read.md" "Recording the Run" "assessed separately" "coverage" "beside the result"
+  for read in comprehension false-compromise; do
+    [ "$(grep -cF "**Reader context:** <successful $read status and reason from Coverage>" "$DOCS_REVIEW")" -eq 2 ]
+  done
 }
 
 @test "docs:review runs the read before synthesis and shows the restatements" {

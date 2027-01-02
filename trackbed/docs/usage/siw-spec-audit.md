@@ -46,6 +46,7 @@ Check whether someone could implement a spec without guessing. A fresh reader re
 ## What you get
 
 - `siw/AUDIT_SPEC_REPORT.md`, or `AUDIT_SPEC_REPORT.md` in the project root when there is no `siw/` folder: a score per dimension, an overall assessment, and `SPEC-NNN` findings rated Critical, Major, or Minor. Finding IDs stay the same across runs.
+- The reader's restatement with any limits on isolation, or the reason the comprehension read was skipped or failed.
 - If a report already exists, a choice to replace it, append to it, or abort.
 - Unless a flag decides it, a choice to apply the safe fixes, create local SIW issues, or keep the report only. Issues are offered only in an initialized SIW workflow.
 - When fixes are applied, the edits in the spec files and `[Auto-fixed]` on each fixed finding in the report.

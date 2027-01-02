@@ -1,6 +1,6 @@
 # docs:review
 
-Get a fresh reader's verdict and severity-ordered findings for a Markdown plan, proposal, README, or guide. For tracked specs use `trackbed:siw:spec-audit`.
+Get a review verdict and severity-ordered findings for a Markdown plan, proposal, README, or guide. For tracked specs use `trackbed:siw:spec-audit`.
 
 **What this changes:** Replies in chat unless you request a report file. Never edits the reviewed document or reads source code.
 
@@ -44,5 +44,5 @@ Get a fresh reader's verdict and severity-ordered findings for a Markdown plan, 
 
 - A report that opens with a verdict: whether you can use the document as it stands, the problems that matter most, and what you still have to decide. A sound document gets `No findings.`
 - Findings `DOC-001`, `DOC-002`, and so on, rated Critical, Major, Minor, or Nit. Each has its location, the lens that found it, the problem, why it matters, and a concrete fix.
-- A `Comprehension Read` section with a first reader's restatement of the document, to compare with what you meant, and a `Coverage` section with the document type, the lenses reviewed, and any open unknowns.
+- `Coverage` lists the document type, lenses reviewed, reader status and open questions. A successful `Comprehension Read` gives the reader's own restatement. If project instructions may have loaded or tool limits are uncertain, the report explains that beside the result. If the reader cannot start without the conversation or cannot read the document, the other lenses continue without a restatement.
 - With `--file` or `--output <path>`, the report file and a reply with its path, the verdict, and finding counts by severity. `DOC_REVIEW.md` is a working file, not something to commit; `trackbed:workflow:cleanup-artifacts` removes it.
