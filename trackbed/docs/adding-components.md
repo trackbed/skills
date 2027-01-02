@@ -1,8 +1,20 @@
 # Adding a Skill, Agent, or Hook
 
-Follow these steps in order to take a new component from an idea to a Pull Request that passes CI. Each step says which components it applies to. **Generated** marks files that a command writes, so do not edit them by hand.
+## Before You Edit
 
-For a change to an existing component, start at step 3 and skip the steps whose files you did not touch.
+Use the rows that match your change. Revisit your answers only if the scope changes.
+
+| If your change… | Ask before editing | Follow up |
+| --- | --- | --- |
+| Writes a report or other fixed output | What path does the skill write? Should cleanup offer to remove it? Should the commit hook protect it? | [Artifact catalog](../shared/workflow-artifacts/references/workflow-artifacts.json) (step 9) and [generated protection list](#5-generate-the-derived-files) (step 18) |
+| Uses a shared file or a host-specific feature | Which skills must declare the shared path? Which test covers any difference between Claude Code and Codex? | [Shared paths](../../CONTRIBUTING.md#change-guidelines) and [portability](agent-portability.md) (step 10) |
+| Adds or changes a command | Which neighboring skills should point to it? If users can invoke it, which usage guide needs to change? | Neighbors (step 8), [documentation](#4-document-it) (steps 15–16), and [renames and removals](renamed-and-removed-commands.md) |
+| Draws on outside work | Where will you declare and credit the source? Did you retain any text, code, or assets? | [Source and licensing rules](../../CONTRIBUTING.md#external-sources-and-rights) (step 6) |
+| Adds or changes behavior | Which suite reads the file? Which assertion would fail if the behavior broke? Which generated files depend on the change? | Scripts (step 4), [tests](#3-test-it) (steps 11–13), and [derived files](#5-generate-the-derived-files) (step 18) |
+
+Compare each fixed output with the catalog by hand. The generated protection list can match the catalog even when both omit a new report.
+
+Start at step 1 for a new component, step 2 for a skill rename, or [step 3](#2-write-the-source) for other edits. Follow the applicable steps in order. **Generated** marks files that a command writes, so do not edit them by hand.
 
 ## 1. Decide and Set Up
 
@@ -19,14 +31,14 @@ For a change to an existing component, start at step 3 and skip the steps whose 
    | Agent | `trackbed/agents/<agent-name>.md` | `name`, `description`, `model: inherit`, `color`, and `trackbed-summary` are required. Agents that report findings also need the read-only settings in [AGENTS.md](../../AGENTS.md#adding-components). |
    | Hook | A launcher at `trackbed/hooks/<hook-name>.sh`, with its handler in the [Python hook runtime](../hooks/lib/README.md#python-hook-runtime) | Register it in [`hooks.json`](../hooks/hooks.json). Events: `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `SessionStart`, `Stop`. |
 
-   `/trackbed:skill:create` scaffolds a skill, and `/trackbed:skill:review` reviews one. The [change guidelines](../../CONTRIBUTING.md#change-guidelines) cover what belongs in `SKILL.md` and where shared files go.
+   `/trackbed:skill:create` scaffolds a skill, and `/trackbed:skill:review` reviews one. The creator checks four fields for every plugin. Trackbed also requires `trackbed-summary` for the README (step 14).
 
 4. **Components with scripts:** Give each new script test coverage, as the [development guide](development.md#running-tests) describes. A shell script needs a Bats suite that runs it. Only a JavaScript or Python file that the unit tests cannot measure needs an entry in the [coverage inventory](../config/coverage-production-sources.json). For a top-level file in `trackbed/scripts/`, follow the [add-a-script checklist](../scripts/README.md#adding-a-script) instead. Check that `make -C trackbed suites-for FILE=<path>` lists the script's suites. The [code map](code-map.md#where-to-start) needs a row only when the script opens a new area or needs a check that is not a test suite.
 5. **Skills with shell blocks:** Move multi-step shell into a script. If a block has to stay, add its count to [`shell-block-baseline.json`](../config/shell-block-baseline.json).
 6. **Components with outside sources:** Record each source in `references/sources.yaml` under the [source and licensing rules](../../CONTRIBUTING.md#external-sources-and-rights), and credit it in [attribution.md](attribution.md). For copied material, also ship the license notice and add an entry to [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
 7. **Skills with shared wording:** If the skill repeats a sentence or script call that a contract in [`synced-contracts.yaml`](../scripts/synced-contracts.yaml) keeps identical across skills, add its path to that contract. Then update any test that lists the same paths.
 8. **Skills next to an existing one:** Update the neighbor's description, body, and usage guide where they should send people to the new skill.
-9. **Skills that write a report or other fixed output file:** Register the file in the [workflow artifact catalog](../shared/workflow-artifacts/references/workflow-artifacts.json), as the [development guide](development.md#pre-pr-verification) describes. Without an entry, cleanup skips the file and the commit hook cannot protect it, and no check reports the gap.
+9. **Skills that write a report or other fixed output file:** Register its `id`, `path`, and `producer` in the [workflow artifact catalog](../shared/workflow-artifacts/references/workflow-artifacts.json). Follow the [development guide](development.md#pre-pr-verification) to configure cleanup, commit protection, and next-step suggestions independently.
 10. **Components that behave differently in Codex:** Update the [portability guide](agent-portability.md) and add a contract test.
 
 ## 3. Test It
