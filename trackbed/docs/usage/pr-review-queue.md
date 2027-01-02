@@ -65,17 +65,26 @@ Find Pull Requests waiting for your review. The default view lists personal requ
 - Finished items in a separate "No longer waiting on you" table.
 - Notes where the table needs them, such as a failing check that looks like a flake, and a suggested order for working through the queue.
 - In Conductor, an offer to start reviews for the Pull Requests that have no workspace, look ready, and have no pending review of yours. After you answer yes and name which, each one gets its own new workspace that runs `trackbed:pr:github-review` on it. Those reviews only report: they post nothing to GitHub until you confirm, in their own workspace or in the queue chat.
-- An offer to post the reviews that have finished. See "Post finished reviews" below.
+- An offer to post complete reviews when any are ready. See "Post finished reviews" below.
 
-**Post finished reviews.** Run the queue again once reviews have finished. It shows each one's verdict, number of comments, and review text, with a link to its report. Then reply with the ones to post:
+**Post finished reviews.** Run the queue again once reviews have finished. Check the repository and sending account, then read the verdict, review text and inline comments. Each preview links to its report. Your next message in the same chat picks the reviews.
+
+When every preview is complete, you can post them all in one reply.
 
 ```text
 post all as comments
+```
+
+If any preview is incomplete, name only complete reviews. For example, if 412 and 415 are complete and 418 is incomplete, use this reply and inspect 418 in its own workspace.
+
+```text
 post 412 and 415 as comments
 ```
 
 - Every review is posted from your account as a comment review with its inline comments, even when its verdict is to approve or request changes. It carries no notice that an AI agent wrote it. To approve, request changes, or edit a comment, use the review's own workspace.
-- A reply that says anything more, such as "all except 412", posts nothing and is quoted back to you. Name the ones you want instead.
+- On a mixed list, “all” or a selection that includes an incomplete review posts nothing. When none are complete, the queue offers no posting action. Findings left out because GitHub cannot anchor them stay in the report and do not by themselves make a review incomplete.
+- Separate numbers with commas or “and”. A range such as “412:415”, an exception such as “all except 412” or a combined request to post and start workspaces does nothing.
+- If a result is missing or uncertain, inspect GitHub first. Never retry the batch. Re-list and confirm only reviews you know did not go through.
 - These are skipped, with the reason: a review that has not finished, a Pull Request with new commits or a new target branch since its review, one where you have a pending review, and one whose latest commit you already reviewed.
 - Reviews that ran with `--inline`, `--auto`, or plugin version 1.6.0 or earlier cannot be posted from the queue. Post those in their own workspace.
 - The review's own chat needs no answer afterwards. If you confirm there anyway, it finds the posted review and does not post it twice.

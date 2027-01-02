@@ -1142,6 +1142,13 @@ CASES
   grep -Fq 'Never rewrite the reply so that it passes.' "$reference"
   grep -Fq '| PR | Verdict | Comments | Review text | Report |' "$reference"
   grep -Fq 'Nothing in it says that an AI agent wrote it.' "$reference"
-  grep -Fq 'python3 "{finished-script}" post --repo OWNER/NAME --offer 412:<id>' "$reference"
+  grep -Fq 'If `offer` is null, make no posting offer.' "$reference"
+  grep -Fq 'With any incomplete preview, require numbers and never suggest “all”.' "$reference"
+  grep -Fq 'repeat the repository, account, event and lack of AI notice' "$reference"
+  grep -Fq "path, line and full text" "$reference"
+  grep -Fq 'If the reply mixes posting with starting workspaces, do neither.' "$reference"
+  grep -Fq 'If the reply also asks to post reviews, do neither' "$CONDUCTOR"
+  grep -Fq 'python3 "{finished-script}" post --repo OWNER/NAME --offer "$OFFER"' "$reference"
+  grep -Fq 'Never retry a possible write or replay the batch.' "$reference"
   ! grep -Eq 'gh (api|pr review)' "$reference" || false
 }

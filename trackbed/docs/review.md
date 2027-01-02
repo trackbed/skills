@@ -273,10 +273,12 @@ The queue never messages, cancels, or archives a chat or a workspace. The [propo
 
 ### Posting Finished Reviews
 
-When reviews of the queue's Pull Requests have finished, the report ends with an offer to post them. It shows each verdict, the number of comments, and the review text, and links the report.
+The queue previews the GitHub account, repository, verdict, full review text and inline comments, with links to the reports. The verdict is advice. Every submission is a comment from your account, without an AI notice. For approvals, formal change requests or edits, use the individual review workspace.
 
-- **Picking:** reply "post all as comments", or name them, such as "post 412 and 415 as comments". A script reads the reply and refuses one that says anything more.
-- **Comments only:** every review is posted as a comment review, whatever its verdict. Approve or request changes in the review's own workspace.
+- If every preview is complete, reply “post all as comments” or name the reviews, for example “post 412 and 415 as comments”.
+- If any preview is incomplete, name only complete reviews. “All” or a selection containing an incomplete review posts nothing. Inspect incomplete reviews in their own workspaces. A finding that GitHub cannot anchor stays in the report and does not by itself make the review incomplete.
+- Only your next reply in this chat counts. Use commas or “and” between numbers. A range or a request that also starts workspaces authorizes neither action.
+- If the outcome is uncertain, inspect GitHub before doing anything else. Never repeat the batch. Re-list the queue and make a fresh selection only for reviews you know were not posted.
 - **Skipped, with the reason:** an unfinished review, a head or target branch that changed since the review, a pending review of yours, and a head you already reviewed. The checks run at the offer and again before each post.
 - **Where it looks:** the worktrees of the current repository, where `/trackbed:pr:github-review` saves each finished review in the Git directory.
 
