@@ -1,6 +1,6 @@
 # Monthly Skill Improvement Review
 
-- Status: PROPOSED
+- Status: SUPERSEDED by [2026-12-31-skill-usage-review.md](2026-12-31-skill-usage-review.md)
 - Date: 2026-10-28
 - Deciders: repository maintainers
 
