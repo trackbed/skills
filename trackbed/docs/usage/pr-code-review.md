@@ -14,8 +14,10 @@ Review your branch before publishing or after fixes. For product, visual, and ac
 
 | Argument | Meaning |
 | --- | --- |
-| `[aspects]` | Review only these aspects: `comments`, `tests`, `errors`, `types`, `architecture`, `code`, `slop`, `security`, `performance`, `removal`, `lean`, `refactor`, `simplify`, or `all`. Without any, the aspects that apply to the changed files run, at the [level](#options) the change's risk calls for. Naming aspects runs all of them, and `all` runs every aspect that applies, like `--depth full`. |
+| `[aspects]` | Review only these aspects: `comments`, `tests`, `errors`, `types`, `architecture`, `code`, `slop`, `security`, `performance`, `removal`, `lean`, `refactor`, `simplify`, or `all`. Without any, the aspects that apply to the changed files run, at the [level](#options) the change's risk calls for. Use `all` to run every applicable aspect at full depth. |
 | `[parallel]` | Deprecated spelling of `--parallel`. |
+
+If an aspect you name or emphasize doesn't apply, the review stops before launching reviewers and asks you to clarify the scope. For example, `code types` on a spelling fix stops if no types changed. Use `code` for just the general review.
 
 ## Options
 

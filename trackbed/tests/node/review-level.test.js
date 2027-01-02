@@ -105,6 +105,41 @@ test("a ledger without a level keeps every applicable reviewer", () => {
   assert.equal(levelDisclosure(coverage, undefined), "");
 });
 
+test("a review stops if a named or emphasized dimension is inactive", () => {
+  const docs = { applicability: applicability(["comments"]) };
+  const levels = [undefined, level("light"), level("balanced"), level("full")];
+  for (const request of [
+    { aspects: ["types"] },
+    { aspects: ["code", "types"] },
+    { aspects: ["all", "types"] },
+    { aspects: ["all"], emphasizedDimensions: ["types"] },
+  ]) {
+    const plan = { ...docs, ...request };
+    for (const depth of levels)
+      assert.throws(
+        () => jobsFor(plan, depth),
+        /Inactive requested dimensions: types/,
+      );
+    const applicable = { ...request, applicability: applicability(["types"]) };
+    assert.ok(jobsFor(applicable, level("light")).jobs["type-design-analyzer"]);
+  }
+  const { jobs } = jobsFor({ ...docs, aspects: ["all"] }, level("light"));
+  assert.ok(jobs["comment-analyzer"]);
+  assert.equal(jobs["type-design-analyzer"], undefined);
+});
+
+test("the error lists every inactive request once, even for a shared reviewer", () => {
+  const plan = {
+    aspects: ["lean", "removal", "types"],
+    emphasizedDimensions: ["types"],
+    applicability: applicability([]),
+  };
+  assert.throws(
+    () => jobsFor(plan),
+    /Inactive requested dimensions: removal, types\./,
+  );
+});
+
 /** @param {import("node:test").TestContext} t @param {{depth?: string, risky?: boolean, origin?: boolean}} options */
 function fixture(t, { depth, risky = false, origin = true } = {}) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "review-level-test-"));

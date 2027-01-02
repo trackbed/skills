@@ -92,7 +92,9 @@ Replace example context and decisions with actual evidence. Every selected condi
 
 Save `NO_CLEANUP` as the boolean `noCleanup` and `EMPHASIZED_DIMENSIONS` as the array `emphasizedDimensions` (empty when no emphasis was requested). Omitted fields default to `false` and `[]` for existing plans. With `noCleanup: true`, retain `aspects: ["all"]` for default scope: the helper records `lean`, `refactor`, and `simplify` as inactive with a `--no-cleanup` reason. It still evaluates `removal` independently and requires cleanup-reviewer whenever any remaining cleanup dimension is active. Explicitly naming `lean`, `refactor`, or `simplify` in `aspects` or `emphasizedDimensions` conflicts with `noCleanup: true` and is rejected, including when `aspects` also includes `all`. Other normalized options may use additional plan fields for auditability.
 
-Save `REVIEW_DEPTH` as `depth` (`balanced` or `full`), and omit the field when it is unset so the risk floor decides. A typed `all` needs `depth: "full"`, because the plan's aspects are `["all"]` with or without it.
+Save `REVIEW_DEPTH` as `depth` (`balanced` or `full`), and omit the field when it is unset so the risk floor decides. A typed `all` needs `depth: "full"`. Keep any other named aspects in the plan, so `all types` records `["all", "types"]`.
+
+The helper rejects a plan if any named or emphasized dimension is inactive, even when another dimension activates the same reviewer. Stop before launch, explain each inactive request using its applicability evidence and ask the user to clarify the scope. `all` alone requires only applicable dimensions.
 
 ```bash
 node "$REVIEW_SKILL_DIR/scripts/review-execution.js" init "$REVIEW_RUN" --plan "$REVIEW_PLAN" --base "$BASE_REF"

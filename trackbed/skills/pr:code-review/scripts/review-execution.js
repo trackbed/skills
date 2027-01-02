@@ -240,6 +240,13 @@ function jobsFor(plan, level) {
       for (const reviewer of reviewers)
         jobs[reviewer] = { kind: "reviewer", agent: `trackbed:${reviewer}` };
   }
+  const inactive = [...new Set([...plan.aspects, ...emphasized])].filter(
+    (dimension) => dimension !== "all" && !coverage[dimension].active,
+  );
+  requireValue(
+    inactive.length === 0,
+    `Inactive requested dimensions: ${inactive.join(", ")}. Clarify the review scope before launching.`,
+  );
   requireValue(Object.keys(jobs).length > 0, "No applicable reviewers");
   for (const stage of STAGES)
     jobs[stage] = { kind: "stage", agent: "orchestrator" };
