@@ -149,9 +149,14 @@ It can:
 - write retry markers back to source issue files;
 - verify created records and rewritten content before recommending cleanup.
 
-The transfer checks for duplicate issue content before creating Linear issues, so retries cannot silently create parallel tickets for the same work.
+The transfer checks for duplicate issue content before creating Linear issues. It repeats that check after document links resolve. A matching body can flag duplicate work even when titles differ. It cannot prove which source owns an existing issue.
 
-Always review the generated migration plan. Use `--dry-run` for a no-write preview. If migration is partial, fix the reported unresolved items and resume with `--retry`; do not delete local files while required context remains local-only.
+### Resume a partial transfer
+
+1. Keep the local files and any retry ledger. Preview with `--dry-run --retry` and the original project, team and selection flags. Confirm the workspace and check each proposed match. The preview reserves marked issues first and flags targets claimed by more than one source, including Documents and milestones.
+2. If a create may have succeeded before the marker was saved, check the returned ID against the current record and the original source. A title match alone needs your decision. If the outcome is unknown, stop even when no title matches. A confirmed prior create can have its missing marker repaired with your approval.
+3. Check the preview for blocking edges and related links separately. Only missing pairs and pairs awaiting new issues count as planned writes. Resolve uncertain pairs before approval. Mentions alone create no native relations.
+4. Review the revised counts and approve the plan without `--dry-run` only when the holds are resolved. Reused projects and milestones stay unchanged. Approve any remaining description changes as explicit updates. Keep `siw/` until verification succeeds, including checks for unreadable evidence and missing required references.
 
 After a clean transfer:
 
@@ -210,6 +215,6 @@ See [the decision record](decisions/2026-08-26-siw-ends-at-linear-transfer.md) f
 - **Existing SIW files:** read `siw/LOG.md` and `siw/OPEN_ISSUES_OVERVIEW.md`, then choose discovery/audit, issue generation, or transfer directly.
 - **Spec is not planning-ready:** run discovery or the relevant audit before issue creation.
 - **Multiple spec candidates:** pass the intended main spec explicitly; auto mode stops rather than guessing.
-- **Transfer interrupted:** keep the local SIW directory, re-authorize Linear if needed, and resume with `--retry` using the emitted ledger.
+- **Transfer interrupted:** keep the local SIW directory, re-authorize Linear if needed, and preview with `--dry-run --retry` using the ledger if available. [Resolve uncertain writes](#resume-a-partial-transfer) before continuing.
 - **Migration cannot capture a document or artifact:** relocate or upload it and rerun verification before cleanup.
 - **Need ongoing implementation tracking:** transfer to Linear; SIW intentionally has no local implementation path.
