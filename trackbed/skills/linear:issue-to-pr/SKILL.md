@@ -225,62 +225,24 @@ When `ADVERSARIAL_REVIEW=true`, append `--independent-review-line <line>` to the
 
 ## Step 5: Report the Outcome
 
-Read `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/final-report.md` and follow it. Draft the four prose parts from the sources under Report Sections, run the clarity pass, and post them with the status block for this result last, as one message. A run that stopped on a blocker or a question shows a decision request instead of either template.
+A run that stopped on a blocker or a question shows a decision request instead of either template. Skip both template reads in that case.
 
 ### Status Block
 
-For a non-merge owner decision, replace the final fix-ci command below with the guarded recovery handoff from `references/shipping-contract.md`.
+After Step 4 succeeds, read only the template for that result before drafting:
 
-For a review-ready result without `--ship`, end the report with:
+- Review-ready without `--ship`: read `references/review-ready-status.md`.
+- Shipped with verified final state: read `references/shipped-status.md`.
 
-```text
-Linear issue: {issue-id}
-Issue title: {issue-title}
-Linear transition: {transition-outcome}
-Conductor workspace: {conductor-rename-outcome}
-Implementation: complete
-Owner review: {none | accepted — source | pending — merge waits for {owner or role}}
-Gut check: {count} items — removed {count}, routed {count}, rejected {count}, blocked {count}
-Review profile: {light|balanced|full} ({floor and reasons from the handoff})
-Quality gates: complete ({standard|strict}; {active gates})
-Skipped gates: {gate + evidence-based reason | none}
-Remediation: {cycles used}/{cycle budget}; extra cycle={ran|not run}; stop={converged|diminishing returns}
-Findings: 0 blocking unresolved; fixed={count}, rejected={count}, deferred optional={count}, blocked=0
-Independent review: {line from references/cross-provider-review.md | not requested}
-Verification: passed
-Pull Request: not created (--ship was not supplied)
-Next: $trackbed:workflow:cleanup-artifacts --auto
-Then: $trackbed:pr:create --linear-issue {issue-id} --require-generated-description
-Then: $trackbed:pr:fix-ci --no-consolidate
-```
+If the selected template is missing or unreadable, stop and report the blocker with the preserved state. Do not claim success or substitute the other template.
 
-For a shipped result, end the report with:
-
-```text
-Linear issue: {issue-id}
-Issue title: {issue-title}
-Linear transition: {transition-outcome}
-Conductor workspace: {conductor-rename-outcome}
-Implementation: complete
-Owner review: {none | accepted — source | pending — merge waits for {owner or role}}
-Gut check: {count} items — removed {count}, routed {count}, rejected {count}, blocked {count}
-Review profile: {light|balanced|full} ({floor and reasons from the handoff})
-Quality gates: complete ({standard|strict}; {active gates})
-Skipped gates: {gate + evidence-based reason | none}
-Remediation: {cycles used}/{cycle budget}; extra cycle={ran|not run}; stop={converged|diminishing returns}
-Findings: 0 blocking unresolved; fixed={count}, rejected={count}, deferred optional={count}, blocked=0
-Independent review: {line from references/cross-provider-review.md | not requested}
-Verification: initial tree {verified-tree} passed; final tree {final-tree} {unchanged|passed CI on final head|passed fresh verification}
-CI: {green|none configured}; review feedback addressed; final tree {final-tree}
-CI coverage: {complete mapped CI evidence | local full sweep | incomplete}
-Base drift: {fix-ci's Base drift value: in sync | kept — {N} commits behind origin/{base}; {reason} | rebased onto origin/{base} — {--rebase | user's answer}}
-Pull Request: {url}
-History: narrative rewrite completed before PR creation; {no rebase after publication | one guarded rebase after publication}; CI fix commits retained separately; final remote head matches the clean local tree
-```
+For a non-merge owner decision, replace the review-ready template's final fix-ci command with the guarded recovery handoff from `references/shipping-contract.md`.
 
 If coverage was degraded or a check was skipped, replace the success wording with the exact limitation and list it under **Needs your attention** as well. Never describe a partial or degraded run as clean.
 
 ### Report Sections
+
+Read `${CLAUDE_PLUGIN_ROOT}/shared/implementation/references/final-report.md` and follow it. Draft the four prose parts, run the clarity pass, and post them with the status block for this result last, as one message.
 
 Compose the four prose parts, which come before either status block, from the implementation decisions captured in Step 2, the validated initial `Reviewer handoff JSON` captured in Step 3, and, in ship mode, the validated `CI remediation JSON` plus any final-tree `Reviewer handoff JSON` returned through Step 4's shipping contract. Never re-read `.context/linear-issue-to-pr/reviews/` here. When final-tree validation ran, retain the initial `gut_check` array unchanged because validation-only does not rerun Gate 0, and merge only `findings` and `focus` with the final-tree handoff under the shipping contract so the report describes the Pull Request's final reviewed tree rather than its pre-CI state. Cover exactly these four parts:
 

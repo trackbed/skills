@@ -66,8 +66,6 @@ load 'test_helper/common'
 		# issue-to-pr: four prose parts in order, then the status block.
 		step5=$(sed -n "/^## Step 5: Report the Outcome$/,/^## Artifact Lifecycle$/p" "$issue")
 		printf "%s\n" "$step5" | pin "post them with the status block for this result last, as one message."
-		printf "%s\n" "$step5" | pin "For a review-ready result without \`--ship\`, end the report with:"
-		printf "%s\n" "$step5" | pin "For a shipped result, end the report with:"
 		sections=$(printf "%s\n" "$step5" | sed -n "/^### Report Sections$/,/^### Clarity Pass$/p")
 		o=$(printf "%s\n" "$sections" | grep -nF -- "- **Outcome**" | cut -d: -f1)
 		a=$(printf "%s\n" "$sections" | grep -nF -- "- **Needs your attention**" | cut -d: -f1)
@@ -112,6 +110,36 @@ load 'test_helper/common'
     echo "$output"
     false
   }
+}
+
+@test "Linear selects one status template only after the owner and shipping gates pass" {
+  cd "$BATS_TEST_DIRNAME/.."
+  local skill=skills/linear:issue-to-pr/SKILL.md
+  local ready=skills/linear:issue-to-pr/references/review-ready-status.md
+  local shipped=skills/linear:issue-to-pr/references/shipped-status.md
+  local template
+
+  assert_concepts "$skill" "Stop or Ship" "merging" "decision request" "merge waits for the owner"
+  assert_concepts "$skill" "Stop or Ship" "anything else" "stop before" "success report"
+  assert_concepts "$skill" "Report the Outcome" "blocker" "decision request" "skip both template reads"
+  assert_concepts "$skill" "Status Block" "After Step 4 succeeds" "read only" "before drafting"
+  assert_concepts "$skill" "Status Block" "without \`--ship\`" "references/review-ready-status.md"
+  assert_concepts "$skill" "Status Block" "verified final state" "references/shipped-status.md"
+  assert_concepts "$skill" "Status Block" "missing or unreadable" "stop" "blocker" "do not claim success" "substitute the other template"
+
+  assert_absent_text "$skill" "Linear issue: {issue-id}"
+  for template in "$ready" "$shipped"; do
+    assert_text_count "$skill" "references/${template##*/}" 1
+    assert_required_text "$template" "Linear issue: {issue-id}"
+    assert_text_count "$template" "Issue title: {issue-title}" 1
+    assert_required_text "$template" "Linear transition: {transition-outcome}"
+    assert_required_text "$template" "Conductor workspace: {conductor-rename-outcome}"
+    assert_required_text "$template" "Owner review: {none | accepted — source | pending — merge waits for {owner or role}}"
+  done
+  assert_required_text "$ready" "Pull Request: not created (--ship was not supplied)"
+  assert_absent_text "$ready" "Pull Request: {url}"
+  assert_required_text "$shipped" "Pull Request: {url}"
+  assert_absent_text "$shipped" "Next: "
 }
 
 @test "final reports are written for a reader who did not watch the run" {

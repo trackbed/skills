@@ -228,9 +228,11 @@ PY
   require_phrases "$CONVERGENCE" \
     "extra cycle={ran|not run}; stop={converged|diminishing returns|validation-only}" \
     "This is the budget before the policy's one extra cycle"
-  require_phrases "$LINEAR_SKILL" \
-    "Remediation: {cycles used}/{cycle budget}; extra cycle={ran|not run}; stop={converged|diminishing returns}" \
-    "It sets the budget before review convergence's one extra cycle"
+  require_phrases "$LINEAR_SKILL" "It sets the budget before review convergence's one extra cycle"
+  local template
+  for template in "$PLUGIN_ROOT"/skills/linear:issue-to-pr/references/{review-ready,shipped}-status.md; do
+    require_phrases "$template" "Remediation: {cycles used}/{cycle budget}; extra cycle={ran|not run}; stop={converged|diminishing returns}"
+  done
   require_phrases "$PLAN_SKILL" \
     "Remediation: {cycles used}/{cycles}; extra cycle={ran|not run}; stop={converged|diminishing returns}" \
     "is the budget before review convergence's one extra cycle"

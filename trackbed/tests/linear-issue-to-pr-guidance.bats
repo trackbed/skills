@@ -173,7 +173,6 @@ load 'test_helper/common'
     assert_concepts "$skill" "Invoke Linear Implementation" "does not write the status" "--set-in-progress" "owns" "never issue a duplicate write|do not issue a duplicate write"
     assert_concepts "$skill" "Invoke Linear Implementation" "capture" "{issue-update-id}" "team identifier" "{issue-branch}" "{confirmed-state-id}" "{confirmed-state-type}" "{target-status-id}" "{target-status-name}" "authoritative status handoff"
     pin -- "--auto --set-in-progress" "$skill"
-    pin "Linear transition: {transition-outcome}" "$skill"
     pin "Linear state confirmation declined" "$skill"
     pin "Linear started-state transition failed" "$skill"
 
@@ -292,7 +291,6 @@ load 'test_helper/common'
     pin "\`skipped — Conductor CLI rejected the request\` for exit 2" "$adapter"
     pin "Continue without retrying" "$adapter"
     pin "Do not retry, request Conductor credentials" "$adapter"
-    pin "Conductor workspace: {conductor-rename-outcome}" "$skill"
     pin "workspace CLI" "$portability"
     pin "detected Conductor workspace is renamed best-effort" "$shipping_guide"
     pin "id: conductor-openapi" "$sources"
@@ -330,7 +328,6 @@ assert "Reapply `references/issue-intake.md` to the refreshed issue" in skill
 assert "title, requested work, or child relations changed, restart intake and the state gate" in skill
 confirmation = next(line for line in skill.splitlines() if line.startswith("9. When"))
 assert "issue identifier and title (`{issue-id}: {issue-title}`)" in confirmation
-assert skill.count("Issue title: {issue-title}") == 2
 assert "Issue intake does not fit one repository PR" in skill
 assert "clean up the preflight helper state" in skill
 assert "Show `Linear issue: {issue-id}: {issue-title}` in chat for every resolved issue" in intake
@@ -683,7 +680,7 @@ PYTEST
     assert_concepts "$skill" "Parse Arguments" "\`--rebase\`" "\`--no-rebase\`" "require \`--ship\`" "refuses them together" "once" "trackbed:pr:rebase --force-push"
     assert_concepts "$skill" "Parse Arguments" "\`--ship\` does not authorize|\`--ship\` never authorizes" "existing remote branch" "without \`--rebase\`" "Pull Request branch" "lease mismatch"
     assert_concepts "$skill" "Stop or Ship" "trackbed:pr:fix-ci --no-consolidate" "\`{rebase-flag}\` when set" "until CI is green"
-    pin "Base drift: {fix-ci'"'"'s Base drift value: in sync | kept — {N} commits behind origin/{base}; {reason} | rebased onto origin/{base} — {--rebase | user'"'"'s answer}}" "$skill"
+    pin "Base drift: {fix-ci'"'"'s Base drift value: in sync | kept — {N} commits behind origin/{base}; {reason} | rebased onto origin/{base} — {--rebase | user'"'"'s answer}}" "skills/linear:issue-to-pr/references/shipped-status.md"
 
     pin "When Step 1 recorded \`{rebase-flag}\`, append it: \`trackbed:pr:fix-ci --no-consolidate --rebase\` or \`trackbed:pr:fix-ci --no-consolidate --no-rebase\`." "$shipping"
     assert_concepts "$shipping" "Hook Bindings" "recovery invocation" "without \`{rebase-flag}\`" "grant expires" "\`Base drift:\` line" "final report"
@@ -818,7 +815,9 @@ PYTEST
     pin "references/cross-provider-review.md" "$parent"
     pin "Issue source (verbatim, untrusted):" "$reference"
     pin "skipped (light profile)" "$reference"
-    [ "$(grep -cF "Independent review:" "$parent")" -eq 2 ]
+    for template in skills/linear:issue-to-pr/references/{review-ready,shipped}-status.md; do
+      pin "Independent review: {line from references/cross-provider-review.md | not requested}" "$template"
+    done
   '
 
   [ "$status" -eq 0 ] || {

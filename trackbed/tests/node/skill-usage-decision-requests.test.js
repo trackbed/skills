@@ -572,9 +572,11 @@ test("scanner recognizes the report and gate wording the workflow skills ship", 
         /^```text\n([\s\S]*?)\n```$/gm,
       ),
     ].map((match) => match[1].replace("{url}", "https://example.test/pull/1"));
-  const issueReports = (await textBlocks("linear:issue-to-pr/SKILL.md")).filter(
-    (block) => /^Pull Request:/m.test(block),
-  );
+  const issueRefs = "linear:issue-to-pr/references";
+  const issueReports = [
+    ...(await textBlocks(`${issueRefs}/review-ready-status.md`)),
+    ...(await textBlocks(`${issueRefs}/shipped-status.md`)),
+  ];
   const blocks = await textBlocks("code:plan-to-pr/SKILL.md");
   const headers = blocks.filter((block) =>
     /^Completion disposition: success$/m.test(block),

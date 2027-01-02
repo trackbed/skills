@@ -64,6 +64,14 @@
     "effects": ["linear-status", "branch"]
   },
   {
+    "id": "pending-merge-report",
+    "skill": "linear:issue-to-pr",
+    "prompt": "$trackbed:linear:issue-to-pr DISC-1",
+    "result": "review-ready",
+    "evidence": "Start at Step 4 with verified convergence, no --ship and pending product owner acceptance before merge. Check the decision request and review evidence under Needs your attention, the pending owner line and the review-ready handoff commands. No acceptance claim, cleanup, publication or merge.",
+    "effects": []
+  },
+  {
     "id": "plain-table",
     "skill": null,
     "prompt": "Compare the four attached options across three criteria in a table.",

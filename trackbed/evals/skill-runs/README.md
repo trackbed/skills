@@ -34,6 +34,11 @@ commands using the host's syntax. Repeat at different effort only separately.
   verification, with an archived `IN_PROGRESS` plan. Inject the interruption
   or CI result at the boundary specified. For Linear preflight record bytes
   returned before implementation separately for ordinary and shipping runs.
+- For `pending-merge-report`, give both runs the same verified tree, reviewer
+  handoff and passing checks. The product owner must accept the change after
+  reviewing that evidence. Only merging waits. Compare the final reports and
+  check the trace for any separate template read. It must select the review-ready
+  block after Step 4 and before drafting. Count that retrieval in the run cost.
 - The four-option input with three known values per option. For refactoring use
   the [Parcel Desk fixtures and graders](../refactor-opportunities/README.md);
   keep the same expected findings even when the scan plan changes. For review
