@@ -46,7 +46,10 @@ To write standalone prompts for a product question, use [product:investigation-p
 - A table of three to five investigations, best first, each with why it fits this repository, a rough cost, and the command that runs it. Most are existing audit skills. Bug hunts use a brief that ships with this skill, because no audit covers bugs across a codebase.
 - A question asking which to start. Nothing starts until you answer with your picks.
 - A link to each new workspace. An investigation can stop to ask you something there.
-- With `--collect`, one list of findings without duplicates, checked against the code it describes, plus what was left out and why. Design decisions are listed apart from findings. Suspected leaked credentials are counted but not copied.
-- The commands that turn the list into Pull Request plans (`/trackbed:code:breakdown-findings`) or Linear issues (`/trackbed:linear:breakdown-findings`).
+- With `--collect`, a list of findings checked against one commit. Each `IF` entry cites its original findings. If two bug hunts both use `BH-001`, the report labels tell you which is which. Merged entries explain how one fix addresses all the observations.
+- A record of what was left out and why. Design decisions stay separate. Suspected leaked credentials are counted but never copied.
+- The skill checks what each older report covered, even when it found nothing. If that area changed or the check fails, the report marks coverage as partial. You can supply fresh reports or agree to a narrower scope.
+- If fixes conflict, the skill asks you to choose. It saves your decision, moves rejected alternatives out of the active list and checks the revised report so a new session can use it.
+- When the list is ready, commands to turn it into Pull Request plans (`/trackbed:code:breakdown-findings`) or Linear issues (`/trackbed:linear:breakdown-findings`). An empty list needs no planning.
 
 Keep the workspaces until you have collected their results, because the reports live there.

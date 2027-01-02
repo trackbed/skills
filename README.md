@@ -119,7 +119,7 @@ Choose a task to see examples and **what the command changes**. Commands start w
 
 ### Improve my codebase
 
-- Decide which audits and bug hunts are worth running here: [`/trackbed:workflow:plan-investigations`](trackbed/docs/usage/workflow-plan-investigations.md)
+- Choose audits and bug hunts, then trace merged findings back to their reports: [`/trackbed:workflow:plan-investigations`](trackbed/docs/usage/workflow-plan-investigations.md)
 - Find refactoring candidates without editing code: [`/trackbed:code:refactor-opportunities`](trackbed/docs/usage/code-refactor-opportunities.md)
 - Learn which design choices could have prevented recent bugs: [`/trackbed:code:learn-from-fixes`](trackbed/docs/usage/code-learn-from-fixes.md)
 - Decide whether to keep, refactor, or rebuild a product: [`/trackbed:code:rebuild-assessment`](trackbed/docs/usage/code-rebuild-assessment.md)

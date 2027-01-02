@@ -227,6 +227,23 @@ class TableTests(unittest.TestCase):
                 with self.subTest(investigation=name):
                     self.assertIn(f"`{entry['skill']}`", collect.replace("`trackbed:", "`"))
 
+    def test_collection_example_preserves_report_local_ids(self) -> None:
+        collect = (SKILL / "references" / "collect.md").read_text(encoding="utf-8")
+        example = re.search(r"```markdown\n(### IF-.*?\n)```", collect, re.DOTALL)
+        assert example is not None
+        blocks = check_findings.split_findings(example[1].splitlines())
+        self.assertEqual(len(blocks), 2)
+        fields = [check_findings.read_fields(lines) for _, lines in blocks]
+        for finding in fields:
+            self.assertTrue(finding["Scope notes"])
+
+        # Two bug hunts cite the same line. Only the first shares a repair with the ranked scan.
+        restore = "trackbed:workflow:plan-investigations BH-001 [A]"
+        badge = "trackbed:workflow:plan-investigations BH-001 [B]"
+        caller = "trackbed:code:refactor-opportunities --ranked WA-001"
+        self.assertCountEqual(fields[0]["Sources"].split("; "), [restore, caller])
+        self.assertEqual(fields[1]["Sources"], badge)
+
 
 FINDING = """### {id}: Lost update in the engine
 
