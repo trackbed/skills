@@ -158,7 +158,7 @@ A payload item that asks for several changes, such as a review summary, still ge
 
 Preserve `Depends on` on every lifecycle update so later runs retain the ordering and activation condition. When a dependent finding is not yet active, keep `Resolution status: open` and record which dependency outcome it awaits. When a fallback dependency is addressed, use `Resolution status: acknowledged` with `Action taken: Acknowledged — dependency addressed; conditional cleanup is no longer needed.`
 
-When the user explicitly reopens a deletion, also reset each fallback dependent acknowledged by that deletion to `Resolution status: open` with `Action taken: Open — dependency reopened; awaiting its new outcome.` Do this before reprocessing the deletion so the dependent can be evaluated after the new verified outcome. This narrow transition does not reopen unrelated acknowledged findings or follow-on cleanup that was already completed.
+When an explicit deletion reopen passes the Step 2d dependency and severity checks, also reset each fallback dependent acknowledged by that deletion to `Resolution status: open` with `Action taken: Open — dependency reopened; awaiting its new outcome.` Do this before reprocessing the deletion so the dependent can be evaluated after the new verified outcome. This narrow transition does not reopen unrelated acknowledged findings or follow-on cleanup that was already completed.
 
 ## Summary
 
