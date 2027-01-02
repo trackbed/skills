@@ -57,8 +57,10 @@ Rank unstarted issues assigned to you or unassigned by value, blockers, and read
 - Every result has a grade. `agent-ready` means an agent can verify all issue-specific criteria independently. `agent-ready-with-owner-review` means only the owner's decision on the completed work remains. Both follow the usual code review, CI and branch protections.
 - The shortlist requires verified prerequisites, including those written only in the description. A missing design choice or required input still needs refinement.
 - Up to four more ready issues that are independent of the recommendation and of each other.
-- A ranked shortlist with an estimate of the UI/UX work in each issue, and the valuable issues that are not ready with what each one needs.
+- One value-ranked shortlist with an estimate of the UI/UX work in each issue, and the valuable issues that are not ready with what each one needs. Look for **Autonomous** or **Manual only** on the recommendation, parallel candidates and shortlist. An autonomous issue still needs workspace checks and your confirmation before launch.
 - In a Conductor workspace that can start other workspaces, an offer to start the shortlisted issues an agent can finish. Each one you confirm gets a new workspace that runs `trackbed:linear:issue-to-pr` with `--ship`. Local launches require Conductor 0.95 or later and the `CreateWorkspace` tool.
+
+With `--count 1`, a manual issue can rank first and leave no launch offer. Use `--autonomous-only --count 1` to rank only autonomous work from the outset.
 
 For example, an issue might specify exactly when poll results become visible and require the product owner to accept the resulting decision record. The handoff tells you who decides, what they review and where work stops.
 

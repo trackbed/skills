@@ -118,6 +118,16 @@ load 'test_helper/common'
   assert_concepts "$launch" "Start the confirmed" 'offered issues' 'launch' 'messages' 'refresh' 'never grants owner acceptance'
 }
 
+@test "Linear next labels manual work in one value order and never backfills a launch offer" {
+  cd "$BATS_TEST_DIRNAME/.."
+  local skill=skills/linear:next/SKILL.md
+  assert_required_text "$skill" 'Handoff: {Autonomous|Manual only}'
+  assert_required_text "$skill" '| Caveat | Agent-readiness | Handoff |'
+  assert_required_text "$skill" '| Preference fit | Handoff | Why |'
+  assert_concepts "$skill" "Workflow" 'one value order' 'Manual only' 'rank one'
+  assert_concepts "$skill" "Workflow" 'never backfill' '--count 1' 'no launch offer' '--autonomous-only' 'before ranking'
+}
+
 @test "Linear next keeps its own workspace read-only" {
   run bash -c '
     set -e
@@ -316,7 +326,7 @@ load 'test_helper/common'
   local skill copies
 
   assert_required_text "$contract" "$header"
-  for skill in linear:next linear:backlog-refine linear:issue-define linear:issue-implement linear:issue-to-pr; do
+  for skill in linear:next linear:dependency-map linear:backlog-refine linear:issue-define linear:issue-implement linear:issue-to-pr; do
     assert_required_text "skills/$skill/SKILL.md" "\${CLAUDE_PLUGIN_ROOT}/$contract"
   done
   copies=$(grep -rlF "$header" skills || true)

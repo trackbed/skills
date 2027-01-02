@@ -133,17 +133,17 @@ If mutually exclusive assignee flags are combined, stop and ask the user to choo
    Preference fit: {strong|partial|weak|not provided} - {one-line evidence}
    Readiness: {ready|clarify-first|blocked} - {one-line reason}
    Agent-readiness: {agent-ready|agent-ready-with-owner-review} - {one-line evidence}
-   Handoff: /trackbed:linear:issue-implement {IDENTIFIER}
+   Handoff: {Autonomous|Manual only} — /trackbed:linear:issue-implement {IDENTIFIER}
 
    Parallel candidates:
-   | Issue | Plain-language summary | Why independent | Caveat | Agent-readiness |
-   | --- | --- | --- | --- | --- |
-   | ... | ... | ... | ... | ... |
+   | Issue | Plain-language summary | Why independent | Caveat | Agent-readiness | Handoff |
+   | --- | --- | --- | --- | --- | --- |
+   | ... | ... | ... | ... | ... | ... |
 
    Ranked shortlist ({found} of {count} ready issues):
-   | Rank | Issue | Plain-language summary | State | Pool | UI/UX work | Agent-readiness | Preference fit | Why |
-   | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-   | ... | ... | ... | ... | ... | ... | ... | ... | ... |
+   | Rank | Issue | Plain-language summary | State | Pool | UI/UX work | Agent-readiness | Preference fit | Handoff | Why |
+   | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+   | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... |
 
    High-value issues excluded from the shortlist:
    | Issue | Plain-language summary | Readiness | Agent-readiness | What is needed |
@@ -151,13 +151,16 @@ If mutually exclusive assignee flags are combined, stop and ask the user to choo
    | ... | ... | ... | ... | ... |
    ```
 
-   Label every result with its exact grade. For each `agent-ready-with-owner-review` issue, give the shared Owner review line once, keyed by issue ID. For qualifying owner-review issues, pair it with `/trackbed:linear:issue-implement {IDENTIFIER}` as a manual handoff. Keep the line as context outside the command, so the implementer can compare it with the live issue. Never suggest starting an excluded issue.
+   Keep one value order. Mark the recommendation and each parallel and shortlist row **Autonomous** for `agent-ready` or **Manual only** for `agent-ready-with-owner-review`, even at rank one. These labels describe how the work can be prepared. Step 10 separately checks workspace eligibility and asks for confirmation.
+
+   Label every result with its exact grade. For each owner-review issue, give the shared Owner review line once, keyed by issue ID. For qualifying owner-review issues, pair it with `/trackbed:linear:issue-implement {IDENTIFIER}` as a manual handoff. Keep the line as context outside the command, so the implementer can compare it with the live issue. Never suggest starting an excluded issue.
 
    Report `coverage` as `full backlog ({assessed} of {collected} candidates assessed)` with `--all`, and otherwise as the per-pool cap and whether any pool reached it.
 
    Every issue shown anywhere in the report must include its plain-language summary. Omit empty sections except `Parallel candidates`; when fewer than two good parallel candidates exist, preserve that section and explain the exhausted search rather than silently omitting it.
 
 10. **Offer to start the work in new Conductor workspaces.** Skip this step when the ranked shortlist is empty or contains only manual handoffs. Never offer `agent-ready-with-owner-review` issues for automatic shipping.
+    - Use only the ranked shortlist after the `--count` cutoff. Never backfill manual slots with lower-ranked issues or parallel candidates. With `--count 1`, a manual recommendation leaves no launch offer. A fresh `--autonomous-only` selection filters before ranking and can return a different first issue.
     - `{cloud-launch-helper}` is `${CLAUDE_PLUGIN_ROOT}/skills/linear:next/scripts/cloud-launch.py`. Run `python3 "${CLAUDE_PLUGIN_ROOT}/skills/linear:next/scripts/cloud-launch.py" detect` and parse its JSON. The helper reports an invalid invocation through `${CLAUDE_PLUGIN_ROOT}/scripts/lib/command_gates.py`. A cloud workspace is one where `CONDUCTOR_IS_LOCAL` is `0`, and a local workspace one where it is `1`.
     - On `not_cloud`, end without mentioning Conductor.
     - On `local`, continue only when a Conductor tool named `CreateWorkspace`, under whatever MCP prefix the host gives it (`mcp__conductor_app__` or the older `mcp__conductor__`), is already present in the current tool set. Detect it by presence; never call it to probe. Without it, end without mentioning Conductor, because this host or Conductor version cannot start local workspaces from a chat.
