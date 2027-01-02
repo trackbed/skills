@@ -53,6 +53,14 @@ load 'test_helper/common'
   [[ "$contract" == *'including convergence delta reviews with `noCleanup: true`'* ]] || false
 }
 
+@test "standard and team reviews require diff evidence even for explicit removal requests" {
+  local skill="$BATS_TEST_DIRNAME/../skills/pr:code-review"
+  local file
+  for file in "$skill/SKILL.md" "$skill/references/team-mode.md"; do
+    assert_text_count "$file" 'is active only if code was deleted, deprecated, consolidated, or refactored enough that safe removal needs verification.' 1 '`removal`'
+  done
+}
+
 @test "code review resumes only an interrupted, unsealed, fresh run" {
   local skill="$BATS_TEST_DIRNAME/../skills/pr:code-review"
   local contract
